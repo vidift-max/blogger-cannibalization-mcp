@@ -608,11 +608,10 @@
       if (oldHost === newHost) throw new Error('Os domínios são iguais.');
       domainReplaceMatches = articles.map(article => {
         const source = String(article.content_html || '');
-        const lower = source.toLowerCase();
-        const oldLower = oldHost.toLowerCase();
-        let count = 0, at = 0;
-        while ((at = lower.indexOf(oldLower, at)) !== -1) { count++; at += oldLower.length; }
-        return { article, count, proposed: source.replace(new RegExp(oldHost.replace(/\./g, "\\."), "gi"), newHost) };
+        const escapedHost = oldHost.replace(/\./g, "\\.");
+        const pattern = new RegExp("((?:https?:)?//(?:www\\.)?)" + escapedHost + "(?=[:/?#\\\"'\\s]|$)", "gi");
+        const count = [...source.matchAll(pattern)].length;
+        return { article, count, proposed: source.replace(pattern, "$1" + newHost) };
       }).filter(item => item.count > 0);
       box.textContent = domainReplaceMatches.length + ' artigo(s), ' + domainReplaceMatches.reduce((sum,item)=>sum+item.count,0) + ' ocorrência(s) encontradas.';
       $('createDomainProposals').classList.toggle('hidden', domainReplaceMatches.length === 0);
