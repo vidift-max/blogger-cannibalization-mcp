@@ -12,8 +12,8 @@ function digest(value) {
 export function sanitizeSyncError(error) {
   const raw = String(error?.message || 'Blogger synchronization failed');
   return raw
-    .replace(/Bearer\\s+[^\\s]+/gi, 'Bearer [redacted]')
-    .replace(/([?&](?:access_token|refresh_token|token|key)=)[^&\\s]+/gi, '$1[redacted]')
+    .replace(/Bearer\s+[^\s]+/gi, 'Bearer [redacted]')
+    .replace(/([?&](?:access_token|refresh_token|token|key)=)[^&\s]+/gi, '$1[redacted]')
     .slice(0, 500);
 }
 
