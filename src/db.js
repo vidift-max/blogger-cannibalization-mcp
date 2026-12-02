@@ -13,15 +13,51 @@ export const pool = new Pool({
   idleTimeoutMillis: 30000
 });
 
+/**
+ * Explicit migration runner. It is never called by the web-service startup.
+ * Each migration is applied once, under an advisory lock and in its own transaction.
+ */
 export async function migrate() {
   const directory = path.join(process.cwd(), 'db/migrations');
   const files = (await fs.readdir(directory))
     .filter(file => /^\d+_[a-z0-9_-]+\.sql$/i.test(file))
     .sort();
+  const client = await pool.connect();
+  const applied = [];
 
-  for (const file of files) {
-    const sql = await fs.readFile(path.join(directory, file), 'utf8');
-    await pool.query(sql);
+  try {
+    await client.query('SELECT pg_advisory_lock($1)', [7319052026]);
+    await client.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
+      filename TEXT PRIMARY KEY,
+      applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    )`);
+
+    for (const file of files) {
+      const prior = await client.query(
+        'SELECT 1 FROM schema_migrations WHERE filename=$1',
+        [file]
+      );
+      if (prior.rowCount) continue;
+
+      const sql = await fs.readFile(path.join(directory, file), 'utf8');
+      await client.query('BEGIN');
+      try {
+        await client.query(sql);
+        await client.query(
+          'INSERT INTO schema_migrations(filename) VALUES($1)',
+          [file]
+        );
+        await client.query('COMMIT');
+        applied.push(file);
+      } catch (error) {
+        await client.query('ROLLBACK');
+        throw new Error(`Migration ${file} falhou: ${error.message}`, { cause: error });
+      }
+    }
+    return { applied, count: applied.length };
+  } finally {
+    try { await client.query('SELECT pg_advisory_unlock($1)', [7319052026]); }
+    finally { client.release(); }
   }
 }
 
