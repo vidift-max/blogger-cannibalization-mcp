@@ -23,6 +23,12 @@ services:
         sync: false
       - key: TOKEN_ENCRYPTION_KEY
         sync: false
+      - key: MCP_EDITORIAL_TOKEN
+        sync: false
+      - key: MCP_EDITORIAL_USER_ID
+        sync: false
+      - key: MCP_EDITORIAL_ALLOWED_ORIGINS
+        sync: false
 databases:
   - name: blogger-cannibalization-ai-db
     plan: free
