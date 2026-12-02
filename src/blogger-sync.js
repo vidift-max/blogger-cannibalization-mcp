@@ -9,7 +9,7 @@ function digest(value) {
   return createHash('sha256').update(String(value || '')).digest('hex');
 }
 
-function safeErrorMessage(error) {
+export function sanitizeSyncError(error) {
   const raw = String(error?.message || 'Blogger synchronization failed');
   return raw
     .replace(/Bearer\\s+[^\\s]+/gi, 'Bearer [redacted]')
@@ -182,7 +182,7 @@ export function createBloggerSyncService({
           client.release();
         }
       } catch (error) {
-        const message = safeErrorMessage(error);
+        const message = sanitizeSyncError(error);
         await query(
           `UPDATE blogs SET sync_status='error', last_sync_error=$1
            WHERE id=$2 AND user_id=$3`,
