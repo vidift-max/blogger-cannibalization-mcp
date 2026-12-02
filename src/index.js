@@ -42,6 +42,14 @@ app.get('/healthz', async (_req, res) => {
   catch { res.status(503).json({ ok: false }); }
 });
 app.post('/mcp', handleEditorialMcp);
+app.use('/internal/editorial-sync', (req, res, next) => {
+  const key = `editorial-sync:${req.ip}:${Math.floor(Date.now() / 60000)}`;
+  const count = (buckets.get(key) || 0) + 1;
+  buckets.set(key, count);
+  if (buckets.size > 5000) buckets.clear();
+  if (count > 5) return res.status(429).json({ error: 'editorial_sync_rate_limit_exceeded' });
+  next();
+});
 app.post('/internal/editorial-sync', async (req, res) => {
   if (!authorizeEditorialMcpRequest(req)) {
     res.setHeader('WWW-Authenticate', 'Bearer');
