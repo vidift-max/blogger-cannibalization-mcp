@@ -23,6 +23,7 @@ import {
 } from './blogger.js';
 import { analyzePosts } from './analysis.js';
 import { countChangedSections } from './diff-count.js';
+import { createBloggerSyncService } from './blogger-sync.js';
 
 export const router = express.Router();
 
@@ -135,6 +136,16 @@ async function audit(userId, eventType, details = {}) {
     ]
   );
 }
+
+const bloggerSync = createBloggerSyncService({
+  pool,
+  query,
+  authForUser,
+  listBlogs,
+  listPosts,
+  listPages,
+  stripHtml
+});
 
 
 /*
@@ -449,6 +460,55 @@ router.post(
   }
 );
 
+
+router.post(
+  '/blogs/sync-all',
+  currentUser,
+  requireCsrf,
+  async (req, res, next) => {
+    try {
+      const result = await bloggerSync.syncAllBlogs(req.user.id);
+      await audit(req.user.id, 'all_blogs_synced', {
+        totalBlogs: result.total_blogs,
+        successfulBlogs: result.successful_blogs,
+        failedBlogs: result.failed_blogs
+      });
+      res.setHeader('Cache-Control', 'no-store');
+      res.json(result);
+    } catch (e) {
+      next(e);
+    }
+  }
+);
+
+router.get('/sync/status', currentUser, async (req, res, next) => {
+  try {
+    const [blogs, runs] = await Promise.all([
+      query(
+        `SELECT id, blogger_blog_id, name, url, synced_at,
+                sync_status, sync_started_at, last_successful_sync_at,
+                last_sync_error, sync_attempts,
+                last_sync_posts_count, last_sync_pages_count
+         FROM blogs WHERE user_id=$1 ORDER BY name ASC`,
+        [req.user.id]
+      ),
+      query(
+        `SELECT r.id, r.blog_id, b.name AS blog_name, r.status,
+                r.started_at, r.finished_at, r.posts_seen,
+                r.pages_seen, r.error_message
+         FROM sync_runs r
+         LEFT JOIN blogs b ON b.id=r.blog_id AND b.user_id=r.user_id
+         WHERE r.user_id=$1
+         ORDER BY r.started_at DESC LIMIT 30`,
+        [req.user.id]
+      )
+    ]);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ blogs: blogs.rows, recent_runs: runs.rows });
+  } catch (e) {
+    next(e);
+  }
+});
 
 router.get('/blogs', currentUser, async (req, res, next) => {
   try {
