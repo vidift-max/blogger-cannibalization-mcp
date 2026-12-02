@@ -278,7 +278,7 @@ function createServer() {
 
   server.registerTool('get_editorial_brief', {
     title: 'Get a complete editorial brief',
-    description: 'Provides relevant existing content, overlap findings, occupied topics, and a freshness warning across all connected blogs.',
+    description: 'MANDATORY PRE-SEARCH GATE: call this tool before researching or selecting any finance/business news story. It refreshes all connected Blogger blogs first, then reports existing coverage, cannibalization risks, occupied topics, and safe differentiated angles. If refresh fails or freshness is not fresh, do not proceed with external news research.'
     inputSchema: { query: z.string().min(1).max(500), title: z.string().max(300).optional() }
   }, async ({ query: queryText, title }) => {
     const userId = editorialMcpUserId();
@@ -288,8 +288,15 @@ function createServer() {
       total_blogs: blogs.length,
       corpus_size: corpus.length,
       refreshed_at,
+      sync_summary: {
+        total_blogs: blogs.length,
+        total_documents: corpus.length,
+        successful_blogs: Number(sync?.successful_blogs || 0),
+        failed_blogs: Number(sync?.failed_blogs || 0)
+      },
+      must_check_before_external_news_research: true,
       freshness,
-      editorial_decision_safe: freshness.status === 'fresh',
+      editorial_decision_safe: freshness.status === 'fresh' && Number(sync?.failed_blogs || 0) === 0,
       warning: editorialUseWarning(freshness.status),
       brief: buildEditorialBrief({ corpus, query: queryText, sourceTitle: title || '', limit: 12 })
     });
