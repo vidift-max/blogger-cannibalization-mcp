@@ -147,6 +147,12 @@ const bloggerSync = createBloggerSyncService({
   stripHtml
 });
 
+export async function refreshBloggerCatalog(userId, bloggerBlogId = null) {
+  return bloggerBlogId
+    ? bloggerSync.syncBlog(userId, bloggerBlogId)
+    : bloggerSync.syncAllBlogs(userId);
+}
+
 
 /*
  * ============================================================
