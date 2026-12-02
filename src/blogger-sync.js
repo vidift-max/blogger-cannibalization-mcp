@@ -1,0 +1,181 @@
+import { createHash } from 'node:crypto';
+
+/*
+ * Full Blogger inventory scan with incremental database writes.
+ * A complete scan is intentional: it is the reliable way to detect
+ * documents that disappeared upstream without deleting their history.
+ */
+function digest(value) {
+  return createHash('sha256').update(String(value || '')).digest('hex');
+}
+
+function toDate(value) {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+export function createBloggerSyncService({
+  pool,
+  query,
+  authForUser,
+  listBlogs,
+  listPosts,
+  listPages,
+  stripHtml
+}) {
+  async function syncAllBlogs(userId) {
+    const auth = await authForUser(userId);
+    const remoteBlogs = await listBlogs(auth);
+    const results = [];
+
+    for (const remote of remoteBlogs) {
+      const saved = await query(
+        `INSERT INTO blogs(user_id, blogger_blog_id, name, url)
+         VALUES($1,$2,$3,$4)
+         ON CONFLICT(user_id, blogger_blog_id)
+         DO UPDATE SET name=EXCLUDED.name, url=EXCLUDED.url
+         RETURNING id, blogger_blog_id, name, url`,
+        [userId, remote.blogger_blog_id, remote.name, remote.url]
+      );
+      const blog = saved.rows[0];
+      const started = await query(
+        `INSERT INTO sync_runs(user_id, blog_id, status)
+         VALUES($1,$2,'running') RETURNING id`,
+        [userId, blog.id]
+      );
+      const runId = started.rows[0].id;
+
+      await query(
+        `UPDATE blogs SET sync_status='running',
+           sync_started_at=now(), last_sync_error=NULL,
+           sync_attempts=sync_attempts+1
+         WHERE id=$1 AND user_id=$2`,
+        [blog.id, userId]
+      );
+
+      try {
+        const [posts, pages] = await Promise.all([
+          listPosts(auth, blog.blogger_blog_id),
+          listPages(auth, blog.blogger_blog_id)
+        ]);
+        const client = await pool.connect();
+        try {
+          await client.query('BEGIN');
+          const postIds = [];
+          for (const post of posts) {
+            postIds.push(String(post.blogger_post_id));
+            const html = post.content_html || '';
+            await client.query(
+              `INSERT INTO posts(
+                 user_id, blog_id, blogger_post_id, title, url,
+                 content_html, content_text, labels, updated_at,
+                 published_at, first_seen_at, last_seen_at,
+                 missing_at, availability_status, content_hash
+               ) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,now(),now(),NULL,'available',$11)
+               ON CONFLICT(user_id, blog_id, blogger_post_id)
+               DO UPDATE SET
+                 title=EXCLUDED.title, url=EXCLUDED.url,
+                 content_html=EXCLUDED.content_html,
+                 content_text=EXCLUDED.content_text,
+                 labels=EXCLUDED.labels, updated_at=EXCLUDED.updated_at,
+                 published_at=COALESCE(EXCLUDED.published_at,posts.published_at),
+                 last_seen_at=now(), missing_at=NULL,
+                 availability_status='available',
+                 content_hash=EXCLUDED.content_hash
+               WHERE posts.content_hash IS DISTINCT FROM EXCLUDED.content_hash
+                  OR posts.availability_status <> 'available'
+                  OR posts.url IS DISTINCT FROM EXCLUDED.url
+                  OR posts.title IS DISTINCT FROM EXCLUDED.title`,
+              [userId, blog.id, post.blogger_post_id, post.title || '',
+                post.url || '', html, stripHtml(html), post.labels || [],
+                toDate(post.updated_at), toDate(post.published_at), digest(html)]
+            );
+          }
+
+          const pageIds = [];
+          for (const page of pages) {
+            pageIds.push(String(page.blogger_page_id));
+            const html = page.content_html || '';
+            await client.query(
+              `INSERT INTO pages(
+                 user_id, blog_id, blogger_page_id, title, url,
+                 content_html, content_text, updated_at,
+                 first_seen_at, last_seen_at, missing_at,
+                 availability_status, content_hash
+               ) VALUES($1,$2,$3,$4,$5,$6,$7,$8,now(),now(),NULL,'available',$9)
+               ON CONFLICT(user_id, blog_id, blogger_page_id)
+               DO UPDATE SET
+                 title=EXCLUDED.title, url=EXCLUDED.url,
+                 content_html=EXCLUDED.content_html,
+                 content_text=EXCLUDED.content_text,
+                 updated_at=EXCLUDED.updated_at, last_seen_at=now(),
+                 missing_at=NULL, availability_status='available',
+                 content_hash=EXCLUDED.content_hash
+               WHERE pages.content_hash IS DISTINCT FROM EXCLUDED.content_hash
+                  OR pages.availability_status <> 'available'
+                  OR pages.url IS DISTINCT FROM EXCLUDED.url
+                  OR pages.title IS DISTINCT FROM EXCLUDED.title`,
+              [userId, blog.id, page.blogger_page_id, page.title || '',
+                page.url || '', html, stripHtml(html), toDate(page.updated_at), digest(html)]
+            );
+          }
+
+          await client.query(
+            `UPDATE posts SET availability_status='missing', missing_at=COALESCE(missing_at,now())
+             WHERE user_id=$1 AND blog_id=$2 AND NOT (blogger_post_id = ANY($3::text[]))`,
+            [userId, blog.id, postIds]
+          );
+          await client.query(
+            `UPDATE pages SET availability_status='missing', missing_at=COALESCE(missing_at,now())
+             WHERE user_id=$1 AND blog_id=$2 AND NOT (blogger_page_id = ANY($3::text[]))`,
+            [userId, blog.id, pageIds]
+          );
+
+          await client.query(
+            `UPDATE blogs SET synced_at=now(), last_successful_sync_at=now(),
+               sync_status='success', last_sync_error=NULL,
+               last_sync_posts_count=$1, last_sync_pages_count=$2
+             WHERE id=$3 AND user_id=$4`,
+            [posts.length, pages.length, blog.id, userId]
+          );
+          await client.query(
+            `UPDATE sync_runs SET status='success', finished_at=now(),
+               posts_seen=$1, pages_seen=$2 WHERE id=$3 AND user_id=$4`,
+            [posts.length, pages.length, runId, userId]
+          );
+          await client.query('COMMIT');
+          results.push({ blog_id: blog.id, name: blog.name, status: 'success',
+            posts_seen: posts.length, pages_seen: pages.length });
+        } catch (error) {
+          await client.query('ROLLBACK');
+          throw error;
+        } finally {
+          client.release();
+        }
+      } catch (error) {
+        const message = String(error?.message || 'sync_failed').slice(0, 1000);
+        await query(
+          `UPDATE blogs SET sync_status='error', last_sync_error=$1
+           WHERE id=$2 AND user_id=$3`,
+          [message, blog.id, userId]
+        );
+        await query(
+          `UPDATE sync_runs SET status='error', finished_at=now(),
+             error_message=$1 WHERE id=$2 AND user_id=$3`,
+          [message, runId, userId]
+        );
+        results.push({ blog_id: blog.id, name: blog.name, status: 'error', error: message });
+      }
+    }
+
+    return {
+      total_blogs: remoteBlogs.length,
+      successful_blogs: results.filter(item => item.status === 'success').length,
+      failed_blogs: results.filter(item => item.status === 'error').length,
+      results
+    };
+  }
+
+  return { syncAllBlogs };
+}
