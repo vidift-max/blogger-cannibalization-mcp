@@ -90,3 +90,14 @@ test('syncAllBlogs records a per-blog error and continues to the next blog', asy
   assert.equal(result.results.length, 2);
   assert.ok(updates.some(item => item.sql.includes("sync_status='error'")));
 });
+
+test('sanitizeSyncError redacts bearer tokens and credential query parameters', async () => {
+  const { sanitizeSyncError } = await import('../src/blogger-sync.js');
+  const message = sanitizeSyncError(new Error(
+    'request failed Authorization: Bearer abc.def-123 https://example.test/?access_token=secret-value&key=api-secret'
+  ));
+  assert.match(message, /Bearer \\[redacted\\]/);
+  assert.match(message, /access_token=\\[redacted\\]/);
+  assert.match(message, /key=\\[redacted\\]/);
+  assert.doesNotMatch(message, /abc\\.def-123|secret-value|api-secret/);
+});
