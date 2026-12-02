@@ -5,6 +5,7 @@ import { router } from './routes.js';
 import { handleEditorialMcp } from './editorial-mcp.js';
 import { refreshBloggerCatalog } from './routes.js';
 import { authorizeEditorialMcpRequest, editorialMcpUserId } from './editorial-mcp-auth.js';
+import { migrationControlRouter } from './migration-control.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -42,6 +43,7 @@ app.get('/healthz', async (_req, res) => {
   catch { res.status(503).json({ ok: false }); }
 });
 app.post('/mcp', handleEditorialMcp);
+app.use('/internal/migrations', migrationControlRouter);
 app.use('/internal/editorial-sync', (req, res, next) => {
   const key = `editorial-sync:${req.ip}:${Math.floor(Date.now() / 60000)}`;
   const count = (buckets.get(key) || 0) + 1;
