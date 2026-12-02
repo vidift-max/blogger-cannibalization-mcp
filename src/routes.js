@@ -261,30 +261,71 @@ function uniqueFileName(baseName, usedNames) {
 }
 
 
+function logOAuthStartFailure(stage, error) {
+  const rawKey = process.env.TOKEN_ENCRYPTION_KEY || '';
+  console.error('[oauth-start] failed', JSON.stringify({
+    stage,
+    errorName: error?.name || 'Error',
+    errorCode: error?.code || null,
+    errorMessage:
+      error?.message === 'TOKEN_ENCRYPTION_KEY deve conter 64 caracteres hexadecimais.'
+        ? error.message
+        : null,
+    diagnostics: {
+      encryptionKeyPresent: Boolean(rawKey.trim()),
+      encryptionKeyLength: rawKey.trim().length,
+      encryptionKeyFormatValid: /^[a-f0-9]{64}$/i.test(rawKey.trim()),
+      googleClientIdPresent: Boolean(process.env.GOOGLE_CLIENT_ID),
+      googleClientSecretPresent: Boolean(process.env.GOOGLE_CLIENT_SECRET),
+      googleRedirectUriPresent: Boolean(process.env.GOOGLE_REDIRECT_URI)
+    }
+  }));
+}
+
 router.get('/auth/google', (req, res) => {
+  let state;
   try {
-    const state = createOAuthState();
-    const c = oauthClient();
-    const authUrl = c.generateAuthUrl({
+    state = createOAuthState();
+  } catch (error) {
+    logOAuthStartFailure('createOAuthState', error);
+    return res.status(500).send('Não foi possível iniciar a conexão Google. Consulte os logs técnicos do serviço.');
+  }
+
+  let c;
+  try {
+    c = oauthClient();
+  } catch (error) {
+    logOAuthStartFailure('oauthClient', error);
+    return res.status(500).send('Não foi possível iniciar a conexão Google. Consulte os logs técnicos do serviço.');
+  }
+
+  let authUrl;
+  try {
+    authUrl = c.generateAuthUrl({
       access_type: 'offline',
       prompt: 'consent',
       scope: ['openid', 'email', 'profile', BLOGGER_SCOPE],
       state
     });
-    const redirectUri = new URL(authUrl).searchParams.get('redirect_uri');
-    console.info('[oauth-start]', JSON.stringify({
-      requestHost: req.get('host') || null,
-      configuredRedirectUri: process.env.GOOGLE_REDIRECT_URI || null,
-      authorizationRedirectUri: redirectUri || null
-    }));
-    return res.redirect(authUrl);
   } catch (error) {
-    console.error('[oauth-start] failed', JSON.stringify({
-      errorName: error?.name || 'Error',
-      errorCode: error?.code || null
-    }));
+    logOAuthStartFailure('generateAuthUrl', error);
     return res.status(500).send('Não foi possível iniciar a conexão Google. Consulte os logs técnicos do serviço.');
   }
+
+  let redirectUri;
+  try {
+    redirectUri = new URL(authUrl).searchParams.get('redirect_uri');
+  } catch (error) {
+    logOAuthStartFailure('parseAuthUrl', error);
+    return res.status(500).send('Não foi possível iniciar a conexão Google. Consulte os logs técnicos do serviço.');
+  }
+
+  console.info('[oauth-start]', JSON.stringify({
+    requestHost: req.get('host') || null,
+    configuredRedirectUri: process.env.GOOGLE_REDIRECT_URI || null,
+    authorizationRedirectUri: redirectUri || null
+  }));
+  return res.redirect(authUrl);
 });
 
 
