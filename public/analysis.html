@@ -262,6 +262,16 @@
   </section>
 
 
+  <section class="card" id="domainReplaceCard">
+    <h2>🔁 Substituir domínio antigo nos artigos</h2>
+    <p>Localiza o domínio antigo no HTML dos artigos analisados e prepara propostas individuais. Nada é publicado automaticamente.</p>
+    <label>Domínio antigo <input id="oldDomain" type="text" placeholder="exemplo-antigo.com"></label>
+    <label>Domínio novo <input id="newDomain" type="text" placeholder="exemplo-novo.com"></label>
+    <button id="previewDomainReplace" type="button">🔎 Localizar ocorrências</button>
+    <div id="domainReplaceResults" class="status hidden" aria-live="polite"></div>
+    <button id="createDomainProposals" class="green hidden" type="button">Criar propostas para os artigos encontrados</button>
+    <p class="muted">Caminhos e parâmetros são preservados. As propostas precisam ser revisadas antes de publicar.</p>
+  </section>
   <section class="card" id="feedMonitorCard">
     <h2>🔄 Monitoramento automático do feed</h2>
     <p>Quando ligado, o sistema analisa os artigos sincronizados e procura possíveis conflitos de intenção de busca. A análise é repetida depois das próximas sincronizações.</p>
@@ -575,6 +585,53 @@
   });
   loadFeedMonitor();
 
+  let domainReplaceMatches = [];
+  function cleanDomain(value) {
+    let valueText = String(value || '').trim();
+    if (!valueText) throw new Error('Informe os dois domínios.');
+    if (!/^https?:\/\//i.test(valueText)) valueText = 'https://' + valueText;
+    const parsed = new URL(valueText);
+    return parsed.hostname.toLowerCase().replace(/^www\./, '');
+  }
+  $('previewDomainReplace').addEventListener('click', () => {
+    const box = $('domainReplaceResults');
+    try {
+      const oldHost = cleanDomain($('oldDomain').value);
+      const newHost = cleanDomain($('newDomain').value);
+      if (oldHost === newHost) throw new Error('Os domínios são iguais.');
+      domainReplaceMatches = articles.map(article => {
+        const source = String(article.content_html || '');
+        const lower = source.toLowerCase();
+        const oldLower = oldHost.toLowerCase();
+        let count = 0, at = 0;
+        while ((at = lower.indexOf(oldLower, at)) !== -1) { count++; at += oldLower.length; }
+        return { article, count, proposed: source.replace(new RegExp(oldHost.replace(/\./g, "\\."), "gi"), newHost) };
+      }).filter(item => item.count > 0);
+      box.textContent = domainReplaceMatches.length + ' artigo(s), ' + domainReplaceMatches.reduce((sum,item)=>sum+item.count,0) + ' ocorrência(s) encontradas.';
+      $('createDomainProposals').classList.toggle('hidden', domainReplaceMatches.length === 0);
+    } catch(error) { domainReplaceMatches = []; box.textContent = error.message; $('createDomainProposals').classList.add('hidden'); }
+    box.classList.remove('hidden');
+  });
+  $('createDomainProposals').addEventListener('click', async () => {
+    if (!domainReplaceMatches.length || !confirm('Criar propostas para os artigos encontrados? Nada será publicado.')) return;
+    const button = $('createDomainProposals'); button.disabled = true;
+    let created = 0, errors = 0;
+    try {
+      for (const item of domainReplaceMatches) {
+        const id = item.article.id ?? item.article.post_id;
+        if (!id) { errors++; continue; }
+        const response = await fetch('/api/posts/' + encodeURIComponent(id) + '/proposals', {
+          method:'POST', credentials:'same-origin',
+          headers:{'Content-Type':'application/json','x-csrf-token':getCsrfToken()},
+          body:JSON.stringify({html:item.proposed})
+        });
+        if (response.ok) created++; else errors++;
+      }
+      $('domainReplaceResults').textContent = created + ' proposta(s) criada(s); ' + errors + ' falha(s). Revise em Propostas antes de aprovar qualquer publicação.';
+      button.classList.add('hidden');
+    } catch(error) { $('domainReplaceResults').textContent = 'Erro: ' + error.message; }
+    finally { button.disabled = false; }
+  });
   /*
    * SELEÇÃO E ORGANIZAÇÃO DOS ARTIGOS EM LOTES
    */
@@ -1663,32 +1720,23 @@
 
       card.appendChild(summary);
 
-      problems.forEach(problem => {
-        const box = document.createElement('div');
-        box.className = 'problem';
-
-        const fields = [
-          'Tipo: ' + (problem.type === 'sinal_fraco'
-            ? 'Sinal fraco de sobreposição textual'
-            : 'Possível conflito entre artigos'),
-          'Risco: ' + (problem.risk || 'Não informado'),
-          'Pontuação: ' + (problem.score ?? 'Não informada'),
-          'Artigo relacionado: ' +
-            (problem.relatedArticle?.title || 'Não informado'),
-          'Termos compartilhados: ' +
-            (problem.sharedTerms || []).join(', '),
-          'Recomendação: ' +
-            (problem.recommendation || 'Revisar manualmente.')
-        ];
-
-        fields.forEach(value => {
-          const p = document.createElement('p');
-          p.textContent = value;
-          box.appendChild(p);
+      if (problems.length) {
+        const alertButton = document.createElement('button');
+        alertButton.type = 'button';
+        alertButton.className = 'problem-alert-dot';
+        alertButton.textContent = problems.length + ' alerta(s) — tocar para ver solução';
+        card.appendChild(alertButton);
+        const details = document.createElement('div'); details.className = 'hidden';
+        problems.forEach((problem, index) => {
+          const box = document.createElement('details'); box.className = 'problem-detail';
+          const summary = document.createElement('summary'); summary.textContent = 'Problema ' + (index + 1) + ' · risco ' + (problem.risk || 'a verificar');
+          box.appendChild(summary);
+          ['Pontuação: ' + (problem.score ?? 'Não informada'), 'Artigo relacionado: ' + (problem.relatedArticle?.title || 'Não informado'), 'Termos compartilhados: ' + (problem.sharedTerms || []).join(', '), 'Solução recomendada: ' + (problem.recommendation || 'Revisar manualmente.')].forEach(value => { const p=document.createElement('p'); p.textContent=value; box.appendChild(p); });
+          details.appendChild(box);
         });
-
-        card.appendChild(box);
-      });
+        alertButton.addEventListener('click', () => { const open=details.classList.contains('hidden'); details.classList.toggle('hidden',!open); alertButton.textContent=open?'Fechar soluções':problems.length+' alerta(s) — tocar para ver solução'; });
+        card.appendChild(details);
+      }
 
       const downloadButton = document.createElement('button');
       downloadButton.textContent = '⬇️ Baixar HTML deste artigo';
