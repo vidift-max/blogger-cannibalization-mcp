@@ -955,6 +955,8 @@ router.post(
         client.release();
       }
 
+      const feedChecks = await runEnabledFeedChecks(req.user.id, owned.rows[0].id);
+
       await audit(req.user.id, 'blog_synced', {
         blogId: owned.rows[0].id,
         posts: posts.length
