@@ -51,7 +51,7 @@ app.get('/mcp/health', (_req, res) => {
     ...getEditorialMcpConfig()
   });
 });
-app.get('/feed/editorial', (req, res, next) => {
+app.all('/feed/editorial', (req, res, next) => {
   res.setHeader('Cache-Control', 'no-store, private');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
   const key = `editorial-feed:${req.ip}:${Math.floor(Date.now() / 60000)}`;
