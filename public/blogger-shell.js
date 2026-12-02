@@ -17,8 +17,14 @@
     const sidebar=document.createElement('aside');
     sidebar.className='bc-sidebar';
     sidebar.setAttribute('aria-label','Menu lateral');
+    let issueCount = 0;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem('bloggerSeoAnalysis') || 'null');
+      const list = saved && saved.analysis && Array.isArray(saved.analysis.articles) ? saved.analysis.articles : [];
+      issueCount = list.reduce((sum, article) => sum + (Array.isArray(article.problems) ? article.problems.length : 0), 0);
+    } catch {}
     sidebar.innerHTML='<div class="bc-brand"><span class="bc-brand-mark">B</span><span>Blogger<br>SEO Intelligence</span></div><div class="bc-caption">Espaço de trabalho</div><nav class="bc-nav" aria-label="Navegação principal">'+
-      items.map(item=>'<a href="'+item.href+'" '+(item.match(path)?'aria-current="page"':'')+'><span class="bc-nav-icon">'+item.icon+'</span><span>'+item.label+'</span></a>').join('')+
+      items.map(item=>'<a href="'+item.href+'" '+(item.match(path)?'aria-current="page"':'')+'><span class="bc-nav-icon">'+item.icon+'</span><span>'+item.label+'</span>'+(item.href==='/analysis.html' && issueCount ? '<span class="bc-alert-count" aria-label="'+issueCount+' alertas">'+issueCount+'</span>' : '')+'</a>').join('')+
       '</nav><div class="bc-sidebar-note">Ferramentas para organizar, analisar e revisar o conteúdo dos seus blogs. As alterações só seguem para o Blogger após sua aprovação.</div>';
     const workspace=document.createElement('div');
     workspace.className='bc-workspace';
