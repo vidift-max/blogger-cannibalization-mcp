@@ -9,6 +9,14 @@ function digest(value) {
   return createHash('sha256').update(String(value || '')).digest('hex');
 }
 
+function safeErrorMessage(error) {
+  const raw = String(error?.message || 'Blogger synchronization failed');
+  return raw
+    .replace(/Bearer\\s+[^\\s]+/gi, 'Bearer [redacted]')
+    .replace(/([?&](?:access_token|refresh_token|token|key)=)[^&\\s]+/gi, '$1[redacted]')
+    .slice(0, 500);
+}
+
 function toDate(value) {
   if (!value) return null;
   const date = new Date(value);
@@ -174,7 +182,7 @@ export function createBloggerSyncService({
           client.release();
         }
       } catch (error) {
-        const message = String(error?.message || 'sync_failed').slice(0, 1000);
+        const message = safeErrorMessage(error);
         await query(
           `UPDATE blogs SET sync_status='error', last_sync_error=$1
            WHERE id=$2 AND user_id=$3`,
