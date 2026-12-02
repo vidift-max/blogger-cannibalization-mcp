@@ -20,6 +20,7 @@
   <p>Esta ação executa as migrations pendentes no PostgreSQL existente. Não publica, edita ou exclui artigos no Blogger.</p>
   <p class="warning">Execute somente uma vez e aguarde a resposta. Não atualize a página durante a execução.</p>
   <p id="session">Verificando sessão...</p>
+  <p id="login" hidden>Para continuar, entre primeiro na Central Editorial: <a href="/api/auth/google">Entrar com Google</a>. Depois da autenticação, volte a esta página.</p>
   <button id="run" disabled>Executar migrations 001 e 002</button>
   <pre id="result" aria-live="polite">Aguardando autenticação.</pre>
 </main>
@@ -29,9 +30,10 @@
   const button=document.getElementById('run');
   const output=document.getElementById('result');
   let csrf=null;
+  let needsLogin=false;
   try{
     const response=await fetch('/api/me',{credentials:'same-origin',cache:'no-store'});
-    if(!response.ok) throw new Error(response.status===401?'Entre primeiro na Central Editorial.':'Não foi possível validar a sessão.');
+    if(!response.ok){ needsLogin=response.status===401; throw new Error(needsLogin?'Entre primeiro na Central Editorial.':'Não foi possível validar a sessão.'); }
     const data=await response.json();
     csrf=data.csrf;
     if(!csrf) throw new Error('Token CSRF ausente. Saia e entre novamente.');
@@ -40,6 +42,7 @@
     button.disabled=false;
   }catch(error){
     status.textContent=error.message;
+    if(needsLogin) document.getElementById('login').hidden=false;
     output.textContent='Nenhuma migration foi executada.';
   }
   button.addEventListener('click',async()=>{
