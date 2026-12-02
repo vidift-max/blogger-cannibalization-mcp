@@ -339,6 +339,6 @@ export async function handleEditorialMcp(req, res) {
   }
 }
 
-export async function getEditorialMcpConfig() {
+export function getEditorialMcpConfig() {
   return { configured: isEditorialMcpConfigured() };
 }
