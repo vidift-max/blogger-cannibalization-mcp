@@ -51,6 +51,7 @@ export async function listPosts(auth, blogId) {
         url: p.url || '',
         content_html: p.content || '',
         updated_at: p.updated || null,
+        published_at: p.published || null,
         labels: p.labels || []
       });
     }
