@@ -458,7 +458,7 @@ router.get('/oauth/google/callback', async (req, res, next) => {
             newRefreshTokenPresent: false
           }));
           throw new Error(
-            'A chave de criptografia foi alterada e o Google não enviou um novo token de renovação. A conexão antiga foi preservada. Revogue o acesso antigo do aplicativo na sua Conta Google e tente conectar novamente para emitir um nova credencial.'
+            'A chave de criptografia foi alterada e o Google não enviou um novo token de renovação. A conexão antiga foi preservada. Revogue o acesso antigo do aplicativo na sua Conta Google e tente conectar novamente para emitir uma nova credencial.'
           );
         }
       } else {
