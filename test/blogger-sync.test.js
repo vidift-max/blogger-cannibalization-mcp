@@ -96,8 +96,10 @@ test('sanitizeSyncError redacts bearer tokens and credential query parameters', 
   const message = sanitizeSyncError(new Error(
     'request failed Authorization: Bearer abc.def-123 https://example.test/?access_token=secret-value&key=api-secret'
   ));
-  assert.match(message, /Bearer \\[redacted\\]/);
-  assert.match(message, /access_token=\\[redacted\\]/);
-  assert.match(message, /key=\\[redacted\\]/);
-  assert.doesNotMatch(message, /abc\\.def-123|secret-value|api-secret/);
+  assert.ok(message.includes('Bearer [redacted]'));
+  assert.ok(message.includes('access_token=[redacted]'));
+  assert.ok(message.includes('key=[redacted]'));
+  assert.ok(!message.includes('abc.def-123'));
+  assert.ok(!message.includes('secret-value'));
+  assert.ok(!message.includes('api-secret'));
 });
