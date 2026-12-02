@@ -914,7 +914,9 @@ router.post(
 
           if (target) {
             target.push({
-              type: 'possivel_conflito',
+              type: f.classification === 'sinal_fraco'
+                ? 'sinal_fraco'
+                : 'possivel_conflito',
               risk: f.risk,
               score: f.score,
               relatedArticle:
