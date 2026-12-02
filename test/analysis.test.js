@@ -16,3 +16,15 @@ test('não sinaliza artigos sem relação textual', () => {
   ]);
   assert.equal(out.length, 0);
 });
+
+
+test('preserva sinais fracos de sobreposição textual como LOW', () => {
+  const out = analyzePosts([
+    { id: 1, title: 'U.S. Wages Rose 3.1%, but Real Pay Fell 0.6%: What It Means', content_text: '' },
+    { id: 2, title: 'U.S. Productivity Rose 3.6% in Q3: What It Means for Workers, Pay and Prices', content_text: '' }
+  ]);
+  assert.ok(out.length > 0);
+  assert.equal(out[0].risk, 'LOW');
+  assert.equal(out[0].classification, 'sinal_fraco');
+  assert.ok(out[0].score >= 0.18 && out[0].score < 0.48);
+});
