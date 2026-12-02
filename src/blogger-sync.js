@@ -24,9 +24,12 @@ export function createBloggerSyncService({
   listPages,
   stripHtml
 }) {
-  async function syncAllBlogs(userId) {
+  async function syncAllBlogs(userId, onlyBloggerBlogId = null) {
     const auth = await authForUser(userId);
-    const remoteBlogs = await listBlogs(auth);
+    const discoveredBlogs = await listBlogs(auth);
+    const remoteBlogs = onlyBloggerBlogId
+      ? discoveredBlogs.filter(blog => String(blog.blogger_blog_id) === String(onlyBloggerBlogId))
+      : discoveredBlogs;
     const results = [];
 
     for (const remote of remoteBlogs) {
@@ -181,11 +184,17 @@ export function createBloggerSyncService({
 
     return {
       total_blogs: remoteBlogs.length,
+      discovered_blogs: discoveredBlogs.length,
       successful_blogs: results.filter(item => item.status === 'success').length,
       failed_blogs: results.filter(item => item.status === 'error').length,
       results
     };
   }
 
-  return { syncAllBlogs };
+  return {
+    syncAllBlogs,
+    syncBlog(userId, bloggerBlogId) {
+      return syncAllBlogs(userId, bloggerBlogId);
+    }
+  };
 }
