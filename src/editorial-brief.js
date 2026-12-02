@@ -4,9 +4,11 @@ import { analyzePosts } from './analysis.js';
 function buildEditorialBrief({ corpus, query, sourceTitle = '', limit = 8 }) {
   const searchText = [query, sourceTitle].filter(Boolean).join(' ');
   const context = selectEditorialContext(corpus, searchText, limit);
+  const analysisContext = selectEditorialContext(corpus, searchText,
+    Math.max(12, Math.min(Number(limit) || 8, 20)));
 
   const relevantIds = new Set(
-    context.filter(item => item.document_type === 'article').map(item => String(item.id))
+    analysisContext.filter(item => item.document_type === 'article').map(item => String(item.id))
   );
   const relevantArticles = corpus.filter(item =>
     (item.document_type || 'article') === 'article' && relevantIds.has(String(item.id))
