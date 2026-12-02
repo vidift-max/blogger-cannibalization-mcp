@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Central Editorial — Migração controlada</title>
+  <style>
+    body{font:16px system-ui,sans-serif;max-width:680px;margin:32px auto;padding:0 18px;color:#172033}
+    main{border:1px solid #d9e0ea;border-radius:14px;padding:22px}
+    button{padding:13px 18px;border:0;border-radius:9px;background:#1457c5;color:white;font-weight:700}
+    button:disabled{opacity:.5}
+    pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f2f5f9;padding:14px;border-radius:8px}
+    .warning{color:#8a4b00}
+  </style>
+</head>
+<body>
+<main>
+  <h1>Central Editorial</h1>
+  <h2>Migração controlada do banco</h2>
+  <p>Esta ação executa as migrations pendentes no PostgreSQL existente. Não publica, edita ou exclui artigos no Blogger.</p>
+  <p class="warning">Execute somente uma vez e aguarde a resposta. Não atualize a página durante a execução.</p>
+  <p id="session">Verificando sessão...</p>
+  <button id="run" disabled>Executar migrations 001 e 002</button>
+  <pre id="result" aria-live="polite">Aguardando autenticação.</pre>
+</main>
+<script>
+(async()=>{
+  const status=document.getElementById('session');
+  const button=document.getElementById('run');
+  const output=document.getElementById('result');
+  let csrf=null;
+  try{
+    const response=await fetch('/api/me',{credentials:'same-origin',cache:'no-store'});
+    if(!response.ok) throw new Error(response.status===401?'Entre primeiro na Central Editorial.':'Não foi possível validar a sessão.');
+    const data=await response.json();
+    csrf=data.csrf;
+    if(!csrf) throw new Error('Token CSRF ausente. Saia e entre novamente.');
+    status.textContent='Sessão autenticada. A migração está protegida por sessão e CSRF.';
+    output.textContent='Pronto. Toque no botão somente quando desejar executar.';
+    button.disabled=false;
+  }catch(error){
+    status.textContent=error.message;
+    output.textContent='Nenhuma migration foi executada.';
+  }
+  button.addEventListener('click',async()=>{
+    if(!csrf||button.disabled)return;
+    if(!confirm('Confirmar a execução das migrations pendentes no banco existente?'))return;
+    button.disabled=true;
+    output.textContent='Executando. Aguarde...';
+    try{
+      const response=await fetch('/internal/migrations/apply',{
+        method:'POST',credentials:'same-origin',cache:'no-store',
+        headers:{'X-CSRF-Token':csrf,'Content-Type':'application/json'},
+        body:'{}'
+      });
+      const data=await response.json();
+      output.textContent=JSON.stringify(data,null,2);
+      status.textContent=response.ok?'Execução concluída.':'A execução não foi concluída.';
+    }catch(error){
+      output.textContent='Falha de comunicação. Não repita sem conferir os logs: '+error.message;
+      status.textContent='Resultado não confirmado.';
+    }
+  });
+})();
+</script>
+</body>
+</html>
