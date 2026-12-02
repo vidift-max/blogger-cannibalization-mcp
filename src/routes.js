@@ -436,12 +436,32 @@ router.get('/oauth/google/callback', async (req, res, next) => {
         [uid]
       );
 
-      const refresh =
-        tokens.refresh_token
-          ? encryptSecret(tokens.refresh_token)
-          : prior.rows[0]?.encrypted_refresh_token;
+      if (!tokens.access_token) {
+        throw new Error(
+          'Google não forneceu um novo token de acesso. Nenhuma credencial existente foi alterada; tente conectar novamente.'
+        );
+      }
 
-      if (!refresh) {
+      let refresh;
+      if (tokens.refresh_token) {
+        // A new refresh token is encrypted with the currently configured key.
+        refresh = encryptSecret(tokens.refresh_token);
+      } else if (prior.rows[0]?.encrypted_refresh_token) {
+        // Reuse an existing token only when the current key can decrypt it.
+        // This prevents silently carrying an unusable token across key rotation.
+        try {
+          decryptSecret(prior.rows[0].encrypted_refresh_token);
+          refresh = prior.rows[0].encrypted_refresh_token;
+        } catch {
+          console.error('[oauth-callback] refresh_token_reauthorization_required', JSON.stringify({
+            reason: 'stored_refresh_token_not_decryptable_with_current_key',
+            newRefreshTokenPresent: false
+          }));
+          throw new Error(
+            'A chave de criptografia foi alterada e o Google não enviou um novo token de renovação. A conexão antiga foi preservada. Revogue o acesso antigo do aplicativo na sua Conta Google e tente conectar novamente para emitir um nova credencial.'
+          );
+        }
+      } else {
         throw new Error(
           'Google não forneceu refresh token. Revogue o acesso antigo na conta Google e tente conectar novamente.'
         );
