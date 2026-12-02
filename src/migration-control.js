@@ -1,0 +1,62 @@
+import express from 'express';
+import { pool, migrate } from './db.js';
+import { sha256, safeEqual } from './security.js';
+
+export const migrationControlRouter = express.Router();
+
+const attempts = new Map();
+
+async function requireUser(req, res, next) {
+  try {
+    const sid = req.cookies?.sid;
+    if (!sid) return res.status(401).json({ error: 'not_authenticated' });
+
+    const result = await pool.query(
+      `SELECT u.id, s.csrf_hash
+       FROM user_sessions s
+       JOIN app_users u ON u.id=s.user_id
+       WHERE s.id_hash=$1 AND s.expires_at>now()`,
+      [sha256(sid)]
+    );
+
+    if (!result.rowCount) return res.status(401).json({ error: 'session_expired' });
+    req.migrationUser = result.rows[0];
+    next();
+  } catch (error) {
+    next(error);
+  }
+}
+
+function requireCsrf(req, res, next) {
+  const token = req.get('x-csrf-token');
+  if (!token || !safeEqual(sha256(token), req.migrationUser.csrf_hash)) {
+    return res.status(403).json({ error: 'csrf_invalid' });
+  }
+  next();
+}
+
+migrationControlRouter.post('/apply', requireUser, requireCsrf, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+
+  const allowedUserId = Number(process.env.MIGRATION_ALLOWED_USER_ID);
+  if (!Number.isSafeInteger(allowedUserId) || allowedUserId < 1 ||
+      req.migrationUser.id !== allowedUserId) {
+    return res.status(403).json({ error: 'migration_not_authorized_for_user' });
+  }
+
+  const key = String(req.migrationUser.id);
+  const now = Date.now();
+  const prior = attempts.get(key) || [];
+  const recent = prior.filter(timestamp => now - timestamp < 15 * 60 * 1000);
+  if (recent.length >= 3) return res.status(429).json({ error: 'migration_rate_limit_exceeded' });
+  recent.push(now);
+  attempts.set(key, recent);
+
+  try {
+    const result = await migrate();
+    return res.json({ ok: true, ...result });
+  } catch (error) {
+    console.error('[manual-migration]', error?.message || 'migration_failed');
+    return res.status(500).json({ ok: false, error: 'migration_failed', message: 'A migration falhou. Consulte os logs do serviço antes de tentar novamente.' });
+  }
+});
