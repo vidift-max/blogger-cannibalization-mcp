@@ -463,14 +463,6 @@ function comparePosts(a, b) {
     classification = 'possivel_conflito';
     risk = 'MEDIUM';
 
-  } else if (
-    score >= 0.18 &&
-    (sharedTerms.length >= 1 || hasSharedPhrase)
-  ) {
-
-    // Preserve low-confidence editorial signals without calling them cannibalization.
-    classification = 'sinal_fraco';
-    risk = 'LOW';
   }
 
 
@@ -486,11 +478,6 @@ function comparePosts(a, b) {
 
     recommendation =
       'Há alguma sobreposição temática, mas isso não prova canibalização. Revise a intenção de busca, o tópico principal e os dados do Search Console. Se os tópicos principais forem diferentes, preserve os artigos como conteúdos especializados.';
-
-  } else if (classification === 'sinal_fraco') {
-
-    recommendation =
-      'Sinal fraco de sobreposição textual. Revise manualmente os títulos e trechos relacionados; isso não comprova canibalização nem exige alterar os artigos.';
 
   } else {
 
