@@ -191,7 +191,7 @@ function createServer() {
     }
   }, async ({ document_id, document_type }) => {
     const userId = editorialMcpUserId();
-    const { blogs, corpus } = await loadCorpus(userId);
+    const { blogs, corpus, refreshed_at } = await refreshAndLoadCorpus(userId);
     const item = getDocument(corpus, document_type, document_id);
     if (!item) return result({ error: 'document_not_found' });
     return result({
@@ -211,7 +211,7 @@ function createServer() {
     }
   }, async ({ document_id, document_type, limit }) => {
     const userId = editorialMcpUserId();
-    const { blogs, corpus } = await loadCorpus(userId);
+    const { blogs, corpus, refreshed_at } = await refreshAndLoadCorpus(userId);
     const source = getDocument(corpus, document_type, document_id);
     if (!source) return result({ error: 'document_not_found' });
     const related = selectEditorialContext(
@@ -232,7 +232,7 @@ function createServer() {
     }
   }, async ({ query: queryText, title }) => {
     const userId = editorialMcpUserId();
-    const { blogs, corpus } = await loadCorpus(userId);
+    const { blogs, corpus, refreshed_at } = await refreshAndLoadCorpus(userId);
     const brief = buildEditorialBrief({ corpus, query: queryText, sourceTitle: title || '', limit: 12 });
     const freshness = corpusFreshness(blogs);
     return result({
@@ -256,7 +256,7 @@ function createServer() {
     }
   }, async ({ topic, source_title }) => {
     const userId = editorialMcpUserId();
-    const { blogs, corpus } = await loadCorpus(userId);
+    const { blogs, corpus, refreshed_at } = await refreshAndLoadCorpus(userId);
     const brief = buildEditorialBrief({ corpus, query: topic, sourceTitle: source_title || '', limit: 12 });
     const highRisk = brief.cannibalization_findings.some(item => item.risk === 'HIGH');
     const freshness = corpusFreshness(blogs);
@@ -282,7 +282,7 @@ function createServer() {
     inputSchema: { query: z.string().min(1).max(500), title: z.string().max(300).optional() }
   }, async ({ query: queryText, title }) => {
     const userId = editorialMcpUserId();
-    const { blogs, corpus } = await loadCorpus(userId);
+    const { blogs, corpus, refreshed_at } = await refreshAndLoadCorpus(userId);
     const freshness = corpusFreshness(blogs);
     return result({
       total_blogs: blogs.length,
