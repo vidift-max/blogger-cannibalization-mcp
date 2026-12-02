@@ -28,23 +28,41 @@ async function loadCorpus(userId) {
   const ids = blogs.map(blog => blog.id);
   if (!ids.length) return { blogs, corpus: [] };
 
+  // Schema compatibility: some existing installations have not applied
+  // the editorial-sync migration yet. Detect optional tables/columns rather
+  // than failing the entire live editorial feed on a missing column.
+  const schema = await dbQuery(
+    `SELECT table_name, column_name
+     FROM information_schema.columns
+     WHERE table_schema=current_schema()
+       AND table_name IN ('posts','pages')
+       AND column_name IN ('availability_status')`
+  );
+  const pageTable = await dbQuery(
+    `SELECT 1 FROM information_schema.tables
+     WHERE table_schema=current_schema() AND table_name='pages' LIMIT 1`
+  );
+  const hasPostAvailability = schema.rows.some(row => row.table_name === 'posts');
+  const hasPageAvailability = schema.rows.some(row => row.table_name === 'pages');
+  const postAvailabilityFilter = hasPostAvailability
+    ? " AND availability_status='available'" : '';
+  const pageAvailabilityFilter = hasPageAvailability
+    ? " AND availability_status='available'" : '';
   const [posts, pages] = await Promise.all([
     dbQuery(
       `SELECT id, blog_id, blogger_post_id AS blogger_document_id,
               title, url, content_text, labels, updated_at, published_at
        FROM posts
-       WHERE user_id=$1 AND blog_id=ANY($2::bigint[])
-         AND availability_status='available'`,
+       WHERE user_id=$1 AND blog_id=ANY($2::bigint[])${postAvailabilityFilter}`,
       [userId, ids]
     ),
-    dbQuery(
+    pageTable.rowCount ? dbQuery(
       `SELECT id, blog_id, blogger_page_id AS blogger_document_id,
               title, url, content_text, updated_at
        FROM pages
-       WHERE user_id=$1 AND blog_id=ANY($2::bigint[])
-         AND availability_status='available'`,
+       WHERE user_id=$1 AND blog_id=ANY($2::bigint[])${pageAvailabilityFilter}`,
       [userId, ids]
-    )
+    ) : Promise.resolve({ rows: [] })
   ]);
   const blogMap = new Map(blogs.map(blog => [String(blog.id), blog]));
   const corpus = [
@@ -62,6 +80,15 @@ async function loadCorpus(userId) {
     }))
   ];
   return { blogs, corpus };
+}
+
+async function refreshAndLoadCorpus(userId) {
+  // The editorial gate refreshes Blogger immediately before making a decision.
+  // If Blogger cannot be reached, the tool fails closed instead of treating
+  // stale data as a safe opportunity.
+  const sync = await refreshBloggerCatalog(userId);
+  const loaded = await loadCorpus(userId);
+  return { ...loaded, sync, refreshed_at: new Date().toISOString() };
 }
 
 function corpusFreshness(blogs) {
@@ -140,10 +167,11 @@ function createServer() {
     }
   }, async ({ query: text, limit }) => {
     const userId = editorialMcpUserId();
-    const { blogs, corpus } = await loadCorpus(userId);
+    const { blogs, corpus, refreshed_at } = await refreshAndLoadCorpus(userId);
     const matches = selectEditorialContext(corpus, text, limit || 12);
     return result({
       query: text,
+      refreshed_at,
       total_blogs: blogs.length,
       corpus_size: corpus.length,
       freshness: corpusFreshness(blogs),
@@ -208,6 +236,7 @@ function createServer() {
     const brief = buildEditorialBrief({ corpus, query: queryText, sourceTitle: title || '', limit: 12 });
     const freshness = corpusFreshness(blogs);
     return result({
+      refreshed_at,
       freshness,
       editorial_decision_safe: freshness.status === 'fresh',
       warning: editorialUseWarning(freshness.status),
@@ -232,6 +261,7 @@ function createServer() {
     const highRisk = brief.cannibalization_findings.some(item => item.risk === 'HIGH');
     const freshness = corpusFreshness(blogs);
     return result({
+      refreshed_at,
       opportunity: highRisk ? 'possible_cannibalization'
         : brief.relevant_documents.length ? 'update_or_differentiate_existing'
           : 'new_opportunity_candidate',
@@ -257,6 +287,7 @@ function createServer() {
     return result({
       total_blogs: blogs.length,
       corpus_size: corpus.length,
+      refreshed_at,
       freshness,
       editorial_decision_safe: freshness.status === 'fresh',
       warning: editorialUseWarning(freshness.status),
