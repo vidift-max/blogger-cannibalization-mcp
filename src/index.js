@@ -3,6 +3,8 @@ import cookieParser from 'cookie-parser';
 import { migrate, pool } from './db.js';
 import { router } from './routes.js';
 import { handleEditorialMcp } from './editorial-mcp.js';
+import { refreshBloggerCatalog } from './routes.js';
+import { authorizeEditorialMcpRequest, editorialMcpUserId } from './editorial-mcp-auth.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -40,6 +42,22 @@ app.get('/healthz', async (_req, res) => {
   catch { res.status(503).json({ ok: false }); }
 });
 app.post('/mcp', handleEditorialMcp);
+app.post('/internal/editorial-sync', async (req, res) => {
+  if (!authorizeEditorialMcpRequest(req)) {
+    res.setHeader('WWW-Authenticate', 'Bearer');
+    return res.status(401).json({ error: 'unauthorized' });
+  }
+  const userId = editorialMcpUserId();
+  if (!userId) return res.status(503).json({ error: 'editorial_sync_not_configured' });
+  try {
+    const result = await refreshBloggerCatalog(userId);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(result);
+  } catch (error) {
+    console.error('[scheduled-editorial-sync]', error?.message || 'sync_failed');
+    res.status(500).json({ error: 'editorial_sync_failed' });
+  }
+});
 app.use('/api', router);
 app.use((err, _req, res, _next) => {
   console.error('[request]', err.message);
