@@ -173,6 +173,57 @@ async function audit(userId, eventType, details = {}) {
   );
 }
 
+
+async function runEnabledFeedChecks(userId, onlyBlogId = null) {
+  const enabled = await query(
+    `SELECT b.id, b.name
+     FROM blogs b
+     JOIN LATERAL (
+       SELECT event_type
+       FROM audit_events
+       WHERE user_id=b.user_id
+         AND details->>'blogId'=b.id::text
+         AND event_type IN ('feed_monitoring_enabled','feed_monitoring_disabled')
+       ORDER BY created_at DESC, id DESC
+       LIMIT 1
+     ) setting ON setting.event_type='feed_monitoring_enabled'
+     WHERE b.user_id=$1 AND ($2::bigint IS NULL OR b.id=$2)
+     ORDER BY b.id`,
+    [userId, onlyBlogId]
+  );
+  const results = [];
+  for (const blog of enabled.rows) {
+    const posts = await query(
+      `SELECT id,title,url,content_html,content_text
+       FROM posts
+       WHERE user_id=$1 AND blog_id=$2
+         AND COALESCE(availability_status,'available')='available'
+       ORDER BY id`,
+      [userId, blog.id]
+    );
+    const findings = analyzePosts(posts.rows);
+    const articles = posts.rows.length;
+    await query(
+      `INSERT INTO analysis_runs(user_id,blog_id,result)
+       VALUES($1,$2,$3)`,
+      [userId, blog.id, JSON.stringify({
+        findings,
+        monitored: true,
+        source: 'feed_sync',
+        articles,
+        checked_at: new Date().toISOString()
+      })]
+    );
+    await audit(userId, 'feed_monitoring_check', {
+      blogId: String(blog.id),
+      articles,
+      findings: findings.length
+    });
+    results.push({ blogId: blog.id, articles, findings: findings.length });
+  }
+  return results;
+}
+
 const bloggerSync = createBloggerSyncService({
   pool,
   query,
@@ -184,9 +235,11 @@ const bloggerSync = createBloggerSyncService({
 });
 
 export async function refreshBloggerCatalog(userId, bloggerBlogId = null) {
-  return bloggerBlogId
-    ? bloggerSync.syncBlog(userId, bloggerBlogId)
-    : bloggerSync.syncAllBlogs(userId);
+  const result = bloggerBlogId
+    ? await bloggerSync.syncBlog(userId, bloggerBlogId)
+    : await bloggerSync.syncAllBlogs(userId);
+  await runEnabledFeedChecks(userId, null);
+  return result;
 }
 
 
@@ -609,13 +662,14 @@ router.post(
   async (req, res, next) => {
     try {
       const result = await bloggerSync.syncAllBlogs(req.user.id);
+      const feedChecks = await runEnabledFeedChecks(req.user.id);
       await audit(req.user.id, 'all_blogs_synced', {
         totalBlogs: result.total_blogs,
         successfulBlogs: result.successful_blogs,
         failedBlogs: result.failed_blogs
       });
       res.setHeader('Cache-Control', 'no-store');
-      res.json(result);
+      res.json({ ...result, feedChecks });
     } catch (e) {
       next(e);
     }
@@ -688,6 +742,63 @@ router.get('/blogs', currentUser, async (req, res, next) => {
   }
 });
 
+
+
+/*
+ * Monitoramento do feed: o estado fica registrado no histórico de auditoria.
+ * O processamento automático usa o analisador local após cada sincronização.
+ */
+router.get('/blogs/:blogId/feed-monitor', currentUser, async (req, res, next) => {
+  try {
+    const owned = await query(
+      'SELECT id,name FROM blogs WHERE id=$1 AND user_id=$2',
+      [req.params.blogId, req.user.id]
+    );
+    if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
+    const state = await query(
+      `SELECT event_type, created_at FROM audit_events
+       WHERE user_id=$1 AND details->>'blogId'=$2
+         AND event_type IN ('feed_monitoring_enabled','feed_monitoring_disabled')
+       ORDER BY created_at DESC,id DESC LIMIT 1`,
+      [req.user.id, String(req.params.blogId)]
+    );
+    const lastCheck = await query(
+      `SELECT created_at,details FROM audit_events
+       WHERE user_id=$1 AND event_type='feed_monitoring_check'
+         AND details->>'blogId'=$2
+       ORDER BY created_at DESC,id DESC LIMIT 1`,
+      [req.user.id, String(req.params.blogId)]
+    );
+    res.setHeader('Cache-Control','no-store');
+    res.json({
+      enabled: state.rows[0]?.event_type === 'feed_monitoring_enabled',
+      lastChangedAt: state.rows[0]?.created_at || null,
+      lastCheck: lastCheck.rows[0] || null
+    });
+  } catch (e) { next(e); }
+});
+
+router.post('/blogs/:blogId/feed-monitor', currentUser, requireCsrf, async (req, res, next) => {
+  try {
+    const enabled = req.body?.enabled;
+    if (typeof enabled !== 'boolean') return res.status(400).json({ error: 'enabled_boolean_required' });
+    const owned = await query(
+      'SELECT id FROM blogs WHERE id=$1 AND user_id=$2',
+      [req.params.blogId, req.user.id]
+    );
+    if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
+    await audit(req.user.id, enabled ? 'feed_monitoring_enabled' : 'feed_monitoring_disabled', {
+      blogId: String(req.params.blogId),
+      source: 'user_toggle'
+    });
+    let checks = [];
+    if (enabled) checks = await runEnabledFeedChecks(req.user.id, req.params.blogId);
+    res.setHeader('Cache-Control','no-store');
+    res.json({ enabled, checks, message: enabled
+      ? 'Monitoramento ativado. A análise será repetida nas próximas sincronizações do Blogger.'
+      : 'Monitoramento pausado. Nenhuma nova análise automática será iniciada.' });
+  } catch (e) { next(e); }
+});
 
 /*
  * ============================================================
