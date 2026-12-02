@@ -31,6 +31,10 @@ export function createBloggerSyncService({
       ? discoveredBlogs.filter(blog => String(blog.blogger_blog_id) === String(onlyBloggerBlogId))
       : discoveredBlogs;
     const results = [];
+    if (onlyBloggerBlogId && !remoteBlogs.length) {
+      return { total_blogs: 0, discovered_blogs: discoveredBlogs.length,
+        successful_blogs: 0, failed_blogs: 0, results: [], error: 'blog_not_found' };
+    }
 
     for (const remote of remoteBlogs) {
       const saved = await query(
@@ -89,7 +93,9 @@ export function createBloggerSyncService({
                WHERE posts.content_hash IS DISTINCT FROM EXCLUDED.content_hash
                   OR posts.availability_status <> 'available'
                   OR posts.url IS DISTINCT FROM EXCLUDED.url
-                  OR posts.title IS DISTINCT FROM EXCLUDED.title`,
+                  OR posts.title IS DISTINCT FROM EXCLUDED.title
+                  OR posts.updated_at IS DISTINCT FROM EXCLUDED.updated_at
+                  OR posts.labels IS DISTINCT FROM EXCLUDED.labels`,
               [userId, blog.id, post.blogger_post_id, post.title || '',
                 post.url || '', html, stripHtml(html), post.labels || [],
                 toDate(post.updated_at), toDate(post.published_at), digest(html)]
@@ -118,7 +124,8 @@ export function createBloggerSyncService({
                WHERE pages.content_hash IS DISTINCT FROM EXCLUDED.content_hash
                   OR pages.availability_status <> 'available'
                   OR pages.url IS DISTINCT FROM EXCLUDED.url
-                  OR pages.title IS DISTINCT FROM EXCLUDED.title`,
+                  OR pages.title IS DISTINCT FROM EXCLUDED.title
+                  OR pages.updated_at IS DISTINCT FROM EXCLUDED.updated_at`,
               [userId, blog.id, page.blogger_page_id, page.title || '',
                 page.url || '', html, stripHtml(html), toDate(page.updated_at), digest(html)]
             );
