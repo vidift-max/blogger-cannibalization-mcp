@@ -281,7 +281,7 @@ function createServer() {
 
   server.registerTool('get_editorial_brief', {
     title: 'Get a complete editorial brief',
-    description: 'MANDATORY PRE-SEARCH GATE: call this tool before researching or selecting any finance/business news story. It refreshes all connected Blogger blogs first, then reports existing coverage, cannibalization risks, occupied topics, and safe differentiated angles. If refresh fails or freshness is not fresh, do not proceed with external news research.'
+    description: 'MANDATORY PRE-SEARCH GATE: call this tool before researching or selecting any finance/business news story. It refreshes all connected Blogger blogs first, then reports existing coverage, cannibalization risks, occupied topics, and safe differentiated angles. If refresh fails or freshness is not fresh, do not proceed with external news research.',
     inputSchema: { query: z.string().min(1).max(500), title: z.string().max(300).optional() }
   }, async ({ query: queryText, title }) => {
     const userId = editorialMcpUserId();
