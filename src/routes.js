@@ -39,21 +39,24 @@ function createOAuthState() {
   return `${payload}.${signature}`;
 }
 
-function validateOAuthState(state) {
-  if (typeof state !== 'string') return false;
+function oauthStateFailureReason(state) {
+  if (typeof state !== 'string') return 'state_missing_or_not_string';
   const parts = state.split('.');
-  if (parts.length !== 3) return false;
+  if (parts.length !== 3) return 'state_format_invalid';
   const [issuedAt, nonce, signature] = parts;
-  if (!/^\d{13}$/.test(issuedAt) || !/^[A-Za-z0-9_-]{40,}$/.test(nonce)) return false;
+  if (!/^\d{13}$/.test(issuedAt)) return 'timestamp_format_invalid';
+  if (!/^[A-Za-z0-9_-]{40,}$/.test(nonce)) return 'nonce_format_invalid';
   const age = Date.now() - Number(issuedAt);
-  if (age < 0 || age > 10 * 60 * 1000) return false;
+  if (age < 0) return 'state_from_future';
+  if (age > 10 * 60 * 1000) return 'state_expired';
   const keyHex = process.env.TOKEN_ENCRYPTION_KEY || '';
-  if (!/^[a-f0-9]{64}$/i.test(keyHex)) return false;
+  if (!/^[a-f0-9]{64}$/i.test(keyHex)) return 'encryption_key_missing_or_invalid';
+  if (!/^[A-Za-z0-9_-]+$/.test(signature)) return 'signature_format_invalid';
   const payload = `${issuedAt}.${nonce}`;
   const expected = crypto.createHmac('sha256', Buffer.from(keyHex, 'hex')).update(payload).digest();
-  let received;
-  try { received = Buffer.from(signature, 'base64url'); } catch { return false; }
-  return received.length === expected.length && crypto.timingSafeEqual(received, expected);
+  const received = Buffer.from(signature, 'base64url');
+  if (received.length !== expected.length) return 'signature_length_invalid';
+  return crypto.timingSafeEqual(received, expected) ? null : 'signature_mismatch';
 }
 
 
@@ -254,28 +257,42 @@ function uniqueFileName(baseName, usedNames) {
 
 
 router.get('/auth/google', (req, res) => {
-  const state = createOAuthState();
-  const c = oauthClient();
-
-  res.redirect(
-    c.generateAuthUrl({
+  try {
+    const state = createOAuthState();
+    const c = oauthClient();
+    const authUrl = c.generateAuthUrl({
       access_type: 'offline',
       prompt: 'consent',
-      scope: [
-        'openid',
-        'email',
-        'profile',
-        BLOGGER_SCOPE
-      ],
+      scope: ['openid', 'email', 'profile', BLOGGER_SCOPE],
       state
-    })
-  );
+    });
+    const redirectUri = new URL(authUrl).searchParams.get('redirect_uri');
+    console.info('[oauth-start]', JSON.stringify({
+      requestHost: req.get('host') || null,
+      configuredRedirectUri: process.env.GOOGLE_REDIRECT_URI || null,
+      authorizationRedirectUri: redirectUri || null
+    }));
+    return res.redirect(authUrl);
+  } catch (error) {
+    console.error('[oauth-start] failed', JSON.stringify({
+      errorName: error?.name || 'Error',
+      errorCode: error?.code || null
+    }));
+    return res.status(500).send('Não foi possível iniciar a conexão Google. Consulte os logs técnicos do serviço.');
+  }
 });
 
 
 router.get('/oauth/google/callback', async (req, res, next) => {
   try {
     const { code, state, error: googleError } = req.query;
+    console.info('[oauth-callback] received', JSON.stringify({
+      requestHost: req.get('host') || null,
+      configuredRedirectUri: process.env.GOOGLE_REDIRECT_URI || null,
+      codePresent: typeof code === 'string',
+      statePresent: typeof state === 'string',
+      providerError: typeof googleError === 'string' ? googleError : null
+    }));
 
     if (typeof googleError === 'string') {
       console.warn('[oauth-callback] provider_error', googleError);
@@ -284,11 +301,12 @@ router.get('/oauth/google/callback', async (req, res, next) => {
         .send('O Google não concluiu a autorização (' + googleError + '). Confira a configuração OAuth e tente novamente.');
     }
 
-    if (!validateOAuthState(state)) {
-      console.warn('[oauth-callback] invalid_state', {
-        stateType: typeof state,
+    const stateFailure = oauthStateFailureReason(state);
+    if (stateFailure) {
+      console.warn('[oauth-callback] invalid_state', JSON.stringify({
+        reason: stateFailure,
         codePresent: typeof code === 'string'
-      });
+      }));
       return res
         .status(400)
         .send('A validação de segurança do retorno Google falhou. O servidor registrou o motivo técnico.');
@@ -305,8 +323,23 @@ router.get('/oauth/google/callback', async (req, res, next) => {
     }
 
     const c = oauthClient();
-    const { tokens } = await c.getToken(code);
+    let tokens;
+    try {
+      ({ tokens } = await c.getToken(code));
+    } catch (error) {
+      console.error('[oauth-callback] token_exchange_failed', JSON.stringify({
+        errorName: error?.name || 'Error',
+        errorCode: error?.code || null,
+        httpStatus: error?.response?.status || null
+      }));
+      throw error;
+    }
 
+    console.info('[oauth-callback] token_exchange_succeeded', JSON.stringify({
+      accessTokenPresent: Boolean(tokens?.access_token),
+      refreshTokenPresent: Boolean(tokens?.refresh_token),
+      scopePresent: Boolean(tokens?.scope)
+    }));
     c.setCredentials(tokens);
 
     const oauth2 = google.oauth2({
