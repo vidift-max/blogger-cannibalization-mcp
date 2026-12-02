@@ -1,10 +1,14 @@
 import crypto from 'node:crypto';
 
-const key = () => {
-  const raw = process.env.TOKEN_ENCRYPTION_KEY || '';
-  if (!/^[a-f0-9]{64}$/i.test(raw)) throw new Error('TOKEN_ENCRYPTION_KEY deve conter 64 caracteres hexadecimais.');
+export function getTokenEncryptionKey() {
+  const raw = (process.env.TOKEN_ENCRYPTION_KEY || '').trim();
+  if (!/^[a-f0-9]{64}$/i.test(raw)) {
+    throw new Error('TOKEN_ENCRYPTION_KEY deve conter 64 caracteres hexadecimais.');
+  }
   return Buffer.from(raw, 'hex');
-};
+}
+
+const key = getTokenEncryptionKey;
 export function encryptSecret(value) {
   if (!value) return null;
   const iv = crypto.randomBytes(12);
