@@ -89,6 +89,13 @@
     .article h3 { margin-top: 0; font-size: 17px; }
     .article a { color: #2563eb; word-break: break-all; }
 
+    .problem-alert-dot{display:inline-flex;align-items:center;gap:7px;border:0;border-radius:20px;background:#fff0f0;color:#b42318;padding:7px 11px;font-weight:700;cursor:pointer;animation:bc-pulse 1.2s infinite}
+    .problem-alert-dot::before{content:"";width:9px;height:9px;border-radius:50%;background:#d92d20;box-shadow:0 0 0 3px #fee4e2}
+    @keyframes bc-pulse{50%{opacity:.55}}
+    .problem-detail{margin:10px 0;border:1px solid #fecdca;background:#fffafa;border-radius:10px;padding:12px}
+    .problem-detail summary{cursor:pointer;font-weight:700;color:#b42318}
+    #domainReplaceCard{border:1px solid #f2c7a5;background:#fffaf5}
+    #domainReplaceCard input{display:block;width:100%;max-width:460px;padding:11px;border:1px solid #d0d5dd;border-radius:8px;margin:6px 0 12px}
     .problem {
       background: #fff7ed;
       border-left: 4px solid #ea580c;
