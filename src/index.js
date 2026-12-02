@@ -1,6 +1,6 @@
 import express from 'express';
 import cookieParser from 'cookie-parser';
-import { migrate, pool } from './db.js';
+import { pool } from './db.js';
 import { router } from './routes.js';
 import { handleEditorialMcp } from './editorial-mcp.js';
 import { refreshBloggerCatalog } from './routes.js';
@@ -72,7 +72,6 @@ app.use((err, _req, res, _next) => {
   res.status(500).json({ error: 'internal_error', message: 'Ocorreu um erro interno. Consulte os logs do serviço.' });
 });
 const port = Number(process.env.PORT || 3000);
-await migrate();
 app.listen(port, '0.0.0.0', () => console.log(`Blogger Cannibalization AI listening on ${port}`));
 const shutdown = async () => { await pool.end(); process.exit(0); };
 process.on('SIGTERM', shutdown);
