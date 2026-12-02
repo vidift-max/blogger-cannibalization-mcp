@@ -10,6 +10,9 @@ function buildEditorialBrief({ corpus, query, sourceTitle = '', limit = 8 }) {
   const relevantIds = new Set(
     analysisContext.filter(item => item.document_type === 'article').map(item => String(item.id))
   );
+  const displayedArticleIds = new Set(
+    context.filter(item => item.document_type === 'article').map(item => String(item.id))
+  );
   const relevantArticles = corpus.filter(item =>
     (item.document_type || 'article') === 'article' && relevantIds.has(String(item.id))
   );
@@ -32,7 +35,7 @@ function buildEditorialBrief({ corpus, query, sourceTitle = '', limit = 8 }) {
     findings
       .filter(finding => finding.risk === 'HIGH')
       .flatMap(finding => (finding.posts || []).map(post => String(post.id)))
-      .filter(id => relevantIds.has(id))
+      .filter(id => displayedArticleIds.has(id))
   )];
 
   const occupiedTopics = [
