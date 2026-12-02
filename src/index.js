@@ -2,7 +2,7 @@ import express from 'express';
 import cookieParser from 'cookie-parser';
 import { pool } from './db.js';
 import { router } from './routes.js';
-import { handleEditorialMcp, getEditorialMcpConfig } from './editorial-mcp.js';
+import { handleEditorialMcp, handleReadOnlyEditorialFeed, getEditorialMcpConfig } from './editorial-mcp.js';
 import { refreshBloggerCatalog } from './routes.js';
 import { authorizeEditorialMcpRequest, editorialMcpUserId } from './editorial-mcp-auth.js';
 import { migrationControlRouter } from './migration-control.js';
@@ -51,6 +51,16 @@ app.get('/mcp/health', (_req, res) => {
     ...getEditorialMcpConfig()
   });
 });
+app.get('/feed/editorial', (req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store, private');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  const key = `editorial-feed:${req.ip}:${Math.floor(Date.now() / 60000)}`;
+  const count = (buckets.get(key) || 0) + 1;
+  buckets.set(key, count);
+  if (buckets.size > 5000) buckets.clear();
+  if (count > 10) return res.status(429).json({ error: 'feed_rate_limit_exceeded' });
+  next();
+}, handleReadOnlyEditorialFeed);
 app.post('/mcp', handleEditorialMcp);
 app.use('/internal/migrations', migrationControlRouter);
 app.use('/internal/editorial-sync', (req, res, next) => {
