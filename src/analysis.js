@@ -274,9 +274,9 @@ function detectTopics(text) {
 /*
  * Compara os tópicos dos dois artigos.
  */
-function compareTopics(a, b) {
-  const topicsA = detectTopics(a);
-  const topicsB = detectTopics(b);
+function compareTopics(a, b, preparedA = null, preparedB = null) {
+  const topicsA = preparedA || detectTopics(a);
+  const topicsB = preparedB || detectTopics(b);
 
   const idsA = new Set(topicsA.map(x => x.id));
   const idsB = new Set(topicsB.map(x => x.id));
@@ -326,14 +326,36 @@ function articleText(post) {
   ].join(' ');
 }
 
+// Prepare expensive text features once per post, not once per pair.
+// This keeps the pairwise comparison from repeatedly tokenizing full HTML/text.
+const preparedPostFeatures = new WeakMap();
+
+function preparePostFeatures(post) {
+  const cached = preparedPostFeatures.get(post);
+  if (cached) return cached;
+
+  const text = articleText(post);
+  const features = {
+    titleWords: uniqueWords(post.title),
+    bodyWords: uniqueWords(text),
+    topics: detectTopics(text)
+  };
+
+  preparedPostFeatures.set(post, features);
+  return features;
+}
+
 
 function comparePosts(a, b) {
 
-  const titleA = uniqueWords(a.title);
-  const titleB = uniqueWords(b.title);
+  const featuresA = preparePostFeatures(a);
+  const featuresB = preparePostFeatures(b);
 
-  const bodyA = uniqueWords(articleText(a));
-  const bodyB = uniqueWords(articleText(b));
+  const titleA = featuresA.titleWords;
+  const titleB = featuresB.titleWords;
+
+  const bodyA = featuresA.bodyWords;
+  const bodyB = featuresB.bodyWords;
 
   const sharedTerms = titleA.filter(word =>
     titleB.includes(word)
@@ -363,8 +385,10 @@ function comparePosts(a, b) {
   const difference = intentDifference(titleA, titleB);
 
   const topicInfo = compareTopics(
-    `${a.title || ''} ${a.content_text || a.content_html || ''}`,
-    `${b.title || ''} ${b.content_text || b.content_html || ''}`
+    '',
+    '',
+    featuresA.topics,
+    featuresB.topics
   );
 
   const topicDiff = topicDifference(topicInfo);
