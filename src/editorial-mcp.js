@@ -100,7 +100,7 @@ function corpusFreshness(blogs) {
   return { status: 'fresh', max_age_seconds: 86400 };
 }
 
-function syncMatchesCatalog(sync, blogs) {
+export function syncMatchesCatalog(sync, blogs) {
   const expected = blogs.length;
   return Number(sync?.discovered_blogs) === expected
     && Number(sync?.total_blogs) === expected
