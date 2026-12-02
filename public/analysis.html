@@ -1610,6 +1610,9 @@
         box.className = 'problem';
 
         const fields = [
+          'Tipo: ' + (problem.type === 'sinal_fraco'
+            ? 'Sinal fraco de sobreposição textual'
+            : 'Possível conflito entre artigos'),
           'Risco: ' + (problem.risk || 'Não informado'),
           'Pontuação: ' + (problem.score ?? 'Não informada'),
           'Artigo relacionado: ' +
