@@ -100,6 +100,14 @@ function corpusFreshness(blogs) {
   return { status: 'fresh', max_age_seconds: 86400 };
 }
 
+function syncMatchesCatalog(sync, blogs) {
+  const expected = blogs.length;
+  return Number(sync?.discovered_blogs) === expected
+    && Number(sync?.total_blogs) === expected
+    && Number(sync?.successful_blogs) === expected
+    && Number(sync?.failed_blogs || 0) === 0;
+}
+
 function result(value) {
   return { content: [{ type: 'text', text: JSON.stringify(value, null, 2) }] };
 }
@@ -115,7 +123,7 @@ function createServer() {
     { name: 'blogger-editorial-central', version: '2.1.0' },
     {
       capabilities: { tools: {} },
-      instructions: 'MANDATORY EDITORIAL RULE: Before researching, browsing for, selecting, or drafting any finance/business news story for the connected Blogger blogs, call get_editorial_brief first. That tool refreshes the connected Blogger catalog, then reports existing articles/pages, overlap, occupied topics, and differentiated angles. Do not begin external news research if the tool fails, reports stale/unknown freshness, or editorial_decision_safe is false. Never claim the feed was checked unless this tool returned successfully in the current request.'
+      instructions: 'MANDATORY EDITORIAL RULE: Before researching, browsing for, selecting, or drafting any finance/business news story for the connected Blogger blogs, call get_editorial_brief first. That tool refreshes the connected Blogger catalog, then reports existing articles/pages, overlap, occupied topics, and differentiated angles. Do not begin external news research if refresh fails, any connected blog is missing from the current Blogger discovery, any blog sync fails, freshness is stale/unknown, or editorial_decision_safe is false. Never claim the feed was checked unless this tool returned successfully in the current request.'
     }
   );
 
@@ -242,7 +250,8 @@ function createServer() {
     return result({
       refreshed_at,
       freshness,
-      editorial_decision_safe: freshness.status === 'fresh',
+      editorial_decision_safe: freshness.status === 'fresh' && syncMatchesCatalog(sync, blogs),
+      sync_complete: syncMatchesCatalog(sync, blogs),
       warning: editorialUseWarning(freshness.status),
       classification: brief.cannibalization_findings.some(item => item.risk === 'HIGH')
         ? 'possible_cannibalization'
@@ -300,7 +309,8 @@ function createServer() {
       },
       must_check_before_external_news_research: true,
       freshness,
-      editorial_decision_safe: freshness.status === 'fresh' && Number(sync?.failed_blogs || 0) === 0,
+      editorial_decision_safe: freshness.status === 'fresh' && syncMatchesCatalog(sync, blogs),
+      sync_complete: syncMatchesCatalog(sync, blogs),
       warning: editorialUseWarning(freshness.status),
       brief: buildEditorialBrief({ corpus, query: queryText, sourceTitle: title || '', limit: 12 })
     });
