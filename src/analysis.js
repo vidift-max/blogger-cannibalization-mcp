@@ -462,6 +462,17 @@ function comparePosts(a, b) {
 
     classification = 'possivel_conflito';
     risk = 'MEDIUM';
+
+  } else if (
+    score >= 0.18 &&
+    (sharedTerms.length >= 1 || hasSharedPhrase)
+  ) {
+
+    // Preserve low-confidence editorial signals without calling them cannibalization.
+    classification = 'sinal_fraco';
+    risk = 'LOW';
+    recommendation =
+      'Sinal fraco de sobreposição textual. Revise manualmente os títulos e trechos relacionados; isso não comprova canibalização nem exige alterar os artigos.';
   }
 
 
