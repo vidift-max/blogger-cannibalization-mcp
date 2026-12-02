@@ -1,0 +1,22 @@
+name: Editorial Central CI
+
+on:
+  push:
+    branches:
+      - feat/editorial-central-nine-blogs
+  pull_request:
+    branches:
+      - v2-saas-alpha
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm install --no-audit --no-fund
+      - run: npm run check
+      - run: npm test
