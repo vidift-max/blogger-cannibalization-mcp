@@ -44,7 +44,7 @@ function validateOAuthState(state) {
   const parts = state.split('.');
   if (parts.length !== 3) return false;
   const [issuedAt, nonce, signature] = parts;
-  if (!/^\\d{13}$/.test(issuedAt) || !/^[A-Za-z0-9_-]{40,}$/.test(nonce)) return false;
+  if (!/^\d{13}$/.test(issuedAt) || !/^[A-Za-z0-9_-]{40,}$/.test(nonce)) return false;
   const age = Date.now() - Number(issuedAt);
   if (age < 0 || age > 10 * 60 * 1000) return false;
   const keyHex = process.env.TOKEN_ENCRYPTION_KEY || '';
