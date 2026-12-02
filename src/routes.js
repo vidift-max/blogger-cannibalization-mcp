@@ -8,6 +8,7 @@ import { pool, query } from './db.js';
 import {
   encryptSecret,
   decryptSecret,
+  getTokenEncryptionKey,
   randomToken,
   sha256,
   safeEqual,
@@ -34,7 +35,7 @@ function createOAuthState() {
   const issuedAt = Date.now().toString();
   const nonce = randomToken();
   const payload = `${issuedAt}.${nonce}`;
-  const key = Buffer.from(process.env.TOKEN_ENCRYPTION_KEY, 'hex');
+  const key = getTokenEncryptionKey();
   const signature = crypto.createHmac('sha256', key).update(payload).digest('base64url');
   return `${payload}.${signature}`;
 }
@@ -49,11 +50,15 @@ function oauthStateFailureReason(state) {
   const age = Date.now() - Number(issuedAt);
   if (age < 0) return 'state_from_future';
   if (age > 10 * 60 * 1000) return 'state_expired';
-  const keyHex = process.env.TOKEN_ENCRYPTION_KEY || '';
-  if (!/^[a-f0-9]{64}$/i.test(keyHex)) return 'encryption_key_missing_or_invalid';
+  let encryptionKey;
+  try {
+    encryptionKey = getTokenEncryptionKey();
+  } catch {
+    return 'encryption_key_missing_or_invalid';
+  }
   if (!/^[A-Za-z0-9_-]+$/.test(signature)) return 'signature_format_invalid';
   const payload = `${issuedAt}.${nonce}`;
-  const expected = crypto.createHmac('sha256', Buffer.from(keyHex, 'hex')).update(payload).digest();
+  const expected = crypto.createHmac('sha256', encryptionKey).update(payload).digest();
   const received = Buffer.from(signature, 'base64url');
   if (received.length !== expected.length) return 'signature_length_invalid';
   return crypto.timingSafeEqual(received, expected) ? null : 'signature_mismatch';
