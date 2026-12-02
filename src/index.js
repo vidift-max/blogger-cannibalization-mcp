@@ -2,7 +2,7 @@ import express from 'express';
 import cookieParser from 'cookie-parser';
 import { pool } from './db.js';
 import { router } from './routes.js';
-import { handleEditorialMcp } from './editorial-mcp.js';
+import { handleEditorialMcp, getEditorialMcpConfig } from './editorial-mcp.js';
 import { refreshBloggerCatalog } from './routes.js';
 import { authorizeEditorialMcpRequest, editorialMcpUserId } from './editorial-mcp-auth.js';
 import { migrationControlRouter } from './migration-control.js';
@@ -41,6 +41,15 @@ app.use(express.static('public'));
 app.get('/healthz', async (_req, res) => {
   try { await pool.query('SELECT 1'); res.json({ ok: true }); }
   catch { res.status(503).json({ ok: false }); }
+});
+app.get('/mcp/health', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  res.json({
+    online: true,
+    protocol: 'streamable-http',
+    ...getEditorialMcpConfig()
+  });
 });
 app.post('/mcp', handleEditorialMcp);
 app.use('/internal/migrations', migrationControlRouter);
