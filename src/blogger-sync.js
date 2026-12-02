@@ -122,6 +122,16 @@ export function createBloggerSyncService({
           }
 
           await client.query(
+            `UPDATE posts SET last_seen_at=now(), missing_at=NULL, availability_status='available'
+             WHERE user_id=$1 AND blog_id=$2 AND blogger_post_id = ANY($3::text[])`,
+            [userId, blog.id, postIds]
+          );
+          await client.query(
+            `UPDATE pages SET last_seen_at=now(), missing_at=NULL, availability_status='available'
+             WHERE user_id=$1 AND blog_id=$2 AND blogger_page_id = ANY($3::text[])`,
+            [userId, blog.id, pageIds]
+          );
+          await client.query(
             `UPDATE posts SET availability_status='missing', missing_at=COALESCE(missing_at,now())
              WHERE user_id=$1 AND blog_id=$2 AND NOT (blogger_post_id = ANY($3::text[]))`,
             [userId, blog.id, postIds]
