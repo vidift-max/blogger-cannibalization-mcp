@@ -188,7 +188,7 @@ function createServer() {
     if (!source) return result({ error: 'document_not_found' });
     const related = selectEditorialContext(
       corpus.filter(item => !(item.document_type === document_type && String(item.id) === String(document_id))),
-      [source.title, source.content_text].join(' '),
+      [source.title, String(source.content_text || '').slice(0, 1500)].join(' '),
       limit || 10
     );
     return result({ source: { title: source.title, url: source.url, blog_name: source.blog_name },
