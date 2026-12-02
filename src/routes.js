@@ -1,4 +1,5 @@
 import express from 'express';
+import crypto from 'node:crypto';
 import archiver from 'archiver';
 import { google } from 'googleapis';
 import { createZipImportRouter } from './zip-import.js';
@@ -28,6 +29,33 @@ import { createBloggerSyncService } from './blogger-sync.js';
 export const router = express.Router();
 
 const SESSION_MS = 14 * 24 * 60 * 60 * 1000;
+
+function createOAuthState() {
+  const issuedAt = Date.now().toString();
+  const nonce = randomToken();
+  const payload = `${issuedAt}.${nonce}`;
+  const key = Buffer.from(process.env.TOKEN_ENCRYPTION_KEY, 'hex');
+  const signature = crypto.createHmac('sha256', key).update(payload).digest('base64url');
+  return `${payload}.${signature}`;
+}
+
+function validateOAuthState(state) {
+  if (typeof state !== 'string') return false;
+  const parts = state.split('.');
+  if (parts.length !== 3) return false;
+  const [issuedAt, nonce, signature] = parts;
+  if (!/^\\d{13}$/.test(issuedAt) || !/^[A-Za-z0-9_-]{40,}$/.test(nonce)) return false;
+  const age = Date.now() - Number(issuedAt);
+  if (age < 0 || age > 10 * 60 * 1000) return false;
+  const keyHex = process.env.TOKEN_ENCRYPTION_KEY || '';
+  if (!/^[a-f0-9]{64}$/i.test(keyHex)) return false;
+  const payload = `${issuedAt}.${nonce}`;
+  const expected = crypto.createHmac('sha256', Buffer.from(keyHex, 'hex')).update(payload).digest();
+  let received;
+  try { received = Buffer.from(signature, 'base64url'); } catch { return false; }
+  return received.length === expected.length && crypto.timingSafeEqual(received, expected);
+}
+
 
 const cookieOptions = {
   httpOnly: true,
@@ -226,17 +254,7 @@ function uniqueFileName(baseName, usedNames) {
 
 
 router.get('/auth/google', (req, res) => {
-  const nonce = randomToken();
-
-  res.cookie(
-    'oauth_nonce',
-    nonce,
-    {
-      ...cookieOptions,
-      maxAge: 10 * 60 * 1000
-    }
-  );
-
+  const state = createOAuthState();
   const c = oauthClient();
 
   res.redirect(
@@ -249,7 +267,7 @@ router.get('/auth/google', (req, res) => {
         'profile',
         BLOGGER_SCOPE
       ],
-      state: nonce
+      state
     })
   );
 });
@@ -258,17 +276,9 @@ router.get('/auth/google', (req, res) => {
 router.get('/oauth/google/callback', async (req, res, next) => {
   try {
     const { code, state } = req.query;
-    const expected = req.cookies?.oauth_nonce;
-
-    res.clearCookie(
-      'oauth_nonce',
-      { path: '/' }
-    );
 
     if (
-      !expected ||
-      !state ||
-      !safeEqual(expected, state) ||
+      !validateOAuthState(state) ||
       typeof code !== 'string'
     ) {
       return res
