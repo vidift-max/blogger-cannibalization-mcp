@@ -39,3 +39,14 @@ Não colocar tokens no repositório nem compartilhá-los no chat. Sem essas vari
 ## Limite de integração com ChatGPT
 
 A existência do endpoint MCP não conecta automaticamente o GPT-6. Ainda será necessário cadastrar e autorizar esse endpoint em uma integração MCP compatível com a conta/plataforma ChatGPT utilizada e testar chamadas reais. Até essa etapa, o estado correto é **MCP implementado no servidor / GPT-6 ainda não conectado**.
+
+## Atualização automática gratuita (preparada)
+
+Foi incluído um workflow GitHub Actions diário (08:17 UTC) e execução manual. Ele chama `POST /internal/editorial-sync`, protegido pelo mesmo Bearer token e escopo de usuário do MCP. Não cria um serviço Render adicional.
+
+Para ativá-lo após a integração da branch e a configuração do serviço, cadastrar no repositório GitHub os secrets:
+
+- `EDITORIAL_SYNC_URL`: URL base pública do serviço Render (não usar a URL do Blogger).
+- `EDITORIAL_SYNC_TOKEN`: o mesmo segredo Bearer configurado como `MCP_EDITORIAL_TOKEN`.
+
+Até esses secrets existirem e o workflow estar na branch padrão do repositório, a atualização automática permanece **preparada, mas inativa**. A sincronização manual autenticada continua disponível pela aplicação.
