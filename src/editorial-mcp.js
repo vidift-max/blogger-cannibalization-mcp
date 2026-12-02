@@ -111,8 +111,11 @@ function getDocument(corpus, type, id) {
 
 function createServer() {
   const server = new McpServer(
-    { name: 'blogger-editorial-central', version: '2.0.0' },
-    { capabilities: { tools: {} } }
+    { name: 'blogger-editorial-central', version: '2.1.0' },
+    {
+      capabilities: { tools: {} },
+      instructions: 'MANDATORY EDITORIAL RULE: Before researching, browsing for, selecting, or drafting any finance/business news story for the connected Blogger blogs, call get_editorial_brief first. That tool refreshes the connected Blogger catalog, then reports existing articles/pages, overlap, occupied topics, and differentiated angles. Do not begin external news research if the tool fails, reports stale/unknown freshness, or editorial_decision_safe is false. Never claim the feed was checked unless this tool returned successfully in the current request.'
+    }
   );
 
   server.registerTool('list_blogs', {
