@@ -83,6 +83,35 @@ async function loadCorpus(userId) {
   return { blogs, corpus };
 }
 
+async function assertBloggerSyncSchemaReady() {
+  const required = {
+    blogs: ['sync_status', 'sync_started_at', 'last_sync_error', 'sync_attempts',
+      'last_successful_sync_at', 'last_sync_posts_count', 'last_sync_pages_count'],
+    posts: ['published_at', 'first_seen_at', 'last_seen_at', 'missing_at',
+      'availability_status', 'content_hash'],
+    pages: ['id'],
+    sync_runs: ['id']
+  };
+  const rows = await dbQuery(
+    `SELECT table_name, column_name
+     FROM information_schema.columns
+     WHERE table_schema=current_schema()`
+  );
+  const present = new Set(rows.rows.map(row => `${row.table_name}.${row.column_name}`));
+  const missing = [];
+  for (const [table, columns] of Object.entries(required)) {
+    for (const column of columns) {
+      if (!present.has(`${table}.${column}`)) missing.push(`${table}.${column}`);
+    }
+  }
+  if (missing.length) {
+    const error = new Error('Editorial sync schema is not ready');
+    error.code = 'EDITORIAL_SYNC_SCHEMA_NOT_READY';
+    error.missingSchemaRequirements = missing;
+    throw error;
+  }
+}
+
 async function refreshAndLoadCorpus(userId) {
   // The editorial gate refreshes Blogger immediately before making a decision.
   // If Blogger cannot be reached, the tool fails closed instead of treating
@@ -410,7 +439,16 @@ export async function handleReadOnlyEditorialFeed(req, res) {
       ...(brief ? { requested_topic: queryText, editorial_brief: brief } : {})
     });
   } catch (error) {
-    console.error('[editorial-feed]', error?.message || 'feed_refresh_failed');
+    console.error('[editorial-feed]', error?.code || 'feed_refresh_failed');
+    if (error?.code === 'EDITORIAL_SYNC_SCHEMA_NOT_READY') {
+      return res.status(503).json({
+        online: false,
+        editorial_decision_safe: false,
+        error: 'feed_schema_not_ready',
+        missing_schema_requirements: error.missingSchemaRequirements || [],
+        message: 'The editorial sync database schema is incomplete. Apply the reviewed editorial sync migration before using this feed.'
+      });
+    }
     return res.status(503).json({
       online: false,
       editorial_decision_safe: false,
