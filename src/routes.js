@@ -197,7 +197,6 @@ async function runEnabledFeedChecks(userId, onlyBlogId = null) {
       `SELECT id,title,url,content_html,content_text
        FROM posts
        WHERE user_id=$1 AND blog_id=$2
-         AND COALESCE(availability_status,'available')='available'
        ORDER BY id`,
       [userId, blog.id]
     );
