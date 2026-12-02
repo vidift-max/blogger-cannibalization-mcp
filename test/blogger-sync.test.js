@@ -1,0 +1,92 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createBloggerSyncService } from '../src/blogger-sync.js';
+
+test('syncAllBlogs reconciles every connected blog without deleting missing documents', async () => {
+  const seenSql = [];
+  const query = async (sql, params = []) => {
+    seenSql.push({ sql, params });
+    if (sql.includes('INSERT INTO blogs')) {
+      return { rows: [{ id: 41, blogger_blog_id: 'remote-1', name: 'Blog One', url: 'https://one.example' }] };
+    }
+    if (sql.includes('INSERT INTO sync_runs')) {
+      return { rows: [{ id: 91 }] };
+    }
+    return { rows: [] };
+  };
+  const pool = {
+    async connect() {
+      return {
+        async query(sql, params = []) {
+          seenSql.push({ sql, params });
+          return { rows: [] };
+        },
+        release() {}
+      };
+    }
+  };
+  const service = createBloggerSyncService({
+    pool,
+    query,
+    authForUser: async userId => ({ userId }),
+    listBlogs: async () => [
+      { blogger_blog_id: 'remote-1', name: 'Blog One', url: 'https://one.example' }
+    ],
+    listPosts: async () => [{
+      blogger_post_id: 'post-123', title: 'Article',
+      url: 'https://one.example/article', content_html: '<p>Text</p>',
+      updated_at: '2026-11-30T12:00:00Z', published_at: '2026-11-29T12:00:00Z',
+      labels: ['finance']
+    }],
+    listPages: async () => [{
+      blogger_page_id: 'page-123', title: 'About',
+      url: 'https://one.example/p/about', content_html: '<p>About</p>',
+      updated_at: '2026-11-28T12:00:00Z'
+    }],
+    stripHtml: value => value.replace(/<[^>]+>/g, ' ')
+  });
+
+  const result = await service.syncAllBlogs(7);
+  assert.equal(result.total_blogs, 1);
+  assert.equal(result.successful_blogs, 1);
+  assert.equal(result.failed_blogs, 0);
+  assert.equal(result.results[0].posts_seen, 1);
+  assert.equal(result.results[0].pages_seen, 1);
+  assert.ok(seenSql.some(item => item.sql.includes('INSERT INTO posts')));
+  assert.ok(seenSql.some(item => item.sql.includes('INSERT INTO pages')));
+  assert.ok(seenSql.some(item => item.sql.includes("availability_status='missing'")));
+  assert.ok(seenSql.some(item => item.sql.includes('last_successful_sync_at')));
+  assert.ok(seenSql.every(item => !item.sql.includes('DELETE FROM posts')));
+});
+
+test('syncAllBlogs records a per-blog error and continues to the next blog', async () => {
+  const updates = [];
+  let blogCount = 0;
+  const query = async (sql, params = []) => {
+    if (sql.includes('INSERT INTO blogs')) {
+      blogCount++;
+      return { rows: [{ id: blogCount, blogger_blog_id: `remote-${blogCount}`, name: `Blog ${blogCount}`, url: '' }] };
+    }
+    if (sql.includes('INSERT INTO sync_runs')) return { rows: [{ id: blogCount }] };
+    updates.push({ sql, params });
+    return { rows: [] };
+  };
+  const pool = { async connect() { return { async query() { return { rows: [] }; }, release() {} }; } };
+  const service = createBloggerSyncService({
+    pool, query,
+    authForUser: async () => ({}),
+    listBlogs: async () => [
+      { blogger_blog_id: 'remote-1', name: 'Blog 1', url: '' },
+      { blogger_blog_id: 'remote-2', name: 'Blog 2', url: '' }
+    ],
+    listPosts: async (_auth, id) => { if (id === 'remote-1') throw new Error('temporary Blogger error'); return []; },
+    listPages: async () => [],
+    stripHtml: value => value
+  });
+
+  const result = await service.syncAllBlogs(9);
+  assert.equal(result.failed_blogs, 1);
+  assert.equal(result.successful_blogs, 1);
+  assert.equal(result.results.length, 2);
+  assert.ok(updates.some(item => item.sql.includes("sync_status='error'")));
+});
