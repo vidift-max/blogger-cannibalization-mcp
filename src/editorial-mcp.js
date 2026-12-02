@@ -244,7 +244,7 @@ function createServer() {
     }
   }, async ({ query: queryText, title }) => {
     const userId = editorialMcpUserId();
-    const { blogs, corpus, refreshed_at } = await refreshAndLoadCorpus(userId);
+    const { blogs, corpus, refreshed_at, sync } = await refreshAndLoadCorpus(userId);
     const brief = buildEditorialBrief({ corpus, query: queryText, sourceTitle: title || '', limit: 12 });
     const freshness = corpusFreshness(blogs);
     return result({
@@ -252,7 +252,7 @@ function createServer() {
       freshness,
       editorial_decision_safe: freshness.status === 'fresh' && syncMatchesCatalog(sync, blogs),
       sync_complete: syncMatchesCatalog(sync, blogs),
-      warning: editorialUseWarning(freshness.status),
+      warning: syncMatchesCatalog(sync, blogs) ? editorialUseWarning(freshness.status) : 'Blogger catalog sync is incomplete. Do not rely on this editorial result.',
       classification: brief.cannibalization_findings.some(item => item.risk === 'HIGH')
         ? 'possible_cannibalization'
         : brief.relevant_documents.length ? 'partial_overlap_or_human_review' : 'new_opportunity_candidate',
@@ -269,17 +269,20 @@ function createServer() {
     }
   }, async ({ topic, source_title }) => {
     const userId = editorialMcpUserId();
-    const { blogs, corpus, refreshed_at } = await refreshAndLoadCorpus(userId);
+    const { blogs, corpus, refreshed_at, sync } = await refreshAndLoadCorpus(userId);
     const brief = buildEditorialBrief({ corpus, query: topic, sourceTitle: source_title || '', limit: 12 });
     const highRisk = brief.cannibalization_findings.some(item => item.risk === 'HIGH');
     const freshness = corpusFreshness(blogs);
+    const syncComplete = syncMatchesCatalog(sync, blogs);
     return result({
       refreshed_at,
       opportunity: highRisk ? 'possible_cannibalization'
         : brief.relevant_documents.length ? 'update_or_differentiate_existing'
           : 'new_opportunity_candidate',
       freshness,
-      warning: editorialUseWarning(freshness.status),
+      editorial_decision_safe: freshness.status === 'fresh' && syncComplete,
+      sync_complete: syncComplete,
+      warning: syncComplete ? editorialUseWarning(freshness.status) : 'Blogger catalog sync is incomplete. Do not rely on this editorial result.',
       recommended_next_step: highRisk
         ? 'Review the high-overlap articles and consider updating an existing article before creating a new URL.'
         : brief.relevant_documents.length
@@ -291,7 +294,7 @@ function createServer() {
 
   server.registerTool('get_editorial_brief', {
     title: 'Get a complete editorial brief',
-    description: 'MANDATORY PRE-SEARCH GATE: call this tool before researching or selecting any finance/business news story. It refreshes all connected Blogger blogs first, then reports existing coverage, cannibalization risks, occupied topics, and safe differentiated angles. If refresh fails or freshness is not fresh, do not proceed with external news research.',
+    description: 'MANDATORY PRE-SEARCH GATE: call this tool before researching or selecting any finance/business news story. It refreshes all connected Blogger blogs first, then reports existing coverage, cannibalization risks, occupied topics, and safe differentiated angles. If refresh fails, any connected blog is missing from the current Blogger discovery, any blog sync fails, or freshness is not fresh, do not proceed with external news research.',
     inputSchema: { query: z.string().min(1).max(500), title: z.string().max(300).optional() }
   }, async ({ query: queryText, title }) => {
     const userId = editorialMcpUserId();
@@ -311,7 +314,7 @@ function createServer() {
       freshness,
       editorial_decision_safe: freshness.status === 'fresh' && syncMatchesCatalog(sync, blogs),
       sync_complete: syncMatchesCatalog(sync, blogs),
-      warning: editorialUseWarning(freshness.status),
+      warning: syncMatchesCatalog(sync, blogs) ? editorialUseWarning(freshness.status) : 'Blogger catalog sync is incomplete. Do not start external news research.',
       brief: buildEditorialBrief({ corpus, query: queryText, sourceTitle: title || '', limit: 12 })
     });
   });
