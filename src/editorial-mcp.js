@@ -282,7 +282,7 @@ function createServer() {
     inputSchema: { query: z.string().min(1).max(500), title: z.string().max(300).optional() }
   }, async ({ query: queryText, title }) => {
     const userId = editorialMcpUserId();
-    const { blogs, corpus, refreshed_at } = await refreshAndLoadCorpus(userId);
+    const { blogs, corpus, refreshed_at, sync } = await refreshAndLoadCorpus(userId);
     const freshness = corpusFreshness(blogs);
     return result({
       total_blogs: blogs.length,
