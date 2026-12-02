@@ -263,6 +263,10 @@ function uniqueFileName(baseName, usedNames) {
 
 function logOAuthStartFailure(stage, error) {
   const rawKey = process.env.TOKEN_ENCRYPTION_KEY || '';
+  const normalizedKey = rawKey.trim();
+  const hexCharacterCount = (normalizedKey.match(/[a-f0-9]/gi) || []).length;
+  const whitespaceCharacterCount = (normalizedKey.match(/\\s/g) || []).length;
+  const nonAsciiCharacterCount = (normalizedKey.match(/[^\\x00-\\x7F]/g) || []).length;
   console.error('[oauth-start] failed', JSON.stringify({
     stage,
     errorName: error?.name || 'Error',
@@ -272,9 +276,13 @@ function logOAuthStartFailure(stage, error) {
         ? error.message
         : null,
     diagnostics: {
-      encryptionKeyPresent: Boolean(rawKey.trim()),
-      encryptionKeyLength: rawKey.trim().length,
-      encryptionKeyFormatValid: /^[a-f0-9]{64}$/i.test(rawKey.trim()),
+      encryptionKeyPresent: Boolean(normalizedKey),
+      encryptionKeyLength: normalizedKey.length,
+      encryptionKeyFormatValid: /^[a-f0-9]{64}$/i.test(normalizedKey),
+      encryptionKeyHexCharacterCount: hexCharacterCount,
+      encryptionKeyNonHexCharacterCount: normalizedKey.length - hexCharacterCount,
+      encryptionKeyWhitespaceCharacterCount: whitespaceCharacterCount,
+      encryptionKeyNonAsciiCharacterCount: nonAsciiCharacterCount,
       googleClientIdPresent: Boolean(process.env.GOOGLE_CLIENT_ID),
       googleClientSecretPresent: Boolean(process.env.GOOGLE_CLIENT_SECRET),
       googleRedirectUriPresent: Boolean(process.env.GOOGLE_REDIRECT_URI)
