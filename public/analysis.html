@@ -261,6 +261,19 @@
     <p class="muted" id="blogInfo"></p>
   </section>
 
+
+  <section class="card" id="feedMonitorCard">
+    <h2>🔄 Monitoramento automático do feed</h2>
+    <p>Quando ligado, o sistema analisa os artigos sincronizados e procura possíveis conflitos de intenção de busca. A análise é repetida depois das próximas sincronizações.</p>
+    <label class="selection-option" for="feedMonitorToggle">
+      <input type="checkbox" id="feedMonitorToggle">
+      <span><strong id="feedMonitorLabel">Carregando estado...</strong>
+      <span class="muted">Você pode pausar quando quiser. Nenhum conteúdo será alterado ou publicado.</span></span>
+    </label>
+    <div id="feedMonitorStatus" class="status hidden"></div>
+    <p class="muted">Nota: esta verificação é feita pelo analisador SEO do sistema. O compartilhamento com ChatGPT continua sendo uma ação separada; o ChatGPT não executa tarefas em segundo plano só porque o botão está ligado.</p>
+  </section>
+
   <section class="card">
     <h2>📦 Baixar todos os artigos</h2>
 
@@ -517,6 +530,50 @@
       ? decodeURIComponent(item.substring('csrf='.length))
       : '';
   }
+
+
+  async function loadFeedMonitor() {
+    if (!blogId) return;
+    const toggle = $('feedMonitorToggle');
+    toggle.disabled = true;
+    try {
+      const response = await fetch('/api/blogs/' + encodeURIComponent(blogId) + '/feed-monitor', { credentials: 'same-origin', cache: 'no-store' });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || result.error || 'Falha ao consultar monitoramento.');
+      toggle.checked = result.enabled === true;
+      $('feedMonitorLabel').textContent = result.enabled ? 'FEED LIGADO — monitoramento ativo' : 'FEED DESLIGADO — monitoramento pausado';
+      if (result.lastCheck?.created_at) {
+        const details = result.lastCheck.details || {};
+        showStatus($('feedMonitorStatus'), 'Última verificação: ' + new Date(result.lastCheck.created_at).toLocaleString('pt-BR') + ' · ' + (details.articles || 0) + ' artigos · ' + (details.findings || 0) + ' possíveis conflitos.');
+      }
+    } catch (error) {
+      showStatus($('feedMonitorStatus'), error.message, 'error');
+    } finally {
+      toggle.disabled = false;
+    }
+  }
+
+  $('feedMonitorToggle').addEventListener('change', async event => {
+    const toggle = event.target;
+    toggle.disabled = true;
+    try {
+      const response = await fetch('/api/blogs/' + encodeURIComponent(blogId) + '/feed-monitor', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'x-csrf-token': getCsrfToken() },
+        body: JSON.stringify({ enabled: toggle.checked })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || result.error || 'Não foi possível alterar o feed.');
+      $('feedMonitorLabel').textContent = result.enabled ? 'FEED LIGADO — monitoramento ativo' : 'FEED DESLIGADO — monitoramento pausado';
+      showStatus($('feedMonitorStatus'), result.message + (result.checks?.length ? ' Verificação inicial: ' + result.checks[0].articles + ' artigos, ' + result.checks[0].findings + ' possíveis conflitos.' : ''), 'success');
+    } catch (error) {
+      toggle.checked = !toggle.checked;
+      showStatus($('feedMonitorStatus'), error.message, 'error');
+    } finally {
+      toggle.disabled = false;
+    }
+  });
+  loadFeedMonitor();
 
   /*
    * SELEÇÃO E ORGANIZAÇÃO DOS ARTIGOS EM LOTES
