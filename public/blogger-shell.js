@@ -16,6 +16,7 @@
     shell.className='bc-shell';
     const sidebar=document.createElement('aside');
     sidebar.className='bc-sidebar';
+    sidebar.setAttribute('aria-label','Menu lateral');
     sidebar.innerHTML='<div class="bc-brand"><span class="bc-brand-mark">B</span><span>Blogger<br>SEO Intelligence</span></div><div class="bc-caption">Espaço de trabalho</div><nav class="bc-nav" aria-label="Navegação principal">'+
       items.map(item=>'<a href="'+item.href+'" '+(item.match(path)?'aria-current="page"':'')+'><span class="bc-nav-icon">'+item.icon+'</span><span>'+item.label+'</span></a>').join('')+
       '</nav><div class="bc-sidebar-note">Ferramentas para organizar, analisar e revisar o conteúdo dos seus blogs. As alterações só seguem para o Blogger após sua aprovação.</div>';
@@ -32,16 +33,28 @@
     workspace.append(top,area);
     area.append(content);
     const menu=top.querySelector('.bc-menu');
+    const closeMenu=()=>{
+      shell.classList.remove('bc-menu-open');
+      menu.setAttribute('aria-expanded','false');
+      menu.setAttribute('aria-label','Abrir menu');
+    };
     menu.addEventListener('click',()=>{
       const open=shell.classList.toggle('bc-menu-open');
       menu.setAttribute('aria-expanded',String(open));
+      menu.setAttribute('aria-label',open?'Fechar menu':'Abrir menu');
+    });
+    sidebar.querySelectorAll('.bc-nav a').forEach(link=>{
+      link.addEventListener('click',()=>{if(window.innerWidth<=640) closeMenu();});
     });
     document.addEventListener('click',event=>{
-      if(window.innerWidth<=800 && shell.classList.contains('bc-menu-open') &&
-        !sidebar.contains(event.target) && !menu.contains(event.target)){
-        shell.classList.remove('bc-menu-open');
-        menu.setAttribute('aria-expanded','false');
-      }
+      if(window.innerWidth<=640 && shell.classList.contains('bc-menu-open') &&
+        !sidebar.contains(event.target) && !menu.contains(event.target)) closeMenu();
+    });
+    document.addEventListener('keydown',event=>{
+      if(event.key==='Escape' && shell.classList.contains('bc-menu-open')) closeMenu();
+    });
+    window.addEventListener('resize',()=>{
+      if(window.innerWidth>640) closeMenu();
     });
   };
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start,{once:true});
