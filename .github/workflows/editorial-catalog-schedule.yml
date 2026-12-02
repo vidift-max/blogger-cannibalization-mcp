@@ -8,20 +8,18 @@ on:
 jobs:
   sync:
     runs-on: ubuntu-latest
+    env:
+      EDITORIAL_SYNC_URL: ${{ secrets.EDITORIAL_SYNC_URL }}
+      EDITORIAL_SYNC_TOKEN: ${{ secrets.EDITORIAL_SYNC_TOKEN }}
     steps:
-      - name: Check scheduler configuration
-        run: |
-          if [ -z "${{ secrets.EDITORIAL_SYNC_URL }}" ] || [ -z "${{ secrets.EDITORIAL_SYNC_TOKEN }}" ]; then
-            echo "Editorial sync secrets are not configured; scheduled sync skipped."
-            exit 0
-          fi
       - name: Synchronize all connected Blogger blogs
-        env:
-          EDITORIAL_SYNC_URL: ${{ secrets.EDITORIAL_SYNC_URL }}
-          EDITORIAL_SYNC_TOKEN: ${{ secrets.EDITORIAL_SYNC_TOKEN }}
+        if: ${{ env.EDITORIAL_SYNC_URL != '' && env.EDITORIAL_SYNC_TOKEN != '' }}
         run: |
           curl --fail --silent --show-error \
             --request POST "${EDITORIAL_SYNC_URL%/}/internal/editorial-sync" \
             --header "Authorization: Bearer ${EDITORIAL_SYNC_TOKEN}" \
             --header "Content-Type: application/json" \
             --data '{}'
+      - name: Report missing configuration
+        if: ${{ env.EDITORIAL_SYNC_URL == '' || env.EDITORIAL_SYNC_TOKEN == '' }}
+        run: echo "Scheduled sync is prepared but inactive until EDITORIAL_SYNC_URL and EDITORIAL_SYNC_TOKEN are configured as repository secrets."
