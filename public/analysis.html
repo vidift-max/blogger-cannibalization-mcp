@@ -1741,6 +1741,28 @@
           details.appendChild(box);
         });
         alertButton.addEventListener('click', () => { const open=details.classList.contains('hidden'); details.classList.toggle('hidden',!open); alertButton.textContent=open?'Fechar soluções':problems.length+' alerta(s) — tocar para ver solução'; });
+        const prepareButton = document.createElement('button');
+        prepareButton.type = 'button';
+        prepareButton.className = 'orange';
+        prepareButton.textContent = '🛠 Preparar correção deste artigo';
+        prepareButton.style.marginTop = '10px';
+        prepareButton.addEventListener('click', () => {
+          if (postId === undefined || postId === null) {
+            alert('O ID interno deste artigo não está disponível. Sincronize o blog novamente.');
+            return;
+          }
+          if (!selectionCheckbox.checked) {
+            selectionCheckbox.checked = true;
+            selectionCheckbox.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+          const batchControls = document.querySelector('.batch-controls');
+          if (batchControls) {
+            batchControls.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+          const status = $('batchActionStatus');
+          showStatus(status, 'Artigo selecionado. Escolha um lote existente ou crie um novo e toque em “Adicionar selecionados ao lote”. A proposta será revisada antes de qualquer publicação.', 'success');
+        });
+        details.appendChild(prepareButton);
         card.appendChild(details);
       }
 
