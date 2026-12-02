@@ -47,9 +47,14 @@ export function selectEditorialContext(corpus = [], queryText = '', limit = 8) {
 
       return {
         id: item.id,
+        blog_id: item.blog_id || null,
+        blog_name: item.blog_name || '',
+        blog_url: item.blog_url || '',
         title: item.title || '',
         url: item.url || '',
         document_type: item.document_type || 'article',
+        published_at: item.published_at || null,
+        updated_at: item.updated_at || null,
         labels: Array.isArray(item.labels) ? item.labels : [],
         score,
         query_coverage: Number(queryCoverage.toFixed(3)),
