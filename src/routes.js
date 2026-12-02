@@ -275,15 +275,33 @@ router.get('/auth/google', (req, res) => {
 
 router.get('/oauth/google/callback', async (req, res, next) => {
   try {
-    const { code, state } = req.query;
+    const { code, state, error: googleError } = req.query;
 
-    if (
-      !validateOAuthState(state) ||
-      typeof code !== 'string'
-    ) {
+    if (typeof googleError === 'string') {
+      console.warn('[oauth-callback] provider_error', googleError);
       return res
         .status(400)
-        .send('Autorização Google inválida. Tente conectar novamente.');
+        .send('O Google não concluiu a autorização (' + googleError + '). Confira a configuração OAuth e tente novamente.');
+    }
+
+    if (!validateOAuthState(state)) {
+      console.warn('[oauth-callback] invalid_state', {
+        stateType: typeof state,
+        codePresent: typeof code === 'string'
+      });
+      return res
+        .status(400)
+        .send('A validação de segurança do retorno Google falhou. O servidor registrou o motivo técnico.');
+    }
+
+    if (typeof code !== 'string') {
+      console.warn('[oauth-callback] missing_code', {
+        codeType: typeof code,
+        stateValid: true
+      });
+      return res
+        .status(400)
+        .send('O Google retornou sem código de autorização. Verifique a configuração OAuth.');
     }
 
     const c = oauthClient();
