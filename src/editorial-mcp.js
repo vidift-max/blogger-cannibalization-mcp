@@ -383,9 +383,12 @@ export async function handleReadOnlyEditorialFeed(req, res) {
       read_only: true,
       refreshed_at,
       freshness,
-      editorial_decision_safe: freshness.status === 'fresh' && Number(sync?.failed_blogs || 0) === 0,
+      editorial_decision_safe: freshness.status === 'fresh' && syncMatchesCatalog(sync, blogs),
+      sync_complete: syncMatchesCatalog(sync, blogs),
       sync_summary: {
         total_blogs: blogs.length,
+        discovered_blogs: Number(sync?.discovered_blogs || 0),
+        attempted_blogs: Number(sync?.total_blogs || 0),
         successful_blogs: Number(sync?.successful_blogs || 0),
         failed_blogs: Number(sync?.failed_blogs || 0),
         total_documents: corpus.length
