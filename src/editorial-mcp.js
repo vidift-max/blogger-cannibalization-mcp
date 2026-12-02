@@ -1,3 +1,4 @@
+import { sha256, safeEqual } from './security.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
@@ -339,6 +340,67 @@ export async function handleEditorialMcp(req, res) {
   } catch (error) {
     console.error('[editorial-mcp]', error?.message || 'request_failed');
     if (!res.headersSent) res.status(500).json({ error: 'editorial_mcp_internal_error' });
+  }
+}
+
+export async function handleReadOnlyEditorialFeed(req, res) {
+  const expected = String(process.env.EDITORIAL_FEED_TOKEN || '').trim();
+  const supplied = String(req.query?.key || '');
+  if (!expected || !supplied || !safeEqual(sha256(supplied), sha256(expected))) {
+    return res.status(404).json({ error: 'not_found' });
+  }
+  if (String(req.method).toUpperCase() !== 'GET') {
+    res.setHeader('Allow', 'GET');
+    return res.status(405).json({ error: 'method_not_allowed' });
+  }
+  const userId = editorialMcpUserId();
+  if (!userId) return res.status(503).json({ error: 'feed_not_configured' });
+  try {
+    const { blogs, corpus, sync, refreshed_at } = await refreshAndLoadCorpus(userId);
+    const freshness = corpusFreshness(blogs);
+    const queryText = String(req.query?.q || '').slice(0, 500);
+    const brief = queryText
+      ? buildEditorialBrief({ corpus, query: queryText, limit: 12 })
+      : null;
+    res.setHeader('Cache-Control', 'no-store, private');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    return res.json({
+      online: true,
+      read_only: true,
+      refreshed_at,
+      freshness,
+      editorial_decision_safe: freshness.status === 'fresh' && Number(sync?.failed_blogs || 0) === 0,
+      sync_summary: {
+        total_blogs: blogs.length,
+        successful_blogs: Number(sync?.successful_blogs || 0),
+        failed_blogs: Number(sync?.failed_blogs || 0),
+        total_documents: corpus.length
+      },
+      blogs: blogs.map(blog => ({
+        name: blog.name, url: blog.url, synced_at: blog.synced_at,
+        sync_status: blog.sync_status
+      })),
+      documents: corpus.map(item => ({
+        type: item.document_type,
+        blog: item.blog_name,
+        title: item.title,
+        url: item.url,
+        published_at: item.published_at || null,
+        updated_at: item.updated_at || null,
+        labels: item.labels || [],
+        excerpt: String(item.content_text || '').slice(0, 600)
+      })),
+      ...(brief ? { requested_topic: queryText, editorial_brief: brief } : {})
+    });
+  } catch (error) {
+    console.error('[editorial-feed]', error?.message || 'feed_refresh_failed');
+    return res.status(503).json({
+      online: false,
+      editorial_decision_safe: false,
+      error: 'feed_refresh_failed',
+      message: 'The Blogger catalog could not be refreshed. Do not start external news research.'
+    });
   }
 }
 
