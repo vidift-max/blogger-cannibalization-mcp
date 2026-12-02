@@ -16,7 +16,7 @@ export const pool = new Pool({
 export async function migrate() {
   const directory = path.join(process.cwd(), 'db/migrations');
   const files = (await fs.readdir(directory))
-    .filter(file => /^\\d+_[a-z0-9_-]+\\.sql$/i.test(file))
+    .filter(file => /^\d+_[a-z0-9_-]+\.sql$/i.test(file))
     .sort();
 
   for (const file of files) {
