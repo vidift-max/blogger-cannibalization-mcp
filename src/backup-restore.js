@@ -76,6 +76,8 @@ function validateBloggerBackup(files, manifest) {
   if (!blogger || blogger.completed !== true || !Array.isArray(blogger.blogs) ||
       !Number.isSafeInteger(blogger.registeredBlogs) || blogger.registeredBlogs < 0 ||
       !Number.isSafeInteger(blogger.apiVisibleBlogs) || blogger.apiVisibleBlogs < blogger.registeredBlogs ||
+      !Array.isArray(blogger.unregisteredApiBlogIds) ||
+      blogger.apiVisibleBlogs !== blogger.registeredBlogs + blogger.unregisteredApiBlogIds.length ||
       blogger.registeredBlogs !== blogger.blogs.length ||
       !Number.isSafeInteger(blogger.articles) || blogger.articles < 0 ||
       !Number.isSafeInteger(blogger.pages) || blogger.pages < 0) {
@@ -84,9 +86,15 @@ function validateBloggerBackup(files, manifest) {
 
   const byId = new Map();
   const directoryOwners = new Map();
+  const unregisteredIds = new Set();
+  for (const value of blogger.unregisteredApiBlogIds) {
+    const id = String(value || '');
+    if (!id || unregisteredIds.has(id)) throw new Error('Inventário de blogs visíveis sem cadastro contém ID ausente ou duplicado.');
+    unregisteredIds.add(id);
+  }
   for (const blog of blogger.blogs) {
     const id = String(blog?.blogger_blog_id || '');
-    if (!id || byId.has(id)) throw new Error('Blog ausente ou duplicado no manifesto Blogger.');
+    if (!id || byId.has(id) || unregisteredIds.has(id)) throw new Error('Blog ausente, duplicado ou classificado em inventários conflitantes no manifesto Blogger.');
     const directory = id.replace(/[^a-zA-Z0-9_-]/g, '_');
     if (!directory) throw new Error('Identificador de blog inválido no manifesto Blogger.');
     const existingOwner = directoryOwners.get(directory);
@@ -103,6 +111,11 @@ function validateBloggerBackup(files, manifest) {
     }
     validateBloggerPaginationEvidence(blog.pagination?.articles, id + ' / artigos');
     validateBloggerPaginationEvidence(blog.pagination?.pages, id + ' / páginas');
+    const articleEvidenceCount = blog.pagination.articles.pages.reduce((sum, page) => sum + page.returnedItems, 0);
+    const pageEvidenceCount = blog.pagination.pages.pages.reduce((sum, page) => sum + page.returnedItems, 0);
+    if (articleEvidenceCount !== blog.articles || pageEvidenceCount !== blog.pages) {
+      throw new Error('Contagem da evidência de paginação divergente para ' + id + '.');
+    }
     byId.set(id, { blog, directory, articles: 0, pages: 0, postIds: new Set(), pageIds: new Set() });
   }
 
