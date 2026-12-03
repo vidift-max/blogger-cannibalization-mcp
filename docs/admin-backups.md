@@ -42,7 +42,7 @@ Antes de qualquer recuperação, preserve a variável `TOKEN_ENCRYPTION_KEY` ori
 
 ## Validação de cobertura Blogger
 
-O validador não considera suficiente a integridade dos checksums. Ele também exige inventário individual de todos os blogs registrados, resultado final `complete`, evidência de paginação concluída para artigos e páginas, sequência das partes, identificadores únicos de conteúdo e correspondência entre contagens por blog, totais globais e JSONs efetivamente presentes no ZIP.
+O validador não considera suficiente a integridade dos checksums. Ele também exige inventário individual de todos os blogs registrados, resultado final `complete`, evidência de paginação concluída para artigos e páginas, sequência das partes, tipo de registro (`article`/`page`), conteúdo HTML textual, identificadores únicos de conteúdo e correspondência entre soma dos itens reportados por página, contagens por blog, totais globais e JSONs efetivamente presentes no ZIP. O inventário também reconcilia a quantidade de blogs visíveis pela API com os blogs registrados e os IDs visíveis não cadastrados.
 
 Um blog sem artigos e sem páginas só é considerado exportado quando ambas as consultas foram concluídas e registradas explicitamente como vazias. Se um blog estiver ausente do manifesto, se faltar um lote ou se as contagens divergirem, a validação rejeita o pacote como incompleto.
 
