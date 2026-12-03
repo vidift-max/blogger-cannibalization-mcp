@@ -122,6 +122,7 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
     const key = String(req.admin.id);
     const previous = lastExportByUser.get(key) || 0;
     if (now - previous < 5 * 60 * 1000) {
+      updateExportProgress(exportRunId, { status: 'failed', stage: 'failed', error: 'backup_rate_limited' });
       return res.status(429).json({ error: 'backup_rate_limited', retryAfterSeconds: Math.ceil((5 * 60 * 1000 - (now - previous)) / 1000) });
     }
     lastExportByUser.set(key, now);
@@ -367,7 +368,24 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
 
     const manifestContent = JSON.stringify(manifest, null, 2);
     archive.append(manifestContent, { name: 'manifest.json' });
-    await archive.finalize();
+    await new Promise((resolve, reject) => {
+      const cleanup = () => {
+        res.off('finish', onFinish);
+        res.off('close', onClose);
+        res.off('error', onError);
+      };
+      const onFinish = () => { cleanup(); resolve(); };
+      const onClose = () => {
+        cleanup();
+        if (res.writableFinished) resolve();
+        else reject(new Error('O cliente encerrou a conexão antes de receber o ZIP completo.'));
+      };
+      const onError = error => { cleanup(); reject(error); };
+      res.once('finish', onFinish);
+      res.once('close', onClose);
+      res.once('error', onError);
+      archive.finalize();
+    });
     updateExportProgress(exportRunId, { status: 'completed', stage: 'completed' });
     try {
       await query(
