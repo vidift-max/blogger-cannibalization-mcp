@@ -7,10 +7,13 @@ on:
     paths:
       - 'src/admin-backup.js'
       - 'src/blogger.js'
+      - 'src/backup-restore.js'
+      - 'scripts/restore-admin-backup.js'
       - 'src/security.js'
       - 'private/admin-backup.html'
       - 'test/admin-backup-contract.test.js'
       - 'test/blogger-backup.test.js'
+      - 'test/backup-restore.test.js'
       - 'test/security.test.js'
       - 'src/index.js'
       - 'package.json'
