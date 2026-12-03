@@ -8,6 +8,7 @@ import { readAndValidateBackupZip, MAX_UPLOAD_BYTES } from '../src/backup-upload
 import {
   validateBackupEntries,
   assertRowsMatchSchema,
+  validateOAuthTokenDecryption,
   orderTablesByForeignKeys,
   assertIsolatedRestoreTarget,
   runRestoreTransaction
@@ -471,4 +472,29 @@ test('rejects a legacy exporter email that matches multiple database users', () 
   files.set('manifest.json', Buffer.from(JSON.stringify(manifest)));
   refreshFixtureChecksums(files);
   assert.throws(() => validateBackupEntries(files), /usuário que gerou o backup não corresponde a um registro único/);
+});
+
+
+test('validates archived OAuth ciphertext without returning plaintext tokens', () => {
+  const result = validateOAuthTokenDecryption(new Map([['oauth_tokens', [{
+    encrypted_access_token: 'ciphertext-access',
+    encrypted_refresh_token: 'ciphertext-refresh'
+  }]]]), value => 'decrypted:' + value);
+  assert.deepEqual(result, { tokenRows: 1, decryption: 'passed' });
+  assert.equal(JSON.stringify(result).includes('decrypted:'), false);
+});
+
+test('rejects archived OAuth tokens that cannot be decrypted with the configured key', () => {
+  assert.throws(() => validateOAuthTokenDecryption(new Map([['oauth_tokens', [{
+    encrypted_access_token: 'ciphertext-access',
+    encrypted_refresh_token: 'ciphertext-refresh'
+  }]]]), () => { throw new Error('authentication tag mismatch'); }),
+  /Não foi possível descriptografar os tokens OAuth/);
+});
+
+test('rejects missing encrypted OAuth token values before declaring recovery ready', () => {
+  assert.throws(() => validateOAuthTokenDecryption(new Map([['oauth_tokens', [{
+    encrypted_access_token: '',
+    encrypted_refresh_token: 'ciphertext-refresh'
+  }]]]), value => value), /tokens OAuth ausentes ou inválidos/);
 });
