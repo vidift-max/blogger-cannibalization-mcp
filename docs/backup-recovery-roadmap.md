@@ -114,3 +114,22 @@ Revisar diff, CI, riscos e custos. Abrir PR para revisão. Só publicar em produ
 
 - O guia de restauração foi corrigido: `DATABASE_URL` permanece como referência da aplicação e `RESTORE_DATABASE_URL` aponta exclusivamente para o banco descartável. As duas URLs não podem identificar o mesmo host/porta/banco.
 - A CI #89 comprova o HEAD `f9487f1cf967b39e0c2934c9e74267a7b255cd35`; qualquer commit posterior deve ter sua própria execução conferida antes de declarar o HEAD validado.
+
+
+## Nova execução — cobertura dos nove blogs e validação semântica Blogger
+
+**Data:** 3 de dezembro de 2026  
+**Branch:** `feat/professional-backup-recovery-center`
+
+1. **Inventário:** foi recuperada a conclusão das auditorias do ZIP de 03/12: arquivo e checksums íntegros, mas cobertura incompleta; Vitanique (`5569254329081002661`) estava cadastrado sem diretório/conteúdo e sem entrada individual no manifesto.
+2. **Inventário API:** `listBlogs` agora percorre todas as páginas da lista de blogs, rejeita IDs ausentes/duplicados, tokens repetidos e limite de paginação.
+3. **Testes de inventário:** adicionados testes para duas páginas de blogs, IDs duplicados, ID ausente e token repetido.
+4. **Contrato de cobertura:** o validador exige inventário individual de todos os blogs registrados, estado final completo, resultados `empty` ou `with_content`, totais por blog e totais globais.
+5. **Prova de paginação:** cada blog precisa demonstrar consulta concluída de artigos e páginas; coleção vazia é válida apenas quando a chamada final sem token de continuação foi registrada.
+6. **Verificação dos lotes:** o validador confere caminho/diretório do blog, tipo de coleção, número sequencial da parte, quantidade de itens, IDs de conteúdo únicos e correspondência com as contagens declaradas.
+7. **Rejeição de incompletude:** pacotes com blog omitido, paginação incompleta, conteúdo ausente, totais divergentes, diretório sem blog ou blog marcado falsamente como vazio são recusados.
+8. **Painel:** a resposta de validação agora inclui contagem de blogs/artigos/páginas e relatório por blog; a interface do tablet mostra os resultados individuais sem executar restauração.
+9. **Testes:** fixtures de restauração atualizadas para o contrato explícito Blogger; testes de regressão cobrem as falhas de cobertura. A CI da execução está em andamento e precisa ser confirmada no HEAD final.
+10. **Decisão:** o ZIP antigo permanece evidência e pode ser rejeitado pelo novo validador por falta de prova individual; não foi modificado nem restaurado. A validação do arquivo real depende de ele estar disponível como anexo para upload no painel após a implantação autorizada do código.
+
+**Limite atual:** a execução não consultou a conta Blogger real, não regenerou o backup, não alterou produção, não fez merge e não fez deploy. O diagnóstico definitivo da causa da ausência do Vitanique depende de consultar os logs da exportação original e/ou testar o acesso atual à API com a conta autorizada.
