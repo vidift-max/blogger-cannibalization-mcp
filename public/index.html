@@ -171,6 +171,7 @@ body{background:#f8f9fa;color:var(--bi-ink)}
   function riskClass(problem){return problem.risk==='HIGH'?'red':problem.risk==='MEDIUM'?'orange':'yellow';}
   function renderGlobalSummary(){
     var entries=Object.keys(analysesByBlog);
+    if(!entries.length){$('globalAlertSummary').innerHTML='<strong>Resumo geral dos blogs</strong><div class="bi-muted">Aguardando a primeira análise de todos os blogs.</div>';return;}
     var high=0,medium=0,low=0,articles=0,pages=0;
     entries.forEach(function(id){
       var data=analysesByBlog[id]||{};
@@ -237,7 +238,7 @@ body{background:#f8f9fa;color:var(--bi-ink)}
       var sync=await api('/blogs/sync-all',{method:'POST',body:'{}'});
       var succeeded=(sync.successful_blogs||0),failed=(sync.failed_blogs||0);
       analysesByBlog={};inventoriesByBlog={};blogScanErrors={};
-      await loadStatus();
+      await loadBlogs();
       status('Sincronização concluída. Analisando individualmente cada blog, sem alterar o Blogger…','');
       for(var i=0;i<blogs.length;i++){
         var blog=blogs[i],id=String(blog.id);
