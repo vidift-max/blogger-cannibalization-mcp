@@ -7,16 +7,29 @@ Configure `ADMIN_EMAILS` no ambiente do serviço Render com o e-mail da conta Go
 
 ## Exportação
 O administrador baixa um ZIP diretamente pelo navegador. O ZIP contém:
-- `manifest.json`: data, escopo, contagem por tabela e SHA-256 de cada JSON exportado;
+- `manifest.json`: data, escopo, contagem por tabela, SHA-256 de cada JSON, inventário dos blogs registrados e estado de exportação individual;
 - `database/schema-inventory.json`: colunas, tipos, defaults e restrições;
 - `database/tables/*.json`: linhas de todas as tabelas-base do schema `public`; 
-- `blogger/<blog-id>/articles.json` e `pages.json`: artigos e páginas que a API do Blogger retornar para a conta conectada.
+- `blogger/<blog-id>/articles/` e `pages/`: lotes de artigos e páginas de cada blog registrado no banco. O manifesto registra páginas consultadas, quantidade retornada, presença de token de continuação e conclusão de cada coleção.
 
-O endpoint não grava cópias no servidor e não publica arquivos no GitHub. A exportação é somente leitura para as tabelas de negócio; registra apenas o evento de auditoria do início da exportação.
+O endpoint não grava cópias persistentes no servidor e não publica arquivos no GitHub. A exportação é somente leitura para as tabelas de negócio. Registra início, conclusão e falhas, vinculados a um identificador de execução. Durante a exportação, a página administrativa consulta um endpoint de progresso protegido por sessão e CSRF, mostrando tabelas processadas, blogs concluídos e contagens de artigos/páginas por blog. O estado de progresso é mantido apenas em memória do processo e expira após 30 minutos; não é um histórico durável. O sucesso só é registrado depois que a resposta HTTP termina de transferir o ZIP. O manifesto separa os horários do snapshot PostgreSQL e da coleta do Blogger e informa que eles não são um snapshot atômico único.
 
 ## Limitações e proteção
 Este formato é uma exportação lógica JSON, **não** é um `pg_dump`, não pode ser aberto com `pg_restore` e não inclui roles, extensões, configurações do servidor nem recursos do Blogger além de artigos e páginas retornados pela API; a exportação depende de uma conexão Google válida. Deve ser tratado como uma cópia de dados, não como prova de restauração integral.
 
 O ZIP inclui `oauth_tokens` com tokens criptografados e hashes de sessão/CSRF. Trate-o como altamente sensível, guarde-o fora do repositório e não o compartilhe. O endpoint envia cabeçalhos `no-store`, exige CSRF e limita exportações por conta a uma por cinco minutos.
 
-Antes de chamar esse recurso de backup completo, validar a exportação, comparar contagens e implementar/testar restauração isolada. O recurso não altera nem restaura dados de produção.
+Os estados `complete` no manifesto indicam que a paginação daquela coleção terminou sem erro; uma coleção com zero itens também registra a consulta vazia concluída. O recurso ainda é uma exportação lógica JSON, não um backup nativo PostgreSQL. A restauração integral deve ser implementada e testada em banco isolado antes de chamar esse recurso de backup completo. O recurso não altera nem restaura dados de produção.
+
+
+## Restauração isolada (experimental)
+O utilitário `scripts/restore-admin-backup.js` valida o ZIP e pode restaurar somente as tabelas PostgreSQL em um banco isolado criado para teste. Ele não restaura artigos/páginas diretamente no Blogger e não restaura sessões antigas (`user_sessions`). Os tokens OAuth criptografados só são aceitos quando `TOKEN_ENCRYPTION_KEY` corresponde à chave usada na exportação.
+
+Primeiro, configure `DATABASE_URL` apontando para um banco descartável cujo nome contenha `restore`, `test`, `sandbox` ou `recovery`, e confirme o nome exato com `RESTORE_CONFIRM_DATABASE`. Configure também `RESTORE_CONFIRM_EMPTY_DATABASE=YES`. O utilitário executa as migrações não destrutivas, exige que todas as tabelas estejam vazias e compara tabelas, colunas e restrições com o inventário do ZIP.
+
+A execução padrão é somente validação, sem inserir linhas:
+```sh
+npm run restore:admin-backup -- /caminho/backup.zip
+```
+
+Somente depois de revisar a validação, em banco isolado e com a chave de criptografia correta, a gravação de teste exige adicionalmente `RESTORE_EXECUTE=YES`. O utilitário recusa bancos cujo nome não indique ambiente de teste e não contém comandos `DROP`, `TRUNCATE` ou exclusão de dados. Ainda é necessário executar e documentar um teste real de restauração antes de classificar o processo como comprovado.
