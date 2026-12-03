@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { promises as fs } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { readAndValidateBackupZip, MAX_UPLOAD_BYTES } from '../src/backup-upload.js';
 import {
   validateBackupEntries,
   assertRowsMatchSchema,
@@ -140,4 +144,21 @@ test('rejects a table missing from the schema inventory', () => {
   manifest.tables.push({ name: 'ghost_table', rows: 0, files: [] });
   files.set('manifest.json', Buffer.from(JSON.stringify(manifest)));
   assert.throws(() => validateBackupEntries(files), /Tabela sem definição/);
+});
+
+
+test('rejects a non-file upload before ZIP parsing', async () => {
+  const directory = await fs.mkdtemp(path.join(tmpdir(), 'backup-test-'));
+  try {
+    await assert.rejects(
+      () => readAndValidateBackupZip(directory),
+      /arquivo regular/
+    );
+  } finally {
+    await fs.rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('exports the upload limit used by the HTTP validator', () => {
+  assert.equal(MAX_UPLOAD_BYTES, 64 * 1024 * 1024);
 });
