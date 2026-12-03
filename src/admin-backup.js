@@ -144,10 +144,20 @@ adminBackupRouter.post('/validate', requireAdmin, (req, res, next) => {
           rows: [...validated.tableRows.values()].reduce((sum, rows) => sum + rows.length, 0)
         },
         blogger: {
+          complete: true,
+          blogs: validated.bloggerCoverage.blogs,
           blogDirectories: bloggerBlogs.size,
           files: bloggerEntryFiles.length,
-          articles: validated.manifest.blogger?.articles ?? null,
-          pages: validated.manifest.blogger?.pages ?? null
+          articles: validated.bloggerCoverage.articles,
+          pages: validated.bloggerCoverage.pages,
+          perBlog: validated.manifest.blogger.blogs.map(blog => ({
+            blogger_blog_id: blog.blogger_blog_id,
+            name: blog.name || 'Blog sem nome',
+            status: blog.status,
+            result: blog.result,
+            articles: blog.articles,
+            pages: blog.pages
+          }))
         },
         exportRunId: validated.manifest.exportRunId || null
       });
