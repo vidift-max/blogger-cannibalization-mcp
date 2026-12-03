@@ -1,6 +1,7 @@
 import express from 'express';
 import archiver from 'archiver';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { query } from './db.js';
 import { sha256, safeEqual, decryptSecret, encryptSecret } from './security.js';
 import { oauthClient, listBlogs, listPosts, listPages } from './blogger.js';
@@ -35,6 +36,12 @@ async function authForBackup(userId) {
     }
   });
   return client;
+}
+
+function appendJson(archive, manifest, file, value) {
+  const content = JSON.stringify(value);
+  archive.append(content, { name: file });
+  manifest.checksums.push({ file, sha256: createHash('sha256').update(content).digest('hex') });
 }
 
 function quoteIdentifier(value) {
@@ -150,20 +157,21 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
         'A tabela oauth_tokens contem tokens criptografados e deve ser tratada como dado altamente sensivel.'
       ],
       tables: [],
+      checksums: [],
       blogger: { blogs: 0, articles: 0, pages: 0 }
     };
 
-    archive.append(JSON.stringify({
+    appendJson(archive, manifest, 'database/schema-inventory.json', {
       columns: columnsResult.rows,
       constraints: constraintsResult.rows
-    }, null, 2), { name: 'database/schema-inventory.json' });
+    });
 
     for (const table of tablesResult.rows) {
       const schema = quoteIdentifier(table.table_schema);
       const name = quoteIdentifier(table.table_name);
       const data = await query(`SELECT * FROM ${schema}.${name}`);
       const file = 'database/tables/' + table.table_name + '.json';
-      archive.append(JSON.stringify({ table: table.table_name, rowCount: data.rowCount, rows: data.rows }), { name: file });
+      appendJson(archive, manifest, file, { table: table.table_name, rowCount: data.rowCount, rows: data.rows });
       manifest.tables.push({ name: table.table_name, rows: data.rowCount, file });
     }
 
@@ -176,8 +184,8 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
         listPages(bloggerAuth, blog.blogger_blog_id)
       ]);
       const base = 'blogger/' + String(blog.blogger_blog_id).replace(/[^a-zA-Z0-9_-]/g, '_');
-      archive.append(JSON.stringify({ blog, type: 'articles', count: posts.length, items: posts }), { name: base + '/articles.json' });
-      archive.append(JSON.stringify({ blog, type: 'pages', count: pages.length, items: pages }), { name: base + '/pages.json' });
+      appendJson(archive, manifest, base + '/articles.json', { blog, type: 'articles', count: posts.length, items: posts });
+      appendJson(archive, manifest, base + '/pages.json', { blog, type: 'pages', count: pages.length, items: pages });
       manifest.blogger.articles += posts.length;
       manifest.blogger.pages += pages.length;
     }
