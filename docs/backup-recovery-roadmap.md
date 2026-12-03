@@ -133,3 +133,16 @@ Revisar diff, CI, riscos e custos. Abrir PR para revisão. Só publicar em produ
 10. **Decisão:** o ZIP antigo permanece evidência e pode ser rejeitado pelo novo validador por falta de prova individual; não foi modificado nem restaurado. A validação do arquivo real depende de ele estar disponível como anexo para upload no painel após a implantação autorizada do código.
 
 **Limite atual:** a execução não consultou a conta Blogger real, não regenerou o backup, não alterou produção, não fez merge e não fez deploy. O diagnóstico definitivo da causa da ausência do Vitanique depende de consultar os logs da exportação original e/ou testar o acesso atual à API com a conta autorizada.
+
+
+### Fechamento desta execução — evidência e limites
+
+- **CI #107 — run ID `47099798923`, job ID `144230244915`, commit `1e6ab7ad859938f98b7d7c9db00b676d4c28d8fe`:** `npm run check` e `npm test` concluídos com sucesso; inclui a validação semântica por blog, testes de inventário e integração PostgreSQL isolada.
+- **CI #108 — run ID `47099868532`, job ID `144230485501`, commit `8053c70ed62c30bdbcdb6dc12b7c39bae1a046f4`:** `npm run check` e `npm test` concluídos com sucesso após a atualização do texto do painel.
+- **CI #111 — run ID `47100070079`, job ID `144231184280`, commit `494cb474ab18fdc6579feb3540ab028b23c83300`:** `npm run check` e `npm test` concluídos com sucesso. Inclui a validação do tipo de registro Blogger e fixtures de conteúdo compatíveis com o exportador.
+- A validação agora reconcilia `apiVisibleBlogs`, `registeredBlogs` e `unregisteredApiBlogIds`; soma os itens declarados por página; valida `article`/ `page`, conteúdo HTML textual, IDs únicos e contagens por blog e globais.
+- O teste de blog vazio confirma que zero artigos/páginas é aceito apenas quando ambas as paginações foram explicitamente concluídas com zero itens.
+- A CI #111 valida o código até o commit `494cb474ab18fdc6579feb3540ab028b23c83300`. Commits posteriores de documentação devem ter CI própria conferida.
+- **ZIP real:** os bytes do arquivo `blogger-admin-backup-2026-12-03.zip` não estavam anexados nem acessíveis como arquivo ZIP nesta execução; foram usados somente os relatórios de auditoria anteriores para identificar a falha do Vitanique. Portanto, esta rodada não recalculou novamente o SHA-256 do ZIP original nem o enviou ao validador novo.
+- O validador novo deve recusar pacotes antigos que não comprovem inventário individual e paginação completa; isso é intencional para não chamar um arquivo estruturalmente íntegro de backup completo.
+- Nenhuma consulta real à API Blogger, gravação Blogger, restauração ou alteração de produção foi executada. PR #10 continua aberta; sem merge e sem deploy.
