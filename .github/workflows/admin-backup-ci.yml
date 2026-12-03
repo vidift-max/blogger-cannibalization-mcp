@@ -1,0 +1,28 @@
+name: Admin Backup Center CI
+
+on:
+  pull_request:
+    branches:
+      - v2-saas-alpha
+    paths:
+      - 'src/admin-backup.js'
+      - 'private/admin-backup.html'
+      - 'test/admin-backup-contract.test.js'
+      - 'src/index.js'
+      - 'package.json'
+      - '.github/workflows/admin-backup-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npm run check
+      - run: npm test
