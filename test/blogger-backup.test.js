@@ -114,3 +114,36 @@ test('blog access diagnostic distinguishes a blog reachable by ID but absent fro
     httpStatus: 404
   });
 });
+
+
+test('post iterator aborts when the API repeats a post ID across pages', async () => {
+  let call = 0;
+  const api = { posts: { list: async () => ({
+    data: { items: [{ id: 'same-post', title: 'Duplicate' }], ...(call++ === 0 ? { nextPageToken: 'next' } : {}) }
+  }) } };
+  const collect = async () => {
+    for await (const _batch of iteratePostBatches(null, 'blog-1', 10, () => {}, api)) {}
+  };
+  await assert.rejects(collect(), /artigo duplicado/);
+});
+
+test('page iterator aborts when the API repeats a page ID across pages', async () => {
+  let call = 0;
+  const api = { pages: { list: async () => ({
+    data: { items: [{ id: 'same-page', title: 'Duplicate' }], ...(call++ === 0 ? { nextPageToken: 'next' } : {}) }
+  }) } };
+  const collect = async () => {
+    for await (const _batch of iteratePageBatches(null, 'blog-1', 10, () => {}, api)) {}
+  };
+  await assert.rejects(collect(), /página duplicada/);
+});
+
+test('post iterator aborts when Blogger repeats a pagination token', async () => {
+  const api = { posts: { list: async () => ({
+    data: { items: [], nextPageToken: 'same-token' }
+  }) } };
+  const collect = async () => {
+    for await (const _batch of iteratePostBatches(null, 'blog-1', 10, () => {}, api)) {}
+  };
+  await assert.rejects(collect(), /token de paginação/);
+});
