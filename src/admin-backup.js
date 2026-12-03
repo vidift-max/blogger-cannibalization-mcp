@@ -299,6 +299,7 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
       formatVersion: 2,
       generatedAt: new Date().toISOString(),
       generatedBy: req.admin.email,
+      exportedByUserId: req.admin.id,
       databaseScope: 'PostgreSQL public schema: table data plus schema inventory',
       importantLimitations: [
         'Este pacote e uma exportacao logica em JSON; nao e um arquivo nativo pg_dump e nao pode ser restaurado com pg_restore.',
