@@ -1,0 +1,92 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import {
+  validateBackupEntries,
+  assertRowsMatchSchema,
+  orderTablesByForeignKeys
+} from '../src/backup-restore.js';
+
+function fixture() {
+  const schema = {
+    columns: [
+      { table_name: 'app_users', column_name: 'id' },
+      { table_name: 'blogs', column_name: 'id' },
+      { table_name: 'blogs', column_name: 'user_id' }
+    ],
+    constraints: [
+      { table_name: 'blogs', constraint_type: 'FOREIGN KEY', definition: 'FOREIGN KEY (user_id) REFERENCES app_users(id)' }
+    ]
+  };
+  const tablePart = {
+    table: 'app_users',
+    part: 1,
+    rows: 1,
+    rowsData: [{ id: 1 }]
+  };
+  const schemaBuffer = Buffer.from(JSON.stringify(schema));
+  const partBuffer = Buffer.from(JSON.stringify(tablePart));
+  const bloggerBuffer = Buffer.from(JSON.stringify({ type: 'article', items: [] }));
+  const manifest = {
+    format: 'blogger-admin-data-export',
+    formatVersion: 2,
+    tables: [
+      { name: 'app_users', rows: 1, files: ['database/tables/app_users/part-00001.json'] },
+      { name: 'blogs', rows: 0, files: [] }
+    ],
+    checksums: [
+      { file: 'database/schema-inventory.json', sha256: createHash('sha256').update(schemaBuffer).digest('hex') },
+      { file: 'database/tables/app_users/part-00001.json', sha256: createHash('sha256').update(partBuffer).digest('hex') },
+      { file: 'blogger/blog-1/articles/part-00001.json', sha256: createHash('sha256').update(bloggerBuffer).digest('hex') }
+    ]
+  };
+  return new Map([
+    ['manifest.json', Buffer.from(JSON.stringify(manifest))],
+    ['database/schema-inventory.json', schemaBuffer],
+    ['database/tables/app_users/part-00001.json', partBuffer],
+    ['blogger/blog-1/articles/part-00001.json', bloggerBuffer]
+  ]);
+}
+
+test('validates all ZIP checksums and database table row counts', () => {
+  const result = validateBackupEntries(fixture());
+  assert.deepEqual(result.tableNames.sort(), ['app_users', 'blogs']);
+  assert.equal(result.tableRows.get('app_users').length, 1);
+  assert.equal(result.tableRows.get('blogs').length, 0);
+  assertRowsMatchSchema(result.tableRows, result.schema.columns);
+});
+
+test('rejects modified backup content when its checksum no longer matches', () => {
+  const files = fixture();
+  files.set('database/tables/app_users/part-00001.json', Buffer.from('{"tampered":true}'));
+  assert.throws(() => validateBackupEntries(files), /Checksum divergente/);
+});
+
+test('orders parent tables before children using foreign-key constraints', () => {
+  const order = orderTablesByForeignKeys(
+    ['correction_batch_items', 'posts', 'blogs', 'app_users'],
+    [
+      { table_name: 'blogs', constraint_type: 'FOREIGN KEY', definition: 'FOREIGN KEY (user_id) REFERENCES app_users(id)' },
+      { table_name: 'posts', constraint_type: 'FOREIGN KEY', definition: 'FOREIGN KEY (blog_id) REFERENCES blogs(id)' },
+      { table_name: 'correction_batch_items', constraint_type: 'FOREIGN KEY', definition: 'FOREIGN KEY (post_id) REFERENCES posts(id)' }
+    ]
+  );
+  assert.deepEqual(order, ['app_users', 'blogs', 'posts', 'correction_batch_items']);
+});
+
+test('rejects cyclic foreign-key restore order', () => {
+  assert.throws(() => orderTablesByForeignKeys(
+    ['alpha', 'beta'],
+    [
+      { table_name: 'alpha', constraint_type: 'FOREIGN KEY', definition: 'FOREIGN KEY (beta_id) REFERENCES beta(id)' },
+      { table_name: 'beta', constraint_type: 'FOREIGN KEY', definition: 'FOREIGN KEY (alpha_id) REFERENCES alpha(id)' }
+    ]
+  ), /ciclo/);
+});
+
+test('rejects row fields that do not match the exported schema inventory', () => {
+  assert.throws(() => assertRowsMatchSchema(
+    new Map([['app_users', [{ id: 1, unexpected: true }]]]),
+    [{ table_name: 'app_users', column_name: 'id' }]
+  ), /não correspondem ao schema/);
+});
