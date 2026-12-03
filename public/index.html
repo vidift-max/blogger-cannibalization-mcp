@@ -115,6 +115,7 @@ body{background:#f8f9fa;color:var(--bi-ink)}
   var lastAnalysis=null;
   var analysesByBlog={};
   var inventoriesByBlog={};
+  var profilesByBlog={};
   var blogScanErrors={};
   var $=function(id){return document.getElementById(id);};
   function esc(value){return String(value==null?'':value).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -200,8 +201,11 @@ body{background:#f8f9fa;color:var(--bi-ink)}
     var id=String(selectedBlogId||'');
     if(!id)return;
     try{
-      var overview=await api('/blogs/'+encodeURIComponent(id)+'/overview');
-      var p=overview.profile||{};
+      if(!profilesByBlog[id]){
+        var overview=await api('/blogs/'+encodeURIComponent(id)+'/overview');
+        profilesByBlog[id]=overview.profile||{};
+      }
+      var p=profilesByBlog[id];
       var locale=[p.locale&&p.locale.language,p.locale&&p.locale.country].filter(Boolean).join(' / ');
       $('blogProfile').className='';
       $('blogProfile').innerHTML='<div class="bi-grid"><div class="bi-stat"><strong>'+esc(p.name||'—')+'</strong><span class="bi-muted">Título do blog</span></div><div class="bi-stat"><strong>'+esc(locale||'Não informado')+'</strong><span class="bi-muted">Idioma / país</span></div><div class="bi-stat"><strong>'+esc(p.timeZone||'Não informado')+'</strong><span class="bi-muted">Fuso horário</span></div><div class="bi-stat"><strong>'+esc(p.postsTotal||0)+'</strong><span class="bi-muted">Artigos no Blogger</span></div><div class="bi-stat"><strong>'+esc(p.pagesTotal||0)+'</strong><span class="bi-muted">Páginas no Blogger</span></div></div><p><strong>Descrição:</strong> '+esc(p.description||'Nenhuma descrição informada')+'</p><p class="bi-muted">Endereço: '+esc(p.url||'—')+' · Última atualização informada: '+esc(p.updated||'—')+'</p>';
@@ -247,12 +251,14 @@ body{background:#f8f9fa;color:var(--bi-ink)}
     try{
       var sync=await api('/blogs/sync-all',{method:'POST',body:'{}'});
       var succeeded=(sync.successful_blogs||0),failed=(sync.failed_blogs||0);
-      analysesByBlog={};inventoriesByBlog={};blogScanErrors={};
+      analysesByBlog={};inventoriesByBlog={};profilesByBlog={};blogScanErrors={};
       await loadBlogs();
       status('Sincronização concluída. Analisando individualmente cada blog, sem alterar o Blogger…','');
       for(var i=0;i<blogs.length;i++){
         var blog=blogs[i],id=String(blog.id);
         try{
+          var overview=await api('/blogs/'+encodeURIComponent(id)+'/overview');
+          profilesByBlog[id]=overview.profile||{};
           analysesByBlog[id]=await api('/blogs/'+encodeURIComponent(id)+'/analyze',{method:'POST',body:'{}'});
           inventoriesByBlog[id]=await api('/blogs/'+encodeURIComponent(id)+'/share-feed');
         }catch(blogError){blogScanErrors[id]=blogError.message;}
@@ -273,6 +279,7 @@ body{background:#f8f9fa;color:var(--bi-ink)}
       $('auth').hidden=true;$('app').hidden=false;
       await loadBlogs();
       renderGlobalSummary();
+      if(selectedBlogId)await loadSelectedBlogData(false);
       var hash=location.hash.replace('#','');if(hash&&document.getElementById(hash)&&document.getElementById(hash).classList.contains('bi-panel'))setPanel(hash);
     }catch(error){$('auth').hidden=false;}
   }
