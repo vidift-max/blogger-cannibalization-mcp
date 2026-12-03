@@ -75,6 +75,7 @@ function validateBloggerBackup(files, manifest) {
   const blogger = manifest.blogger;
   if (!blogger || blogger.completed !== true || !Array.isArray(blogger.blogs) ||
       !Number.isSafeInteger(blogger.registeredBlogs) || blogger.registeredBlogs < 0 ||
+      !Number.isSafeInteger(blogger.apiVisibleBlogs) || blogger.apiVisibleBlogs < blogger.registeredBlogs ||
       blogger.registeredBlogs !== blogger.blogs.length ||
       !Number.isSafeInteger(blogger.articles) || blogger.articles < 0 ||
       !Number.isSafeInteger(blogger.pages) || blogger.pages < 0) {
