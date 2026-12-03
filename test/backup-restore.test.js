@@ -8,7 +8,8 @@ import { readAndValidateBackupZip, MAX_UPLOAD_BYTES } from '../src/backup-upload
 import {
   validateBackupEntries,
   assertRowsMatchSchema,
-  orderTablesByForeignKeys
+  orderTablesByForeignKeys,
+  assertIsolatedRestoreTarget
 } from '../src/backup-restore.js';
 
 function fixture() {
@@ -161,4 +162,68 @@ test('rejects a non-file upload before ZIP parsing', async () => {
 
 test('exports the upload limit used by the HTTP validator', () => {
   assert.equal(MAX_UPLOAD_BYTES, 64 * 1024 * 1024);
+});
+
+
+const productionDbUrl = 'postgresql://app:secret@prod.example:5432/appdb';
+const isolatedDbUrl = 'postgresql://restore:secret@sandbox.example:5432/app_restore';
+
+test('allows only a separately addressed and explicitly confirmed isolated restore database', () => {
+  assert.doesNotThrow(() => assertIsolatedRestoreTarget({
+    targetUrl: isolatedDbUrl,
+    productionUrl: productionDbUrl,
+    databaseName: 'app_restore',
+    confirmedDatabase: 'app_restore',
+    confirmEmpty: 'YES'
+  }));
+});
+
+test('blocks restore when target and application URLs identify the same database', () => {
+  assert.throws(() => assertIsolatedRestoreTarget({
+    targetUrl: 'postgresql://app:other-secret@prod.example:5432/appdb',
+    productionUrl: productionDbUrl,
+    databaseName: 'app_restore',
+    confirmedDatabase: 'app_restore',
+    confirmEmpty: 'YES'
+  }), /mesmo banco da aplicação/);
+});
+
+test('blocks restore without a dedicated target URL and production URL comparison', () => {
+  assert.throws(() => assertIsolatedRestoreTarget({
+    targetUrl: '',
+    productionUrl: productionDbUrl,
+    databaseName: 'app_restore',
+    confirmedDatabase: 'app_restore',
+    confirmEmpty: 'YES'
+  }), /RESTORE_DATABASE_URL/);
+});
+
+test('blocks restore when the database name is not explicitly isolated', () => {
+  assert.throws(() => assertIsolatedRestoreTarget({
+    targetUrl: isolatedDbUrl,
+    productionUrl: productionDbUrl,
+    databaseName: 'appdb',
+    confirmedDatabase: 'appdb',
+    confirmEmpty: 'YES'
+  }), /identificar claramente/);
+});
+
+test('blocks restore when exact database confirmation is missing', () => {
+  assert.throws(() => assertIsolatedRestoreTarget({
+    targetUrl: isolatedDbUrl,
+    productionUrl: productionDbUrl,
+    databaseName: 'app_restore',
+    confirmedDatabase: 'app_restore_typo',
+    confirmEmpty: 'YES'
+  }), /exatamente/);
+});
+
+test('blocks restore unless the empty disposable database confirmation is explicit', () => {
+  assert.throws(() => assertIsolatedRestoreTarget({
+    targetUrl: isolatedDbUrl,
+    productionUrl: productionDbUrl,
+    databaseName: 'app_restore',
+    confirmedDatabase: 'app_restore',
+    confirmEmpty: 'NO'
+  }), /vazio e descartável/);
 });
