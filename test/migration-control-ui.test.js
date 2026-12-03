@@ -23,3 +23,11 @@ test('integrated workspace uses contextual floating details instead of report do
   assert.match(html, /open-problem/);
   assert.doesNotMatch(html, /window\.location\.href='\/analysis\.html'/);
 });
+
+test('workspace reads real Blogger profile metadata and labels unavailable areas honestly', () => {
+  assert.match(html, /\/blogs\/\'\+encodeURIComponent\(id\)\+\'\/overview/);
+  assert.match(html, /blogProfile/);
+  assert.match(html, /Idioma \/ país/);
+  assert.match(html, /Tema e esquema/);
+  assert.match(html, /verificação manual necessária/);
+});
