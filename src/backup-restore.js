@@ -215,3 +215,19 @@ export function assertIsolatedRestoreTarget({ targetUrl, productionUrl, database
     throw new Error('Confirme explicitamente que o banco de destino é vazio e descartável.');
   }
 }
+
+
+export async function runRestoreTransaction(client, operation, { commit = true } = {}) {
+  if (!client || typeof client.query !== 'function' || typeof operation !== 'function') {
+    throw new Error('Cliente e operação de restauração são obrigatórios.');
+  }
+  await client.query('BEGIN');
+  try {
+    const result = await operation();
+    await client.query(commit ? 'COMMIT' : 'ROLLBACK');
+    return result;
+  } catch (error) {
+    try { await client.query('ROLLBACK'); } catch {}
+    throw error;
+  }
+}
