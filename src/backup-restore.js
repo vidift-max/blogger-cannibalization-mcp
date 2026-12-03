@@ -132,11 +132,25 @@ export function validateBackupEntries(files) {
 }
 
 export function assertRowsMatchSchema(tableRows, schemaColumns) {
+  if (!Array.isArray(schemaColumns)) {
+    throw new Error('Inventário de colunas inválido.');
+  }
   const columnsByTable = new Map();
   for (const column of schemaColumns) {
-    const name = String(column.table_name);
-    if (!columnsByTable.has(name)) columnsByTable.set(name, new Set());
-    columnsByTable.get(name).add(String(column.column_name));
+    if (!column || typeof column.table_name !== 'string' ||
+        typeof column.column_name !== 'string' || !IDENTIFIER.test(column.table_name) ||
+        !IDENTIFIER.test(column.column_name)) {
+      throw new Error('Definição de coluna inválida no inventário do schema.');
+    }
+    const table = column.table_name;
+    if (!columnsByTable.has(table)) columnsByTable.set(table, new Map());
+    const columns = columnsByTable.get(table);
+    if (columns.has(column.column_name)) {
+      throw new Error('Coluna duplicada no inventário do schema: ' + table + '.' + column.column_name);
+    }
+    columns.set(column.column_name, {
+      nullable: String(column.is_nullable || '').toUpperCase() !== 'NO'
+    });
   }
   for (const [table, rows] of tableRows) {
     const expected = columnsByTable.get(table);
@@ -148,6 +162,11 @@ export function assertRowsMatchSchema(tableRows, schemaColumns) {
       const keys = Object.keys(row);
       if (keys.length !== expected.size || keys.some(key => !expected.has(key))) {
         throw new Error('As colunas da linha não correspondem ao schema: ' + table);
+      }
+      for (const [column, definition] of expected) {
+        if (!definition.nullable && (row[column] === null || row[column] === undefined)) {
+          throw new Error('Coluna obrigatória sem valor na tabela ' + table + ': ' + column);
+        }
       }
     }
   }
