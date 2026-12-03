@@ -111,3 +111,31 @@ test('keeps upload and decompression limits explicit and finite', () => {
   assert.equal(MAX_ENTRY_BYTES, 32 * 1024 * 1024);
   assert.equal(MAX_FILES, 500);
 });
+
+test('accepts normal ZIP directory entries while reading their files', async () => {
+  const fixture = await createZip([
+    { name: 'database/', data: '' },
+    { name: 'database/schema-inventory.json', data: '{"columns":[],"constraints":[]}' }
+  ]);
+  try {
+    const result = await readAndValidateBackupZip(fixture.zipPath);
+    assert.equal(result.fileCount, 1);
+    assert.ok(result.files.has('database/schema-inventory.json'));
+  } finally {
+    await fs.rm(fixture.directory, { recursive: true, force: true });
+  }
+});
+
+test('rejects Windows drive-qualified ZIP paths', async () => {
+  const fixture = await createZip([
+    { name: 'C:/outside.json', data: '{}' }
+  ]);
+  try {
+    await assert.rejects(
+      () => readAndValidateBackupZip(fixture.zipPath),
+      /caminho absoluto não permitido/
+    );
+  } finally {
+    await fs.rm(fixture.directory, { recursive: true, force: true });
+  }
+});
