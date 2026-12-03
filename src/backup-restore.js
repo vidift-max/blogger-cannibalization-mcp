@@ -357,6 +357,35 @@ export function assertRowsMatchSchema(tableRows, schemaColumns) {
 }
 
 
+/**
+ * Confirms that archived OAuth ciphertext can be decrypted with the
+ * currently configured application key. Never returns or logs plaintext.
+ */
+export function validateOAuthTokenDecryption(tableRows, decryptSecret) {
+  if (typeof decryptSecret !== 'function') {
+    throw new Error('Validador de descriptografia OAuth indisponível.');
+  }
+  const rows = tableRows instanceof Map ? (tableRows.get('oauth_tokens') || []) : [];
+  for (const row of rows) {
+    if (!row || typeof row.encrypted_access_token !== 'string' || !row.encrypted_access_token ||
+        typeof row.encrypted_refresh_token !== 'string' || !row.encrypted_refresh_token) {
+      throw new Error('O backup contém tokens OAuth ausentes ou inválidos.');
+    }
+    try {
+      const accessToken = decryptSecret(row.encrypted_access_token);
+      const refreshToken = decryptSecret(row.encrypted_refresh_token);
+      if (typeof accessToken !== 'string' || !accessToken ||
+          typeof refreshToken !== 'string' || !refreshToken) {
+        throw new Error('empty');
+      }
+    } catch {
+      throw new Error('Não foi possível descriptografar os tokens OAuth do backup com a chave atualmente configurada.');
+    }
+  }
+  return { tokenRows: rows.length, decryption: 'passed' };
+}
+
+
 function databaseIdentity(connectionString) {
   let url;
   try { url = new URL(connectionString); } catch { throw new Error('A URL do banco de restauração é inválida.'); }
