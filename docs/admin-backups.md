@@ -10,7 +10,7 @@ O administrador baixa um ZIP diretamente pelo navegador. O ZIP contém:
 - `manifest.json`: data, escopo, contagem por tabela, SHA-256 de cada JSON, inventário dos blogs registrados e estado de exportação individual;
 - `database/schema-inventory.json`: colunas, tipos, defaults e restrições;
 - `database/tables/*.json`: linhas de todas as tabelas-base do schema `public`; 
-- `blogger/<blog-id>/articles/` e `pages/`: lotes de artigos e páginas de cada blog registrado no banco. O manifesto registra páginas consultadas, quantidade retornada, presença de token de continuação e conclusão de cada coleção.
+- `blogger/<blog-id>/articles/` e `pages/`: lotes de artigos e páginas de cada blog registrado no banco. O manifesto registra cada blog individualmente, páginas consultadas, quantidade retornada, presença de token de continuação e conclusão de cada coleção.
 
 O endpoint não grava cópias persistentes no servidor e não publica arquivos no GitHub. A exportação é somente leitura para as tabelas de negócio. Registra início, conclusão e falhas, vinculados a um identificador de execução. Durante a exportação, a página administrativa consulta um endpoint de progresso protegido por sessão e CSRF, mostrando tabelas processadas, blogs concluídos e contagens de artigos/páginas por blog. Os arquivos de artigos/páginas carregam apenas a identidade do blog; o estado final e a classificação `empty` (consulta concluída sem itens) ou `with_content` ficam no manifesto, evitando serializar o estado transitório `pending` em cada lote. O estado de progresso é mantido apenas em memória do processo e expira após 30 minutos; não é um histórico durável nem é compartilhado entre instâncias do serviço. Se o serviço for escalado horizontalmente, será necessário mover esse estado para um armazenamento compartilhado. O sucesso só é registrado depois que a resposta HTTP termina de transferir o ZIP. O manifesto separa os horários do snapshot PostgreSQL e da coleta do Blogger e informa que eles não são um snapshot atômico único.
 
@@ -39,3 +39,11 @@ Somente depois de revisar a validação, em banco isolado e com a chave de cript
 ## Preservação da chave de criptografia
 
 Antes de qualquer recuperação, preserve a variável `TOKEN_ENCRYPTION_KEY` original separadamente. O ZIP não contém essa chave e uma chave nova não descriptografa os tokens existentes. Siga o procedimento de [preservação e recuperação da chave](token-encryption-key-recovery.md); nunca coloque o valor no ZIP, GitHub, logs ou conversas.
+
+## Validação de cobertura Blogger
+
+O validador não considera suficiente a integridade dos checksums. Ele também exige inventário individual de todos os blogs registrados, resultado final `complete`, evidência de paginação concluída para artigos e páginas, sequência das partes, identificadores únicos de conteúdo e correspondência entre contagens por blog, totais globais e JSONs efetivamente presentes no ZIP.
+
+Um blog sem artigos e sem páginas só é considerado exportado quando ambas as consultas foram concluídas e registradas explicitamente como vazias. Se um blog estiver ausente do manifesto, se faltar um lote ou se as contagens divergirem, a validação rejeita o pacote como incompleto.
+
+A validação apresenta o resultado individual por blog no painel. Ela não consulta nem altera o Blogger; apenas verifica a evidência preservada no ZIP. Backups antigos que não tenham inventário individual/paginação comprovável podem ser recusados mesmo que o ZIP e os checksums estejam íntegros.
