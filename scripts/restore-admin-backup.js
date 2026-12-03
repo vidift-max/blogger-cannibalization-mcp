@@ -212,9 +212,10 @@ async function restoreRows(client, backup) {
       ['public.' + table, col]
     );
     if (sequence.rows[0].name) {
-      const count = Number(max.rows[0].count);
-      const value = count ? Number(max.rows[0].value) : 1;
-      await client.query('SELECT setval($1::regclass,$2,$3)', [sequence.rows[0].name, value, count > 0]);
+      // ALTER SEQUENCE RESTART is transactional; setval() is not rolled back.
+      const hasRows = BigInt(max.rows[0].count) > 0n;
+      const nextValue = hasRows ? (BigInt(max.rows[0].value) + 1n).toString() : '1';
+      await client.query('ALTER SEQUENCE ' + sequence.rows[0].name + ' RESTART WITH ' + nextValue);
     }
   }
 
