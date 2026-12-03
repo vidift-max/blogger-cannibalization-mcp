@@ -3,7 +3,7 @@ import archiver from 'archiver';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { query } from './db.js';
-import { sha256, safeEqual, decryptSecret, encryptSecret } from './security.js';
+import { sha256, safeEqual, decryptSecret } from './security.js';
 import { oauthClient, listBlogs, listPosts, listPages } from './blogger.js';
 
 export const adminBackupRouter = express.Router();
@@ -19,22 +19,9 @@ async function authForBackup(userId) {
     refresh_token: decryptSecret(row.encrypted_refresh_token),
     expiry_date: row.token_expiry ? new Date(row.token_expiry).getTime() : undefined
   });
-  client.on('tokens', async tokens => {
-    try {
-      await query(
-        `UPDATE oauth_tokens SET
-          encrypted_access_token=COALESCE($1,encrypted_access_token),
-          encrypted_refresh_token=COALESCE($2,encrypted_refresh_token),
-          token_expiry=COALESCE($3,token_expiry), updated_at=now()
-         WHERE user_id=$4`,
-        [tokens.access_token ? encryptSecret(tokens.access_token) : null,
-         tokens.refresh_token ? encryptSecret(tokens.refresh_token) : null,
-         tokens.expiry_date ? new Date(tokens.expiry_date) : null, userId]
-      );
-    } catch (error) {
-      console.error('[admin-backup-token-refresh]', error.message);
-    }
-  });
+  // O token renovado permanece apenas em memória durante a exportação.
+  // Não persistimos alterações de OAuth no banco durante o backup.
+
   return client;
 }
 
@@ -130,13 +117,6 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
        ORDER BY tc.table_name, tc.constraint_name`
     );
 
-    res.status(200);
-    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
-    res.setHeader('Pragma', 'no-cache');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Content-Type', 'application/zip');
-    res.setHeader('Content-Disposition', 'attachment; filename="blogger-admin-backup-' + new Date().toISOString().replace(/[:.]/g, '-') + '.zip"');
-
     const archive = archiver('zip', { zlib: { level: 6 } });
     archive.on('warning', error => {
       if (error.code !== 'ENOENT') res.destroy(error);
@@ -144,6 +124,46 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
     archive.on('error', error => res.destroy(error));
     archive.pipe(res);
 
+    // Reunir e validar todos os dados antes de iniciar o download evita entregar
+    // um ZIP truncado caso a API Blogger falhe durante a coleta.
+    const databaseFiles = [];
+    for (const table of tablesResult.rows) {
+      const schema = quoteIdentifier(table.table_schema);
+      const name = quoteIdentifier(table.table_name);
+      const data = await query(`SELECT * FROM ${schema}.${name}`);
+      databaseFiles.push({
+        file: 'database/tables/' + table.table_name + '.json',
+        value: { table: table.table_name, rowCount: data.rowCount, rows: data.rows },
+        rows: data.rowCount,
+        tableName: table.table_name
+      });
+    }
+
+    const bloggerAuth = await authForBackup(req.admin.id);
+    const bloggerBlogs = await listBlogs(bloggerAuth);
+    const bloggerFiles = [];
+    let bloggerArticles = 0;
+    let bloggerPages = 0;
+    for (const blog of bloggerBlogs) {
+      const [posts, pages] = await Promise.all([
+        listPosts(bloggerAuth, blog.blogger_blog_id),
+        listPages(bloggerAuth, blog.blogger_blog_id)
+      ]);
+      const base = 'blogger/' + String(blog.blogger_blog_id).replace(/[^a-zA-Z0-9_-]/g, '_');
+      bloggerFiles.push(
+        { file: base + '/articles.json', value: { blog, type: 'articles', count: posts.length, items: posts } },
+        { file: base + '/pages.json', value: { blog, type: 'pages', count: pages.length, items: pages } }
+      );
+      bloggerArticles += posts.length;
+      bloggerPages += pages.length;
+    }
+
+    res.status(200);
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', 'attachment; filename="blogger-admin-backup-' + new Date().toISOString().replace(/[:.]/g, '-') + '.zip"');
     const manifest = {
       format: 'blogger-admin-data-export',
       formatVersion: 1,
@@ -166,28 +186,14 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
       constraints: constraintsResult.rows
     });
 
-    for (const table of tablesResult.rows) {
-      const schema = quoteIdentifier(table.table_schema);
-      const name = quoteIdentifier(table.table_name);
-      const data = await query(`SELECT * FROM ${schema}.${name}`);
-      const file = 'database/tables/' + table.table_name + '.json';
-      appendJson(archive, manifest, file, { table: table.table_name, rowCount: data.rowCount, rows: data.rows });
-      manifest.tables.push({ name: table.table_name, rows: data.rowCount, file });
+    for (const item of databaseFiles) {
+      appendJson(archive, manifest, item.file, item.value);
+      manifest.tables.push({ name: item.tableName, rows: item.rows, file: item.file });
     }
 
-    const bloggerAuth = await authForBackup(req.admin.id);
-    const bloggerBlogs = await listBlogs(bloggerAuth);
-    manifest.blogger.blogs = bloggerBlogs.length;
-    for (const blog of bloggerBlogs) {
-      const [posts, pages] = await Promise.all([
-        listPosts(bloggerAuth, blog.blogger_blog_id),
-        listPages(bloggerAuth, blog.blogger_blog_id)
-      ]);
-      const base = 'blogger/' + String(blog.blogger_blog_id).replace(/[^a-zA-Z0-9_-]/g, '_');
-      appendJson(archive, manifest, base + '/articles.json', { blog, type: 'articles', count: posts.length, items: posts });
-      appendJson(archive, manifest, base + '/pages.json', { blog, type: 'pages', count: pages.length, items: pages });
-      manifest.blogger.articles += posts.length;
-      manifest.blogger.pages += pages.length;
+    manifest.blogger = { blogs: bloggerBlogs.length, articles: bloggerArticles, pages: bloggerPages };
+    for (const item of bloggerFiles) {
+      appendJson(archive, manifest, item.file, item.value);
     }
 
     archive.append(JSON.stringify(manifest, null, 2), { name: 'manifest.json' });
