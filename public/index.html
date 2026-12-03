@@ -152,7 +152,7 @@ body{background:#f8f9fa;color:var(--bi-ink)}
     $('blogList').innerHTML=blogs.map(function(b){
       return '<article class="bi-blog"><div class="bi-row"><div><strong>'+esc(b.name)+'</strong><div class="bi-muted">'+esc(b.url)+'</div></div><button class="bi-btn secondary choose-blog" data-id="'+esc(b.id)+'" type="button">Abrir</button></div></article>';
     }).join('');
-    document.querySelectorAll('.choose-blog').forEach(function(btn){btn.onclick=function(){selectedBlogId=String(btn.dataset.id);$('blogSelect').value=selectedBlogId;loadStatus();};});
+    document.querySelectorAll('.choose-blog').forEach(function(btn){btn.onclick=function(){selectedBlogId=String(btn.dataset.id);$('blogSelect').value=selectedBlogId;loadStatus().then(function(){return loadSelectedBlogData(false);}).catch(function(e){status(e.message,'error');});};});
   }
   async function loadBlogs(){
     var data=await api('/blogs');blogs=data.blogs||[];renderBlogs();
