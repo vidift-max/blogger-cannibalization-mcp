@@ -179,14 +179,25 @@ export async function* iteratePostBatches(auth, blogId, batchSize = 100, onPage 
   const api = apiOverride || google.blogger({ version: 'v3', auth });
   let pageToken;
   let pages = 0;
+  const requestedPageTokens = new Set();
+  const seenPostIds = new Set();
   do {
+    if (pageToken) {
+      if (requestedPageTokens.has(pageToken)) throw new Error('Token de paginação repetido nos artigos.');
+      requestedPageTokens.add(pageToken);
+    }
     const r = await api.posts.list({
       blogId,
       fetchBodies: true,
       maxResults: Math.min(500, Math.max(1, batchSize)),
       pageToken
     });
-    const items = (r.data.items || []).map(p => ({
+    const items = (r.data.items || []).map(p => {
+      const id = String(p.id || '');
+      if (!id) throw new Error('A API retornou artigo sem identificador.');
+      if (seenPostIds.has(id)) throw new Error('A API retornou artigo duplicado durante a paginação.');
+      seenPostIds.add(id);
+      return {
       type: 'article',
       blogger_post_id: String(p.id),
       title: p.title || '',
@@ -194,8 +205,12 @@ export async function* iteratePostBatches(auth, blogId, batchSize = 100, onPage 
       content_html: p.content || '',
       updated_at: p.updated || null,
       labels: p.labels || []
-    }));
+      };
+    });
     const nextPageToken = r.data.nextPageToken || null;
+    if (nextPageToken && (nextPageToken === pageToken || requestedPageTokens.has(nextPageToken))) {
+      throw new Error('A API repetiu um token de paginação dos artigos.');
+    }
     pages++;
     onPage({
       page: pages,
@@ -212,22 +227,37 @@ export async function* iteratePageBatches(auth, blogId, batchSize = 100, onPage 
   const api = apiOverride || google.blogger({ version: 'v3', auth });
   let pageToken;
   let pages = 0;
+  const requestedPageTokens = new Set();
+  const seenPageIds = new Set();
   do {
+    if (pageToken) {
+      if (requestedPageTokens.has(pageToken)) throw new Error('Token de paginação repetido nas páginas.');
+      requestedPageTokens.add(pageToken);
+    }
     const r = await api.pages.list({
       blogId,
       fetchBodies: true,
       maxResults: Math.min(500, Math.max(1, batchSize)),
       pageToken
     });
-    const items = (r.data.items || []).map(p => ({
+    const items = (r.data.items || []).map(p => {
+      const id = String(p.id || '');
+      if (!id) throw new Error('A API retornou página sem identificador.');
+      if (seenPageIds.has(id)) throw new Error('A API retornou página duplicada durante a paginação.');
+      seenPageIds.add(id);
+      return {
       type: 'page',
       blogger_page_id: String(p.id),
       title: p.title || '',
       url: p.url || '',
       content_html: p.content || '',
       updated_at: p.updated || null
-    }));
+      };
+    });
     const nextPageToken = r.data.nextPageToken || null;
+    if (nextPageToken && (nextPageToken === pageToken || requestedPageTokens.has(nextPageToken))) {
+      throw new Error('A API repetiu um token de paginação das páginas.');
+    }
     pages++;
     onPage({
       page: pages,
