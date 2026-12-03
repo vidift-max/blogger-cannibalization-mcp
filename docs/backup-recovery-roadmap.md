@@ -87,3 +87,12 @@ Revisar diff, CI, riscos e custos. Abrir PR para revisão. Só publicar em produ
 - Foram adicionados testes para conexão igual à produção, URL dedicada ausente, nome não isolado, confirmação incorreta e ausência de confirmação de banco vazio.
 - **Limite atual:** isso fortalece a barreira de isolamento e os testes unitários; ainda não comprova uma restauração end-to-end em PostgreSQL descartável. O painel permanece sem botão de restauração.
 - **Configuração exigida para futura simulação:** `DATABASE_URL` (conexão principal, usada apenas para comparação) e `RESTORE_DATABASE_URL` (banco descartável independente), além das duas confirmações. Nunca colocar valores dessas URLs em issues, commits ou conversas.
+
+
+## Rodada de transação e dry-run — concluída nesta branch
+
+- A inspeção do banco isolado e a execução da migração passaram a ocorrer dentro da mesma transação que controla a restauração.
+- O modo padrão (RESTORE_EXECUTE diferente de YES) agora faz rollback também da migração/schema temporário, em vez de deixar objetos criados no banco após um dry-run.
+- A execução confirmada mantém migração, inserções, ajuste transacional de sequências e verificação de contagens dentro de uma única transação; qualquer erro solicita rollback.
+- Foram adicionados testes de ordem transacional para dry-run, commit bem-sucedido e rollback em falha.
+- **Não é uma prova end-to-end:** os testes usam cliente PostgreSQL simulado. Ainda é necessário executar contra um PostgreSQL descartável real antes de habilitar qualquer restauração no painel.
