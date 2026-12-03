@@ -18,6 +18,9 @@ test('backup export is read-only for application tables and uses private no-cach
   assert.match(source, /SELECT \* FROM/);
   assert.match(source, /Cache-Control/);
   assert.match(source, /Content-Disposition/);
+  assert.match(source, /createHash\('sha256'\)/);
+  assert.match(source, /listPosts\(bloggerAuth/);
+  assert.match(source, /listPages\(bloggerAuth/);
   assert.doesNotMatch(source, /DROP TABLE|TRUNCATE TABLE|DELETE FROM (?!audit_events)/i);
 });
 
