@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {
   reconcileBlogInventory,
   iteratePostBatches,
-  iteratePageBatches
+  iteratePageBatches,
+  diagnoseBlogAccess
 } from '../src/blogger.js';
 
 test('reconcile identifies a registered blog omitted by the Blogger account list', () => {
@@ -75,4 +76,41 @@ test('page iterator records an explicitly empty but successfully completed blog'
   assert.deepEqual(evidence, [
     { page: 1, returnedItems: 0, nextPageTokenPresent: false }
   ]);
+});
+
+
+test('blog access diagnostic identifies permission denied without exposing API error text', async () => {
+  const api = {
+    blogUserInfos: { get: async () => { throw Object.assign(new Error('private provider detail'), { code: 403 }); } },
+    blogs: { get: async () => { throw new Error('must not run after 403'); } }
+  };
+  assert.deepEqual(await diagnoseBlogAccess(null, 'blog-private', api), {
+    blogger_blog_id: 'blog-private',
+    status: 'permission_denied',
+    httpStatus: 403
+  });
+});
+
+test('blog access diagnostic keeps 404 ambiguous when the individual blog lookup also fails', async () => {
+  const api = {
+    blogUserInfos: { get: async () => { throw Object.assign(new Error('not found'), { code: 404 }); } },
+    blogs: { get: async () => { throw Object.assign(new Error('not found'), { code: 404 }); } }
+  };
+  assert.deepEqual(await diagnoseBlogAccess(null, 'blog-unknown', api), {
+    blogger_blog_id: 'blog-unknown',
+    status: 'not_found_or_no_access',
+    httpStatus: 404
+  });
+});
+
+test('blog access diagnostic distinguishes a blog reachable by ID but absent from the user list', async () => {
+  const api = {
+    blogUserInfos: { get: async () => { throw Object.assign(new Error('not found'), { code: 404 }); } },
+    blogs: { get: async () => ({ data: { id: 'blog-public' } }) }
+  };
+  assert.deepEqual(await diagnoseBlogAccess(null, 'blog-public', api), {
+    blogger_blog_id: 'blog-public',
+    status: 'blog_exists_but_user_access_unconfirmed',
+    httpStatus: 404
+  });
 });
