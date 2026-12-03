@@ -157,3 +157,14 @@ Revisar diff, CI, riscos e custos. Abrir PR para revisão. Só publicar em produ
 - A integração PostgreSQL isolada agora usa um usuário e blog sintéticos coerentes entre tabelas e manifesto; um blog vazio é aceito apenas com ambas as paginações concluídas.
 - Esta camada permite apontar o ID exato de um blog omitido a partir dos dados internos do próprio ZIP, sem depender apenas da contagem declarada pelo exportador.
 - A CI desta reconciliação ainda precisa ser confirmada no HEAD final antes de declarar esta extensão aprovada.
+
+
+### Compatibilidade de manifesto legado e CI final da reconciliação
+
+- Para backups formatVersion 2 que ainda não tenham `exportedByUserId`, o validador usa `generatedBy` somente quando o e-mail resolve para exatamente um registro em `app_users`. Correspondências zero ou múltiplas são recusadas.
+- Testes cobrem a resolução legada única e a recusa de e-mail ambíguo.
+- **CI #119 — run ID `47100640593`, job ID `144233155790`, commit `6715da788b363d3ca97f891c536488d6e932f585`:** sucesso em `npm run check` e `npm test`, incluindo a reconciliação entre `app_users`, `blogs` e manifesto.
+- **CI #120 — run ID `47100660709`, job ID `144233227229`, commit `7ea124bc395b0e690d162def5b27e201d5ae3d6e`:** sucesso em `npm run check` e `npm test`.
+- **CI #121 — run ID `47100757712`, job ID `144233565759`, commit `0eba693595301850b04b11364d2d2e916ffcbad0`:** sucesso em `npm run check` e `npm test` para o fallback legado.
+- **CI #122 — run ID `47100787641`, job ID `144233669234`, commit `54119f75d3257b857faf3a48799026028601c59a`:** sucesso em `npm run check` e `npm test`; inclui testes de resolução legada, e-mail ambíguo e blog cadastrado omitido do manifesto.
+- Os commits de documentação posteriores a `54119f75...` ainda precisam de CI própria antes de declarar o HEAD mais recente validado.
