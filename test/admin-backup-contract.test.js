@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 
 const source = readFileSync(new URL('../src/admin-backup.js', import.meta.url), 'utf8');
 const page = readFileSync(new URL('../private/admin-backup.html', import.meta.url), 'utf8');
+const indexSource = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8');
 
 test('admin backup fails closed unless ADMIN_EMAILS explicitly authorizes the signed-in account', () => {
   assert.ok(source.includes('process.env.ADMIN_EMAILS'));
@@ -38,6 +39,14 @@ test('backup export uses bounded PostgreSQL cursor batches and private no-cache 
   assert.ok(!source.includes('const databaseFiles') && !source.includes('const bloggerFiles'));
   assert.ok(!source.includes('UPDATE oauth_tokens'));
   assert.doesNotMatch(source, /DROP TABLE|TRUNCATE TABLE|DELETE FROM (?!audit_events)/i);
+});
+
+
+test('catalog mismatch is returned as an actionable HTTP 409', () => {
+  assert.ok(indexSource.includes("err.code === 'BLOG_CATALOG_MISMATCH'"));
+  assert.ok(indexSource.includes("error: 'blog_catalog_mismatch'"));
+  assert.ok(indexSource.includes('res.status(409)'));
+  assert.ok(indexSource.includes('Abra a lista de blogs para sincronizar'));
 });
 
 test('backup package declares limitations and sensitive OAuth content', () => {
