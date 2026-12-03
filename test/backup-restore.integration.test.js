@@ -1,0 +1,161 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { once } from 'node:events';
+import { execFileSync } from 'node:child_process';
+import { createWriteStream } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import archiver from 'archiver';
+
+const enabled = Boolean(process.env.DATABASE_URL) &&
+  /restore|test|sandbox|recovery/i.test(process.env.RESTORE_CONFIRM_DATABASE || '');
+
+test('restores a checksummed archive into an isolated empty PostgreSQL database', {
+  skip: !enabled
+}, async () => {
+  const { pool, migrate } = await import('../src/db.js');
+  const client = await pool.connect();
+  const temp = await mkdtemp(path.join(tmpdir(), 'blogger-restore-integration-'));
+  try {
+    await migrate();
+    const existing = await client.query(
+      `SELECT table_name FROM information_schema.tables
+       WHERE table_schema='public' AND table_type='BASE TABLE'`
+    );
+    for (const table of existing.rows) {
+      const count = await client.query('SELECT COUNT(*)::bigint AS count FROM public."' +
+        String(table.table_name).replace(/"/g, '""') + '"');
+      assert.equal(Number(count.rows[0].count), 0, 'CI PostgreSQL must start empty');
+    }
+
+    const tables = (await client.query(
+      `SELECT table_schema, table_name FROM information_schema.tables
+       WHERE table_schema='public' AND table_type='BASE TABLE' ORDER BY table_name`
+    )).rows;
+    const columns = (await client.query(
+      `SELECT table_schema, table_name, ordinal_position, column_name, data_type, udt_name, is_nullable, column_default
+       FROM information_schema.columns WHERE table_schema='public' ORDER BY table_name, ordinal_position`
+    )).rows;
+    const constraints = (await client.query(
+      `SELECT tc.table_schema, tc.table_name, tc.constraint_name, tc.constraint_type,
+              pg_get_constraintdef(c.oid, true) AS definition
+       FROM information_schema.table_constraints tc
+       JOIN pg_constraint c ON c.conname=tc.constraint_name
+       JOIN pg_class t ON t.oid=c.conrelid
+       JOIN pg_namespace n ON n.oid=t.oid AND n.nspname=tc.table_schema
+       WHERE tc.table_schema='public' ORDER BY tc.table_name, tc.constraint_name`
+    )).rows;
+
+    const sampleRows = {
+      app_users: [{
+        id: 501,
+        google_sub: 'restore-ci-user',
+        email: 'restore-ci@example.test',
+        display_name: 'Restore CI',
+        created_at: '2026-01-01T00:00:00.000Z'
+      }],
+      blogs: [{
+        id: 502,
+        user_id: 501,
+        blogger_blog_id: 'restore-ci-blog',
+        name: 'Restore CI Blog',
+        url: 'https://restore-ci.example.test',
+        synced_at: null
+      }],
+      posts: [{
+        id: 503,
+        user_id: 501,
+        blog_id: 502,
+        blogger_post_id: 'restore-ci-post',
+        title: 'Restore CI Post',
+        url: 'https://restore-ci.example.test/post',
+        content_html: '<p>Restore fixture</p>',
+        content_text: 'Restore fixture',
+        labels: ['restore-ci'],
+        updated_at: null
+      }]
+    };
+
+    const files = [];
+    const checksums = [];
+    const manifestTables = [];
+    const addJson = (name, value) => {
+      const buffer = Buffer.from(JSON.stringify(value));
+      files.push([name, buffer]);
+      checksums.push({
+        file: name,
+        sha256: createHash('sha256').update(buffer).digest('hex')
+      });
+    };
+
+    addJson('database/schema-inventory.json', { columns, constraints });
+    for (const table of tables) {
+      const name = table.table_name;
+      const rowsData = sampleRows[name] || [];
+      const tableFiles = [];
+      if (rowsData.length) {
+        const file = 'database/tables/' + name + '/part-00001.json';
+        addJson(file, { table: name, part: 1, rows: rowsData.length, rowsData });
+        tableFiles.push(file);
+      }
+      manifestTables.push({ name, rows: rowsData.length, files: tableFiles });
+    }
+
+    const manifest = {
+      format: 'blogger-admin-data-export',
+      formatVersion: 2,
+      generatedAt: new Date().toISOString(),
+      tables: manifestTables,
+      checksums,
+      blogger: { blogs: 0, articles: 0, pages: 0 }
+    };
+    const archivePath = path.join(temp, 'restore-fixture.zip');
+    const output = createWriteStream(archivePath);
+    const zip = archiver('zip', { zlib: { level: 3 } });
+    zip.pipe(output);
+    for (const [name, buffer] of files) zip.append(buffer, { name });
+    zip.append(JSON.stringify(manifest), { name: 'manifest.json' });
+    const closed = once(output, 'close');
+    await zip.finalize();
+    await closed;
+
+    const stdout = execFileSync(process.execPath, [
+      'scripts/restore-admin-backup.js',
+      archivePath
+    ], {
+      cwd: process.cwd(),
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        RESTORE_EXECUTE: 'YES',
+        RESTORE_CONFIRM_EMPTY_DATABASE: 'YES'
+      },
+      timeout: 30000
+    });
+    const result = JSON.parse(stdout);
+    assert.equal(result.ok, true);
+    assert.equal(result.restored, true);
+    assert.equal(result.inserted.app_users, 1);
+    assert.equal(result.inserted.blogs, 1);
+    assert.equal(result.inserted.posts, 1);
+    assert.equal(result.inserted.user_sessions, 0);
+
+    const counts = await client.query(
+      `SELECT
+        (SELECT COUNT(*) FROM app_users)::int AS users,
+        (SELECT COUNT(*) FROM blogs)::int AS blogs,
+        (SELECT COUNT(*) FROM posts)::int AS posts`
+    );
+    assert.deepEqual(counts.rows[0], { users: 1, blogs: 1, posts: 1 });
+
+    const nextId = await client.query("SELECT nextval(pg_get_serial_sequence('public.app_users','id'))::bigint AS id");
+    assert.equal(Number(nextId.rows[0].id), 502);
+  } finally {
+    try { await client.query('TRUNCATE TABLE app_users RESTART IDENTITY CASCADE'); } catch {}
+    client.release();
+    await rm(temp, { recursive: true, force: true });
+    await pool.end();
+  }
+});
