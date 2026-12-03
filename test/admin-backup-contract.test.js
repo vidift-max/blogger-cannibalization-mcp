@@ -98,3 +98,14 @@ test('admin backup page inline JavaScript parses successfully', () => {
   assert.ok(script, 'inline browser script must exist');
   assert.doesNotThrow(() => new Function(script));
 });
+
+
+test('restore documentation keeps the primary and isolated database URLs separate', () => {
+  const restoreDocs = readFileSync(new URL('../docs/admin-backups.md', import.meta.url), 'utf8');
+  const keyDocs = readFileSync(new URL('../docs/token-encryption-key-recovery.md', import.meta.url), 'utf8');
+  assert.ok(restoreDocs.includes('`DATABASE_URL` para continuar identificando a conexão principal'));
+  assert.ok(restoreDocs.includes('`RESTORE_DATABASE_URL` para um banco separado'));
+  assert.ok(restoreDocs.includes('Nunca substitua `DATABASE_URL` pela URL do destino'));
+  assert.ok(keyDocs.includes('O ZIP lógico contém os tokens criptografados, mas **não contém a chave**'));
+  assert.ok(keyDocs.includes('Não copie a chave para o ZIP, para o banco, para o GitHub ou para relatórios'));
+});
