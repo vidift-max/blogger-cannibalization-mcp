@@ -2,7 +2,7 @@ import express from 'express';
 import archiver from 'archiver';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { query } from './db.js';
+import { pool, query } from './db.js';
 import { sha256, safeEqual, decryptSecret } from './security.js';
 import { oauthClient, listBlogs, listPosts, listPages } from './blogger.js';
 
@@ -80,6 +80,8 @@ adminBackupRouter.get('/page', requireAdminSession, (_req, res) => {
 });
 
 adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
+  let dbClient;
+  let dbTransaction = false;
   try {
     const now = Date.now();
     const previous = lastExportByUser.get(String(req.admin.id)) || 0;
@@ -93,20 +95,24 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
       [req.admin.id, 'admin_database_backup_started', JSON.stringify({ format: 'zip-json', scope: 'public-schema' })]
     );
 
-    const tablesResult = await query(
+    dbClient = await pool.connect();
+    await dbClient.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    dbTransaction = true;
+
+    const tablesResult = await dbClient.query(
       `SELECT table_schema, table_name
        FROM information_schema.tables
        WHERE table_schema='public' AND table_type='BASE TABLE'
        ORDER BY table_name`
     );
-    const columnsResult = await query(
+    const columnsResult = await dbClient.query(
       `SELECT table_schema, table_name, ordinal_position, column_name,
               data_type, udt_name, is_nullable, column_default
        FROM information_schema.columns
        WHERE table_schema='public'
        ORDER BY table_name, ordinal_position`
     );
-    const constraintsResult = await query(
+    const constraintsResult = await dbClient.query(
       `SELECT tc.table_schema, tc.table_name, tc.constraint_name,
               tc.constraint_type, pg_get_constraintdef(c.oid, true) AS definition
        FROM information_schema.table_constraints tc
@@ -125,7 +131,7 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
     for (const table of tablesResult.rows) {
       const schema = quoteIdentifier(table.table_schema);
       const name = quoteIdentifier(table.table_name);
-      const data = await query(`SELECT * FROM ${schema}.${name}`);
+      const data = await dbClient.query(`SELECT * FROM ${schema}.${name}`);
       databaseFiles.push({
         file: 'database/tables/' + table.table_name + '.json',
         value: { table: table.table_name, rowCount: data.rowCount, rows: data.rows },
@@ -133,6 +139,11 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
         tableName: table.table_name
       });
     }
+
+    await dbClient.query('COMMIT');
+    dbTransaction = false;
+    dbClient.release();
+    dbClient = null;
 
     const bloggerAuth = await authForBackup(req.admin.id);
     const bloggerBlogs = await listBlogs(bloggerAuth);
@@ -202,6 +213,12 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
     archive.append(JSON.stringify(manifest, null, 2), { name: 'manifest.json' });
     await archive.finalize();
   } catch (error) {
+    if (dbClient) {
+      if (dbTransaction) {
+        try { await dbClient.query('ROLLBACK'); } catch {}
+      }
+      dbClient.release();
+    }
     if (res.headersSent) return res.destroy(error);
     next(error);
   }
