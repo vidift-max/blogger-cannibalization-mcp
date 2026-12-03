@@ -147,3 +147,9 @@ test('post iterator aborts when Blogger repeats a pagination token', async () =>
   };
   await assert.rejects(collect(), /token de paginação/);
 });
+
+
+test('Blogger account inventory requests the maximum page size', () => {
+  const source = readFileSync(new URL('../src/blogger.js', import.meta.url), 'utf8');
+  assert.match(source, /blogs\.listByUser\(\{[\s\S]*?maxResults:\s*500/);
+});
