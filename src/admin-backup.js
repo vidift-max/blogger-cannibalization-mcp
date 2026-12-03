@@ -290,15 +290,19 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
     const manifestContent = JSON.stringify(manifest, null, 2);
     archive.append(manifestContent, { name: 'manifest.json' });
     await archive.finalize();
-    await query(
-      'INSERT INTO audit_events(user_id,event_type,details) VALUES($1,$2,$3)',
-      [req.admin.id, 'admin_database_backup_completed', JSON.stringify({
-        exportRunId: manifest.exportRunId,
-        registeredBlogs: manifest.blogger.registeredBlogs,
-        articles: manifest.blogger.articles,
-        pages: manifest.blogger.pages
-      })]
-    );
+    try {
+      await query(
+        'INSERT INTO audit_events(user_id,event_type,details) VALUES($1,$2,$3)',
+        [req.admin.id, 'admin_database_backup_completed', JSON.stringify({
+          exportRunId: manifest.exportRunId,
+          registeredBlogs: manifest.blogger.registeredBlogs,
+          articles: manifest.blogger.articles,
+          pages: manifest.blogger.pages
+        })]
+      );
+    } catch (auditError) {
+      console.error('[backup-audit-completion]', auditError.message);
+    }
   } catch (error) {
     try {
       await query(
