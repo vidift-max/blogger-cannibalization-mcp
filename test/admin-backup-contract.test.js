@@ -30,6 +30,8 @@ test('backup export uses bounded PostgreSQL cursor batches and private no-cache 
   assert.ok(source.includes('blogger_inventory_mismatch'));
   assert.ok(source.includes('admin_database_backup_completed'));
   assert.ok(source.includes('registeredBlogsResult'));
+  assert.ok(source.includes('diagnoseBlogAccess'));
+  assert.ok(source.includes('diagnostics: missingDiagnostics'));
   assert.ok(source.includes('databaseSnapshotStartedAt'));
   assert.ok(source.includes('bloggerCollection.startedAt'));
   assert.ok(source.includes('consistencyNote'));
@@ -53,6 +55,8 @@ test('admin page calls protected status and export endpoints with CSRF', () => {
   assert.ok(page.includes('x-csrf-token'));
   assert.ok(page.includes('noindex,nofollow'));
   assert.ok(page.includes('conexão foi interrompida'));
+  assert.ok(page.includes('Diagnóstico por blog'));
+  assert.ok(page.includes('not_found_or_no_access'));
 });
 test('Blogger backup iterators page content instead of collecting entire blogs', async () => {
   const blogger = readFileSync(new URL('../src/blogger.js', import.meta.url), 'utf8');
