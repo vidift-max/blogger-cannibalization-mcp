@@ -1,6 +1,7 @@
 import express from 'express';
 import archiver from 'archiver';
-import { pool, query } from './db.js';
+import path from 'node:path';
+import { query } from './db.js';
 import { sha256, safeEqual, decryptSecret, encryptSecret } from './security.js';
 import { oauthClient, listBlogs, listPosts, listPages } from './blogger.js';
 
@@ -40,7 +41,7 @@ function quoteIdentifier(value) {
   return '"' + String(value).replace(/"/g, '""') + '"';
 }
 
-async function requireAdmin(req, res, next) {
+async function requireAdminSession(req, res, next) {
   try {
     const sid = req.cookies?.sid;
     if (!sid) return res.status(401).json({ error: 'not_authenticated' });
@@ -62,17 +63,27 @@ async function requireAdmin(req, res, next) {
       return res.status(403).json({ error: 'admin_not_configured_or_forbidden' });
     }
 
-    const csrf = req.get('x-csrf-token');
-    if (!csrf || !safeEqual(sha256(csrf), session.rows[0].csrf_hash)) {
-      return res.status(403).json({ error: 'csrf_invalid' });
-    }
-
     req.admin = session.rows[0];
     next();
   } catch (error) {
     next(error);
   }
 }
+
+function requireAdmin(req, res, next) {
+  requireAdminSession(req, res, () => {
+    const csrf = req.get('x-csrf-token');
+    if (!csrf || !safeEqual(sha256(csrf), req.admin.csrf_hash)) {
+      return res.status(403).json({ error: 'csrf_invalid' });
+    }
+    next();
+  });
+}
+
+adminBackupRouter.get('/page', requireAdminSession, (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store, private');
+  res.sendFile(path.join(process.cwd(), 'private', 'admin-backup.html'));
+});
 
 adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
   try {
