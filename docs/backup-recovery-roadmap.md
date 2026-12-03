@@ -109,5 +109,8 @@ Revisar diff, CI, riscos e custos. Abrir PR para revisão. Só publicar em produ
 - Foram adicionados testes de leitura ZIP para arquivo válido, traversal, caminho absoluto, duplicidade, arquivo malformado e limites declarados.
 - A inspeção encontrou e corrigiu a rejeição indevida de entradas de diretório terminadas em barra. O validador agora permite diretórios internos normais e rejeita caminhos com unidade Windows.
 - Foi criado `docs/token-encryption-key-recovery.md` com procedimento para preservar a chave sem expô-la no repositório, ZIP, logs ou conversa.
-- **Validação pendente:** os commits novos ainda não têm execução CI confirmada. Não declarar os novos testes aprovados até a execução terminar.
+- **CI #89 — run ID `47098151760`, job ID `144224534096`, commit `f9487f1cf967b39e0c2934c9e74267a7b255cd35`:** concluída com sucesso. `npm run check` e `npm test` passaram; a execução incluiu testes de ZIP com nomes originais maliciosos, diretórios, duplicidade e links simbólicos, além da integração PostgreSQL isolada já existente.
 - O progresso em memória permanece local à instância; não é histórico durável. A interface continua sem ação de restauração.
+
+- O guia de restauração foi corrigido: `DATABASE_URL` permanece como referência da aplicação e `RESTORE_DATABASE_URL` aponta exclusivamente para o banco descartável. As duas URLs não podem identificar o mesmo host/porta/banco.
+- A CI #89 comprova o HEAD `f9487f1cf967b39e0c2934c9e74267a7b255cd35`; qualquer commit posterior deve ter sua própria execução conferida antes de declarar o HEAD validado.
