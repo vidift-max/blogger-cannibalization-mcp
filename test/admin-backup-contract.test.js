@@ -32,6 +32,8 @@ test('backup export uses bounded PostgreSQL cursor batches and private no-cache 
   assert.ok(source.includes('registeredBlogsResult'));
   assert.ok(source.includes('diagnoseBlogAccess'));
   assert.ok(source.includes('diagnostics: missingDiagnostics'));
+  assert.ok(source.includes('validated.bloggerCoverage'));
+  assert.ok(source.includes('perBlog: validated.manifest.blogger.blogs.map'));
   assert.ok(source.includes('databaseSnapshotStartedAt'));
   assert.ok(source.includes('bloggerCollection.startedAt'));
   assert.ok(source.includes('consistencyNote'));
@@ -89,6 +91,8 @@ test('admin backup page displays live per-blog counts and received bytes without
   assert.ok(page.includes('Páginas: '));
   assert.ok(page.includes('Recebido no tablet'));
   assert.ok(page.includes('integridade interna deve ser validada'));
+  assert.ok(page.includes('cobertura Blogger conferida'));
+  assert.ok(page.includes('Resultado por blog'));
   assert.ok(page.includes('no-store'));
 });
 
