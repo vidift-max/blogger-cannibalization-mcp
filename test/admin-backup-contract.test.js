@@ -37,6 +37,8 @@ test('backup export uses bounded PostgreSQL cursor batches and private no-cache 
   assert.ok(source.includes('consistencyNote'));
   assert.ok(source.includes('exportRunId'));
   assert.ok(source.includes('for await (const items of iteratePageBatches'));
+  assert.ok(source.includes("blogManifest.result = blogManifest.articles + blogManifest.pages === 0 ? 'empty' : 'with_content'"));
+  assert.ok(source.includes("blog: { blogger_blog_id: blog.blogger_blog_id, name: blog.name, url: blog.url }"));
   assert.ok(!source.includes('const databaseFiles') && !source.includes('const bloggerFiles'));
   assert.ok(!source.includes('UPDATE oauth_tokens'));
   assert.doesNotMatch(source, /DROP TABLE|TRUNCATE TABLE|DELETE FROM (?!audit_events)/i);
