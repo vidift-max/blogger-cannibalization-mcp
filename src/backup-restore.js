@@ -71,7 +71,7 @@ function validateBloggerPaginationEvidence(evidence, label) {
   }
 }
 
-function validateBloggerBackup(files, manifest) {
+function validateBloggerBackup(files, manifest, tableRows) {
   const blogger = manifest.blogger;
   if (!blogger || blogger.completed !== true || !Array.isArray(blogger.blogs) ||
       !Number.isSafeInteger(blogger.registeredBlogs) || blogger.registeredBlogs < 0 ||
@@ -82,6 +82,27 @@ function validateBloggerBackup(files, manifest) {
       !Number.isSafeInteger(blogger.articles) || blogger.articles < 0 ||
       !Number.isSafeInteger(blogger.pages) || blogger.pages < 0) {
     throw new Error('Manifesto Blogger incompleto: inventário individual e totais não comprovados.');
+  }
+
+  const exporterUserId = String(manifest.exportedByUserId || '');
+  const exporterEmail = String(manifest.generatedBy || '').trim().toLowerCase();
+  const appUsers = tableRows.get('app_users');
+  const registeredBlogRows = tableRows.get('blogs');
+  if (!exporterUserId || !exporterEmail || !Array.isArray(appUsers) || !Array.isArray(registeredBlogRows)) {
+    throw new Error('Não foi possível reconciliar o manifesto Blogger com o usuário e a tabela blogs do banco.');
+  }
+  const exporterMatches = appUsers.filter(user =>
+    String(user.id) === exporterUserId &&
+    String(user.email || '').trim().toLowerCase() === exporterEmail
+  );
+  if (exporterMatches.length !== 1) {
+    throw new Error('O usuário que gerou o backup não corresponde a um registro único em app_users.');
+  }
+  const databaseBlogIds = registeredBlogRows
+    .filter(blog => String(blog.user_id) === exporterUserId)
+    .map(blog => String(blog.blogger_blog_id || ''));
+  if (databaseBlogIds.some(id => !id) || new Set(databaseBlogIds).size !== databaseBlogIds.length) {
+    throw new Error('A tabela blogs contém identificadores ausentes ou duplicados para o usuário exportador.');
   }
 
   const byId = new Map();
@@ -117,6 +138,19 @@ function validateBloggerBackup(files, manifest) {
       throw new Error('Contagem da evidência de paginação divergente para ' + id + '.');
     }
     byId.set(id, { blog, directory, articles: 0, pages: 0, postIds: new Set(), pageIds: new Set() });
+  }
+
+  const manifestBlogIds = new Set(byId.keys());
+  const databaseBlogIdSet = new Set(databaseBlogIds);
+  const missingManifestBlogs = databaseBlogIds.filter(id => !manifestBlogIds.has(id));
+  const blogsWithoutDatabaseRegistration = [...manifestBlogIds].filter(id => !databaseBlogIdSet.has(id));
+  if (missingManifestBlogs.length || blogsWithoutDatabaseRegistration.length) {
+    throw new Error(
+      'Cobertura Blogger diverge da tabela blogs do usuário exportador. Ausentes no manifesto: ' +
+      (missingManifestBlogs.join(', ') || 'nenhum') +
+      '. Sem cadastro correspondente: ' +
+      (blogsWithoutDatabaseRegistration.join(', ') || 'nenhum') + '.'
+    );
   }
 
   const actualByKind = { articles: 0, pages: 0 };
@@ -274,7 +308,7 @@ export function validateBackupEntries(files) {
   for (const table of schemaTables) {
     if (!table || !IDENTIFIER.test(table)) throw new Error('Tabela inválida no inventário do schema.');
   }
-  const bloggerCoverage = validateBloggerBackup(files, manifest);
+  const bloggerCoverage = validateBloggerBackup(files, manifest, tableRows);
   return { manifest, schema, tableRows, tableNames: [...tableNames], bloggerCoverage };
 }
 
