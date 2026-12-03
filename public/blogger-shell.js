@@ -5,33 +5,29 @@
       document.querySelector('div.container') ||
       document.querySelector('body > main');
     if (!content) return;
-    const path = location.pathname;
     const items = [
-      {href:'/',label:'Painel e blogs',icon:'▦',match:p=>p==='/'||p==='/index.html'},
-      {href:'/analysis.html',label:'Análise SEO',icon:'◉',match:p=>p==='/analysis.html'},
-      {href:'/corrections.html',label:'Lotes de correção',icon:'▤',match:p=>p==='/corrections.html'},
-      {href:'/proposals.html',label:'Propostas',icon:'✓',match:p=>p==='/proposals.html'}
+      {href:'/#painel',label:'Visão geral',icon:'▦',id:'painel'},
+      {href:'/#conteudo',label:'Artigos',icon:'▤',id:'conteudo'},
+      {href:'/#paginas',label:'Páginas',icon:'▧',id:'paginas'},
+      {href:'/#estrutura',label:'Tema e esquema',icon:'▤',id:'estrutura'},
+      {href:'/#configuracoes',label:'Configurações',icon:'⚙',id:'configuracoes'},
+      {href:'/#dominio',label:'Domínio',icon:'↗',id:'dominio'},
+      {href:'/#adsense',label:'AdSense',icon:'◉',id:'adsense'},
+      {href:'/#seo',label:'SEO e canibalização',icon:'◎',id:'seo'}
     ];
     const shell=document.createElement('div');
     shell.className='bc-shell';
     const sidebar=document.createElement('aside');
     sidebar.className='bc-sidebar';
-    sidebar.setAttribute('aria-label','Menu lateral');
-    let issueCount = 0;
-    try {
-      const saved = JSON.parse(sessionStorage.getItem('bloggerSeoAnalysis') || 'null');
-      const list = saved && saved.analysis && Array.isArray(saved.analysis.articles) ? saved.analysis.articles : [];
-      issueCount = list.reduce((sum, article) => sum + (Array.isArray(article.problems) ? article.problems.length : 0), 0);
-    } catch {}
-    sidebar.innerHTML='<div class="bc-brand"><span class="bc-brand-mark">B</span><span>Blogger<br>SEO Intelligence</span></div><div class="bc-caption">Espaço de trabalho</div><nav class="bc-nav" aria-label="Navegação principal">'+
-      items.map(item=>'<a href="'+item.href+'" '+(item.match(path)?'aria-current="page"':'')+'><span class="bc-nav-icon">'+item.icon+'</span><span>'+item.label+'</span>'+(item.href==='/analysis.html' && issueCount ? '<span class="bc-alert-count" aria-label="'+issueCount+' alertas">'+issueCount+'</span>' : '')+'</a>').join('')+
-      '</nav><div class="bc-sidebar-note">Ferramentas para organizar, analisar e revisar o conteúdo dos seus blogs. As alterações só seguem para o Blogger após sua aprovação.</div>';
+    sidebar.setAttribute('aria-label','Menu principal');
+    sidebar.innerHTML='<div class="bc-brand"><span class="bc-brand-mark">B</span><span>Blogger<br>Intelligence</span></div><div class="bc-caption">Seu espaço de trabalho</div><nav class="bc-nav" aria-label="Navegação principal">'+
+      items.map(item=>'<a href="'+item.href+'" data-section="'+item.id+'"><span class="bc-nav-icon">'+item.icon+'</span><span>'+item.label+'</span></a>').join('')+
+      '</nav><div class="bc-sidebar-note">Seu blog mantém a aparência original. A inteligência analisa os dados disponíveis e apresenta alertas discretos. Nenhuma alteração é aplicada sem sua aprovação.</div>';
     const workspace=document.createElement('div');
     workspace.className='bc-workspace';
     const top=document.createElement('div');
     top.className='bc-topbar';
-    const label=items.find(item=>item.match(path))?.label||'Central editorial';
-    top.innerHTML='<button class="bc-menu" type="button" aria-label="Abrir menu" aria-expanded="false">☰</button><div class="bc-context"><strong>'+label+'</strong><br>Central editorial Blogger</div><div class="bc-context">SEO Intelligence</div>';
+    top.innerHTML='<button class="bc-menu" type="button" aria-label="Abrir menu" aria-expanded="false">☰</button><div class="bc-context"><strong>Central inteligente</strong><br>Assistente do Blogger</div><div class="bc-context">Somente leitura até sua aprovação</div>';
     const area=document.createElement('div');
     area.className='bc-content';
     content.parentNode.insertBefore(shell,content);
@@ -49,20 +45,27 @@
       menu.setAttribute('aria-expanded',String(open));
       menu.setAttribute('aria-label',open?'Fechar menu':'Abrir menu');
     });
+    const markActive=()=>{
+      const hash=location.hash.replace('#','')||'painel';
+      sidebar.querySelectorAll('.bc-nav a').forEach(link=>{
+        if(link.dataset.section===hash) link.setAttribute('aria-current','page');
+        else link.removeAttribute('aria-current');
+      });
+    };
     sidebar.querySelectorAll('.bc-nav a').forEach(link=>{
-      link.addEventListener('click',()=>{if(window.innerWidth<=640) closeMenu();});
+      link.addEventListener('click',()=>{if(window.innerWidth<=640)closeMenu();});
     });
+    window.addEventListener('hashchange',markActive);
     document.addEventListener('click',event=>{
       if(window.innerWidth<=640 && shell.classList.contains('bc-menu-open') &&
-        !sidebar.contains(event.target) && !menu.contains(event.target)) closeMenu();
+        !sidebar.contains(event.target) && !menu.contains(event.target))closeMenu();
     });
     document.addEventListener('keydown',event=>{
-      if(event.key==='Escape' && shell.classList.contains('bc-menu-open')) closeMenu();
+      if(event.key==='Escape' && shell.classList.contains('bc-menu-open'))closeMenu();
     });
-    window.addEventListener('resize',()=>{
-      if(window.innerWidth>640) closeMenu();
-    });
+    window.addEventListener('resize',()=>{if(window.innerWidth>640)closeMenu();});
+    markActive();
   };
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start,{once:true});
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});
   else start();
 })();
