@@ -220,14 +220,18 @@ async function restoreRows(client, backup) {
     }
   }
 
+  const tableVerification = [];
   for (const table of tableNames) {
     const actual = await client.query('SELECT COUNT(*)::bigint AS count FROM public.' + quoteSqlIdentifier(table));
     const expected = table === 'user_sessions' ? 0 : manifest.tables.find(item => item.name === table).rows;
-    if (Number(actual.rows[0].count) !== expected) {
+    const actualRows = Number(actual.rows[0].count);
+    const passed = actualRows === expected;
+    tableVerification.push({ table, expectedRows: expected, actualRows, passed, skipped: skippedTables.includes(table) });
+    if (!passed) {
       throw new Error('Contagem após restauração divergente na tabela ' + table);
     }
   }
-  return { inserted, skippedTables };
+  return { inserted, skippedTables, tableVerification };
 }
 
 async function main() {
@@ -294,7 +298,28 @@ async function main() {
       restored: true,
       ...outcome.summary,
       ...outcome.result,
-      transaction: 'committed'
+      transaction: 'committed',
+      recoveryReport: {
+        generatedAt: new Date().toISOString(),
+        status: 'passed',
+        archive: path.basename(zipPath),
+        database: outcome.summary.database,
+        sourceChecksums: 'verified',
+        schemaAndConstraints: 'matched',
+        tables: outcome.result.tableVerification,
+        skippedTables: outcome.result.skippedTables,
+        blogger: {
+          articlesInArchive: outcome.summary.bloggerArticlesArchived,
+          pagesInArchive: outcome.summary.bloggerPagesArchived,
+          contentRestored: false
+        },
+        sessionsRestored: false,
+        notes: [
+          'Contagens pós-restauração verificadas para todas as tabelas.',
+          'O conteúdo Blogger permanece somente no arquivo ZIP.',
+          'Sessões não foram restauradas.'
+        ]
+      }
     }, null, 2));
   } finally {
     client.release();
