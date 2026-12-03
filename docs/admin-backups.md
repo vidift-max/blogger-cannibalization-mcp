@@ -35,3 +35,7 @@ npm run restore:admin-backup -- /caminho/backup.zip
 ```
 
 Somente depois de revisar a validação, em banco isolado e com a chave de criptografia correta, a gravação de teste exige adicionalmente `RESTORE_EXECUTE=YES`. O utilitário recusa bancos cujo nome não indique ambiente de teste e não contém comandos `DROP`, `TRUNCATE` ou exclusão de dados. Ainda é necessário executar e documentar um teste real de restauração antes de classificar o processo como comprovado.
+
+## Preservação da chave de criptografia
+
+Antes de qualquer recuperação, preserve a variável `TOKEN_ENCRYPTION_KEY` original separadamente. O ZIP não contém essa chave e uma chave nova não descriptografa os tokens existentes. Siga o procedimento de [preservação e recuperação da chave](token-encryption-key-recovery.md); nunca coloque o valor no ZIP, GitHub, logs ou conversas.
