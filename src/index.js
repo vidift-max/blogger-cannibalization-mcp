@@ -2,6 +2,7 @@ import express from 'express';
 import cookieParser from 'cookie-parser';
 import { migrate, pool } from './db.js';
 import { router } from './routes.js';
+import { adminBackupRouter } from './admin-backup.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -23,6 +24,7 @@ app.use('/api', (req, res, next) => {
   if (count > 120) return res.status(429).json({ error: 'rate_limit_exceeded' });
   next();
 });
+app.use('/api/admin-backup', adminBackupRouter);
 app.use(express.static('public'));
 app.get('/healthz', async (_req, res) => {
   try { await pool.query('SELECT 1'); res.json({ ok: true }); }
