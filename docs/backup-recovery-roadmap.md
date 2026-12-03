@@ -74,3 +74,16 @@ Revisar diff, CI, riscos e custos. Abrir PR para revisão. Só publicar em produ
 - **Rodada 5:** validação reforçada de caminhos permitidos no ZIP e cobertura entre tabelas exportadas e inventário do schema.
 - **Rodada 6:** testes de segurança para path traversal e tabela fora do inventário.
 - **Rodada 7:** painel administrativo refinado para uso em tablet, sem habilitar ações de restauração que ainda não estejam implementadas.
+
+
+## Progresso — reforço da restauração isolada (nova rodada)
+
+- O script de restauração não usa mais o pool padrão do aplicativo: exige `RESTORE_DATABASE_URL` dedicado.
+- A conexão de destino é comparada com `DATABASE_URL` pela identidade host/porta/banco/usuário; a mesma base é bloqueada mesmo que a senha seja diferente.
+- O nome do banco precisa identificar claramente um ambiente `restore`, `test`, `sandbox` ou `recovery`, com confirmação exata do nome e confirmação explícita de banco descartável.
+- Antes de executar a migração, o script verifica se o schema `public` não contém tabelas, views, materialized views, sequências ou foreign tables. Se encontrar qualquer objeto, interrompe sem migrar.
+- A migração agora é executada pela própria conexão isolada, nunca pelo pool geral da aplicação.
+- O reinício de sequências foi alterado de `setval()` (não transacional) para `ALTER SEQUENCE ... RESTART`, que participa da transação de restauração.
+- Foram adicionados testes para conexão igual à produção, URL dedicada ausente, nome não isolado, confirmação incorreta e ausência de confirmação de banco vazio.
+- **Limite atual:** isso fortalece a barreira de isolamento e os testes unitários; ainda não comprova uma restauração end-to-end em PostgreSQL descartável. O painel permanece sem botão de restauração.
+- **Configuração exigida para futura simulação:** `DATABASE_URL` (conexão principal, usada apenas para comparação) e `RESTORE_DATABASE_URL` (banco descartável independente), além das duas confirmações. Nunca colocar valores dessas URLs em issues, commits ou conversas.
