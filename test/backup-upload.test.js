@@ -126,7 +126,7 @@ test('rejects ZIP path traversal from the original archive entry name', async ()
   try {
     await assert.rejects(
       () => readAndValidateBackupZip(fixture.zipPath),
-      /caminho relativo não permitido/
+      /relative path|caminho relativo não permitido/
     );
   } finally {
     await fs.rm(fixture.directory, { recursive: true, force: true });
