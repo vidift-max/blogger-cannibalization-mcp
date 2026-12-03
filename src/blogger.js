@@ -25,6 +25,38 @@ export async function listBlogs(auth) {
   }));
 }
 
+/**
+ * Reconcile the database's registered blog inventory with the blogs
+ * currently visible to the authenticated Blogger account. Database rows
+ * remain authoritative: a missing API entry is never silently discarded.
+ */
+export function reconcileBlogInventory(registeredBlogs, apiBlogs) {
+  const apiById = new Map(
+    (apiBlogs || []).map(blog => [String(blog.blogger_blog_id), blog])
+  );
+  const registeredIds = new Set(
+    (registeredBlogs || []).map(blog => String(blog.blogger_blog_id))
+  );
+  const blogs = (registeredBlogs || []).map(registered => {
+    const id = String(registered.blogger_blog_id);
+    const live = apiById.get(id);
+    return {
+      blogger_blog_id: id,
+      name: registered.name || live?.name || 'Blog sem nome',
+      url: registered.url || live?.url || '',
+      apiVisible: Boolean(live),
+      status: live ? 'pending' : 'missing_from_blogger_api'
+    };
+  });
+  return {
+    blogs,
+    missingBlogIds: blogs.filter(blog => !blog.apiVisible).map(blog => blog.blogger_blog_id),
+    unregisteredApiBlogIds: (apiBlogs || [])
+      .map(blog => String(blog.blogger_blog_id))
+      .filter(id => !registeredIds.has(id))
+  };
+}
+
 /*
  * LISTAR TODOS OS ARTIGOS
  */
@@ -143,7 +175,7 @@ export async function updatePost(auth, blogId, postId, html) {
  * Iteradores de backup: entregam uma página por vez para evitar acumular
  * todo o conteúdo de um blog em memória.
  */
-export async function* iteratePostBatches(auth, blogId, batchSize = 100) {
+export async function* iteratePostBatches(auth, blogId, batchSize = 100, onPage = () => {}) {
   const api = google.blogger({ version: 'v3', auth });
   let pageToken;
   let pages = 0;
@@ -163,14 +195,20 @@ export async function* iteratePostBatches(auth, blogId, batchSize = 100) {
       updated_at: p.updated || null,
       labels: p.labels || []
     }));
-    if (items.length) yield items;
-    pageToken = r.data.nextPageToken;
+    const nextPageToken = r.data.nextPageToken || null;
     pages++;
+    onPage({
+      page: pages,
+      returnedItems: items.length,
+      nextPageTokenPresent: Boolean(nextPageToken)
+    });
+    if (items.length) yield items;
+    pageToken = nextPageToken;
   } while (pageToken && pages < 100);
   if (pageToken) throw new Error('Limite de paginação dos artigos atingido.');
 }
 
-export async function* iteratePageBatches(auth, blogId, batchSize = 100) {
+export async function* iteratePageBatches(auth, blogId, batchSize = 100, onPage = () => {}) {
   const api = google.blogger({ version: 'v3', auth });
   let pageToken;
   let pages = 0;
@@ -189,9 +227,15 @@ export async function* iteratePageBatches(auth, blogId, batchSize = 100) {
       content_html: p.content || '',
       updated_at: p.updated || null
     }));
-    if (items.length) yield items;
-    pageToken = r.data.nextPageToken;
+    const nextPageToken = r.data.nextPageToken || null;
     pages++;
+    onPage({
+      page: pages,
+      returnedItems: items.length,
+      nextPageTokenPresent: Boolean(nextPageToken)
+    });
+    if (items.length) yield items;
+    pageToken = nextPageToken;
   } while (pageToken && pages < 100);
   if (pageToken) throw new Error('Limite de paginação das páginas atingido.');
 }
