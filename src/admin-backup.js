@@ -138,7 +138,8 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
         'O feed exporta artigos e paginas retornados pela API Blogger para a conta conectada; outros recursos do Blogger nao sao incluidos.',
         'A tabela oauth_tokens contem tokens criptografados e deve ser tratada como dado altamente sensivel.'
       ],
-      tables: []
+      tables: [],
+      blogger: { blogs: 0, articles: 0, pages: 0 }
     };
 
     archive.append(JSON.stringify({
@@ -155,9 +156,25 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
       manifest.tables.push({ name: table.table_name, rows: data.rowCount, file });
     }
 
-    const bloggerAuth = await authForBackup(req.admin.id);\n    const bloggerBlogs = await listBlogs(bloggerAuth);\n    manifest.blogger.blogs = bloggerBlogs.length;\n    for (const blog of bloggerBlogs) {\n      const [posts, pages] = await Promise.all([\n        listPosts(bloggerAuth, blog.blogger_blog_id),\n        listPages(bloggerAuth, blog.blogger_blog_id)\n      ]);\n      const base = 'blogger/' + String(blog.blogger_blog_id).replace(/[^a-zA-Z0-9_-]/g, '_');\n      archive.append(JSON.stringify({ blog, type: 'articles', count: posts.length, items: posts }), { name: base + '/articles.json' });\n      archive.append(JSON.stringify({ blog, type: 'pages', count: pages.length, items: pages }), { name: base + '/pages.json' });\n      manifest.blogger.articles += posts.length;\n      manifest.blogger.pages += pages.length;\n    }\n\n    archive.append(JSON.stringify(manifest, null, 2), { name: 'manifest.json' });
+    const bloggerAuth = await authForBackup(req.admin.id);
+    const bloggerBlogs = await listBlogs(bloggerAuth);
+    manifest.blogger.blogs = bloggerBlogs.length;
+    for (const blog of bloggerBlogs) {
+      const [posts, pages] = await Promise.all([
+        listPosts(bloggerAuth, blog.blogger_blog_id),
+        listPages(bloggerAuth, blog.blogger_blog_id)
+      ]);
+      const base = 'blogger/' + String(blog.blogger_blog_id).replace(/[^a-zA-Z0-9_-]/g, '_');
+      archive.append(JSON.stringify({ blog, type: 'articles', count: posts.length, items: posts }), { name: base + '/articles.json' });
+      archive.append(JSON.stringify({ blog, type: 'pages', count: pages.length, items: pages }), { name: base + '/pages.json' });
+      manifest.blogger.articles += posts.length;
+      manifest.blogger.pages += pages.length;
+    }
+
+    archive.append(JSON.stringify(manifest, null, 2), { name: 'manifest.json' });
     await archive.finalize();
   } catch (error) {
+    if (res.headersSent) return res.destroy(error);
     next(error);
   }
 });
