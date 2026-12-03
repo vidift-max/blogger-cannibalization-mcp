@@ -1,10 +1,40 @@
 import express from 'express';
 import archiver from 'archiver';
 import { pool, query } from './db.js';
-import { sha256, safeEqual } from './security.js';
+import { sha256, safeEqual, decryptSecret, encryptSecret } from './security.js';
+import { oauthClient, listBlogs, listPosts, listPages } from './blogger.js';
 
 export const adminBackupRouter = express.Router();
 const lastExportByUser = new Map();
+
+async function authForBackup(userId) {
+  const result = await query('SELECT * FROM oauth_tokens WHERE user_id=$1', [userId]);
+  if (!result.rowCount) throw new Error('Conexão Google Blogger não encontrada para exportar o feed.');
+  const row = result.rows[0];
+  const client = oauthClient();
+  client.setCredentials({
+    access_token: decryptSecret(row.encrypted_access_token),
+    refresh_token: decryptSecret(row.encrypted_refresh_token),
+    expiry_date: row.token_expiry ? new Date(row.token_expiry).getTime() : undefined
+  });
+  client.on('tokens', async tokens => {
+    try {
+      await query(
+        `UPDATE oauth_tokens SET
+          encrypted_access_token=COALESCE($1,encrypted_access_token),
+          encrypted_refresh_token=COALESCE($2,encrypted_refresh_token),
+          token_expiry=COALESCE($3,token_expiry), updated_at=now()
+         WHERE user_id=$4`,
+        [tokens.access_token ? encryptSecret(tokens.access_token) : null,
+         tokens.refresh_token ? encryptSecret(tokens.refresh_token) : null,
+         tokens.expiry_date ? new Date(tokens.expiry_date) : null, userId]
+      );
+    } catch (error) {
+      console.error('[admin-backup-token-refresh]', error.message);
+    }
+  });
+  return client;
+}
 
 function quoteIdentifier(value) {
   return '"' + String(value).replace(/"/g, '""') + '"';
@@ -125,7 +155,7 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
       manifest.tables.push({ name: table.table_name, rows: data.rowCount, file });
     }
 
-    archive.append(JSON.stringify(manifest, null, 2), { name: 'manifest.json' });
+    const bloggerAuth = await authForBackup(req.admin.id);\n    const bloggerBlogs = await listBlogs(bloggerAuth);\n    manifest.blogger.blogs = bloggerBlogs.length;\n    for (const blog of bloggerBlogs) {\n      const [posts, pages] = await Promise.all([\n        listPosts(bloggerAuth, blog.blogger_blog_id),\n        listPages(bloggerAuth, blog.blogger_blog_id)\n      ]);\n      const base = 'blogger/' + String(blog.blogger_blog_id).replace(/[^a-zA-Z0-9_-]/g, '_');\n      archive.append(JSON.stringify({ blog, type: 'articles', count: posts.length, items: posts }), { name: base + '/articles.json' });\n      archive.append(JSON.stringify({ blog, type: 'pages', count: pages.length, items: pages }), { name: base + '/pages.json' });\n      manifest.blogger.articles += posts.length;\n      manifest.blogger.pages += pages.length;\n    }\n\n    archive.append(JSON.stringify(manifest, null, 2), { name: 'manifest.json' });
     await archive.finalize();
   } catch (error) {
     next(error);
