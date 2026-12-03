@@ -32,10 +32,34 @@ function fixture() {
   };
   const schemaBuffer = Buffer.from(JSON.stringify(schema));
   const partBuffer = Buffer.from(JSON.stringify(tablePart));
-  const bloggerBuffer = Buffer.from(JSON.stringify({\n    blog: { blogger_blog_id: 'blog-1' }, type: 'articles', part: 1, count: 1,\n    items: [{ blogger_post_id: 'post-1', title: 'Fixture' }]\n  }));
+  const bloggerBuffer = Buffer.from(JSON.stringify({
+    blog: { blogger_blog_id: 'blog-1' },
+    type: 'articles',
+    part: 1,
+    count: 1,
+    items: [{ blogger_post_id: 'post-1', title: 'Fixture' }]
+  }));
   const manifest = {
     format: 'blogger-admin-data-export',
     formatVersion: 2,
+    blogger: {
+      registeredBlogs: 1,
+      apiVisibleBlogs: 1,
+      articles: 1,
+      pages: 0,
+      completed: true,
+      blogs: [{
+        blogger_blog_id: 'blog-1',
+        status: 'complete',
+        result: 'with_content',
+        articles: 1,
+        pages: 0,
+        pagination: {
+          articles: { pages: [{ page: 1, returnedItems: 1, nextPageTokenPresent: false }], completed: true },
+          pages: { pages: [{ page: 1, returnedItems: 0, nextPageTokenPresent: false }], completed: true }
+        }
+      }]
+    },
     tables: [
       { name: 'app_users', rows: 1, files: ['database/tables/app_users/part-00001.json'] },
       { name: 'blogs', rows: 0, files: [] }
