@@ -148,7 +148,7 @@ test('restores a checksummed archive into an isolated empty PostgreSQL database'
     assert.equal(result.inserted.posts, 1);
     assert.equal(result.inserted.user_sessions, 0);
 
-    const counts = await client.query(
+    const counts = await restoreClient.query(
       `SELECT
         (SELECT COUNT(*) FROM app_users)::int AS users,
         (SELECT COUNT(*) FROM blogs)::int AS blogs,
