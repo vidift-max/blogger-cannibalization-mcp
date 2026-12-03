@@ -338,3 +338,12 @@ test('rejects a blog falsely marked empty when Blogger content exists', () => {
   files.set('manifest.json', Buffer.from(JSON.stringify(manifest)));
   assert.throws(() => validateBackupEntries(files), /Resultado Blogger incompatível/);
 });
+
+
+test('rejects a Blogger API inventory smaller than the registered blog inventory', () => {
+  const files = fixture();
+  const manifest = JSON.parse(files.get('manifest.json').toString('utf8'));
+  manifest.blogger.apiVisibleBlogs = 0;
+  files.set('manifest.json', Buffer.from(JSON.stringify(manifest)));
+  assert.throws(() => validateBackupEntries(files), /inventário individual/);
+});
