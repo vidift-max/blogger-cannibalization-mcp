@@ -94,6 +94,7 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
   let dbClient;
   let dbTransaction = false;
   let archive;
+  const exportRunId = randomUUID();
   try {
     const now = Date.now();
     const key = String(req.admin.id);
@@ -105,7 +106,7 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
 
     await query(
       'INSERT INTO audit_events(user_id,event_type,details) VALUES($1,$2,$3)',
-      [req.admin.id, 'admin_database_backup_started', JSON.stringify({ format: 'zip-json', scope: 'public-schema' })]
+      [req.admin.id, 'admin_database_backup_started', JSON.stringify({ format: 'zip-json', scope: 'public-schema', exportRunId })]
     );
 
     // Valida o Blogger antes de abrir a transação PostgreSQL de leitura.
@@ -115,6 +116,7 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
     dbClient = await pool.connect();
     await dbClient.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
     dbTransaction = true;
+    const databaseSnapshotStartedAt = new Date().toISOString();
 
     const tablesResult = await dbClient.query(
       `SELECT table_schema, table_name FROM information_schema.tables
@@ -153,6 +155,7 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
       await query(
         'INSERT INTO audit_events(user_id,event_type,details) VALUES($1,$2,$3)',
         [req.admin.id, 'admin_database_backup_failed', JSON.stringify({
+          exportRunId,
           reason: 'blogger_inventory_mismatch',
           missingBlogIds: blogInventory.missingBlogIds,
           registeredBlogs: registeredBlogsResult.rowCount,
@@ -195,8 +198,15 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
       ],
       tables: [],
       checksums: [],
-      exportRunId: randomUUID(),
+      exportRunId,
       completedAt: null,
+      consistencyNote: 'O snapshot PostgreSQL e a coleta do Blogger ocorrem em etapas sequenciais; alterações feitas no Blogger durante a exportação podem não representar o mesmo instante do snapshot do banco.',
+      databaseSnapshot: {
+        isolationLevel: 'REPEATABLE READ READ ONLY',
+        startedAt: databaseSnapshotStartedAt,
+        completedAt: null
+      },
+      bloggerCollection: { startedAt: null, completedAt: null },
       blogger: {
         registeredBlogs: exportBlogs.length,
         apiVisibleBlogs: bloggerApiBlogs.length,
@@ -243,11 +253,13 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
     }
 
     await dbClient.query('COMMIT');
+    manifest.databaseSnapshot.completedAt = new Date().toISOString();
     dbTransaction = false;
     dbClient.release();
     dbClient = null;
 
     // Exporta todos os blogs registrados e grava evidência de cada página da API.
+    manifest.bloggerCollection.startedAt = new Date().toISOString();
     for (const blog of exportBlogs) {
       const blogManifest = manifest.blogger.blogs.find(
         item => item.blogger_blog_id === blog.blogger_blog_id
@@ -285,7 +297,8 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
       blogManifest.status = 'complete';
     }
     manifest.blogger.completed = true;
-    manifest.completedAt = new Date().toISOString();
+    manifest.bloggerCollection.completedAt = new Date().toISOString();
+    manifest.completedAt = manifest.bloggerCollection.completedAt;
 
     const manifestContent = JSON.stringify(manifest, null, 2);
     archive.append(manifestContent, { name: 'manifest.json' });
@@ -308,6 +321,7 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
       await query(
         'INSERT INTO audit_events(user_id,event_type,details) VALUES($1,$2,$3)',
         [req.admin?.id || null, 'admin_database_backup_failed', JSON.stringify({
+          exportRunId,
           message: String(error?.message || 'unknown_error').slice(0, 300)
         })]
       );
