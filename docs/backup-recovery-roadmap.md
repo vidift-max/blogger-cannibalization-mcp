@@ -96,3 +96,14 @@ Revisar diff, CI, riscos e custos. Abrir PR para revisão. Só publicar em produ
 - A execução confirmada mantém migração, inserções, ajuste transacional de sequências e verificação de contagens dentro de uma única transação; qualquer erro solicita rollback.
 - Foram adicionados testes de ordem transacional para dry-run, commit bem-sucedido e rollback em falha.
 - **Não é uma prova end-to-end:** os testes usam cliente PostgreSQL simulado. Ainda é necessário executar contra um PostgreSQL descartável real antes de habilitar qualquer restauração no painel.
+
+
+## Evidência de restauração PostgreSQL isolada — CI #70
+
+- O pipeline agora provisiona dois bancos distintos: um banco de aplicação para gerar o inventário de schema e um banco separado com nome explícito de restauração.
+- O teste de integração constrói um ZIP de fixture com checksums e dados de teste; não usa backup nem dados de produção.
+- Primeiro executa o script no modo padrão e confirma que a migração/schema foram revertidos e que o banco isolado continua sem tabelas.
+- Em seguida executa a restauração confirmada no banco descartável e confere registros restaurados, exclusão de sessões e avanço correto de sequência.
+- **Resultado observado:** CI #70 concluiu `npm run check` e `npm test` com sucesso; o teste de integração “restores a checksummed archive into an isolated empty PostgreSQL database” passou.
+- Esta evidência valida o fluxo PostgreSQL em CI isolado, não a recuperação dos artigos/páginas Blogger, comentários, temas, mídia ou uma restauração de produção.
+- O painel continua sem ação de restauração. PR #10 permanece aberto e sem deploy.
