@@ -6,39 +6,39 @@ const source = readFileSync(new URL('../src/admin-backup.js', import.meta.url), 
 const page = readFileSync(new URL('../private/admin-backup.html', import.meta.url), 'utf8');
 
 test('admin backup fails closed unless ADMIN_EMAILS explicitly authorizes the signed-in account', () => {
-  assert.match(source, /process\.env\.ADMIN_EMAILS/);
-  assert.match(source, /admin_not_configured_or_forbidden/);
-  assert.match(source, /adminBackupRouter\.get\('\\/page', requireAdminSession/);
-  assert.match(source, /csrf_invalid/);
-  assert.match(source, /session_expired/);
+  assert.ok(source.includes('process.env.ADMIN_EMAILS'));
+  assert.ok(source.includes('admin_not_configured_or_forbidden'));
+  assert.ok(source.includes("adminBackupRouter.get('/page', requireAdminSession"));
+  assert.ok(source.includes('csrf_invalid'));
+  assert.ok(source.includes('session_expired'));
 });
 
 test('backup export uses bounded PostgreSQL cursor batches and private no-cache headers', () => {
-  assert.match(source, /information_schema\.tables/);
-  assert.match(source, /DECLARE admin_backup_cursor NO SCROLL CURSOR FOR SELECT \\* FROM/);
-  assert.match(source, /FETCH FORWARD/);
-  assert.match(source, /const BATCH_SIZE = 250/);
-  assert.match(source, /Cache-Control/);
-  assert.match(source, /Content-Disposition/);
-  assert.match(source, /createHash\\('sha256'\\)/);
-  assert.match(source, /listPosts\\(bloggerAuth/);
-  assert.match(source, /listPages\\(bloggerAuth/);
-  assert.doesNotMatch(source, /const databaseFiles|const bloggerFiles/);
-  assert.doesNotMatch(source, /UPDATE oauth_tokens/);
+  assert.ok(source.includes('information_schema.tables'));
+  assert.ok(source.includes('DECLARE admin_backup_cursor NO SCROLL CURSOR FOR SELECT * FROM'));
+  assert.ok(source.includes('FETCH FORWARD'));
+  assert.ok(source.includes('const BATCH_SIZE = 250'));
+  assert.ok(source.includes('Cache-Control'));
+  assert.ok(source.includes('Content-Disposition'));
+  assert.ok(source.includes("createHash('sha256')"));
+  assert.ok(source.includes('listPosts(bloggerAuth'));
+  assert.ok(source.includes('listPages(bloggerAuth'));
+  assert.ok(!source.includes('const databaseFiles') && !source.includes('const bloggerFiles'));
+  assert.ok(!source.includes('UPDATE oauth_tokens'));
   assert.doesNotMatch(source, /DROP TABLE|TRUNCATE TABLE|DELETE FROM (?!audit_events)/i);
 });
 
 test('backup package declares limitations and sensitive OAuth content', () => {
-  assert.match(source, /nao e um arquivo nativo pg_dump/);
-  assert.match(source, /oauth_tokens/);
+  assert.ok(source.includes('nao e um arquivo nativo pg_dump'));
+  assert.ok(source.includes('oauth_tokens'));
   assert.match(page, /não é um backup nativo pg_dump|não um backup nativo pg_dump/);
-  assert.match(page, /tokens OAuth criptografados/);
+  assert.ok(page.includes('tokens OAuth criptografados'));
 });
 
 test('admin page calls protected status and export endpoints with CSRF', () => {
-  assert.match(page, /\/api\/admin-backup\/status/);
-  assert.match(page, /\/api\/admin-backup\/export/);
-  assert.match(page, /x-csrf-token/);
-  assert.match(page, /noindex,nofollow/);
-  assert.match(page, /conexão foi interrompida/i);
+  assert.ok(page.includes('/api/admin-backup/status'));
+  assert.ok(page.includes('/api/admin-backup/export'));
+  assert.ok(page.includes('x-csrf-token'));
+  assert.ok(page.includes('noindex,nofollow'));
+  assert.ok(page.includes('conexão foi interrompida'));
 });
