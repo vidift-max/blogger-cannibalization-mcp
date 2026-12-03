@@ -96,3 +96,31 @@ test('rejects a manifest that references a file missing from the ZIP', () => {
   files.delete('blogger/blog-1/articles/part-00001.json');
   assert.throws(() => validateBackupEntries(files), /não cobre todos os arquivos|não existe no ZIP/);
 });
+
+
+test('rejects null values in columns marked NOT NULL by the schema inventory', () => {
+  assert.throws(() => assertRowsMatchSchema(
+    new Map([['app_users', [{ id: null }]]]),
+    [{ table_name: 'app_users', column_name: 'id', is_nullable: 'NO' }]
+  ), /Coluna obrigatória sem valor/);
+});
+
+test('allows null values in nullable columns', () => {
+  assert.doesNotThrow(() => assertRowsMatchSchema(
+    new Map([['blogs', [{ id: 1, user_id: null }]]]),
+    [
+      { table_name: 'blogs', column_name: 'id', is_nullable: 'NO' },
+      { table_name: 'blogs', column_name: 'user_id', is_nullable: 'YES' }
+    ]
+  ));
+});
+
+test('rejects duplicate columns in the schema inventory', () => {
+  assert.throws(() => assertRowsMatchSchema(
+    new Map([['app_users', []]]),
+    [
+      { table_name: 'app_users', column_name: 'id', is_nullable: 'NO' },
+      { table_name: 'app_users', column_name: 'id', is_nullable: 'NO' }
+    ]
+  ), /Coluna duplicada/);
+});
