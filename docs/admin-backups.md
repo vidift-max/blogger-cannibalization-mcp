@@ -1,0 +1,21 @@
+# Backup administrativo
+
+## Acesso
+A página fica em `/admin-backup.html`. A API exige sessão Google válida, CSRF e correspondência exata do e-mail autenticado com a variável de ambiente `ADMIN_EMAILS` (lista separada por vírgulas). Sem a variável, o acesso é negado por padrão.
+
+Configure `ADMIN_EMAILS` no ambiente do serviço Render com o e-mail da conta Google administradora. Não grave o e-mail em arquivos do repositório.
+
+## Exportação
+O administrador baixa um ZIP diretamente pelo navegador. O ZIP contém:
+- `manifest.json`: data, escopo e contagem de registros por tabela;
+- `database/schema-inventory.json`: colunas, tipos, defaults e restrições;
+- `database/tables/*.json`: linhas de todas as tabelas-base do schema `public`.
+
+O endpoint não grava cópias no servidor e não publica arquivos no GitHub. A exportação é somente leitura para as tabelas de negócio; registra apenas o evento de auditoria do início da exportação.
+
+## Limitações e proteção
+Este formato é uma exportação lógica JSON, **não** é um `pg_dump`, não pode ser aberto com `pg_restore` e não inclui roles, extensões, configurações do servidor nem dados do Blogger que ainda não tenham sido sincronizados para o banco. Deve ser tratado como uma cópia de dados, não como prova de restauração integral.
+
+O ZIP inclui `oauth_tokens` com tokens criptografados e hashes de sessão/CSRF. Trate-o como altamente sensível, guarde-o fora do repositório e não o compartilhe. O endpoint envia cabeçalhos `no-store`, exige CSRF e limita exportações por conta a uma por cinco minutos.
+
+Antes de chamar esse recurso de backup completo, validar a exportação, comparar contagens e implementar/testar restauração isolada. O recurso não altera nem restaura dados de produção.
