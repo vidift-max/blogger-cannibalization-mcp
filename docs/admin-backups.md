@@ -7,7 +7,7 @@ Configure `ADMIN_EMAILS` no ambiente do serviço Render com o e-mail da conta Go
 
 ## Exportação
 O administrador baixa um ZIP diretamente pelo navegador. O ZIP contém:
-- `manifest.json`: data, escopo, contagem por tabela, SHA-256 de cada JSON, inventário dos blogs registrados e estado de exportação individual;
+- `manifest.json`: data, escopo, identidade do usuário exportador, contagem por tabela, SHA-256 de cada JSON, inventário dos blogs registrados e estado de exportação individual;
 - `database/schema-inventory.json`: colunas, tipos, defaults e restrições;
 - `database/tables/*.json`: linhas de todas as tabelas-base do schema `public`; 
 - `blogger/<blog-id>/articles/` e `pages/`: lotes de artigos e páginas de cada blog registrado no banco. O manifesto registra cada blog individualmente, páginas consultadas, quantidade retornada, presença de token de continuação e conclusão de cada coleção.
@@ -42,7 +42,7 @@ Antes de qualquer recuperação, preserve a variável `TOKEN_ENCRYPTION_KEY` ori
 
 ## Validação de cobertura Blogger
 
-O validador não considera suficiente a integridade dos checksums. Ele também exige inventário individual de todos os blogs registrados, resultado final `complete`, evidência de paginação concluída para artigos e páginas, sequência das partes, tipo de registro (`article`/`page`), conteúdo HTML textual, identificadores únicos de conteúdo e correspondência entre soma dos itens reportados por página, contagens por blog, totais globais e JSONs efetivamente presentes no ZIP. O inventário também reconcilia a quantidade de blogs visíveis pela API com os blogs registrados e os IDs visíveis não cadastrados.
+O validador não considera suficiente a integridade dos checksums. Ele identifica o usuário exportador por ID/e-mail e cruza os IDs de blogs da tabela PostgreSQL `blogs` desse usuário com o manifesto Blogger, detectando blogs cadastrados que tenham sido omitidos. Também exige inventário individual de todos os blogs registrados, resultado final `complete`, evidência de paginação concluída para artigos e páginas, sequência das partes, tipo de registro (`article`/`page`), conteúdo HTML textual, identificadores únicos de conteúdo e correspondência entre soma dos itens reportados por página, contagens por blog, totais globais e JSONs efetivamente presentes no ZIP. O inventário também reconcilia a quantidade de blogs visíveis pela API com os blogs registrados e os IDs visíveis não cadastrados.
 
 Um blog sem artigos e sem páginas só é considerado exportado quando ambas as consultas foram concluídas e registradas explicitamente como vazias. Se um blog estiver ausente do manifesto, se faltar um lote ou se as contagens divergirem, a validação rejeita o pacote como incompleto.
 
