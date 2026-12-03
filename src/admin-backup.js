@@ -163,7 +163,6 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
           exportRunId,
           reason: 'blogger_inventory_mismatch',
           missingBlogIds: blogInventory.missingBlogIds,
-        diagnostics: missingDiagnostics,
           diagnostics: missingDiagnostics,
           registeredBlogs: registeredBlogsResult.rowCount,
           apiVisibleBlogs: bloggerApiBlogs.length
@@ -174,7 +173,8 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
         message: 'A exportação foi interrompida porque um ou mais blogs registrados no banco não apareceram na lista da conta Blogger. Nenhum ZIP incompleto foi entregue.',
         registeredBlogs: registeredBlogsResult.rowCount,
         apiVisibleBlogs: bloggerApiBlogs.length,
-        missingBlogIds: blogInventory.missingBlogIds
+        missingBlogIds: blogInventory.missingBlogIds,
+        diagnostics: missingDiagnostics
       });
     }
     const exportBlogs = blogInventory.blogs;
