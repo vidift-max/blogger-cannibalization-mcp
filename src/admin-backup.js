@@ -211,8 +211,8 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
     }));
 
     archive = archiver('zip', { zlib: { level: 3 } });
-    archive.on('warning', error => { if (error.code !== 'ENOENT') res.destroy(error); });
-    archive.on('error', error => res.destroy(error));
+    archive.on('warning', error => { if (error.code !== 'ENOENT' && !res.destroyed) res.destroy(error); });
+    archive.on('error', error => { if (!res.destroyed) res.destroy(error); });
     res.status(200);
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
     res.setHeader('Pragma', 'no-cache');
@@ -420,7 +420,8 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
     }
     if (res.headersSent) {
       if (archive) archive.abort();
-      return res.destroy(error);
+      if (!res.destroyed) res.destroy(error);
+      return;
     }
     next(error);
   }
