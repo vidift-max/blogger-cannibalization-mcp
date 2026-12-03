@@ -45,7 +45,7 @@ test('backup export uses bounded PostgreSQL cursor batches and private no-cache 
 test('backup package declares limitations and sensitive OAuth content', () => {
   assert.ok(source.includes('nao e um arquivo nativo pg_dump'));
   assert.ok(source.includes('oauth_tokens'));
-  assert.match(page, /não é um backup nativo pg_dump|não um backup nativo pg_dump/i);
+  assert.ok(page.includes('Não é um backup nativo <code>pg_dump</code>'));
   assert.ok(page.includes('tokens OAuth criptografados'));
 });
 
