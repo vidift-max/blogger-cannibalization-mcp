@@ -67,3 +67,23 @@ test('Blogger backup iterators page content instead of collecting entire blogs',
   assert.ok(blogger.includes('export function reconcileBlogInventory'));
   assert.ok(blogger.includes('nextPageTokenPresent'));
 });
+
+
+test('backup exposes owner-scoped private progress for each table and Blogger blog', () => {
+  assert.ok(source.includes("adminBackupRouter.get('/progress/:runId', requireAdmin"));
+  assert.ok(source.includes("item.ownerId !== req.admin.id"));
+  assert.ok(source.includes('X-Backup-Run-Id'));
+  assert.ok(source.includes('tablesCompleted'));
+  assert.ok(source.includes('blogsCompleted'));
+  assert.ok(source.includes("status: 'completed', stage: 'completed'"));
+  assert.ok(source.includes('PROGRESS_TTL_MS'));
+});
+
+test('admin backup page displays live per-blog counts and received bytes without claiming ZIP verification', () => {
+  assert.ok(page.includes('/api/admin-backup/progress/'));
+  assert.ok(page.includes('Artigos: '));
+  assert.ok(page.includes('Páginas: '));
+  assert.ok(page.includes('Recebido no tablet'));
+  assert.ok(page.includes('integridade interna deve ser validada'));
+  assert.ok(page.includes('no-store'));
+});
