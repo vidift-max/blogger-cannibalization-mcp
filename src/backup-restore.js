@@ -1,6 +1,12 @@
 import { createHash } from 'node:crypto';
 
 const IDENTIFIER = /^[a-z_][a-z0-9_]*$/i;
+const SAFE_BACKUP_PATH = /^(?:database\/schema-inventory\.json|database\/tables\/[a-z_][a-z0-9_]*\/part-\d{5}\.json|blogger\/[a-zA-Z0-9_-]+\/(?:articles|pages)\/part-\d{5}\.json)$/i;
+
+function assertSafeBackupPath(name) {
+  if (name === 'manifest.json' || SAFE_BACKUP_PATH.test(name)) return;
+  throw new Error('Caminho de arquivo não permitido no backup: ' + name);
+}
 
 export function quoteSqlIdentifier(value) {
   const name = String(value);
@@ -67,6 +73,7 @@ export function validateBackupEntries(files) {
     if (!item || typeof item.file !== 'string' || !/^[a-f0-9]{64}$/i.test(String(item.sha256 || ''))) {
       throw new Error('Entrada de checksum inválida.');
     }
+    assertSafeBackupPath(item.file);
     if (checksums.has(item.file)) throw new Error('Checksum duplicado no manifesto.');
     checksums.set(item.file, String(item.sha256).toLowerCase());
   }
@@ -109,6 +116,8 @@ export function validateBackupEntries(files) {
     const rows = [];
     for (const file of table.files) {
       if (referencedFiles.has(file)) throw new Error('Arquivo de tabela duplicado no manifesto.');
+      if (typeof file !== 'string') throw new Error('Nome de arquivo de tabela inválido.');
+      assertSafeBackupPath(file);
       referencedFiles.add(file);
       const buffer = files.get(file);
       if (!buffer) throw new Error('Arquivo de tabela ausente: ' + file);
@@ -128,6 +137,13 @@ export function validateBackupEntries(files) {
     name.startsWith('database/tables/') && !referencedFiles.has(name)
   );
   if (extraTableFiles.length) throw new Error('Existem arquivos de tabela não listados no manifesto.');
+  const schemaTables = new Set(schema.columns.map(column => String(column?.table_name || '')));
+  for (const table of tableNames) {
+    if (!schemaTables.has(table)) throw new Error('Tabela sem definição no inventário do schema: ' + table);
+  }
+  for (const table of schemaTables) {
+    if (!table || !IDENTIFIER.test(table)) throw new Error('Tabela inválida no inventário do schema.');
+  }
   return { manifest, schema, tableRows, tableNames: [...tableNames] };
 }
 
