@@ -5,7 +5,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import multer from 'multer';
 import { readAndValidateBackupZip, MAX_UPLOAD_BYTES } from './backup-upload.js';
-import { validateBackupEntries, assertRowsMatchSchema } from './backup-restore.js';
+import { validateBackupEntries, assertRowsMatchSchema, validateOAuthTokenDecryption } from './backup-restore.js';
 import { promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { pool, query } from './db.js';
@@ -129,6 +129,7 @@ adminBackupRouter.post('/validate', requireAdmin, (req, res, next) => {
       const parsed = await readAndValidateBackupZip(filePath);
       const validated = validateBackupEntries(parsed.files);
       assertRowsMatchSchema(validated.tableRows, validated.schema.columns);
+      const oauthValidation = validateOAuthTokenDecryption(validated.tableRows, decryptSecret);
       const bloggerEntryFiles = [...parsed.files.keys()].filter(name => name.startsWith('blogger/'));
       const bloggerBlogs = new Set(bloggerEntryFiles.map(name => name.split('/')[1]));
       res.setHeader('Cache-Control', 'no-store');
@@ -143,6 +144,7 @@ adminBackupRouter.post('/validate', requireAdmin, (req, res, next) => {
           tables: validated.tableNames.length,
           rows: [...validated.tableRows.values()].reduce((sum, rows) => sum + rows.length, 0)
         },
+        oauth: oauthValidation,
         blogger: {
           complete: true,
           blogs: validated.bloggerCoverage.blogs,
