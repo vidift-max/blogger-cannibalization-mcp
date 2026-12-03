@@ -154,18 +154,19 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
     }
 
     const archive = archiver('zip', { zlib: { level: 6 } });
-    archive.on('warning', error => {
-      if (error.code !== 'ENOENT') res.destroy(error);
-    });
-    archive.on('error', error => res.destroy(error));
-    archive.pipe(res);
-
     res.status(200);
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
     res.setHeader('Pragma', 'no-cache');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Content-Type', 'application/zip');
     res.setHeader('Content-Disposition', 'attachment; filename="blogger-admin-backup-' + new Date().toISOString().replace(/[:.]/g, '-') + '.zip"');
+
+    archive.on('warning', error => {
+      if (error.code !== 'ENOENT') res.destroy(error);
+    });
+    archive.on('error', error => res.destroy(error));
+    archive.pipe(res);
+
     const manifest = {
       format: 'blogger-admin-data-export',
       formatVersion: 1,
