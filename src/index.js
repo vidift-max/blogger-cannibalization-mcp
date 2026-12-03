@@ -33,7 +33,21 @@ app.get('/healthz', async (_req, res) => {
 app.use('/api', router);
 app.use((err, _req, res, _next) => {
   console.error('[request]', err.message);
-  res.status(500).json({ error: 'internal_error', message: 'Ocorreu um erro interno. Consulte os logs do serviço.' });
+  const status = Number.isInteger(err.status) && err.status >= 400 && err.status < 500
+    ? err.status
+    : 500;
+
+  if (status === 409 && err.code === 'BLOG_CATALOG_MISMATCH') {
+    return res.status(409).json({
+      error: 'blog_catalog_mismatch',
+      message: 'A lista de blogs do Blogger não corresponde ao cadastro local. Abra a lista de blogs para sincronizar e tente o backup novamente.'
+    });
+  }
+
+  res.status(status).json({
+    error: 'internal_error',
+    message: 'Ocorreu um erro interno. Consulte os logs do serviço.'
+  });
 });
 const port = Number(process.env.PORT || 3000);
 await migrate();
