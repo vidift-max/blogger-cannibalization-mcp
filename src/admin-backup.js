@@ -170,6 +170,7 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
       bloggerApiBlogs
     );
     if (blogInventory.missingBlogIds.length) {
+      updateExportProgress(exportRunId, { status: 'failed', stage: 'failed', error: 'blogger_inventory_mismatch' });
       const missingDiagnostics = await Promise.all(
         blogInventory.missingBlogIds.map(blogId =>
           diagnoseBlogAccess(bloggerAuth, blogId)
@@ -361,12 +362,13 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
     manifest.bloggerCollection.completedAt = new Date().toISOString();
     manifest.completedAt = manifest.bloggerCollection.completedAt;
     updateExportProgress(exportRunId, {
-      status: 'completed', stage: 'finalizing', completedAt: manifest.completedAt
+      status: 'running', stage: 'finalizing', completedAt: manifest.completedAt
     });
 
     const manifestContent = JSON.stringify(manifest, null, 2);
     archive.append(manifestContent, { name: 'manifest.json' });
     await archive.finalize();
+    updateExportProgress(exportRunId, { status: 'completed', stage: 'completed' });
     try {
       await query(
         'INSERT INTO audit_events(user_id,event_type,details) VALUES($1,$2,$3)',
