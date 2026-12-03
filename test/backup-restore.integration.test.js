@@ -8,8 +8,11 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import archiver from 'archiver';
+import pg from 'pg';
 
-const enabled = Boolean(process.env.DATABASE_URL) &&
+const { Pool } = pg;
+
+const enabled = Boolean(process.env.DATABASE_URL && process.env.RESTORE_DATABASE_URL) &&
   /restore|test|sandbox|recovery/i.test(process.env.RESTORE_CONFIRM_DATABASE || '');
 
 test('restores a checksummed archive into an isolated empty PostgreSQL database', {
@@ -17,6 +20,8 @@ test('restores a checksummed archive into an isolated empty PostgreSQL database'
 }, async () => {
   const { pool, migrate } = await import('../src/db.js');
   const client = await pool.connect();
+  const restorePool = new Pool({ connectionString: process.env.RESTORE_DATABASE_URL, max: 1 });
+  const restoreClient = await restorePool.connect();
   const temp = await mkdtemp(path.join(tmpdir(), 'blogger-restore-integration-'));
   try {
     await migrate();
@@ -107,9 +112,31 @@ test('restores a checksummed archive into an isolated empty PostgreSQL database'
       format: 'blogger-admin-data-export',
       formatVersion: 2,
       generatedAt: new Date().toISOString(),
+      generatedBy: 'restore-ci@example.test',
+      exportedByUserId: 501,
       tables: manifestTables,
       checksums,
-      blogger: { blogs: 0, articles: 0, pages: 0 }
+      blogger: {
+        registeredBlogs: 1,
+        apiVisibleBlogs: 1,
+        unregisteredApiBlogIds: [],
+        articles: 0,
+        pages: 0,
+        completed: true,
+        blogs: [{
+          blogger_blog_id: 'restore-ci-blog',
+          name: 'Restore CI Blog',
+          url: 'https://restore-ci.example.test',
+          status: 'complete',
+          result: 'empty',
+          articles: 0,
+          pages: 0,
+          pagination: {
+            articles: { pages: [{ page: 1, returnedItems: 0, nextPageTokenPresent: false }], completed: true },
+            pages: { pages: [{ page: 1, returnedItems: 0, nextPageTokenPresent: false }], completed: true }
+          }
+        }]
+      }
     };
     const archivePath = path.join(temp, 'restore-fixture.zip');
     const output = createWriteStream(archivePath);
@@ -121,6 +148,73 @@ test('restores a checksummed archive into an isolated empty PostgreSQL database'
     await zip.finalize();
     await closed;
 
+    const dryRunStdout = execFileSync(process.execPath, [
+      'scripts/restore-admin-backup.js',
+      archivePath
+    ], {
+      cwd: process.cwd(),
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        RESTORE_EXECUTE: 'NO',
+        RESTORE_CONFIRM_DATABASE: process.env.RESTORE_CONFIRM_DATABASE,
+        RESTORE_CONFIRM_EMPTY_DATABASE: 'YES'
+      },
+      timeout: 30000
+    });
+    const dryRunResult = JSON.parse(dryRunStdout);
+    assert.equal(dryRunResult.ok, true);
+    assert.equal(dryRunResult.validated, true);
+    assert.equal(dryRunResult.transaction, 'rolled_back');
+    const remainingObjects = await restoreClient.query(
+      `SELECT COUNT(*)::int AS count FROM information_schema.tables
+       WHERE table_schema='public'`
+    );
+    assert.equal(remainingObjects.rows[0].count, 0, 'dry-run must roll back the schema migration');
+
+    // Create a structurally valid archive whose blog row violates the real FK.
+    // The insertion fails after migration began; the transaction must undo all DDL.
+    const failingFiles = files.map(([name, buffer]) => [name, Buffer.from(buffer)]);
+    const blogPart = failingFiles.find(([name]) => name === 'database/tables/blogs/part-00001.json');
+    const badBlogPart = JSON.parse(blogPart[1].toString('utf8'));
+    badBlogPart.rowsData[0].user_id = 999999;
+    blogPart[1] = Buffer.from(JSON.stringify(badBlogPart));
+    const failingManifest = {
+      ...manifest,
+      checksums: manifest.checksums.map(item => item.file === 'database/tables/blogs/part-00001.json'
+        ? { ...item, sha256: createHash('sha256').update(blogPart[1]).digest('hex') }
+        : item)
+    };
+    const failingArchivePath = path.join(temp, 'restore-failure-fixture.zip');
+    const failingOutput = createWriteStream(failingArchivePath);
+    const failingZip = archiver('zip', { zlib: { level: 3 } });
+    failingZip.pipe(failingOutput);
+    for (const [name, buffer] of failingFiles) failingZip.append(buffer, { name });
+    failingZip.append(JSON.stringify(failingManifest), { name: 'manifest.json' });
+    const failingClosed = once(failingOutput, 'close');
+    await failingZip.finalize();
+    await failingClosed;
+
+    assert.throws(() => execFileSync(process.execPath, [
+      'scripts/restore-admin-backup.js',
+      failingArchivePath
+    ], {
+      cwd: process.cwd(),
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        RESTORE_EXECUTE: 'YES',
+        RESTORE_CONFIRM_DATABASE: process.env.RESTORE_CONFIRM_DATABASE,
+        RESTORE_CONFIRM_EMPTY_DATABASE: 'YES'
+      },
+      timeout: 30000
+    }), /RESTORE_ABORTED|foreign key|violates/i);
+    const afterFailure = await restoreClient.query(
+      `SELECT COUNT(*)::int AS count FROM information_schema.tables
+       WHERE table_schema='public'`
+    );
+    assert.equal(afterFailure.rows[0].count, 0, 'failed restore must roll back all schema and data changes');
+
     const stdout = execFileSync(process.execPath, [
       'scripts/restore-admin-backup.js',
       archivePath
@@ -130,6 +224,7 @@ test('restores a checksummed archive into an isolated empty PostgreSQL database'
       env: {
         ...process.env,
         RESTORE_EXECUTE: 'YES',
+        RESTORE_CONFIRM_DATABASE: process.env.RESTORE_CONFIRM_DATABASE,
         RESTORE_CONFIRM_EMPTY_DATABASE: 'YES'
       },
       timeout: 30000
@@ -141,8 +236,14 @@ test('restores a checksummed archive into an isolated empty PostgreSQL database'
     assert.equal(result.inserted.blogs, 1);
     assert.equal(result.inserted.posts, 1);
     assert.equal(result.inserted.user_sessions, 0);
+    assert.equal(result.recoveryReport.status, 'passed');
+    assert.equal(result.recoveryReport.sourceChecksums, 'verified');
+    assert.equal(result.recoveryReport.schemaAndConstraints, 'matched');
+    assert.ok(result.recoveryReport.tables.every(item => item.passed));
+    assert.equal(result.recoveryReport.sessionsRestored, false);
+    assert.equal(result.recoveryReport.blogger.contentRestored, false);
 
-    const counts = await client.query(
+    const counts = await restoreClient.query(
       `SELECT
         (SELECT COUNT(*) FROM app_users)::int AS users,
         (SELECT COUNT(*) FROM blogs)::int AS blogs,
@@ -150,12 +251,15 @@ test('restores a checksummed archive into an isolated empty PostgreSQL database'
     );
     assert.deepEqual(counts.rows[0], { users: 1, blogs: 1, posts: 1 });
 
-    const nextId = await client.query("SELECT nextval(pg_get_serial_sequence('public.app_users','id'))::bigint AS id");
+    const nextId = await restoreClient.query("SELECT nextval(pg_get_serial_sequence('public.app_users','id'))::bigint AS id");
     assert.equal(Number(nextId.rows[0].id), 502);
   } finally {
     try { await client.query('TRUNCATE TABLE app_users RESTART IDENTITY CASCADE'); } catch {}
+    try { await restoreClient.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public'); } catch {}
     client.release();
+    restoreClient.release();
     await rm(temp, { recursive: true, force: true });
+    await restorePool.end();
     await pool.end();
   }
 });

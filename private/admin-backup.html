@@ -14,17 +14,24 @@ button{border:0;border-radius:11px;background:#173f73;color:white;font-weight:70
 #status{margin-top:14px;white-space:pre-wrap;overflow-wrap:anywhere}.list{font-size:.92rem;line-height:1.8;overflow-wrap:anywhere}
 .panel{margin-top:18px;border:1px solid #e2e8f0;border-radius:14px;padding:15px}.panel h2{font-size:1.08rem;margin:0 0 12px}.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.stat{background:#f5f7fb;border-radius:10px;padding:10px}.stat strong{display:block;font-size:1.15rem}.stat span{font-size:.82rem;color:#596579}
 .progress{height:9px;background:#e8edf5;border-radius:20px;overflow:hidden;margin:8px 0 13px}.progress>i{display:block;height:100%;width:0;background:#28734c;transition:width .2s}
-.blogs{display:grid;gap:9px;margin-top:12px}.blog{border:1px solid #e7ebf1;border-radius:10px;padding:10px}.bloghead{display:flex;justify-content:space-between;gap:8px;align-items:start}.blogname{font-weight:650;overflow-wrap:anywhere}.badge{font-size:.75rem;border-radius:20px;padding:3px 8px;background:#edf1f6;white-space:nowrap}.badge.complete{background:#e5f6eb;color:#176438}.badge.processing{background:#fff4d9;color:#805600}.small{font-size:.82rem;color:#596579;margin-top:5px}
+.blogs{display:grid;gap:9px;margin-top:12px}.blog{border:1px solid #e7ebf1;border-radius:10px;padding:10px}.bloghead{display:flex;justify-content:space-between;gap:8px;align-items:start}.blogname{font-weight:650;overflow-wrap:anywhere}.badge{font-size:.75rem;border-radius:20px;padding:3px 8px;background:#edf1f6;white-space:nowrap}.badge.complete{background:#e5f6eb;color:#176438}.badge.processing{background:#fff4d9;color:#805600}.small{font-size:.82rem;color:#596579;margin-top:5px}.capabilities{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:18px 0}.capability{border:1px solid #e2e8f0;border-radius:13px;padding:13px;background:#fbfcfe}.capability strong{display:block;margin-bottom:5px}.tag{display:inline-block;font-size:.72rem;font-weight:700;border-radius:20px;padding:4px 8px;background:#e5f6eb;color:#176438;margin-bottom:8px}.tag.pending{background:#fff4d9;color:#805600}.capability p{margin:0;color:#596579;font-size:.86rem;line-height:1.45}
 @media(min-width:620px){button{width:auto}.stats{grid-template-columns:repeat(4,minmax(0,1fr))}}
 </style>
 </head>
 <body><main class="wrap">
 <h1>Backup e recuperação</h1>
 <p class="muted">Área administrativa privada. O ZIP é preparado no servidor e transferido diretamente pelo navegador para o dispositivo que você está usando.</p>
-<div class="warning"><strong>Formato:</strong> exportação lógica em JSON dentro de ZIP. Não é um backup nativo <code>pg_dump</code> e não pode ser restaurado com <code>pg_restore</code>.</div>
+<div class="capabilities" aria-label="Recursos da central"><article class="capability"><span class="tag">Disponível</span><strong>1. Criar backup</strong><p>Exporta o banco de dados e os artigos e páginas Blogger disponíveis para a conta conectada.</p></article><article class="capability"><span class="tag">Disponível</span><strong>2. Validar arquivo</strong><p>Selecione um ZIP no tablet. A validação verifica limites, caminhos, manifesto, checksums, schema, linhas e cobertura individual dos blogs, incluindo o encerramento da paginação.</p></article><article class="capability"><span class="tag pending">Bloqueado por segurança</span><strong>3. Restaurar em ambiente isolado</strong><p>Será liberado somente após validação e simulação em banco descartável. Não restaura produção.</p></article></div>\n<div class="warning"><strong>Formato:</strong> exportação lógica em JSON dentro de ZIP. Não é um backup nativo <code>pg_dump</code> e não pode ser restaurado com <code>pg_restore</code>.</div>
 <div class="danger"><strong>Privacidade:</strong> o pacote contém dados internos e tokens OAuth criptografados. Guarde-o em local privado. Não envie por e-mail, não publique e não coloque no GitHub.</div>
 <h2>Conteúdo incluído</h2><div id="tables" class="list">Verificando acesso administrativo…</div>
 <p><button id="download" disabled>Baixar backup para este tablet</button></p>
+<section class="panel" aria-labelledby="validateTitle">
+<h2 id="validateTitle">Validar um ZIP existente</h2>
+<p class="muted">A validação acontece no servidor em área temporária privada. O arquivo enviado é apagado ao terminar. Nenhuma restauração é executada.</p>
+<input id="backupFile" type="file" accept=".zip,application/zip" aria-label="Selecionar arquivo ZIP" />
+<p><button id="validate" disabled>Validar ZIP selecionado</button></p>
+<div id="validationResult" class="muted" role="status" aria-live="polite"></div>
+</section>
 <div id="status" class="muted" role="status" aria-live="polite"></div>
 <section id="progressPanel" class="panel" hidden aria-live="polite">
 <h2>Progresso da exportação</h2>
@@ -78,7 +85,26 @@ button{border:0;border-radius:11px;background:#173f73;color:white;font-weight:70
   if(!check.ok)throw new Error(info.error==='admin_not_configured_or_forbidden'?'A conta ainda não está autorizada como administradora. O administrador precisa configurar ADMIN_EMAILS no serviço.':(info.error||'Acesso negado.'));
   tables.textContent='Tabelas incluídas: '+(info.tables||[]).join(', ');
   button.disabled=false;
-  button.addEventListener('click',async()=>{
+  const fileInput=document.getElementById('backupFile');
+ const validateButton=document.getElementById('validate');
+ const validationResult=document.getElementById('validationResult');
+ fileInput.addEventListener('change',()=>{validateButton.disabled=!fileInput.files?.length;validationResult.textContent=fileInput.files?.length?'Arquivo selecionado: '+fileInput.files[0].name:'Selecione um ZIP.';});
+ validateButton.addEventListener('click',async()=>{
+  const file=fileInput.files?.[0]; if(!file)return;
+  validateButton.disabled=true; validationResult.textContent='Enviando e validando o ZIP…';
+  try{
+   const form=new FormData(); form.append('backup',file,file.name);
+   const response=await fetch('/api/admin-backup/validate',{method:'POST',headers:{'x-csrf-token':csrf},credentials:'same-origin',body:form});
+   const result=await response.json().catch(()=>({}));
+   if(!response.ok)throw new Error(result.message||result.error||'Não foi possível validar o ZIP.');
+   const blogSummary=(result.blogger?.perBlog||[]).map(blog=>
+    (blog.name||blog.blogger_blog_id)+': '+blog.articles+' artigos · '+blog.pages+' páginas'+(blog.result==='empty'?' · vazio confirmado':'')
+   ).join('\n');
+   validationResult.textContent='ZIP válido e cobertura Blogger conferida. '+result.fileCount+' arquivos · '+formatBytes(result.compressedBytes)+' compactado · '+formatBytes(result.uncompressedBytes)+' descompactado · '+result.database.tables+' tabelas · '+result.database.rows+' registros · '+result.blogger.blogs+' blogs · '+result.blogger.articles+' artigos · '+result.blogger.pages+' páginas.\n\nResultado por blog:\n'+blogSummary+'\n\nNenhuma restauração foi executada.';
+  }catch(error){validationResult.textContent='Validação recusada: '+error.message;}
+  finally{validateButton.disabled=false;}
+ });
+ button.addEventListener('click',async()=>{
    button.disabled=true;status.textContent='Iniciando exportação. Mantenha esta página aberta…';
    panel.hidden=false;
    let stopProgress=null;

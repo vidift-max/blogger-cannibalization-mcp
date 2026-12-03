@@ -1,13 +1,19 @@
 import path from 'node:path';
+import { promises as fs } from 'node:fs';
 import yauzl from 'yauzl';
-import { pool, migrate } from '../src/db.js';
+import pg from 'pg';
 import { decryptSecret } from '../src/security.js';
 import {
   validateBackupEntries,
   assertRowsMatchSchema,
   orderTablesByForeignKeys,
-  quoteSqlIdentifier
+  quoteSqlIdentifier,
+  assertIsolatedRestoreTarget,
+  runRestoreTransaction
 } from '../src/backup-restore.js';
+
+const { Pool } = pg;
+let restorePool;
 
 const MAX_ENTRIES = 5000;
 const MAX_ENTRY_BYTES = 100 * 1024 * 1024;
@@ -99,17 +105,25 @@ function compareSchema(expected, actual, fields, label) {
 
 async function inspectTarget(client, backup) {
   const database = (await client.query('SELECT current_database() AS name')).rows[0].name;
-  if (!/(restore|test|sandbox|recovery)/i.test(database)) {
-    throw new Error('Por segurança, o nome do banco de destino precisa conter restore, test, sandbox ou recovery.');
-  }
-  if (process.env.RESTORE_CONFIRM_DATABASE !== database) {
-    throw new Error('Defina RESTORE_CONFIRM_DATABASE com o nome exato do banco isolado.');
-  }
-  if (process.env.RESTORE_CONFIRM_EMPTY_DATABASE !== 'YES') {
-    throw new Error('Defina RESTORE_CONFIRM_EMPTY_DATABASE=YES para confirmar que o destino é descartável e isolado.');
+  assertIsolatedRestoreTarget({
+    targetUrl: process.env.RESTORE_DATABASE_URL,
+    productionUrl: process.env.DATABASE_URL,
+    databaseName: database,
+    confirmedDatabase: process.env.RESTORE_CONFIRM_DATABASE,
+    confirmEmpty: process.env.RESTORE_CONFIRM_EMPTY_DATABASE
+  });
+
+  const existingObjects = await client.query(
+    `SELECT COUNT(*)::int AS count
+     FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+     WHERE n.nspname='public' AND c.relkind IN ('r','p','v','m','S','f')`
+  );
+  if (Number(existingObjects.rows[0].count) !== 0) {
+    throw new Error('O schema public do destino já contém objetos. Use um banco descartável recém-criado; nenhuma migração foi executada.');
   }
 
-  await migrate();
+  const migrationSql = await fs.readFile(new URL('../db/migrations/001_initial.sql', import.meta.url), 'utf8');
+  await client.query(migrationSql);
 
   const tables = (await client.query(
     `SELECT table_name FROM information_schema.tables
@@ -199,20 +213,25 @@ async function restoreRows(client, backup) {
       ['public.' + table, col]
     );
     if (sequence.rows[0].name) {
-      const count = Number(max.rows[0].count);
-      const value = count ? Number(max.rows[0].value) : 1;
-      await client.query('SELECT setval($1::regclass,$2,$3)', [sequence.rows[0].name, value, count > 0]);
+      // ALTER SEQUENCE RESTART is transactional; setval() is not rolled back.
+      const hasRows = BigInt(max.rows[0].count) > 0n;
+      const nextValue = hasRows ? (BigInt(max.rows[0].value) + 1n).toString() : '1';
+      await client.query('ALTER SEQUENCE ' + sequence.rows[0].name + ' RESTART WITH ' + nextValue);
     }
   }
 
+  const tableVerification = [];
   for (const table of tableNames) {
     const actual = await client.query('SELECT COUNT(*)::bigint AS count FROM public.' + quoteSqlIdentifier(table));
     const expected = table === 'user_sessions' ? 0 : manifest.tables.find(item => item.name === table).rows;
-    if (Number(actual.rows[0].count) !== expected) {
+    const actualRows = Number(actual.rows[0].count);
+    const passed = actualRows === expected;
+    tableVerification.push({ table, expectedRows: expected, actualRows, passed, skipped: skippedTables.includes(table) });
+    if (!passed) {
       throw new Error('Contagem após restauração divergente na tabela ' + table);
     }
   }
-  return { inserted, skippedTables };
+  return { inserted, skippedTables, tableVerification };
 }
 
 async function main() {
@@ -222,40 +241,86 @@ async function main() {
   const backup = validateBackupEntries(files);
   assertRowsMatchSchema(backup.tableRows, backup.schema.columns);
 
-  const client = await pool.connect();
+  if (!process.env.RESTORE_DATABASE_URL || !process.env.DATABASE_URL) {
+    throw new Error('Defina DATABASE_URL e RESTORE_DATABASE_URL separadamente. A restauração não usa a conexão padrão.');
+  }
+  restorePool = new Pool({
+    connectionString: process.env.RESTORE_DATABASE_URL,
+    ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : undefined,
+    max: 1,
+    connectionTimeoutMillis: 10000,
+    application_name: 'blogger-admin-backup-restore'
+  });
+  const client = await restorePool.connect();
   try {
-    const target = await inspectTarget(client, backup);
-    const oauthRows = backup.tableRows.get('oauth_tokens') || [];
-    for (const row of oauthRows) {
-      decryptSecret(row.encrypted_access_token);
-      decryptSecret(row.encrypted_refresh_token);
-    }
+    const execute = process.env.RESTORE_EXECUTE === 'YES';
+    const outcome = await runRestoreTransaction(client, async () => {
+      // A migração e a inspeção também ficam dentro da transação:
+      // no dry-run, até a criação do schema é revertida.
+      const target = await inspectTarget(client, backup);
+      const oauthRows = backup.tableRows.get('oauth_tokens') || [];
+      for (const row of oauthRows) {
+        decryptSecret(row.encrypted_access_token);
+        decryptSecret(row.encrypted_refresh_token);
+      }
+      const summary = {
+        archive: path.basename(zipPath),
+        database: target.database,
+        tables: backup.tableNames.length,
+        exportedRows: backup.manifest.tables.reduce((sum, table) => sum + table.rows, 0),
+        bloggerArticles: backup.manifest.blogger?.articles ?? null,
+        bloggerPages: backup.manifest.blogger?.pages ?? null,
+        skippedSessions: (backup.tableRows.get('user_sessions') || []).length,
+        sessionsRestored: false,
+        bloggerArticlesArchived: backup.manifest.blogger?.articles ?? null,
+        bloggerPagesArchived: backup.manifest.blogger?.pages ?? null,
+        bloggerContentRestored: false,
+        recoveryScope: 'PostgreSQL public schema only; Blogger articles/pages remain available only as JSON files in the archive',
+        execution: execute ? 'restore' : 'dry-run'
+      };
+      if (!execute) return { summary, result: null };
+      const result = await restoreRows(client, backup);
+      return { summary, result };
+    }, { commit: execute });
 
-    const summary = {
-      archive: path.basename(zipPath),
-      database: target.database,
-      tables: backup.tableNames.length,
-      exportedRows: backup.manifest.tables.reduce((sum, table) => sum + table.rows, 0),
-      bloggerArticles: backup.manifest.blogger?.articles ?? null,
-      bloggerPages: backup.manifest.blogger?.pages ?? null,
-      skippedSessions: (backup.tableRows.get('user_sessions') || []).length,
-      execution: process.env.RESTORE_EXECUTE === 'YES' ? 'restore' : 'dry-run'
-    };
-    if (process.env.RESTORE_EXECUTE !== 'YES') {
-      console.log(JSON.stringify({ ok: true, validated: true, ...summary,
-        message: 'Validação concluída. Nenhuma linha foi gravada. Para restaurar neste banco isolado, defina RESTORE_EXECUTE=YES.' }, null, 2));
+    if (!execute) {
+      console.log(JSON.stringify({
+        ok: true,
+        validated: true,
+        ...outcome.summary,
+        transaction: 'rolled_back',
+        message: 'Dry-run concluído. Migração, schema e quaisquer alterações foram revertidos; nenhuma alteração permaneceu no banco isolado.'
+      }, null, 2));
       return;
     }
-
-    await client.query('BEGIN');
-    try {
-      const result = await restoreRows(client, backup);
-      await client.query('COMMIT');
-      console.log(JSON.stringify({ ok: true, restored: true, ...summary, ...result }, null, 2));
-    } catch (error) {
-      await client.query('ROLLBACK');
-      throw error;
-    }
+    console.log(JSON.stringify({
+      ok: true,
+      restored: true,
+      ...outcome.summary,
+      ...outcome.result,
+      transaction: 'committed',
+      recoveryReport: {
+        generatedAt: new Date().toISOString(),
+        status: 'passed',
+        archive: path.basename(zipPath),
+        database: outcome.summary.database,
+        sourceChecksums: 'verified',
+        schemaAndConstraints: 'matched',
+        tables: outcome.result.tableVerification,
+        skippedTables: outcome.result.skippedTables,
+        blogger: {
+          articlesInArchive: outcome.summary.bloggerArticlesArchived,
+          pagesInArchive: outcome.summary.bloggerPagesArchived,
+          contentRestored: false
+        },
+        sessionsRestored: false,
+        notes: [
+          'Contagens pós-restauração verificadas para todas as tabelas.',
+          'O conteúdo Blogger permanece somente no arquivo ZIP.',
+          'Sessões não foram restauradas.'
+        ]
+      }
+    }, null, 2));
   } finally {
     client.release();
   }
@@ -267,5 +332,5 @@ try {
   console.error('RESTORE_ABORTED:', error.message);
   process.exitCode = 1;
 } finally {
-  await pool.end();
+  if (restorePool) await restorePool.end();
 }

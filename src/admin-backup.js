@@ -3,6 +3,9 @@ import archiver from 'archiver';
 import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
+import multer from 'multer';
+import { readAndValidateBackupZip, MAX_UPLOAD_BYTES } from './backup-upload.js';
+import { validateBackupEntries, assertRowsMatchSchema, validateOAuthTokenDecryption } from './backup-restore.js';
 import { promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { pool, query } from './db.js';
@@ -15,6 +18,11 @@ const lastExportByUser = new Map();
 const exportProgress = new Map();
 const PROGRESS_TTL_MS = 30 * 60 * 1000;
 const BATCH_SIZE = 10;
+const backupUpload = multer({
+  dest: path.join(tmpdir(), 'blogger-admin-backup-uploads'),
+  limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 },
+  fileFilter: (_req, file, cb) => cb(null, file.mimetype === 'application/zip' || file.originalname.toLowerCase().endsWith('.zip'))
+});
 
 function updateExportProgress(runId, patch) {
   const current = exportProgress.get(runId);
@@ -104,6 +112,69 @@ function requireAdmin(req, res, next) {
 adminBackupRouter.get('/page', requireAdminSession, (_req, res) => {
   res.setHeader('Cache-Control', 'no-store, private');
   res.sendFile(path.join(process.cwd(), 'private', 'admin-backup.html'));
+});
+
+adminBackupRouter.post('/validate', requireAdmin, (req, res, next) => {
+  backupUpload.single('backup')(req, res, async error => {
+    let filePath = req.file?.path;
+    try {
+      if (error) {
+        if (error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE') {
+          return res.status(413).json({ error: 'backup_too_large', message: 'O ZIP excede o limite de 64 MB.' });
+        }
+        return res.status(400).json({ error: 'backup_upload_rejected', message: error.message || 'Arquivo ZIP rejeitado.' });
+      }
+      if (!req.file) return res.status(400).json({ error: 'backup_file_required', message: 'Selecione um arquivo ZIP.' });
+
+      const parsed = await readAndValidateBackupZip(filePath);
+      const validated = validateBackupEntries(parsed.files);
+      assertRowsMatchSchema(validated.tableRows, validated.schema.columns);
+      const oauthValidation = validateOAuthTokenDecryption(validated.tableRows, decryptSecret);
+      const bloggerEntryFiles = [...parsed.files.keys()].filter(name => name.startsWith('blogger/'));
+      const bloggerBlogs = new Set(bloggerEntryFiles.map(name => name.split('/')[1]));
+      res.setHeader('Cache-Control', 'no-store');
+      return res.json({
+        valid: true,
+        format: validated.manifest.format,
+        formatVersion: validated.manifest.formatVersion,
+        fileCount: parsed.fileCount,
+        compressedBytes: req.file.size,
+        uncompressedBytes: parsed.totalUncompressed,
+        database: {
+          tables: validated.tableNames.length,
+          rows: [...validated.tableRows.values()].reduce((sum, rows) => sum + rows.length, 0)
+        },
+        oauth: oauthValidation,
+        blogger: {
+          complete: true,
+          blogs: validated.bloggerCoverage.blogs,
+          blogDirectories: bloggerBlogs.size,
+          files: bloggerEntryFiles.length,
+          articles: validated.bloggerCoverage.articles,
+          pages: validated.bloggerCoverage.pages,
+          perBlog: validated.manifest.blogger.blogs.map(blog => ({
+            blogger_blog_id: blog.blogger_blog_id,
+            name: blog.name || 'Blog sem nome',
+            status: blog.status,
+            result: blog.result,
+            articles: blog.articles,
+            pages: blog.pages
+          }))
+        },
+        exportRunId: validated.manifest.exportRunId || null
+      });
+    } catch (validationError) {
+      return res.status(422).json({
+        valid: false,
+        error: 'backup_validation_failed',
+        message: validationError.message
+      });
+    } finally {
+      if (filePath) {
+        try { await fs.unlink(filePath); } catch {}
+      }
+    }
+  });
 });
 
 adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
@@ -230,6 +301,7 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
       formatVersion: 2,
       generatedAt: new Date().toISOString(),
       generatedBy: req.admin.email,
+      exportedByUserId: req.admin.id,
       databaseScope: 'PostgreSQL public schema: table data plus schema inventory',
       importantLimitations: [
         'Este pacote e uma exportacao logica em JSON; nao e um arquivo nativo pg_dump e nao pode ser restaurado com pg_restore.',

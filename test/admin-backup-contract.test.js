@@ -25,6 +25,7 @@ test('backup export uses bounded PostgreSQL cursor batches and private no-cache 
   assert.ok(source.includes('Content-Disposition'));
   assert.ok(source.includes("createHash('sha256')"));
   assert.ok(source.includes('reconcileBlogInventory'));
+  assert.ok(source.includes('exportedByUserId: req.admin.id'));
   assert.ok(source.includes('iteratePageBatches('));
   assert.ok(source.includes('for await (const items of iteratePostBatches'));
   assert.ok(source.includes('blogger_inventory_mismatch'));
@@ -32,6 +33,8 @@ test('backup export uses bounded PostgreSQL cursor batches and private no-cache 
   assert.ok(source.includes('registeredBlogsResult'));
   assert.ok(source.includes('diagnoseBlogAccess'));
   assert.ok(source.includes('diagnostics: missingDiagnostics'));
+  assert.ok(source.includes('validated.bloggerCoverage'));
+  assert.ok(source.includes('perBlog: validated.manifest.blogger.blogs.map'));
   assert.ok(source.includes('databaseSnapshotStartedAt'));
   assert.ok(source.includes('bloggerCollection.startedAt'));
   assert.ok(source.includes('consistencyNote'));
@@ -89,6 +92,8 @@ test('admin backup page displays live per-blog counts and received bytes without
   assert.ok(page.includes('Páginas: '));
   assert.ok(page.includes('Recebido no tablet'));
   assert.ok(page.includes('integridade interna deve ser validada'));
+  assert.ok(page.includes('cobertura Blogger conferida'));
+  assert.ok(page.includes('Resultado por blog'));
   assert.ok(page.includes('no-store'));
 });
 
@@ -97,4 +102,15 @@ test('admin backup page inline JavaScript parses successfully', () => {
   const script = page.match(/<script>([\s\S]*?)<\/script>/)?.[1];
   assert.ok(script, 'inline browser script must exist');
   assert.doesNotThrow(() => new Function(script));
+});
+
+
+test('restore documentation keeps the primary and isolated database URLs separate', () => {
+  const restoreDocs = readFileSync(new URL('../docs/admin-backups.md', import.meta.url), 'utf8');
+  const keyDocs = readFileSync(new URL('../docs/token-encryption-key-recovery.md', import.meta.url), 'utf8');
+  assert.ok(restoreDocs.includes('`DATABASE_URL` para continuar identificando a conexão principal'));
+  assert.ok(restoreDocs.includes('`RESTORE_DATABASE_URL` para um banco separado'));
+  assert.ok(restoreDocs.includes('Nunca substitua `DATABASE_URL` pela URL do destino'));
+  assert.ok(keyDocs.includes('O ZIP lógico contém os tokens criptografados, mas **não contém a chave**'));
+  assert.ok(keyDocs.includes('Não copie a chave para o ZIP, para o banco, para o GitHub ou para relatórios'));
 });
