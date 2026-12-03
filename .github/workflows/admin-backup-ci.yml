@@ -13,6 +13,7 @@ on:
       - 'src/security.js'
       - 'private/admin-backup.html'
       - 'test/admin-backup-contract.test.js'
+      - 'test/admin-backup-progress.test.js'
       - 'test/blogger-backup.test.js'
       - 'test/backup-restore.test.js'
       - 'test/backup-restore.integration.test.js'
