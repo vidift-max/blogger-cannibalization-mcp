@@ -90,3 +90,9 @@ test('rejects row fields that do not match the exported schema inventory', () =>
     [{ table_name: 'app_users', column_name: 'id' }]
   ), /não correspondem ao schema/);
 });
+
+test('rejects a manifest that references a file missing from the ZIP', () => {
+  const files = fixture();
+  files.delete('blogger/blog-1/articles/part-00001.json');
+  assert.throws(() => validateBackupEntries(files), /não cobre todos os arquivos|não existe no ZIP/);
+});
