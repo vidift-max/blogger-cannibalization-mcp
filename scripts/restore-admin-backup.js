@@ -267,6 +267,11 @@ async function main() {
         bloggerArticles: backup.manifest.blogger?.articles ?? null,
         bloggerPages: backup.manifest.blogger?.pages ?? null,
         skippedSessions: (backup.tableRows.get('user_sessions') || []).length,
+        sessionsRestored: false,
+        bloggerArticlesArchived: backup.manifest.blogger?.articles ?? null,
+        bloggerPagesArchived: backup.manifest.blogger?.pages ?? null,
+        bloggerContentRestored: false,
+        recoveryScope: 'PostgreSQL public schema only; Blogger articles/pages remain available only as JSON files in the archive',
         execution: execute ? 'restore' : 'dry-run'
       };
       if (!execute) return { summary, result: null };
