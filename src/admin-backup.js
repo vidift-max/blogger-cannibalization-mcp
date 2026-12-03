@@ -1,15 +1,17 @@
 import express from 'express';
 import archiver from 'archiver';
 import path from 'node:path';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
+import { promises as fs } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { pool, query } from './db.js';
 import { sha256, safeEqual, decryptSecret } from './security.js';
 import { oauthClient, listBlogs, iteratePostBatches, iteratePageBatches } from './blogger.js';
 
 export const adminBackupRouter = express.Router();
 const lastExportByUser = new Map();
-const BATCH_SIZE = 250;
+const BATCH_SIZE = 10;
 
 async function authForBackup(userId) {
   const result = await query('SELECT * FROM oauth_tokens WHERE user_id=$1', [userId]);
@@ -29,11 +31,29 @@ function quoteIdentifier(value) {
 }
 
 async function appendJson(archive, manifest, file, value) {
+  // Materializa apenas uma entrada por vez em disco temporário. Isso evita que
+  // archiver mantenha strings/Buffer grandes na heap do processo Node.
   const content = JSON.stringify(value);
-  const entryDone = once(archive, 'entry');
-  archive.append(content, { name: file });
-  await entryDone;
-  manifest.checksums.push({ file, sha256: createHash('sha256').update(content).digest('hex') });
+  const checksum = createHash('sha256').update(content).digest('hex');
+  const tempFile = path.join(tmpdir(), `admin-backup-${randomUUID()}.json`);
+  try {
+    await fs.writeFile(tempFile, content, 'utf8');
+    const entryDone = new Promise((resolve, reject) => {
+      const onEntry = () => { cleanup(); resolve(); };
+      const onError = error => { cleanup(); reject(error); };
+      const cleanup = () => {
+        archive.off('entry', onEntry);
+        archive.off('error', onError);
+      };
+      archive.once('entry', onEntry);
+      archive.once('error', onError);
+    });
+    archive.file(tempFile, { name: file });
+    await entryDone;
+    manifest.checksums.push({ file, sha256: checksum });
+  } finally {
+    try { await fs.unlink(tempFile); } catch {}
+  }
 }
 
 async function requireAdminSession(req, res, next) {
@@ -136,7 +156,7 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
         'Nao inclui objetos fora do schema public, roles, extensoes ou configuracoes do servidor.',
         'O feed exporta artigos e paginas retornados pela API Blogger para a conta conectada; outros recursos do Blogger nao sao incluidos.',
         'A tabela oauth_tokens contem tokens criptografados e deve ser tratada como dado altamente sensivel.',
-        'Os dados das tabelas sao divididos em lotes JSON para limitar o uso de memoria.'
+        'Cada entrada JSON e materializada em disco temporario antes de entrar no ZIP para limitar o uso de memoria.'
       ],
       tables: [],
       checksums: [],
@@ -175,14 +195,14 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
     for (const blog of bloggerBlogs) {
       const base = 'blogger/' + String(blog.blogger_blog_id).replace(/[^a-zA-Z0-9_-]/g, '_');
       let postPart = 0;
-      for await (const items of iteratePostBatches(bloggerAuth, blog.blogger_blog_id, 100)) {
+      for await (const items of iteratePostBatches(bloggerAuth, blog.blogger_blog_id, 10)) {
         postPart += 1;
         manifest.blogger.articles += items.length;
         const file = base + '/articles/part-' + String(postPart).padStart(5, '0') + '.json';
         await appendJson(archive, manifest, file, { blog, type: 'articles', part: postPart, count: items.length, items });
       }
       let pagePart = 0;
-      for await (const items of iteratePageBatches(bloggerAuth, blog.blogger_blog_id, 100)) {
+      for await (const items of iteratePageBatches(bloggerAuth, blog.blogger_blog_id, 10)) {
         pagePart += 1;
         manifest.blogger.pages += items.length;
         const file = base + '/pages/part-' + String(pagePart).padStart(5, '0') + '.json';

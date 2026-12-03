@@ -17,7 +17,10 @@ test('backup export uses bounded PostgreSQL cursor batches and private no-cache 
   assert.ok(source.includes('information_schema.tables'));
   assert.ok(source.includes('DECLARE admin_backup_cursor NO SCROLL CURSOR FOR SELECT * FROM'));
   assert.ok(source.includes('FETCH FORWARD'));
-  assert.ok(source.includes('const BATCH_SIZE = 250'));
+  assert.ok(source.includes('const BATCH_SIZE = 10'));
+  assert.ok(source.includes('fs.writeFile(tempFile, content, \'utf8\')'));
+  assert.ok(source.includes('archive.file(tempFile, { name: file })'));
+  assert.ok(source.includes('fs.unlink(tempFile)'));
   assert.ok(source.includes('Cache-Control'));
   assert.ok(source.includes('Content-Disposition'));
   assert.ok(source.includes("createHash('sha256')"));
