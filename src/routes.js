@@ -20,6 +20,7 @@ import {
   listBlogs,
   listPosts,
   listPages,
+  getBlog,
   getPost,
   updatePost
 } from './blogger.js';
@@ -736,6 +737,30 @@ router.get('/blogs', currentUser, async (req, res, next) => {
     }
 
     res.json({ blogs: saved });
+  } catch (e) {
+    next(e);
+  }
+});
+
+/*
+ * Read-only profile inspection using fields Blogger API v3 actually exposes.
+ * Theme HTML, gadgets and private admin controls are deliberately excluded.
+ */
+router.get('/blogs/:blogId/overview', currentUser, async (req, res, next) => {
+  try {
+    const owned = await query(
+      'SELECT blogger_blog_id FROM blogs WHERE id=$1 AND user_id=$2',
+      [req.params.blogId, req.user.id]
+    );
+    if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
+    const auth = await authForUser(req.user.id);
+    const profile = await getBlog(auth, owned.rows[0].blogger_blog_id);
+    await audit(req.user.id, 'blog_profile_inspected', {
+      blogId: String(req.params.blogId),
+      fields: ['name', 'description', 'url', 'locale', 'timeZone', 'updated', 'postsTotal', 'pagesTotal']
+    });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ profile });
   } catch (e) {
     next(e);
   }
