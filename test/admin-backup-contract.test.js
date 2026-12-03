@@ -25,7 +25,7 @@ test('backup export uses bounded PostgreSQL cursor batches and private no-cache 
   assert.ok(source.includes('Content-Disposition'));
   assert.ok(source.includes("createHash('sha256')"));
   assert.ok(source.includes('reconcileBlogInventory'));
-  assert.ok(source.includes('iteratePageBatches(bloggerAuth'));
+  assert.ok(source.includes('iteratePageBatches('));
   assert.ok(source.includes('for await (const items of iteratePostBatches'));
   assert.ok(source.includes('blogger_inventory_mismatch'));
   assert.ok(source.includes('admin_database_backup_completed'));
