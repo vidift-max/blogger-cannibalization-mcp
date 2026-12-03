@@ -171,6 +171,12 @@ test('restores a checksummed archive into an isolated empty PostgreSQL database'
     assert.equal(result.inserted.blogs, 1);
     assert.equal(result.inserted.posts, 1);
     assert.equal(result.inserted.user_sessions, 0);
+    assert.equal(result.recoveryReport.status, 'passed');
+    assert.equal(result.recoveryReport.sourceChecksums, 'verified');
+    assert.equal(result.recoveryReport.schemaAndConstraints, 'matched');
+    assert.ok(result.recoveryReport.tables.every(item => item.passed));
+    assert.equal(result.recoveryReport.sessionsRestored, false);
+    assert.equal(result.recoveryReport.blogger.contentRestored, false);
 
     const counts = await restoreClient.query(
       `SELECT
