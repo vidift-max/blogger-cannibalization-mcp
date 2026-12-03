@@ -32,7 +32,7 @@ function fixture() {
   };
   const schemaBuffer = Buffer.from(JSON.stringify(schema));
   const partBuffer = Buffer.from(JSON.stringify(tablePart));
-  const bloggerBuffer = Buffer.from(JSON.stringify({ type: 'article', items: [] }));
+  const bloggerBuffer = Buffer.from(JSON.stringify({\n    blog: { blogger_blog_id: 'blog-1' }, type: 'articles', part: 1, count: 1,\n    items: [{ blogger_post_id: 'post-1', title: 'Fixture' }]\n  }));
   const manifest = {
     format: 'blogger-admin-data-export',
     formatVersion: 2,
@@ -269,4 +269,72 @@ test('restore transaction rolls back when validation or insertion fails', async 
     throw new Error('simulated_failure');
   }), /simulated_failure/);
   assert.deepEqual(calls, ['BEGIN', 'FAILING_OPERATION', 'ROLLBACK']);
+});
+
+
+function refreshFixtureChecksums(files) {
+  const manifest = JSON.parse(files.get('manifest.json').toString('utf8'));
+  manifest.checksums = [...files.entries()]
+    .filter(([name]) => name !== 'manifest.json')
+    .map(([file, buffer]) => ({
+      file,
+      sha256: createHash('sha256').update(buffer).digest('hex')
+    }));
+  files.set('manifest.json', Buffer.from(JSON.stringify(manifest)));
+  return manifest;
+}
+
+test('validates explicit per-blog completion and pagination evidence', () => {
+  const result = validateBackupEntries(fixture());
+  assert.deepEqual(result.bloggerCoverage, { blogs: 1, articles: 1, pages: 0 });
+});
+
+test('rejects a registered blog missing from the individual Blogger manifest', () => {
+  const files = fixture();
+  const manifest = JSON.parse(files.get('manifest.json').toString('utf8'));
+  manifest.blogger.blogs = [];
+  files.set('manifest.json', Buffer.from(JSON.stringify(manifest)));
+  assert.throws(() => validateBackupEntries(files), /inventário individual/);
+});
+
+test('rejects a blog whose pagination was not explicitly completed', () => {
+  const files = fixture();
+  const manifest = JSON.parse(files.get('manifest.json').toString('utf8'));
+  manifest.blogger.blogs[0].pagination.articles.completed = false;
+  files.set('manifest.json', Buffer.from(JSON.stringify(manifest)));
+  assert.throws(() => validateBackupEntries(files), /paginação incompleta/);
+});
+
+test('rejects missing Blogger content even when the remaining ZIP checksums are valid', () => {
+  const files = fixture();
+  files.delete('blogger/blog-1/articles/part-00001.json');
+  refreshFixtureChecksums(files);
+  assert.throws(() => validateBackupEntries(files), /Contagem Blogger divergente/);
+});
+
+test('rejects Blogger global totals that disagree with the actual JSON content', () => {
+  const files = fixture();
+  const manifest = JSON.parse(files.get('manifest.json').toString('utf8'));
+  manifest.blogger.articles = 0;
+  files.set('manifest.json', Buffer.from(JSON.stringify(manifest)));
+  assert.throws(() => validateBackupEntries(files), /Totais globais de artigos\/páginas/);
+});
+
+test('rejects Blogger content for an unregistered blog', () => {
+  const files = fixture();
+  const orphan = Buffer.from(JSON.stringify({
+    blog: { blogger_blog_id: 'blog-unknown' }, type: 'articles', part: 1, count: 1,
+    items: [{ blogger_post_id: 'orphan-post' }]
+  }));
+  files.set('blogger/blog-unknown/articles/part-00001.json', orphan);
+  refreshFixtureChecksums(files);
+  assert.throws(() => validateBackupEntries(files), /sem blog correspondente/);
+});
+
+test('rejects a blog falsely marked empty when Blogger content exists', () => {
+  const files = fixture();
+  const manifest = JSON.parse(files.get('manifest.json').toString('utf8'));
+  manifest.blogger.blogs[0].result = 'empty';
+  files.set('manifest.json', Buffer.from(JSON.stringify(manifest)));
+  assert.throws(() => validateBackupEntries(files), /Resultado Blogger incompatível/);
 });
