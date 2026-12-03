@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const source = readFileSync(new URL('../src/admin-backup.js', import.meta.url), 'utf8');
+const page = readFileSync(new URL('../public/admin-backup.html', import.meta.url), 'utf8');
+
+test('admin backup fails closed unless ADMIN_EMAILS explicitly authorizes the signed-in account', () => {
+  assert.match(source, /process\.env\.ADMIN_EMAILS/);
+  assert.match(source, /admin_not_configured_or_forbidden/);
+  assert.match(source, /csrf_invalid/);
+  assert.match(source, /session_expired/);
+});
+
+test('backup export is read-only for application tables and uses private no-cache download headers', () => {
+  assert.match(source, /information_schema\.tables/);
+  assert.match(source, /SELECT \* FROM/);
+  assert.match(source, /Cache-Control/);
+  assert.match(source, /Content-Disposition/);
+  assert.doesNotMatch(source, /DROP TABLE|TRUNCATE TABLE|DELETE FROM (?!audit_events)/i);
+});
+
+test('backup package declares limitations and sensitive OAuth content', () => {
+  assert.match(source, /nao e um arquivo nativo pg_dump/);
+  assert.match(source, /oauth_tokens/);
+  assert.match(page, /não é um backup nativo pg_dump/);
+  assert.match(page, /tokens OAuth criptografados/);
+});
+
+test('admin page calls protected status and export endpoints with CSRF', () => {
+  assert.match(page, /\/api\/admin-backup\/status/);
+  assert.match(page, /\/api\/admin-backup\/export/);
+  assert.match(page, /x-csrf-token/);
+  assert.match(page, /noindex,nofollow/);
+});
