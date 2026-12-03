@@ -9,7 +9,8 @@ Configure `ADMIN_EMAILS` no ambiente do serviço Render com o e-mail da conta Go
 O administrador baixa um ZIP diretamente pelo navegador. O ZIP contém:
 - `manifest.json`: data, escopo e contagem de registros por tabela;
 - `database/schema-inventory.json`: colunas, tipos, defaults e restrições;
-- `database/tables/*.json`: linhas de todas as tabelas-base do schema `public`.;\n- `blogger/<blog-id>/articles.json` e `pages.json`: artigos e páginas que a API do Blogger retornar para a conta conectada.
+- `database/tables/*.json`: linhas de todas as tabelas-base do schema `public`; 
+- `blogger/<blog-id>/articles.json` e `pages.json`: artigos e páginas que a API do Blogger retornar para a conta conectada.
 
 O endpoint não grava cópias no servidor e não publica arquivos no GitHub. A exportação é somente leitura para as tabelas de negócio; registra apenas o evento de auditoria do início da exportação.
 
