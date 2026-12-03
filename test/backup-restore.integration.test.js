@@ -150,6 +150,49 @@ test('restores a checksummed archive into an isolated empty PostgreSQL database'
     );
     assert.equal(remainingObjects.rows[0].count, 0, 'dry-run must roll back the schema migration');
 
+    // Create a structurally valid archive whose blog row violates the real FK.
+    // The insertion fails after migration began; the transaction must undo all DDL.
+    const failingFiles = files.map(([name, buffer]) => [name, Buffer.from(buffer)]);
+    const blogPart = failingFiles.find(([name]) => name === 'database/tables/blogs/part-00001.json');
+    const badBlogPart = JSON.parse(blogPart[1].toString('utf8'));
+    badBlogPart.rowsData[0].user_id = 999999;
+    blogPart[1] = Buffer.from(JSON.stringify(badBlogPart));
+    const failingManifest = {
+      ...manifest,
+      checksums: manifest.checksums.map(item => item.file === 'database/tables/blogs/part-00001.json'
+        ? { ...item, sha256: createHash('sha256').update(blogPart[1]).digest('hex') }
+        : item)
+    };
+    const failingArchivePath = path.join(temp, 'restore-failure-fixture.zip');
+    const failingOutput = createWriteStream(failingArchivePath);
+    const failingZip = archiver('zip', { zlib: { level: 3 } });
+    failingZip.pipe(failingOutput);
+    for (const [name, buffer] of failingFiles) failingZip.append(buffer, { name });
+    failingZip.append(JSON.stringify(failingManifest), { name: 'manifest.json' });
+    const failingClosed = once(failingOutput, 'close');
+    await failingZip.finalize();
+    await failingClosed;
+
+    assert.throws(() => execFileSync(process.execPath, [
+      'scripts/restore-admin-backup.js',
+      failingArchivePath
+    ], {
+      cwd: process.cwd(),
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        RESTORE_EXECUTE: 'YES',
+        RESTORE_CONFIRM_DATABASE: process.env.RESTORE_CONFIRM_DATABASE,
+        RESTORE_CONFIRM_EMPTY_DATABASE: 'YES'
+      },
+      timeout: 30000
+    }), /RESTORE_ABORTED|foreign key|violates/i);
+    const afterFailure = await restoreClient.query(
+      `SELECT COUNT(*)::int AS count FROM information_schema.tables
+       WHERE table_schema='public'`
+    );
+    assert.equal(afterFailure.rows[0].count, 0, 'failed restore must roll back all schema and data changes');
+
     const stdout = execFileSync(process.execPath, [
       'scripts/restore-admin-backup.js',
       archivePath
