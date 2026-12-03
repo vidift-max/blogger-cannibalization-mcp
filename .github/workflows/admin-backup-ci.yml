@@ -44,7 +44,8 @@ jobs:
           --health-timeout 5s
           --health-retries 5
     env:
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/blogger_restore_test
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/blogger_app_test
+      RESTORE_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/blogger_restore_test
       RESTORE_CONFIRM_DATABASE: blogger_restore_test
       RESTORE_CONFIRM_EMPTY_DATABASE: YES
       TOKEN_ENCRYPTION_KEY: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
@@ -54,5 +55,6 @@ jobs:
         with:
           node-version: 20
       - run: npm install
+      - run: PGPASSWORD=postgres psql -h localhost -U postgres -d postgres -c "CREATE DATABASE blogger_app_test"
       - run: npm run check
       - run: npm test
