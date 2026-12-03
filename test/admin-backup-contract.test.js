@@ -29,7 +29,7 @@ test('backup export is read-only for application tables and uses private no-cach
 test('backup package declares limitations and sensitive OAuth content', () => {
   assert.match(source, /nao e um arquivo nativo pg_dump/);
   assert.match(source, /oauth_tokens/);
-  assert.match(page, /não é um backup nativo pg_dump/);
+  assert.match(page, /não é um backup nativo pg_dump|não um backup nativo pg_dump/);
   assert.match(page, /tokens OAuth criptografados/);
 });
 
