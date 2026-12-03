@@ -7,7 +7,7 @@ import { promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { pool, query } from './db.js';
 import { sha256, safeEqual, decryptSecret } from './security.js';
-import { oauthClient, listBlogs, iteratePostBatches, iteratePageBatches } from './blogger.js';
+import { oauthClient, listBlogs, reconcileBlogInventory, iteratePostBatches, iteratePageBatches } from './blogger.js';
 
 export const adminBackupRouter = express.Router();
 const lastExportByUser = new Map();
@@ -110,7 +110,7 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
 
     // Valida o Blogger antes de abrir a transação PostgreSQL de leitura.
     const bloggerAuth = await authForBackup(req.admin.id);
-    const bloggerBlogs = await listBlogs(bloggerAuth);
+    const bloggerApiBlogs = await listBlogs(bloggerAuth);
 
     dbClient = await pool.connect();
     await dbClient.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
@@ -133,6 +133,41 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
        JOIN pg_namespace n ON n.oid=t.relnamespace AND n.nspname=tc.table_schema
        WHERE tc.table_schema='public' ORDER BY tc.table_name, tc.constraint_name`
     );
+
+    // The database inventory is authoritative. Never silently export only the
+    // subset currently returned by the Blogger account listing.
+    const registeredBlogsResult = await dbClient.query(
+      `SELECT blogger_blog_id, name, url
+       FROM blogs WHERE user_id=$1 ORDER BY blogger_blog_id`,
+      [req.admin.id]
+    );
+    const blogInventory = reconcileBlogInventory(
+      registeredBlogsResult.rows,
+      bloggerApiBlogs
+    );
+    if (blogInventory.missingBlogIds.length) {
+      await dbClient.query('ROLLBACK');
+      dbTransaction = false;
+      dbClient.release();
+      dbClient = null;
+      await query(
+        'INSERT INTO audit_events(user_id,event_type,details) VALUES($1,$2,$3)',
+        [req.admin.id, 'admin_database_backup_failed', JSON.stringify({
+          reason: 'blogger_inventory_mismatch',
+          missingBlogIds: blogInventory.missingBlogIds,
+          registeredBlogs: registeredBlogsResult.rowCount,
+          apiVisibleBlogs: bloggerApiBlogs.length
+        })]
+      );
+      return res.status(409).json({
+        error: 'blogger_inventory_mismatch',
+        message: 'A exportação foi interrompida porque um ou mais blogs registrados no banco não apareceram na lista da conta Blogger. Nenhum ZIP incompleto foi entregue.',
+        registeredBlogs: registeredBlogsResult.rowCount,
+        apiVisibleBlogs: bloggerApiBlogs.length,
+        missingBlogIds: blogInventory.missingBlogIds
+      });
+    }
+    const exportBlogs = blogInventory.blogs;
 
     archive = archiver('zip', { zlib: { level: 3 } });
     archive.on('warning', error => { if (error.code !== 'ENOENT') res.destroy(error); });
@@ -160,7 +195,28 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
       ],
       tables: [],
       checksums: [],
-      blogger: { blogs: bloggerBlogs.length, articles: 0, pages: 0 }
+      exportRunId: randomUUID(),
+      completedAt: null,
+      blogger: {
+        registeredBlogs: exportBlogs.length,
+        apiVisibleBlogs: bloggerApiBlogs.length,
+        articles: 0,
+        pages: 0,
+        completed: false,
+        unregisteredApiBlogIds: blogInventory.unregisteredApiBlogIds,
+        blogs: exportBlogs.map(blog => ({
+          blogger_blog_id: blog.blogger_blog_id,
+          name: blog.name,
+          url: blog.url,
+          status: 'pending',
+          articles: 0,
+          pages: 0,
+          pagination: {
+            articles: { pages: [], completed: false },
+            pages: { pages: [], completed: false }
+          }
+        }))
+      }
     };
 
     await appendJson(archive, manifest, 'database/schema-inventory.json', {
@@ -191,29 +247,67 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
     dbClient.release();
     dbClient = null;
 
-    // Exporta uma página da API Blogger por vez, sem acumular o blog inteiro.
-    for (const blog of bloggerBlogs) {
+    // Exporta todos os blogs registrados e grava evidência de cada página da API.
+    for (const blog of exportBlogs) {
+      const blogManifest = manifest.blogger.blogs.find(
+        item => item.blogger_blog_id === blog.blogger_blog_id
+      );
       const base = 'blogger/' + String(blog.blogger_blog_id).replace(/[^a-zA-Z0-9_-]/g, '_');
       let postPart = 0;
-      for await (const items of iteratePostBatches(bloggerAuth, blog.blogger_blog_id, 10)) {
+      for await (const items of iteratePostBatches(
+        bloggerAuth,
+        blog.blogger_blog_id,
+        10,
+        evidence => blogManifest.pagination.articles.pages.push(evidence)
+      )) {
         postPart += 1;
+        blogManifest.articles += items.length;
         manifest.blogger.articles += items.length;
         const file = base + '/articles/part-' + String(postPart).padStart(5, '0') + '.json';
         await appendJson(archive, manifest, file, { blog, type: 'articles', part: postPart, count: items.length, items });
       }
+      blogManifest.pagination.articles.completed = true;
+
       let pagePart = 0;
-      for await (const items of iteratePageBatches(bloggerAuth, blog.blogger_blog_id, 10)) {
+      for await (const items of iteratePageBatches(
+        bloggerAuth,
+        blog.blogger_blog_id,
+        10,
+        evidence => blogManifest.pagination.pages.pages.push(evidence)
+      )) {
         pagePart += 1;
+        blogManifest.pages += items.length;
         manifest.blogger.pages += items.length;
         const file = base + '/pages/part-' + String(pagePart).padStart(5, '0') + '.json';
         await appendJson(archive, manifest, file, { blog, type: 'pages', part: pagePart, count: items.length, items });
       }
+      blogManifest.pagination.pages.completed = true;
+      blogManifest.status = 'complete';
     }
+    manifest.blogger.completed = true;
+    manifest.completedAt = new Date().toISOString();
 
     const manifestContent = JSON.stringify(manifest, null, 2);
     archive.append(manifestContent, { name: 'manifest.json' });
     await archive.finalize();
+    await query(
+      'INSERT INTO audit_events(user_id,event_type,details) VALUES($1,$2,$3)',
+      [req.admin.id, 'admin_database_backup_completed', JSON.stringify({
+        exportRunId: manifest.exportRunId,
+        registeredBlogs: manifest.blogger.registeredBlogs,
+        articles: manifest.blogger.articles,
+        pages: manifest.blogger.pages
+      })]
+    );
   } catch (error) {
+    try {
+      await query(
+        'INSERT INTO audit_events(user_id,event_type,details) VALUES($1,$2,$3)',
+        [req.admin?.id || null, 'admin_database_backup_failed', JSON.stringify({
+          message: String(error?.message || 'unknown_error').slice(0, 300)
+        })]
+      );
+    } catch {}
     if (dbClient) {
       if (dbTransaction) { try { await dbClient.query('ROLLBACK'); } catch {} }
       dbClient.release();
