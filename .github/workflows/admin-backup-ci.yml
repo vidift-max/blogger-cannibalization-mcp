@@ -6,12 +6,15 @@ on:
       - v2-saas-alpha
     paths:
       - 'src/admin-backup.js'
+      - 'src/admin-backup-progress.js'
       - 'src/blogger.js'
       - 'src/backup-restore.js'
       - 'scripts/restore-admin-backup.js'
       - 'src/security.js'
       - 'private/admin-backup.html'
+      - 'docs/admin-backups.md'
       - 'test/admin-backup-contract.test.js'
+      - 'test/admin-backup-progress.test.js'
       - 'test/blogger-backup.test.js'
       - 'test/backup-restore.test.js'
       - 'test/backup-restore.integration.test.js'

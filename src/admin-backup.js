@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { pool, query } from './db.js';
 import { sha256, safeEqual, decryptSecret } from './security.js';
 import { oauthClient, listBlogs, reconcileBlogInventory, diagnoseBlogAccess, iteratePostBatches, iteratePageBatches } from './blogger.js';
+import { applyExportProgressPatch } from './admin-backup-progress.js';
 
 export const adminBackupRouter = express.Router();
 const lastExportByUser = new Map();
@@ -18,7 +19,8 @@ const BATCH_SIZE = 10;
 function updateExportProgress(runId, patch) {
   const current = exportProgress.get(runId);
   if (!current) return;
-  Object.assign(current, patch, { updatedAt: new Date().toISOString() });
+  applyExportProgressPatch(current, patch);
+  current.updatedAt = new Date().toISOString();
 }
 function pruneExportProgress() {
   const cutoff = Date.now() - PROGRESS_TTL_MS;
@@ -259,6 +261,7 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
           name: blog.name,
           url: blog.url,
           status: 'pending',
+          result: 'pending',
           articles: 0,
           pages: 0,
           pagination: {
@@ -329,7 +332,10 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
           blogger: { ...progress.blogger }, blogs: progress.blogs.map(item => ({ ...item }))
         });
         const file = base + '/articles/part-' + String(postPart).padStart(5, '0') + '.json';
-        await appendJson(archive, manifest, file, { blog, type: 'articles', part: postPart, count: items.length, items });
+        await appendJson(archive, manifest, file, {
+          blog: { blogger_blog_id: blog.blogger_blog_id, name: blog.name, url: blog.url },
+          type: 'articles', part: postPart, count: items.length, items
+        });
       }
       blogManifest.pagination.articles.completed = true;
 
@@ -349,10 +355,15 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
           blogger: { ...progress.blogger }, blogs: progress.blogs.map(item => ({ ...item }))
         });
         const file = base + '/pages/part-' + String(pagePart).padStart(5, '0') + '.json';
-        await appendJson(archive, manifest, file, { blog, type: 'pages', part: pagePart, count: items.length, items });
+        await appendJson(archive, manifest, file, {
+          blog: { blogger_blog_id: blog.blogger_blog_id, name: blog.name, url: blog.url },
+          type: 'pages', part: pagePart, count: items.length, items
+        });
       }
       blogManifest.pagination.pages.completed = true;
+      blogManifest.result = blogManifest.articles + blogManifest.pages === 0 ? 'empty' : 'with_content';
       blogManifest.status = 'complete';
+      blogProgress.result = blogManifest.result;
       blogProgress.status = 'complete';
       progress.blogger.blogsCompleted += 1;
       updateExportProgress(exportRunId, {
