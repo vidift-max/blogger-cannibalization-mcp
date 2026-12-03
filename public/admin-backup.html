@@ -15,7 +15,7 @@ button{border:0;border-radius:10px;background:#173f73;color:white;font-weight:70
 <body><main class="wrap">
 <h1>Backup e recuperação</h1>
 <p class="muted">Área administrativa privada. O arquivo é preparado no servidor e baixado diretamente para o dispositivo que você está usando.</p>
-<div class="warning"><strong>Importante:</strong> este primeiro formato exporta os dados das tabelas do schema público e um inventário de colunas e restrições. É um ZIP de JSON, não um backup nativo pg_dump; portanto, não pode ser restaurado com pg_restore.</div>
+<div class="warning"><strong>Importante:</strong> este pacote exporta os dados das tabelas do schema público, um inventário de colunas/restrições e os artigos e páginas que a API do Blogger retornar para a conta conectada. É um ZIP de JSON, não um backup nativo pg_dump; portanto, não pode ser restaurado com pg_restore.</div>
 <div class="danger"><strong>Privacidade:</strong> o pacote inclui dados internos e tokens OAuth criptografados. Guarde-o em local privado. Não envie por e-mail, não publique e não coloque no GitHub.</div>
 <h2>Conteúdo previsto</h2><div id="tables" class="list">Verificando acesso administrativo…</div>
 <p><button id="download" disabled>Baixar backup para este tablet</button></p>
