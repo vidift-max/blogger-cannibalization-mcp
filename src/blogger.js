@@ -15,7 +15,8 @@ export async function listBlogs(auth) {
   const api = google.blogger({ version: 'v3', auth });
 
   const r = await api.blogs.listByUser({
-    userId: 'self'
+    userId: 'self',
+    maxResults: 500
   });
 
   return (r.data.items || []).map(b => ({
