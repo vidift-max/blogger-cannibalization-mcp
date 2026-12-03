@@ -1,13 +1,18 @@
 import path from 'node:path';
+import { promises as fs } from 'node:fs';
 import yauzl from 'yauzl';
-import { pool, migrate } from '../src/db.js';
+import pg from 'pg';
 import { decryptSecret } from '../src/security.js';
 import {
   validateBackupEntries,
   assertRowsMatchSchema,
   orderTablesByForeignKeys,
-  quoteSqlIdentifier
+  quoteSqlIdentifier,
+  assertIsolatedRestoreTarget
 } from '../src/backup-restore.js';
+
+const { Pool } = pg;
+let restorePool;
 
 const MAX_ENTRIES = 5000;
 const MAX_ENTRY_BYTES = 100 * 1024 * 1024;
@@ -99,17 +104,25 @@ function compareSchema(expected, actual, fields, label) {
 
 async function inspectTarget(client, backup) {
   const database = (await client.query('SELECT current_database() AS name')).rows[0].name;
-  if (!/(restore|test|sandbox|recovery)/i.test(database)) {
-    throw new Error('Por segurança, o nome do banco de destino precisa conter restore, test, sandbox ou recovery.');
-  }
-  if (process.env.RESTORE_CONFIRM_DATABASE !== database) {
-    throw new Error('Defina RESTORE_CONFIRM_DATABASE com o nome exato do banco isolado.');
-  }
-  if (process.env.RESTORE_CONFIRM_EMPTY_DATABASE !== 'YES') {
-    throw new Error('Defina RESTORE_CONFIRM_EMPTY_DATABASE=YES para confirmar que o destino é descartável e isolado.');
+  assertIsolatedRestoreTarget({
+    targetUrl: process.env.RESTORE_DATABASE_URL,
+    productionUrl: process.env.DATABASE_URL,
+    databaseName: database,
+    confirmedDatabase: process.env.RESTORE_CONFIRM_DATABASE,
+    confirmEmpty: process.env.RESTORE_CONFIRM_EMPTY_DATABASE
+  });
+
+  const existingObjects = await client.query(
+    `SELECT COUNT(*)::int AS count
+     FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+     WHERE n.nspname='public' AND c.relkind IN ('r','p','v','m','S','f')`
+  );
+  if (Number(existingObjects.rows[0].count) !== 0) {
+    throw new Error('O schema public do destino já contém objetos. Use um banco descartável recém-criado; nenhuma migração foi executada.');
   }
 
-  await migrate();
+  const migrationSql = await fs.readFile(new URL('../db/migrations/001_initial.sql', import.meta.url), 'utf8');
+  await client.query(migrationSql);
 
   const tables = (await client.query(
     `SELECT table_name FROM information_schema.tables
@@ -222,7 +235,17 @@ async function main() {
   const backup = validateBackupEntries(files);
   assertRowsMatchSchema(backup.tableRows, backup.schema.columns);
 
-  const client = await pool.connect();
+  if (!process.env.RESTORE_DATABASE_URL || !process.env.DATABASE_URL) {
+    throw new Error('Defina DATABASE_URL e RESTORE_DATABASE_URL separadamente. A restauração não usa a conexão padrão.');
+  }
+  restorePool = new Pool({
+    connectionString: process.env.RESTORE_DATABASE_URL,
+    ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : undefined,
+    max: 1,
+    connectionTimeoutMillis: 10000,
+    application_name: 'blogger-admin-backup-restore'
+  });
+  const client = await restorePool.connect();
   try {
     const target = await inspectTarget(client, backup);
     const oauthRows = backup.tableRows.get('oauth_tokens') || [];
@@ -267,5 +290,5 @@ try {
   console.error('RESTORE_ABORTED:', error.message);
   process.exitCode = 1;
 } finally {
-  await pool.end();
+  if (restorePool) await restorePool.end();
 }
