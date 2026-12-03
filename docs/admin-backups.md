@@ -12,7 +12,7 @@ O administrador baixa um ZIP diretamente pelo navegador. O ZIP contém:
 - `database/tables/*.json`: linhas de todas as tabelas-base do schema `public`; 
 - `blogger/<blog-id>/articles/` e `pages/`: lotes de artigos e páginas de cada blog registrado no banco. O manifesto registra páginas consultadas, quantidade retornada, presença de token de continuação e conclusão de cada coleção.
 
-O endpoint não grava cópias no servidor e não publica arquivos no GitHub. A exportação é somente leitura para as tabelas de negócio. Registra início, conclusão da montagem do arquivo e falhas, vinculados a um identificador de execução. O manifesto separa os horários do snapshot PostgreSQL e da coleta do Blogger e informa que eles não são um snapshot atômico único.
+O endpoint não grava cópias no servidor e não publica arquivos no GitHub. A exportação é somente leitura para as tabelas de negócio; registra apenas o evento de auditoria do início da exportação.
 
 ## Limitações e proteção
 Este formato é uma exportação lógica JSON, **não** é um `pg_dump`, não pode ser aberto com `pg_restore` e não inclui roles, extensões, configurações do servidor nem recursos do Blogger além de artigos e páginas retornados pela API; a exportação depende de uma conexão Google válida. Deve ser tratado como uma cópia de dados, não como prova de restauração integral.
