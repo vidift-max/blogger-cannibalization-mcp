@@ -175,8 +175,8 @@ export async function updatePost(auth, blogId, postId, html) {
  * Iteradores de backup: entregam uma página por vez para evitar acumular
  * todo o conteúdo de um blog em memória.
  */
-export async function* iteratePostBatches(auth, blogId, batchSize = 100, onPage = () => {}) {
-  const api = google.blogger({ version: 'v3', auth });
+export async function* iteratePostBatches(auth, blogId, batchSize = 100, onPage = () => {}, apiOverride = null) {
+  const api = apiOverride || google.blogger({ version: 'v3', auth });
   let pageToken;
   let pages = 0;
   do {
@@ -208,8 +208,8 @@ export async function* iteratePostBatches(auth, blogId, batchSize = 100, onPage 
   if (pageToken) throw new Error('Limite de paginação dos artigos atingido.');
 }
 
-export async function* iteratePageBatches(auth, blogId, batchSize = 100, onPage = () => {}) {
-  const api = google.blogger({ version: 'v3', auth });
+export async function* iteratePageBatches(auth, blogId, batchSize = 100, onPage = () => {}, apiOverride = null) {
+  const api = apiOverride || google.blogger({ version: 'v3', auth });
   let pageToken;
   let pages = 0;
   do {
