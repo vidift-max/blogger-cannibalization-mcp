@@ -53,6 +53,118 @@ export function orderTablesByForeignKeys(tableNames, constraints) {
   return ordered;
 }
 
+function validateBloggerPaginationEvidence(evidence, label) {
+  if (!evidence || evidence.completed !== true || !Array.isArray(evidence.pages) || evidence.pages.length === 0) {
+    throw new Error('Evidência de paginação incompleta para ' + label + '.');
+  }
+  for (let index = 0; index < evidence.pages.length; index += 1) {
+    const page = evidence.pages[index];
+    if (!page || page.page !== index + 1 ||
+        !Number.isSafeInteger(page.returnedItems) || page.returnedItems < 0 ||
+        typeof page.nextPageTokenPresent !== 'boolean') {
+      throw new Error('Evidência de página inválida para ' + label + '.');
+    }
+    const shouldHaveNext = index < evidence.pages.length - 1;
+    if (page.nextPageTokenPresent !== shouldHaveNext) {
+      throw new Error('Evidência de encerramento da paginação inconsistente para ' + label + '.');
+    }
+  }
+}
+
+function validateBloggerBackup(files, manifest) {
+  const blogger = manifest.blogger;
+  if (!blogger || blogger.completed !== true || !Array.isArray(blogger.blogs) ||
+      !Number.isSafeInteger(blogger.registeredBlogs) || blogger.registeredBlogs < 0 ||
+      blogger.registeredBlogs !== blogger.blogs.length ||
+      !Number.isSafeInteger(blogger.articles) || blogger.articles < 0 ||
+      !Number.isSafeInteger(blogger.pages) || blogger.pages < 0) {
+    throw new Error('Manifesto Blogger incompleto: inventário individual e totais não comprovados.');
+  }
+
+  const byId = new Map();
+  const directoryOwners = new Map();
+  for (const blog of blogger.blogs) {
+    const id = String(blog?.blogger_blog_id || '');
+    if (!id || byId.has(id)) throw new Error('Blog ausente ou duplicado no manifesto Blogger.');
+    const directory = id.replace(/[^a-zA-Z0-9_-]/g, '_');
+    if (!directory) throw new Error('Identificador de blog inválido no manifesto Blogger.');
+    const existingOwner = directoryOwners.get(directory);
+    if (existingOwner && existingOwner !== id) {
+      throw new Error('IDs de blogs diferentes geram o mesmo diretório no backup.');
+    }
+    directoryOwners.set(directory, id);
+
+    if (blog.status !== 'complete' ||
+        !['empty', 'with_content'].includes(blog.result) ||
+        !Number.isSafeInteger(blog.articles) || blog.articles < 0 ||
+        !Number.isSafeInteger(blog.pages) || blog.pages < 0) {
+      throw new Error('O blog ' + id + ' não possui resultado final de exportação comprovado.');
+    }
+    validateBloggerPaginationEvidence(blog.pagination?.articles, id + ' / artigos');
+    validateBloggerPaginationEvidence(blog.pagination?.pages, id + ' / páginas');
+    byId.set(id, { blog, directory, articles: 0, pages: 0, postIds: new Set(), pageIds: new Set() });
+  }
+
+  const actualByKind = { articles: 0, pages: 0 };
+  const partNumbers = new Map();
+  for (const [name, buffer] of files) {
+    if (!name.startsWith('blogger/')) continue;
+    const match = name.match(/^blogger\/([a-zA-Z0-9_-]+)\/(articles|pages)\/part-(\d{5})\.json$/);
+    if (!match) throw new Error('Arquivo Blogger fora do padrão esperado: ' + name);
+    const [, directory, kind, partText] = match;
+    const ownerId = directoryOwners.get(directory);
+    if (!ownerId) throw new Error('Arquivo Blogger sem blog correspondente no manifesto: ' + name);
+    const record = byId.get(ownerId);
+    const key = ownerId + ':' + kind;
+    if (!partNumbers.has(key)) partNumbers.set(key, []);
+    partNumbers.get(key).push(Number(partText));
+
+    let payload;
+    try { payload = JSON.parse(buffer.toString('utf8')); }
+    catch { throw new Error('JSON Blogger inválido: ' + name); }
+    const expectedType = kind === 'articles' ? 'articles' : 'pages';
+    if (!payload || payload.type !== expectedType ||
+        String(payload.blog?.blogger_blog_id || '') !== ownerId ||
+        !Array.isArray(payload.items) ||
+        payload.count !== payload.items.length ||
+        payload.part !== Number(partText)) {
+      throw new Error('Estrutura ou identificação Blogger inválida: ' + name);
+    }
+
+    const idSet = kind === 'articles' ? record.postIds : record.pageIds;
+    for (const item of payload.items) {
+      const contentId = String(kind === 'articles' ? item?.blogger_post_id || '' : item?.blogger_page_id || '');
+      if (!contentId) throw new Error('Conteúdo Blogger sem identificador em ' + name);
+      if (idSet.has(contentId)) throw new Error('Conteúdo Blogger duplicado para o blog ' + ownerId + ': ' + contentId);
+      idSet.add(contentId);
+    }
+    record[kind] += payload.items.length;
+    actualByKind[kind] += payload.items.length;
+  }
+
+  for (const [id, record] of byId) {
+    for (const kind of ['articles', 'pages']) {
+      const key = id + ':' + kind;
+      const numbers = (partNumbers.get(key) || []).sort((a, b) => a - b);
+      if (numbers.some((number, index) => number !== index + 1)) {
+        throw new Error('Partes Blogger ausentes ou fora de sequência para ' + id + ' / ' + kind + '.');
+      }
+      if (record[kind] !== record.blog[kind]) {
+        throw new Error('Contagem Blogger divergente para ' + id + ' / ' + kind + '.');
+      }
+    }
+    const expectedResult = record.articles + record.pages === 0 ? 'empty' : 'with_content';
+    if (record.blog.result !== expectedResult) {
+      throw new Error('Resultado Blogger incompatível com o conteúdo exportado para ' + id + '.');
+    }
+  }
+
+  if (actualByKind.articles !== blogger.articles || actualByKind.pages !== blogger.pages) {
+    throw new Error('Totais globais de artigos/páginas Blogger divergentes do conteúdo do ZIP.');
+  }
+  return { blogs: byId.size, articles: actualByKind.articles, pages: actualByKind.pages };
+}
+
 export function validateBackupEntries(files) {
   if (!(files instanceof Map)) throw new Error('Arquivos do backup inválidos.');
   const manifestBuffer = files.get('manifest.json');
@@ -144,7 +256,8 @@ export function validateBackupEntries(files) {
   for (const table of schemaTables) {
     if (!table || !IDENTIFIER.test(table)) throw new Error('Tabela inválida no inventário do schema.');
   }
-  return { manifest, schema, tableRows, tableNames: [...tableNames] };
+  const bloggerCoverage = validateBloggerBackup(files, manifest);
+  return { manifest, schema, tableRows, tableNames: [...tableNames], bloggerCoverage };
 }
 
 export function assertRowsMatchSchema(tableRows, schemaColumns) {
