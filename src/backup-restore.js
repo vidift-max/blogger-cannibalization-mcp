@@ -88,18 +88,21 @@ function validateBloggerBackup(files, manifest, tableRows) {
   const exporterEmail = String(manifest.generatedBy || '').trim().toLowerCase();
   const appUsers = tableRows.get('app_users');
   const registeredBlogRows = tableRows.get('blogs');
-  if (!exporterUserId || !exporterEmail || !Array.isArray(appUsers) || !Array.isArray(registeredBlogRows)) {
+  if (!exporterEmail || !Array.isArray(appUsers) || !Array.isArray(registeredBlogRows)) {
     throw new Error('Não foi possível reconciliar o manifesto Blogger com o usuário e a tabela blogs do banco.');
   }
+  // Older formatVersion 2 archives may not carry exportedByUserId. In that
+  // case the email is accepted only when it resolves to exactly one user row.
   const exporterMatches = appUsers.filter(user =>
-    String(user.id) === exporterUserId &&
+    (!exporterUserId || String(user.id) === exporterUserId) &&
     String(user.email || '').trim().toLowerCase() === exporterEmail
   );
   if (exporterMatches.length !== 1) {
     throw new Error('O usuário que gerou o backup não corresponde a um registro único em app_users.');
   }
+  const resolvedExporterUserId = String(exporterMatches[0].id);
   const databaseBlogIds = registeredBlogRows
-    .filter(blog => String(blog.user_id) === exporterUserId)
+    .filter(blog => String(blog.user_id) === resolvedExporterUserId)
     .map(blog => String(blog.blogger_blog_id || ''));
   if (databaseBlogIds.some(id => !id) || new Set(databaseBlogIds).size !== databaseBlogIds.length) {
     throw new Error('A tabela blogs contém identificadores ausentes ou duplicados para o usuário exportador.');
