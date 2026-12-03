@@ -7,7 +7,7 @@ import { promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { pool, query } from './db.js';
 import { sha256, safeEqual, decryptSecret } from './security.js';
-import { oauthClient, listBlogs, reconcileBlogInventory, iteratePostBatches, iteratePageBatches } from './blogger.js';
+import { oauthClient, listBlogs, reconcileBlogInventory, diagnoseBlogAccess, iteratePostBatches, iteratePageBatches } from './blogger.js';
 
 export const adminBackupRouter = express.Router();
 const lastExportByUser = new Map();
@@ -148,6 +148,11 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
       bloggerApiBlogs
     );
     if (blogInventory.missingBlogIds.length) {
+      const missingDiagnostics = await Promise.all(
+        blogInventory.missingBlogIds.map(blogId =>
+          diagnoseBlogAccess(bloggerAuth, blogId)
+        )
+      );
       await dbClient.query('ROLLBACK');
       dbTransaction = false;
       dbClient.release();
@@ -158,6 +163,8 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
           exportRunId,
           reason: 'blogger_inventory_mismatch',
           missingBlogIds: blogInventory.missingBlogIds,
+        diagnostics: missingDiagnostics,
+          diagnostics: missingDiagnostics,
           registeredBlogs: registeredBlogsResult.rowCount,
           apiVisibleBlogs: bloggerApiBlogs.length
         })]
