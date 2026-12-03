@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { Script } from 'node:vm';
 
 const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
 
@@ -30,4 +31,10 @@ test('workspace reads real Blogger profile metadata and labels unavailable areas
   assert.match(html, /Idioma \/ país/);
   assert.match(html, /Tema e esquema/);
   assert.match(html, /verificação manual necessária/);
+});
+
+test('inline workspace JavaScript parses before deployment', () => {
+  const match = html.match(/<script>([\\s\\S]*?)<\\/script>/);
+  assert.ok(match, 'inline application script exists');
+  assert.doesNotThrow(() => new Script(match[1]));
 });
