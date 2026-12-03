@@ -7,10 +7,10 @@ Configure `ADMIN_EMAILS` no ambiente do serviço Render com o e-mail da conta Go
 
 ## Exportação
 O administrador baixa um ZIP diretamente pelo navegador. O ZIP contém:
-- `manifest.json`: data, escopo, contagem por tabela e SHA-256 de cada JSON exportado;
+- `manifest.json`: data, escopo, contagem por tabela, SHA-256 de cada JSON, inventário dos blogs registrados e estado de exportação individual;
 - `database/schema-inventory.json`: colunas, tipos, defaults e restrições;
 - `database/tables/*.json`: linhas de todas as tabelas-base do schema `public`; 
-- `blogger/<blog-id>/articles.json` e `pages.json`: artigos e páginas que a API do Blogger retornar para a conta conectada.
+- `blogger/<blog-id>/articles/` e `pages/`: lotes de artigos e páginas de cada blog registrado no banco. O manifesto registra páginas consultadas, quantidade retornada, presença de token de continuação e conclusão de cada coleção.
 
 O endpoint não grava cópias no servidor e não publica arquivos no GitHub. A exportação é somente leitura para as tabelas de negócio; registra apenas o evento de auditoria do início da exportação.
 
@@ -19,4 +19,4 @@ Este formato é uma exportação lógica JSON, **não** é um `pg_dump`, não po
 
 O ZIP inclui `oauth_tokens` com tokens criptografados e hashes de sessão/CSRF. Trate-o como altamente sensível, guarde-o fora do repositório e não o compartilhe. O endpoint envia cabeçalhos `no-store`, exige CSRF e limita exportações por conta a uma por cinco minutos.
 
-Antes de chamar esse recurso de backup completo, validar a exportação, comparar contagens e implementar/testar restauração isolada. O recurso não altera nem restaura dados de produção.
+Os estados `complete` no manifesto indicam que a paginação daquela coleção terminou sem erro; uma coleção com zero itens também registra a consulta vazia concluída. O recurso ainda é uma exportação lógica JSON, não um backup nativo PostgreSQL. A restauração integral deve ser implementada e testada em banco isolado antes de chamar esse recurso de backup completo. O recurso não altera nem restaura dados de produção.
