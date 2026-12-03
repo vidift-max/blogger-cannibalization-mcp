@@ -13,16 +13,34 @@ export function oauthClient() {
 
 export async function listBlogs(auth) {
   const api = google.blogger({ version: 'v3', auth });
+  const blogsById = new Map();
+  let pageToken;
+  let pages = 0;
 
-  const r = await api.blogs.listByUser({
-    userId: 'self'
-  });
+  do {
+    const r = await api.blogs.listByUser({
+      userId: 'self',
+      maxResults: 500,
+      pageToken
+    });
 
-  return (r.data.items || []).map(b => ({
-    blogger_blog_id: String(b.id),
-    name: b.name || 'Blog sem nome',
-    url: b.url || ''
-  }));
+    for (const b of r.data.items || []) {
+      blogsById.set(String(b.id), {
+        blogger_blog_id: String(b.id),
+        name: b.name || 'Blog sem nome',
+        url: b.url || ''
+      });
+    }
+
+    pageToken = r.data.nextPageToken;
+    pages += 1;
+  } while (pageToken && pages < 100);
+
+  if (pageToken) {
+    throw new Error('Limite de paginação da lista de blogs atingido; exportação cancelada para evitar omissões.');
+  }
+
+  return [...blogsById.values()];
 }
 
 /*
@@ -163,7 +181,8 @@ export async function* iteratePostBatches(auth, blogId, batchSize = 100) {
       updated_at: p.updated || null,
       labels: p.labels || []
     }));
-    if (items.length) yield items;
+    // Yield inclusive páginas vazias: o backup grava um marcador explícito de coleta concluída.
+    yield items;
     pageToken = r.data.nextPageToken;
     pages++;
   } while (pageToken && pages < 100);
@@ -189,7 +208,8 @@ export async function* iteratePageBatches(auth, blogId, batchSize = 100) {
       content_html: p.content || '',
       updated_at: p.updated || null
     }));
-    if (items.length) yield items;
+    // Yield inclusive páginas vazias: o backup grava um marcador explícito de coleta concluída.
+    yield items;
     pageToken = r.data.nextPageToken;
     pages++;
   } while (pageToken && pages < 100);
