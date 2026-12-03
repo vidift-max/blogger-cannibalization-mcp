@@ -20,3 +20,16 @@ Este formato é uma exportação lógica JSON, **não** é um `pg_dump`, não po
 O ZIP inclui `oauth_tokens` com tokens criptografados e hashes de sessão/CSRF. Trate-o como altamente sensível, guarde-o fora do repositório e não o compartilhe. O endpoint envia cabeçalhos `no-store`, exige CSRF e limita exportações por conta a uma por cinco minutos.
 
 Os estados `complete` no manifesto indicam que a paginação daquela coleção terminou sem erro; uma coleção com zero itens também registra a consulta vazia concluída. O recurso ainda é uma exportação lógica JSON, não um backup nativo PostgreSQL. A restauração integral deve ser implementada e testada em banco isolado antes de chamar esse recurso de backup completo. O recurso não altera nem restaura dados de produção.
+
+
+## Restauração isolada (experimental)
+O utilitário `scripts/restore-admin-backup.js` valida o ZIP e pode restaurar somente as tabelas PostgreSQL em um banco isolado criado para teste. Ele não restaura artigos/páginas diretamente no Blogger e não restaura sessões antigas (`user_sessions`). Os tokens OAuth criptografados só são aceitos quando `TOKEN_ENCRYPTION_KEY` corresponde à chave usada na exportação.
+
+Primeiro, configure `DATABASE_URL` apontando para um banco descartável cujo nome contenha `restore`, `test`, `sandbox` ou `recovery`, e confirme o nome exato com `RESTORE_CONFIRM_DATABASE`. Configure também `RESTORE_CONFIRM_EMPTY_DATABASE=YES`. O utilitário executa as migrações não destrutivas, exige que todas as tabelas estejam vazias e compara tabelas, colunas e restrições com o inventário do ZIP.
+
+A execução padrão é somente validação, sem inserir linhas:
+```sh
+npm run restore:admin-backup -- /caminho/backup.zip
+```
+
+Somente depois de revisar a validação, em banco isolado e com a chave de criptografia correta, a gravação de teste exige adicionalmente `RESTORE_EXECUTE=YES`. O utilitário recusa bancos cujo nome não indique ambiente de teste e não contém comandos `DROP`, `TRUNCATE` ou exclusão de dados. Ainda é necessário executar e documentar um teste real de restauração antes de classificar o processo como comprovado.
