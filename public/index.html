@@ -198,7 +198,11 @@ body{background:#f8f9fa;color:var(--bi-ink)}
       if(selectedBlogId){
         var analysis=await api('/blogs/'+encodeURIComponent(selectedBlogId)+'/analyze',{method:'POST',body:'{}'});
         renderAnalysis(analysis);
-        status('Exame concluído para o blog selecionado. '+(analysis.posts||0)+' artigo(s) analisado(s) e '+(analysis.findings||[]).length+' possível(is) conflito(s).','success');
+        var inventory=await api('/blogs/'+encodeURIComponent(selectedBlogId)+'/share-feed');
+        var pageItems=(inventory.items||[]).filter(function(item){return item.type==='page';});
+        $('pageInfo').className='';
+        $('pageInfo').innerHTML=pageItems.length?pageItems.map(function(page){return '<article class="bi-finding"><h3>'+esc(page.title||'Página sem título')+'</h3><div class="bi-muted">'+esc(page.updated_at||'Data não informada')+'</div><a href="'+esc(page.url)+'" target="_blank" rel="noopener">Abrir página</a></article>';}).join(''):'<div class="bi-empty">Nenhuma página foi retornada pelo Blogger para este blog.</div>';
+        status('Exame concluído para o blog selecionado. '+(analysis.posts||0)+' artigo(s) analisado(s), '+pageItems.length+' página(s) lida(s) e '+(analysis.findings||[]).length+' possível(is) conflito(s).','success');
         setPanel('painel');
       }
     }catch(error){status('Não foi possível concluir o exame: '+error.message,'error');}
