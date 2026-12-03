@@ -9,7 +9,8 @@ import {
   validateBackupEntries,
   assertRowsMatchSchema,
   orderTablesByForeignKeys,
-  assertIsolatedRestoreTarget
+  assertIsolatedRestoreTarget,
+  runRestoreTransaction
 } from '../src/backup-restore.js';
 
 function fixture() {
@@ -236,4 +237,36 @@ test('blocks restore unless the empty disposable database confirmation is explic
     confirmedDatabase: 'app_restore',
     confirmEmpty: 'NO'
   }), /vazio e descartável/);
+});
+
+
+test('dry-run wraps schema inspection and migration in a transaction that is rolled back', async () => {
+  const calls = [];
+  const client = { query: async sql => { calls.push(sql); return { rows: [] }; } };
+  const result = await runRestoreTransaction(client, async () => {
+    calls.push('MIGRATION_AND_SCHEMA_INSPECTION');
+    return { validated: true };
+  }, { commit: false });
+  assert.deepEqual(result, { validated: true });
+  assert.deepEqual(calls, ['BEGIN', 'MIGRATION_AND_SCHEMA_INSPECTION', 'ROLLBACK']);
+});
+
+test('restore transaction commits only after its operation succeeds', async () => {
+  const calls = [];
+  const client = { query: async sql => { calls.push(sql); return { rows: [] }; } };
+  await runRestoreTransaction(client, async () => {
+    calls.push('INSERT_ROWS_AND_VERIFY_COUNTS');
+    return true;
+  });
+  assert.deepEqual(calls, ['BEGIN', 'INSERT_ROWS_AND_VERIFY_COUNTS', 'COMMIT']);
+});
+
+test('restore transaction rolls back when validation or insertion fails', async () => {
+  const calls = [];
+  const client = { query: async sql => { calls.push(sql); return { rows: [] }; } };
+  await assert.rejects(() => runRestoreTransaction(client, async () => {
+    calls.push('FAILING_OPERATION');
+    throw new Error('simulated_failure');
+  }), /simulated_failure/);
+  assert.deepEqual(calls, ['BEGIN', 'FAILING_OPERATION', 'ROLLBACK']);
 });
