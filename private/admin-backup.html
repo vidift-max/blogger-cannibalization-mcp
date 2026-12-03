@@ -38,7 +38,7 @@ button{border:0;border-radius:10px;background:#173f73;color:white;font-weight:70
    button.disabled=true;status.textContent='Preparando o arquivo. Mantenha esta página aberta…';
    try{
     const response=await fetch('/api/admin-backup/export',{headers:{'x-csrf-token':csrf},credentials:'same-origin'});
-    if(!response.ok){const err=await response.json().catch(()=>({}));const messages={backup_rate_limited:'Aguarde alguns minutos antes de tentar novamente.',not_authenticated:'Sua sessão expirou. Entre novamente com a conta Google.',session_expired:'Sua sessão expirou. Entre novamente com a conta Google.',csrf_invalid:'A validação de segurança expirou. Atualize esta página e tente novamente.'};throw new Error(messages[err.error]||err.error||'O servidor não conseguiu preparar o backup.');}
+    if(!response.ok){const err=await response.json().catch(()=>({}));const messages={backup_rate_limited:'Aguarde alguns minutos antes de tentar novamente.',not_authenticated:'Sua sessão expirou. Entre novamente com a conta Google.',session_expired:'Sua sessão expirou. Entre novamente com a conta Google.',csrf_invalid:'A validação de segurança expirou. Atualize esta página e tente novamente.'};throw new Error(err.message||messages[err.error]||err.error||'O servidor não conseguiu preparar o backup.');}
     const blob=await response.blob();
     const url=URL.createObjectURL(blob),a=document.createElement('a');
     a.href=url;a.download='blogger-admin-backup-'+new Date().toISOString().slice(0,10)+'.zip';
