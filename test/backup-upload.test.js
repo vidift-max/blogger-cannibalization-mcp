@@ -14,6 +14,79 @@ import {
   MAX_UPLOAD_BYTES
 } from '../src/backup-upload.js';
 
+function crc32(buffer) {
+  let crc = 0xffffffff;
+  for (const byte of buffer) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit++) {
+      crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+    }
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+// Build a minimal stored ZIP without a library that sanitizes malicious names.
+function rawZip(entries) {
+  const localParts = [];
+  const centralParts = [];
+  let offset = 0;
+
+  for (const entry of entries) {
+    const name = Buffer.from(entry.name, 'utf8');
+    const data = Buffer.from(entry.data ?? '');
+    const checksum = crc32(data);
+    const local = Buffer.alloc(30 + name.length);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(0, 6);
+    local.writeUInt16LE(0, 8);
+    local.writeUInt32LE(checksum, 14);
+    local.writeUInt32LE(data.length, 18);
+    local.writeUInt32LE(data.length, 22);
+    local.writeUInt16LE(name.length, 26);
+    local.writeUInt16LE(0, 28);
+    name.copy(local, 30);
+    localParts.push(local, data);
+
+    const central = Buffer.alloc(46 + name.length);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(0, 8);
+    central.writeUInt16LE(0, 10);
+    central.writeUInt32LE(checksum, 16);
+    central.writeUInt32LE(data.length, 20);
+    central.writeUInt32LE(data.length, 24);
+    central.writeUInt16LE(name.length, 28);
+    central.writeUInt16LE(0, 30);
+    central.writeUInt16LE(0, 32);
+    central.writeUInt16LE(0, 34);
+    central.writeUInt32LE(0, 38);
+    central.writeUInt32LE(offset, 42);
+    name.copy(central, 46);
+    centralParts.push(central);
+    offset += local.length + data.length;
+  }
+
+  const centralDirectory = Buffer.concat(centralParts);
+  const centralOffset = offset;
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(entries.length, 8);
+  end.writeUInt16LE(entries.length, 10);
+  end.writeUInt32LE(centralDirectory.length, 12);
+  end.writeUInt32LE(centralOffset, 16);
+  end.writeUInt16LE(0, 20);
+  return Buffer.concat([...localParts, centralDirectory, end]);
+}
+
+async function writeZip(buffer, prefix = 'backup-upload-test-') {
+  const directory = await fs.mkdtemp(path.join(tmpdir(), prefix));
+  const zipPath = path.join(directory, 'fixture.zip');
+  await fs.writeFile(zipPath, buffer);
+  return { directory, zipPath };
+}
+
 async function createZip(entries) {
   const directory = await fs.mkdtemp(path.join(tmpdir(), 'backup-upload-test-'));
   const zipPath = path.join(directory, 'fixture.zip');
@@ -48,10 +121,8 @@ test('reads a valid ZIP and reports bounded file and byte counts', async () => {
   }
 });
 
-test('rejects ZIP path traversal before accepting an entry', async () => {
-  const fixture = await createZip([
-    { name: '../outside.json', data: '{}' }
-  ]);
+test('rejects ZIP path traversal from the original archive entry name', async () => {
+  const fixture = await writeZip(rawZip([{ name: '../outside.json', data: '{}' }]));
   try {
     await assert.rejects(
       () => readAndValidateBackupZip(fixture.zipPath),
@@ -62,10 +133,20 @@ test('rejects ZIP path traversal before accepting an entry', async () => {
   }
 });
 
-test('rejects absolute ZIP paths', async () => {
-  const fixture = await createZip([
-    { name: '/outside.json', data: '{}' }
-  ]);
+test('rejects absolute ZIP paths from the original archive entry name', async () => {
+  const fixture = await writeZip(rawZip([{ name: '/outside.json', data: '{}' }]));
+  try {
+    await assert.rejects(
+      () => readAndValidateBackupZip(fixture.zipPath),
+      /caminho absoluto não permitido/
+    );
+  } finally {
+    await fs.rm(fixture.directory, { recursive: true, force: true });
+  }
+});
+
+test('rejects Windows drive-qualified ZIP paths from the original archive entry name', async () => {
+  const fixture = await writeZip(rawZip([{ name: 'C:/outside.json', data: '{}' }]));
   try {
     await assert.rejects(
       () => readAndValidateBackupZip(fixture.zipPath),
@@ -121,20 +202,6 @@ test('accepts normal ZIP directory entries while reading their files', async () 
     const result = await readAndValidateBackupZip(fixture.zipPath);
     assert.equal(result.fileCount, 1);
     assert.ok(result.files.has('database/schema-inventory.json'));
-  } finally {
-    await fs.rm(fixture.directory, { recursive: true, force: true });
-  }
-});
-
-test('rejects Windows drive-qualified ZIP paths', async () => {
-  const fixture = await createZip([
-    { name: 'C:/outside.json', data: '{}' }
-  ]);
-  try {
-    await assert.rejects(
-      () => readAndValidateBackupZip(fixture.zipPath),
-      /caminho absoluto não permitido/
-    );
   } finally {
     await fs.rm(fixture.directory, { recursive: true, force: true });
   }
