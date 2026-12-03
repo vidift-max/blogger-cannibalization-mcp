@@ -97,7 +97,10 @@ button{border:0;border-radius:11px;background:#173f73;color:white;font-weight:70
    const response=await fetch('/api/admin-backup/validate',{method:'POST',headers:{'x-csrf-token':csrf},credentials:'same-origin',body:form});
    const result=await response.json().catch(()=>({}));
    if(!response.ok)throw new Error(result.message||result.error||'Não foi possível validar o ZIP.');
-   validationResult.textContent='ZIP válido. '+result.fileCount+' arquivos · '+formatBytes(result.compressedBytes)+' compactado · '+formatBytes(result.uncompressedBytes)+' descompactado · '+result.database.tables+' tabelas · '+result.database.rows+' registros'+(result.blogger.articles!==null?' · '+result.blogger.articles+' artigos · '+result.blogger.pages+' páginas':'')+'. Nenhuma restauração foi executada.';
+   const blogSummary=(result.blogger?.perBlog||[]).map(blog=>
+    (blog.name||blog.blogger_blog_id)+': '+blog.articles+' artigos · '+blog.pages+' páginas'+(blog.result==='empty'?' · vazio confirmado':'')
+   ).join('\\n');
+   validationResult.textContent='ZIP válido e cobertura Blogger conferida. '+result.fileCount+' arquivos · '+formatBytes(result.compressedBytes)+' compactado · '+formatBytes(result.uncompressedBytes)+' descompactado · '+result.database.tables+' tabelas · '+result.database.rows+' registros · '+result.blogger.blogs+' blogs · '+result.blogger.articles+' artigos · '+result.blogger.pages+' páginas.\\n\\nResultado por blog:\\n'+blogSummary+'\\n\\nNenhuma restauração foi executada.';
   }catch(error){validationResult.textContent='Validação recusada: '+error.message;}
   finally{validateButton.disabled=false;}
  });
