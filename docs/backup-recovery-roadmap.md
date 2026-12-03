@@ -69,41 +69,35 @@ Revisar diff, CI, riscos e custos. Abrir PR para revisão. Só publicar em produ
 - Restauração isolada foi testada de ponta a ponta antes de qualquer promessa de recuperação.
 - Nenhuma nova cobrança ou serviço pago é introduzido.
 
-
 ## Progresso adicional — rodadas 5 a 7
 - **Rodada 5:** validação reforçada de caminhos permitidos no ZIP e cobertura entre tabelas exportadas e inventário do schema.
 - **Rodada 6:** testes de segurança para path traversal e tabela fora do inventário.
 - **Rodada 7:** painel administrativo refinado para uso em tablet, sem habilitar ações de restauração que ainda não estejam implementadas.
 
-
-## Progresso — reforço da restauração isolada (nova rodada)
-
+## Progresso — reforço da restauração isolada
 - O script de restauração não usa mais o pool padrão do aplicativo: exige `RESTORE_DATABASE_URL` dedicado.
 - A conexão de destino é comparada com `DATABASE_URL` pela identidade host/porta/banco/usuário; a mesma base é bloqueada mesmo que a senha seja diferente.
 - O nome do banco precisa identificar claramente um ambiente `restore`, `test`, `sandbox` ou `recovery`, com confirmação exata do nome e confirmação explícita de banco descartável.
 - Antes de executar a migração, o script verifica se o schema `public` não contém tabelas, views, materialized views, sequências ou foreign tables. Se encontrar qualquer objeto, interrompe sem migrar.
 - A migração agora é executada pela própria conexão isolada, nunca pelo pool geral da aplicação.
-- O reinício de sequências foi alterado de `setval()` (não transacional) para `ALTER SEQUENCE ... RESTART`, que participa da transação de restauração.
+- O reinício de sequências usa `ALTER SEQUENCE ... RESTART`, que participa da transação de restauração.
 - Foram adicionados testes para conexão igual à produção, URL dedicada ausente, nome não isolado, confirmação incorreta e ausência de confirmação de banco vazio.
-- **Limite atual:** isso fortalece a barreira de isolamento e os testes unitários; ainda não comprova uma restauração end-to-end em PostgreSQL descartável. O painel permanece sem botão de restauração.
-- **Configuração exigida para futura simulação:** `DATABASE_URL` (conexão principal, usada apenas para comparação) e `RESTORE_DATABASE_URL` (banco descartável independente), além das duas confirmações. Nunca colocar valores dessas URLs em issues, commits ou conversas.
+- **Limite:** o painel não oferece restauração. A execução de recuperação permanece fora do painel e restrita a banco isolado.
 
-
-## Rodada de transação e dry-run — concluída nesta branch
-
-- A inspeção do banco isolado e a execução da migração passaram a ocorrer dentro da mesma transação que controla a restauração.
-- O modo padrão (RESTORE_EXECUTE diferente de YES) agora faz rollback também da migração/schema temporário, em vez de deixar objetos criados no banco após um dry-run.
+## Rodada de transação e dry-run
+- A inspeção do banco isolado e a execução da migração ocorrem dentro da mesma transação que controla a restauração.
+- O modo padrão faz rollback também da migração/schema temporário.
 - A execução confirmada mantém migração, inserções, ajuste transacional de sequências e verificação de contagens dentro de uma única transação; qualquer erro solicita rollback.
-- Foram adicionados testes de ordem transacional para dry-run, commit bem-sucedido e rollback em falha.
-- **Não é uma prova end-to-end:** os testes usam cliente PostgreSQL simulado. Ainda é necessário executar contra um PostgreSQL descartável real antes de habilitar qualquer restauração no painel.
 
-
-## Evidência de restauração PostgreSQL isolada — CI #70
-
-- O pipeline agora provisiona dois bancos distintos: um banco de aplicação para gerar o inventário de schema e um banco separado com nome explícito de restauração.
-- O teste de integração constrói um ZIP de fixture com checksums e dados de teste; não usa backup nem dados de produção.
-- Primeiro executa o script no modo padrão e confirma que a migração/schema foram revertidos e que o banco isolado continua sem tabelas.
-- Em seguida executa a restauração confirmada no banco descartável e confere registros restaurados, exclusão de sessões e avanço correto de sequência.
-- **Resultado observado:** CI #70 concluiu `npm run check` e `npm test` com sucesso; o teste de integração “restores a checksummed archive into an isolated empty PostgreSQL database” passou.
-- Esta evidência valida o fluxo PostgreSQL em CI isolado, não a recuperação dos artigos/páginas Blogger, comentários, temas, mídia ou uma restauração de produção.
-- O painel continua sem ação de restauração. PR #10 permanece aberto e sem deploy.
+## Evidência PostgreSQL isolada — CI #70 e CI #73
+- O pipeline provisiona um banco de aplicação e um banco descartável separado para restauração.
+- O teste de integração cria um ZIP de fixture com checksums e dados sintéticos; não usa backup nem dados de produção.
+- A simulação padrão confirma rollback da migração/schema e deixa o banco descartável sem tabelas.
+- A restauração confirmada valida registros, exclusão de sessões e avanço correto de sequência.
+- **CI #73 — commit `8885c24691e5299ce7d5be2487bc5c7a10d0fc10`:** `npm run check` e `npm test` concluíram com sucesso.
+- A CI #73 também valida o relatório estruturado por tabela (linhas esperadas/reais, resultado e indicação de tabela ignorada).
+- Um teste injeta uma violação de chave estrangeira durante a inserção e confirma que a transação reverte o schema e os dados, deixando o banco isolado sem tabelas.
+- Esta evidência comprova a restauração PostgreSQL em CI isolada, mas **não** comprova recuperação dos artigos/páginas Blogger, comentários, temas, mídia ou uma restauração de produção.
+- A chave `TOKEN_ENCRYPTION_KEY` continua sendo requisito externo para descriptografar tokens: deve ser guardada em local privado e recuperada por procedimento seguro, nunca incluída no ZIP/Git/conversa.
+- Sessões não são restauradas; artigos e páginas Blogger permanecem apenas como JSON no ZIP.
+- **Estado de publicação:** PR #10 continua aberta. Nenhuma alteração foi mesclada ou implantada; a interface não habilita restauração em produção.
