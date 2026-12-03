@@ -117,12 +117,7 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
        ORDER BY tc.table_name, tc.constraint_name`
     );
 
-    const archive = archiver('zip', { zlib: { level: 6 } });
-    archive.on('warning', error => {
-      if (error.code !== 'ENOENT') res.destroy(error);
-    });
-    archive.on('error', error => res.destroy(error));
-    archive.pipe(res);
+
 
     // Reunir e validar todos os dados antes de iniciar o download evita entregar
     // um ZIP truncado caso a API Blogger falhe durante a coleta.
@@ -157,6 +152,13 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
       bloggerArticles += posts.length;
       bloggerPages += pages.length;
     }
+
+    const archive = archiver('zip', { zlib: { level: 6 } });
+    archive.on('warning', error => {
+      if (error.code !== 'ENOENT') res.destroy(error);
+    });
+    archive.on('error', error => res.destroy(error));
+    archive.pipe(res);
 
     res.status(200);
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
