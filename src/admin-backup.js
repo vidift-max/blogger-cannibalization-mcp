@@ -129,8 +129,8 @@ adminBackupRouter.post('/validate', requireAdmin, (req, res, next) => {
       const parsed = await readAndValidateBackupZip(filePath);
       const validated = validateBackupEntries(parsed.files);
       assertRowsMatchSchema(validated.tableRows, validated.schema.columns);
-      const bloggerFiles = [...parsed.files.keys()].filter(name => name.startsWith('blogger/'));
-      const bloggerBlogs = new Set(bloggerFiles.map(name => name.split('/')[1]));
+      const bloggerEntryFiles = [...parsed.files.keys()].filter(name => name.startsWith('blogger/'));
+      const bloggerBlogs = new Set(bloggerEntryFiles.map(name => name.split('/')[1]));
       res.setHeader('Cache-Control', 'no-store');
       return res.json({
         valid: true,
@@ -145,7 +145,7 @@ adminBackupRouter.post('/validate', requireAdmin, (req, res, next) => {
         },
         blogger: {
           blogDirectories: bloggerBlogs.size,
-          files: bloggerFiles.length,
+          files: bloggerEntryFiles.length,
           articles: validated.manifest.blogger?.articles ?? null,
           pages: validated.manifest.blogger?.pages ?? null
         },
