@@ -403,3 +403,17 @@ test('rejects an API-visible inventory whose unregistered blog IDs are missing',
   files.set('manifest.json', Buffer.from(JSON.stringify(manifest)));
   assert.throws(() => validateBackupEntries(files), /inventário individual/);
 });
+
+
+test('rejects Blogger payload items with the wrong content type', () => {
+  const files = fixture();
+  files.set('blogger/blog-1/articles/part-00001.json', Buffer.from(JSON.stringify({
+    blog: { blogger_blog_id: 'blog-1' },
+    type: 'articles',
+    part: 1,
+    count: 1,
+    items: [{ type: 'page', blogger_post_id: 'post-1', content_html: '<p>wrong type</p>' }]
+  })));
+  refreshFixtureChecksums(files);
+  assert.throws(() => validateBackupEntries(files), /Registro de conteúdo Blogger inválido/);
+});
