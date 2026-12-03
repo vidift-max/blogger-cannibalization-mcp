@@ -112,9 +112,31 @@ test('restores a checksummed archive into an isolated empty PostgreSQL database'
       format: 'blogger-admin-data-export',
       formatVersion: 2,
       generatedAt: new Date().toISOString(),
+      generatedBy: 'restore-ci@example.test',
+      exportedByUserId: 501,
       tables: manifestTables,
       checksums,
-      blogger: { registeredBlogs: 0, apiVisibleBlogs: 0, unregisteredApiBlogIds: [], articles: 0, pages: 0, completed: true, blogs: [] }
+      blogger: {
+        registeredBlogs: 1,
+        apiVisibleBlogs: 1,
+        unregisteredApiBlogIds: [],
+        articles: 0,
+        pages: 0,
+        completed: true,
+        blogs: [{
+          blogger_blog_id: 'restore-ci-blog',
+          name: 'Restore CI Blog',
+          url: 'https://restore-ci.example.test',
+          status: 'complete',
+          result: 'empty',
+          articles: 0,
+          pages: 0,
+          pagination: {
+            articles: { pages: [{ page: 1, returnedItems: 0, nextPageTokenPresent: false }], completed: true },
+            pages: { pages: [{ page: 1, returnedItems: 0, nextPageTokenPresent: false }], completed: true }
+          }
+        }]
+      }
     };
     const archivePath = path.join(temp, 'restore-fixture.zip');
     const output = createWriteStream(archivePath);
