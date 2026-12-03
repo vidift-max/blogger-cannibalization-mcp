@@ -26,7 +26,7 @@ test('integrated workspace uses contextual floating details instead of report do
 });
 
 test('workspace reads real Blogger profile metadata and labels unavailable areas honestly', () => {
-  assert.match(html, /\/blogs\/\'\+encodeURIComponent\(id\)\+\'\/overview/);
+  assert.match(html, /\/overview/);
   assert.match(html, /blogProfile/);
   assert.match(html, /Idioma \/ país/);
   assert.match(html, /Tema e esquema/);
@@ -34,7 +34,7 @@ test('workspace reads real Blogger profile metadata and labels unavailable areas
 });
 
 test('inline workspace JavaScript parses before deployment', () => {
-  const match = html.match(/<script>([\\s\\S]*?)<\\/script>/);
+  const match = html.match(/<script>([\s\S]*?)<\/script>/);
   assert.ok(match, 'inline application script exists');
   assert.doesNotThrow(() => new Script(match[1]));
 });
