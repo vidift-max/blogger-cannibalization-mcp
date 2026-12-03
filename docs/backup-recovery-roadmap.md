@@ -68,3 +68,9 @@ Revisar diff, CI, riscos e custos. Abrir PR para revisão. Só publicar em produ
 - O relatório informa exatamente o que foi incluído e o que ficou de fora.
 - Restauração isolada foi testada de ponta a ponta antes de qualquer promessa de recuperação.
 - Nenhuma nova cobrança ou serviço pago é introduzido.
+
+
+## Progresso adicional — rodadas 5 a 7
+- **Rodada 5:** validação reforçada de caminhos permitidos no ZIP e cobertura entre tabelas exportadas e inventário do schema.
+- **Rodada 6:** testes de segurança para path traversal e tabela fora do inventário.
+- **Rodada 7:** painel administrativo refinado para uso em tablet, sem habilitar ações de restauração que ainda não estejam implementadas.
