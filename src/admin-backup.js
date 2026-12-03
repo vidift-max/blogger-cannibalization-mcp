@@ -261,6 +261,7 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
           name: blog.name,
           url: blog.url,
           status: 'pending',
+          result: 'pending',
           articles: 0,
           pages: 0,
           pagination: {
