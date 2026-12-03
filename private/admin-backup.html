@@ -60,7 +60,7 @@ button{border:0;border-radius:11px;background:#173f73;color:white;font-weight:70
    const head=document.createElement('div');head.className='bloghead';
    const name=document.createElement('span');name.className='blogname';name.textContent=blog.name||('Blog '+blog.id);
    const badge=document.createElement('span');badge.className='badge '+(blog.status||'');badge.textContent=blogLabels[blog.status]||blog.status;
-   const detail=document.createElement('div');detail.className='small';detail.textContent='Artigos: '+(blog.articles||0)+' · Páginas: '+(blog.pages||0);
+   const detail=document.createElement('div');detail.className='small';detail.textContent='Artigos: '+(blog.articles||0)+' · Páginas: '+(blog.pages||0)+(blog.result==='empty'?' · Nenhum conteúdo; consultas concluídas':'');
    head.append(name,badge);row.append(head,detail);rows.append(row);
   }
  }
