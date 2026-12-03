@@ -74,6 +74,9 @@ export function validateBackupEntries(files) {
   if (checksums.size !== files.size - 1) {
     throw new Error('O manifesto não cobre todos os arquivos do ZIP.');
   }
+  for (const name of checksums.keys()) {
+    if (!files.has(name)) throw new Error('Arquivo listado no manifesto não existe no ZIP: ' + name);
+  }
   for (const [name, buffer] of files) {
     if (name === 'manifest.json') continue;
     const expected = checksums.get(name);
