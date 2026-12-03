@@ -8,7 +8,8 @@ import {
   assertRowsMatchSchema,
   orderTablesByForeignKeys,
   quoteSqlIdentifier,
-  assertIsolatedRestoreTarget
+  assertIsolatedRestoreTarget,
+  runRestoreTransaction
 } from '../src/backup-restore.js';
 
 const { Pool } = pg;
@@ -248,38 +249,48 @@ async function main() {
   });
   const client = await restorePool.connect();
   try {
-    const target = await inspectTarget(client, backup);
-    const oauthRows = backup.tableRows.get('oauth_tokens') || [];
-    for (const row of oauthRows) {
-      decryptSecret(row.encrypted_access_token);
-      decryptSecret(row.encrypted_refresh_token);
-    }
+    const execute = process.env.RESTORE_EXECUTE === 'YES';
+    const outcome = await runRestoreTransaction(client, async () => {
+      // A migração e a inspeção também ficam dentro da transação:
+      // no dry-run, até a criação do schema é revertida.
+      const target = await inspectTarget(client, backup);
+      const oauthRows = backup.tableRows.get('oauth_tokens') || [];
+      for (const row of oauthRows) {
+        decryptSecret(row.encrypted_access_token);
+        decryptSecret(row.encrypted_refresh_token);
+      }
+      const summary = {
+        archive: path.basename(zipPath),
+        database: target.database,
+        tables: backup.tableNames.length,
+        exportedRows: backup.manifest.tables.reduce((sum, table) => sum + table.rows, 0),
+        bloggerArticles: backup.manifest.blogger?.articles ?? null,
+        bloggerPages: backup.manifest.blogger?.pages ?? null,
+        skippedSessions: (backup.tableRows.get('user_sessions') || []).length,
+        execution: execute ? 'restore' : 'dry-run'
+      };
+      if (!execute) return { summary, result: null };
+      const result = await restoreRows(client, backup);
+      return { summary, result };
+    }, { commit: execute });
 
-    const summary = {
-      archive: path.basename(zipPath),
-      database: target.database,
-      tables: backup.tableNames.length,
-      exportedRows: backup.manifest.tables.reduce((sum, table) => sum + table.rows, 0),
-      bloggerArticles: backup.manifest.blogger?.articles ?? null,
-      bloggerPages: backup.manifest.blogger?.pages ?? null,
-      skippedSessions: (backup.tableRows.get('user_sessions') || []).length,
-      execution: process.env.RESTORE_EXECUTE === 'YES' ? 'restore' : 'dry-run'
-    };
-    if (process.env.RESTORE_EXECUTE !== 'YES') {
-      console.log(JSON.stringify({ ok: true, validated: true, ...summary,
-        message: 'Validação concluída. Nenhuma linha foi gravada. Para restaurar neste banco isolado, defina RESTORE_EXECUTE=YES.' }, null, 2));
+    if (!execute) {
+      console.log(JSON.stringify({
+        ok: true,
+        validated: true,
+        ...outcome.summary,
+        transaction: 'rolled_back',
+        message: 'Dry-run concluído. Migração, schema e quaisquer alterações foram revertidos; nenhuma alteração permaneceu no banco isolado.'
+      }, null, 2));
       return;
     }
-
-    await client.query('BEGIN');
-    try {
-      const result = await restoreRows(client, backup);
-      await client.query('COMMIT');
-      console.log(JSON.stringify({ ok: true, restored: true, ...summary, ...result }, null, 2));
-    } catch (error) {
-      await client.query('ROLLBACK');
-      throw error;
-    }
+    console.log(JSON.stringify({
+      ok: true,
+      restored: true,
+      ...outcome.summary,
+      ...outcome.result,
+      transaction: 'committed'
+    }, null, 2));
   } finally {
     client.release();
   }
