@@ -1,7 +1,7 @@
 # Backup administrativo
 
 ## Acesso
-A página fica em `/admin-backup.html`. A API exige sessão Google válida, CSRF e correspondência exata do e-mail autenticado com a variável de ambiente `ADMIN_EMAILS` (lista separada por vírgulas). Sem a variável, o acesso é negado por padrão.
+A página fica em `/api/admin-backup/page`. A API exige sessão Google válida, CSRF e correspondência exata do e-mail autenticado com a variável de ambiente `ADMIN_EMAILS` (lista separada por vírgulas). Sem a variável, o acesso é negado por padrão.
 
 Configure `ADMIN_EMAILS` no ambiente do serviço Render com o e-mail da conta Google administradora. Não grave o e-mail em arquivos do repositório.
 
