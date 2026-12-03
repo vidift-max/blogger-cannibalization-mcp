@@ -17,21 +17,30 @@ function fixture() {
   const schema = {
     columns: [
       { table_name: 'app_users', column_name: 'id' },
+      { table_name: 'app_users', column_name: 'email' },
       { table_name: 'blogs', column_name: 'id' },
-      { table_name: 'blogs', column_name: 'user_id' }
+      { table_name: 'blogs', column_name: 'user_id' },
+      { table_name: 'blogs', column_name: 'blogger_blog_id' }
     ],
     constraints: [
       { table_name: 'blogs', constraint_type: 'FOREIGN KEY', definition: 'FOREIGN KEY (user_id) REFERENCES app_users(id)' }
     ]
   };
-  const tablePart = {
+  const userPart = {
     table: 'app_users',
     part: 1,
     rows: 1,
-    rowsData: [{ id: 1 }]
+    rowsData: [{ id: 1, email: 'backup-admin@example.test' }]
+  };
+  const blogsPart = {
+    table: 'blogs',
+    part: 1,
+    rows: 1,
+    rowsData: [{ id: 2, user_id: 1, blogger_blog_id: 'blog-1' }]
   };
   const schemaBuffer = Buffer.from(JSON.stringify(schema));
-  const partBuffer = Buffer.from(JSON.stringify(tablePart));
+  const userBuffer = Buffer.from(JSON.stringify(userPart));
+  const blogsBuffer = Buffer.from(JSON.stringify(blogsPart));
   const bloggerBuffer = Buffer.from(JSON.stringify({
     blog: { blogger_blog_id: 'blog-1' },
     type: 'articles',
@@ -42,6 +51,8 @@ function fixture() {
   const manifest = {
     format: 'blogger-admin-data-export',
     formatVersion: 2,
+    generatedBy: 'backup-admin@example.test',
+    exportedByUserId: 1,
     blogger: {
       registeredBlogs: 1,
       apiVisibleBlogs: 1,
@@ -63,18 +74,20 @@ function fixture() {
     },
     tables: [
       { name: 'app_users', rows: 1, files: ['database/tables/app_users/part-00001.json'] },
-      { name: 'blogs', rows: 0, files: [] }
+      { name: 'blogs', rows: 1, files: ['database/tables/blogs/part-00001.json'] }
     ],
     checksums: [
       { file: 'database/schema-inventory.json', sha256: createHash('sha256').update(schemaBuffer).digest('hex') },
-      { file: 'database/tables/app_users/part-00001.json', sha256: createHash('sha256').update(partBuffer).digest('hex') },
+      { file: 'database/tables/app_users/part-00001.json', sha256: createHash('sha256').update(userBuffer).digest('hex') },
+      { file: 'database/tables/blogs/part-00001.json', sha256: createHash('sha256').update(blogsBuffer).digest('hex') },
       { file: 'blogger/blog-1/articles/part-00001.json', sha256: createHash('sha256').update(bloggerBuffer).digest('hex') }
     ]
   };
   return new Map([
     ['manifest.json', Buffer.from(JSON.stringify(manifest))],
     ['database/schema-inventory.json', schemaBuffer],
-    ['database/tables/app_users/part-00001.json', partBuffer],
+    ['database/tables/app_users/part-00001.json', userBuffer],
+    ['database/tables/blogs/part-00001.json', blogsBuffer],
     ['blogger/blog-1/articles/part-00001.json', bloggerBuffer]
   ]);
 }
@@ -83,7 +96,7 @@ test('validates all ZIP checksums and database table row counts', () => {
   const result = validateBackupEntries(fixture());
   assert.deepEqual(result.tableNames.sort(), ['app_users', 'blogs']);
   assert.equal(result.tableRows.get('app_users').length, 1);
-  assert.equal(result.tableRows.get('blogs').length, 0);
+  assert.equal(result.tableRows.get('blogs').length, 1);
   assertRowsMatchSchema(result.tableRows, result.schema.columns);
 });
 
@@ -416,4 +429,18 @@ test('rejects Blogger payload items with the wrong content type', () => {
   })));
   refreshFixtureChecksums(files);
   assert.throws(() => validateBackupEntries(files), /Registro de conteúdo Blogger inválido/);
+});
+
+
+test('rejects a Blogger manifest that omits a blog registered to the exporting database user', () => {
+  const files = fixture();
+  const manifest = JSON.parse(files.get('manifest.json').toString('utf8'));
+  manifest.blogger.registeredBlogs = 0;
+  manifest.blogger.apiVisibleBlogs = 0;
+  manifest.blogger.articles = 0;
+  manifest.blogger.blogs = [];
+  files.delete('blogger/blog-1/articles/part-00001.json');
+  files.set('manifest.json', Buffer.from(JSON.stringify(manifest)));
+  refreshFixtureChecksums(files);
+  assert.throws(() => validateBackupEntries(files), /Cobertura Blogger diverge da tabela blogs.*blog-1/);
 });
