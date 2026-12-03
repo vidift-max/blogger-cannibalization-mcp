@@ -77,6 +77,8 @@ test('backup exposes owner-scoped private progress for each table and Blogger bl
   assert.ok(source.includes('blogsCompleted'));
   assert.ok(source.includes("status: 'completed', stage: 'completed'"));
   assert.ok(source.includes('PROGRESS_TTL_MS'));
+  assert.ok(source.includes("res.once('finish', onFinish)"));
+  assert.ok(source.includes('res.writableFinished'));
 });
 
 test('admin backup page displays live per-blog counts and received bytes without claiming ZIP verification', () => {
