@@ -18,6 +18,8 @@ test('backup export is read-only for application tables and uses private no-cach
   assert.match(source, /SELECT \* FROM/);
   assert.match(source, /Cache-Control/);
   assert.match(source, /Content-Disposition/);
+  assert.ok(source.indexOf('const bloggerFiles') < source.indexOf("const archive = archiver('zip'"));
+  assert.doesNotMatch(source, /UPDATE oauth_tokens/);
   assert.match(source, /createHash\('sha256'\)/);
   assert.match(source, /listPosts\(bloggerAuth/);
   assert.match(source, /listPages\(bloggerAuth/);
