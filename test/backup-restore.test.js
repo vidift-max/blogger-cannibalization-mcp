@@ -124,3 +124,20 @@ test('rejects duplicate columns in the schema inventory', () => {
     ]
   ), /Coluna duplicada/);
 });
+
+
+test('rejects unsafe manifest paths before processing files', () => {
+  const files = fixture();
+  const manifest = JSON.parse(files.get('manifest.json').toString());
+  manifest.checksums[1].file = '../escape.json';
+  files.set('manifest.json', Buffer.from(JSON.stringify(manifest)));
+  assert.throws(() => validateBackupEntries(files), /Caminho de arquivo não permitido/);
+});
+
+test('rejects a table missing from the schema inventory', () => {
+  const files = fixture();
+  const manifest = JSON.parse(files.get('manifest.json').toString());
+  manifest.tables.push({ name: 'ghost_table', rows: 0, files: [] });
+  files.set('manifest.json', Buffer.from(JSON.stringify(manifest)));
+  assert.throws(() => validateBackupEntries(files), /Tabela sem definição/);
+});
