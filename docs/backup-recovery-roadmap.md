@@ -20,7 +20,7 @@ Entregar uma experiência administrativa simples, em português e utilizável em
 1. Desenvolver em branch separada; não escrever na branch de produção.
 2. Não executar restauração contra produção durante desenvolvimento.
 3. Validar autenticação administrativa, CSRF e propriedade do backup em todas as rotas.
-4. Limitar tamanho comprimido/descomprimido, quantidade de entradas, taxa de compressão e tempo de processamento do ZIP.
+4. Limitar tamanho comprimido/descomprimido e quantidade de entradas; validar a leitura sequencial e manter os limites de memória explícitos. Um limite rígido de tempo de processamento ainda precisa ser avaliado.
 5. Rejeitar caminhos absolutos, traversal, links simbólicos, entradas duplicadas, checksums ausentes/divergentes e versões não suportadas.
 6. Fazer validação completa antes de qualquer escrita; simulação/dry-run como padrão.
 7. A primeira versão web de restauração deve operar somente em ambiente isolado de teste/recuperação. Nenhum botão de restauração para produção nesta etapa.
@@ -76,7 +76,7 @@ Revisar diff, CI, riscos e custos. Abrir PR para revisão. Só publicar em produ
 
 ## Progresso — reforço da restauração isolada
 - O script de restauração não usa mais o pool padrão do aplicativo: exige `RESTORE_DATABASE_URL` dedicado.
-- A conexão de destino é comparada com `DATABASE_URL` pela identidade host/porta/banco/usuário; a mesma base é bloqueada mesmo que a senha seja diferente.
+- A conexão de destino é comparada com `DATABASE_URL` pela identidade host/porta/banco, sem considerar o usuário da conexão; a mesma base é bloqueada mesmo que usuário ou senha sejam diferentes.
 - O nome do banco precisa identificar claramente um ambiente `restore`, `test`, `sandbox` ou `recovery`, com confirmação exata do nome e confirmação explícita de banco descartável.
 - Antes de executar a migração, o script verifica se o schema `public` não contém tabelas, views, materialized views, sequências ou foreign tables. Se encontrar qualquer objeto, interrompe sem migrar.
 - A migração agora é executada pela própria conexão isolada, nunca pelo pool geral da aplicação.
@@ -101,3 +101,13 @@ Revisar diff, CI, riscos e custos. Abrir PR para revisão. Só publicar em produ
 - A chave `TOKEN_ENCRYPTION_KEY` continua sendo requisito externo para descriptografar tokens: deve ser guardada em local privado e recuperada por procedimento seguro, nunca incluída no ZIP/Git/conversa.
 - Sessões não são restauradas; artigos e páginas Blogger permanecem apenas como JSON no ZIP.
 - **Estado de publicação:** PR #10 continua aberta. Nenhuma alteração foi mesclada ou implantada; a interface não habilita restauração em produção.
+
+## Trabalho adicional desta execução — 3 de dezembro de 2026
+
+- A CI #74 foi confirmada no HEAD anterior às correções desta rodada: job `test`, `npm run check` e `npm test` concluídos com sucesso.
+- O workflow agora observa explicitamente `src/backup-upload.js` e `test/backup-upload.test.js`.
+- Foram adicionados testes de leitura ZIP para arquivo válido, traversal, caminho absoluto, duplicidade, arquivo malformado e limites declarados.
+- A inspeção encontrou e corrigiu a rejeição indevida de entradas de diretório terminadas em barra. O validador agora permite diretórios internos normais e rejeita caminhos com unidade Windows.
+- Foi criado `docs/token-encryption-key-recovery.md` com procedimento para preservar a chave sem expô-la no repositório, ZIP, logs ou conversa.
+- **Validação pendente:** os commits novos ainda não têm execução CI confirmada. Não declarar os novos testes aprovados até a execução terminar.
+- O progresso em memória permanece local à instância; não é histórico durável. A interface continua sem ação de restauração.
