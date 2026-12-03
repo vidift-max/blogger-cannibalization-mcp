@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
+  listBlogs,
   reconcileBlogInventory,
   iteratePostBatches,
   iteratePageBatches,
@@ -153,4 +154,56 @@ test('post iterator aborts when Blogger repeats a pagination token', async () =>
 test('Blogger account inventory requests the maximum page size', () => {
   const source = readFileSync(new URL('../src/blogger.js', import.meta.url), 'utf8');
   assert.match(source, /blogs\.listByUser\(\{[\s\S]*?maxResults:\s*500/);
+});
+
+
+test('Blogger account inventory follows every page and preserves all registered blog IDs', async () => {
+  const calls = [];
+  const api = {
+    blogs: {
+      listByUser: async args => {
+        calls.push(args);
+        if (!args.pageToken) {
+          return { data: {
+            items: [{ id: 'blog-1', name: 'One' }],
+            nextPageToken: 'next-page'
+          } };
+        }
+        return { data: { items: [{ id: 'blog-2', name: 'Two' }] } };
+      }
+    }
+  };
+
+  const blogs = await listBlogs(null, api);
+  assert.deepEqual(blogs.map(blog => blog.blogger_blog_id), ['blog-1', 'blog-2']);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].maxResults, 500);
+  assert.equal(calls[1].pageToken, 'next-page');
+});
+
+test('Blogger account inventory rejects duplicate blog IDs across pages', async () => {
+  let call = 0;
+  const api = {
+    blogs: {
+      listByUser: async () => ({
+        data: {
+          items: [{ id: 'same-blog', name: 'Duplicate' }],
+          ...(call++ === 0 ? { nextPageToken: 'next' } : {})
+        }
+      })
+    }
+  };
+  await assert.rejects(() => listBlogs(null, api), /blog duplicado/);
+});
+
+test('Blogger account inventory rejects missing IDs and repeated page tokens', async () => {
+  const missingIdApi = { blogs: { listByUser: async () => ({ data: { items: [{ name: 'No ID' }] } }) } };
+  await assert.rejects(() => listBlogs(null, missingIdApi), /sem identificador/);
+
+  const repeatedTokenApi = {
+    blogs: {
+      listByUser: async () => ({ data: { items: [], nextPageToken: 'same-token' } })
+    }
+  };
+  await assert.rejects(() => listBlogs(null, repeatedTokenApi), /repetiu um token/);
 });
