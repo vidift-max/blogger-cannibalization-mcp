@@ -146,3 +146,14 @@ Revisar diff, CI, riscos e custos. Abrir PR para revisão. Só publicar em produ
 - **ZIP real:** os bytes do arquivo `blogger-admin-backup-2026-12-03.zip` não estavam anexados nem acessíveis como arquivo ZIP nesta execução; foram usados somente os relatórios de auditoria anteriores para identificar a falha do Vitanique. Portanto, esta rodada não recalculou novamente o SHA-256 do ZIP original nem o enviou ao validador novo.
 - O validador novo deve recusar pacotes antigos que não comprovem inventário individual e paginação completa; isso é intencional para não chamar um arquivo estruturalmente íntegro de backup completo.
 - Nenhuma consulta real à API Blogger, gravação Blogger, restauração ou alteração de produção foi executada. PR #10 continua aberta; sem merge e sem deploy.
+
+
+### Reconciliation adicional — manifesto versus banco exportado
+
+- O manifesto agora registra `exportedByUserId` além do e-mail do usuário exportador.
+- O validador localiza o usuário em `app_users` por ID/e-mail e compara o conjunto de `blogger_blog_id` em `blogs` para esse usuário com o conjunto individual do manifesto Blogger.
+- A validação identifica e rejeita IDs cadastrados ausentes do manifesto, IDs declarados sem registro no banco e IDs ausentes/duplicados na tabela.
+- Foi adicionada fixture de regressão que simula um blog cadastrado omitido do manifesto, mesmo quando os totais do manifesto tentam declarar zero blogs.
+- A integração PostgreSQL isolada agora usa um usuário e blog sintéticos coerentes entre tabelas e manifesto; um blog vazio é aceito apenas com ambas as paginações concluídas.
+- Esta camada permite apontar o ID exato de um blog omitido a partir dos dados internos do próprio ZIP, sem depender apenas da contagem declarada pelo exportador.
+- A CI desta reconciliação ainda precisa ser confirmada no HEAD final antes de declarar esta extensão aprovada.
