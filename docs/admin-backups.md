@@ -27,14 +27,14 @@ Os estados `complete` no manifesto indicam que a paginação daquela coleção t
 ## Restauração isolada (experimental)
 O utilitário `scripts/restore-admin-backup.js` valida o ZIP e pode restaurar somente as tabelas PostgreSQL em um banco isolado criado para teste. Ele não restaura artigos/páginas diretamente no Blogger e não restaura sessões antigas (`user_sessions`). Os tokens OAuth criptografados só são aceitos quando `TOKEN_ENCRYPTION_KEY` corresponde à chave usada na exportação.
 
-Primeiro, configure `DATABASE_URL` apontando para um banco descartável cujo nome contenha `restore`, `test`, `sandbox` ou `recovery`, e confirme o nome exato com `RESTORE_CONFIRM_DATABASE`. Configure também `RESTORE_CONFIRM_EMPTY_DATABASE=YES`. O utilitário executa as migrações não destrutivas, exige que todas as tabelas estejam vazias e compara tabelas, colunas e restrições com o inventário do ZIP.
+Configure `DATABASE_URL` para continuar identificando a conexão principal da aplicação (usada apenas como referência de comparação; não será o destino da restauração) e configure `RESTORE_DATABASE_URL` para um banco separado, descartável e vazio cujo nome contenha `restore`, `test`, `sandbox` ou `recovery`. Confirme o nome exato do banco de destino com `RESTORE_CONFIRM_DATABASE` e configure `RESTORE_CONFIRM_EMPTY_DATABASE=YES`. O utilitário bloqueia quando `RESTORE_DATABASE_URL` identifica o mesmo host/porta/banco de `DATABASE_URL`, exige que o schema `public` do destino esteja vazio, executa as migrações pela conexão isolada e compara tabelas, colunas e restrições com o inventário do ZIP.
 
 A execução padrão é somente validação, sem inserir linhas:
 ```sh
 npm run restore:admin-backup -- /caminho/backup.zip
 ```
 
-Somente depois de revisar a validação, em banco isolado e com a chave de criptografia correta, a gravação de teste exige adicionalmente `RESTORE_EXECUTE=YES`. O utilitário recusa bancos cujo nome não indique ambiente de teste e não contém comandos `DROP`, `TRUNCATE` ou exclusão de dados. Ainda é necessário executar e documentar um teste real de restauração antes de classificar o processo como comprovado.
+Somente depois de revisar a validação, em banco isolado e com a chave de criptografia correta, a gravação de teste exige adicionalmente `RESTORE_EXECUTE=YES`. Nunca substitua `DATABASE_URL` pela URL do destino: mantenha as duas conexões separadas. O utilitário recusa bancos cujo nome não indique ambiente de teste e não contém comandos `DROP`, `TRUNCATE` ou exclusão de dados. Ainda é necessário executar e documentar um teste real de restauração antes de classificar o processo como comprovado.
 
 ## Preservação da chave de criptografia
 
