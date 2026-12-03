@@ -195,7 +195,7 @@ function databaseIdentity(connectionString) {
   if (!['postgres:', 'postgresql:'].includes(url.protocol)) {
     throw new Error('A conexão de restauração precisa usar PostgreSQL.');
   }
-  return [url.hostname.toLowerCase(), url.port || '5432', decodeURIComponent(url.pathname.slice(1)), decodeURIComponent(url.username)].join('|');
+  return [url.hostname.toLowerCase(), url.port || '5432', decodeURIComponent(url.pathname.slice(1))].join('|');
 }
 
 export function assertIsolatedRestoreTarget({ targetUrl, productionUrl, databaseName, confirmedDatabase, confirmEmpty }) {
