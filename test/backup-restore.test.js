@@ -45,6 +45,7 @@ function fixture() {
     blogger: {
       registeredBlogs: 1,
       apiVisibleBlogs: 1,
+      unregisteredApiBlogIds: [],
       articles: 1,
       pages: 0,
       completed: true,
@@ -368,6 +369,37 @@ test('rejects a Blogger API inventory smaller than the registered blog inventory
   const files = fixture();
   const manifest = JSON.parse(files.get('manifest.json').toString('utf8'));
   manifest.blogger.apiVisibleBlogs = 0;
+  files.set('manifest.json', Buffer.from(JSON.stringify(manifest)));
+  assert.throws(() => validateBackupEntries(files), /inventário individual/);
+});
+
+
+test('accepts an explicitly completed empty blog with zero-item pagination evidence', () => {
+  const files = fixture();
+  files.delete('blogger/blog-1/articles/part-00001.json');
+  const manifest = JSON.parse(files.get('manifest.json').toString('utf8'));
+  manifest.blogger.articles = 0;
+  manifest.blogger.blogs[0].articles = 0;
+  manifest.blogger.blogs[0].result = 'empty';
+  manifest.blogger.blogs[0].pagination.articles.pages[0].returnedItems = 0;
+  files.set('manifest.json', Buffer.from(JSON.stringify(manifest)));
+  refreshFixtureChecksums(files);
+  const result = validateBackupEntries(files);
+  assert.deepEqual(result.bloggerCoverage, { blogs: 1, articles: 0, pages: 0 });
+});
+
+test('rejects pagination evidence whose returned item totals disagree with content', () => {
+  const files = fixture();
+  const manifest = JSON.parse(files.get('manifest.json').toString('utf8'));
+  manifest.blogger.blogs[0].pagination.articles.pages[0].returnedItems = 0;
+  files.set('manifest.json', Buffer.from(JSON.stringify(manifest)));
+  assert.throws(() => validateBackupEntries(files), /Contagem da evidência de paginação divergente/);
+});
+
+test('rejects an API-visible inventory whose unregistered blog IDs are missing', () => {
+  const files = fixture();
+  const manifest = JSON.parse(files.get('manifest.json').toString('utf8'));
+  manifest.blogger.apiVisibleBlogs = 2;
   files.set('manifest.json', Buffer.from(JSON.stringify(manifest)));
   assert.throws(() => validateBackupEntries(files), /inventário individual/);
 });
