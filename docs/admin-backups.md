@@ -47,3 +47,5 @@ O validador não considera suficiente a integridade dos checksums. Ele identific
 Um blog sem artigos e sem páginas só é considerado exportado quando ambas as consultas foram concluídas e registradas explicitamente como vazias. Se um blog estiver ausente do manifesto, se faltar um lote ou se as contagens divergirem, a validação rejeita o pacote como incompleto.
 
 A validação apresenta o resultado individual por blog no painel. Ela não consulta nem altera o Blogger; apenas verifica a evidência preservada no ZIP. Backups antigos que não tenham inventário individual/paginação comprovável podem ser recusados mesmo que o ZIP e os checksums estejam íntegros.
+
+Para compatibilidade com backups antigos da versão 2, se `exportedByUserId` não existir, o validador tenta resolver o usuário pelo e-mail `generatedBy`, mas só aceita quando esse e-mail corresponde a exatamente um registro em `app_users`. Se houver zero ou vários resultados, o pacote é recusado; não há escolha ambígua do proprietário.
