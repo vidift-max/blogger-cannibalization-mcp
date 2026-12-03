@@ -114,7 +114,7 @@ test('restores a checksummed archive into an isolated empty PostgreSQL database'
       generatedAt: new Date().toISOString(),
       tables: manifestTables,
       checksums,
-      blogger: { registeredBlogs: 0, apiVisibleBlogs: 0, articles: 0, pages: 0, completed: true, blogs: [] }
+      blogger: { registeredBlogs: 0, apiVisibleBlogs: 0, unregisteredApiBlogIds: [], articles: 0, pages: 0, completed: true, blogs: [] }
     };
     const archivePath = path.join(temp, 'restore-fixture.zip');
     const output = createWriteStream(archivePath);
