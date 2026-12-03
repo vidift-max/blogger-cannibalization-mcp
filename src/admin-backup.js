@@ -11,7 +11,21 @@ import { oauthClient, listBlogs, reconcileBlogInventory, diagnoseBlogAccess, ite
 
 export const adminBackupRouter = express.Router();
 const lastExportByUser = new Map();
+const exportProgress = new Map();
+const PROGRESS_TTL_MS = 30 * 60 * 1000;
 const BATCH_SIZE = 10;
+
+function updateExportProgress(runId, patch) {
+  const current = exportProgress.get(runId);
+  if (!current) return;
+  Object.assign(current, patch, { updatedAt: new Date().toISOString() });
+}
+function pruneExportProgress() {
+  const cutoff = Date.now() - PROGRESS_TTL_MS;
+  for (const [id, item] of exportProgress) {
+    if (Date.parse(item.updatedAt || item.startedAt) < cutoff) exportProgress.delete(id);
+  }
+}
 
 async function authForBackup(userId) {
   const result = await query('SELECT * FROM oauth_tokens WHERE user_id=$1', [userId]);
@@ -95,6 +109,14 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
   let dbTransaction = false;
   let archive;
   const exportRunId = randomUUID();
+  exportProgress.set(exportRunId, {
+    ownerId: req.admin.id, runId: exportRunId, status: 'running',
+    stage: 'validating', startedAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(), database: { tablesTotal: 0, tablesCompleted: 0, rows: 0 },
+    blogger: { blogsTotal: 0, blogsCompleted: 0, articles: 0, pages: 0 },
+    blogs: []
+  });
+  pruneExportProgress();
   try {
     const now = Date.now();
     const key = String(req.admin.id);
@@ -178,6 +200,13 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
       });
     }
     const exportBlogs = blogInventory.blogs;
+    const progress = exportProgress.get(exportRunId);
+    progress.stage = 'database';
+    progress.database.tablesTotal = tablesResult.rows.length;
+    progress.blogger.blogsTotal = exportBlogs.length;
+    progress.blogs = exportBlogs.map(blog => ({
+      id: blog.blogger_blog_id, name: blog.name, status: 'pending', articles: 0, pages: 0
+    }));
 
     archive = archiver('zip', { zlib: { level: 3 } });
     archive.on('warning', error => { if (error.code !== 'ENOENT') res.destroy(error); });
@@ -187,6 +216,8 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
     res.setHeader('Pragma', 'no-cache');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('X-Backup-Run-Id', exportRunId);
+    res.setHeader('Access-Control-Expose-Headers', 'X-Backup-Run-Id');
     res.setHeader('Content-Disposition', 'attachment; filename="blogger-admin-backup-' + new Date().toISOString().replace(/[:.]/g, '-') + '.zip"');
     archive.pipe(res);
 
@@ -257,6 +288,9 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
       }
       await dbClient.query('CLOSE admin_backup_cursor');
       manifest.tables.push(tableInfo);
+      progress.database.tablesCompleted += 1;
+      progress.database.rows += tableInfo.rows;
+      updateExportProgress(exportRunId, { database: { ...progress.database } });
     }
 
     await dbClient.query('COMMIT');
@@ -267,7 +301,12 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
 
     // Exporta todos os blogs registrados e grava evidência de cada página da API.
     manifest.bloggerCollection.startedAt = new Date().toISOString();
+    progress.stage = 'blogger';
+    updateExportProgress(exportRunId, { stage: 'blogger' });
     for (const blog of exportBlogs) {
+      const blogProgress = progress.blogs.find(item => item.id === blog.blogger_blog_id);
+      blogProgress.status = 'processing';
+      updateExportProgress(exportRunId, { blogs: progress.blogs.map(item => ({ ...item })) });
       const blogManifest = manifest.blogger.blogs.find(
         item => item.blogger_blog_id === blog.blogger_blog_id
       );
@@ -282,6 +321,11 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
         postPart += 1;
         blogManifest.articles += items.length;
         manifest.blogger.articles += items.length;
+        blogProgress.articles = blogManifest.articles;
+        progress.blogger.articles += items.length;
+        updateExportProgress(exportRunId, {
+          blogger: { ...progress.blogger }, blogs: progress.blogs.map(item => ({ ...item }))
+        });
         const file = base + '/articles/part-' + String(postPart).padStart(5, '0') + '.json';
         await appendJson(archive, manifest, file, { blog, type: 'articles', part: postPart, count: items.length, items });
       }
@@ -297,15 +341,28 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
         pagePart += 1;
         blogManifest.pages += items.length;
         manifest.blogger.pages += items.length;
+        blogProgress.pages = blogManifest.pages;
+        progress.blogger.pages += items.length;
+        updateExportProgress(exportRunId, {
+          blogger: { ...progress.blogger }, blogs: progress.blogs.map(item => ({ ...item }))
+        });
         const file = base + '/pages/part-' + String(pagePart).padStart(5, '0') + '.json';
         await appendJson(archive, manifest, file, { blog, type: 'pages', part: pagePart, count: items.length, items });
       }
       blogManifest.pagination.pages.completed = true;
       blogManifest.status = 'complete';
+      blogProgress.status = 'complete';
+      progress.blogger.blogsCompleted += 1;
+      updateExportProgress(exportRunId, {
+        blogger: { ...progress.blogger }, blogs: progress.blogs.map(item => ({ ...item }))
+      });
     }
     manifest.blogger.completed = true;
     manifest.bloggerCollection.completedAt = new Date().toISOString();
     manifest.completedAt = manifest.bloggerCollection.completedAt;
+    updateExportProgress(exportRunId, {
+      status: 'completed', stage: 'finalizing', completedAt: manifest.completedAt
+    });
 
     const manifestContent = JSON.stringify(manifest, null, 2);
     archive.append(manifestContent, { name: 'manifest.json' });
@@ -324,6 +381,10 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
       console.error('[backup-audit-completion]', auditError.message);
     }
   } catch (error) {
+    updateExportProgress(exportRunId, {
+      status: 'failed', stage: 'failed',
+      error: String(error?.message || 'Falha desconhecida').slice(0, 300)
+    });
     try {
       await query(
         'INSERT INTO audit_events(user_id,event_type,details) VALUES($1,$2,$3)',
@@ -343,6 +404,14 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
     }
     next(error);
   }
+});
+
+adminBackupRouter.get('/progress/:runId', requireAdmin, (req, res) => {
+  const item = exportProgress.get(req.params.runId);
+  if (!item || item.ownerId !== req.admin.id) return res.status(404).json({ error: 'progress_not_found' });
+  const { ownerId, ...safeProgress } = item;
+  res.setHeader('Cache-Control', 'no-store, private');
+  res.json(safeProgress);
 });
 
 adminBackupRouter.get('/status', requireAdmin, async (_req, res, next) => {
