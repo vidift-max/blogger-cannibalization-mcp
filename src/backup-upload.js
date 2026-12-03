@@ -11,14 +11,17 @@ function normalizeZipPath(name) {
     throw new Error('Nome de arquivo ZIP inválido.');
   }
   const normalized = name.replace(/\\/g, '/');
-  if (normalized.startsWith('/') || /^[a-zA-Z]:\//.test(normalized)) {
+  const pathToValidate = normalized.endsWith('/')
+    ? normalized.slice(0, -1)
+    : normalized;
+  if (normalized.startsWith('/') || /^[a-zA-Z]:/.test(pathToValidate)) {
     throw new Error('O ZIP contém um caminho absoluto não permitido.');
   }
-  const parts = normalized.split('/');
+  const parts = pathToValidate.split('/');
   if (parts.some(part => part === '..' || part === '.')) {
     throw new Error('O ZIP contém um caminho relativo não permitido.');
   }
-  if (parts.some(part => part.length === 0)) {
+  if (!pathToValidate || parts.some(part => part.length === 0)) {
     throw new Error('O ZIP contém um caminho vazio ou malformado.');
   }
   return normalized;
@@ -78,7 +81,7 @@ export async function readAndValidateBackupZip(filePath) {
       zipFile.on('entry', async entry => {
         try {
           const name = normalizeZipPath(entry.fileName);
-          if (entry.fileName.endsWith('/')) return zipFile.readEntry();
+          if (name.endsWith('/')) return zipFile.readEntry();
           fileCount += 1;
           if (fileCount > MAX_FILES) throw new Error('O ZIP excede o limite de 500 arquivos.');
           if (files.has(name)) throw new Error('O ZIP contém caminhos duplicados: ' + name);
