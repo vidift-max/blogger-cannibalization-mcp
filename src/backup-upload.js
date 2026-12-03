@@ -59,6 +59,8 @@ export async function readAndValidateBackupZip(filePath) {
   const files = new Map();
   let totalUncompressed = 0;
   let fileCount = 0;
+  let entryCount = 0;
+  const seenEntries = new Set();
 
   await new Promise((resolve, reject) => {
     yauzl.open(filePath, { lazyEntries: true, strictFileNames: true }, (error, zipFile) => {
@@ -81,10 +83,15 @@ export async function readAndValidateBackupZip(filePath) {
       zipFile.on('entry', async entry => {
         try {
           const name = normalizeZipPath(entry.fileName);
+          entryCount += 1;
+          if (entryCount > MAX_FILES) throw new Error('O ZIP excede o limite de 500 entradas.');
+          const entryPath = name.endsWith('/') ? name.slice(0, -1) : name;
+          if (seenEntries.has(entryPath)) throw new Error('O ZIP contém caminhos duplicados: ' + entryPath);
+          seenEntries.add(entryPath);
+          const unixMode = (entry.externalFileAttributes >>> 16) & 0o170000;
+          if (unixMode === 0o120000) throw new Error('O ZIP contém link simbólico não permitido.');
           if (name.endsWith('/')) return zipFile.readEntry();
           fileCount += 1;
-          if (fileCount > MAX_FILES) throw new Error('O ZIP excede o limite de 500 arquivos.');
-          if (files.has(name)) throw new Error('O ZIP contém caminhos duplicados: ' + name);
           totalUncompressed += entry.uncompressedSize;
           if (totalUncompressed > MAX_UNCOMPRESSED_BYTES) {
             throw new Error('O conteúdo descompactado do ZIP excede o limite de 256 MB.');
