@@ -197,22 +197,27 @@ body{background:#f8f9fa;color:var(--bi-ink)}
       return '<article class="bi-finding"><div class="bi-row"><h3>'+esc(page.title||'Página sem título')+'</h3><span class="bi-muted">Página</span></div><div class="bi-muted">Atualizada: '+esc(page.updated_at||'Data não informada')+'</div><a href="'+esc(page.url||'#')+'" target="_blank" rel="noopener">Abrir página no Blogger</a></article>';
     }).join(''):'<div class="bi-empty">Nenhuma página foi retornada para este blog.</div>';
   }
-  async function loadSelectedBlogData(force){
-    var id=String(selectedBlogId||'');
-    if(!id)return;
+  function renderBlogProfile(p){
+    var locale=[p.locale&&p.locale.language,p.locale&&p.locale.country].filter(Boolean).join(' / ');
+    $('blogProfile').className='';
+    $('blogProfile').innerHTML='<div class="bi-grid"><div class="bi-stat"><strong>'+esc(p.name||'—')+'</strong><span class="bi-muted">Título do blog</span></div><div class="bi-stat"><strong>'+esc(locale||'Não informado')+'</strong><span class="bi-muted">Idioma / país</span></div><div class="bi-stat"><strong>'+esc(p.timeZone||'Não informado')+'</strong><span class="bi-muted">Fuso horário</span></div><div class="bi-stat"><strong>'+esc(p.postsTotal||0)+'</strong><span class="bi-muted">Artigos no Blogger</span></div><div class="bi-stat"><strong>'+esc(p.pagesTotal||0)+'</strong><span class="bi-muted">Páginas no Blogger</span></div></div><p><strong>Descrição:</strong> '+esc(p.description||'Nenhuma descrição informada')+'</p><p class="bi-muted">Endereço: '+esc(p.url||'—')+' · Última atualização informada: '+esc(p.updated||'—')+'</p>';
+  }
+  async function loadBlogProfile(id){
     try{
       if(!profilesByBlog[id]){
         var overview=await api('/blogs/'+encodeURIComponent(id)+'/overview');
         profilesByBlog[id]=overview.profile||{};
       }
-      var p=profilesByBlog[id];
-      var locale=[p.locale&&p.locale.language,p.locale&&p.locale.country].filter(Boolean).join(' / ');
-      $('blogProfile').className='';
-      $('blogProfile').innerHTML='<div class="bi-grid"><div class="bi-stat"><strong>'+esc(p.name||'—')+'</strong><span class="bi-muted">Título do blog</span></div><div class="bi-stat"><strong>'+esc(locale||'Não informado')+'</strong><span class="bi-muted">Idioma / país</span></div><div class="bi-stat"><strong>'+esc(p.timeZone||'Não informado')+'</strong><span class="bi-muted">Fuso horário</span></div><div class="bi-stat"><strong>'+esc(p.postsTotal||0)+'</strong><span class="bi-muted">Artigos no Blogger</span></div><div class="bi-stat"><strong>'+esc(p.pagesTotal||0)+'</strong><span class="bi-muted">Páginas no Blogger</span></div></div><p><strong>Descrição:</strong> '+esc(p.description||'Nenhuma descrição informada')+'</p><p class="bi-muted">Endereço: '+esc(p.url||'—')+' · Última atualização informada: '+esc(p.updated||'—')+'</p>';
+      renderBlogProfile(profilesByBlog[id]);
     }catch(profileError){
       $('blogProfile').className='bi-note';
       $('blogProfile').textContent='Não foi possível ler os dados administrativos deste blog: '+profileError.message+'. Os demais dados sincronizados continuam disponíveis.';
     }
+  }
+  async function loadSelectedBlogData(force){
+    var id=String(selectedBlogId||'');
+    if(!id)return;
+    await loadBlogProfile(id);
     if(force||!analysesByBlog[id]){
       var analysis=await api('/blogs/'+encodeURIComponent(id)+'/analyze',{method:'POST',body:'{}'});
       analysesByBlog[id]=analysis;
@@ -279,7 +284,7 @@ body{background:#f8f9fa;color:var(--bi-ink)}
       $('auth').hidden=true;$('app').hidden=false;
       await loadBlogs();
       renderGlobalSummary();
-      if(selectedBlogId)await loadSelectedBlogData(false);
+      if(selectedBlogId)await loadBlogProfile(String(selectedBlogId));
       var hash=location.hash.replace('#','');if(hash&&document.getElementById(hash)&&document.getElementById(hash).classList.contains('bi-panel'))setPanel(hash);
     }catch(error){$('auth').hidden=false;}
   }
