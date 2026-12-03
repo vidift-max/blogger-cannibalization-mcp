@@ -444,3 +444,31 @@ test('rejects a Blogger manifest that omits a blog registered to the exporting d
   refreshFixtureChecksums(files);
   assert.throws(() => validateBackupEntries(files), /Cobertura Blogger diverge da tabela blogs.*blog-1/);
 });
+
+
+test('supports a legacy manifest without exporter ID only when its email identifies one database user', () => {
+  const files = fixture();
+  const manifest = JSON.parse(files.get('manifest.json').toString('utf8'));
+  delete manifest.exportedByUserId;
+  files.set('manifest.json', Buffer.from(JSON.stringify(manifest)));
+  refreshFixtureChecksums(files);
+  assert.deepEqual(validateBackupEntries(files).bloggerCoverage, {
+    blogs: 1, articles: 1, pages: 0
+  });
+});
+
+test('rejects a legacy exporter email that matches multiple database users', () => {
+  const files = fixture();
+  const extraUser = Buffer.from(JSON.stringify({
+    table: 'app_users', part: 2, rows: 1,
+    rowsData: [{ id: 3, email: 'backup-admin@example.test' }]
+  }));
+  files.set('database/tables/app_users/part-00002.json', extraUser);
+  const manifest = JSON.parse(files.get('manifest.json').toString('utf8'));
+  manifest.tables.find(table => table.name === 'app_users').rows = 2;
+  manifest.tables.find(table => table.name === 'app_users').files.push('database/tables/app_users/part-00002.json');
+  delete manifest.exportedByUserId;
+  files.set('manifest.json', Buffer.from(JSON.stringify(manifest)));
+  refreshFixtureChecksums(files);
+  assert.throws(() => validateBackupEntries(files), /usuário que gerou o backup não corresponde a um registro único/);
+});
