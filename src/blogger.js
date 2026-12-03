@@ -11,19 +11,54 @@ export function oauthClient() {
   );
 }
 
-export async function listBlogs(auth) {
-  const api = google.blogger({ version: 'v3', auth });
+export async function listBlogs(auth, apiOverride = null) {
+  const api = apiOverride || google.blogger({ version: 'v3', auth });
+  const all = [];
+  const seenIds = new Set();
+  const seenTokens = new Set();
+  let pageToken;
+  let pages = 0;
 
-  const r = await api.blogs.listByUser({
-    userId: 'self',
-    maxResults: 500
-  });
+  do {
+    if (pageToken) {
+      if (seenTokens.has(pageToken)) {
+        throw new Error('Token de paginação repetido na lista de blogs.');
+      }
+      seenTokens.add(pageToken);
+    }
 
-  return (r.data.items || []).map(b => ({
-    blogger_blog_id: String(b.id),
-    name: b.name || 'Blog sem nome',
-    url: b.url || ''
-  }));
+    const response = await api.blogs.listByUser({
+      userId: 'self',
+      maxResults: 500,
+      pageToken
+    });
+    const items = response.data.items || [];
+
+    for (const blog of items) {
+      const id = String(blog.id || '');
+      if (!id) throw new Error('A API Blogger retornou um blog sem identificador.');
+      if (seenIds.has(id)) throw new Error('A API Blogger retornou um blog duplicado na paginação.');
+      seenIds.add(id);
+      all.push({
+        blogger_blog_id: id,
+        name: blog.name || 'Blog sem nome',
+        url: blog.url || ''
+      });
+    }
+
+    const nextPageToken = response.data.nextPageToken || null;
+    if (nextPageToken && (nextPageToken === pageToken || seenTokens.has(nextPageToken))) {
+      throw new Error('A API Blogger repetiu um token de paginação da lista de blogs.');
+    }
+    pages += 1;
+    pageToken = nextPageToken;
+  } while (pageToken && pages < 100);
+
+  if (pageToken) {
+    throw new Error('Limite de paginação da lista de blogs atingido.');
+  }
+
+  return all;
 }
 
 /**
