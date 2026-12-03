@@ -37,7 +37,7 @@ function fixture() {
     type: 'articles',
     part: 1,
     count: 1,
-    items: [{ blogger_post_id: 'post-1', title: 'Fixture' }]
+    items: [{ type: 'article', blogger_post_id: 'post-1', title: 'Fixture', content_html: '<p>Fixture</p>' }]
   }));
   const manifest = {
     format: 'blogger-admin-data-export',
