@@ -147,7 +147,11 @@ function validateBloggerBackup(files, manifest) {
 
     const idSet = kind === 'articles' ? record.postIds : record.pageIds;
     for (const item of payload.items) {
-      const contentId = String(kind === 'articles' ? item?.blogger_post_id || '' : item?.blogger_page_id || '');
+      const expectedItemType = kind === 'articles' ? 'article' : 'page';
+      if (!item || item.type !== expectedItemType || typeof item.content_html !== 'string') {
+        throw new Error('Registro de conteúdo Blogger inválido em ' + name);
+      }
+      const contentId = String(kind === 'articles' ? item.blogger_post_id || '' : item.blogger_page_id || '');
       if (!contentId) throw new Error('Conteúdo Blogger sem identificador em ' + name);
       if (idSet.has(contentId)) throw new Error('Conteúdo Blogger duplicado para o blog ' + ownerId + ': ' + contentId);
       idSet.add(contentId);
