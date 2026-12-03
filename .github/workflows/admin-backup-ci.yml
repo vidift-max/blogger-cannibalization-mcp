@@ -12,6 +12,7 @@ on:
       - 'scripts/restore-admin-backup.js'
       - 'src/security.js'
       - 'private/admin-backup.html'
+      - 'docs/admin-backups.md'
       - 'test/admin-backup-contract.test.js'
       - 'test/admin-backup-progress.test.js'
       - 'test/blogger-backup.test.js'
