@@ -188,6 +188,16 @@ test('blocks restore when target and application URLs identify the same database
   }), /mesmo banco da aplicação/);
 });
 
+test('blocks the same database even when a different database user is supplied', () => {
+  assert.throws(() => assertIsolatedRestoreTarget({
+    targetUrl: 'postgresql://restore_user:other-secret@prod.example:5432/appdb',
+    productionUrl: productionDbUrl,
+    databaseName: 'app_restore',
+    confirmedDatabase: 'app_restore',
+    confirmEmpty: 'YES'
+  }), /mesmo banco da aplicação/);
+});
+
 test('blocks restore without a dedicated target URL and production URL comparison', () => {
   assert.throws(() => assertIsolatedRestoreTarget({
     targetUrl: '',
