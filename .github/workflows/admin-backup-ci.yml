@@ -14,6 +14,7 @@ on:
       - 'test/admin-backup-contract.test.js'
       - 'test/blogger-backup.test.js'
       - 'test/backup-restore.test.js'
+      - 'test/backup-restore.integration.test.js'
       - 'test/security.test.js'
       - 'src/index.js'
       - 'package.json'
@@ -25,6 +26,25 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: blogger_restore_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d blogger_restore_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/blogger_restore_test
+      RESTORE_CONFIRM_DATABASE: blogger_restore_test
+      RESTORE_CONFIRM_EMPTY_DATABASE: YES
+      TOKEN_ENCRYPTION_KEY: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
