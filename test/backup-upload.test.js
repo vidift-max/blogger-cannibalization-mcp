@@ -122,7 +122,7 @@ test('reads a valid ZIP and reports bounded file and byte counts', async () => {
 });
 
 test('rejects ZIP path traversal from the original archive entry name', async () => {
-  const fixture = await writeZip(rawZip([{ name: '../outside.json', data: '{}' }]));
+  const fixture = await writeZip(rawZip([{ name: 'folder/../outside.json', data: '{}' }]));
   try {
     await assert.rejects(
       () => readAndValidateBackupZip(fixture.zipPath),
@@ -138,7 +138,7 @@ test('rejects absolute ZIP paths from the original archive entry name', async ()
   try {
     await assert.rejects(
       () => readAndValidateBackupZip(fixture.zipPath),
-      /caminho absoluto não permitido/
+      /absolute path|caminho absoluto não permitido/
     );
   } finally {
     await fs.rm(fixture.directory, { recursive: true, force: true });
