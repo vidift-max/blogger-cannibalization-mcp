@@ -44,7 +44,7 @@ test('restores a checksummed archive into an isolated empty PostgreSQL database'
        FROM information_schema.table_constraints tc
        JOIN pg_constraint c ON c.conname=tc.constraint_name
        JOIN pg_class t ON t.oid=c.conrelid
-       JOIN pg_namespace n ON n.oid=t.oid AND n.nspname=tc.table_schema
+       JOIN pg_namespace n ON n.oid=t.relnamespace AND n.nspname=tc.table_schema
        WHERE tc.table_schema='public' ORDER BY tc.table_name, tc.constraint_name`
     )).rows;
 
