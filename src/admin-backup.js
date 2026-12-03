@@ -135,7 +135,7 @@ adminBackupRouter.get('/export', requireAdmin, async (req, res, next) => {
       importantLimitations: [
         'Este pacote e uma exportacao logica em JSON; nao e um arquivo nativo pg_dump e nao pode ser restaurado com pg_restore.',
         'Nao inclui objetos fora do schema public, roles, extensoes ou configuracoes do servidor.',
-        'Conteudo do Blogger que ainda nao foi sincronizado no banco nao esta incluido.',
+        'O feed exporta artigos e paginas retornados pela API Blogger para a conta conectada; outros recursos do Blogger nao sao incluidos.',
         'A tabela oauth_tokens contem tokens criptografados e deve ser tratada como dado altamente sensivel.'
       ],
       tables: []
