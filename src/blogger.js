@@ -239,3 +239,45 @@ export async function* iteratePageBatches(auth, blogId, batchSize = 100, onPage 
   } while (pageToken && pages < 100);
   if (pageToken) throw new Error('Limite de paginação das páginas atingido.');
 }
+
+
+/**
+ * Diagnose a registered blog that is missing from blogs.listByUser.
+ * A 404 from Blogger is deliberately reported as ambiguous: it can mean
+ * either that the blog no longer exists or that this account cannot access it.
+ */
+export async function diagnoseBlogAccess(auth, blogId, apiOverride = null) {
+  const api = apiOverride || google.blogger({ version: 'v3', auth });
+  const statusOf = error => Number(error?.code || error?.response?.status || 0);
+  try {
+    await api.blogUserInfos.get({ userId: 'self', blogId: String(blogId) });
+    return { blogger_blog_id: String(blogId), status: 'accessible_but_missing_from_list' };
+  } catch (error) {
+    const status = statusOf(error);
+    if (status === 403) {
+      return { blogger_blog_id: String(blogId), status: 'permission_denied', httpStatus: status };
+    }
+    if (status === 401) {
+      return { blogger_blog_id: String(blogId), status: 'google_authorization_expired', httpStatus: status };
+    }
+    if (status === 404) {
+      try {
+        await api.blogs.get({ blogId: String(blogId) });
+        return { blogger_blog_id: String(blogId), status: 'blog_exists_but_user_access_unconfirmed', httpStatus: 404 };
+      } catch (fallbackError) {
+        const fallbackStatus = statusOf(fallbackError);
+        if (fallbackStatus === 404) {
+          return { blogger_blog_id: String(blogId), status: 'not_found_or_no_access', httpStatus: 404 };
+        }
+        if (fallbackStatus === 403) {
+          return { blogger_blog_id: String(blogId), status: 'permission_denied', httpStatus: 403 };
+        }
+        return { blogger_blog_id: String(blogId), status: 'diagnostic_inconclusive', httpStatus: fallbackStatus || null };
+      }
+    }
+    if (status === 429 || status >= 500) {
+      return { blogger_blog_id: String(blogId), status: 'temporary_blogger_api_error', httpStatus: status };
+    }
+    return { blogger_blog_id: String(blogId), status: 'diagnostic_inconclusive', httpStatus: status || null };
+  }
+}
