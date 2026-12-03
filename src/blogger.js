@@ -139,3 +139,28 @@ export async function updatePost(auth, blogId, postId, html) {
     }
   });
 }
+
+/**
+ * Read the Blogger blog profile/settings fields exposed by Blogger API v3.
+ * This is intentionally read-only; theme, gadgets and unavailable admin
+ * settings must be inspected through the Blogger UI instead.
+ */
+export async function getBlog(auth, blogId) {
+  const api = google.blogger({ version: 'v3', auth });
+  const response = await api.blogs.get({ blogId, view: 'ADMIN' });
+  const blog = response.data || {};
+  return {
+    id: String(blog.id || blogId),
+    name: blog.name || '',
+    description: blog.description || '',
+    url: blog.url || '',
+    locale: {
+      language: blog.locale?.language || null,
+      country: blog.locale?.country || null
+    },
+    timeZone: blog.timeZone || null,
+    updated: blog.updated || null,
+    postsTotal: Number(blog.posts?.totalItems || 0),
+    pagesTotal: Number(blog.pages?.totalItems || 0)
+  };
+};
