@@ -61,7 +61,7 @@ function rawZip(entries) {
     central.writeUInt16LE(0, 30);
     central.writeUInt16LE(0, 32);
     central.writeUInt16LE(0, 34);
-    central.writeUInt32LE(0, 38);
+    central.writeUInt32LE((((entry.mode || 0) << 16) >>> 0), 38);
     central.writeUInt32LE(offset, 42);
     name.copy(central, 46);
     centralParts.push(central);
@@ -202,6 +202,35 @@ test('accepts normal ZIP directory entries while reading their files', async () 
     const result = await readAndValidateBackupZip(fixture.zipPath);
     assert.equal(result.fileCount, 1);
     assert.ok(result.files.has('database/schema-inventory.json'));
+  } finally {
+    await fs.rm(fixture.directory, { recursive: true, force: true });
+  }
+});
+
+test('rejects ZIP symbolic-link entries', async () => {
+  const fixture = await writeZip(rawZip([
+    { name: 'linked-file.json', data: '{}', mode: 0o120777 }
+  ]));
+  try {
+    await assert.rejects(
+      () => readAndValidateBackupZip(fixture.zipPath),
+      /link simbólico não permitido/
+    );
+  } finally {
+    await fs.rm(fixture.directory, { recursive: true, force: true });
+  }
+});
+
+test('counts directory entries toward the ZIP entry limit and rejects duplicates', async () => {
+  const fixture = await writeZip(rawZip([
+    { name: 'folder/', data: '' },
+    { name: 'folder/', data: '' }
+  ]));
+  try {
+    await assert.rejects(
+      () => readAndValidateBackupZip(fixture.zipPath),
+      /caminhos duplicados/
+    );
   } finally {
     await fs.rm(fixture.directory, { recursive: true, force: true });
   }
