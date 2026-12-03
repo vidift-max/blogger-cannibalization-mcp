@@ -34,7 +34,9 @@ test('workspace reads real Blogger profile metadata and labels unavailable areas
 });
 
 test('inline workspace JavaScript parses before deployment', () => {
-  const match = html.match(/<script>([\s\S]*?)<\/script>/);
-  assert.ok(match, 'inline application script exists');
-  assert.doesNotThrow(() => new Script(match[1]));
+  const start = html.indexOf('<script>');
+  const end = html.indexOf('</script>', start);
+  assert.ok(start >= 0 && end > start, 'inline application script exists');
+  const source = html.slice(start + '<script>'.length, end);
+  assert.doesNotThrow(() => new Script(source));
 });
