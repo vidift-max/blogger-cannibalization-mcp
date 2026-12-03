@@ -21,8 +21,10 @@ test('backup export uses bounded PostgreSQL cursor batches and private no-cache 
   assert.ok(source.includes('Cache-Control'));
   assert.ok(source.includes('Content-Disposition'));
   assert.ok(source.includes("createHash('sha256')"));
-  assert.ok(source.includes('listPosts(bloggerAuth'));
-  assert.ok(source.includes('listPages(bloggerAuth'));
+  assert.ok(source.includes('iteratePostBatches(bloggerAuth'));
+  assert.ok(source.includes('iteratePageBatches(bloggerAuth'));
+  assert.ok(source.includes('for await (const items of iteratePostBatches'));
+  assert.ok(source.includes('for await (const items of iteratePageBatches'));
   assert.ok(!source.includes('const databaseFiles') && !source.includes('const bloggerFiles'));
   assert.ok(!source.includes('UPDATE oauth_tokens'));
   assert.doesNotMatch(source, /DROP TABLE|TRUNCATE TABLE|DELETE FROM (?!audit_events)/i);
@@ -41,4 +43,11 @@ test('admin page calls protected status and export endpoints with CSRF', () => {
   assert.ok(page.includes('x-csrf-token'));
   assert.ok(page.includes('noindex,nofollow'));
   assert.ok(page.includes('conexão foi interrompida'));
+});
+test('Blogger backup iterators page content instead of collecting entire blogs', async () => {
+  const blogger = readFileSync(new URL('../src/blogger.js', import.meta.url), 'utf8');
+  assert.ok(blogger.includes('export async function* iteratePostBatches'));
+  assert.ok(blogger.includes('export async function* iteratePageBatches'));
+  assert.ok(blogger.includes('maxResults: Math.min(500, Math.max(1, batchSize))'));
+  assert.ok(blogger.includes('if (items.length) yield items'));
 });
