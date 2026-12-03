@@ -126,6 +126,30 @@ test('restores a checksummed archive into an isolated empty PostgreSQL database'
     await zip.finalize();
     await closed;
 
+    const dryRunStdout = execFileSync(process.execPath, [
+      'scripts/restore-admin-backup.js',
+      archivePath
+    ], {
+      cwd: process.cwd(),
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        RESTORE_EXECUTE: 'NO',
+        RESTORE_CONFIRM_DATABASE: process.env.RESTORE_CONFIRM_DATABASE,
+        RESTORE_CONFIRM_EMPTY_DATABASE: 'YES'
+      },
+      timeout: 30000
+    });
+    const dryRunResult = JSON.parse(dryRunStdout);
+    assert.equal(dryRunResult.ok, true);
+    assert.equal(dryRunResult.validated, true);
+    assert.equal(dryRunResult.transaction, 'rolled_back');
+    const remainingObjects = await restoreClient.query(
+      `SELECT COUNT(*)::int AS count FROM information_schema.tables
+       WHERE table_schema='public'`
+    );
+    assert.equal(remainingObjects.rows[0].count, 0, 'dry-run must roll back the schema migration');
+
     const stdout = execFileSync(process.execPath, [
       'scripts/restore-admin-backup.js',
       archivePath
