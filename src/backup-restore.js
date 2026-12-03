@@ -187,3 +187,31 @@ export function assertRowsMatchSchema(tableRows, schemaColumns) {
     }
   }
 }
+
+
+function databaseIdentity(connectionString) {
+  let url;
+  try { url = new URL(connectionString); } catch { throw new Error('A URL do banco de restauração é inválida.'); }
+  if (!['postgres:', 'postgresql:'].includes(url.protocol)) {
+    throw new Error('A conexão de restauração precisa usar PostgreSQL.');
+  }
+  return [url.hostname.toLowerCase(), url.port || '5432', decodeURIComponent(url.pathname.replace(/^\\//, '')), decodeURIComponent(url.username)].join('|');
+}
+
+export function assertIsolatedRestoreTarget({ targetUrl, productionUrl, databaseName, confirmedDatabase, confirmEmpty }) {
+  if (!targetUrl || !productionUrl) {
+    throw new Error('Configure RESTORE_DATABASE_URL e mantenha DATABASE_URL para comparar com a conexão principal.');
+  }
+  if (databaseIdentity(targetUrl) === databaseIdentity(productionUrl)) {
+    throw new Error('A conexão de restauração aponta para o mesmo banco da aplicação. Operação bloqueada.');
+  }
+  if (!/(?:^|[_-])(restore|test|sandbox|recovery)(?:[_-]|$)/i.test(String(databaseName || ''))) {
+    throw new Error('O nome do banco de destino precisa identificar claramente restore, test, sandbox ou recovery.');
+  }
+  if (confirmedDatabase !== databaseName) {
+    throw new Error('A confirmação precisa corresponder exatamente ao nome do banco isolado.');
+  }
+  if (confirmEmpty !== 'YES') {
+    throw new Error('Confirme explicitamente que o banco de destino é vazio e descartável.');
+  }
+}
