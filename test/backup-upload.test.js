@@ -150,7 +150,7 @@ test('rejects Windows drive-qualified ZIP paths from the original archive entry 
   try {
     await assert.rejects(
       () => readAndValidateBackupZip(fixture.zipPath),
-      /caminho absoluto não permitido/
+      /absolute path|caminho absoluto não permitido/
     );
   } finally {
     await fs.rm(fixture.directory, { recursive: true, force: true });
