@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const source = readFileSync(new URL('../src/admin-backup.js', import.meta.url), 'utf8');
-const page = readFileSync(new URL('../public/admin-backup.html', import.meta.url), 'utf8');
+const page = readFileSync(new URL('../private/admin-backup.html', import.meta.url), 'utf8');
 
 test('admin backup fails closed unless ADMIN_EMAILS explicitly authorizes the signed-in account', () => {
   assert.match(source, /process\.env\.ADMIN_EMAILS/);
   assert.match(source, /admin_not_configured_or_forbidden/);
+  assert.match(source, /adminBackupRouter.get\('\/page', requireAdminSession/);
   assert.match(source, /csrf_invalid/);
   assert.match(source, /session_expired/);
 });
