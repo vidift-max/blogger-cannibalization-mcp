@@ -8,8 +8,11 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import archiver from 'archiver';
+import pg from 'pg';
 
-const enabled = Boolean(process.env.DATABASE_URL) &&
+const { Pool } = pg;
+
+const enabled = Boolean(process.env.DATABASE_URL && process.env.RESTORE_DATABASE_URL) &&
   /restore|test|sandbox|recovery/i.test(process.env.RESTORE_CONFIRM_DATABASE || '');
 
 test('restores a checksummed archive into an isolated empty PostgreSQL database', {
@@ -17,6 +20,8 @@ test('restores a checksummed archive into an isolated empty PostgreSQL database'
 }, async () => {
   const { pool, migrate } = await import('../src/db.js');
   const client = await pool.connect();
+  const restorePool = new Pool({ connectionString: process.env.RESTORE_DATABASE_URL, max: 1 });
+  const restoreClient = await restorePool.connect();
   const temp = await mkdtemp(path.join(tmpdir(), 'blogger-restore-integration-'));
   try {
     await migrate();
@@ -130,6 +135,7 @@ test('restores a checksummed archive into an isolated empty PostgreSQL database'
       env: {
         ...process.env,
         RESTORE_EXECUTE: 'YES',
+        RESTORE_CONFIRM_DATABASE: process.env.RESTORE_CONFIRM_DATABASE,
         RESTORE_CONFIRM_EMPTY_DATABASE: 'YES'
       },
       timeout: 30000
@@ -150,12 +156,15 @@ test('restores a checksummed archive into an isolated empty PostgreSQL database'
     );
     assert.deepEqual(counts.rows[0], { users: 1, blogs: 1, posts: 1 });
 
-    const nextId = await client.query("SELECT nextval(pg_get_serial_sequence('public.app_users','id'))::bigint AS id");
+    const nextId = await restoreClient.query("SELECT nextval(pg_get_serial_sequence('public.app_users','id'))::bigint AS id");
     assert.equal(Number(nextId.rows[0].id), 502);
   } finally {
     try { await client.query('TRUNCATE TABLE app_users RESTART IDENTITY CASCADE'); } catch {}
+    try { await restoreClient.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public'); } catch {}
     client.release();
+    restoreClient.release();
     await rm(temp, { recursive: true, force: true });
+    await restorePool.end();
     await pool.end();
   }
 });
