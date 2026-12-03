@@ -168,3 +168,7 @@ Revisar diff, CI, riscos e custos. Abrir PR para revisão. Só publicar em produ
 - **CI #121 — run ID `47100757712`, job ID `144233565759`, commit `0eba693595301850b04b11364d2d2e916ffcbad0`:** sucesso em `npm run check` e `npm test` para o fallback legado.
 - **CI #122 — run ID `47100787641`, job ID `144233669234`, commit `54119f75d3257b857faf3a48799026028601c59a`:** sucesso em `npm run check` e `npm test`; inclui testes de resolução legada, e-mail ambíguo e blog cadastrado omitido do manifesto.
 - Os commits de documentação posteriores a `54119f75...` ainda precisam de CI própria antes de declarar o HEAD mais recente validado.
+
+
+- **CI #123 — run ID `47100954771`, commit `e0cf5eab2ce5e0f721b171e561a4cd1d98e20a49`:** sucesso em `npm run check` e `npm test` após a documentação da compatibilidade legada.
+- **CI #124 — run ID `47100981818`, job ID `144234353903`, commit `a89e6d6f487707754b97c3d8965162750908bf91`:** sucesso em `npm run check` e `npm test`; o HEAD completo com a documentação de fechamento foi validado.
