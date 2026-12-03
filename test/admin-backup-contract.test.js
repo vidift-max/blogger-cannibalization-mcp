@@ -89,3 +89,10 @@ test('admin backup page displays live per-blog counts and received bytes without
   assert.ok(page.includes('integridade interna deve ser validada'));
   assert.ok(page.includes('no-store'));
 });
+
+
+test('admin backup page inline JavaScript parses successfully', () => {
+  const script = page.match(/<script>([\\s\\S]*?)<\\/script>/)?.[1];
+  assert.ok(script, 'inline browser script must exist');
+  assert.doesNotThrow(() => new Function(script));
+});
