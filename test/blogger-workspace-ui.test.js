@@ -67,3 +67,14 @@ test('page proposal review exposes explicit approval and guarded backup restore'
   assert.match(routes, /status='restoring'/);
   assert.match(routes, /blogger_page_changed/);
 });
+
+
+test('page proposal migration allows guarded in-progress states and exposes comparison data', () => {
+  assert.match(migration, /status IN \('pending','applying','applied','restoring','restored','rejected'\)/);
+  assert.match(routes, /router\.get\('\/page-proposals\/:id'/);
+  assert.match(routes, /previous_html,pb\.proposed_html/);
+  assert.match(html, /Ver comparação/);
+  assert.match(html, /pageOldPreview/);
+  assert.match(html, /pageNewPreview/);
+  assert.match(html, /sandbox=""/);
+});
