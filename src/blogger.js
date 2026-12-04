@@ -228,7 +228,7 @@ export async function updatePost(auth, blogId, postId, html) {
     postId
   });
 
-  return api.posts.update({
+  const response = await api.posts.update({
     blogId,
     postId,
     requestBody: {
@@ -236,6 +236,7 @@ export async function updatePost(auth, blogId, postId, html) {
       content: html
     }
   });
+  return response.data;
 }
 
 /*
