@@ -78,3 +78,11 @@ test('page proposal migration allows guarded in-progress states and exposes comp
   assert.match(html, /pageNewPreview/);
   assert.match(html, /sandbox=""/);
 });
+
+
+test('pending page proposals can be explicitly rejected without publishing', () => {
+  assert.match(html, /Rejeitar proposta/);
+  assert.match(html, /\/page-proposals\/\+encodeURIComponent\(btn\.dataset\.id\)\+['"]\/reject/);
+  assert.match(routes, /router\.post\('\/page-proposals\/:id\/reject'/);
+  assert.match(routes, /status='rejected'/);
+});
