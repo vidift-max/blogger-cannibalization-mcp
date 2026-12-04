@@ -690,3 +690,18 @@ test('standalone demo drawer keeps keyboard focus contained and hidden sidebar i
   assert.match(demo,/document\.activeElement===last/);
   assert.match(demo,/addEventListener\('resize'/);
 });
+
+
+test('standalone demo drawer locks background scrolling and restores the previous focus target',()=>{
+  const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');
+  assert.match(demo,/document\.body\.style\.overflow='hidden'/);
+  assert.match(demo,/document\.body\.style\.overflow=previousOverflow/);
+  assert.match(demo,/returnFocus&&returnFocus\.isConnected\?returnFocus:hamb/);
+  assert.match(demo,/document\.addEventListener\('focusin'/);
+});
+
+test('standalone demo drawer releases its scroll lock when the page is hidden',()=>{
+  const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');
+  assert.match(demo,/addEventListener\('pagehide'/);
+  assert.match(demo,/if\(app\.classList\.contains\('open'\)\)close\(false\)/);
+});
