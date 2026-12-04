@@ -158,6 +158,7 @@ function validateBloggerBackup(files, manifest, tableRows) {
 
   const actualByKind = { articles: 0, pages: 0 };
   const partNumbers = new Map();
+  const actualBlogDirectories = new Set();
   let bloggerFilesChecked = 0;
   for (const [name, buffer] of files) {
     if (!name.startsWith('blogger/')) continue;
@@ -165,6 +166,7 @@ function validateBloggerBackup(files, manifest, tableRows) {
     if (!match) throw new Error('Arquivo Blogger fora do padrão esperado: ' + name);
     bloggerFilesChecked += 1;
     const [, directory, kind, partText] = match;
+    actualBlogDirectories.add(directory);
     const ownerId = directoryOwners.get(directory);
     if (!ownerId) throw new Error('Arquivo Blogger sem blog correspondente no manifesto: ' + name);
     const record = byId.get(ownerId);
@@ -227,6 +229,7 @@ function validateBloggerBackup(files, manifest, tableRows) {
   // Keep the established public shape stable; expose file count internally
   // for the admin response without changing deep equality of existing callers.
   Object.defineProperty(coverage, 'files', { value: bloggerFilesChecked, enumerable: false });
+  Object.defineProperty(coverage, 'directories', { value: actualBlogDirectories.size, enumerable: false });
   return coverage;
 }
 
