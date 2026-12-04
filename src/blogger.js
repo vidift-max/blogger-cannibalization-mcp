@@ -186,7 +186,7 @@ export async function getPage(auth, blogId, pageId) {
 export async function updatePage(auth, blogId, pageId, html) {
   const api = google.blogger({ version: 'v3', auth });
   const existing = await api.pages.get({ blogId, pageId });
-  return api.pages.update({ blogId, pageId, requestBody: { ...existing.data, content: html } });
+  return api.pages.update({ blogId, pageId, requestBody: { title: existing.data.title, content: html } });
 }
 
 export async function getBlog(auth, blogId) {
