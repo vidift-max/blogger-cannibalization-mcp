@@ -201,3 +201,20 @@ test('article proposal write errors release the applying state for a guarded ret
   assert.ok(routes.includes("SET status='pending'"));
   assert.ok(routes.includes("WHERE id=$1 AND user_id=$2 AND status='applying'"));
 });
+
+
+test('Blogger post update returns the canonical updated resource', () => {
+  assert.ok(blogger.includes('const response = await api.posts.update({'));
+  assert.ok(blogger.includes('return response.data;'));
+});
+
+test('article approval refreshes the local Blogger version timestamp', () => {
+  assert.ok(routes.includes('updatedPost = await updatePost('));
+  assert.ok(routes.includes('updated_at=COALESCE($3,updated_at)'));
+  assert.ok(routes.includes('updatedPost?.updated ? new Date(updatedPost.updated) : null'));
+});
+
+test('article restore refreshes the local Blogger version timestamp', () => {
+  assert.ok(routes.includes('restoredPost = await updatePost('));
+  assert.ok(routes.includes('restoredPost?.updated ? new Date(restoredPost.updated) : null'));
+});
