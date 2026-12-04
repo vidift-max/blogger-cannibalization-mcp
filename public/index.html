@@ -125,6 +125,9 @@ body{background:#f8f9fa;color:var(--bi-ink)}
   var blogScanErrors={};
   var scanInProgress=false;
   var $=function(id){return document.getElementById(id);};
+  var selectedBlogStorageKey='blogger-intelligence:selected-blog';
+  function readSessionPreference(key){try{return sessionStorage.getItem(key)||'';}catch(error){return '';}}
+  function writeSessionPreference(key,value){try{if(value)sessionStorage.setItem(key,String(value));else sessionStorage.removeItem(key);}catch(error){/* Storage can be unavailable in private browsing. */}}
   function esc(value){return String(value==null?'':value).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
   async function api(path,options){
     options=options||{};
@@ -173,13 +176,22 @@ body{background:#f8f9fa;color:var(--bi-ink)}
     modalReturnFocus=null;
     if(target && target.isConnected && typeof target.focus==='function')target.focus();
   }
-  function setPanel(id){
+  function setPanel(id,options){
+    options=options||{};
     document.querySelectorAll('.bi-panel').forEach(function(panel){panel.hidden=panel.id!==id;});
     document.querySelectorAll('.bi-tab').forEach(function(tab){var active=tab.dataset.panel===id;tab.setAttribute('aria-selected',String(active));tab.tabIndex=active?0:-1;});
     var tab=document.querySelector('.bi-tab[data-panel="'+id+'"]');$('pageTitle').textContent=tab?tab.textContent:'Visão geral';
-    if(history.replaceState) history.replaceState(null,'','#'+id);
+    if(options.updateHistory!==false && history.pushState && location.hash!=='#'+id)history.pushState(null,'','#'+id);
     window.dispatchEvent(new Event('bc:panelchange'));
   }
+  function syncPanelFromLocation(){
+    var id=location.hash.replace(/^#/,'');
+    var panel=id&&document.getElementById(id);
+    if(panel&&panel.classList.contains('bi-panel'))setPanel(id,{updateHistory:false});
+    else setPanel('painel',{updateHistory:false});
+  }
+  window.addEventListener('popstate',syncPanelFromLocation);
+  window.addEventListener('hashchange',syncPanelFromLocation);
   document.querySelectorAll('.bi-tab').forEach(function(tab){
     tab.addEventListener('click',function(){setPanel(tab.dataset.panel);});
     tab.addEventListener('keydown',function(event){
@@ -212,13 +224,16 @@ body{background:#f8f9fa;color:var(--bi-ink)}
   });
   function renderBlogs(){
     $('blogSelect').innerHTML=blogs.map(function(b){return '<option value="'+esc(b.id)+'">'+esc(b.name)+'</option>';}).join('');
-    if(!blogs.length){$('blogSelect').innerHTML='<option value="">Nenhum blog encontrado</option>';return;}
+    if(!blogs.length){selectedBlogId='';writeSessionPreference(selectedBlogStorageKey,'');$('blogSelect').innerHTML='<option value="">Nenhum blog encontrado</option>';return;}
+    var rememberedBlogId=readSessionPreference(selectedBlogStorageKey);
+    if(rememberedBlogId&&blogs.some(function(b){return String(b.id)===rememberedBlogId;}))selectedBlogId=rememberedBlogId;
     if(!blogs.some(function(b){return String(b.id)===String(selectedBlogId);})) selectedBlogId=String(blogs[0].id);
+    writeSessionPreference(selectedBlogStorageKey,selectedBlogId);
     $('blogSelect').value=selectedBlogId;
     $('blogList').innerHTML=blogs.map(function(b){
       return '<article class="bi-blog"><div class="bi-row"><div><strong>'+esc(b.name)+'</strong><div class="bi-muted">'+esc(b.url)+'</div></div><button class="bi-btn secondary choose-blog" data-id="'+esc(b.id)+'" type="button"'+(scanInProgress?' disabled':'')+'>Abrir</button></div></article>';
     }).join('');
-    document.querySelectorAll('.choose-blog').forEach(function(btn){btn.onclick=function(){if(scanInProgress)return;selectedBlogId=String(btn.dataset.id);$('blogSelect').value=selectedBlogId;loadStatus().then(function(){return loadSelectedBlogData(false);}).catch(function(e){status(e.message,'error');});};});
+    document.querySelectorAll('.choose-blog').forEach(function(btn){btn.onclick=function(){if(scanInProgress)return;selectedBlogId=String(btn.dataset.id);writeSessionPreference(selectedBlogStorageKey,selectedBlogId);$('blogSelect').value=selectedBlogId;loadStatus().then(function(){return loadSelectedBlogData(false);}).catch(function(e){status(e.message,'error');});};});
   }
   async function loadBlogs(){
     var data=await api('/blogs');blogs=data.blogs||[];renderBlogs();
@@ -545,12 +560,12 @@ body{background:#f8f9fa;color:var(--bi-ink)}
       await loadBlogs();
       renderGlobalSummary();
       if(selectedBlogId)await loadBlogProfile(String(selectedBlogId));
-      var hash=location.hash.replace('#','');if(hash&&document.getElementById(hash)&&document.getElementById(hash).classList.contains('bi-panel'))setPanel(hash);
+      syncPanelFromLocation();
           loadPageProposals();
           loadArticleProposals();
     }catch(error){$('auth').hidden=false;}
   }
-  $('blogSelect').addEventListener('change',function(){selectedBlogId=this.value;loadStatus().then(function(){return loadSelectedBlogData(false);}).catch(function(e){status(e.message,'error');});});
+  $('blogSelect').addEventListener('change',function(){selectedBlogId=this.value;writeSessionPreference(selectedBlogStorageKey,selectedBlogId);loadStatus().then(function(){return loadSelectedBlogData(false);}).catch(function(e){status(e.message,'error');});});
   $('refresh').onclick=function(){loadBlogs().catch(function(e){status(e.message,'error');});};
   $('scan').onclick=scanAll;
   $('refreshPageProposals').onclick=loadPageProposals;
