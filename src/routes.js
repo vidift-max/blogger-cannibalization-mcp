@@ -1415,6 +1415,29 @@ router.get('/proposals/:id', currentUser, async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+router.post('/proposals/:id/reject', currentUser, requireCsrf, async (req, res, next) => {
+  try {
+    const result = await query(
+      `UPDATE post_backups pb
+       SET status='rejected'
+       FROM posts p
+       WHERE pb.id=$1
+         AND pb.post_id=p.id
+         AND pb.user_id=$2
+         AND p.user_id=$2
+         AND pb.status='pending'
+       RETURNING pb.id,pb.post_id`,
+      [req.params.id, req.user.id]
+    );
+    if (!result.rowCount) return res.status(409).json({ error: 'proposal_not_pending_or_not_found' });
+    await audit(req.user.id, 'proposal_rejected', {
+      proposalId: result.rows[0].id,
+      postId: result.rows[0].post_id
+    });
+    res.json({ ok: true, message: 'Proposta rejeitada. Nenhuma alteração foi enviada ao Blogger.' });
+  } catch (e) { next(e); }
+});
+
 router.post(
   '/proposals/:id/approve',
   currentUser,
