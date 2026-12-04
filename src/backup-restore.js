@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync, unlinkSync, openSync, readSync, closeSync } from 'node:fs';
+import { unlinkSync, openSync, readSync, closeSync } from 'node:fs';
 
 const IDENTIFIER = /^[a-z_][a-z0-9_]*$/i;
 const SAFE_BACKUP_PATH = /^(?:database\/schema-inventory\.json|database\/tables\/[a-z_][a-z0-9_]*\/part-\d{5}\.json|blogger\/[a-zA-Z0-9_-]+\/(?:articles|pages)\/part-\d{5}\.json)$/i;
@@ -240,14 +240,13 @@ function readPostgresPartIncrementally(filePath, expectedTable, expectedPart, sc
   const chunk = Buffer.allocUnsafe(64 * 1024);
   let chunkLength = 0;
   let chunkOffset = 0;
-  let eof = false;
   let pushed = null;
   const nextByte = () => {
     if (pushed !== null) { const value = pushed; pushed = null; return value; }
     if (chunkOffset >= chunkLength) {
       chunkLength = readSync(fd, chunk, 0, chunk.length, null);
       chunkOffset = 0;
-      if (!chunkLength) { eof = true; return -1; }
+      if (!chunkLength) return -1;
     }
     return chunk[chunkOffset++];
   };
