@@ -223,7 +223,11 @@ function validateBloggerBackup(files, manifest, tableRows) {
   if (actualByKind.articles !== blogger.articles || actualByKind.pages !== blogger.pages) {
     throw new Error('Totais globais de artigos/páginas Blogger divergentes do conteúdo do ZIP.');
   }
-  return { blogs: byId.size, files: bloggerFilesChecked, articles: actualByKind.articles, pages: actualByKind.pages };
+  const coverage = { blogs: byId.size, articles: actualByKind.articles, pages: actualByKind.pages };
+  // Keep the established public shape stable; expose file count internally
+  // for the admin response without changing deep equality of existing callers.
+  Object.defineProperty(coverage, 'files', { value: bloggerFilesChecked, enumerable: false });
+  return coverage;
 }
 
 export function validateBackupEntries(files, { checksumsVerified = false } = {}) {
