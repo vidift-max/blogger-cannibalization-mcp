@@ -668,3 +668,15 @@ test('nested settings destinations retain Settings as their parent navigation co
   assert.ok(shell.includes("['dominio','adsense','seo'].includes(active.id)"));
   assert.ok(shell.includes("settingsLink.setAttribute('aria-current','location')"));
 });
+
+
+test('standalone visual demo is offline, clearly fictional, and exposes the requested areas',()=>{
+  const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');
+  for(const id of ['painel','artigos','paginas','tema','configuracoes','dominio','adsense','seo']) assert.match(demo,new RegExp('id="'+id+'"'));
+  assert.match(demo,/MODO DEMONSTRAÇÃO/);
+  assert.match(demo,/dados fictícios/);
+  assert.match(demo,/Backup e recuperação/);
+  assert.doesNotMatch(demo,/<script[^>]+src=/i);
+  assert.doesNotMatch(demo,/fetch\s*\(|XMLHttpRequest|\/api\//i);
+  assert.doesNotMatch(demo,/googleapis|blogger\.googleapis|client_secret|access_token/i);
+});
