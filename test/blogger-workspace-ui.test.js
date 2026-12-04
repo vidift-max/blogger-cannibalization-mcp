@@ -274,3 +274,50 @@ test('global scan summary still displays failures when every blog analysis fails
   assert.ok(html.includes("var failed=Object.keys(blogScanErrors).length"));
   assert.ok(html.includes("failed?'<ul class=\"bi-muted\">'+errorDetails+'</ul>':''"));
 });
+
+
+test('workspace sections implement semantic tab and tabpanel relationships', () => {
+  assert.ok(html.includes('role="tablist"'));
+  for (const id of ['painel','conteudo','paginas','estrutura','configuracoes','dominio','adsense','seo']) {
+    assert.ok(html.includes('id="tab-'+id+'" role="tab" aria-controls="'+id+'"'));
+    assert.ok(html.includes('id="'+id+'" class="bi-panel" role="tabpanel" aria-labelledby="tab-'+id+'"'));
+  }
+});
+
+test('workspace tabs support arrow, Home and End keyboard navigation', () => {
+  assert.ok(html.includes("event.key==='ArrowRight'"));
+  assert.ok(html.includes("event.key==='ArrowLeft'"));
+  assert.ok(html.includes("event.key==='Home'"));
+  assert.ok(html.includes("event.key==='End'"));
+  assert.ok(html.includes('tabs[next].focus()'));
+});
+
+test('only the active workspace tab participates in sequential keyboard navigation', () => {
+  assert.ok(html.includes('tab.tabIndex=active?0:-1'));
+  assert.ok(html.includes('tabindex="0" data-panel="painel"'));
+  assert.ok(html.includes('tabindex="-1" data-panel="conteudo"'));
+});
+
+test('blog card actions are disabled and guarded during a multi-blog scan', () => {
+  assert.ok(html.includes("var scanInProgress=false"));
+  assert.ok(html.includes("(scanInProgress?' disabled':'')"));
+  assert.ok(html.includes("if(scanInProgress)return;selectedBlogId=String(btn.dataset.id)"));
+  assert.ok(html.includes("scanInProgress=true;$('app').setAttribute('aria-busy','true')"));
+});
+
+test('scan completion is announced as an error when any blog failed', () => {
+  assert.ok(html.includes("failed?'error':'success'"));
+  assert.ok(html.includes("failed?'concluído parcialmente':'concluído'"));
+});
+
+test('application exposes busy state during the full scan and clears it afterward', () => {
+  assert.ok(html.includes("$('app').setAttribute('aria-busy','true')"));
+  assert.ok(html.includes("$('app').removeAttribute('aria-busy')"));
+  assert.ok(html.includes('scanInProgress=false'));
+});
+
+test('page inventory distinguishes an unsuccessful request from a confirmed empty inventory', () => {
+  assert.ok(html.includes('if(!inventory)'));
+  assert.ok(html.includes('A consulta de páginas não foi concluída'));
+  assert.ok(html.includes('Nenhuma página foi retornada para este blog.'));
+});
