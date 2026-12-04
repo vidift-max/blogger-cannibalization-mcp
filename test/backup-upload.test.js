@@ -143,8 +143,9 @@ test('verifies checksums and retains only Blogger IDs instead of HTML bodies', a
     { name: 'manifest.json', data: Buffer.from(JSON.stringify(manifest)) },
     { name: bloggerPath, data: bloggerPayload }
   ]);
+  let result;
   try {
-    const result = await readAndValidateBackupZip(fixture.zipPath);
+    result = await readAndValidateBackupZip(fixture.zipPath);
     assert.equal(result.checksumsVerified, true);
     const compact = JSON.parse(result.files.get(bloggerPath).toString('utf8'));
     assert.equal(compact.items[0].blogger_post_id, 'post-1');
