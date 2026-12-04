@@ -1559,8 +1559,9 @@ router.post(
         });
       }
 
+      let updatedPost;
       try {
-        await updatePost(
+        updatedPost = await updatePost(
           auth,
           row.blogger_blog_id,
           row.blogger_post_id,
@@ -1591,14 +1592,14 @@ router.post(
       await query(
         `UPDATE posts
          SET content_html=$1,
-             content_text=$2
-         WHERE id=$3
-           AND user_id=$4`,
+             content_text=$2,
+             updated_at=COALESCE($3,updated_at)
+         WHERE id=$4
+           AND user_id=$5`,
         [
           row.proposed_html,
-          stripHtml(
-            row.proposed_html
-          ),
+          stripHtml(row.proposed_html),
+          updatedPost?.updated ? new Date(updatedPost.updated) : null,
           row.post_id,
           req.user.id
         ]
@@ -1737,8 +1738,9 @@ router.post(
         });
       }
 
+      let restoredPost;
       try {
-        await updatePost(auth, row.blogger_blog_id, row.blogger_post_id, row.previous_html);
+        restoredPost = await updatePost(auth, row.blogger_blog_id, row.blogger_post_id, row.previous_html);
       } catch (writeError) {
         await query(
           `UPDATE post_backups SET status='applied'
@@ -1764,14 +1766,14 @@ router.post(
       await query(
         `UPDATE posts
          SET content_html=$1,
-             content_text=$2
-         WHERE id=$3
-           AND user_id=$4`,
+             content_text=$2,
+             updated_at=COALESCE($3,updated_at)
+         WHERE id=$4
+           AND user_id=$5`,
         [
           row.previous_html,
-          stripHtml(
-            row.previous_html
-          ),
+          stripHtml(row.previous_html),
+          restoredPost?.updated ? new Date(restoredPost.updated) : null,
           row.post_id,
           req.user.id
         ]
