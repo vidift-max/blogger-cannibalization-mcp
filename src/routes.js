@@ -1389,6 +1389,23 @@ router.get(
  * ============================================================
  */
 
+router.get('/proposals/:id', currentUser, async (req, res, next) => {
+  try {
+    const result = await query(
+      `SELECT pb.id,pb.post_id,pb.previous_html,pb.proposed_html,pb.status,
+              pb.created_at,pb.base_updated_at,pb.applied_at,pb.restored_at,
+              p.title,p.url
+       FROM post_backups pb
+       JOIN posts p ON p.id=pb.post_id
+       WHERE pb.id=$1 AND pb.user_id=$2 AND p.user_id=$2`,
+      [req.params.id, req.user.id]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: 'proposal_not_found' });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ proposal: result.rows[0] });
+  } catch (e) { next(e); }
+});
+
 router.post(
   '/proposals/:id/approve',
   currentUser,
@@ -1471,17 +1488,19 @@ router.post(
         'COMMIT'
       );
 
-      const auth =
-        await authForUser(
-          req.user.id
+      let auth;
+      let live;
+      try {
+        auth = await authForUser(req.user.id);
+        live = await getPost(auth, row.blogger_blog_id, row.blogger_post_id);
+      } catch (readError) {
+        await query(
+          `UPDATE post_backups SET status='pending'
+           WHERE id=$1 AND user_id=$2 AND status='applying'`,
+          [row.id, req.user.id]
         );
-
-      const live =
-        await getPost(
-          auth,
-          row.blogger_blog_id,
-          row.blogger_post_id
-        );
+        throw readError;
+      }
 
       const baseUpdatedAt = new Date(row.base_updated_at).getTime();
       const liveUpdatedAt = new Date(live.updated || '').getTime();
@@ -1639,8 +1658,19 @@ router.post(
         return res.status(409).json({ error: 'backup_not_applied' });
       }
 
-      const auth = await authForUser(req.user.id);
-      const live = await getPost(auth, row.blogger_blog_id, row.blogger_post_id);
+      let auth;
+      let live;
+      try {
+        auth = await authForUser(req.user.id);
+        live = await getPost(auth, row.blogger_blog_id, row.blogger_post_id);
+      } catch (readError) {
+        await query(
+          `UPDATE post_backups SET status='applied'
+           WHERE id=$1 AND user_id=$2 AND status='restoring'`,
+          [row.id, req.user.id]
+        );
+        throw readError;
+      }
       const appliedAt = new Date(row.applied_at || '').getTime();
       const liveUpdatedAt = new Date(live.updated || '').getTime();
       if (!Number.isFinite(appliedAt) || !Number.isFinite(liveUpdatedAt)) {
