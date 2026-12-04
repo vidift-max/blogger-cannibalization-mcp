@@ -15,6 +15,9 @@
       {href:'/#adsense',label:'AdSense',icon:'◉',id:'adsense'},
       {href:'/#seo',label:'SEO e canibalização',icon:'◎',id:'seo'}
     ];
+    if(!content.id)content.id='bc-main-content';
+    if(!content.hasAttribute('tabindex'))content.setAttribute('tabindex','-1');
+    if(!content.hasAttribute('aria-label'))content.setAttribute('aria-label','Conteúdo principal do Blogger Intelligence');
     const shell=document.createElement('div');
     shell.className='bc-shell';
     const sidebar=document.createElement('aside');
@@ -35,6 +38,19 @@
     shell.append(sidebar,workspace);
     workspace.append(top,area);
     area.append(content);
+    const skip=document.createElement('a');
+    skip.className='bc-skip-link';
+    skip.href='#'+content.id;
+    skip.textContent='Pular para o conteúdo principal';
+    workspace.insertBefore(skip,top);
+    skip.addEventListener('click',()=>{content.focus();});
+    const live=document.createElement('div');
+    live.className='bc-live';
+    live.setAttribute('role','status');
+    live.setAttribute('aria-live','polite');
+    live.setAttribute('aria-atomic','true');
+    live.id='bc-navigation-status';
+    workspace.append(live);
     const menu=top.querySelector('.bc-menu');
     const backdrop=document.createElement('button');
     backdrop.className='bc-backdrop';
@@ -72,15 +88,21 @@
     backdrop.addEventListener('click',()=>closeMenu());
     const markActive=()=>{
       const hash=location.hash.replace('#','')||'painel';
+      const active=items.find(item=>item.id===hash)||items[0];
       sidebar.querySelectorAll('.bc-nav a').forEach(link=>{
-        if(link.dataset.section===hash) link.setAttribute('aria-current','page');
+        if(link.dataset.section===active.id) link.setAttribute('aria-current','page');
         else link.removeAttribute('aria-current');
       });
+      const heading=top.querySelector('.bc-context');
+      if(heading){heading.innerHTML='';const strong=document.createElement('strong');strong.textContent=active.label;heading.append(strong);}
+      live.textContent='Área atual: '+active.label;
+      menu.setAttribute('aria-label',shell.classList.contains('bc-menu-open')?'Fechar menu':'Abrir menu');
     };
     sidebar.querySelectorAll('.bc-nav a').forEach(link=>{
       link.addEventListener('click',()=>{if(isMobile())closeMenu({restoreFocus:false});});
     });
     window.addEventListener('hashchange',markActive);
+    window.addEventListener('popstate',markActive);
     window.addEventListener('bc:panelchange',markActive);
     document.addEventListener('click',event=>{
       if(isMobile() && shell.classList.contains('bc-menu-open') &&
