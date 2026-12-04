@@ -20,7 +20,9 @@ import {
   listPages,
   getBlog,
   getPost,
-  updatePost
+  updatePost,
+  getPage,
+  updatePage
 } from './blogger.js';
 import { analyzePosts } from './analysis.js';
 import { countChangedSections } from './diff-count.js';
@@ -988,6 +990,86 @@ router.get(
   }
 );
 
+
+/*
+ * Propostas de edição de páginas Blogger — backup antes de qualquer publicação.
+ */
+router.post('/pages/:pageId/proposals', currentUser, requireCsrf, async (req, res, next) => {
+  try {
+    const { html, blogId } = req.body || {};
+    if (typeof html !== 'string' || !html.trim() || html.length > 1000000 || !blogId) {
+      return res.status(400).json({ error: 'invalid_page_proposal' });
+    }
+    const owned = await query('SELECT id,blogger_blog_id FROM blogs WHERE id=$1 AND user_id=$2', [blogId, req.user.id]);
+    if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
+    const auth = await authForUser(req.user.id);
+    const live = await getPage(auth, owned.rows[0].blogger_blog_id, req.params.pageId);
+    const saved = await query(
+      `INSERT INTO page_backups(user_id,blog_id,blogger_page_id,previous_html,proposed_html,base_updated_at)
+       VALUES($1,$2,$3,$4,$5,$6) RETURNING id,status,created_at`,
+      [req.user.id, owned.rows[0].id, String(req.params.pageId), live.content || '', html, live.updated || null]
+    );
+    await audit(req.user.id, 'page_proposal_created', { proposalId: saved.rows[0].id, blogId: owned.rows[0].id, bloggerPageId: String(req.params.pageId) });
+    res.status(201).json({ proposal: saved.rows[0], message: 'Proposta de página salva com backup do conteúdo atual. Nada foi publicado.' });
+  } catch (e) { next(e); }
+});
+
+router.get('/page-proposals', currentUser, async (req, res, next) => {
+  try {
+    const result = await query(
+      `SELECT pb.id,pb.blog_id,pb.blogger_page_id,pb.status,pb.created_at,pb.applied_at,b.name AS blog_name
+       FROM page_backups pb JOIN blogs b ON b.id=pb.blog_id
+       WHERE pb.user_id=$1 AND b.user_id=$1 ORDER BY pb.id DESC LIMIT 100`,
+      [req.user.id]
+    );
+    res.json({ proposals: result.rows });
+  } catch (e) { next(e); }
+});
+
+router.post('/page-proposals/:id/approve', currentUser, requireCsrf, async (req, res, next) => {
+  try {
+    const result = await query(
+      `SELECT pb.*,b.blogger_blog_id FROM page_backups pb JOIN blogs b ON b.id=pb.blog_id
+       WHERE pb.id=$1 AND pb.user_id=$2 AND b.user_id=$2`,
+      [req.params.id, req.user.id]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: 'page_proposal_not_found' });
+    const proposal = result.rows[0];
+    if (proposal.status !== 'pending') return res.status(409).json({ error: 'page_proposal_not_pending' });
+    const auth = await authForUser(req.user.id);
+    const live = await getPage(auth, proposal.blogger_blog_id, proposal.blogger_page_id);
+    if (proposal.base_updated_at && live.updated &&
+        new Date(live.updated).getTime() !== new Date(proposal.base_updated_at).getTime()) {
+      return res.status(409).json({ error: 'blogger_page_changed', message: 'A página mudou no Blogger depois da criação da proposta. Gere uma nova proposta.' });
+    }
+    await updatePage(auth, proposal.blogger_blog_id, proposal.blogger_page_id, proposal.proposed_html);
+    await query("UPDATE page_backups SET status='applied',applied_at=now() WHERE id=$1 AND user_id=$2 AND status='pending'", [proposal.id, req.user.id]);
+    await audit(req.user.id, 'page_proposal_applied', { proposalId: proposal.id, blogId: proposal.blog_id });
+    res.json({ ok: true, backupId: proposal.id, message: 'Página atualizada no Blogger. O backup anterior foi preservado.' });
+  } catch (e) { next(e); }
+});
+
+router.post('/page-proposals/:id/restore', currentUser, requireCsrf, async (req, res, next) => {
+  try {
+    const result = await query(
+      `SELECT pb.*,b.blogger_blog_id FROM page_backups pb JOIN blogs b ON b.id=pb.blog_id
+       WHERE pb.id=$1 AND pb.user_id=$2 AND b.user_id=$2`,
+      [req.params.id, req.user.id]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: 'page_backup_not_found' });
+    const backup = result.rows[0];
+    if (backup.status !== 'applied') return res.status(409).json({ error: 'page_backup_not_applied' });
+    const auth = await authForUser(req.user.id);
+    const live = await getPage(auth, backup.blogger_blog_id, backup.blogger_page_id);
+    if (backup.applied_at && live.updated && new Date(live.updated).getTime() > new Date(backup.applied_at).getTime()) {
+      return res.status(409).json({ error: 'blogger_page_changed', message: 'A página foi alterada depois da publicação; restauração bloqueada para evitar sobrescrever alterações novas.' });
+    }
+    await updatePage(auth, backup.blogger_blog_id, backup.blogger_page_id, backup.previous_html);
+    await query("UPDATE page_backups SET status='restored',restored_at=now() WHERE id=$1 AND user_id=$2 AND status='applied'", [backup.id, req.user.id]);
+    await audit(req.user.id, 'page_proposal_restored', { proposalId: backup.id, blogId: backup.blog_id });
+    res.json({ ok: true, backupId: backup.id, message: 'Backup restaurado no Blogger.' });
+  } catch (e) { next(e); }
+});
 
 /*
  * ============================================================
