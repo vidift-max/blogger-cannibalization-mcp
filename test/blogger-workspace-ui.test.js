@@ -515,7 +515,7 @@ test('main workspace content receives a stable target ID when missing', () => {
 test('main workspace content can receive keyboard focus from the skip link', () => {
   const shell = readFileSync(new URL('../public/blogger-shell.js', import.meta.url), 'utf8');
   assert.ok(shell.includes("if(!content.hasAttribute('tabindex'))content.setAttribute('tabindex','-1')"));
-  assert.ok(shell.includes('skip.addEventListener(\'click\',()=>{content.focus();})'));
+  assert.ok(shell.includes('skip.addEventListener(\'click\',event=>{event.preventDefault();content.focus();})'));
 });
 
 test('main workspace content has a descriptive accessible label when none exists', () => {
