@@ -42,3 +42,16 @@ test('article editing creates a proposal rather than publishing directly', () =>
   assert.match(routes, /INSERT INTO post_backups/);
   assert.doesNotMatch(html, /updatePost\(/);
 });
+
+
+test('page editing creates a backed-up proposal and requires separate approval', () => {
+  assert.match(html, /class="bi-btn edit-page"/);
+  assert.match(html, /openPageEditor/);
+  assert.match(html, /\/pages\/\+encodeURIComponent\(page\.blogger_page_id\)\+['"]\/proposals/);
+  assert.match(html, /sandbox=""/);
+  assert.match(routes, /CREATE TABLE IF NOT EXISTS page_backups/);
+  assert.match(routes, /router\.post\('\/page-proposals\/:id\/approve'/);
+  assert.match(routes, /router\.post\('\/page-proposals\/:id\/restore'/);
+  assert.match(blogger, /export async function getPage/);
+  assert.match(blogger, /export async function updatePage/);
+});
