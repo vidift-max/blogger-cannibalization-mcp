@@ -265,6 +265,8 @@ export function validateBackupEntries(files) {
     if (actual !== expected) throw new Error('Checksum divergente: ' + name);
   }
 
+  const archiveFileNames = [...files.keys()];
+
   const schemaBuffer = files.get('database/schema-inventory.json');
   if (!schemaBuffer) throw new Error('Inventário do schema ausente.');
   let schema;
@@ -301,12 +303,15 @@ export function validateBackupEntries(files) {
         throw new Error('Estrutura ou contagem inválida: ' + file);
       }
       rows.push(...part.rowsData);
+      // The checksum has already been verified; release the original JSON
+      // Buffer now that its rows are represented in the normalized row set.
+      files.delete(file);
     }
     if (rows.length !== table.rows) throw new Error('Contagem total divergente na tabela ' + name);
     tableRows.set(name, rows);
   }
 
-  const extraTableFiles = [...files.keys()].filter(name =>
+  const extraTableFiles = archiveFileNames.filter(name =>
     name.startsWith('database/tables/') && !referencedFiles.has(name)
   );
   if (extraTableFiles.length) throw new Error('Existem arquivos de tabela não listados no manifesto.');
@@ -316,12 +321,6 @@ export function validateBackupEntries(files) {
   }
   for (const table of schemaTables) {
     if (!table || !IDENTIFIER.test(table)) throw new Error('Tabela inválida no inventário do schema.');
-  }
-  // Table JSON has already been parsed into the small relational row set.
-  // Drop its original archive buffers before parsing potentially larger Blogger
-  // content parts, keeping the validation peak bounded by one phase at a time.
-  for (const name of referencedFiles) {
-    if (name.startsWith('database/tables/')) files.delete(name);
   }
   const bloggerCoverage = validateBloggerBackup(files, manifest, tableRows);
   return { manifest, schema, tableRows, tableNames: [...tableNames], bloggerCoverage };
