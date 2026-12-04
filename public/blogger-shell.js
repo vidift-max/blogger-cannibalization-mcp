@@ -43,7 +43,7 @@
     skip.href='#'+content.id;
     skip.textContent='Pular para o conteúdo principal';
     workspace.insertBefore(skip,top);
-    skip.addEventListener('click',()=>{content.focus();});
+    skip.addEventListener('click',event=>{event.preventDefault();content.focus();});
     const live=document.createElement('div');
     live.className='bc-live';
     live.setAttribute('role','status');
