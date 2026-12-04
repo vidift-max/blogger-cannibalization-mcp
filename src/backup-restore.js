@@ -306,7 +306,7 @@ export function validateBackupEntries(files, { checksumsVerified = false, retain
       if (typeof file !== 'string') throw new Error('Nome de arquivo de tabela inválido.');
       assertSafeBackupPath(file);
       const expectedPart = fileIndex + 1;
-      const partMatch = file.match(/\\/part-(\\d{5})\\.json$/);
+      const partMatch = file.match(/\/part-(\d{5})\.json$/);
       if (!partMatch || Number(partMatch[1]) !== expectedPart) {
         throw new Error('Sequência numérica das partes inválida na tabela ' + name + ': esperado part-' + String(expectedPart).padStart(5, '0') + '.json.');
       }
