@@ -711,7 +711,7 @@ test('standalone demo provides a skip link, named main landmark, and controlled 
  const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');
  assert.match(demo,/<a class="skip-link" href="#main-content">/);
  assert.match(demo,/<main class="main" id="main-content" tabindex="-1"(?: aria-label="[^"]+")?>/);
- assert.match(demo,/<button class="hamb" id="hamb"[^>]*aria-controls="sidebar"/);
+ assert.match(demo,/<button[^>]*class="hamb"[^>]*id="hamb"[^>]*aria-controls="sidebar"/);
 });
 
 test('standalone demo updates the document title when its active section changes',()=>{
@@ -764,7 +764,7 @@ test('standalone demo normalizes unknown URL fragments to the overview panel',()
 
 test('mobile layout accounts for Android safe-area insets',()=>{const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');assert.match(demo,/\.main\{padding:calc\(22px \+ env\(safe-area-inset-top\)\)/);});
 
-test('demo prevents long unbroken text from causing horizontal overflow',()=>{const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');assert.match(demo,/body\{margin:0;overflow-wrap:anywhere\}/);});
+test('demo prevents long unbroken text from causing horizontal overflow',()=>{const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');assert.match(demo,/body\{margin:0;overflow-wrap:anywhere(?:;-webkit-font-smoothing:antialiased)?\}/);});
 
 test('compact phones receive tighter card and statistic spacing',()=>{const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');assert.match(demo,/@media\(max-width:380px\)\{\.card\{padding:13px\}/);});
 
