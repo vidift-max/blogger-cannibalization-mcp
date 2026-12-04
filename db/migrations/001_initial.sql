@@ -87,6 +87,10 @@ CREATE TABLE IF NOT EXISTS page_backups (
   restored_at TIMESTAMPTZ
 );
 CREATE INDEX IF NOT EXISTS page_backups_user_status_idx ON page_backups(user_id,status,created_at DESC);
+ALTER TABLE page_backups DROP CONSTRAINT IF EXISTS page_backups_status_check;
+ALTER TABLE page_backups ADD CONSTRAINT page_backups_status_check
+  CHECK (status IN ('pending','applying','applied','restoring','restored','rejected'));
+
 
 CREATE TABLE IF NOT EXISTS analysis_runs (
   id BIGSERIAL PRIMARY KEY,
