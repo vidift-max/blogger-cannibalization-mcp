@@ -375,11 +375,11 @@ function isSqlValueCompatible(value, column) {
   if (udt === 'text' || udt === 'varchar' || udt === 'bpchar' || udt === 'name') return typeof value === 'string';
   if (['int2', 'int4', 'int8'].includes(udt)) {
     return (typeof value === 'number' && Number.isSafeInteger(value)) ||
-      (typeof value === 'string' && /^-?\\d+$/.test(value));
+      (typeof value === 'string' && /^-?\d+$/.test(value));
   }
   if (['numeric', 'float4', 'float8'].includes(udt)) {
     return (typeof value === 'number' && Number.isFinite(value)) ||
-      (typeof value === 'string' && /^-?(?:\\d+\\.?\\d*|\\.\\d+)(?:e[+-]?\\d+)?$/i.test(value));
+      (typeof value === 'string' && /^-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(value));
   }
   if (udt === 'bool') return typeof value === 'boolean';
   if (udt === 'json' || udt === 'jsonb') return true;
