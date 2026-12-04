@@ -1602,7 +1602,8 @@ router.post(
          WHERE pb.id=$1
            AND pb.user_id=$2
            AND p.user_id=$2
-           AND b.user_id=$2`,
+           AND b.user_id=$2
+         FOR UPDATE`,
         [
           req.params.id,
           req.user.id
@@ -1628,17 +1629,53 @@ router.post(
         });
       }
 
-      const auth =
-        await authForUser(
-          req.user.id
-        );
-
-      await updatePost(
-        auth,
-        row.blogger_blog_id,
-        row.blogger_post_id,
-        row.previous_html
+      const claimed = await query(
+        `UPDATE post_backups
+         SET status='restoring'
+         WHERE id=$1 AND user_id=$2 AND status='applied'`,
+        [row.id, req.user.id]
       );
+      if (!claimed.rowCount) {
+        return res.status(409).json({ error: 'backup_not_applied' });
+      }
+
+      const auth = await authForUser(req.user.id);
+      const live = await getPost(auth, row.blogger_blog_id, row.blogger_post_id);
+      const appliedAt = new Date(row.applied_at || '').getTime();
+      const liveUpdatedAt = new Date(live.updated || '').getTime();
+      if (!Number.isFinite(appliedAt) || !Number.isFinite(liveUpdatedAt)) {
+        await query(
+          `UPDATE post_backups SET status='applied'
+           WHERE id=$1 AND user_id=$2 AND status='restoring'`,
+          [row.id, req.user.id]
+        );
+        return res.status(409).json({
+          error: 'blogger_post_version_unavailable',
+          message: 'Não foi possível verificar a versão atual do artigo. O backup não foi restaurado.'
+        });
+      }
+      if (liveUpdatedAt > appliedAt) {
+        await query(
+          `UPDATE post_backups SET status='applied'
+           WHERE id=$1 AND user_id=$2 AND status='restoring'`,
+          [row.id, req.user.id]
+        );
+        return res.status(409).json({
+          error: 'blogger_post_changed',
+          message: 'O artigo mudou no Blogger depois da aplicação. O backup não foi restaurado para evitar sobrescrever alterações recentes.'
+        });
+      }
+
+      try {
+        await updatePost(auth, row.blogger_blog_id, row.blogger_post_id, row.previous_html);
+      } catch (writeError) {
+        await query(
+          `UPDATE post_backups SET status='applied'
+           WHERE id=$1 AND user_id=$2 AND status='restoring'`,
+          [row.id, req.user.id]
+        );
+        throw writeError;
+      }
 
       await query(
         `UPDATE post_backups
@@ -1646,7 +1683,7 @@ router.post(
              restored_at=now()
          WHERE id=$1
            AND user_id=$2
-           AND status='applied'`,
+           AND status='restoring'`,
         [
           row.id,
           req.user.id
