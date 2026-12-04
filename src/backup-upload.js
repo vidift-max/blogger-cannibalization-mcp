@@ -7,6 +7,21 @@ export const MAX_UNCOMPRESSED_BYTES = 256 * 1024 * 1024;
 export const MAX_FILES = 500;
 export const MAX_ENTRY_BYTES = 32 * 1024 * 1024;
 
+const CRC32_TABLE = Uint32Array.from({ length: 256 }, (_, value) => {
+  let crc = value;
+  for (let bit = 0; bit < 8; bit += 1) {
+    crc = (crc & 1) ? (0xedb88320 ^ (crc >>> 1)) : (crc >>> 1);
+  }
+  return crc >>> 0;
+});
+
+function updateCrc32(crc, chunk) {
+  for (let index = 0; index < chunk.length; index += 1) {
+    crc = CRC32_TABLE[(crc ^ chunk[index]) & 0xff] ^ (crc >>> 8);
+  }
+  return crc >>> 0;
+}
+
 function normalizeZipPath(name) {
   if (typeof name !== 'string' || !name || name.includes('\\0')) {
     throw new Error('Nome de arquivo ZIP inválido.');
@@ -38,16 +53,25 @@ function readEntry(zipFile, entry) {
       if (error) return reject(error);
       const chunks = [];
       let total = 0;
+      let crc = 0xffffffff;
       stream.on('data', chunk => {
         total += chunk.length;
         if (total > MAX_ENTRY_BYTES) {
           stream.destroy(new Error('Uma entrada do ZIP excede o limite de 32 MB.'));
           return;
         }
+        crc = updateCrc32(crc, chunk);
         chunks.push(chunk);
       });
       stream.on('error', reject);
-      stream.on('end', () => resolve(Buffer.concat(chunks)));
+      stream.on('end', () => {
+        const actualCrc32 = (crc ^ 0xffffffff) >>> 0;
+        if (actualCrc32 !== (entry.crc32 >>> 0)) {
+          reject(new Error('CRC-32 divergente na entrada do ZIP: ' + entry.fileName));
+          return;
+        }
+        resolve(Buffer.concat(chunks));
+      });
     });
   });
 }
