@@ -33,7 +33,7 @@ test('blog profile uses real Blogger API metadata and does not claim theme acces
 
 
 test('article editing creates a proposal rather than publishing directly', () => {
-  assert.match(html, /class="edit-article"/);
+  assert.match(html, /class="bi-btn edit-article"/);
   assert.match(html, /openArticleEditor/);
   assert.match(html, /\/posts\/\+encodeURIComponent\(article\.id\)\+['"]\/proposals/);
   assert.match(html, /Salvando proposta e backup/);
