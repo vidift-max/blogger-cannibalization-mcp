@@ -117,6 +117,7 @@ adminBackupRouter.get('/page', requireAdminSession, (_req, res) => {
 adminBackupRouter.post('/validate', requireAdmin, (req, res, next) => {
   backupUpload.single('backup')(req, res, async error => {
     let filePath = req.file?.path;
+    let backupTempDir;
     try {
       if (error) {
         if (error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE') {
