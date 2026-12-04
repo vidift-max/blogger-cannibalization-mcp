@@ -94,7 +94,7 @@ body{background:#f8f9fa;color:var(--bi-ink)}
   <section id="conteudo" class="bi-panel" hidden><div class="bi-card"><h2>Artigos</h2><p class="bi-muted">Artigos disponíveis na sincronização do Blogger. Os alertas de cada artigo abrem em uma caixa flutuante.</p><div id="articleList" class="bi-empty">Faça uma sincronização para carregar os artigos.</div></div></section>
   <section id="paginas" class="bi-panel" hidden><div class="bi-card"><h2>Páginas</h2><p class="bi-muted">As páginas do Blogger são listadas aqui após a sincronização, com título, data e acesso direto à página original.</p><div id="pageInfo" class="bi-empty">Aguardando sincronização.</div></div></section>
   <section id="estrutura" class="bi-panel" hidden><div class="bi-card"><h2>Tema e esquema</h2><p class="bi-muted">A API do Blogger não entrega toda a estrutura visual, todos os gadgets nem o HTML do tema por meio da autorização atual. Não vamos afirmar que essa área foi examinada sem acesso real.</p><div class="bi-note">Próxima etapa: criar uma inspeção guiada do tema e do layout, inicialmente somente leitura, com orientação para abrir a tela correspondente no Blogger.</div></div></section>
-  <section id="configuracoes" class="bi-panel" hidden><div class="bi-card"><h2>Identidade e público do blog</h2><p class="bi-muted">Dados que o Blogger disponibiliza pela API. Confira se idioma, país e descrição correspondem ao público que deseja alcançar.</p><div id="blogProfile" class="bi-empty">Selecione um blog para consultar seus dados.</div></div><div class="bi-card"><h2>Configurações do Blogger</h2><p class="bi-muted">Idioma, país, descrição, HTTPS, indexação, privacidade e demais opções serão avaliados conforme os dados que realmente puderem ser acessados.</p><div class="bi-note">As configurações que não estiverem disponíveis pela API serão identificadas como “verificação manual necessária”, com instruções de onde encontrá-las.</div></div><div class="bi-card"><div class="bi-row"><div><h2>Revisar propostas de páginas</h2><p class="bi-muted">Confira o backup e a proposta. A publicação só ocorre quando você aprovar expressamente.</p></div><button id="refreshPageProposals" class="bi-btn secondary" type="button">Atualizar lista</button></div><div id="pageProposalList" class="bi-empty">Carregue as propostas para revisar.</div></div></section>
+  <section id="configuracoes" class="bi-panel" hidden><div class="bi-card"><h2>Identidade e público do blog</h2><p class="bi-muted">Dados que o Blogger disponibiliza pela API. Confira se idioma, país e descrição correspondem ao público que deseja alcançar.</p><div id="blogProfile" class="bi-empty">Selecione um blog para consultar seus dados.</div></div><div class="bi-card"><h2>Configurações do Blogger</h2><p class="bi-muted">Idioma, país, descrição, HTTPS, indexação, privacidade e demais opções serão avaliados conforme os dados que realmente puderem ser acessados.</p><div class="bi-note">As configurações que não estiverem disponíveis pela API serão identificadas como “verificação manual necessária”, com instruções de onde encontrá-las.</div></div><div class="bi-card"><div class="bi-row"><div><h2>Revisar propostas de artigos</h2><p class="bi-muted">Compare o conteúdo original e o proposto. A publicação exige confirmação expressa; o backup fica preservado.</p></div><button id="refreshArticleProposals" class="bi-btn secondary" type="button">Atualizar lista</button></div><div id="articleProposalList" class="bi-empty">Carregue as propostas para revisar.</div></div><div class="bi-card"><div class="bi-row"><div><h2>Revisar propostas de páginas</h2><p class="bi-muted">Confira o backup e a proposta. A publicação só ocorre quando você aprovar expressamente.</p></div><button id="refreshPageProposals" class="bi-btn secondary" type="button">Atualizar lista</button></div><div id="pageProposalList" class="bi-empty">Carregue as propostas para revisar.</div></div></section>
   <section id="dominio" class="bi-panel" hidden><div class="bi-card"><h2>Assistente de domínio</h2><p class="bi-muted">Orientação para quem já tem domínio ou ainda precisa registrar um. A configuração será específica para o registrador escolhido.</p><div class="bi-note">A substituição de links antigos será preparada como prévia, preservando caminhos e parâmetros. Nenhum link será alterado ou publicado sem revisão e aprovação.</div></div></section>
   <section id="adsense" class="bi-panel" hidden><div class="bi-card"><h2>Assistente AdSense</h2><p class="bi-muted">Orientação entre a conta do AdSense e o Blogger: aprovação do site, código correto, integração nativa quando disponível, ads.txt e anúncios.</p><div class="bi-note">Não vamos inserir códigos no HTML sem identificar sua finalidade e localização. Alterações futuras serão localizadas; o tema inteiro nunca será substituído.</div></div></section>
   <section id="seo" class="bi-panel" hidden><div class="bi-card"><h2>SEO e canibalização</h2><p class="bi-muted">A análise textual identifica possíveis sobreposições, não prova disputa de posicionamento. Toque nos alertas para ver os artigos relacionados e a recomendação.</p><div id="findingList" class="bi-empty">Faça uma análise para ver os alertas.</div></div></section>
@@ -316,6 +316,55 @@ body{background:#f8f9fa;color:var(--bi-ink)}
       };
     });
   }
+  function openArticleProposalReview(item){
+    showModal('Revisar proposta de artigo #'+esc(item.id),
+      '<p class="bi-muted">'+esc(item.title||'Artigo sem título')+' · '+esc(item.status||'')+'</p>'+
+      '<p class="bi-muted">Criada: '+esc(item.created_at||'data não informada')+' · Versão-base: '+esc(item.base_updated_at||'não registrada')+'</p>'+
+      '<div class="bi-grid"><div><h3>HTML original / backup</h3><iframe id="articleOldPreview" sandbox="" title="HTML original" style="width:100%;height:300px;border:1px solid #ddd;background:white"></iframe></div>'+
+      '<div><h3>HTML proposto</h3><iframe id="articleNewPreview" sandbox="" title="HTML proposto" style="width:100%;height:300px;border:1px solid #ddd;background:white"></iframe></div></div>'+
+      '<details style="margin-top:12px"><summary>Comparar código HTML</summary><div class="bi-grid"><pre id="articleOldHtml" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto"></pre><pre id="articleNewHtml" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto"></pre></div></details>');
+    $('articleOldPreview').srcdoc=item.previous_html||'';
+    $('articleNewPreview').srcdoc=item.proposed_html||'';
+    $('articleOldHtml').textContent=item.previous_html||'';
+    $('articleNewHtml').textContent=item.proposed_html||'';
+  }
+  async function reviewArticleProposal(id){
+    try{var data=await api('/proposals/'+encodeURIComponent(id));openArticleProposalReview(data.proposal);}
+    catch(error){status('Não foi possível abrir a revisão: '+error.message,'error');}
+  }
+  function renderArticleProposals(items){
+    var host=$('articleProposalList');
+    if(!items||!items.length){host.className='bi-empty';host.textContent='Nenhuma proposta de artigo encontrada.';return;}
+    host.className='';
+    host.innerHTML=items.map(function(item){
+      var actions='<button type="button" class="bi-btn secondary review-article-proposal" data-id="'+esc(item.id)+'">Ver comparação</button>';
+      if(item.status==='pending')actions+='<button type="button" class="bi-btn approve-article-proposal" data-id="'+esc(item.id)+'">Aprovar e publicar</button>';
+      if(item.status==='applied')actions+='<button type="button" class="bi-btn secondary restore-article-proposal" data-id="'+esc(item.id)+'">Restaurar backup</button>';
+      return '<article class="bi-finding"><div class="bi-row"><strong>'+esc(item.title||'Artigo sem título')+'</strong><span class="bi-muted">'+esc(item.status)+'</span></div><p class="bi-muted">Proposta #'+esc(item.id)+' · '+esc(item.created_at||'')+' · alterações estimadas: '+esc(item.change_count||0)+'</p><div class="bi-actions">'+actions+'</div></article>';
+    }).join('');
+    host.querySelectorAll('.review-article-proposal').forEach(function(btn){btn.onclick=function(){reviewArticleProposal(btn.dataset.id);};});
+    host.querySelectorAll('.approve-article-proposal').forEach(function(btn){
+      btn.onclick=async function(){
+        if(!confirm('Aprovar esta proposta e publicar o HTML no Blogger? O backup original será mantido.'))return;
+        btn.disabled=true;
+        try{await api('/proposals/'+encodeURIComponent(btn.dataset.id)+'/approve',{method:'POST',body:'{}'});status('Artigo publicado; backup preservado.','success');await loadArticleProposals();}
+        catch(error){status('Publicação bloqueada ou falhou: '+error.message,'error');btn.disabled=false;}
+      };
+    });
+    host.querySelectorAll('.restore-article-proposal').forEach(function(btn){
+      btn.onclick=async function(){
+        if(!confirm('Restaurar o HTML original deste artigo no Blogger? A restauração será bloqueada se o artigo tiver sido alterado depois da publicação.'))return;
+        btn.disabled=true;
+        try{await api('/proposals/'+encodeURIComponent(btn.dataset.id)+'/restore',{method:'POST',body:'{}'});status('Backup do artigo restaurado.','success');await loadArticleProposals();}
+        catch(error){status('Restauração bloqueada ou falhou: '+error.message,'error');btn.disabled=false;}
+      };
+    });
+  }
+  async function loadArticleProposals(){
+    $('articleProposalList').textContent='Carregando propostas…';
+    try{var data=await api('/proposals');renderArticleProposals(data.proposals||[]);}
+    catch(error){$('articleProposalList').className='bi-note';$('articleProposalList').textContent='Não foi possível carregar as propostas: '+error.message;}
+  }
   function openPageProposalReview(item){
     showModal('Revisar proposta de página #'+esc(item.id),
       '<p class="bi-muted">'+esc(item.blog_name||'Blog')+' · Página Blogger #'+esc(item.blogger_page_id)+'</p>'+
@@ -417,12 +466,14 @@ body{background:#f8f9fa;color:var(--bi-ink)}
       if(selectedBlogId)await loadBlogProfile(String(selectedBlogId));
       var hash=location.hash.replace('#','');if(hash&&document.getElementById(hash)&&document.getElementById(hash).classList.contains('bi-panel'))setPanel(hash);
           loadPageProposals();
+          loadArticleProposals();
     }catch(error){$('auth').hidden=false;}
   }
   $('blogSelect').addEventListener('change',function(){selectedBlogId=this.value;loadStatus().then(function(){return loadSelectedBlogData(false);}).catch(function(e){status(e.message,'error');});});
   $('refresh').onclick=function(){loadBlogs().catch(function(e){status(e.message,'error');});};
   $('scan').onclick=scanAll;
   $('refreshPageProposals').onclick=loadPageProposals;
+  $('refreshArticleProposals').onclick=loadArticleProposals;
   $('logout').onclick=async function(){try{await api('/auth/logout',{method:'POST',body:'{}'});location.reload();}catch(e){status(e.message,'error');}};
   init();
 })();
