@@ -620,3 +620,15 @@ test('navigation labels can wrap without forcing horizontal overflow',()=>{const
 test('navigation glyphs retain a stable width when labels wrap',()=>{const css=readFileSync(new URL('../public/blogger-shell.css',import.meta.url),'utf8');assert.ok(css.includes('.bc-nav-icon{flex:0 0 20px}'));});
 test('hover decoration is limited to devices that actually support precise hover',()=>{const css=readFileSync(new URL('../public/blogger-shell.css',import.meta.url),'utf8');assert.ok(css.includes('@media(hover:hover) and (pointer:fine)'));});
 test('forced-colors mode preserves visible boundaries around sidebar and content cards',()=>{const css=readFileSync(new URL('../public/blogger-shell.css',import.meta.url),'utf8');assert.ok(css.includes('.bc-sidebar,.bc-content .card{border:1px solid CanvasText}'));});
+
+
+test('Blogger action buttons provide at least a 44px touch target',()=>{assert.ok(html.includes('.bi-btn,.bi-tab,.bi-select{min-height:44px}'));});
+test('workspace tabs center their labels inside a stable touch target',()=>{assert.ok(html.includes('.bi-tab{display:inline-flex;align-items:center;justify-content:center}'));});
+test('blog selector meets the minimum touch height on tablets',()=>{assert.ok(html.includes('.bi-btn,.bi-tab,.bi-select{min-height:44px}'));});
+test('modal close control meets the 44px touch target guideline',()=>{assert.ok(html.includes('.bi-modal-close{width:44px;height:44px;min-width:44px;min-height:44px}'));});
+test('primary action buttons expose a high-visibility keyboard focus outline',()=>{assert.ok(html.includes('.bi-btn:focus-visible,.bi-tab:focus-visible,.bi-select:focus-visible,.bi-modal-close:focus-visible'));});
+test('workspace tabs expose a high-visibility keyboard focus outline',()=>{assert.ok(html.includes('.bi-tab:focus-visible'));});
+test('blog selector exposes a high-visibility keyboard focus outline',()=>{assert.ok(html.includes('.bi-select:focus-visible'));});
+test('long status and helper text wraps without horizontal overflow',()=>{assert.ok(html.includes('.bi-muted,.bi-note,.bi-empty,.bi-status{overflow-wrap:anywhere;word-break:normal}'));});
+test('forced-colors mode preserves recognizable action and close buttons',()=>{assert.ok(html.includes('.bi-btn,.bi-btn.secondary,.bi-modal-close{border:1px solid ButtonText;background:ButtonFace;color:ButtonText}'));});
+test('forced-colors mode distinguishes the selected workspace tab and form controls',()=>{assert.ok(html.includes('.bi-tab[aria-selected=true]{outline:2px solid Highlight;outline-offset:1px}'));assert.ok(html.includes('.bi-select{border:1px solid ButtonText;background:Field;color:FieldText}'));});
