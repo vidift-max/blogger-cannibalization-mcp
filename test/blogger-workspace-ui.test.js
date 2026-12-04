@@ -556,3 +556,54 @@ test('skip link and live announcements remain visually accessible without shifti
   assert.ok(css.includes('.bc-live{position:absolute!important'));
   assert.ok(css.includes('@media(prefers-reduced-motion:reduce){.bc-skip-link{transition:none}}'));
 });
+
+
+test('decorative workspace brand and navigation glyphs are hidden from screen readers', () => {
+  const shell = readFileSync(new URL('../public/blogger-shell.js', import.meta.url), 'utf8');
+  assert.ok(shell.includes('class="bc-brand-mark" aria-hidden="true"'));
+  assert.ok(shell.includes('class="bc-nav-icon" aria-hidden="true"'));
+});
+test('navigation status declares which live-region changes should be announced', () => {
+  const shell = readFileSync(new URL('../public/blogger-shell.js', import.meta.url), 'utf8');
+  assert.ok(shell.includes("live.setAttribute('aria-relevant','additions text')"));
+  assert.ok(shell.includes("live.setAttribute('aria-atomic','true')"));
+});
+test('repeated history events do not re-announce an unchanged workspace section', () => {
+  const shell = readFileSync(new URL('../public/blogger-shell.js', import.meta.url), 'utf8');
+  assert.ok(shell.includes("let lastAnnouncedSection=''"));
+  assert.ok(shell.includes('if(announcement!==lastAnnouncedSection)'));
+});
+test('restoring a page from the back-forward cache resynchronizes navigation and closes stale drawers', () => {
+  const shell = readFileSync(new URL('../public/blogger-shell.js', import.meta.url), 'utf8');
+  assert.ok(shell.includes("window.addEventListener('pageshow'"));
+  assert.ok(shell.includes("markActive();});"));
+});
+test('leaving a page while the mobile drawer is open releases its scroll lock', () => {
+  const shell = readFileSync(new URL('../public/blogger-shell.js', import.meta.url), 'utf8');
+  assert.ok(shell.includes("window.addEventListener('pagehide'"));
+  assert.ok(shell.includes("closeMenu({restoreFocus:false})"));
+});
+test('programmatic focus cannot escape an open mobile navigation drawer', () => {
+  const shell = readFileSync(new URL('../public/blogger-shell.js', import.meta.url), 'utf8');
+  assert.ok(shell.includes("document.addEventListener('focusin'"));
+  assert.ok(shell.includes("!sidebar.contains(event.target) && event.target!==menu"));
+});
+test('responsive drawer state follows media-query changes including orientation and viewport transitions', () => {
+  const shell = readFileSync(new URL('../public/blogger-shell.js', import.meta.url), 'utf8');
+  assert.ok(shell.includes("const mobileQuery=window.matchMedia('(max-width: 640px)')"));
+  assert.ok(shell.includes("mobileQuery.addEventListener('change',handleViewportChange)"));
+  assert.ok(shell.includes("mobileQuery.addListener(handleViewportChange)"));
+});
+test('responsive drawer still handles browsers that dispatch resize without media-query change', () => {
+  const shell = readFileSync(new URL('../public/blogger-shell.js', import.meta.url), 'utf8');
+  assert.ok(shell.includes("window.addEventListener('resize',handleViewportChange)"));
+});
+test('workspace navigation preserves visible focus cues in forced-colors mode', () => {
+  const css = readFileSync(new URL('../public/blogger-shell.css', import.meta.url), 'utf8');
+  assert.ok(css.includes('@media(forced-colors:active)'));
+  assert.ok(css.includes('outline:2px solid Highlight'));
+});
+test('forced-colors mode retains a visible boundary for the mobile drawer backdrop', () => {
+  const css = readFileSync(new URL('../public/blogger-shell.css', import.meta.url), 'utf8');
+  assert.ok(css.includes('.bc-backdrop{border:1px solid CanvasText}'));
+});
