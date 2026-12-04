@@ -1157,7 +1157,8 @@ router.post(
       const r = await query(
         `SELECT
           id,
-          content_html
+          content_html,
+          updated_at
          FROM posts
          WHERE id=$1
            AND user_id=$2`,
@@ -1188,20 +1189,23 @@ router.post(
           post_id,
           previous_html,
           proposed_html,
-          change_count
+          change_count,
+          base_updated_at
         )
-        VALUES($1,$2,$3,$4,$5)
+        VALUES($1,$2,$3,$4,$5,$6)
         RETURNING
           id,
           status,
           created_at,
-          change_count`,
+          change_count,
+          base_updated_at`,
         [
           req.user.id,
           r.rows[0].id,
           previousHtml,
           html,
-          changeCount
+          changeCount,
+          r.rows[0].updated_at
         ]
       );
 
@@ -1450,17 +1454,18 @@ router.post(
         });
       }
 
-      await client.query(
+      const claimed = await client.query(
         `UPDATE post_backups
-         SET status=$1
-         WHERE id=$2
-           AND user_id=$3`,
-        [
-          'pending',
-          row.id,
-          req.user.id
-        ]
+         SET status='applying'
+         WHERE id=$1
+           AND user_id=$2
+           AND status='pending'`,
+        [row.id, req.user.id]
       );
+      if (!claimed.rowCount) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'proposal_not_pending' });
+      }
 
       await client.query(
         'COMMIT'
@@ -1478,18 +1483,28 @@ router.post(
           row.blogger_post_id
         );
 
-      if (
-        row.local_updated_at &&
-        live.updated &&
-        new Date(live.updated) >
-          new Date(row.local_updated_at)
-      ) {
+      const baseUpdatedAt = new Date(row.base_updated_at).getTime();
+      const liveUpdatedAt = new Date(live.updated || '').getTime();
+      if (!Number.isFinite(baseUpdatedAt) || !Number.isFinite(liveUpdatedAt)) {
+        await query(
+          `UPDATE post_backups SET status='pending'
+           WHERE id=$1 AND user_id=$2 AND status='applying'`,
+          [row.id, req.user.id]
+        );
         return res.status(409).json({
-          error:
-            'blogger_post_changed',
-
-          message:
-            'O artigo mudou no Blogger desde a última sincronização. Sincronize novamente antes de aprovar.'
+          error: 'blogger_post_version_unavailable',
+          message: 'Não foi possível verificar a versão-base do artigo. Sincronize novamente e crie uma nova proposta.'
+        });
+      }
+      if (liveUpdatedAt !== baseUpdatedAt) {
+        await query(
+          `UPDATE post_backups SET status='pending'
+           WHERE id=$1 AND user_id=$2 AND status='applying'`,
+          [row.id, req.user.id]
+        );
+        return res.status(409).json({
+          error: 'blogger_post_changed',
+          message: 'O artigo mudou no Blogger desde a criação da proposta. Sincronize novamente e crie uma nova proposta.'
         });
       }
 
@@ -1506,7 +1521,7 @@ router.post(
              applied_at=now()
          WHERE id=$1
            AND user_id=$2
-           AND status='pending'`,
+           AND status='applying'`,
         [
           row.id,
           req.user.id
