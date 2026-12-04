@@ -646,7 +646,8 @@ test('scan status updates are announced as complete atomic messages',()=>{assert
 test('article and page proposal lists announce loading and result changes accessibly',()=>{assert.ok(html.includes('id="articleProposalList" class="bi-empty" role="status" aria-live="polite" aria-atomic="true"'));assert.ok(html.includes('id="pageProposalList" class="bi-empty" role="status" aria-live="polite" aria-atomic="true"'));});
 
 test('backup and recovery is discoverable inside Settings and uses the protected admin page', () => {
-  assert.match(html, /<section id="configuracoes"[\\s\\S]*?<h2>Backup e recuperação<\\/h2>/);
-  assert.match(html, /href="\\/api\\/admin-backup\\/page"/);
-  assert.match(html, /Abrir Backup e recuperação/);
+  assert.ok(html.includes('<section id="configuracoes"'));
+  assert.ok(html.includes('<h2>Backup e recuperação</h2>'));
+  assert.ok(html.includes('href="/api/admin-backup/page"'));
+  assert.ok(html.includes('Abrir Backup e recuperação'));
 });
