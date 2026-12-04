@@ -136,7 +136,8 @@ export async function readAndValidateBackupZip(filePath) {
   }
 
   // Second pass: verify original bytes and retain only data needed by validators.
-  const files = new Map([['manifest.json', manifestBuffer]]);
+  const files = new Map();
+  if (manifestBuffer) files.set('manifest.json', manifestBuffer);
   const secondSeen = new Set();
   await scan(async (name, entry, zipFile) => {
     if (secondSeen.has(name)) throw new Error('O ZIP contém caminhos duplicados: ' + name);
@@ -178,31 +179,3 @@ export async function readAndValidateBackupZip(filePath) {
   return { files, fileCount, totalUncompressed, checksumsVerified: hasChecksums };
 }
 
-function readEntry(zipFile, entry) {
-  return new Promise((resolve, reject) => {
-    if (entry.uncompressedSize > MAX_ENTRY_BYTES) {
-      reject(new Error('Uma entrada do ZIP excede o limite de 32 MB.'));
-      return;
-    }
-    zipFile.openReadStream(entry, (error, stream) => {
-      if (error) return reject(error);
-      const chunks = [];
-      let total = 0;
-      stream.on('data', chunk => {
-        total += chunk.length;
-        if (total > MAX_ENTRY_BYTES) {
-          stream.destroy(new Error('Uma entrada do ZIP excede o limite de 32 MB.'));
-          return;
-        }
-        chunks.push(chunk);
-      });
-      stream.on('error', reject);
-      stream.on('end', () => {
-        const buffer = Buffer.concat(chunks);
-        if (buffer.length !== entry.uncompressedSize) {
-          reject(new Error('O tamanho descompactado da entrada não corresponde ao ZIP.'));
-        } else resolve(buffer);
-      });
-    });
-  });
-}
