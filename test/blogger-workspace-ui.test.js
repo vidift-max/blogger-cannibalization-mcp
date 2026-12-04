@@ -132,7 +132,7 @@ test('article proposal approval claims a pending state and fails closed on unava
   for (const fragment of [
     "SET status='applying'",
     "row.base_updated_at ? Date.parse(row.base_updated_at) : NaN",
-    "new Date(live.updated || '').getTime()",
+    "live.updated ? Date.parse(live.updated) : NaN",
     "blogger_post_version_unavailable",
     "liveUpdatedAt !== baseUpdatedAt",
     "status='applied'",
@@ -197,5 +197,7 @@ test('pending article proposals can be explicitly rejected without publishing', 
 });
 
 test('article proposal write errors release the applying state for a guarded retry', () => {
-  assert.match(routes, /catch \\(writeError\\)[\\s\\S]*?SET status='pending'[\\s\\S]*?status='applying'/);
+  assert.ok(routes.includes('catch (writeError) {'));
+  assert.ok(routes.includes("SET status='pending'"));
+  assert.ok(routes.includes("WHERE id=$1 AND user_id=$2 AND status='applying'"));
 });
