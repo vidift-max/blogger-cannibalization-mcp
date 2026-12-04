@@ -206,7 +206,7 @@ body{background:#f8f9fa;color:var(--bi-ink)}
     var first=focusable[0],last=focusable[focusable.length-1];
     if(e.shiftKey && (document.activeElement===first || ! $('modalBackdrop').contains(document.activeElement))){
       e.preventDefault();last.focus();
-    }else if(!e.shiftKey && document.activeElement===last){
+    }else if(!e.shiftKey && (document.activeElement===last || !$('modalBackdrop').contains(document.activeElement))){
       e.preventDefault();first.focus();
     }
   });
