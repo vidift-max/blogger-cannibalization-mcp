@@ -88,7 +88,7 @@ function readEntry(zipFile, entry) {
   });
 }
 
-export async function readAndValidateBackupZip(filePath) {
+export async function readAndValidateBackupZip(filePath, { requireChecksums = false } = {}) {
   const stat = await fs.stat(filePath);
   if (!stat.isFile()) throw new Error('O arquivo enviado não é um arquivo regular.');
   if (stat.size > MAX_UPLOAD_BYTES) throw new Error('O ZIP excede o limite de 64 MB.');
@@ -159,6 +159,9 @@ export async function readAndValidateBackupZip(filePath) {
   // Keep generic ZIP-reader unit tests useful, but the admin validation route
   // will reject missing manifests or incomplete checksum inventories.
   const hasChecksums = Array.isArray(manifest?.checksums);
+  if (requireChecksums && !hasChecksums) {
+    throw new Error('O manifesto precisa conter checksums SHA-256 para todas as entradas.');
+  }
   const checksums = new Map();
   if (hasChecksums) {
     for (const item of manifest.checksums) {
