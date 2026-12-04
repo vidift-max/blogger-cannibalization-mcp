@@ -761,3 +761,23 @@ test('standalone demo normalizes unknown URL fragments to the overview panel',()
  const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');
  assert.match(demo,/if\(!names\[id\]\)\{id='painel';if\(location\.hash&&location\.hash!=='#painel'\)history\.replaceState\(null,'','#painel'\)\}/);
 });
+
+test('mobile layout accounts for Android safe-area insets',()=>{const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');assert.match(demo,/\.main\{padding:calc\(22px \+ env\(safe-area-inset-top\)\)/);});
+
+test('demo prevents long unbroken text from causing horizontal overflow',()=>{const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');assert.match(demo,/body\{margin:0;overflow-wrap:anywhere\}/);});
+
+test('compact phones receive tighter card and statistic spacing',()=>{const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');assert.match(demo,/@media\(max-width:380px\)\{\.card\{padding:13px\}/);});
+
+test('short landscape screens keep the drawer content scrollable',()=>{const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');assert.match(demo,/@media\(orientation:landscape\) and \(max-height:500px\)\{aside\{overflow-y:auto/);});
+
+test('reduced-motion preference disables nonessential transitions and animations',()=>{const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');assert.match(demo,/@media\(prefers-reduced-motion:reduce\)\{\*,\*::before,\*::after\{/);});
+
+test('navigation landmark describes its purpose',()=>{const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');assert.match(demo,/<nav class="nav" aria-label="Navegação" aria-describedby="nav-hint">/);assert.match(demo,/<p id="nav-hint" class="muted">/);});
+
+test('each demo navigation link identifies its controlled panel',()=>{const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');for(const id of ['painel','artigos','paginas','tema','configuracoes','dominio','adsense','seo'])assert.ok(demo.includes('data-id="'+id+'" aria-controls="'+id+'"'));});
+
+test('main landmark has an explicit accessible name',()=>{const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');assert.match(demo,/<main class="main" id="main-content" tabindex="-1" aria-label="Conteúdo da demonstração">/);});
+
+test('current section title is announced to assistive technology',()=>{const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');assert.match(demo,/<strong id="context" aria-live="polite" aria-atomic="true">/);});
+
+test('demo status message announces complete updates',()=>{const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');assert.match(demo,/id="msg" class="banner" role="status" aria-live="polite" aria-atomic="true" hidden/);});
