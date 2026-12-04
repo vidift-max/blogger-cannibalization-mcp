@@ -483,7 +483,7 @@ export function validateBackupEntries(files, { checksumsVerified = false, retain
           parsedPart = { rowCount: part.rowsData.length, rows: retainThisTable ? part.rowsData : [] };
         }
       } catch (error) {
-        throw new Error('JSON ou registros inválidos em ' + file + ': ' + error.message);
+        throw new Error('JSON inválido ou registros inconsistentes em ' + file + ': ' + error.message);
       } finally {
         if (spoolPath) {
           try { unlinkSync(spoolPath); } catch {}
