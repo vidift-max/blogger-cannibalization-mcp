@@ -1,4 +1,5 @@
 import yauzl from 'yauzl';
+import { createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 
 export const MAX_UPLOAD_BYTES = 64 * 1024 * 1024;
