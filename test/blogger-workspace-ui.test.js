@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+const routes = readFileSync(new URL('../src/routes.js', import.meta.url), 'utf8');
+const blogger = readFileSync(new URL('../src/blogger.js', import.meta.url), 'utf8');
+
+test('Blogger workspace loads its responsive navigation assets', () => {
+  assert.match(html, /blogger-shell\.css/);
+  assert.match(html, /blogger-shell\.js/);
+  assert.match(html, /id="blogSelect"/);
+  assert.match(html, /id="conteudo"/);
+  assert.match(html, /id="paginas"/);
+  assert.match(html, /id="estrutura"/);
+});
+
+test('workspace uses only synchronization and analysis routes present in the current API', () => {
+  assert.match(html, /\/blogs\/\+encodeURIComponent\(id\)\+['"]\/sync/);
+  assert.doesNotMatch(html, /\/blogs\/sync-all/);
+  assert.doesNotMatch(html, /\/sync\/status/);
+  assert.match(routes, /router\.post\([\s\S]*?\/blogs\/:blogId\/sync/);
+  assert.match(routes, /router\.post\([\s\S]*?\/blogs\/:blogId\/analyze/);
+  assert.match(routes, /router\.get\([\s\S]*?\/blogs\/:blogId\/share-feed/);
+});
+
+test('blog profile uses real Blogger API metadata and does not claim theme access', () => {
+  assert.match(blogger, /export async function getBlog/);
+  assert.match(blogger, /api\.blogs\.get\(\{ blogId, view: 'ADMIN' \}\)/);
+  assert.match(routes, /router\.get\('\/blogs\/:blogId\/overview'/);
+  assert.match(routes, /getBlog\(auth, owned\.rows\[0\]\.blogger_blog_id\)/);
+});
