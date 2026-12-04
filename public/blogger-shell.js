@@ -99,6 +99,10 @@
         if(link.dataset.section===active.id) link.setAttribute('aria-current','page');
         else link.removeAttribute('aria-current');
       });
+      if(['dominio','adsense','seo'].includes(active.id)){
+        const settingsLink=sidebar.querySelector('[data-section="configuracoes"]');
+        if(settingsLink)settingsLink.setAttribute('aria-current','location');
+      }
       const heading=top.querySelector('.bc-context');
       if(heading){heading.innerHTML='';const strong=document.createElement('strong');strong.textContent=active.label;heading.append(strong);}
       const announcement='Área atual: '+active.label;
