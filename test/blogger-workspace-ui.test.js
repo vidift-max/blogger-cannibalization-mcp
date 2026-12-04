@@ -608,3 +608,15 @@ test('forced-colors mode retains a visible boundary for the mobile drawer backdr
   const css = readFileSync(new URL('../public/blogger-shell.css', import.meta.url), 'utf8');
   assert.ok(css.includes('.bc-backdrop{border:1px solid CanvasText}'));
 });
+
+
+test('workspace shell uses the dynamic viewport height on modern mobile browsers',()=>{const css=readFileSync(new URL('../public/blogger-shell.css',import.meta.url),'utf8');assert.ok(css.includes('.bc-shell{min-height:100dvh}'));});
+test('sidebar height follows the dynamic viewport instead of the legacy fixed viewport',()=>{const css=readFileSync(new URL('../public/blogger-shell.css',import.meta.url),'utf8');assert.ok(css.includes('.bc-sidebar{height:100dvh}'));});
+test('workspace respects device safe areas above and below the content',()=>{const css=readFileSync(new URL('../public/blogger-shell.css',import.meta.url),'utf8');assert.ok(css.includes('env(safe-area-inset-top)'));assert.ok(css.includes('env(safe-area-inset-bottom)'));});
+test('mobile workspace content respects left and right display cutouts',()=>{const css=readFileSync(new URL('../public/blogger-shell.css',import.meta.url),'utf8');assert.ok(css.includes('env(safe-area-inset-left)'));assert.ok(css.includes('env(safe-area-inset-right)'));});
+test('topbar can wrap its context instead of overflowing narrow tablet layouts',()=>{const css=readFileSync(new URL('../public/blogger-shell.css',import.meta.url),'utf8');assert.ok(css.includes('.bc-topbar{flex-wrap:wrap}'));});
+test('topbar context text can shrink and wrap long labels',()=>{const css=readFileSync(new URL('../public/blogger-shell.css',import.meta.url),'utf8');assert.ok(css.includes('.bc-context{min-width:0;overflow-wrap:anywhere}'));});
+test('navigation labels can wrap without forcing horizontal overflow',()=>{const css=readFileSync(new URL('../public/blogger-shell.css',import.meta.url),'utf8');assert.ok(css.includes('.bc-nav a{min-width:0;overflow-wrap:anywhere}'));});
+test('navigation glyphs retain a stable width when labels wrap',()=>{const css=readFileSync(new URL('../public/blogger-shell.css',import.meta.url),'utf8');assert.ok(css.includes('.bc-nav-icon{flex:0 0 20px}'));});
+test('hover decoration is limited to devices that actually support precise hover',()=>{const css=readFileSync(new URL('../public/blogger-shell.css',import.meta.url),'utf8');assert.ok(css.includes('@media(hover:hover) and (pointer:fine)'));});
+test('forced-colors mode preserves visible boundaries around sidebar and content cards',()=>{const css=readFileSync(new URL('../public/blogger-shell.css',import.meta.url),'utf8');assert.ok(css.includes('.bc-sidebar,.bc-content .card{border:1px solid CanvasText}'));});
