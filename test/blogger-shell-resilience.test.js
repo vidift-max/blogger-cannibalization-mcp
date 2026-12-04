@@ -8,6 +8,7 @@ const css = readFileSync(new URL('../public/blogger-shell.css', import.meta.url)
 test('closed mobile navigation is hidden from assistive technology as well as inert',()=>{
   assert.ok(shell.includes("sidebar.setAttribute('aria-hidden',String(isMobile()))"));
   assert.ok(shell.includes("sidebar.setAttribute('aria-hidden','true')"));
+  assert.equal(shell.split("sidebar.setAttribute('aria-hidden',String(isMobile()))").length-1,1);
 });
 test('opening the mobile drawer exposes the sidebar to assistive technology',()=>{
   assert.ok(shell.includes("sidebar.setAttribute('aria-hidden','false')"));
