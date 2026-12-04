@@ -149,8 +149,8 @@
         sidebar.setAttribute('aria-hidden','true');
       }
     };
-    if(typeof mobileQuery.addEventListener==='function')mobileQuery.addEventListener('change',handleViewportChange);
-    else if(typeof mobileQuery.addListener==='function')mobileQuery.addListener(handleViewportChange);
+    if(mobileQuery && typeof mobileQuery.addEventListener==='function')mobileQuery.addEventListener('change',handleViewportChange);
+    else if(mobileQuery && typeof mobileQuery.addListener==='function')mobileQuery.addListener(handleViewportChange);
     window.addEventListener('resize',handleViewportChange);
     markActive();
   };
