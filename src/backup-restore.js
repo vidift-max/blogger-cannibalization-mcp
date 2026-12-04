@@ -158,10 +158,12 @@ function validateBloggerBackup(files, manifest, tableRows) {
 
   const actualByKind = { articles: 0, pages: 0 };
   const partNumbers = new Map();
+  let bloggerFilesChecked = 0;
   for (const [name, buffer] of files) {
     if (!name.startsWith('blogger/')) continue;
     const match = name.match(/^blogger\/([a-zA-Z0-9_-]+)\/(articles|pages)\/part-(\d{5})\.json$/);
     if (!match) throw new Error('Arquivo Blogger fora do padrão esperado: ' + name);
+    bloggerFilesChecked += 1;
     const [, directory, kind, partText] = match;
     const ownerId = directoryOwners.get(directory);
     if (!ownerId) throw new Error('Arquivo Blogger sem blog correspondente no manifesto: ' + name);
@@ -195,6 +197,10 @@ function validateBloggerBackup(files, manifest, tableRows) {
     }
     record[kind] += payload.items.length;
     actualByKind[kind] += payload.items.length;
+    // Release each compressed-archive payload as soon as it has been checked.
+    // Keeping every JSON Buffer alive while parsing later Blogger parts caused
+    // avoidable peak memory usage on the small Render instance.
+    files.delete(name);
   }
 
   for (const [id, record] of byId) {
@@ -217,7 +223,7 @@ function validateBloggerBackup(files, manifest, tableRows) {
   if (actualByKind.articles !== blogger.articles || actualByKind.pages !== blogger.pages) {
     throw new Error('Totais globais de artigos/páginas Blogger divergentes do conteúdo do ZIP.');
   }
-  return { blogs: byId.size, articles: actualByKind.articles, pages: actualByKind.pages };
+  return { blogs: byId.size, files: bloggerFilesChecked, articles: actualByKind.articles, pages: actualByKind.pages };
 }
 
 export function validateBackupEntries(files) {
@@ -259,6 +265,8 @@ export function validateBackupEntries(files) {
     if (actual !== expected) throw new Error('Checksum divergente: ' + name);
   }
 
+  const archiveFileNames = [...files.keys()];
+
   const schemaBuffer = files.get('database/schema-inventory.json');
   if (!schemaBuffer) throw new Error('Inventário do schema ausente.');
   let schema;
@@ -295,12 +303,15 @@ export function validateBackupEntries(files) {
         throw new Error('Estrutura ou contagem inválida: ' + file);
       }
       rows.push(...part.rowsData);
+      // The checksum has already been verified; release the original JSON
+      // Buffer now that its rows are represented in the normalized row set.
+      files.delete(file);
     }
     if (rows.length !== table.rows) throw new Error('Contagem total divergente na tabela ' + name);
     tableRows.set(name, rows);
   }
 
-  const extraTableFiles = [...files.keys()].filter(name =>
+  const extraTableFiles = archiveFileNames.filter(name =>
     name.startsWith('database/tables/') && !referencedFiles.has(name)
   );
   if (extraTableFiles.length) throw new Error('Existem arquivos de tabela não listados no manifesto.');
