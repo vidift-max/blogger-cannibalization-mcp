@@ -47,3 +47,11 @@ body{padding:0!important;margin:0!important;background:var(--bc-bg)!important;co
 .bc-live{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
 .bc-content:focus{outline:3px solid var(--bc-orange);outline-offset:4px}
 @media(prefers-reduced-motion:reduce){.bc-skip-link{transition:none}}
+
+
+/* Preserve navigation and focus cues in forced-colors mode. */
+@media(forced-colors:active){
+  .bc-nav a[aria-current=page]{outline:2px solid Highlight;outline-offset:-2px}
+  .bc-nav a:focus-visible,.bc-menu:focus-visible,.bc-skip-link:focus{outline:2px solid Highlight;outline-offset:3px}
+  .bc-backdrop{border:1px solid CanvasText}
+}
