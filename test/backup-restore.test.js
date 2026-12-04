@@ -323,6 +323,55 @@ function refreshFixtureChecksums(files) {
   return manifest;
 }
 
+test('upload validation checks large database parts without retaining operational table rows', () => {
+  const files = fixture();
+  const schema = JSON.parse(files.get('database/schema-inventory.json').toString('utf8'));
+  schema.columns.push({ table_name: 'analysis_runs', column_name: 'id', is_nullable: 'NO' });
+  files.set('database/schema-inventory.json', Buffer.from(JSON.stringify(schema)));
+  const part = Buffer.from(JSON.stringify({
+    table: 'analysis_runs',
+    part: 1,
+    rows: 2,
+    rowsData: [{ id: 10 }, { id: 11 }]
+  }));
+  const partPath = 'database/tables/analysis_runs/part-00001.json';
+  files.set(partPath, part);
+  const manifest = JSON.parse(files.get('manifest.json').toString('utf8'));
+  manifest.tables.push({ name: 'analysis_runs', rows: 2, files: [partPath] });
+  files.set('manifest.json', Buffer.from(JSON.stringify(manifest)));
+  refreshFixtureChecksums(files);
+
+  const result = validateBackupEntries(files, { retainTableRows: false });
+  assert.equal(result.totalRows, 4);
+  assert.equal(result.tableRows.has('analysis_runs'), false);
+  assert.equal(result.tableRows.get('app_users').length, 1);
+  assert.equal(result.tableRows.get('blogs').length, 1);
+});
+
+test('upload validation rejects malformed rows in discarded operational tables', () => {
+  const files = fixture();
+  const schema = JSON.parse(files.get('database/schema-inventory.json').toString('utf8'));
+  schema.columns.push({ table_name: 'analysis_runs', column_name: 'id', is_nullable: 'NO' });
+  files.set('database/schema-inventory.json', Buffer.from(JSON.stringify(schema)));
+  const part = Buffer.from(JSON.stringify({
+    table: 'analysis_runs',
+    part: 1,
+    rows: 1,
+    rowsData: [{ id: 10, unexpected: true }]
+  }));
+  const partPath = 'database/tables/analysis_runs/part-00001.json';
+  files.set(partPath, part);
+  const manifest = JSON.parse(files.get('manifest.json').toString('utf8'));
+  manifest.tables.push({ name: 'analysis_runs', rows: 1, files: [partPath] });
+  files.set('manifest.json', Buffer.from(JSON.stringify(manifest)));
+  refreshFixtureChecksums(files);
+
+  assert.throws(
+    () => validateBackupEntries(files, { retainTableRows: false }),
+    /não correspondem ao schema/
+  );
+});
+
 test('validates explicit per-blog completion and pagination evidence', () => {
   const result = validateBackupEntries(fixture());
   assert.deepEqual(result.bloggerCoverage, { blogs: 1, articles: 1, pages: 0 });
@@ -400,6 +449,7 @@ test('accepts an explicitly completed empty blog with zero-item pagination evide
   refreshFixtureChecksums(files);
   const result = validateBackupEntries(files);
   assert.deepEqual(result.bloggerCoverage, { blogs: 1, articles: 0, pages: 0 });
+  assert.equal(result.bloggerCoverage.directories, 0);
 });
 
 test('rejects pagination evidence whose returned item totals disagree with content', () => {
