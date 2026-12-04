@@ -55,3 +55,16 @@ body{padding:0!important;margin:0!important;background:var(--bc-bg)!important;co
   .bc-nav a:focus-visible,.bc-menu:focus-visible,.bc-skip-link:focus{outline:2px solid Highlight;outline-offset:3px}
   .bc-backdrop{border:1px solid CanvasText}
 }
+
+
+/* Tablet and mobile viewport resilience. */
+.bc-shell{min-height:100dvh}
+.bc-sidebar{height:100dvh}
+.bc-workspace{padding-top:max(25px,env(safe-area-inset-top));padding-bottom:max(48px,env(safe-area-inset-bottom))}
+.bc-context{min-width:0;overflow-wrap:anywhere}
+.bc-topbar{flex-wrap:wrap}
+.bc-nav a{min-width:0;overflow-wrap:anywhere}
+.bc-nav-icon{flex:0 0 20px}
+@media(hover:hover) and (pointer:fine){.bc-nav a:hover{background:#fff4eb;color:#bd5b13}}
+@media(max-width:640px){.bc-sidebar{padding-top:max(22px,env(safe-area-inset-top));padding-bottom:max(22px,env(safe-area-inset-bottom))}.bc-workspace{padding-left:max(13px,env(safe-area-inset-left));padding-right:max(13px,env(safe-area-inset-right))}}
+@media(forced-colors:active){.bc-sidebar,.bc-content .card{border:1px solid CanvasText}}
