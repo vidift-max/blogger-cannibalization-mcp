@@ -632,3 +632,15 @@ test('blog selector exposes a high-visibility keyboard focus outline',()=>{asser
 test('long status and helper text wraps without horizontal overflow',()=>{assert.ok(html.includes('.bi-muted,.bi-note,.bi-empty,.bi-status{overflow-wrap:anywhere;word-break:normal}'));});
 test('forced-colors mode preserves recognizable action and close buttons',()=>{assert.ok(html.includes('.bi-btn,.bi-btn.secondary,.bi-modal-close{border:1px solid ButtonText;background:ButtonFace;color:ButtonText}'));});
 test('forced-colors mode distinguishes the selected workspace tab and form controls',()=>{assert.ok(html.includes('.bi-tab[aria-selected=true]{outline:2px solid Highlight;outline-offset:1px}'));assert.ok(html.includes('.bi-select{border:1px solid ButtonText;background:Field;color:FieldText}'));});
+
+
+test('stale blog profile responses cannot overwrite the currently selected blog',()=>{assert.ok(html.includes('var requestVersion=++profileLoadVersion'));assert.ok(html.includes('String(selectedBlogId)!==String(id)'));});
+test('stale selected-blog analysis and inventory responses are ignored after switching blogs',()=>{assert.ok(html.includes('var requestVersion=++selectedBlogLoadVersion'));assert.ok(html.includes('var isCurrent=function(){return requestVersion===selectedBlogLoadVersion&&String(selectedBlogId)===id;}'));});
+test('older article proposal refreshes cannot overwrite a newer result',()=>{assert.ok(html.includes('var requestVersion=++articleProposalLoadVersion'));assert.ok(html.includes('if(requestVersion!==articleProposalLoadVersion)return;'));});
+test('older page proposal refreshes cannot overwrite a newer result',()=>{assert.ok(html.includes('var requestVersion=++pageProposalLoadVersion'));assert.ok(html.includes('if(requestVersion!==pageProposalLoadVersion)return;'));});
+test('initialization waits for both proposal lists to finish loading',()=>{assert.ok(html.includes('await Promise.all([loadPageProposals(),loadArticleProposals()])'));});
+test('workspace refresh prevents overlapping refresh and scan requests',()=>{assert.ok(html.includes('if(refreshInProgress||scanInProgress)return;'));});
+test('workspace refresh exposes and clears its accessible busy state',()=>{assert.ok(html.includes("$('refresh').setAttribute('aria-busy','true')"));assert.ok(html.includes("$('refresh').removeAttribute('aria-busy')"));});
+test('full scan exposes a busy state on the scan action and clears it on completion',()=>{assert.ok(html.includes("$('scan').setAttribute('aria-busy','true')"));assert.ok(html.includes("$('scan').removeAttribute('aria-busy')"));});
+test('scan status updates are announced as complete atomic messages',()=>{assert.ok(html.includes("el.setAttribute('aria-atomic','true')"));});
+test('article and page proposal lists announce loading and result changes accessibly',()=>{assert.ok(html.includes('id="articleProposalList" class="bi-empty" role="status" aria-live="polite" aria-atomic="true"'));assert.ok(html.includes('id="pageProposalList" class="bi-empty" role="status" aria-live="polite" aria-atomic="true"'));});
