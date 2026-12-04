@@ -1040,6 +1040,22 @@ router.get('/page-proposals/:id', currentUser, async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+router.post('/page-proposals/:id/reject', currentUser, requireCsrf, async (req, res, next) => {
+  try {
+    const result = await query(
+      `UPDATE page_backups pb SET status='rejected'
+       FROM blogs b
+       WHERE pb.id=$1 AND pb.blog_id=b.id AND pb.user_id=$2 AND b.user_id=$2
+         AND pb.status='pending'
+       RETURNING pb.id,pb.status`,
+      [req.params.id, req.user.id]
+    );
+    if (!result.rowCount) return res.status(409).json({ error: 'page_proposal_not_pending_or_not_found' });
+    await audit(req.user.id, 'page_proposal_rejected', { proposalId: result.rows[0].id });
+    res.json({ ok: true, proposal: result.rows[0], message: 'Proposta rejeitada. Nenhuma alteração foi publicada.' });
+  } catch (e) { next(e); }
+});
+
 router.post('/page-proposals/:id/approve', currentUser, requireCsrf, async (req, res, next) => {
   try {
     const result = await query(
