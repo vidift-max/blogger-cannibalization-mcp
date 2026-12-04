@@ -158,10 +158,12 @@ function validateBloggerBackup(files, manifest, tableRows) {
 
   const actualByKind = { articles: 0, pages: 0 };
   const partNumbers = new Map();
+  let bloggerFilesChecked = 0;
   for (const [name, buffer] of files) {
     if (!name.startsWith('blogger/')) continue;
     const match = name.match(/^blogger\/([a-zA-Z0-9_-]+)\/(articles|pages)\/part-(\d{5})\.json$/);
     if (!match) throw new Error('Arquivo Blogger fora do padrão esperado: ' + name);
+    bloggerFilesChecked += 1;
     const [, directory, kind, partText] = match;
     const ownerId = directoryOwners.get(directory);
     if (!ownerId) throw new Error('Arquivo Blogger sem blog correspondente no manifesto: ' + name);
@@ -221,7 +223,7 @@ function validateBloggerBackup(files, manifest, tableRows) {
   if (actualByKind.articles !== blogger.articles || actualByKind.pages !== blogger.pages) {
     throw new Error('Totais globais de artigos/páginas Blogger divergentes do conteúdo do ZIP.');
   }
-  return { blogs: byId.size, articles: actualByKind.articles, pages: actualByKind.pages };
+  return { blogs: byId.size, files: bloggerFilesChecked, articles: actualByKind.articles, pages: actualByKind.pages };
 }
 
 export function validateBackupEntries(files) {
