@@ -732,3 +732,10 @@ test('standalone demo section IDs are unique and navigation uses fragment refere
  assert.equal(ids.length,new Set(ids).size);
  for(const id of ['painel','artigos','paginas','tema','configuracoes','dominio','adsense','seo']) assert.ok(demo.includes('href="#'+id+'"'));
 });
+
+
+test('standalone demo moves keyboard focus to main content after mobile navigation closes the drawer',()=>{
+ const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');
+ assert.match(demo,/if\(innerWidth<=1024&&app\.classList\.contains\('open'\)\)\{close\(false\);document\.getElementById\('main-content'\)\.focus\(\)\}/);
+ assert.match(demo,/<main class="main" id="main-content" tabindex="-1">/);
+});
