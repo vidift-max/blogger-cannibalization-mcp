@@ -391,3 +391,62 @@ test('mobile backdrop stays below the drawer and is hidden on desktop layouts', 
   assert.ok(css.includes('@media(min-width:641px){.bc-backdrop{display:none!important}}'));
   assert.ok(css.includes('.bc-sidebar{z-index:30;overscroll-behavior:contain}'));
 });
+
+
+test('proposal review dialog has an explicit focus target and accessible description', () => {
+  assert.ok(html.includes('id="modalDialog" class="bi-modal" role="dialog"'));
+  assert.ok(html.includes('aria-describedby="modalBody" tabindex="-1"'));
+});
+
+test('opening a modal remembers the element that launched it', () => {
+  assert.ok(html.includes('modalReturnFocus=document.activeElement'));
+  assert.ok(html.includes('modalReturnFocus=null'));
+});
+
+test('modal opening makes the application inert until the dialog closes', () => {
+  assert.ok(html.includes("$('app').inert=true"));
+  assert.ok(html.includes("$('app').inert=modalPreviousAppInert"));
+});
+
+test('modal opening hides background application content from assistive technology', () => {
+  assert.ok(html.includes("$('app').setAttribute('aria-hidden','true')"));
+  assert.ok(html.includes("$('app').removeAttribute('aria-hidden')"));
+  assert.ok(html.includes("setAttribute('aria-hidden',modalPreviousAppAriaHidden)"));
+});
+
+test('modal prevents background scrolling while preserving the previous body overflow', () => {
+  assert.ok(html.includes("modalPreviousOverflow=document.body.style.overflow"));
+  assert.ok(html.includes("document.body.style.overflow='hidden'"));
+  assert.ok(html.includes("document.body.style.overflow=modalPreviousOverflow"));
+});
+
+test('modal traps forward and reverse Tab navigation within its focusable controls', () => {
+  assert.ok(html.includes("if(e.key!=='Tab')return"));
+  assert.ok(html.includes('e.shiftKey'));
+  assert.ok(html.includes('e.preventDefault();last.focus()'));
+  assert.ok(html.includes('e.preventDefault();first.focus()'));
+});
+
+test('Escape closes only an open modal and prevents its default action', () => {
+  assert.ok(html.includes('if(!modalIsOpen())return'));
+  assert.ok(html.includes("if(e.key==='Escape'){e.preventDefault();closeModal();return;}"));
+  assert.ok(html.includes('if(!modalIsOpen())return;'));
+});
+
+test('closing a modal restores focus only to a still-connected opener', () => {
+  assert.ok(html.includes('target && target.isConnected'));
+  assert.ok(html.includes("typeof target.focus==='function'"));
+  assert.ok(html.includes('target.focus()'));
+});
+
+test('modal focus fallback remains available when no interactive controls exist', () => {
+  assert.ok(html.includes("if(!focusable.length){e.preventDefault();$('modalDialog').focus();return;}"));
+  assert.ok(html.includes('function modalFocusable()'));
+});
+
+test('proposal review dialog adapts its previews and scrolling to narrow screens', () => {
+  assert.ok(html.includes('max-height:85dvh'));
+  assert.ok(html.includes('grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))'));
+  assert.ok(html.includes('.bi-modal iframe{display:block;max-width:100%}'));
+  assert.ok(html.includes('.bi-modal iframe{height:220px!important}'));
+});
