@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createWriteStream } from 'node:fs';
@@ -116,6 +117,58 @@ test('reads a valid ZIP and reports bounded file and byte counts', async () => {
     assert.equal(result.files.get('manifest.json').toString(), '{"format":"fixture"}');
     assert.ok(result.totalUncompressed > 0);
     assert.ok(result.totalUncompressed <= MAX_UNCOMPRESSED_BYTES);
+  } finally {
+    await fs.rm(fixture.directory, { recursive: true, force: true });
+  }
+});
+
+test('verifies checksums and retains only Blogger IDs instead of HTML bodies', async () => {
+  const bloggerPath = 'blogger/blog-1/articles/part-00001.json';
+  const bloggerPayload = Buffer.from(JSON.stringify({
+    blog: { blogger_blog_id: 'blog-1' },
+    type: 'articles',
+    part: 1,
+    count: 1,
+    items: [{ type: 'article', blogger_post_id: 'post-1', content_html: '<p>Large body</p>' }]
+  }));
+  const manifest = {
+    format: 'blogger-admin-data-export',
+    formatVersion: 2,
+    checksums: [{
+      file: bloggerPath,
+      sha256: createHash('sha256').update(bloggerPayload).digest('hex')
+    }]
+  };
+  const fixture = await createZip([
+    { name: 'manifest.json', data: Buffer.from(JSON.stringify(manifest)) },
+    { name: bloggerPath, data: bloggerPayload }
+  ]);
+  try {
+    const result = await readAndValidateBackupZip(fixture.zipPath);
+    assert.equal(result.checksumsVerified, true);
+    const compact = JSON.parse(result.files.get(bloggerPath).toString('utf8'));
+    assert.equal(compact.items[0].blogger_post_id, 'post-1');
+    assert.equal(compact.items[0].content_html, '');
+  } finally {
+    await fs.rm(fixture.directory, { recursive: true, force: true });
+  }
+});
+
+test('rejects a Blogger payload whose original bytes do not match the manifest checksum', async () => {
+  const bloggerPath = 'blogger/blog-1/articles/part-00001.json';
+  const original = Buffer.from(JSON.stringify({ items: [] }));
+  const manifest = {
+    checksums: [{
+      file: bloggerPath,
+      sha256: createHash('sha256').update(original).digest('hex')
+    }]
+  };
+  const fixture = await createZip([
+    { name: 'manifest.json', data: Buffer.from(JSON.stringify(manifest)) },
+    { name: bloggerPath, data: Buffer.from(JSON.stringify({ items: [{ altered: true }] })) }
+  ]);
+  try {
+    await assert.rejects(() => readAndValidateBackupZip(fixture.zipPath), /Checksum divergente/);
   } finally {
     await fs.rm(fixture.directory, { recursive: true, force: true });
   }
