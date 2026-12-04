@@ -781,3 +781,15 @@ test('main landmark has an explicit accessible name',()=>{const demo=readFileSyn
 test('current section title is announced to assistive technology',()=>{const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');assert.match(demo,/<strong id="context" aria-live="polite" aria-atomic="true">/);});
 
 test('demo status message announces complete updates',()=>{const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');assert.match(demo,/id="msg" class="banner" role="status" aria-live="polite" aria-atomic="true" hidden/);});
+
+
+test('standalone demo viewport supports edge-to-edge mobile safe areas',()=>{const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');assert.match(demo,/<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">/);});
+test('standalone demo declares a concise search and sharing description',()=>{const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');assert.match(demo,/<meta name="description" content="[^"]+">/);});
+test('standalone demo browser chrome uses its neutral page theme color',()=>{const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');assert.match(demo,/<meta name="theme-color" content="#f7f8fa">/);});
+test('standalone demo explicitly declares its supported light color scheme',()=>{const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');assert.match(demo,/:root\{color-scheme:light;/);});
+test('standalone demo prevents mobile text autosizing from breaking layout',()=>{const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');assert.match(demo,/html\{-webkit-text-size-adjust:100%;text-size-adjust:100%/);});
+test('standalone demo applies legible font rendering without external assets',()=>{const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');assert.match(demo,/body\{margin:0;overflow-wrap:anywhere;-webkit-font-smoothing:antialiased\}/);});
+test('standalone demo section headings retain a visible scroll offset',()=>{const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');assert.match(demo,/\.panel h1,\.panel h2\{scroll-margin-top:18px\}/);});
+test('standalone demo disabled actions have a recognizable visual state',()=>{const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');assert.match(demo,/\.btn:disabled\{opacity:\.55;cursor:not-allowed\}/);});
+test('standalone demo print mode hides navigation and preserves readable content',()=>{const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');assert.match(demo,/@media print\{aside,\.hamb,\.overlay,\.tag,\.btn,\.skip-link\{display:none!important\}/);assert.match(demo,/@page\{margin:14mm\}/);});
+test('standalone demo print layout avoids splitting cards across pages',()=>{const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');assert.match(demo,/\.card\{break-inside:avoid;border:1px solid #999/);});
