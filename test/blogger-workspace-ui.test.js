@@ -388,7 +388,7 @@ test('mobile navigation provides minimum touch target sizes and contained drawer
 test('mobile backdrop stays below the drawer and is hidden on desktop layouts', () => {
   const css = readFileSync(new URL('../public/blogger-shell.css', import.meta.url), 'utf8');
   assert.ok(css.includes('z-index:25'));
-  assert.ok(css.includes('@media(min-width:641px){.bc-backdrop{display:none!important}}'));
+  assert.ok(css.includes('@media(min-width:1025px){.bc-backdrop{display:none!important}}'));
   assert.ok(css.includes('.bc-sidebar{z-index:30;overscroll-behavior:contain}'));
 });
 
@@ -591,7 +591,7 @@ test('programmatic focus cannot escape an open mobile navigation drawer', () => 
 });
 test('responsive drawer state follows tablet and mobile media-query changes including orientation and viewport transitions', () => {
   const shell = readFileSync(new URL('../public/blogger-shell.js', import.meta.url), 'utf8');
-  assert.ok(shell.includes("const mobileQuery=window.matchMedia('(max-width: 1024px)')"));
+  assert.ok(shell.includes("const mobileQuery=typeof window.matchMedia==='function'?window.matchMedia('(max-width: 1024px)'):null"));
   assert.ok(shell.includes("mobileQuery.addEventListener('change',handleViewportChange)"));
   assert.ok(shell.includes("mobileQuery.addListener(handleViewportChange)"));
 });
