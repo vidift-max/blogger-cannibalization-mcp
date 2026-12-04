@@ -3,88 +3,303 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Blogger SEO Intelligence</title>
+<meta name="theme-color" content="#ffffff">
+<title>Blogger Intelligence</title>
+<link rel="stylesheet" href="/blogger-shell.css">
 <style>
-:root{font-family:system-ui,sans-serif;color:#172033;background:#f4f6fa}
-body{margin:0}.wrap{max-width:980px;margin:32px auto;padding:18px}
-.card{background:#fff;border:1px solid #e1e5ec;border-radius:14px;padding:20px;margin:14px 0}
-button,.btn{background:#175cd3;color:white;border:0;border-radius:8px;padding:11px 15px;text-decoration:none;cursor:pointer;display:inline-block;margin:4px 4px 4px 0}
-button.secondary{background:#475467}button:disabled{opacity:.6;cursor:not-allowed}
-.muted{color:#667085}.blog{border-top:1px solid #eaecf0;padding:12px 0}.status{padding:8px 0}a{overflow-wrap:anywhere}
-.backup-card{border-color:#b8c9e8;background:linear-gradient(135deg,#fff 0%,#f4f8ff 100%)}
-.backup-card h2{margin-top:0}.backup-card p{line-height:1.55}
+:root{--bi-ink:#202124;--bi-muted:#687078;--bi-line:#e7e9ec;--bi-soft:#f8f9fa;--bi-orange:#f57c24}
+body{background:#f8f9fa;color:var(--bi-ink)}
+.wrap{max-width:none;margin:0;padding:0}
+.bi-head{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin:0 0 22px}
+.bi-head h1{font-size:26px;margin:0 0 5px}
+.bi-muted{color:var(--bi-muted);font-size:13px;line-height:1.55}
+.bi-card{background:#fff;border:1px solid var(--bi-line);border-radius:14px;padding:20px;margin:0 0 16px}
+.bi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.bi-stat{background:#f7f8fa;border:1px solid #eef0f2;border-radius:11px;padding:15px}
+.bi-stat strong{display:block;font-size:27px;margin-bottom:4px}
+.bi-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.bi-actions{display:flex;gap:8px;flex-wrap:wrap}
+.bi-btn{border:0;border-radius:9px;padding:11px 15px;background:#f57c24;color:white;font-weight:700;cursor:pointer}
+.bi-btn.secondary{background:#eef0f2;color:#343a40}
+.bi-btn:disabled{opacity:.55;cursor:wait}
+.bi-select{max-width:100%;padding:10px;border:1px solid #d7dbe0;border-radius:9px;background:#fff}
+.bi-tabs{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 16px}
+.bi-tab{border:1px solid var(--bi-line);border-radius:22px;padding:8px 13px;background:#fff;color:#4b5157;cursor:pointer}
+.bi-tab[aria-selected=true]{background:#fff0e4;border-color:#f6c79f;color:#a64b0c;font-weight:700}
+.bi-panel[hidden]{display:none}
+.bi-blog{border:1px solid var(--bi-line);border-radius:11px;padding:14px;margin-top:10px;background:#fff}
+.bi-blog a{color:#b95510}
+.bi-dot{width:12px;height:12px;border:0;border-radius:50%;display:inline-block;vertical-align:middle;cursor:pointer;margin-right:7px}
+.bi-dot.red{background:#d92d20;box-shadow:0 0 0 4px #fee4e2}
+.bi-dot.orange{background:#f79009;box-shadow:0 0 0 4px #fef0c7}
+.bi-dot.yellow{background:#eaaa08;box-shadow:0 0 0 4px #fef7c3}
+.bi-dot.blue{background:#2e90fa;box-shadow:0 0 0 4px #d1e9ff}
+.bi-dot.green{background:#12b76a;box-shadow:0 0 0 4px #d1fadf}
+.bi-finding{border:1px solid var(--bi-line);border-radius:10px;padding:13px;margin:10px 0}
+.bi-finding h3{font-size:15px;margin:0 0 6px}
+.bi-status{padding:11px 13px;border-radius:9px;background:#eff8ff;color:#175cd3;margin-top:12px;white-space:pre-wrap}
+.bi-status.error{background:#fef3f2;color:#b42318}
+.bi-status.success{background:#ecfdf3;color:#027a48}
+.bi-modal-backdrop{position:fixed;inset:0;background:rgba(16,24,40,.42);display:none;align-items:center;justify-content:center;padding:18px;z-index:1000}
+.bi-modal-backdrop.open{display:flex}
+.bi-modal{width:min(560px,100%);max-height:85vh;overflow:auto;background:#fff;border-radius:16px;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.22)}
+.bi-modal h2{margin:0 0 10px;font-size:20px}
+.bi-modal-close{float:right;border:0;background:#f2f4f7;border-radius:50%;width:34px;height:34px;font-size:18px;cursor:pointer}
+.bi-note{border-left:3px solid #f79009;background:#fffaeb;padding:12px;border-radius:7px;color:#7a2e0e;font-size:13px;line-height:1.5}
+.bi-empty{padding:18px;border:1px dashed #d0d5dd;border-radius:10px;color:var(--bi-muted);background:#fcfcfd}
+@media(max-width:600px){.bi-card{padding:15px}.bi-head h1{font-size:22px}.bi-actions .bi-btn{width:100%}}
 </style>
 </head>
 <body>
 <main class="wrap">
-<h1>Blogger SEO Intelligence</h1>
-<p class="muted">Encontre possíveis conflitos entre artigos e revise cada alteração antes de publicar.</p>
-<section class="card" id="auth">
-<h2>Conecte sua conta Google</h2>
-<p>A autorização permite acessar seus blogs e artigos. Nenhum conteúdo será alterado sem aprovação.</p>
-<a class="btn" href="/api/auth/google">Conectar com Google</a>
+<section id="auth" class="bi-card">
+  <h1>Blogger Intelligence</h1>
+  <p class="bi-muted">Conecte sua conta Google para examinar seus blogs. A conexão permite leitura dos dados autorizados; nenhuma alteração será publicada sem sua aprovação.</p>
+  <a class="bi-btn" href="/api/auth/google">Conectar com Google</a>
 </section>
-<section class="card" id="app" hidden>
-<p id="welcome" class="muted"></p>
-<section class="card backup-card" aria-labelledby="backupTitle">
-<h2 id="backupTitle">Backup e recuperação</h2>
-<p>Crie e baixe uma cópia ZIP dos dados do projeto e dos artigos e páginas Blogger. Você também pode validar um ZIP existente diretamente nesta central.</p>
-<a class="btn" href="/api/admin-backup/page">Abrir central de backup</a>
-<p class="muted">A área é protegida e só fica disponível para a conta administradora autorizada. A restauração permanece isolada e bloqueada até as verificações de segurança serem concluídas.</p>
-</section>
-<section class="card">
-<h2>Seus blogs</h2>
-<button id="load">Carregar blogs</button>
-<button id="logout" class="secondary">Sair</button>
-<div id="blogs"></div>
-</section>
+<section id="app" hidden>
+  <header class="bi-head">
+    <div><h1 id="pageTitle">Visão geral</h1><div class="bi-muted">Seu blog continua com a aparência original. A inteligência trabalha nos bastidores.</div></div>
+    <div class="bi-actions">
+      <select id="blogSelect" class="bi-select" aria-label="Selecionar blog"><option value="">Carregando blogs…</option></select>
+      <button id="refresh" class="bi-btn secondary" type="button">Atualizar</button>
+      <button id="logout" class="bi-btn secondary" type="button">Sair</button>
+    </div>
+  </header>
+  <div id="globalAlertSummary" class="bi-card" aria-live="polite"><strong>Resumo geral dos blogs</strong><div class="bi-muted">Aguardando a primeira análise de todos os blogs.</div></div>
+  <div class="bi-card">
+    <div class="bi-row"><div><strong>Exame do blog</strong><div class="bi-muted">Coleta artigos e páginas disponíveis, atualiza o catálogo e procura possíveis conflitos.</div></div><button id="scan" class="bi-btn" type="button">Extrair e examinar todos os blogs</button></div>
+    <div id="scanStatus" class="bi-status" role="status" aria-live="polite" hidden></div>
+  </div>
+  <nav class="bi-tabs" aria-label="Áreas do assessor">
+    <button class="bi-tab" data-panel="painel" aria-selected="true">Visão geral</button>
+    <button class="bi-tab" data-panel="conteudo" aria-selected="false">Artigos</button>
+    <button class="bi-tab" data-panel="paginas" aria-selected="false">Páginas</button>
+    <button class="bi-tab" data-panel="estrutura" aria-selected="false">Tema e esquema</button>
+    <button class="bi-tab" data-panel="configuracoes" aria-selected="false">Configurações</button>
+    <button class="bi-tab" data-panel="dominio" aria-selected="false">Domínio</button>
+    <button class="bi-tab" data-panel="adsense" aria-selected="false">AdSense</button>
+    <button class="bi-tab" data-panel="seo" aria-selected="false">SEO e canibalização</button>
+  </nav>
+  <section id="painel" class="bi-panel">
+    <div class="bi-card"><h2>Resumo do blog selecionado</h2><div class="bi-grid">
+      <div class="bi-stat"><strong id="postCount">—</strong><span class="bi-muted">Artigos sincronizados</span></div>
+      <div class="bi-stat"><strong id="pageCount">—</strong><span class="bi-muted">Páginas sincronizadas</span></div>
+      <div class="bi-stat"><strong id="findingCount">—</strong><span class="bi-muted">Possíveis conflitos</span></div>
+      <div class="bi-stat"><strong id="syncState">Aguardando</strong><span class="bi-muted">Estado da sincronização</span></div>
+    </div><p id="lastSync" class="bi-muted"></p></div>
+    <div class="bi-card"><h2>Blogs conectados</h2><div id="blogList"><div class="bi-empty">Carregando seus blogs…</div></div></div>
+    <div class="bi-card"><h2>Como funciona</h2><p class="bi-muted">Os alertas aparecem nas áreas correspondentes. Toque em uma bolinha para entender o achado, consultar a recomendação e decidir o próximo passo. A análise não prova, sozinha, canibalização; decisões editoriais precisam considerar intenção de busca e dados do Search Console.</p></div>
+  </section>
+  <section id="conteudo" class="bi-panel" hidden><div class="bi-card"><h2>Artigos</h2><p class="bi-muted">Artigos disponíveis na sincronização do Blogger. Os alertas de cada artigo abrem em uma caixa flutuante.</p><div id="articleList" class="bi-empty">Faça uma sincronização para carregar os artigos.</div></div></section>
+  <section id="paginas" class="bi-panel" hidden><div class="bi-card"><h2>Páginas</h2><p class="bi-muted">As páginas do Blogger são listadas aqui após a sincronização, com título, data e acesso direto à página original.</p><div id="pageInfo" class="bi-empty">Aguardando sincronização.</div></div></section>
+  <section id="estrutura" class="bi-panel" hidden><div class="bi-card"><h2>Tema e esquema</h2><p class="bi-muted">A API do Blogger não entrega toda a estrutura visual, todos os gadgets nem o HTML do tema por meio da autorização atual. Não vamos afirmar que essa área foi examinada sem acesso real.</p><div class="bi-note">Próxima etapa: criar uma inspeção guiada do tema e do layout, inicialmente somente leitura, com orientação para abrir a tela correspondente no Blogger.</div></div></section>
+  <section id="configuracoes" class="bi-panel" hidden><div class="bi-card"><h2>Identidade e público do blog</h2><p class="bi-muted">Dados que o Blogger disponibiliza pela API. Confira se idioma, país e descrição correspondem ao público que deseja alcançar.</p><div id="blogProfile" class="bi-empty">Selecione um blog para consultar seus dados.</div></div><div class="bi-card"><h2>Configurações do Blogger</h2><p class="bi-muted">Idioma, país, descrição, HTTPS, indexação, privacidade e demais opções serão avaliados conforme os dados que realmente puderem ser acessados.</p><div class="bi-note">As configurações que não estiverem disponíveis pela API serão identificadas como “verificação manual necessária”, com instruções de onde encontrá-las.</div></div></section>
+  <section id="dominio" class="bi-panel" hidden><div class="bi-card"><h2>Assistente de domínio</h2><p class="bi-muted">Orientação para quem já tem domínio ou ainda precisa registrar um. A configuração será específica para o registrador escolhido.</p><div class="bi-note">A substituição de links antigos será preparada como prévia, preservando caminhos e parâmetros. Nenhum link será alterado ou publicado sem revisão e aprovação.</div></div></section>
+  <section id="adsense" class="bi-panel" hidden><div class="bi-card"><h2>Assistente AdSense</h2><p class="bi-muted">Orientação entre a conta do AdSense e o Blogger: aprovação do site, código correto, integração nativa quando disponível, ads.txt e anúncios.</p><div class="bi-note">Não vamos inserir códigos no HTML sem identificar sua finalidade e localização. Alterações futuras serão localizadas; o tema inteiro nunca será substituído.</div></div></section>
+  <section id="seo" class="bi-panel" hidden><div class="bi-card"><h2>SEO e canibalização</h2><p class="bi-muted">A análise textual identifica possíveis sobreposições, não prova disputa de posicionamento. Toque nos alertas para ver os artigos relacionados e a recomendação.</p><div id="findingList" class="bi-empty">Faça uma análise para ver os alertas.</div></div></section>
 </section>
 </main>
+<div id="modalBackdrop" class="bi-modal-backdrop" role="presentation">
+  <section class="bi-modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <button id="modalClose" class="bi-modal-close" type="button" aria-label="Fechar">×</button>
+    <h2 id="modalTitle">Detalhes do alerta</h2><div id="modalBody"></div>
+    <div class="bi-actions" style="margin-top:18px"><button id="modalDone" class="bi-btn secondary" type="button">Fechar</button></div>
+  </section>
+</div>
 <script>
-let csrf='';
-async function api(path,opts={}){
- const headers={'content-type':'application/json',...(opts.headers||{})};
- if(opts.method&&opts.method!=='GET'&&csrf)headers['x-csrf-token']=csrf;
- const r=await fetch('/api'+path,{...opts,headers,credentials:'same-origin'});
- const data=await r.json().catch(()=>({}));
- if(!r.ok)throw Error(data.message||data.error||'Falha na solicitação');
- return data;
-}
-function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-async function init(){
- try{
-  const me=await api('/me');
-  csrf=me.csrf||'';
-  document.querySelector('#auth').hidden=true;
-  document.querySelector('#app').hidden=false;
-  document.querySelector('#welcome').textContent='Conectado como '+me.user.email;
- }catch(e){}
-}
-document.querySelector('#load').onclick=async()=>{
- try{
-  const data=await api('/blogs');
-  document.querySelector('#blogs').innerHTML=data.blogs.map(b=>`
-   <div class="blog"><b>${esc(b.name)}</b><p>${esc(b.url)}</p>
-   <button data-id="${esc(b.id)}" class="sync">Sincronizar e analisar</button></div>`).join('');
-  document.querySelectorAll('.sync').forEach(btn=>{
-   btn.onclick=async()=>{
+(function(){
+  var csrf='';
+  var blogs=[];
+  var selectedBlogId='';
+  var lastAnalysis=null;
+  var analysesByBlog={};
+  var inventoriesByBlog={};
+  var profilesByBlog={};
+  var blogScanErrors={};
+  var $=function(id){return document.getElementById(id);};
+  function esc(value){return String(value==null?'':value).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  async function api(path,options){
+    options=options||{};
+    var headers=Object.assign({'content-type':'application/json'},options.headers||{});
+    if(options.method&&options.method!=='GET'&&csrf) headers['x-csrf-token']=csrf;
+    var response=await fetch('/api'+path,Object.assign({credentials:'same-origin',cache:'no-store'},options,{headers:headers}));
+    var data=await response.json().catch(function(){return {};});
+    if(!response.ok) throw new Error(data.message||data.error||'Falha na solicitação.');
+    return data;
+  }
+  function status(message,type){
+    var el=$('scanStatus');el.hidden=false;el.className='bi-status'+(type?' '+type:'');el.textContent=message;
+  }
+  function showModal(title,html){
+    $('modalTitle').textContent=title;$('modalBody').innerHTML=html;$('modalBackdrop').classList.add('open');$('modalClose').focus();
+  }
+  function closeModal(){$('modalBackdrop').classList.remove('open');}
+  function setPanel(id){
+    document.querySelectorAll('.bi-panel').forEach(function(panel){panel.hidden=panel.id!==id;});
+    document.querySelectorAll('.bi-tab').forEach(function(tab){tab.setAttribute('aria-selected',String(tab.dataset.panel===id));});
+    var tab=document.querySelector('.bi-tab[data-panel="'+id+'"]');$('pageTitle').textContent=tab?tab.textContent:'Visão geral';
+    if(history.replaceState) history.replaceState(null,'','#'+id);
+  }
+  document.querySelectorAll('.bi-tab').forEach(function(tab){tab.addEventListener('click',function(){setPanel(tab.dataset.panel);});});
+  $('modalClose').onclick=closeModal;$('modalDone').onclick=closeModal;
+  $('modalBackdrop').addEventListener('click',function(e){if(e.target===$('modalBackdrop'))closeModal();});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')closeModal();});
+  function renderBlogs(){
+    $('blogSelect').innerHTML=blogs.map(function(b){return '<option value="'+esc(b.id)+'">'+esc(b.name)+'</option>';}).join('');
+    if(!blogs.length){$('blogSelect').innerHTML='<option value="">Nenhum blog encontrado</option>';return;}
+    if(!blogs.some(function(b){return String(b.id)===String(selectedBlogId);})) selectedBlogId=String(blogs[0].id);
+    $('blogSelect').value=selectedBlogId;
+    $('blogList').innerHTML=blogs.map(function(b){
+      return '<article class="bi-blog"><div class="bi-row"><div><strong>'+esc(b.name)+'</strong><div class="bi-muted">'+esc(b.url)+'</div></div><button class="bi-btn secondary choose-blog" data-id="'+esc(b.id)+'" type="button">Abrir</button></div></article>';
+    }).join('');
+    document.querySelectorAll('.choose-blog').forEach(function(btn){btn.onclick=function(){selectedBlogId=String(btn.dataset.id);$('blogSelect').value=selectedBlogId;loadStatus().then(function(){return loadSelectedBlogData(false);}).catch(function(e){status(e.message,'error');});};});
+  }
+  async function loadBlogs(){
+    var data=await api('/blogs');blogs=data.blogs||[];renderBlogs();
+    await loadStatus();
+  }
+  async function loadStatus(){
+    var id=String(selectedBlogId||'');
+    var analysis=analysesByBlog[id]||{};
+    var inventory=inventoriesByBlog[id]||{};
+    $('postCount').textContent=analysis.posts==null?'—':analysis.posts;
+    $('pageCount').textContent=inventory.totalPages==null?'—':inventory.totalPages;
+    $('syncState').textContent=analysis.articles?'Analisado':'Aguardando análise';
+    $('lastSync').textContent=analysis.articles?'Dados carregados nesta sessão.':'Use “Examinar todos os blogs” para sincronizar e analisar.';
+  }
+  function riskClass(problem){return problem.risk==='HIGH'?'red':problem.risk==='MEDIUM'?'orange':'yellow';}
+  function renderGlobalSummary(){
+    var entries=Object.keys(analysesByBlog);
+    if(!entries.length){$('globalAlertSummary').innerHTML='<strong>Resumo geral dos blogs</strong><div class="bi-muted">Aguardando a primeira análise de todos os blogs.</div>';return;}
+    var high=0,medium=0,low=0,articles=0,pages=0;
+    entries.forEach(function(id){
+      var data=analysesByBlog[id]||{};
+      articles+=Number(data.posts||0);
+      (data.findings||[]).forEach(function(f){
+        if(f.risk==='HIGH')high++;
+        else if(f.risk==='MEDIUM')medium++;
+        else low++;
+      });
+      var inventory=inventoriesByBlog[id]||{};
+      pages+=Number(inventory.totalPages||0);
+    });
+    var scanned=entries.length;
+    var failed=Object.keys(blogScanErrors).length;
+    var total=high+medium+low;
+    $('globalAlertSummary').innerHTML='<div class="bi-row"><div><strong>Resumo geral dos blogs</strong><div class="bi-muted">'+scanned+' de '+blogs.length+' blog(s) analisado(s) · '+articles+' artigo(s) · '+pages+' página(s)</div></div><div class="bi-actions"><span class="bi-dot red" aria-hidden="true"></span><strong>'+high+' críticos</strong><span class="bi-dot orange" aria-hidden="true"></span><strong>'+medium+' atenção</strong><span class="bi-dot yellow" aria-hidden="true"></span><strong>'+low+' sugestões</strong></div></div><div class="bi-muted">'+(total?total+' achado(s) para revisar.':'Nenhum alerta textual encontrado até agora.')+(failed?' '+failed+' blog(s) precisam de nova tentativa.':'')+'</div>';
+  }
+  function renderPages(inventory){
+    var pages=(inventory&&inventory.items||[]).filter(function(item){return item.type==='page';});
+    $('pageInfo').className='';
+    $('pageInfo').innerHTML=pages.length?pages.map(function(page){
+      return '<article class="bi-finding"><div class="bi-row"><h3>'+esc(page.title||'Página sem título')+'</h3><span class="bi-muted">Página</span></div><div class="bi-muted">Atualizada: '+esc(page.updated_at||'Data não informada')+'</div><a href="'+esc(page.url||'#')+'" target="_blank" rel="noopener">Abrir página no Blogger</a></article>';
+    }).join(''):'<div class="bi-empty">Nenhuma página foi retornada para este blog.</div>';
+  }
+  function renderBlogProfile(p){
+    var locale=[p.locale&&p.locale.language,p.locale&&p.locale.country].filter(Boolean).join(' / ');
+    $('blogProfile').className='';
+    $('blogProfile').innerHTML='<div class="bi-grid"><div class="bi-stat"><strong>'+esc(p.name||'—')+'</strong><span class="bi-muted">Título do blog</span></div><div class="bi-stat"><strong>'+esc(locale||'Não informado')+'</strong><span class="bi-muted">Idioma / país</span></div><div class="bi-stat"><strong>'+esc(p.timeZone||'Não informado')+'</strong><span class="bi-muted">Fuso horário</span></div><div class="bi-stat"><strong>'+esc(p.postsTotal||0)+'</strong><span class="bi-muted">Artigos no Blogger</span></div><div class="bi-stat"><strong>'+esc(p.pagesTotal||0)+'</strong><span class="bi-muted">Páginas no Blogger</span></div></div><p><strong>Descrição:</strong> '+esc(p.description||'Nenhuma descrição informada')+'</p><p class="bi-muted">Endereço: '+esc(p.url||'—')+' · Última atualização informada: '+esc(p.updated||'—')+'</p>';
+  }
+  async function loadBlogProfile(id){
     try{
-     btn.disabled=true;btn.textContent='Sincronizando...';
-     const s=await api(`/blogs/${encodeURIComponent(btn.dataset.id)}/sync`,{method:'POST'});
-     btn.textContent='Analisando...';
-     const a=await api(`/blogs/${encodeURIComponent(btn.dataset.id)}/analyze`,{method:'POST'});
-     sessionStorage.setItem('bloggerSeoAnalysis',JSON.stringify({analysis:a,sync:s,blogId:btn.dataset.id}));
-     window.location.href='/analysis.html';
-    }catch(e){alert(e.message);btn.disabled=false;btn.textContent='Sincronizar e analisar';}
-   };
-  });
- }catch(e){alert(e.message);}
-};
-document.querySelector('#logout').onclick=async()=>{
- try{await api('/auth/logout',{method:'POST'});location.reload();}
- catch(e){alert(e.message);}
-};
-init();
+      if(!profilesByBlog[id]){
+        var overview=await api('/blogs/'+encodeURIComponent(id)+'/overview');
+        profilesByBlog[id]=overview.profile||{};
+      }
+      renderBlogProfile(profilesByBlog[id]);
+    }catch(profileError){
+      $('blogProfile').className='bi-note';
+      $('blogProfile').textContent='Não foi possível ler os dados administrativos deste blog: '+profileError.message+'. Os demais dados sincronizados continuam disponíveis.';
+    }
+  }
+  async function loadSelectedBlogData(force){
+    var id=String(selectedBlogId||'');
+    if(!id)return;
+    await loadBlogProfile(id);
+    if(force||!analysesByBlog[id]){
+      var analysis=await api('/blogs/'+encodeURIComponent(id)+'/analyze',{method:'POST',body:'{}'});
+      analysesByBlog[id]=analysis;
+    }
+    if(force||!inventoriesByBlog[id]){
+      inventoriesByBlog[id]=await api('/blogs/'+encodeURIComponent(id)+'/share-feed');
+    }
+    renderAnalysis(analysesByBlog[id]);
+    renderPages(inventoriesByBlog[id]);
+    renderGlobalSummary();
+  }
+  function openProblem(article,problem){
+    var related=problem.relatedArticle||{};
+    showModal('Possível conflito entre artigos','<p><strong>'+esc(article.title)+'</strong></p><p class="bi-muted">Artigo relacionado: '+esc(related.title||'Não identificado')+'</p><p><strong>Classificação:</strong> '+esc(problem.risk||'Atenção')+' · <strong>Similaridade:</strong> '+Math.round((problem.score||0)*100)+'%</p><p>'+esc(problem.recommendation||'Revise a intenção de busca dos artigos.')+'</p><div class="bi-note">Este alerta é um indício textual, não uma confirmação de canibalização. Compare as consultas e páginas no Search Console antes de decidir qualquer alteração.</div><p><a href="'+esc(article.url)+'" target="_blank" rel="noopener">Abrir artigo no Blogger</a></p>');
+  }
+  function renderAnalysis(data){
+    lastAnalysis=data;
+    $('findingCount').textContent=(data.findings||[]).length;
+    var articles=data.articles||[];
+    if(!articles.length){$('articleList').innerHTML='<div class="bi-empty">Nenhum artigo foi retornado pela análise. Verifique a sincronização.</div>';}
+    else $('articleList').innerHTML=articles.map(function(a){
+      var problems=a.problems||[];
+      var dots=problems.map(function(p,i){return '<button class="bi-dot '+riskClass(p)+' open-problem" data-article="'+esc(a.id)+'" data-problem="'+i+'" aria-label="Abrir alerta do artigo" title="Ver alerta"></button>';}).join('');
+      return '<article class="bi-finding"><div class="bi-row"><h3>'+esc(a.title||'Artigo sem título')+'</h3><span>'+dots+'</span></div><div class="bi-muted">'+(problems.length?problems.length+' alerta(s)':'Sem alerta textual relevante')+'</div><a href="'+esc(a.url)+'" target="_blank" rel="noopener">Abrir artigo</a></article>';
+    }).join('');
+    var findings=data.findings||[];
+    $('findingList').innerHTML=findings.length?findings.map(function(f){
+      var names=(f.posts||[]).map(function(p){return p.title;}).join(' ↔ ');
+      return '<article class="bi-finding"><span class="bi-dot '+(f.risk==='HIGH'?'red':'orange')+'" aria-hidden="true"></span><strong>'+esc(f.classification||'Possível conflito')+'</strong><p>'+esc(names)+'</p><p class="bi-muted">Similaridade textual: '+Math.round((f.score||0)*100)+'%</p><p>'+esc(f.recommendation||'')+'</p></article>';
+    }).join(''):'<div class="bi-empty">Nenhum possível conflito foi identificado nesta análise. Isso não substitui a avaliação de dados do Search Console.</div>';
+    document.querySelectorAll('.open-problem').forEach(function(btn){btn.onclick=function(){var article=articles.find(function(a){return String(a.id)===String(btn.dataset.article);});var p=article&&article.problems[Number(btn.dataset.problem)];if(article&&p)openProblem(article,p);};});
+    $('articleList').className='';$('findingList').className='';
+  }
+  async function scanAll(){
+    $('scan').disabled=true;
+    status('Sincronizando e analisando os blogs conectados. Nenhuma alteração será publicada.','');
+    try{
+      analysesByBlog={};inventoriesByBlog={};profilesByBlog={};blogScanErrors={};
+      await loadBlogs();
+      var succeeded=0,failed=0;
+      for(var i=0;i<blogs.length;i++){
+        var blog=blogs[i],id=String(blog.id);
+        try{
+          await api('/blogs/'+encodeURIComponent(id)+'/sync',{method:'POST',body:'{}'});
+          succeeded++;
+          var overview=await api('/blogs/'+encodeURIComponent(id)+'/overview');
+          profilesByBlog[id]=overview.profile||{};
+          analysesByBlog[id]=await api('/blogs/'+encodeURIComponent(id)+'/analyze',{method:'POST',body:'{}'});
+          inventoriesByBlog[id]=await api('/blogs/'+encodeURIComponent(id)+'/share-feed');
+        }catch(blogError){
+          failed++;
+          blogScanErrors[id]=blogError.message;
+        }
+      }
+      renderGlobalSummary();
+      if(selectedBlogId&&analysesByBlog[String(selectedBlogId)]){
+        renderAnalysis(analysesByBlog[String(selectedBlogId)]);
+        renderPages(inventoriesByBlog[String(selectedBlogId)]);
+        renderBlogProfile(profilesByBlog[String(selectedBlogId)]||{});
+      }
+      await loadStatus();
+      status('Exame concluído: '+succeeded+' blog(s) sincronizados e '+Object.keys(analysesByBlog).length+' analisados; '+failed+' falha(s). Nenhuma alteração foi publicada.','success');
+      setPanel('painel');
+    }catch(error){status('Não foi possível concluir o exame: '+error.message,'error');}
+    finally{$('scan').disabled=false;}
+  }
+  async function init(){
+    try{
+      var me=await api('/me');csrf=me.csrf||'';
+      $('auth').hidden=true;$('app').hidden=false;
+      await loadBlogs();
+      renderGlobalSummary();
+      if(selectedBlogId)await loadBlogProfile(String(selectedBlogId));
+      var hash=location.hash.replace('#','');if(hash&&document.getElementById(hash)&&document.getElementById(hash).classList.contains('bi-panel'))setPanel(hash);
+    }catch(error){$('auth').hidden=false;}
+  }
+  $('blogSelect').addEventListener('change',function(){selectedBlogId=this.value;loadStatus().then(function(){return loadSelectedBlogData(false);}).catch(function(e){status(e.message,'error');});});
+  $('refresh').onclick=function(){loadBlogs().catch(function(e){status(e.message,'error');});};
+  $('scan').onclick=scanAll;
+  $('logout').onclick=async function(){try{await api('/auth/logout',{method:'POST',body:'{}'});location.reload();}catch(e){status(e.message,'error');}};
+  init();
+})();
 </script>
+<script src="/blogger-shell.js"></script>
 </body>
 </html>
