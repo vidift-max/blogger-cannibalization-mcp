@@ -127,6 +127,7 @@ adminBackupRouter.post('/validate', requireAdmin, (req, res, next) => {
       if (!req.file) return res.status(400).json({ error: 'backup_file_required', message: 'Selecione um arquivo ZIP.' });
 
       const parsed = await readAndValidateBackupZip(filePath);
+      backupTempDir = parsed.tempDir || null;
       const validated = validateBackupEntries(parsed.files, { checksumsVerified: parsed.checksumsVerified === true, retainTableRows: false });
       assertRowsMatchSchema(validated.tableRows, validated.schema.columns);
       const oauthValidation = validateOAuthTokenDecryption(validated.tableRows, decryptSecret);
@@ -171,6 +172,9 @@ adminBackupRouter.post('/validate', requireAdmin, (req, res, next) => {
     } finally {
       if (filePath) {
         try { await fs.unlink(filePath); } catch {}
+      }
+      if (backupTempDir) {
+        try { await fs.rm(backupTempDir, { recursive: true, force: true }); } catch {}
       }
     }
   });
