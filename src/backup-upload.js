@@ -25,7 +25,7 @@ function updateCrc32(crc, chunk) {
 }
 
 function normalizeZipPath(name) {
-  if (typeof name !== 'string' || !name || name.includes('\\0')) {
+  if (typeof name !== 'string' || !name || name.includes('\0')) {
     throw new Error('Nome de arquivo ZIP inválido.');
   }
   const normalized = name.replace(/\\/g, '/');
