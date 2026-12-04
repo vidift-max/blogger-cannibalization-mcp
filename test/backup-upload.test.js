@@ -154,6 +154,39 @@ test('verifies checksums and retains only Blogger IDs instead of HTML bodies', a
   }
 });
 
+test('spools PostgreSQL table parts to disk after checksum verification', async () => {
+  const tablePath = 'database/tables/analysis_runs/part-00001.json';
+  const schemaPath = 'database/schema-inventory.json';
+  const tablePayload = Buffer.from(JSON.stringify({ table: 'analysis_runs', part: 1, rows: 1, rowsData: [{ id: 1 }] }));
+  const schemaPayload = Buffer.from(JSON.stringify({ columns: [], constraints: [] }));
+  const manifest = {
+    format: 'blogger-admin-data-export',
+    formatVersion: 2,
+    tables: [{ name: 'analysis_runs', rows: 1, files: [tablePath] }],
+    checksums: [
+      { file: schemaPath, sha256: createHash('sha256').update(schemaPayload).digest('hex') },
+      { file: tablePath, sha256: createHash('sha256').update(tablePayload).digest('hex') }
+    ]
+  };
+  const fixture = await createZip([
+    { name: 'manifest.json', data: Buffer.from(JSON.stringify(manifest)) },
+    { name: schemaPath, data: schemaPayload },
+    { name: tablePath, data: tablePayload }
+  ]);
+  let result;
+  try {
+    result = await readAndValidateBackupZip(fixture.zipPath);
+    assert.equal(result.checksumsVerified, true);
+    const reference = result.files.get(tablePath);
+    assert.equal(Buffer.isBuffer(reference), false);
+    assert.equal(typeof reference.backupTempPath, 'string');
+    assert.equal((await fs.readFile(reference.backupTempPath)).toString(), tablePayload.toString());
+  } finally {
+    if (result?.tempDir) await fs.rm(result.tempDir, { recursive: true, force: true });
+    await fs.rm(fixture.directory, { recursive: true, force: true });
+  }
+});
+
 test('rejects a Blogger payload whose original bytes do not match the manifest checksum', async () => {
   const bloggerPath = 'blogger/blog-1/articles/part-00001.json';
   const original = Buffer.from(JSON.stringify({ items: [] }));
