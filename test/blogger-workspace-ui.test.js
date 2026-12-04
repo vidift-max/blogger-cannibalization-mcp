@@ -644,3 +644,9 @@ test('workspace refresh exposes and clears its accessible busy state',()=>{asser
 test('full scan exposes a busy state on the scan action and clears it on completion',()=>{assert.ok(html.includes("$('scan').setAttribute('aria-busy','true')"));assert.ok(html.includes("$('scan').removeAttribute('aria-busy')"));});
 test('scan status updates are announced as complete atomic messages',()=>{assert.ok(html.includes("el.setAttribute('aria-atomic','true')"));});
 test('article and page proposal lists announce loading and result changes accessibly',()=>{assert.ok(html.includes('id="articleProposalList" class="bi-empty" role="status" aria-live="polite" aria-atomic="true"'));assert.ok(html.includes('id="pageProposalList" class="bi-empty" role="status" aria-live="polite" aria-atomic="true"'));});
+
+test('backup and recovery is discoverable inside Settings and uses the protected admin page', () => {
+  assert.match(html, /<section id="configuracoes"[\\s\\S]*?<h2>Backup e recuperação<\\/h2>/);
+  assert.match(html, /href="\\/api\\/admin-backup\\/page"/);
+  assert.match(html, /Abrir Backup e recuperação/);
+});
