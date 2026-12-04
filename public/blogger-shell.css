@@ -79,3 +79,10 @@ body{padding:0!important;margin:0!important;background:var(--bc-bg)!important;co
   .bc-content button,.bc-content .btn,.bi-actions{display:none!important}
   body{background:#fff!important;color:#000!important}
 }
+
+/* Keep secondary Blogger tools grouped beneath the main Settings destination. */
+.bc-nav-group{margin:2px 0 0 32px;padding:5px 0 2px 9px;border-left:2px solid var(--bc-line);display:grid;gap:3px}
+.bc-nav-subcaption{padding:3px 8px 5px;color:#92979d;font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase}
+.bc-nav a.bc-nav-subitem{padding:9px 8px;font-size:13px;font-weight:500}
+.bc-nav a.bc-nav-subitem .bc-nav-icon{font-size:15px}
+@media(max-width:1024px){.bc-nav-group{margin-left:30px}}
