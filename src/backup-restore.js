@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync, unlinkSync } from 'node:fs';
+import { readFileSync, unlinkSync, openSync, readSync, closeSync } from 'node:fs';
 
 const IDENTIFIER = /^[a-z_][a-z0-9_]*$/i;
 const SAFE_BACKUP_PATH = /^(?:database\/schema-inventory\.json|database\/tables\/[a-z_][a-z0-9_]*\/part-\d{5}\.json|blogger\/[a-zA-Z0-9_-]+\/(?:articles|pages)\/part-\d{5}\.json)$/i;
@@ -234,6 +234,157 @@ function validateBloggerBackup(files, manifest, tableRows) {
   return coverage;
 }
 
+
+function readPostgresPartIncrementally(filePath, expectedTable, expectedPart, schemaColumns, retainRows) {
+  const fd = openSync(filePath, 'r');
+  const chunk = Buffer.allocUnsafe(64 * 1024);
+  let chunkLength = 0;
+  let chunkOffset = 0;
+  let eof = false;
+  let pushed = null;
+  const nextByte = () => {
+    if (pushed !== null) { const value = pushed; pushed = null; return value; }
+    if (chunkOffset >= chunkLength) {
+      chunkLength = readSync(fd, chunk, 0, chunk.length, null);
+      chunkOffset = 0;
+      if (!chunkLength) { eof = true; return -1; }
+    }
+    return chunk[chunkOffset++];
+  };
+  const peekByte = () => {
+    const value = nextByte();
+    if (value !== -1) pushed = value;
+    return value;
+  };
+  const skipWhitespace = () => {
+    while ([9, 10, 13, 32].includes(peekByte())) nextByte();
+  };
+  const readQuoted = () => {
+    const bytes = [];
+    let escaped = false;
+    const first = nextByte();
+    if (first !== 34) throw new Error('JSON inválido: string esperada.');
+    bytes.push(first);
+    while (true) {
+      const value = nextByte();
+      if (value === -1) throw new Error('JSON inválido: string incompleta.');
+      bytes.push(value);
+      if (escaped) escaped = false;
+      else if (value === 92) escaped = true;
+      else if (value === 34) break;
+    }
+    return JSON.parse(Buffer.from(bytes).toString('utf8'));
+  };
+  const readRawValue = () => {
+    skipWhitespace();
+    const first = peekByte();
+    if (first === -1) throw new Error('JSON incompleto.');
+    if (first === 34) {
+      const bytes = [];
+      let escaped = false;
+      do {
+        const value = nextByte();
+        if (value === -1) throw new Error('JSON string incompleta.');
+        bytes.push(value);
+        if (escaped) escaped = false;
+        else if (value === 92) escaped = true;
+        else if (value === 34 && bytes.length > 1) break;
+      } while (true);
+      return Buffer.from(bytes).toString('utf8');
+    }
+    const bytes = [];
+    let depth = 0;
+    let inString = false;
+    let escaped = false;
+    while (true) {
+      const value = peekByte();
+      if (value === -1) break;
+      if (!inString && depth === 0 && [44, 93, 125, 9, 10, 13, 32].includes(value)) break;
+      nextByte();
+      bytes.push(value);
+      if (inString) {
+        if (escaped) escaped = false;
+        else if (value === 92) escaped = true;
+        else if (value === 34) inString = false;
+      } else if (value === 34) inString = true;
+      else if (value === 123 || value === 91) depth += 1;
+      else if (value === 125 || value === 93) {
+        depth -= 1;
+        if (depth === 0) break;
+      }
+    }
+    if (!bytes.length) throw new Error('Valor JSON vazio.');
+    return Buffer.from(bytes).toString('utf8');
+  };
+
+  let table = null;
+  let partNumber = null;
+  let declaredRows = null;
+  let rowsDataSeen = false;
+  let rowCount = 0;
+  const rows = [];
+  let batch = [];
+  const validateBatch = () => {
+    if (!batch.length) return;
+    assertRowsMatchSchema(new Map([[expectedTable, batch]]), schemaColumns);
+    if (retainRows) rows.push(...batch);
+    batch = [];
+  };
+
+  try {
+    skipWhitespace();
+    if (nextByte() !== 123) throw new Error('JSON da parte precisa ser um objeto.');
+    while (true) {
+      skipWhitespace();
+      const next = nextByte();
+      if (next === 125) break;
+      if (next !== 34) throw new Error('Chave JSON inválida.');
+      pushed = next;
+      const key = readQuoted();
+      skipWhitespace();
+      if (nextByte() !== 58) throw new Error('Separador JSON inválido.');
+      if (key === 'rowsData') {
+        if (rowsDataSeen) throw new Error('rowsData duplicado.');
+        rowsDataSeen = true;
+        skipWhitespace();
+        if (nextByte() !== 91) throw new Error('rowsData precisa ser um array.');
+        while (true) {
+          skipWhitespace();
+          const itemStart = peekByte();
+          if (itemStart === 93) { nextByte(); break; }
+          const row = JSON.parse(readRawValue());
+          batch.push(row);
+          rowCount += 1;
+          if (batch.length >= 10) validateBatch();
+          skipWhitespace();
+          const separator = nextByte();
+          if (separator === 93) break;
+          if (separator !== 44) throw new Error('Separador inválido em rowsData.');
+        }
+      } else {
+        const raw = readRawValue();
+        if (key === 'table') table = JSON.parse(raw);
+        else if (key === 'part') partNumber = JSON.parse(raw);
+        else if (key === 'rows') declaredRows = JSON.parse(raw);
+      }
+      skipWhitespace();
+      const separator = nextByte();
+      if (separator === 125) break;
+      if (separator !== 44) throw new Error('Separador inválido no objeto JSON.');
+    }
+    validateBatch();
+    skipWhitespace();
+    if (nextByte() !== -1) throw new Error('Dados extras após o JSON.');
+    if (table !== expectedTable || partNumber !== expectedPart ||
+        !rowsDataSeen || declaredRows !== rowCount) {
+      throw new Error('Estrutura, sequência ou contagem inválida na parte PostgreSQL.');
+    }
+    return { rowCount, rows };
+  } finally {
+    closeSync(fd);
+  }
+}
+
 export function validateBackupEntries(files, { checksumsVerified = false, retainTableRows = true } = {}) {
   if (!(files instanceof Map)) throw new Error('Arquivos do backup inválidos.');
   const manifestBuffer = files.get('manifest.json');
@@ -318,32 +469,30 @@ export function validateBackupEntries(files, { checksumsVerified = false, retain
       files.delete(file);
       const spoolPath = reference && typeof reference === 'object' &&
         typeof reference.backupTempPath === 'string' ? reference.backupTempPath : null;
-      let buffer;
-      let part;
+      let parsedPart;
+      const retainThisTable = retainTableRows || ['app_users', 'blogs', 'oauth_tokens'].includes(name);
       try {
-        buffer = spoolPath ? readFileSync(spoolPath) : reference;
-        part = JSON.parse(buffer.toString('utf8'));
-      } catch {
-        throw new Error('JSON inválido: ' + file);
+        if (spoolPath) {
+          parsedPart = readPostgresPartIncrementally(spoolPath, name, expectedPart, schema.columns, retainThisTable);
+        } else {
+          const part = JSON.parse(reference.toString('utf8'));
+          if (part.table !== name || part.part !== expectedPart ||
+              !Array.isArray(part.rowsData) || part.rows !== part.rowsData.length) {
+            throw new Error('Estrutura, sequência ou contagem inválida.');
+          }
+          assertRowsMatchSchema(new Map([[name, part.rowsData]]), schema.columns);
+          parsedPart = { rowCount: part.rowsData.length, rows: retainThisTable ? part.rowsData : [] };
+        }
+      } catch (error) {
+        throw new Error('JSON ou registros inválidos em ' + file + ': ' + error.message);
       } finally {
         if (spoolPath) {
           try { unlinkSync(spoolPath); } catch {}
         }
       }
-      if (!Buffer.isBuffer(buffer) || part.table !== name || part.part !== expectedPart ||
-          !Array.isArray(part.rowsData) || part.rows !== part.rowsData.length) {
-        throw new Error('Estrutura, sequência ou contagem inválida: ' + file);
-      }
-      rowCount += part.rowsData.length;
-      if (retainTableRows || ['app_users', 'blogs', 'oauth_tokens'].includes(name)) {
-        // Retain only the small identity/coverage tables needed by admin checks.
-        for (const row of part.rowsData) rows.push(row);
-      } else {
-        // Validate operational rows one part at a time; do not retain them.
-        assertRowsMatchSchema(new Map([[name, part.rowsData]]), schema.columns);
-      }
-      part = null;
-      buffer = null;
+      rowCount += parsedPart.rowCount;
+      if (retainThisTable) rows.push(...parsedPart.rows);
+      parsedPart = null;
     }
     if (rowCount !== table.rows) throw new Error('Contagem total divergente na tabela ' + name);
     totalRows += rowCount;
