@@ -92,3 +92,31 @@ test('page update sends only writable Blogger fields and preserves the current t
   assert.ok(blogger.includes('api.pages.update({ blogId, pageId, requestBody: { title: existing.data.title, content: html } })'));
   assert.ok(!blogger.includes('requestBody: { ...existing.data, content: html }'));
 });
+
+
+test('page proposal approval fails closed when either Blogger version timestamp is unavailable', () => {
+  assert.ok(routes.includes('if (!Number.isFinite(baseUpdatedAt) || !Number.isFinite(liveUpdatedAt))'));
+  assert.ok(routes.includes("error: 'blogger_page_version_unavailable'"));
+  assert.ok(routes.includes('if (liveUpdatedAt !== baseUpdatedAt)'));
+});
+
+test('page backup restoration fails closed when the current Blogger version cannot be verified', () => {
+  assert.ok(routes.includes('if (!Number.isFinite(appliedAt) || !Number.isFinite(liveUpdatedAt))'));
+  assert.ok(routes.includes('if (liveUpdatedAt > appliedAt)'));
+});
+
+test('page proposal mutation routes require CSRF and enforce the signed-in owner', () => {
+  for (const route of [
+    "router.post('/pages/:pageId/proposals', currentUser, requireCsrf",
+    "router.post('/page-proposals/:id/reject', currentUser, requireCsrf",
+    "router.post('/page-proposals/:id/approve', currentUser, requireCsrf",
+    "router.post('/page-proposals/:id/restore', currentUser, requireCsrf"
+  ]) assert.ok(routes.includes(route), 'Missing protected route: ' + route);
+  assert.ok(routes.includes('pb.user_id=$2 AND b.user_id=$2'));
+});
+
+test('proposal review exposes its state and source version for informed approval', () => {
+  assert.ok(routes.includes('pb.status,pb.created_at,pb.base_updated_at,pb.applied_at,pb.restored_at'));
+  assert.ok(html.includes('Versão-base:'));
+  assert.ok(html.includes('Estado:'));
+});
