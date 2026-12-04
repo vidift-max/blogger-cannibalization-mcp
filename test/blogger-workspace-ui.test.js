@@ -321,3 +321,73 @@ test('page inventory distinguishes an unsuccessful request from a confirmed empt
   assert.ok(html.includes('A consulta de páginas não foi concluída'));
   assert.ok(html.includes('Nenhuma página foi retornada para este blog.'));
 });
+
+
+test('mobile drawer has a dedicated accessible backdrop that closes the menu', () => {
+  const shell = readFileSync(new URL('../public/blogger-shell.js', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../public/blogger-shell.css', import.meta.url), 'utf8');
+  assert.ok(shell.includes("backdrop.setAttribute('aria-label','Fechar menu')"));
+  assert.ok(shell.includes("backdrop.addEventListener('click',()=>closeMenu())"));
+  assert.ok(css.includes('.bc-backdrop[hidden]{display:none}'));
+  assert.ok(css.includes('background:rgba(16,24,40,.42)'));
+});
+
+test('closed mobile drawer is removed from keyboard and accessibility navigation', () => {
+  const shell = readFileSync(new URL('../public/blogger-shell.js', import.meta.url), 'utf8');
+  assert.ok(shell.includes('sidebar.inert=isMobile()'));
+  assert.ok(shell.includes('sidebar.inert=false'));
+  assert.ok(shell.includes('backdrop.hidden=true'));
+});
+
+test('opening the mobile drawer moves focus to its first navigation link', () => {
+  const shell = readFileSync(new URL('../public/blogger-shell.js', import.meta.url), 'utf8');
+  assert.ok(shell.includes("const firstLink=sidebar.querySelector('.bc-nav a')"));
+  assert.ok(shell.includes('if(firstLink)firstLink.focus()'));
+});
+
+test('mobile drawer traps keyboard focus at both ends while open', () => {
+  const shell = readFileSync(new URL('../public/blogger-shell.js', import.meta.url), 'utf8');
+  assert.ok(shell.includes("if(event.key==='Tab')"));
+  assert.ok(shell.includes('event.shiftKey'));
+  assert.ok(shell.includes('event.preventDefault();last.focus()'));
+  assert.ok(shell.includes('event.preventDefault();first.focus()'));
+});
+
+test('mobile drawer locks background scrolling and restores the previous overflow value', () => {
+  const shell = readFileSync(new URL('../public/blogger-shell.js', import.meta.url), 'utf8');
+  assert.ok(shell.includes("previousBodyOverflow=document.body.style.overflow"));
+  assert.ok(shell.includes("document.body.style.overflow='hidden'"));
+  assert.ok(shell.includes('document.body.style.overflow=previousBodyOverflow'));
+});
+
+test('Escape closes the mobile drawer and returns focus to its trigger', () => {
+  const shell = readFileSync(new URL('../public/blogger-shell.js', import.meta.url), 'utf8');
+  assert.ok(shell.includes("if(event.key==='Escape'){event.preventDefault();closeMenu();return;}"));
+  assert.ok(shell.includes('if(restoreFocus && isMobile())menu.focus()'));
+});
+
+test('mobile drawer does not steal focus after a navigation link is selected', () => {
+  const shell = readFileSync(new URL('../public/blogger-shell.js', import.meta.url), 'utf8');
+  assert.ok(shell.includes("closeMenu({restoreFocus:false})"));
+});
+
+test('responsive navigation removes the mobile drawer state when returning to desktop width', () => {
+  const shell = readFileSync(new URL('../public/blogger-shell.js', import.meta.url), 'utf8');
+  assert.ok(shell.includes("if(!isMobile())"));
+  assert.ok(shell.includes('sidebar.inert=false'));
+  assert.ok(shell.includes('closeMenu({restoreFocus:false})'));
+});
+
+test('mobile navigation provides minimum touch target sizes and contained drawer scrolling', () => {
+  const css = readFileSync(new URL('../public/blogger-shell.css', import.meta.url), 'utf8');
+  assert.ok(css.includes('.bc-nav a{min-height:44px}'));
+  assert.ok(css.includes('.bc-menu{min-width:44px;min-height:44px}'));
+  assert.ok(css.includes('overscroll-behavior:contain'));
+});
+
+test('mobile backdrop stays below the drawer and is hidden on desktop layouts', () => {
+  const css = readFileSync(new URL('../public/blogger-shell.css', import.meta.url), 'utf8');
+  assert.ok(css.includes('z-index:25'));
+  assert.ok(css.includes('@media(min-width:641px){.bc-backdrop{display:none!important}}'));
+  assert.ok(css.includes('.bc-sidebar{z-index:30;overscroll-behavior:contain}'));
+});
