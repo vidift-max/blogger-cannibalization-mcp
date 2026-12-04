@@ -48,6 +48,12 @@ body{background:#f8f9fa;color:var(--bi-ink)}
 .bi-note{border-left:3px solid #f79009;background:#fffaeb;padding:12px;border-radius:7px;color:#7a2e0e;font-size:13px;line-height:1.5}
 .bi-empty{padding:18px;border:1px dashed #d0d5dd;border-radius:10px;color:var(--bi-muted);background:#fcfcfd}
 @media(max-width:600px){.bi-card{padding:15px}.bi-head h1{font-size:22px}.bi-actions .bi-btn{width:100%}}
+.bi-modal:focus-visible{outline:3px solid var(--bi-orange);outline-offset:4px}
+.bi-modal iframe{display:block;max-width:100%}
+.bi-modal .bi-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));min-width:0}
+.bi-modal pre{min-width:0}
+@media(max-width:600px){.bi-modal-backdrop{align-items:flex-end;padding:8px}.bi-modal{max-height:85vh;max-height:85dvh;border-radius:16px 16px 10px 10px;padding:16px}.bi-modal iframe{height:220px!important}}
+
 </style>
 </head>
 <body>
