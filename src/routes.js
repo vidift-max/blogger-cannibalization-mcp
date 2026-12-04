@@ -1174,6 +1174,14 @@ router.post(
         });
       }
 
+      const baseUpdatedAt = r.rows[0].updated_at ? Date.parse(r.rows[0].updated_at) : NaN;
+      if (!Number.isFinite(baseUpdatedAt)) {
+        return res.status(409).json({
+          error: 'blogger_post_version_unavailable',
+          message: 'Sincronize este artigo com o Blogger antes de criar uma proposta. A versão original precisa ser verificada.'
+        });
+      }
+
       const previousHtml =
         r.rows[0].content_html || '';
 
@@ -1503,8 +1511,8 @@ router.post(
         throw readError;
       }
 
-      const baseUpdatedAt = new Date(row.base_updated_at).getTime();
-      const liveUpdatedAt = new Date(live.updated || '').getTime();
+      const baseUpdatedAt = row.base_updated_at ? Date.parse(row.base_updated_at) : NaN;
+      const liveUpdatedAt = live.updated ? Date.parse(live.updated) : NaN;
       if (!Number.isFinite(baseUpdatedAt) || !Number.isFinite(liveUpdatedAt)) {
         await query(
           `UPDATE post_backups SET status='pending'
@@ -1528,12 +1536,21 @@ router.post(
         });
       }
 
-      await updatePost(
-        auth,
-        row.blogger_blog_id,
-        row.blogger_post_id,
-        row.proposed_html
-      );
+      try {
+        await updatePost(
+          auth,
+          row.blogger_blog_id,
+          row.blogger_post_id,
+          row.proposed_html
+        );
+      } catch (writeError) {
+        await query(
+          `UPDATE post_backups SET status='pending'
+           WHERE id=$1 AND user_id=$2 AND status='applying'`,
+          [row.id, req.user.id]
+        );
+        throw writeError;
+      }
 
       await query(
         `UPDATE post_backups
