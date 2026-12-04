@@ -739,3 +739,23 @@ test('standalone demo moves keyboard focus to main content after mobile navigati
  assert.match(demo,/if\(innerWidth<=1024&&app\.classList\.contains\('open'\)\)\{close\(false\);document\.getElementById\('main-content'\)\.focus\(\)\}/);
  assert.match(demo,/<main class="main" id="main-content" tabindex="-1">/);
 });
+
+
+test('standalone demo panels are programmatically focusable for accessible section navigation',()=>{
+ const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');
+ for(const id of ['painel','artigos','paginas','tema','configuracoes','dominio','adsense','seo']){
+  assert.match(demo,new RegExp('<section class="panel" id="'+id+'" tabindex="-1"'));
+ }
+});
+
+test('standalone demo moves focus to the selected panel after fragment navigation',()=>{
+ const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');
+ assert.match(demo,/addEventListener\('hashchange',\(\)=>nav\(true\)\)/);
+ assert.match(demo,/if\(moveFocus\)document\.getElementById\(id\)\.focus\(\)/);
+ assert.doesNotMatch(demo,/side\.addEventListener\('click',e=>\{if\(e\.target\.closest\('a'\)\)setTimeout\(nav,0\)\}\)/);
+});
+
+test('standalone demo normalizes unknown URL fragments to the overview panel',()=>{
+ const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');
+ assert.match(demo,/if\(!names\[id\]\)\{id='painel';if\(location\.hash&&location\.hash!=='#painel'\)history\.replaceState\(null,'','#painel'\)\}/);
+});
