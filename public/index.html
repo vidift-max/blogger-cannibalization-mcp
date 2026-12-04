@@ -319,6 +319,7 @@ body{background:#f8f9fa;color:var(--bi-ink)}
   function openPageProposalReview(item){
     showModal('Revisar proposta de página #'+esc(item.id),
       '<p class="bi-muted">'+esc(item.blog_name||'Blog')+' · Página Blogger #'+esc(item.blogger_page_id)+'</p>'+
+      '<p class="bi-muted">Estado: '+esc(item.status||'desconhecido')+' · Criada: '+esc(item.created_at||'data não informada')+' · Versão-base: '+esc(item.base_updated_at||'não registrada')+'</p>'+
       '<div class="bi-grid"><div><h3>Conteúdo atual / backup</h3><iframe id="pageOldPreview" sandbox="" title="Conteúdo anterior" style="width:100%;height:300px;border:1px solid #ddd;background:white"></iframe></div>'+
       '<div><h3>Conteúdo proposto</h3><iframe id="pageNewPreview" sandbox="" title="Conteúdo proposto" style="width:100%;height:300px;border:1px solid #ddd;background:white"></iframe></div></div>'+
       '<details style="margin-top:12px"><summary>Comparar HTML original e proposto</summary><div class="bi-grid"><pre id="pageOldHtml" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto"></pre><pre id="pageNewHtml" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto"></pre></div></details>');
