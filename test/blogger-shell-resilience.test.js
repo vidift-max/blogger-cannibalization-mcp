@@ -19,9 +19,9 @@ test('backgrounding the page closes an open drawer and releases its scroll lock'
   assert.ok(shell.includes("document.addEventListener('visibilitychange'"));
   assert.ok(shell.includes("if(document.hidden&&shell.classList.contains('bc-menu-open'))closeMenu({restoreFocus:false})"));
 });
-test('mobile breakpoint is cached and has a viewport-width fallback when matchMedia is unavailable',()=>{
+test('tablet/mobile breakpoint is cached and has a viewport-width fallback when matchMedia is unavailable',()=>{
   assert.ok(shell.includes("typeof window.matchMedia==='function'"));
-  assert.ok(shell.includes("window.innerWidth<=640"));
+  assert.ok(shell.includes("window.innerWidth<=1024"));
 });
 test('legacy viewport fallback keeps the sidebar accessible when switching to desktop width',()=>{
   assert.ok(shell.includes("sidebar.setAttribute('aria-hidden','false')"));
