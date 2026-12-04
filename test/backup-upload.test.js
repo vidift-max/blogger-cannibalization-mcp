@@ -150,6 +150,7 @@ test('verifies checksums and retains only Blogger IDs instead of HTML bodies', a
     assert.equal(compact.items[0].blogger_post_id, 'post-1');
     assert.equal(compact.items[0].content_html, '');
   } finally {
+    if (result?.tempDir) await fs.rm(result.tempDir, { recursive: true, force: true });
     await fs.rm(fixture.directory, { recursive: true, force: true });
   }
 });
