@@ -1345,6 +1345,7 @@ router.get(
           pb.status,
           pb.change_count,
           pb.created_at,
+          pb.base_updated_at,
           pb.applied_at,
           p.title,
           p.url
