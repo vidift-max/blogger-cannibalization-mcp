@@ -728,7 +728,7 @@ test('standalone demo has visible keyboard focus and forced-colors support',()=>
 
 test('standalone demo section IDs are unique and navigation uses fragment references',()=>{
  const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');
- const ids=[...demo.matchAll(/\\sid="([^"]+)"/g)].map(match=>match[1]);
+ const ids=[...demo.matchAll(/\sid="([^"]+)"/g)].map(match=>match[1]);
  assert.equal(ids.length,new Set(ids).size);
  for(const id of ['painel','artigos','paginas','tema','configuracoes','dominio','adsense','seo']) assert.ok(demo.includes('href="#'+id+'"'));
 });
