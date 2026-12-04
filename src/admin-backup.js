@@ -127,7 +127,7 @@ adminBackupRouter.post('/validate', requireAdmin, (req, res, next) => {
       }
       if (!req.file) return res.status(400).json({ error: 'backup_file_required', message: 'Selecione um arquivo ZIP.' });
 
-      const parsed = await readAndValidateBackupZip(filePath);
+      const parsed = await readAndValidateBackupZip(filePath, { requireChecksums: true });
       backupTempDir = parsed.tempDir || null;
       const validated = validateBackupEntries(parsed.files, { checksumsVerified: parsed.checksumsVerified === true, retainTableRows: false });
       assertRowsMatchSchema(validated.tableRows, validated.schema.columns);
