@@ -230,7 +230,7 @@ function validateBloggerBackup(files, manifest, tableRows) {
   return coverage;
 }
 
-export function validateBackupEntries(files, { checksumsVerified = false } = {}) {
+export function validateBackupEntries(files, { checksumsVerified = false, retainTableRows = true } = {}) {
   if (!(files instanceof Map)) throw new Error('Arquivos do backup inválidos.');
   const manifestBuffer = files.get('manifest.json');
   if (!manifestBuffer) throw new Error('manifest.json ausente.');
@@ -284,6 +284,7 @@ export function validateBackupEntries(files, { checksumsVerified = false } = {})
 
   const tableNames = new Set();
   const tableRows = new Map();
+  let totalRows = 0;
   const referencedFiles = new Set(['manifest.json', 'database/schema-inventory.json']);
   for (const table of manifest.tables) {
     if (!table || !IDENTIFIER.test(String(table.name)) || tableNames.has(String(table.name))) {
@@ -295,6 +296,7 @@ export function validateBackupEntries(files, { checksumsVerified = false } = {})
       throw new Error('Contagem ou lista de arquivos inválida para a tabela ' + name);
     }
     const rows = [];
+    let rowCount = 0;
     for (const file of table.files) {
       if (referencedFiles.has(file)) throw new Error('Arquivo de tabela duplicado no manifesto.');
       if (typeof file !== 'string') throw new Error('Nome de arquivo de tabela inválido.');
@@ -302,19 +304,31 @@ export function validateBackupEntries(files, { checksumsVerified = false } = {})
       referencedFiles.add(file);
       const buffer = files.get(file);
       if (!buffer) throw new Error('Arquivo de tabela ausente: ' + file);
+      // Release the Map's reference before parsing the current part. The local
+      // Buffer remains alive only for this iteration.
+      files.delete(file);
       let part;
       try { part = JSON.parse(buffer.toString('utf8')); }
       catch { throw new Error('JSON inválido: ' + file); }
       if (part.table !== name || !Array.isArray(part.rowsData) || part.rows !== part.rowsData.length) {
         throw new Error('Estrutura ou contagem inválida: ' + file);
       }
-      rows.push(...part.rowsData);
-      // The checksum has already been verified; release the original JSON
-      // Buffer now that its rows are represented in the normalized row set.
-      files.delete(file);
+      rowCount += part.rowsData.length;
+      if (retainTableRows || ['app_users', 'blogs', 'oauth_tokens'].includes(name)) {
+        // Avoid argument-spread limits for large parts.
+        for (const row of part.rowsData) rows.push(row);
+      } else {
+        // Upload validation needs every row checked against PostgreSQL's
+        // exported column/nullability inventory, but does not need to retain
+        // large operational tables (notably analysis_runs) in heap.
+        assertRowsMatchSchema(new Map([[name, part.rowsData]]), schema.columns);
+      }
     }
-    if (rows.length !== table.rows) throw new Error('Contagem total divergente na tabela ' + name);
-    tableRows.set(name, rows);
+    if (rowCount !== table.rows) throw new Error('Contagem total divergente na tabela ' + name);
+    totalRows += rowCount;
+    if (retainTableRows || ['app_users', 'blogs', 'oauth_tokens'].includes(name)) {
+      tableRows.set(name, rows);
+    }
   }
 
   const extraTableFiles = archiveFileNames.filter(name =>
@@ -329,7 +343,7 @@ export function validateBackupEntries(files, { checksumsVerified = false } = {})
     if (!table || !IDENTIFIER.test(table)) throw new Error('Tabela inválida no inventário do schema.');
   }
   const bloggerCoverage = validateBloggerBackup(files, manifest, tableRows);
-  return { manifest, schema, tableRows, tableNames: [...tableNames], bloggerCoverage };
+  return { manifest, schema, tableRows, tableNames: [...tableNames], bloggerCoverage, totalRows };
 }
 
 export function assertRowsMatchSchema(tableRows, schemaColumns) {
