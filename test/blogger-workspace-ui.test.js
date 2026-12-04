@@ -680,3 +680,13 @@ test('standalone visual demo is offline, clearly fictional, and exposes the requ
   assert.doesNotMatch(demo,/fetch\s*\(|XMLHttpRequest|\/api\//i);
   assert.doesNotMatch(demo,/googleapis|blogger\.googleapis|client_secret|access_token/i);
 });
+
+
+test('standalone demo drawer keeps keyboard focus contained and hidden sidebar inert',()=>{
+  const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');
+  assert.match(demo,/side\.inert=innerWidth<=1024/);
+  assert.match(demo,/e\.key==='Escape'/);
+  assert.match(demo,/e\.key==='Tab'/);
+  assert.match(demo,/document\.activeElement===last/);
+  assert.match(demo,/addEventListener\('resize'/);
+});
