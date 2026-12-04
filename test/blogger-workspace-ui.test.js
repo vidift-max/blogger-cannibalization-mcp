@@ -86,3 +86,9 @@ test('pending page proposals can be explicitly rejected without publishing', () 
   assert.match(routes, /router\.post\('\/page-proposals\/:id\/reject'/);
   assert.match(routes, /status='rejected'/);
 });
+
+
+test('page update sends only writable Blogger fields and preserves the current title', () => {
+  assert.match(blogger, /api\\.pages\\.update\\(\\{ blogId, pageId, requestBody: \\{ title: existing\\.data\\.title, content: html \\} \\}\\)/);
+  assert.doesNotMatch(blogger, /requestBody: \\{ \.\.\.existing\\.data, content: html \\}/);
+});
