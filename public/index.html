@@ -563,7 +563,7 @@ body{background:#f8f9fa;color:var(--bi-ink)}
     }
   }
   async function scanAll(){
-    if(scanInProgress)return;
+    if(scanInProgress||refreshInProgress)return;
     scanInProgress=true;$('app').setAttribute('aria-busy','true');
     $('scan').disabled=true;$('scan').setAttribute('aria-busy','true');$('blogSelect').disabled=true;$('refresh').disabled=true;
     status('Sincronizando e analisando os blogs conectados. Nenhuma alteração será publicada.','');
@@ -612,10 +612,10 @@ body{background:#f8f9fa;color:var(--bi-ink)}
   $('blogSelect').addEventListener('change',function(){selectedBlogId=this.value;writeSessionPreference(selectedBlogStorageKey,selectedBlogId);loadStatus().then(function(){return loadSelectedBlogData(false);}).catch(function(e){status(e.message,'error');});});
   $('refresh').onclick=async function(){
     if(refreshInProgress||scanInProgress)return;
-    refreshInProgress=true;$('refresh').disabled=true;$('refresh').setAttribute('aria-busy','true');
+    refreshInProgress=true;$('refresh').disabled=true;$('scan').disabled=true;$('refresh').setAttribute('aria-busy','true');
     try{await loadBlogs();}
     catch(error){status(error.message,'error');}
-    finally{refreshInProgress=false;$('refresh').disabled=false;$('refresh').removeAttribute('aria-busy');}
+    finally{refreshInProgress=false;$('refresh').disabled=false;$('scan').disabled=false;$('refresh').removeAttribute('aria-busy');}
   };
   $('scan').onclick=scanAll;
   $('refreshPageProposals').onclick=loadPageProposals;
