@@ -94,7 +94,7 @@ body{background:#f8f9fa;color:var(--bi-ink)}
   <section id="conteudo" class="bi-panel" hidden><div class="bi-card"><h2>Artigos</h2><p class="bi-muted">Artigos disponíveis na sincronização do Blogger. Os alertas de cada artigo abrem em uma caixa flutuante.</p><div id="articleList" class="bi-empty">Faça uma sincronização para carregar os artigos.</div></div></section>
   <section id="paginas" class="bi-panel" hidden><div class="bi-card"><h2>Páginas</h2><p class="bi-muted">As páginas do Blogger são listadas aqui após a sincronização, com título, data e acesso direto à página original.</p><div id="pageInfo" class="bi-empty">Aguardando sincronização.</div></div></section>
   <section id="estrutura" class="bi-panel" hidden><div class="bi-card"><h2>Tema e esquema</h2><p class="bi-muted">A API do Blogger não entrega toda a estrutura visual, todos os gadgets nem o HTML do tema por meio da autorização atual. Não vamos afirmar que essa área foi examinada sem acesso real.</p><div class="bi-note">Próxima etapa: criar uma inspeção guiada do tema e do layout, inicialmente somente leitura, com orientação para abrir a tela correspondente no Blogger.</div></div></section>
-  <section id="configuracoes" class="bi-panel" hidden><div class="bi-card"><h2>Identidade e público do blog</h2><p class="bi-muted">Dados que o Blogger disponibiliza pela API. Confira se idioma, país e descrição correspondem ao público que deseja alcançar.</p><div id="blogProfile" class="bi-empty">Selecione um blog para consultar seus dados.</div></div><div class="bi-card"><h2>Configurações do Blogger</h2><p class="bi-muted">Idioma, país, descrição, HTTPS, indexação, privacidade e demais opções serão avaliados conforme os dados que realmente puderem ser acessados.</p><div class="bi-note">As configurações que não estiverem disponíveis pela API serão identificadas como “verificação manual necessária”, com instruções de onde encontrá-las.</div></div></section>
+  <section id="configuracoes" class="bi-panel" hidden><div class="bi-card"><h2>Identidade e público do blog</h2><p class="bi-muted">Dados que o Blogger disponibiliza pela API. Confira se idioma, país e descrição correspondem ao público que deseja alcançar.</p><div id="blogProfile" class="bi-empty">Selecione um blog para consultar seus dados.</div></div><div class="bi-card"><h2>Configurações do Blogger</h2><p class="bi-muted">Idioma, país, descrição, HTTPS, indexação, privacidade e demais opções serão avaliados conforme os dados que realmente puderem ser acessados.</p><div class="bi-note">As configurações que não estiverem disponíveis pela API serão identificadas como “verificação manual necessária”, com instruções de onde encontrá-las.</div></div><div class="bi-card"><div class="bi-row"><div><h2>Revisar propostas de páginas</h2><p class="bi-muted">Confira o backup e a proposta. A publicação só ocorre quando você aprovar expressamente.</p></div><button id="refreshPageProposals" class="bi-btn secondary" type="button">Atualizar lista</button></div><div id="pageProposalList" class="bi-empty">Carregue as propostas para revisar.</div></div></section>
   <section id="dominio" class="bi-panel" hidden><div class="bi-card"><h2>Assistente de domínio</h2><p class="bi-muted">Orientação para quem já tem domínio ou ainda precisa registrar um. A configuração será específica para o registrador escolhido.</p><div class="bi-note">A substituição de links antigos será preparada como prévia, preservando caminhos e parâmetros. Nenhum link será alterado ou publicado sem revisão e aprovação.</div></div></section>
   <section id="adsense" class="bi-panel" hidden><div class="bi-card"><h2>Assistente AdSense</h2><p class="bi-muted">Orientação entre a conta do AdSense e o Blogger: aprovação do site, código correto, integração nativa quando disponível, ads.txt e anúncios.</p><div class="bi-note">Não vamos inserir códigos no HTML sem identificar sua finalidade e localização. Alterações futuras serão localizadas; o tema inteiro nunca será substituído.</div></div></section>
   <section id="seo" class="bi-panel" hidden><div class="bi-card"><h2>SEO e canibalização</h2><p class="bi-muted">A análise textual identifica possíveis sobreposições, não prova disputa de posicionamento. Toque nos alertas para ver os artigos relacionados e a recomendação.</p><div id="findingList" class="bi-empty">Faça uma análise para ver os alertas.</div></div></section>
@@ -316,6 +316,38 @@ body{background:#f8f9fa;color:var(--bi-ink)}
       };
     });
   }
+  function renderPageProposals(items){
+    var host=$('pageProposalList');
+    if(!items||!items.length){host.className='bi-empty';host.textContent='Nenhuma proposta de página encontrada.';return;}
+    host.className='';
+    host.innerHTML=items.map(function(item){
+      var actions='';
+      if(item.status==='pending')actions='<button type="button" class="bi-btn approve-page-proposal" data-id="'+esc(item.id)+'">Aprovar e publicar</button>';
+      if(item.status==='applied')actions='<button type="button" class="bi-btn secondary restore-page-proposal" data-id="'+esc(item.id)+'">Restaurar backup</button>';
+      return '<article class="bi-finding"><div class="bi-row"><strong>Página Blogger #'+esc(item.blogger_page_id)+'</strong><span class="bi-muted">'+esc(item.status)+'</span></div><p class="bi-muted">'+esc(item.blog_name||'Blog')+' · proposta #'+esc(item.id)+' · '+esc(item.created_at||'')+'</p><div class="bi-actions">'+actions+'</div></article>';
+    }).join('');
+    host.querySelectorAll('.approve-page-proposal').forEach(function(btn){
+      btn.onclick=async function(){
+        if(!confirm('Aprovar esta proposta e publicar a alteração da página no Blogger? O backup anterior será mantido.'))return;
+        btn.disabled=true;
+        try{await api('/page-proposals/'+encodeURIComponent(btn.dataset.id)+'/approve',{method:'POST',body:'{}'});status('Página publicada com backup preservado.','success');await loadPageProposals();}
+        catch(error){status('Publicação bloqueada ou falhou: '+error.message,'error');btn.disabled=false;}
+      };
+    });
+    host.querySelectorAll('.restore-page-proposal').forEach(function(btn){
+      btn.onclick=async function(){
+        if(!confirm('Restaurar o HTML anterior desta página no Blogger?'))return;
+        btn.disabled=true;
+        try{await api('/page-proposals/'+encodeURIComponent(btn.dataset.id)+'/restore',{method:'POST',body:'{}'});status('Backup da página restaurado.','success');await loadPageProposals();}
+        catch(error){status('Restauração bloqueada ou falhou: '+error.message,'error');btn.disabled=false;}
+      };
+    });
+  }
+  async function loadPageProposals(){
+    $('pageProposalList').textContent='Carregando propostas…';
+    try{var data=await api('/page-proposals');renderPageProposals(data.proposals||[]);}
+    catch(error){$('pageProposalList').className='bi-note';$('pageProposalList').textContent='Não foi possível carregar as propostas: '+error.message;}
+  }
   async function scanAll(){
     $('scan').disabled=true;
     status('Sincronizando e analisando os blogs conectados. Nenhuma alteração será publicada.','');
@@ -357,11 +389,13 @@ body{background:#f8f9fa;color:var(--bi-ink)}
       renderGlobalSummary();
       if(selectedBlogId)await loadBlogProfile(String(selectedBlogId));
       var hash=location.hash.replace('#','');if(hash&&document.getElementById(hash)&&document.getElementById(hash).classList.contains('bi-panel'))setPanel(hash);
+          loadPageProposals();
     }catch(error){$('auth').hidden=false;}
   }
   $('blogSelect').addEventListener('change',function(){selectedBlogId=this.value;loadStatus().then(function(){return loadSelectedBlogData(false);}).catch(function(e){status(e.message,'error');});});
   $('refresh').onclick=function(){loadBlogs().catch(function(e){status(e.message,'error');});};
   $('scan').onclick=scanAll;
+  $('refreshPageProposals').onclick=loadPageProposals;
   $('logout').onclick=async function(){try{await api('/auth/logout',{method:'POST',body:'{}'});location.reload();}catch(e){status(e.message,'error');}};
   init();
 })();
