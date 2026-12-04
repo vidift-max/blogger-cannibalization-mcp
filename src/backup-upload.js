@@ -1,6 +1,8 @@
 import yauzl from 'yauzl';
 import { createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 
 export const MAX_UPLOAD_BYTES = 64 * 1024 * 1024;
 export const MAX_UNCOMPRESSED_BYTES = 256 * 1024 * 1024;
@@ -173,7 +175,9 @@ export async function readAndValidateBackupZip(filePath) {
   // Second pass: verify original bytes and retain only data needed by validators.
   const files = new Map();
   if (manifestBuffer) files.set('manifest.json', manifestBuffer);
+  const tempDir = hasChecksums ? await fs.mkdtemp(path.join(tmpdir(), 'blogger-backup-validate-')) : null;
   const secondSeen = new Set();
+  try {
   await scan(async (name, entry, zipFile) => {
     if (secondSeen.has(name)) throw new Error('O ZIP contém caminhos duplicados: ' + name);
     secondSeen.add(name);
@@ -188,6 +192,12 @@ export async function readAndValidateBackupZip(filePath) {
     }
     const actual = createHash('sha256').update(buffer).digest('hex');
     if (actual !== checksums.get(name)) throw new Error('Checksum divergente: ' + name);
+    if (tempDir && name.startsWith('database/tables/')) {
+      const spoolPath = path.join(tempDir, String(secondSeen.size) + '.json');
+      await fs.writeFile(spoolPath, buffer);
+      files.set(name, { backupTempPath: spoolPath });
+      return;
+    }
     if (name.startsWith('blogger/')) {
       let payload;
       try { payload = JSON.parse(buffer.toString('utf8')); }
@@ -211,6 +221,10 @@ export async function readAndValidateBackupZip(filePath) {
   if (secondSeen.size !== inventory.size || [...inventory].some(name => !secondSeen.has(name))) {
     throw new Error('O conteúdo do ZIP mudou durante a validação.');
   }
-  return { files, fileCount, totalUncompressed, checksumsVerified: hasChecksums };
+  return { files, fileCount, totalUncompressed, checksumsVerified: hasChecksums, tempDir };
+  } catch (error) {
+    if (tempDir) await fs.rm(tempDir, { recursive: true, force: true });
+    throw error;
+  }
 }
 
