@@ -661,3 +661,10 @@ test('sidebar keeps Blogger core areas at top level and groups domain, AdSense a
   assert.ok(shell.includes('bc-nav-subitem'));
   assert.ok(shell.indexOf('items.slice(0,5)')<shell.indexOf('items.slice(5)'));
 });
+
+
+test('nested settings destinations retain Settings as their parent navigation context',()=>{
+  const shell=readFileSync(new URL('../public/blogger-shell.js',import.meta.url),'utf8');
+  assert.ok(shell.includes("['dominio','adsense','seo'].includes(active.id)"));
+  assert.ok(shell.includes("settingsLink.setAttribute('aria-current','location')"));
+});
