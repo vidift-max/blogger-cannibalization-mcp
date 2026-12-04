@@ -710,7 +710,7 @@ test('standalone demo drawer releases its scroll lock when the page is hidden',(
 test('standalone demo provides a skip link, named main landmark, and controlled drawer button',()=>{
  const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');
  assert.match(demo,/<a class="skip-link" href="#main-content">/);
- assert.match(demo,/<main class="main" id="main-content" tabindex="-1">/);
+ assert.match(demo,/<main class="main" id="main-content" tabindex="-1"(?: aria-label="[^"]+")?>/);
  assert.match(demo,/<button class="hamb" id="hamb"[^>]*aria-controls="sidebar"/);
 });
 
@@ -739,7 +739,7 @@ test('standalone demo closes the mobile drawer and moves focus to the selected p
  assert.match(demo,/if\(innerWidth<=1024&&app\.classList\.contains\('open'\)\)close\(false\)/);
  assert.match(demo,/addEventListener\('hashchange',\(\)=>nav\(true\)\)/);
  assert.match(demo,/if\(moveFocus\)document\.getElementById\(id\)\.focus\(\)/);
- assert.match(demo,/<main class="main" id="main-content" tabindex="-1">/);
+ assert.match(demo,/<main class="main" id="main-content" tabindex="-1"(?: aria-label="[^"]+")?>/);
 });
 
 
