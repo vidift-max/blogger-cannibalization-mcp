@@ -127,7 +127,7 @@ adminBackupRouter.post('/validate', requireAdmin, (req, res, next) => {
       if (!req.file) return res.status(400).json({ error: 'backup_file_required', message: 'Selecione um arquivo ZIP.' });
 
       const parsed = await readAndValidateBackupZip(filePath);
-      const validated = validateBackupEntries(parsed.files, { checksumsVerified: parsed.checksumsVerified === true });
+      const validated = validateBackupEntries(parsed.files, { checksumsVerified: parsed.checksumsVerified === true, retainTableRows: false });
       assertRowsMatchSchema(validated.tableRows, validated.schema.columns);
       const oauthValidation = validateOAuthTokenDecryption(validated.tableRows, decryptSecret);
       const bloggerEntryFiles = validated.bloggerCoverage.files;
@@ -141,13 +141,13 @@ adminBackupRouter.post('/validate', requireAdmin, (req, res, next) => {
         uncompressedBytes: parsed.totalUncompressed,
         database: {
           tables: validated.tableNames.length,
-          rows: [...validated.tableRows.values()].reduce((sum, rows) => sum + rows.length, 0)
+          rows: validated.totalRows
         },
         oauth: oauthValidation,
         blogger: {
           complete: true,
           blogs: validated.bloggerCoverage.blogs,
-          blogDirectories: validated.bloggerCoverage.blogs,
+          blogDirectories: validated.bloggerCoverage.directories,
           files: bloggerEntryFiles,
           articles: validated.bloggerCoverage.articles,
           pages: validated.bloggerCoverage.pages,
