@@ -101,7 +101,7 @@ body{background:#f8f9fa;color:var(--bi-ink)}
 </section>
 </main>
 <div id="modalBackdrop" class="bi-modal-backdrop" role="presentation">
-  <section class="bi-modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <section id="modalDialog" class="bi-modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalBody" tabindex="-1">
     <button id="modalClose" class="bi-modal-close" type="button" aria-label="Fechar">×</button>
     <h2 id="modalTitle">Detalhes do alerta</h2><div id="modalBody"></div>
     <div class="bi-actions" style="margin-top:18px"><button id="modalDone" class="bi-btn secondary" type="button">Fechar</button></div>
@@ -132,10 +132,41 @@ body{background:#f8f9fa;color:var(--bi-ink)}
   function status(message,type){
     var el=$('scanStatus');el.hidden=false;el.className='bi-status'+(type?' '+type:'');el.textContent=message;
   }
+  var modalReturnFocus=null;
+  var modalPreviousOverflow='';
+  var modalPreviousAppAriaHidden=null;
+  var modalPreviousAppInert=false;
+  function modalIsOpen(){return $('modalBackdrop').classList.contains('open');}
   function showModal(title,html){
-    $('modalTitle').textContent=title;$('modalBody').innerHTML=html;$('modalBackdrop').classList.add('open');$('modalClose').focus();
+    if(!modalIsOpen()){
+      modalReturnFocus=document.activeElement;
+      modalPreviousOverflow=document.body.style.overflow;
+      modalPreviousAppAriaHidden=$('app').getAttribute('aria-hidden');
+      modalPreviousAppInert=$('app').inert;
+    }
+    $('modalTitle').textContent=title;
+    $('modalBody').innerHTML=html;
+    $('modalBackdrop').classList.add('open');
+    $('app').inert=true;
+    $('app').setAttribute('aria-hidden','true');
+    document.body.style.overflow='hidden';
+    $('modalClose').focus();
   }
-  function closeModal(){$('modalBackdrop').classList.remove('open');}
+  function modalFocusable(){
+    return Array.from($('modalBackdrop').querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),iframe,[tabindex]:not([tabindex="-1"])'))
+      .filter(function(el){return !el.hidden && el.getAttribute('aria-hidden')!=='true';});
+  }
+  function closeModal(){
+    if(!modalIsOpen())return;
+    $('modalBackdrop').classList.remove('open');
+    $('app').inert=modalPreviousAppInert;
+    if(modalPreviousAppAriaHidden===null)$('app').removeAttribute('aria-hidden');
+    else $('app').setAttribute('aria-hidden',modalPreviousAppAriaHidden);
+    document.body.style.overflow=modalPreviousOverflow;
+    var target=modalReturnFocus;
+    modalReturnFocus=null;
+    if(target && target.isConnected && typeof target.focus==='function')target.focus();
+  }
   function setPanel(id){
     document.querySelectorAll('.bi-panel').forEach(function(panel){panel.hidden=panel.id!==id;});
     document.querySelectorAll('.bi-tab').forEach(function(tab){var active=tab.dataset.panel===id;tab.setAttribute('aria-selected',String(active));tab.tabIndex=active?0:-1;});
@@ -160,7 +191,19 @@ body{background:#f8f9fa;color:var(--bi-ink)}
   });
   $('modalClose').onclick=closeModal;$('modalDone').onclick=closeModal;
   $('modalBackdrop').addEventListener('click',function(e){if(e.target===$('modalBackdrop'))closeModal();});
-  document.addEventListener('keydown',function(e){if(e.key==='Escape')closeModal();});
+  document.addEventListener('keydown',function(e){
+    if(!modalIsOpen())return;
+    if(e.key==='Escape'){e.preventDefault();closeModal();return;}
+    if(e.key!=='Tab')return;
+    var focusable=modalFocusable();
+    if(!focusable.length){e.preventDefault();$('modalDialog').focus();return;}
+    var first=focusable[0],last=focusable[focusable.length-1];
+    if(e.shiftKey && (document.activeElement===first || ! $('modalBackdrop').contains(document.activeElement))){
+      e.preventDefault();last.focus();
+    }else if(!e.shiftKey && document.activeElement===last){
+      e.preventDefault();first.focus();
+    }
+  });
   function renderBlogs(){
     $('blogSelect').innerHTML=blogs.map(function(b){return '<option value="'+esc(b.id)+'">'+esc(b.name)+'</option>';}).join('');
     if(!blogs.length){$('blogSelect').innerHTML='<option value="">Nenhum blog encontrado</option>';return;}
