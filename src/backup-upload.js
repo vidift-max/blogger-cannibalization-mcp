@@ -3,6 +3,9 @@ import { createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { createWriteStream } from 'node:fs';
+import { Transform } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 
 export const MAX_UPLOAD_BYTES = 64 * 1024 * 1024;
 export const MAX_UNCOMPRESSED_BYTES = 256 * 1024 * 1024;
@@ -86,6 +89,35 @@ function readEntry(zipFile, entry) {
       });
     });
   });
+}
+
+async function spoolZipEntry(zipFile, entry, destination) {
+  const input = await new Promise((resolve, reject) => {
+    zipFile.openReadStream(entry, (error, stream) => error ? reject(error) : resolve(stream));
+  });
+  let total = 0;
+  let crc = 0xffffffff;
+  const hash = createHash('sha256');
+  const meter = new Transform({
+    transform(chunk, _encoding, callback) {
+      total += chunk.length;
+      if (total > MAX_ENTRY_BYTES || total > entry.uncompressedSize) {
+        callback(new Error('Tamanho descompactado real excede o tamanho declarado da entrada ZIP.'));
+        return;
+      }
+      crc = updateCrc32(crc, chunk);
+      hash.update(chunk);
+      callback(null, chunk);
+    }
+  });
+  await pipeline(input, meter, createWriteStream(destination, { flags: 'wx' }));
+  if (total !== entry.uncompressedSize) {
+    throw new Error('O tamanho descompactado da entrada não corresponde ao ZIP.');
+  }
+  if (((crc ^ 0xffffffff) >>> 0) !== (entry.crc32 >>> 0)) {
+    throw new Error('CRC-32 divergente na entrada do ZIP: ' + entry.fileName);
+  }
+  return hash.digest('hex');
 }
 
 export async function readAndValidateBackupZip(filePath, { requireChecksums = false } = {}) {
@@ -184,6 +216,13 @@ export async function readAndValidateBackupZip(filePath, { requireChecksums = fa
   await scan(async (name, entry, zipFile) => {
     if (secondSeen.has(name)) throw new Error('O ZIP contém caminhos duplicados: ' + name);
     secondSeen.add(name);
+    if (name.startsWith('database/tables/') && tempDir && hasChecksums) {
+      const spoolPath = path.join(tempDir, String(secondSeen.size) + '.json');
+      const actual = await spoolZipEntry(zipFile, entry, spoolPath);
+      if (actual !== checksums.get(name)) throw new Error('Checksum divergente: ' + name);
+      files.set(name, { backupTempPath: spoolPath });
+      return;
+    }
     const buffer = await readEntry(zipFile, entry);
     if (name === 'manifest.json') {
       if (!manifestBuffer || !buffer.equals(manifestBuffer)) throw new Error('O manifesto mudou durante a validação.');
@@ -195,12 +234,6 @@ export async function readAndValidateBackupZip(filePath, { requireChecksums = fa
     }
     const actual = createHash('sha256').update(buffer).digest('hex');
     if (actual !== checksums.get(name)) throw new Error('Checksum divergente: ' + name);
-    if (tempDir && name.startsWith('database/tables/')) {
-      const spoolPath = path.join(tempDir, String(secondSeen.size) + '.json');
-      await fs.writeFile(spoolPath, buffer);
-      files.set(name, { backupTempPath: spoolPath });
-      return;
-    }
     if (name.startsWith('blogger/')) {
       let payload;
       try { payload = JSON.parse(buffer.toString('utf8')); }
