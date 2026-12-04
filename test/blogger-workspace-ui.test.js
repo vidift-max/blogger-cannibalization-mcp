@@ -55,3 +55,14 @@ test('page editing creates a backed-up proposal and requires separate approval',
   assert.match(blogger, /export async function getPage/);
   assert.match(blogger, /export async function updatePage/);
 });
+
+
+test('page proposal review exposes explicit approval and guarded backup restore', () => {
+  assert.match(html, /Revisar propostas de páginas/);
+  assert.match(html, /Aprovar e publicar/);
+  assert.match(html, /Restaurar backup/);
+  assert.match(html, /confirm\('Aprovar esta proposta e publicar/);
+  assert.match(routes, /status='applying'/);
+  assert.match(routes, /status='restoring'/);
+  assert.match(routes, /blogger_page_changed/);
+});
