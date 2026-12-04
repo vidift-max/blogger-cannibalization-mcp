@@ -193,8 +193,9 @@ body{background:#f8f9fa;color:var(--bi-ink)}
     var pages=(inventory&&inventory.items||[]).filter(function(item){return item.type==='page';});
     $('pageInfo').className='';
     $('pageInfo').innerHTML=pages.length?pages.map(function(page){
-      return '<article class="bi-finding"><div class="bi-row"><h3>'+esc(page.title||'Página sem título')+'</h3><span class="bi-muted">Página</span></div><div class="bi-muted">Atualizada: '+esc(page.updated_at||'Data não informada')+'</div><a href="'+esc(page.url||'#')+'" target="_blank" rel="noopener">Abrir página no Blogger</a></article>';
+      return '<article class="bi-finding"><div class="bi-row"><h3>'+esc(page.title||'Página sem título')+'</h3><span class="bi-muted">Página</span></div><div class="bi-muted">Atualizada: '+esc(page.updated_at||'Data não informada')+'</div><div class="bi-actions"><button type="button" class="bi-btn edit-page" data-page="'+esc(page.blogger_page_id)+'">Editar página</button><a href="'+esc(page.url||'#')+'" target="_blank" rel="noopener">Abrir página no Blogger</a></div></article>';
     }).join(''):'<div class="bi-empty">Nenhuma página foi retornada para este blog.</div>';
+    bindPageEditors(pages);
   }
   function renderBlogProfile(p){
     var locale=[p.locale&&p.locale.language,p.locale&&p.locale.country].filter(Boolean).join(' / ');
@@ -281,6 +282,37 @@ body{background:#f8f9fa;color:var(--bi-ink)}
       btn.onclick=function(){
         var article=articles.find(function(item){return String(item.id)===String(btn.dataset.article);});
         if(article)openArticleEditor(article);
+      };
+    });
+  }
+  function openPageEditor(page){
+    showModal('Editar página — proposta segura',
+      '<p class="bi-muted">A prévia é isolada. Salvar cria um backup e uma proposta; a publicação exige aprovação separada.</p>'+
+      '<label for="pageHtml"><strong>HTML da página</strong></label>'+
+      '<textarea id="pageHtml" style="width:100%;min-height:260px;margin-top:8px;font-family:monospace" spellcheck="false"></textarea>'+
+      '<h3>Prévia isolada</h3><iframe id="pagePreview" sandbox="" title="Prévia da página" style="width:100%;height:320px;border:1px solid #ddd;border-radius:8px;background:white"></iframe>'+
+      '<div class="bi-actions"><button id="savePageProposal" class="bi-btn" type="button">Salvar proposta e backup</button></div>'+
+      '<p id="pageEditorStatus" class="bi-muted" aria-live="polite"></p>');
+    var field=$('pageHtml'),preview=$('pagePreview'),save=$('savePageProposal'),message=$('pageEditorStatus');
+    field.value=page.content_html||'';
+    function updatePreview(){preview.srcdoc=field.value;}
+    field.addEventListener('input',updatePreview);updatePreview();
+    save.onclick=async function(){
+      if(!field.value.trim()||field.value.length>1000000){message.textContent='Informe HTML válido com até 1 MB.';return;}
+      save.disabled=true;message.textContent='Criando backup e proposta…';
+      try{
+        var result=await api('/pages/'+encodeURIComponent(page.blogger_page_id)+'/proposals',{method:'POST',body:JSON.stringify({html:field.value,blogId:selectedBlogId})});
+        message.textContent=result.message+' ID: '+result.proposal.id+'. Revise a proposta antes de aprovar.';
+        status('Proposta de página criada. Nada foi publicado.','success');
+      }catch(error){message.textContent='Não foi possível salvar: '+error.message;}
+      finally{save.disabled=false;}
+    };
+  }
+  function bindPageEditors(pages){
+    document.querySelectorAll('.edit-page').forEach(function(btn){
+      btn.onclick=function(){
+        var page=pages.find(function(item){return String(item.blogger_page_id)===String(btn.dataset.page);});
+        if(page)openPageEditor(page);
       };
     });
   }
