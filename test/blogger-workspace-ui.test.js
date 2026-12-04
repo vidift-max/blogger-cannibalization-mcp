@@ -197,5 +197,5 @@ test('pending article proposals can be explicitly rejected without publishing', 
 });
 
 test('article proposal write errors release the applying state for a guarded retry', () => {
-  assert.ok(routes.includes("UPDATE post_backups SET status='pending'\\n           WHERE id=$1 AND user_id=$2 AND status='applying'"));
+  assert.match(routes, /catch \\(writeError\\)[\\s\\S]*?SET status='pending'[\\s\\S]*?status='applying'/);
 });
