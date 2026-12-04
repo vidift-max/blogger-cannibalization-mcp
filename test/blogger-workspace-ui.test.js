@@ -16,7 +16,7 @@ test('Blogger workspace loads its responsive navigation assets', () => {
 });
 
 test('workspace uses only synchronization and analysis routes present in the current API', () => {
-  assert.match(html, /\\/blogs\\/'\\+encodeURIComponent\\(id\\)\\+'\\/sync/);
+  assert.match(html, /\/blogs\/'\+encodeURIComponent\(id\)\+'\/sync/);
   assert.doesNotMatch(html, /\/blogs\/sync-all/);
   assert.doesNotMatch(html, /\/sync\/status/);
   assert.match(routes, /router\.post\([\s\S]*?\/blogs\/:blogId\/sync/);
