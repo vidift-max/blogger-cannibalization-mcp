@@ -210,7 +210,7 @@ test('Blogger post update returns the canonical updated resource', () => {
 
 test('article approval refreshes the local Blogger version timestamp', () => {
   assert.ok(routes.includes('updatedPost = await updatePost('));
-  assert.ok(routes.includes('updated_at=COALESCE($3,updated_at)'));
+  assert.ok(routes.includes('updated_at=$3'));
   assert.ok(routes.includes('updatedPost?.updated ? new Date(updatedPost.updated) : null'));
 });
 
