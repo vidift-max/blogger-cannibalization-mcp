@@ -25,7 +25,8 @@
     sidebar.id='bc-sidebar';
     sidebar.setAttribute('aria-label','Menu principal');
     sidebar.innerHTML='<div class="bc-brand"><span class="bc-brand-mark" aria-hidden="true">B</span><span>Blogger<br>Intelligence</span></div><div class="bc-caption">Seu espaço de trabalho</div><nav class="bc-nav" aria-label="Navegação principal">'+
-      items.map(item=>'<a href="'+item.href+'" data-section="'+item.id+'"><span class="bc-nav-icon" aria-hidden="true">'+item.icon+'</span><span>'+item.label+'</span></a>').join('')+
+      items.slice(0,5).map(item=>'<a href="'+item.href+'" data-section="'+item.id+'"><span class="bc-nav-icon" aria-hidden="true">'+item.icon+'</span><span>'+item.label+'</span></a>').join('')+
+      '<div class="bc-nav-group" aria-label="Mais configurações"><div class="bc-nav-subcaption">Configurações adicionais</div>'+items.slice(5).map(item=>'<a class="bc-nav-subitem" href="'+item.href+'" data-section="'+item.id+'"><span class="bc-nav-icon" aria-hidden="true">'+item.icon+'</span><span>'+item.label+'</span></a>').join('')+'</div>'+
       '</nav><div class="bc-sidebar-note">Seu blog mantém a aparência original. A inteligência analisa os dados disponíveis e apresenta alertas discretos. Nenhuma alteração é aplicada sem sua aprovação.</div>';
     const workspace=document.createElement('div');
     workspace.className='bc-workspace';
