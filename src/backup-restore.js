@@ -226,7 +226,7 @@ function validateBloggerBackup(files, manifest, tableRows) {
   return { blogs: byId.size, files: bloggerFilesChecked, articles: actualByKind.articles, pages: actualByKind.pages };
 }
 
-export function validateBackupEntries(files) {
+export function validateBackupEntries(files, { checksumsVerified = false } = {}) {
   if (!(files instanceof Map)) throw new Error('Arquivos do backup inválidos.');
   const manifestBuffer = files.get('manifest.json');
   if (!manifestBuffer) throw new Error('manifest.json ausente.');
@@ -257,12 +257,14 @@ export function validateBackupEntries(files) {
   for (const name of checksums.keys()) {
     if (!files.has(name)) throw new Error('Arquivo listado no manifesto não existe no ZIP: ' + name);
   }
-  for (const [name, buffer] of files) {
-    if (name === 'manifest.json') continue;
-    const expected = checksums.get(name);
-    if (!expected) throw new Error('Arquivo sem checksum no manifesto: ' + name);
-    const actual = createHash('sha256').update(buffer).digest('hex');
-    if (actual !== expected) throw new Error('Checksum divergente: ' + name);
+  if (!checksumsVerified) {
+    for (const [name, buffer] of files) {
+      if (name === 'manifest.json') continue;
+      const expected = checksums.get(name);
+      if (!expected) throw new Error('Arquivo sem checksum no manifesto: ' + name);
+      const actual = createHash('sha256').update(buffer).digest('hex');
+      if (actual !== expected) throw new Error('Checksum divergente: ' + name);
+    }
   }
 
   const archiveFileNames = [...files.keys()];
