@@ -290,6 +290,21 @@ test('rejects malformed non-ZIP input', async () => {
   }
 });
 
+test('admin validation mode rejects archives without a checksum manifest before second-pass retention', async () => {
+  const fixture = await createZip([
+    { name: 'manifest.json', data: '{"format":"blogger-admin-data-export","formatVersion":2}' },
+    { name: 'database/schema-inventory.json', data: '{"columns":[],"constraints":[]}' }
+  ]);
+  try {
+    await assert.rejects(
+      () => readAndValidateBackupZip(fixture.zipPath, { requireChecksums: true }),
+      /checksums SHA-256/
+    );
+  } finally {
+    await fs.rm(fixture.directory, { recursive: true, force: true });
+  }
+});
+
 test('keeps upload and decompression limits explicit and finite', () => {
   assert.equal(MAX_UPLOAD_BYTES, 64 * 1024 * 1024);
   assert.equal(MAX_UNCOMPRESSED_BYTES, 256 * 1024 * 1024);
