@@ -71,17 +71,17 @@ body{background:#f8f9fa;color:var(--bi-ink)}
     <div class="bi-row"><div><strong>Exame do blog</strong><div class="bi-muted">Coleta artigos e páginas disponíveis, atualiza o catálogo e procura possíveis conflitos.</div></div><button id="scan" class="bi-btn" type="button">Extrair e examinar todos os blogs</button></div>
     <div id="scanStatus" class="bi-status" role="status" aria-live="polite" hidden></div>
   </div>
-  <nav class="bi-tabs" aria-label="Áreas do assessor">
-    <button class="bi-tab" data-panel="painel" aria-selected="true">Visão geral</button>
-    <button class="bi-tab" data-panel="conteudo" aria-selected="false">Artigos</button>
-    <button class="bi-tab" data-panel="paginas" aria-selected="false">Páginas</button>
-    <button class="bi-tab" data-panel="estrutura" aria-selected="false">Tema e esquema</button>
-    <button class="bi-tab" data-panel="configuracoes" aria-selected="false">Configurações</button>
-    <button class="bi-tab" data-panel="dominio" aria-selected="false">Domínio</button>
-    <button class="bi-tab" data-panel="adsense" aria-selected="false">AdSense</button>
-    <button class="bi-tab" data-panel="seo" aria-selected="false">SEO e canibalização</button>
+  <nav class="bi-tabs" role="tablist" aria-label="Áreas do assessor" aria-orientation="horizontal">
+    <button class="bi-tab" id="tab-painel" role="tab" aria-controls="painel" tabindex="0" data-panel="painel" aria-selected="true">Visão geral</button>
+    <button class="bi-tab" id="tab-conteudo" role="tab" aria-controls="conteudo" tabindex="-1" data-panel="conteudo" aria-selected="false">Artigos</button>
+    <button class="bi-tab" id="tab-paginas" role="tab" aria-controls="paginas" tabindex="-1" data-panel="paginas" aria-selected="false">Páginas</button>
+    <button class="bi-tab" id="tab-estrutura" role="tab" aria-controls="estrutura" tabindex="-1" data-panel="estrutura" aria-selected="false">Tema e esquema</button>
+    <button class="bi-tab" id="tab-configuracoes" role="tab" aria-controls="configuracoes" tabindex="-1" data-panel="configuracoes" aria-selected="false">Configurações</button>
+    <button class="bi-tab" id="tab-dominio" role="tab" aria-controls="dominio" tabindex="-1" data-panel="dominio" aria-selected="false">Domínio</button>
+    <button class="bi-tab" id="tab-adsense" role="tab" aria-controls="adsense" tabindex="-1" data-panel="adsense" aria-selected="false">AdSense</button>
+    <button class="bi-tab" id="tab-seo" role="tab" aria-controls="seo" tabindex="-1" data-panel="seo" aria-selected="false">SEO e canibalização</button>
   </nav>
-  <section id="painel" class="bi-panel">
+  <section id="painel" class="bi-panel" role="tabpanel" aria-labelledby="tab-painel" tabindex="-1">
     <div class="bi-card"><h2>Resumo do blog selecionado</h2><div class="bi-grid">
       <div class="bi-stat"><strong id="postCount">—</strong><span class="bi-muted">Artigos sincronizados</span></div>
       <div class="bi-stat"><strong id="pageCount">—</strong><span class="bi-muted">Páginas encontradas no Blogger</span></div>
@@ -91,13 +91,13 @@ body{background:#f8f9fa;color:var(--bi-ink)}
     <div class="bi-card"><h2>Blogs conectados</h2><div id="blogList"><div class="bi-empty">Carregando seus blogs…</div></div></div>
     <div class="bi-card"><h2>Como funciona</h2><p class="bi-muted">Os alertas aparecem nas áreas correspondentes. Toque em uma bolinha para entender o achado, consultar a recomendação e decidir o próximo passo. A análise não prova, sozinha, canibalização; decisões editoriais precisam considerar intenção de busca e dados do Search Console.</p></div>
   </section>
-  <section id="conteudo" class="bi-panel" hidden><div class="bi-card"><h2>Artigos</h2><p class="bi-muted">Artigos disponíveis na sincronização do Blogger. Os alertas de cada artigo abrem em uma caixa flutuante.</p><div id="articleList" class="bi-empty">Faça uma sincronização para carregar os artigos.</div></div></section>
-  <section id="paginas" class="bi-panel" hidden><div class="bi-card"><h2>Páginas</h2><p class="bi-muted">As páginas são consultadas diretamente no Blogger e exibidas aqui com título, data e acesso à página original. Essa consulta não as grava na tabela local de artigos.</p><div id="pageInfo" class="bi-empty">Aguardando consulta ao Blogger.</div></div></section>
-  <section id="estrutura" class="bi-panel" hidden><div class="bi-card"><h2>Tema e esquema</h2><p class="bi-muted">A API do Blogger não entrega toda a estrutura visual, todos os gadgets nem o HTML do tema por meio da autorização atual. Não vamos afirmar que essa área foi examinada sem acesso real.</p><div class="bi-note">Próxima etapa: criar uma inspeção guiada do tema e do layout, inicialmente somente leitura, com orientação para abrir a tela correspondente no Blogger.</div></div></section>
-  <section id="configuracoes" class="bi-panel" hidden><div class="bi-card"><h2>Identidade e público do blog</h2><p class="bi-muted">Dados que o Blogger disponibiliza pela API. Confira se idioma, país e descrição correspondem ao público que deseja alcançar.</p><div id="blogProfile" class="bi-empty">Selecione um blog para consultar seus dados.</div></div><div class="bi-card"><h2>Configurações do Blogger</h2><p class="bi-muted">Idioma, país, descrição, HTTPS, indexação, privacidade e demais opções serão avaliados conforme os dados que realmente puderem ser acessados.</p><div class="bi-note">As configurações que não estiverem disponíveis pela API serão identificadas como “verificação manual necessária”, com instruções de onde encontrá-las.</div></div><div class="bi-card"><div class="bi-row"><div><h2>Revisar propostas de artigos</h2><p class="bi-muted">Compare o conteúdo original e o proposto. A publicação exige confirmação expressa; o backup fica preservado.</p></div><button id="refreshArticleProposals" class="bi-btn secondary" type="button">Atualizar lista</button></div><div id="articleProposalList" class="bi-empty">Carregue as propostas para revisar.</div></div><div class="bi-card"><div class="bi-row"><div><h2>Revisar propostas de páginas</h2><p class="bi-muted">Confira o backup e a proposta. A publicação só ocorre quando você aprovar expressamente.</p></div><button id="refreshPageProposals" class="bi-btn secondary" type="button">Atualizar lista</button></div><div id="pageProposalList" class="bi-empty">Carregue as propostas para revisar.</div></div></section>
-  <section id="dominio" class="bi-panel" hidden><div class="bi-card"><h2>Assistente de domínio</h2><p class="bi-muted">Orientação para quem já tem domínio ou ainda precisa registrar um. A configuração será específica para o registrador escolhido.</p><div class="bi-note">A substituição de links antigos será preparada como prévia, preservando caminhos e parâmetros. Nenhum link será alterado ou publicado sem revisão e aprovação.</div></div></section>
-  <section id="adsense" class="bi-panel" hidden><div class="bi-card"><h2>Assistente AdSense</h2><p class="bi-muted">Orientação entre a conta do AdSense e o Blogger: aprovação do site, código correto, integração nativa quando disponível, ads.txt e anúncios.</p><div class="bi-note">Não vamos inserir códigos no HTML sem identificar sua finalidade e localização. Alterações futuras serão localizadas; o tema inteiro nunca será substituído.</div></div></section>
-  <section id="seo" class="bi-panel" hidden><div class="bi-card"><h2>SEO e canibalização</h2><p class="bi-muted">A análise textual identifica possíveis sobreposições, não prova disputa de posicionamento. Toque nos alertas para ver os artigos relacionados e a recomendação.</p><div id="findingList" class="bi-empty">Faça uma análise para ver os alertas.</div></div></section>
+  <section id="conteudo" class="bi-panel" role="tabpanel" aria-labelledby="tab-conteudo" tabindex="-1" hidden><div class="bi-card"><h2>Artigos</h2><p class="bi-muted">Artigos disponíveis na sincronização do Blogger. Os alertas de cada artigo abrem em uma caixa flutuante.</p><div id="articleList" class="bi-empty">Faça uma sincronização para carregar os artigos.</div></div></section>
+  <section id="paginas" class="bi-panel" role="tabpanel" aria-labelledby="tab-paginas" tabindex="-1" hidden><div class="bi-card"><h2>Páginas</h2><p class="bi-muted">As páginas são consultadas diretamente no Blogger e exibidas aqui com título, data e acesso à página original. Essa consulta não as grava na tabela local de artigos.</p><div id="pageInfo" class="bi-empty">Aguardando consulta ao Blogger.</div></div></section>
+  <section id="estrutura" class="bi-panel" role="tabpanel" aria-labelledby="tab-estrutura" tabindex="-1" hidden><div class="bi-card"><h2>Tema e esquema</h2><p class="bi-muted">A API do Blogger não entrega toda a estrutura visual, todos os gadgets nem o HTML do tema por meio da autorização atual. Não vamos afirmar que essa área foi examinada sem acesso real.</p><div class="bi-note">Próxima etapa: criar uma inspeção guiada do tema e do layout, inicialmente somente leitura, com orientação para abrir a tela correspondente no Blogger.</div></div></section>
+  <section id="configuracoes" class="bi-panel" role="tabpanel" aria-labelledby="tab-configuracoes" tabindex="-1" hidden><div class="bi-card"><h2>Identidade e público do blog</h2><p class="bi-muted">Dados que o Blogger disponibiliza pela API. Confira se idioma, país e descrição correspondem ao público que deseja alcançar.</p><div id="blogProfile" class="bi-empty">Selecione um blog para consultar seus dados.</div></div><div class="bi-card"><h2>Configurações do Blogger</h2><p class="bi-muted">Idioma, país, descrição, HTTPS, indexação, privacidade e demais opções serão avaliados conforme os dados que realmente puderem ser acessados.</p><div class="bi-note">As configurações que não estiverem disponíveis pela API serão identificadas como “verificação manual necessária”, com instruções de onde encontrá-las.</div></div><div class="bi-card"><div class="bi-row"><div><h2>Revisar propostas de artigos</h2><p class="bi-muted">Compare o conteúdo original e o proposto. A publicação exige confirmação expressa; o backup fica preservado.</p></div><button id="refreshArticleProposals" class="bi-btn secondary" type="button">Atualizar lista</button></div><div id="articleProposalList" class="bi-empty">Carregue as propostas para revisar.</div></div><div class="bi-card"><div class="bi-row"><div><h2>Revisar propostas de páginas</h2><p class="bi-muted">Confira o backup e a proposta. A publicação só ocorre quando você aprovar expressamente.</p></div><button id="refreshPageProposals" class="bi-btn secondary" type="button">Atualizar lista</button></div><div id="pageProposalList" class="bi-empty">Carregue as propostas para revisar.</div></div></section>
+  <section id="dominio" class="bi-panel" role="tabpanel" aria-labelledby="tab-dominio" tabindex="-1" hidden><div class="bi-card"><h2>Assistente de domínio</h2><p class="bi-muted">Orientação para quem já tem domínio ou ainda precisa registrar um. A configuração será específica para o registrador escolhido.</p><div class="bi-note">A substituição de links antigos será preparada como prévia, preservando caminhos e parâmetros. Nenhum link será alterado ou publicado sem revisão e aprovação.</div></div></section>
+  <section id="adsense" class="bi-panel" role="tabpanel" aria-labelledby="tab-adsense" tabindex="-1" hidden><div class="bi-card"><h2>Assistente AdSense</h2><p class="bi-muted">Orientação entre a conta do AdSense e o Blogger: aprovação do site, código correto, integração nativa quando disponível, ads.txt e anúncios.</p><div class="bi-note">Não vamos inserir códigos no HTML sem identificar sua finalidade e localização. Alterações futuras serão localizadas; o tema inteiro nunca será substituído.</div></div></section>
+  <section id="seo" class="bi-panel" role="tabpanel" aria-labelledby="tab-seo" tabindex="-1" hidden><div class="bi-card"><h2>SEO e canibalização</h2><p class="bi-muted">A análise textual identifica possíveis sobreposições, não prova disputa de posicionamento. Toque nos alertas para ver os artigos relacionados e a recomendação.</p><div id="findingList" class="bi-empty">Faça uma análise para ver os alertas.</div></div></section>
 </section>
 </main>
 <div id="modalBackdrop" class="bi-modal-backdrop" role="presentation">
@@ -117,6 +117,7 @@ body{background:#f8f9fa;color:var(--bi-ink)}
   var inventoriesByBlog={};
   var profilesByBlog={};
   var blogScanErrors={};
+  var scanInProgress=false;
   var $=function(id){return document.getElementById(id);};
   function esc(value){return String(value==null?'':value).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
   async function api(path,options){
@@ -137,12 +138,26 @@ body{background:#f8f9fa;color:var(--bi-ink)}
   function closeModal(){$('modalBackdrop').classList.remove('open');}
   function setPanel(id){
     document.querySelectorAll('.bi-panel').forEach(function(panel){panel.hidden=panel.id!==id;});
-    document.querySelectorAll('.bi-tab').forEach(function(tab){tab.setAttribute('aria-selected',String(tab.dataset.panel===id));});
+    document.querySelectorAll('.bi-tab').forEach(function(tab){var active=tab.dataset.panel===id;tab.setAttribute('aria-selected',String(active));tab.tabIndex=active?0:-1;});
     var tab=document.querySelector('.bi-tab[data-panel="'+id+'"]');$('pageTitle').textContent=tab?tab.textContent:'Visão geral';
     if(history.replaceState) history.replaceState(null,'','#'+id);
     window.dispatchEvent(new Event('bc:panelchange'));
   }
-  document.querySelectorAll('.bi-tab').forEach(function(tab){tab.addEventListener('click',function(){setPanel(tab.dataset.panel);});});
+  document.querySelectorAll('.bi-tab').forEach(function(tab){
+    tab.addEventListener('click',function(){setPanel(tab.dataset.panel);});
+    tab.addEventListener('keydown',function(event){
+      var tabs=Array.from(document.querySelectorAll('.bi-tab'));
+      var index=tabs.indexOf(tab),next=index;
+      if(event.key==='ArrowRight')next=(index+1)%tabs.length;
+      else if(event.key==='ArrowLeft')next=(index-1+tabs.length)%tabs.length;
+      else if(event.key==='Home')next=0;
+      else if(event.key==='End')next=tabs.length-1;
+      else return;
+      event.preventDefault();
+      setPanel(tabs[next].dataset.panel);
+      tabs[next].focus();
+    });
+  });
   $('modalClose').onclick=closeModal;$('modalDone').onclick=closeModal;
   $('modalBackdrop').addEventListener('click',function(e){if(e.target===$('modalBackdrop'))closeModal();});
   document.addEventListener('keydown',function(e){if(e.key==='Escape')closeModal();});
@@ -152,9 +167,9 @@ body{background:#f8f9fa;color:var(--bi-ink)}
     if(!blogs.some(function(b){return String(b.id)===String(selectedBlogId);})) selectedBlogId=String(blogs[0].id);
     $('blogSelect').value=selectedBlogId;
     $('blogList').innerHTML=blogs.map(function(b){
-      return '<article class="bi-blog"><div class="bi-row"><div><strong>'+esc(b.name)+'</strong><div class="bi-muted">'+esc(b.url)+'</div></div><button class="bi-btn secondary choose-blog" data-id="'+esc(b.id)+'" type="button">Abrir</button></div></article>';
+      return '<article class="bi-blog"><div class="bi-row"><div><strong>'+esc(b.name)+'</strong><div class="bi-muted">'+esc(b.url)+'</div></div><button class="bi-btn secondary choose-blog" data-id="'+esc(b.id)+'" type="button"'+(scanInProgress?' disabled':'')+'>Abrir</button></div></article>';
     }).join('');
-    document.querySelectorAll('.choose-blog').forEach(function(btn){btn.onclick=function(){selectedBlogId=String(btn.dataset.id);$('blogSelect').value=selectedBlogId;loadStatus().then(function(){return loadSelectedBlogData(false);}).catch(function(e){status(e.message,'error');});};});
+    document.querySelectorAll('.choose-blog').forEach(function(btn){btn.onclick=function(){if(scanInProgress)return;selectedBlogId=String(btn.dataset.id);$('blogSelect').value=selectedBlogId;loadStatus().then(function(){return loadSelectedBlogData(false);}).catch(function(e){status(e.message,'error');});};});
   }
   async function loadBlogs(){
     var data=await api('/blogs');blogs=data.blogs||[];renderBlogs();
@@ -192,7 +207,8 @@ body{background:#f8f9fa;color:var(--bi-ink)}
     $('globalAlertSummary').innerHTML='<div class="bi-row"><div><strong>Resumo geral dos blogs</strong><div class="bi-muted">'+scanned+' de '+blogs.length+' blog(s) analisado(s) · '+articles+' artigo(s) · '+pages+' página(s)</div></div><div class="bi-actions"><span class="bi-dot red" aria-hidden="true"></span><strong>'+high+' críticos</strong><span class="bi-dot orange" aria-hidden="true"></span><strong>'+medium+' atenção</strong><span class="bi-dot yellow" aria-hidden="true"></span><strong>'+low+' sugestões</strong></div></div><div class="bi-muted">'+(total?total+' achado(s) para revisar.':'Nenhum alerta textual encontrado até agora.')+(failed?' '+failed+' blog(s) precisam de nova tentativa.':'')+'</div>'+(failed?'<ul class="bi-muted">'+errorDetails+'</ul>':'');
   }
   function renderPages(inventory){
-    var pages=(inventory&&inventory.items||[]).filter(function(item){return item.type==='page';});
+    if(!inventory){$('pageInfo').className='bi-note';$('pageInfo').textContent='A consulta de páginas não foi concluída. Execute novamente o exame deste blog para confirmar se existem páginas.';return;}
+    var pages=(inventory.items||[]).filter(function(item){return item.type==='page';});
     $('pageInfo').className='';
     $('pageInfo').innerHTML=pages.length?pages.map(function(page){
       return '<article class="bi-finding"><div class="bi-row"><h3>'+esc(page.title||'Página sem título')+'</h3><span class="bi-muted">Página</span></div><div class="bi-muted">Atualizada: '+esc(page.updated_at||'Data não informada')+'</div><div class="bi-actions"><button type="button" class="bi-btn edit-page" data-page="'+esc(page.blogger_page_id)+'">Editar página</button><a href="'+esc(page.url||'#')+'" target="_blank" rel="noopener">Abrir página no Blogger</a></div></article>';
@@ -438,6 +454,8 @@ body{background:#f8f9fa;color:var(--bi-ink)}
     catch(error){$('pageProposalList').className='bi-note';$('pageProposalList').textContent='Não foi possível carregar as propostas: '+error.message;}
   }
   async function scanAll(){
+    if(scanInProgress)return;
+    scanInProgress=true;$('app').setAttribute('aria-busy','true');
     $('scan').disabled=true;$('blogSelect').disabled=true;$('refresh').disabled=true;
     status('Sincronizando e analisando os blogs conectados. Nenhuma alteração será publicada.','');
     try{
@@ -466,10 +484,10 @@ body{background:#f8f9fa;color:var(--bi-ink)}
         renderBlogProfile(profilesByBlog[String(selectedBlogId)]||{});
       }
       await loadStatus();
-      status('Exame concluído: '+succeeded+' blog(s) sincronizados e '+Object.keys(analysesByBlog).length+' analisados; '+failed+' falha(s). Nenhuma alteração foi publicada.','success');
+      status('Exame '+(failed?'concluído parcialmente':'concluído')+': '+succeeded+' blog(s) sincronizados e '+Object.keys(analysesByBlog).length+' analisados; '+failed+' falha(s). Nenhuma alteração foi publicada.',failed?'error':'success');
       setPanel('painel');
     }catch(error){status('Não foi possível concluir o exame: '+error.message,'error');}
-    finally{$('scan').disabled=false;$('blogSelect').disabled=false;$('refresh').disabled=false;}
+    finally{scanInProgress=false;$('app').removeAttribute('aria-busy');$('scan').disabled=false;$('blogSelect').disabled=false;$('refresh').disabled=false;document.querySelectorAll('.choose-blog').forEach(function(btn){btn.disabled=false;});}
   }
   async function init(){
     try{
