@@ -45,32 +45,42 @@ function normalizeZipPath(name) {
 
 function readEntry(zipFile, entry) {
   return new Promise((resolve, reject) => {
+    if (!Number.isSafeInteger(entry.uncompressedSize) || entry.uncompressedSize < 0) {
+      reject(new Error('Tamanho descompactado inválido na entrada do ZIP.'));
+      return;
+    }
     if (entry.uncompressedSize > MAX_ENTRY_BYTES) {
       reject(new Error('Uma entrada do ZIP excede o limite de 32 MB.'));
       return;
     }
     zipFile.openReadStream(entry, (error, stream) => {
       if (error) return reject(error);
-      const chunks = [];
+      // Allocate one bounded destination buffer instead of retaining every
+      // stream chunk and then duplicating the whole entry with Buffer.concat.
+      const buffer = Buffer.allocUnsafe(entry.uncompressedSize);
       let total = 0;
       let crc = 0xffffffff;
       stream.on('data', chunk => {
-        total += chunk.length;
-        if (total > MAX_ENTRY_BYTES) {
-          stream.destroy(new Error('Uma entrada do ZIP excede o limite de 32 MB.'));
+        if (total + chunk.length > MAX_ENTRY_BYTES || total + chunk.length > buffer.length) {
+          stream.destroy(new Error('Tamanho descompactado real excede o tamanho declarado da entrada ZIP.'));
           return;
         }
         crc = updateCrc32(crc, chunk);
-        chunks.push(chunk);
+        chunk.copy(buffer, total);
+        total += chunk.length;
       });
       stream.on('error', reject);
       stream.on('end', () => {
+        if (total !== entry.uncompressedSize) {
+          reject(new Error('O tamanho descompactado da entrada não corresponde ao ZIP.'));
+          return;
+        }
         const actualCrc32 = (crc ^ 0xffffffff) >>> 0;
         if (actualCrc32 !== (entry.crc32 >>> 0)) {
           reject(new Error('CRC-32 divergente na entrada do ZIP: ' + entry.fileName));
           return;
         }
-        resolve(Buffer.concat(chunks));
+        resolve(buffer);
       });
     });
   });
