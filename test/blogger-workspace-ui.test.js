@@ -131,7 +131,7 @@ test('article proposals preserve the synchronized Blogger source version', () =>
 test('article proposal approval claims a pending state and fails closed on unavailable or changed versions', () => {
   for (const fragment of [
     "SET status='applying'",
-    "new Date(row.base_updated_at).getTime()",
+    "row.base_updated_at ? Date.parse(row.base_updated_at) : NaN",
     "new Date(live.updated || '').getTime()",
     "blogger_post_version_unavailable",
     "liveUpdatedAt !== baseUpdatedAt",
