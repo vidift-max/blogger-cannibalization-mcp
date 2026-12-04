@@ -498,3 +498,61 @@ test('invalid or unknown workspace hashes fall back to the overview panel', () =
 test('initial workspace load synchronizes the visible panel with the URL', () => {
   assert.ok(html.includes('syncPanelFromLocation();'));
 });
+
+
+test('Blogger workspace provides a keyboard skip link to the main content', () => {
+  const shell = readFileSync(new URL('../public/blogger-shell.js', import.meta.url), 'utf8');
+  assert.ok(shell.includes("skip.className='bc-skip-link'"));
+  assert.ok(shell.includes("skip.textContent='Pular para o conteúdo principal'"));
+});
+
+test('main workspace content receives a stable target ID when missing', () => {
+  const shell = readFileSync(new URL('../public/blogger-shell.js', import.meta.url), 'utf8');
+  assert.ok(shell.includes("if(!content.id)content.id='bc-main-content'"));
+  assert.ok(shell.includes("skip.href='#'+content.id"));
+});
+
+test('main workspace content can receive keyboard focus from the skip link', () => {
+  const shell = readFileSync(new URL('../public/blogger-shell.js', import.meta.url), 'utf8');
+  assert.ok(shell.includes("if(!content.hasAttribute('tabindex'))content.setAttribute('tabindex','-1')"));
+  assert.ok(shell.includes('skip.addEventListener(\'click\',()=>{content.focus();})'));
+});
+
+test('main workspace content has a descriptive accessible label when none exists', () => {
+  const shell = readFileSync(new URL('../public/blogger-shell.js', import.meta.url), 'utf8');
+  assert.ok(shell.includes("aria-label','Conteúdo principal do Blogger Intelligence'"));
+});
+
+test('workspace navigation announces the active area to assistive technology', () => {
+  const shell = readFileSync(new URL('../public/blogger-shell.js', import.meta.url), 'utf8');
+  assert.ok(shell.includes("live.setAttribute('role','status')"));
+  assert.ok(shell.includes("live.setAttribute('aria-live','polite')"));
+});
+
+test('navigation live region announces the active section name', () => {
+  const shell = readFileSync(new URL('../public/blogger-shell.js', import.meta.url), 'utf8');
+  assert.ok(shell.includes("live.textContent='Área atual: '+active.label"));
+});
+
+test('topbar section heading follows the active Blogger workspace area', () => {
+  const shell = readFileSync(new URL('../public/blogger-shell.js', import.meta.url), 'utf8');
+  assert.ok(shell.includes("strong.textContent=active.label"));
+  assert.ok(shell.includes("const heading=top.querySelector('.bc-context')"));
+});
+
+test('unknown navigation hashes fall back to the overview item in the sidebar', () => {
+  const shell = readFileSync(new URL('../public/blogger-shell.js', import.meta.url), 'utf8');
+  assert.ok(shell.includes("items.find(item=>item.id===hash)||items[0]"));
+});
+
+test('active navigation state is refreshed when browser history moves backward or forward', () => {
+  const shell = readFileSync(new URL('../public/blogger-shell.js', import.meta.url), 'utf8');
+  assert.ok(shell.includes("window.addEventListener('popstate',markActive)"));
+});
+
+test('skip link and live announcements remain visually accessible without shifting the layout', () => {
+  const css = readFileSync(new URL('../public/blogger-shell.css', import.meta.url), 'utf8');
+  assert.ok(css.includes('.bc-skip-link:focus'));
+  assert.ok(css.includes('.bc-live{position:absolute!important'));
+  assert.ok(css.includes('@media(prefers-reduced-motion:reduce){.bc-skip-link{transition:none}}'));
+});
