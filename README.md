@@ -32,3 +32,10 @@ Esta é uma reconstrução alpha corrigida, não a versão original que a ferram
 - O algoritmo de similaridade não comprova canibalização; integrar Search Console e análise de intenção de busca antes de decisões automáticas.
 
 Nunca publique alterações automaticamente. Nunca coloque `.env`, tokens, client secret ou chave de criptografia no GitHub.
+
+
+## Demonstração visual isolada
+
+O arquivo `public/demo.html` é uma prévia estática e independente da interface. Ele usa somente dados fictícios no próprio HTML, não autentica contas, não consulta a API do Blogger, não envia dados e mantém as ações de backup/publicação desativadas. Pode ser aberto localmente em um navegador compatível.
+
+O endereço do arquivo no GitHub exibe o código-fonte, não a página renderizada. Ainda não há um endereço público de demonstração hospedada. A hospedagem só será configurada depois de confirmar uma opção gratuita e que não exponha credenciais, banco de dados ou conteúdo privado do projeto.
