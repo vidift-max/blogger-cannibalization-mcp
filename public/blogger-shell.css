@@ -68,3 +68,14 @@ body{padding:0!important;margin:0!important;background:var(--bc-bg)!important;co
 @media(hover:hover) and (pointer:fine){.bc-nav a:hover{background:#fff4eb;color:#bd5b13}}
 @media(max-width:640px){.bc-sidebar{padding-top:max(22px,env(safe-area-inset-top));padding-bottom:max(22px,env(safe-area-inset-bottom))}.bc-workspace{padding-left:max(13px,env(safe-area-inset-left));padding-right:max(13px,env(safe-area-inset-right))}}
 @media(forced-colors:active){.bc-sidebar,.bc-content .card{border:1px solid CanvasText}}
+
+/* Keep printed reports focused on the actual Blogger workspace content. */
+@media print{
+  .bc-sidebar,.bc-topbar,.bc-backdrop,.bc-skip-link{display:none!important}
+  .bc-shell{display:block!important;min-height:0!important}
+  .bc-workspace{padding:0!important;margin:0!important}
+  .bc-content{max-width:none!important;width:100%!important}
+  .bc-content .card,.bi-card,.bi-finding{break-inside:avoid;box-shadow:none!important}
+  .bc-content button,.bc-content .btn,.bi-actions{display:none!important}
+  body{background:#fff!important;color:#000!important}
+}
