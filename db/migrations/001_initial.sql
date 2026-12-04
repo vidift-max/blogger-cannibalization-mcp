@@ -61,7 +61,7 @@ CREATE TABLE IF NOT EXISTS post_backups (
   proposed_html TEXT NOT NULL,
   change_count INTEGER NOT NULL DEFAULT 0,
   status TEXT NOT NULL CHECK (
-    status IN ('pending','applied','restored','rejected')
+    status IN ('pending','applying','applied','restoring','restored','rejected')
   ) DEFAULT 'pending',
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   applied_at TIMESTAMPTZ,
