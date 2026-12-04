@@ -66,5 +66,9 @@ jobs:
           node-version: 20
       - run: npm install
       - run: PGPASSWORD=postgres psql -h localhost -U postgres -d postgres -c "CREATE DATABASE blogger_app_test"
+      - name: Apply database migration
+        run: PGPASSWORD=postgres psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d blogger_app_test -f db/migrations/001_initial.sql
+      - name: Verify migration is idempotent
+        run: PGPASSWORD=postgres psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d blogger_app_test -f db/migrations/001_initial.sql
       - run: npm run check
       - run: npm test
