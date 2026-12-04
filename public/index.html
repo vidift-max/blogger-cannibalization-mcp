@@ -339,11 +339,19 @@ body{background:#f8f9fa;color:var(--bi-ink)}
     host.className='';
     host.innerHTML=items.map(function(item){
       var actions='<button type="button" class="bi-btn secondary review-page-proposal" data-id="'+esc(item.id)+'">Ver comparação</button>';
-      if(item.status==='pending')actions='<button type="button" class="bi-btn approve-page-proposal" data-id="'+esc(item.id)+'">Aprovar e publicar</button>';
-      if(item.status==='applied')actions='<button type="button" class="bi-btn secondary restore-page-proposal" data-id="'+esc(item.id)+'">Restaurar backup</button>';
+      if(item.status==='pending')actions+='<button type="button" class="bi-btn approve-page-proposal" data-id="'+esc(item.id)+'">Aprovar e publicar</button><button type="button" class="bi-btn secondary reject-page-proposal" data-id="'+esc(item.id)+'">Rejeitar proposta</button>';
+      if(item.status==='applied')actions+='<button type="button" class="bi-btn secondary restore-page-proposal" data-id="'+esc(item.id)+'">Restaurar backup</button>';
       return '<article class="bi-finding"><div class="bi-row"><strong>Página Blogger #'+esc(item.blogger_page_id)+'</strong><span class="bi-muted">'+esc(item.status)+'</span></div><p class="bi-muted">'+esc(item.blog_name||'Blog')+' · proposta #'+esc(item.id)+' · '+esc(item.created_at||'')+'</p><div class="bi-actions">'+actions+'</div></article>';
     }).join('');
     host.querySelectorAll('.review-page-proposal').forEach(function(btn){btn.onclick=function(){reviewPageProposal(btn.dataset.id);};});
+    host.querySelectorAll('.reject-page-proposal').forEach(function(btn){
+      btn.onclick=async function(){
+        if(!confirm('Rejeitar esta proposta? Ela permanecerá no histórico e nada será publicado.'))return;
+        btn.disabled=true;
+        try{await api('/page-proposals/'+encodeURIComponent(btn.dataset.id)+'/reject',{method:'POST',body:'{}'});status('Proposta rejeitada; nenhuma alteração foi publicada.','success');await loadPageProposals();}
+        catch(error){status('Não foi possível rejeitar a proposta: '+error.message,'error');btn.disabled=false;}
+      };
+    });
     host.querySelectorAll('.approve-page-proposal').forEach(function(btn){
       btn.onclick=async function(){
         if(!confirm('Aprovar esta proposta e publicar a alteração da página no Blogger? O backup anterior será mantido.'))return;
