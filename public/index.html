@@ -54,6 +54,21 @@ body{background:#f8f9fa;color:var(--bi-ink)}
 .bi-modal pre{min-width:0}
 @media(max-width:600px){.bi-modal-backdrop{align-items:flex-end;padding:8px}.bi-modal{max-height:85vh;max-height:85dvh;border-radius:16px 16px 10px 10px;padding:16px}.bi-modal iframe{height:220px!important}}
 
+
+/* Consistent keyboard focus and touch sizing for the native Blogger workspace controls. */
+.bi-btn,.bi-tab,.bi-select{min-height:44px}
+.bi-tab{display:inline-flex;align-items:center;justify-content:center}
+.bi-modal-close{width:44px;height:44px;min-width:44px;min-height:44px}
+.bi-btn:focus-visible,.bi-tab:focus-visible,.bi-select:focus-visible,.bi-modal-close:focus-visible{outline:3px solid var(--bi-orange);outline-offset:3px}
+.bi-muted,.bi-note,.bi-empty,.bi-status{overflow-wrap:anywhere;word-break:normal}
+@media(forced-colors:active){
+  .bi-btn,.bi-btn.secondary,.bi-modal-close{border:1px solid ButtonText;background:ButtonFace;color:ButtonText}
+  .bi-tab{border:1px solid ButtonText;background:Canvas;color:CanvasText}
+  .bi-tab[aria-selected=true]{outline:2px solid Highlight;outline-offset:1px}
+  .bi-select{border:1px solid ButtonText;background:Field;color:FieldText}
+  .bi-status{border:1px solid CanvasText;background:Canvas;color:CanvasText}
+}
+
 </style>
 </head>
 <body>
