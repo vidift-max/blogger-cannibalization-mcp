@@ -340,7 +340,10 @@ body{background:#f8f9fa;color:var(--bi-ink)}
       var actions='<button type="button" class="bi-btn secondary review-article-proposal" data-id="'+esc(item.id)+'">Ver comparação</button>';
       if(item.status==='pending')actions+='<button type="button" class="bi-btn approve-article-proposal" data-id="'+esc(item.id)+'">Aprovar e publicar</button><button type="button" class="bi-btn secondary reject-article-proposal" data-id="'+esc(item.id)+'">Rejeitar proposta</button>';
       if(item.status==='applied')actions+='<button type="button" class="bi-btn secondary restore-article-proposal" data-id="'+esc(item.id)+'">Restaurar backup</button>';
-      return '<article class="bi-finding"><div class="bi-row"><strong>'+esc(item.title||'Artigo sem título')+'</strong><span class="bi-muted">'+esc(item.status)+'</span></div><p class="bi-muted">Proposta #'+esc(item.id)+' · '+esc(item.created_at||'')+' · alterações estimadas: '+esc(item.change_count||0)+'</p><div class="bi-actions">'+actions+'</div></article>';
+      var stateNotice='';
+      if(item.status==='applying')stateNotice='<p class="bi-note">A aprovação está em processamento ou aguardando confirmação. Não tente publicar novamente até verificar o estado do artigo no Blogger.</p>';
+      if(item.status==='restoring')stateNotice='<p class="bi-note">A restauração está em processamento ou aguardando confirmação. Verifique o artigo no Blogger antes de qualquer nova ação.</p>';
+      return '<article class="bi-finding"><div class="bi-row"><strong>'+esc(item.title||'Artigo sem título')+'</strong><span class="bi-muted">'+esc(item.status)+'</span></div><p class="bi-muted">Proposta #'+esc(item.id)+' · '+esc(item.created_at||'')+' · alterações estimadas: '+esc(item.change_count||0)+'</p>'+stateNotice+'<div class="bi-actions">'+actions+'</div></article>';
     }).join('');
     host.querySelectorAll('.review-article-proposal').forEach(function(btn){btn.onclick=function(){reviewArticleProposal(btn.dataset.id);};});
     host.querySelectorAll('.reject-article-proposal').forEach(function(btn){
