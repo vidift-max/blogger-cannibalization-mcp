@@ -450,3 +450,51 @@ test('proposal review dialog adapts its previews and scrolling to narrow screens
   assert.ok(html.includes('.bi-modal iframe{display:block;max-width:100%}'));
   assert.ok(html.includes('.bi-modal iframe{height:220px!important}'));
 });
+
+
+test('selected Blogger workspace is restored from session storage when still connected', () => {
+  assert.ok(html.includes("selectedBlogStorageKey='blogger-intelligence:selected-blog'"));
+  assert.ok(html.includes('readSessionPreference(selectedBlogStorageKey)'));
+  assert.ok(html.includes('blogs.some(function(b){return String(b.id)===rememberedBlogId;})'));
+});
+
+test('unavailable session storage does not prevent workspace initialization', () => {
+  assert.ok(html.includes('function readSessionPreference(key){try{'));
+  assert.ok(html.includes("catch(error){return '';}"));
+  assert.ok(html.includes('function writeSessionPreference(key,value){try{'));
+});
+
+test('selected blog preference is cleared when the account has no connected blogs', () => {
+  assert.ok(html.includes("selectedBlogId='';writeSessionPreference(selectedBlogStorageKey,'')"));
+});
+
+test('selected blog is persisted when chosen from the connected blogs cards', () => {
+  assert.ok(html.includes('selectedBlogId=String(btn.dataset.id);writeSessionPreference(selectedBlogStorageKey,selectedBlogId)'));
+});
+
+test('selected blog is persisted when changed through the blog selector', () => {
+  assert.ok(html.includes("selectedBlogId=this.value;writeSessionPreference(selectedBlogStorageKey,selectedBlogId)"));
+});
+
+test('workspace panel navigation creates browser history entries instead of replacing them', () => {
+  assert.ok(html.includes('history.pushState(null,\'\',\'#\'+id)'));
+  assert.ok(!html.includes("history.replaceState(null,'','#'+id)"));
+});
+
+test('browser Back and Forward restore the corresponding workspace panel', () => {
+  assert.ok(html.includes("window.addEventListener('popstate',syncPanelFromLocation)"));
+  assert.ok(html.includes('function syncPanelFromLocation()'));
+});
+
+test('direct hash navigation updates the visible workspace panel', () => {
+  assert.ok(html.includes("window.addEventListener('hashchange',syncPanelFromLocation)"));
+  assert.ok(html.includes("setPanel(id,{updateHistory:false})"));
+});
+
+test('invalid or unknown workspace hashes fall back to the overview panel', () => {
+  assert.ok(html.includes("else setPanel('painel',{updateHistory:false})"));
+});
+
+test('initial workspace load synchronizes the visible panel with the URL', () => {
+  assert.ok(html.includes('syncPanelFromLocation();'));
+});
