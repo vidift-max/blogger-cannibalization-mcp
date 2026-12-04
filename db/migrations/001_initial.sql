@@ -75,6 +75,9 @@ ALTER TABLE post_backups
 ADD COLUMN IF NOT EXISTS change_count INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE post_backups
 ADD COLUMN IF NOT EXISTS base_updated_at TIMESTAMPTZ;
+ALTER TABLE post_backups DROP CONSTRAINT IF EXISTS post_backups_status_check;
+ALTER TABLE post_backups ADD CONSTRAINT post_backups_status_check
+  CHECK (status IN ('pending','applying','applied','restoring','restored','rejected'));
 
 CREATE TABLE IF NOT EXISTS page_backups (
   id BIGSERIAL PRIMARY KEY,
