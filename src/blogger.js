@@ -178,6 +178,17 @@ export async function listPages(auth, blogId) {
   return all;
 }
 
+export async function getPage(auth, blogId, pageId) {
+  const api = google.blogger({ version: 'v3', auth });
+  return (await api.pages.get({ blogId, pageId })).data;
+}
+
+export async function updatePage(auth, blogId, pageId, html) {
+  const api = google.blogger({ version: 'v3', auth });
+  const existing = await api.pages.get({ blogId, pageId });
+  return api.pages.update({ blogId, pageId, requestBody: { ...existing.data, content: html } });
+}
+
 export async function getBlog(auth, blogId) {
   const api = google.blogger({ version: 'v3', auth });
   const response = await api.blogs.get({ blogId, view: 'ADMIN' });
