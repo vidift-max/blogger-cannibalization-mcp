@@ -174,3 +174,28 @@ test('article proposal detail endpoint is authenticated, owner-scoped, and no-st
     "Cache-Control', 'no-store'"
   ]) assert.ok(routes.includes(fragment), 'Missing article detail contract: ' + fragment);
 });
+
+test('article proposals cannot be created without a verified Blogger source timestamp', () => {
+  assert.ok(routes.includes("const baseUpdatedAt = r.rows[0].updated_at ? Date.parse(r.rows[0].updated_at) : NaN"));
+  assert.ok(routes.includes("error: 'blogger_post_version_unavailable'"));
+  assert.ok(routes.includes('Sincronize este artigo com o Blogger antes de criar uma proposta'));
+});
+
+test('article approval treats a null base timestamp as unavailable rather than Unix epoch', () => {
+  assert.ok(routes.includes("const baseUpdatedAt = row.base_updated_at ? Date.parse(row.base_updated_at) : NaN"));
+  assert.ok(routes.includes("const liveUpdatedAt = live.updated ? Date.parse(live.updated) : NaN"));
+  assert.ok(routes.includes('if (!Number.isFinite(baseUpdatedAt) || !Number.isFinite(liveUpdatedAt))'));
+});
+
+test('pending article proposals can be explicitly rejected without publishing', () => {
+  assert.ok(routes.includes("router.post('/proposals/:id/reject', currentUser, requireCsrf"));
+  assert.ok(routes.includes("SET status='rejected'"));
+  assert.ok(routes.includes("'proposal_rejected'"));
+  assert.ok(html.includes('reject-article-proposal'));
+  assert.ok(html.includes("'/proposals/'+encodeURIComponent(btn.dataset.id)+'/reject'"));
+  assert.ok(html.includes('Rejeitar esta proposta? Ela permanecerá no histórico'));
+});
+
+test('article proposal write errors release the applying state for a guarded retry', () => {
+  assert.ok(routes.includes("UPDATE post_backups SET status='pending'\\n           WHERE id=$1 AND user_id=$2 AND status='applying'"));
+});
