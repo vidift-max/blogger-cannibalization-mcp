@@ -1026,6 +1026,20 @@ router.get('/page-proposals', currentUser, async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+router.get('/page-proposals/:id', currentUser, async (req, res, next) => {
+  try {
+    const result = await query(
+      `SELECT pb.id,pb.blog_id,pb.blogger_page_id,pb.previous_html,pb.proposed_html,
+              pb.status,pb.created_at,pb.applied_at,b.name AS blog_name
+       FROM page_backups pb JOIN blogs b ON b.id=pb.blog_id
+       WHERE pb.id=$1 AND pb.user_id=$2 AND b.user_id=$2`,
+      [req.params.id, req.user.id]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: 'page_proposal_not_found' });
+    res.json({ proposal: result.rows[0] });
+  } catch (e) { next(e); }
+});
+
 router.post('/page-proposals/:id/approve', currentUser, requireCsrf, async (req, res, next) => {
   try {
     const result = await query(
