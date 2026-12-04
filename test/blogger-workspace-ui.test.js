@@ -36,7 +36,7 @@ test('blog profile uses real Blogger API metadata and does not claim theme acces
 test('article editing creates a proposal rather than publishing directly', () => {
   assert.match(html, /class="bi-btn edit-article"/);
   assert.match(html, /openArticleEditor/);
-  assert.match(html, /\/posts\/\+encodeURIComponent\(article\.id\)\+['"]\/proposals/);
+  assert.match(html, /\/posts\/'\+encodeURIComponent\(article\.id\)\+'\/proposals/);
   assert.match(html, /Salvando proposta e backup/);
   assert.match(html, /sandbox=""/);
   assert.match(routes, /router\.post\([\s\S]*?\/posts\/:postId\/proposals/);
@@ -48,7 +48,7 @@ test('article editing creates a proposal rather than publishing directly', () =>
 test('page editing creates a backed-up proposal and requires separate approval', () => {
   assert.match(html, /class="bi-btn edit-page"/);
   assert.match(html, /openPageEditor/);
-  assert.match(html, /\/pages\/\+encodeURIComponent\(page\.blogger_page_id\)\+['"]\/proposals/);
+  assert.match(html, /\/pages\/'\+encodeURIComponent\(page\.blogger_page_id\)\+'\/proposals/);
   assert.match(html, /sandbox=""/);
   assert.match(migration, /CREATE TABLE IF NOT EXISTS page_backups/);
   assert.match(routes, /router\.post\('\/page-proposals\/:id\/approve'/);
