@@ -8,6 +8,8 @@ on:
       - 'src/admin-backup.js'
       - 'src/admin-backup-progress.js'
       - 'src/blogger.js'
+      - 'src/routes.js'
+      - 'db/migrations/001_initial.sql'
       - 'src/backup-restore.js'
       - 'src/backup-upload.js'
       - 'scripts/restore-admin-backup.js'
