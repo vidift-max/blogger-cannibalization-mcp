@@ -338,11 +338,19 @@ body{background:#f8f9fa;color:var(--bi-ink)}
     host.className='';
     host.innerHTML=items.map(function(item){
       var actions='<button type="button" class="bi-btn secondary review-article-proposal" data-id="'+esc(item.id)+'">Ver comparação</button>';
-      if(item.status==='pending')actions+='<button type="button" class="bi-btn approve-article-proposal" data-id="'+esc(item.id)+'">Aprovar e publicar</button>';
+      if(item.status==='pending')actions+='<button type="button" class="bi-btn approve-article-proposal" data-id="'+esc(item.id)+'">Aprovar e publicar</button><button type="button" class="bi-btn secondary reject-article-proposal" data-id="'+esc(item.id)+'">Rejeitar proposta</button>';
       if(item.status==='applied')actions+='<button type="button" class="bi-btn secondary restore-article-proposal" data-id="'+esc(item.id)+'">Restaurar backup</button>';
       return '<article class="bi-finding"><div class="bi-row"><strong>'+esc(item.title||'Artigo sem título')+'</strong><span class="bi-muted">'+esc(item.status)+'</span></div><p class="bi-muted">Proposta #'+esc(item.id)+' · '+esc(item.created_at||'')+' · alterações estimadas: '+esc(item.change_count||0)+'</p><div class="bi-actions">'+actions+'</div></article>';
     }).join('');
     host.querySelectorAll('.review-article-proposal').forEach(function(btn){btn.onclick=function(){reviewArticleProposal(btn.dataset.id);};});
+    host.querySelectorAll('.reject-article-proposal').forEach(function(btn){
+      btn.onclick=async function(){
+        if(!confirm('Rejeitar esta proposta? Ela permanecerá no histórico e nada será publicado no Blogger.'))return;
+        btn.disabled=true;
+        try{await api('/proposals/'+encodeURIComponent(btn.dataset.id)+'/reject',{method:'POST',body:'{}'});status('Proposta de artigo rejeitada; nenhuma alteração foi publicada.','success');await loadArticleProposals();}
+        catch(error){status('Não foi possível rejeitar a proposta: '+error.message,'error');btn.disabled=false;}
+      };
+    });
     host.querySelectorAll('.approve-article-proposal').forEach(function(btn){
       btn.onclick=async function(){
         if(!confirm('Aprovar esta proposta e publicar o HTML no Blogger? O backup original será mantido.'))return;
