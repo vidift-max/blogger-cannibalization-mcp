@@ -101,6 +101,31 @@ test('validates all ZIP checksums and database table row counts', () => {
   assertRowsMatchSchema(result.tableRows, result.schema.columns);
 });
 
+test('validates disk-spooled PostgreSQL parts one at a time and removes each spool file', async () => {
+  const files = fixture();
+  const directory = await fs.mkdtemp(path.join(tmpdir(), 'backup-spooled-validator-'));
+  const spooledPaths = [];
+  try {
+    for (const name of [...files.keys()]) {
+      if (!name.startsWith('database/tables/')) continue;
+      const buffer = files.get(name);
+      const spoolPath = path.join(directory, String(spooledPaths.length) + '.json');
+      await fs.writeFile(spoolPath, buffer);
+      spooledPaths.push(spoolPath);
+      files.set(name, { backupTempPath: spoolPath });
+    }
+    const result = validateBackupEntries(files, { checksumsVerified: true });
+    assert.deepEqual(result.tableNames.sort(), ['app_users', 'blogs']);
+    assert.equal(result.tableRows.get('app_users').length, 1);
+    assert.equal(result.tableRows.get('blogs').length, 1);
+    for (const spoolPath of spooledPaths) {
+      await assert.rejects(() => fs.access(spoolPath));
+    }
+  } finally {
+    await fs.rm(directory, { recursive: true, force: true });
+  }
+});
+
 test('rejects modified backup content when its checksum no longer matches', () => {
   const files = fixture();
   files.set('database/tables/app_users/part-00001.json', Buffer.from('{"tampered":true}'));
@@ -323,6 +348,55 @@ function refreshFixtureChecksums(files) {
   return manifest;
 }
 
+test('upload validation checks large database parts without retaining operational table rows', () => {
+  const files = fixture();
+  const schema = JSON.parse(files.get('database/schema-inventory.json').toString('utf8'));
+  schema.columns.push({ table_name: 'analysis_runs', column_name: 'id', is_nullable: 'NO' });
+  files.set('database/schema-inventory.json', Buffer.from(JSON.stringify(schema)));
+  const part = Buffer.from(JSON.stringify({
+    table: 'analysis_runs',
+    part: 1,
+    rows: 2,
+    rowsData: [{ id: 10 }, { id: 11 }]
+  }));
+  const partPath = 'database/tables/analysis_runs/part-00001.json';
+  files.set(partPath, part);
+  const manifest = JSON.parse(files.get('manifest.json').toString('utf8'));
+  manifest.tables.push({ name: 'analysis_runs', rows: 2, files: [partPath] });
+  files.set('manifest.json', Buffer.from(JSON.stringify(manifest)));
+  refreshFixtureChecksums(files);
+
+  const result = validateBackupEntries(files, { retainTableRows: false });
+  assert.equal(result.totalRows, 4);
+  assert.equal(result.tableRows.has('analysis_runs'), false);
+  assert.equal(result.tableRows.get('app_users').length, 1);
+  assert.equal(result.tableRows.get('blogs').length, 1);
+});
+
+test('upload validation rejects malformed rows in discarded operational tables', () => {
+  const files = fixture();
+  const schema = JSON.parse(files.get('database/schema-inventory.json').toString('utf8'));
+  schema.columns.push({ table_name: 'analysis_runs', column_name: 'id', is_nullable: 'NO' });
+  files.set('database/schema-inventory.json', Buffer.from(JSON.stringify(schema)));
+  const part = Buffer.from(JSON.stringify({
+    table: 'analysis_runs',
+    part: 1,
+    rows: 1,
+    rowsData: [{ id: 10, unexpected: true }]
+  }));
+  const partPath = 'database/tables/analysis_runs/part-00001.json';
+  files.set(partPath, part);
+  const manifest = JSON.parse(files.get('manifest.json').toString('utf8'));
+  manifest.tables.push({ name: 'analysis_runs', rows: 1, files: [partPath] });
+  files.set('manifest.json', Buffer.from(JSON.stringify(manifest)));
+  refreshFixtureChecksums(files);
+
+  assert.throws(
+    () => validateBackupEntries(files, { retainTableRows: false }),
+    /não correspondem ao schema/
+  );
+});
+
 test('validates explicit per-blog completion and pagination evidence', () => {
   const result = validateBackupEntries(fixture());
   assert.deepEqual(result.bloggerCoverage, { blogs: 1, articles: 1, pages: 0 });
@@ -400,6 +474,7 @@ test('accepts an explicitly completed empty blog with zero-item pagination evide
   refreshFixtureChecksums(files);
   const result = validateBackupEntries(files);
   assert.deepEqual(result.bloggerCoverage, { blogs: 1, articles: 0, pages: 0 });
+  assert.equal(result.bloggerCoverage.directories, 0);
 });
 
 test('rejects pagination evidence whose returned item totals disagree with content', () => {
@@ -497,4 +572,71 @@ test('rejects missing encrypted OAuth token values before declaring recovery rea
     encrypted_access_token: '',
     encrypted_refresh_token: 'ciphertext-refresh'
   }]]]), value => value), /tokens OAuth ausentes ou inválidos/);
+});
+
+
+test('rejects gaps or reordered PostgreSQL table part filenames', () => {
+  const files = fixture();
+  const manifest = JSON.parse(files.get('manifest.json').toString('utf8'));
+  manifest.tables[0].files[0] = 'database/tables/app_users/part-00002.json';
+  files.set('manifest.json', Buffer.from(JSON.stringify(manifest)));
+  assert.throws(
+    () => validateBackupEntries(files),
+    /Sequência numérica das partes inválida/
+  );
+});
+
+
+test('removes a disk-spooled PostgreSQL part when JSON parsing fails', async () => {
+  const files = fixture();
+  const directory = await fs.mkdtemp(path.join(tmpdir(), 'backup-spooled-failure-'));
+  const spoolPath = path.join(directory, 'bad-part.json');
+  try {
+    await fs.writeFile(spoolPath, '{"table":');
+    files.set('database/tables/app_users/part-00001.json', { backupTempPath: spoolPath });
+    assert.throws(() => validateBackupEntries(files, { checksumsVerified: true }), /JSON inválido/);
+    await assert.rejects(() => fs.access(spoolPath));
+  } finally {
+    await fs.rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('rejects row values incompatible with PostgreSQL data_type and udt_name', () => {
+  assert.throws(() => assertRowsMatchSchema(
+    new Map([['app_users', [{ id: 'not-an-integer' }]]]),
+    [{
+      table_name: 'app_users',
+      column_name: 'id',
+      data_type: 'bigint',
+      udt_name: 'int8',
+      is_nullable: 'NO'
+    }]
+  ), /Valor incompatível com o tipo SQL/);
+});
+
+test('rejects an inconsistent PostgreSQL data_type and udt_name pair', () => {
+  assert.throws(() => assertRowsMatchSchema(
+    new Map([['app_users', []]]),
+    [{
+      table_name: 'app_users',
+      column_name: 'id',
+      data_type: 'bigint',
+      udt_name: 'text',
+      is_nullable: 'NO'
+    }]
+  ), /Tipo SQL e udt_name incompatíveis/);
+});
+
+
+test('accepts PostgreSQL bigint values serialized as decimal strings', () => {
+  assert.doesNotThrow(() => assertRowsMatchSchema(
+    new Map([['app_users', [{ id: '9223372036854775807' }]]]),
+    [{
+      table_name: 'app_users',
+      column_name: 'id',
+      data_type: 'bigint',
+      udt_name: 'int8',
+      is_nullable: 'NO'
+    }]
+  ));
 });

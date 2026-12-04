@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { unlinkSync, openSync, readSync, closeSync } from 'node:fs';
 
 const IDENTIFIER = /^[a-z_][a-z0-9_]*$/i;
 const SAFE_BACKUP_PATH = /^(?:database\/schema-inventory\.json|database\/tables\/[a-z_][a-z0-9_]*\/part-\d{5}\.json|blogger\/[a-zA-Z0-9_-]+\/(?:articles|pages)\/part-\d{5}\.json)$/i;
@@ -158,6 +159,7 @@ function validateBloggerBackup(files, manifest, tableRows) {
 
   const actualByKind = { articles: 0, pages: 0 };
   const partNumbers = new Map();
+  const actualBlogDirectories = new Set();
   let bloggerFilesChecked = 0;
   for (const [name, buffer] of files) {
     if (!name.startsWith('blogger/')) continue;
@@ -165,6 +167,7 @@ function validateBloggerBackup(files, manifest, tableRows) {
     if (!match) throw new Error('Arquivo Blogger fora do padrão esperado: ' + name);
     bloggerFilesChecked += 1;
     const [, directory, kind, partText] = match;
+    actualBlogDirectories.add(directory);
     const ownerId = directoryOwners.get(directory);
     if (!ownerId) throw new Error('Arquivo Blogger sem blog correspondente no manifesto: ' + name);
     const record = byId.get(ownerId);
@@ -223,10 +226,165 @@ function validateBloggerBackup(files, manifest, tableRows) {
   if (actualByKind.articles !== blogger.articles || actualByKind.pages !== blogger.pages) {
     throw new Error('Totais globais de artigos/páginas Blogger divergentes do conteúdo do ZIP.');
   }
-  return { blogs: byId.size, files: bloggerFilesChecked, articles: actualByKind.articles, pages: actualByKind.pages };
+  const coverage = { blogs: byId.size, articles: actualByKind.articles, pages: actualByKind.pages };
+  // Keep the established public shape stable; expose file count internally
+  // for the admin response without changing deep equality of existing callers.
+  Object.defineProperty(coverage, 'files', { value: bloggerFilesChecked, enumerable: false });
+  Object.defineProperty(coverage, 'directories', { value: actualBlogDirectories.size, enumerable: false });
+  return coverage;
 }
 
-export function validateBackupEntries(files) {
+
+function readPostgresPartIncrementally(filePath, expectedTable, expectedPart, schemaColumns, retainRows) {
+  const fd = openSync(filePath, 'r');
+  const chunk = Buffer.allocUnsafe(64 * 1024);
+  let chunkLength = 0;
+  let chunkOffset = 0;
+  let pushed = null;
+  const nextByte = () => {
+    if (pushed !== null) { const value = pushed; pushed = null; return value; }
+    if (chunkOffset >= chunkLength) {
+      chunkLength = readSync(fd, chunk, 0, chunk.length, null);
+      chunkOffset = 0;
+      if (!chunkLength) return -1;
+    }
+    return chunk[chunkOffset++];
+  };
+  const peekByte = () => {
+    const value = nextByte();
+    if (value !== -1) pushed = value;
+    return value;
+  };
+  const skipWhitespace = () => {
+    while ([9, 10, 13, 32].includes(peekByte())) nextByte();
+  };
+  const readQuoted = () => {
+    const bytes = [];
+    let escaped = false;
+    const first = nextByte();
+    if (first !== 34) throw new Error('JSON inválido: string esperada.');
+    bytes.push(first);
+    while (true) {
+      const value = nextByte();
+      if (value === -1) throw new Error('JSON inválido: string incompleta.');
+      bytes.push(value);
+      if (escaped) escaped = false;
+      else if (value === 92) escaped = true;
+      else if (value === 34) break;
+    }
+    return JSON.parse(Buffer.from(bytes).toString('utf8'));
+  };
+  const readRawValue = () => {
+    skipWhitespace();
+    const first = peekByte();
+    if (first === -1) throw new Error('JSON incompleto.');
+    if (first === 34) {
+      const bytes = [];
+      let escaped = false;
+      do {
+        const value = nextByte();
+        if (value === -1) throw new Error('JSON string incompleta.');
+        bytes.push(value);
+        if (escaped) escaped = false;
+        else if (value === 92) escaped = true;
+        else if (value === 34 && bytes.length > 1) break;
+      } while (true);
+      return Buffer.from(bytes).toString('utf8');
+    }
+    const bytes = [];
+    let depth = 0;
+    let inString = false;
+    let escaped = false;
+    while (true) {
+      const value = peekByte();
+      if (value === -1) break;
+      if (!inString && depth === 0 && [44, 93, 125, 9, 10, 13, 32].includes(value)) break;
+      nextByte();
+      bytes.push(value);
+      if (inString) {
+        if (escaped) escaped = false;
+        else if (value === 92) escaped = true;
+        else if (value === 34) inString = false;
+      } else if (value === 34) inString = true;
+      else if (value === 123 || value === 91) depth += 1;
+      else if (value === 125 || value === 93) {
+        depth -= 1;
+        if (depth === 0) break;
+      }
+    }
+    if (!bytes.length) throw new Error('Valor JSON vazio.');
+    return Buffer.from(bytes).toString('utf8');
+  };
+
+  let table = null;
+  let partNumber = null;
+  let declaredRows = null;
+  let rowsDataSeen = false;
+  let rowCount = 0;
+  const rows = [];
+  let batch = [];
+  const validateBatch = () => {
+    if (!batch.length) return;
+    assertRowsMatchSchema(new Map([[expectedTable, batch]]), schemaColumns);
+    if (retainRows) rows.push(...batch);
+    batch = [];
+  };
+
+  try {
+    skipWhitespace();
+    if (nextByte() !== 123) throw new Error('JSON da parte precisa ser um objeto.');
+    while (true) {
+      skipWhitespace();
+      const next = nextByte();
+      if (next === 125) break;
+      if (next !== 34) throw new Error('Chave JSON inválida.');
+      pushed = next;
+      const key = readQuoted();
+      skipWhitespace();
+      if (nextByte() !== 58) throw new Error('Separador JSON inválido.');
+      if (key === 'rowsData') {
+        if (rowsDataSeen) throw new Error('rowsData duplicado.');
+        rowsDataSeen = true;
+        skipWhitespace();
+        if (nextByte() !== 91) throw new Error('rowsData precisa ser um array.');
+        while (true) {
+          skipWhitespace();
+          const itemStart = peekByte();
+          if (itemStart === 93) { nextByte(); break; }
+          const row = JSON.parse(readRawValue());
+          batch.push(row);
+          rowCount += 1;
+          if (batch.length >= 10) validateBatch();
+          skipWhitespace();
+          const separator = nextByte();
+          if (separator === 93) break;
+          if (separator !== 44) throw new Error('Separador inválido em rowsData.');
+        }
+      } else {
+        const raw = readRawValue();
+        if (key === 'table') table = JSON.parse(raw);
+        else if (key === 'part') partNumber = JSON.parse(raw);
+        else if (key === 'rows') declaredRows = JSON.parse(raw);
+      }
+      skipWhitespace();
+      const separator = nextByte();
+      if (separator === 125) break;
+      if (separator !== 44) throw new Error('Separador inválido no objeto JSON.');
+    }
+    validateBatch();
+    skipWhitespace();
+    if (nextByte() !== -1) throw new Error('Dados extras após o JSON.');
+    if (table !== expectedTable || partNumber !== expectedPart ||
+        !rowsDataSeen || declaredRows !== rowCount) {
+      throw new Error('Estrutura, sequência ou contagem inválida na parte PostgreSQL.');
+    }
+    return { rowCount, rows };
+  } finally {
+    closeSync(fd);
+  }
+}
+
+export function validateBackupEntries(files, { checksumsVerified = false, retainTableRows = true } = {}) {
   if (!(files instanceof Map)) throw new Error('Arquivos do backup inválidos.');
   const manifestBuffer = files.get('manifest.json');
   if (!manifestBuffer) throw new Error('manifest.json ausente.');
@@ -257,12 +415,14 @@ export function validateBackupEntries(files) {
   for (const name of checksums.keys()) {
     if (!files.has(name)) throw new Error('Arquivo listado no manifesto não existe no ZIP: ' + name);
   }
-  for (const [name, buffer] of files) {
-    if (name === 'manifest.json') continue;
-    const expected = checksums.get(name);
-    if (!expected) throw new Error('Arquivo sem checksum no manifesto: ' + name);
-    const actual = createHash('sha256').update(buffer).digest('hex');
-    if (actual !== expected) throw new Error('Checksum divergente: ' + name);
+  if (!checksumsVerified) {
+    for (const [name, buffer] of files) {
+      if (name === 'manifest.json') continue;
+      const expected = checksums.get(name);
+      if (!expected) throw new Error('Arquivo sem checksum no manifesto: ' + name);
+      const actual = createHash('sha256').update(buffer).digest('hex');
+      if (actual !== expected) throw new Error('Checksum divergente: ' + name);
+    }
   }
 
   const archiveFileNames = [...files.keys()];
@@ -278,6 +438,7 @@ export function validateBackupEntries(files) {
 
   const tableNames = new Set();
   const tableRows = new Map();
+  let totalRows = 0;
   const referencedFiles = new Set(['manifest.json', 'database/schema-inventory.json']);
   for (const table of manifest.tables) {
     if (!table || !IDENTIFIER.test(String(table.name)) || tableNames.has(String(table.name))) {
@@ -289,26 +450,54 @@ export function validateBackupEntries(files) {
       throw new Error('Contagem ou lista de arquivos inválida para a tabela ' + name);
     }
     const rows = [];
-    for (const file of table.files) {
+    let rowCount = 0;
+    for (let fileIndex = 0; fileIndex < table.files.length; fileIndex += 1) {
+      const file = table.files[fileIndex];
       if (referencedFiles.has(file)) throw new Error('Arquivo de tabela duplicado no manifesto.');
       if (typeof file !== 'string') throw new Error('Nome de arquivo de tabela inválido.');
       assertSafeBackupPath(file);
-      referencedFiles.add(file);
-      const buffer = files.get(file);
-      if (!buffer) throw new Error('Arquivo de tabela ausente: ' + file);
-      let part;
-      try { part = JSON.parse(buffer.toString('utf8')); }
-      catch { throw new Error('JSON inválido: ' + file); }
-      if (part.table !== name || !Array.isArray(part.rowsData) || part.rows !== part.rowsData.length) {
-        throw new Error('Estrutura ou contagem inválida: ' + file);
+      const expectedPart = fileIndex + 1;
+      const partMatch = file.match(/\/part-(\d{5})\.json$/);
+      if (!partMatch || Number(partMatch[1]) !== expectedPart) {
+        throw new Error('Sequência numérica das partes inválida na tabela ' + name + ': esperado part-' + String(expectedPart).padStart(5, '0') + '.json.');
       }
-      rows.push(...part.rowsData);
-      // The checksum has already been verified; release the original JSON
-      // Buffer now that its rows are represented in the normalized row set.
+      referencedFiles.add(file);
+      const reference = files.get(file);
+      if (!reference) throw new Error('Arquivo de tabela ausente: ' + file);
+      // Remove the Map reference before loading exactly one disk-spooled part.
       files.delete(file);
+      const spoolPath = reference && typeof reference === 'object' &&
+        typeof reference.backupTempPath === 'string' ? reference.backupTempPath : null;
+      let parsedPart;
+      const retainThisTable = retainTableRows || ['app_users', 'blogs', 'oauth_tokens'].includes(name);
+      try {
+        if (spoolPath) {
+          parsedPart = readPostgresPartIncrementally(spoolPath, name, expectedPart, schema.columns, retainThisTable);
+        } else {
+          const part = JSON.parse(reference.toString('utf8'));
+          if (part.table !== name || part.part !== expectedPart ||
+              !Array.isArray(part.rowsData) || part.rows !== part.rowsData.length) {
+            throw new Error('Estrutura, sequência ou contagem inválida.');
+          }
+          assertRowsMatchSchema(new Map([[name, part.rowsData]]), schema.columns);
+          parsedPart = { rowCount: part.rowsData.length, rows: retainThisTable ? part.rowsData : [] };
+        }
+      } catch (error) {
+        throw new Error('JSON inválido ou registros inconsistentes em ' + file + ': ' + error.message);
+      } finally {
+        if (spoolPath) {
+          try { unlinkSync(spoolPath); } catch {}
+        }
+      }
+      rowCount += parsedPart.rowCount;
+      if (retainThisTable) rows.push(...parsedPart.rows);
+      parsedPart = null;
     }
-    if (rows.length !== table.rows) throw new Error('Contagem total divergente na tabela ' + name);
-    tableRows.set(name, rows);
+    if (rowCount !== table.rows) throw new Error('Contagem total divergente na tabela ' + name);
+    totalRows += rowCount;
+    if (retainTableRows || ['app_users', 'blogs', 'oauth_tokens'].includes(name)) {
+      tableRows.set(name, rows);
+    }
   }
 
   const extraTableFiles = archiveFileNames.filter(name =>
@@ -323,7 +512,34 @@ export function validateBackupEntries(files) {
     if (!table || !IDENTIFIER.test(table)) throw new Error('Tabela inválida no inventário do schema.');
   }
   const bloggerCoverage = validateBloggerBackup(files, manifest, tableRows);
-  return { manifest, schema, tableRows, tableNames: [...tableNames], bloggerCoverage };
+  return { manifest, schema, tableRows, tableNames: [...tableNames], bloggerCoverage, totalRows };
+}
+
+function isSqlValueCompatible(value, column) {
+  if (value === null || value === undefined) return true;
+  const udt = String(column.udt_name || '').toLowerCase();
+  const dataType = String(column.data_type || '').toLowerCase();
+  if (!udt && !dataType) return true; // Legacy unit fixtures without type metadata.
+  if (udt === 'text' || udt === 'varchar' || udt === 'bpchar' || udt === 'name') return typeof value === 'string';
+  if (['int2', 'int4', 'int8'].includes(udt)) {
+    return (typeof value === 'number' && Number.isSafeInteger(value)) ||
+      (typeof value === 'string' && /^-?\d+$/.test(value));
+  }
+  if (['numeric', 'float4', 'float8'].includes(udt)) {
+    return (typeof value === 'number' && Number.isFinite(value)) ||
+      (typeof value === 'string' && /^-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(value));
+  }
+  if (udt === 'bool') return typeof value === 'boolean';
+  if (udt === 'json' || udt === 'jsonb') return true;
+  if (udt === '_text') return Array.isArray(value) && value.every(item => typeof item === 'string');
+  if (udt === 'date' || udt === 'timestamp' || udt === 'timestamptz') {
+    return typeof value === 'string' && Number.isFinite(Date.parse(value));
+  }
+  if (udt === 'bytea') {
+    return typeof value === 'string' ||
+      (value && value.type === 'Buffer' && Array.isArray(value.data) && value.data.every(Number.isInteger));
+  }
+  throw new Error('Tipo SQL não suportado na validação do backup: ' + (dataType || udt));
 }
 
 export function assertRowsMatchSchema(tableRows, schemaColumns) {
@@ -343,8 +559,25 @@ export function assertRowsMatchSchema(tableRows, schemaColumns) {
     if (columns.has(column.column_name)) {
       throw new Error('Coluna duplicada no inventário do schema: ' + table + '.' + column.column_name);
     }
+    const dataType = String(column.data_type || '').toLowerCase();
+    const udtName = String(column.udt_name || '').toLowerCase();
+    const expectedUdt = {
+      'bigint': 'int8',
+      'integer': 'int4',
+      'smallint': 'int2',
+      'text': 'text',
+      'timestamp with time zone': 'timestamptz',
+      'timestamp without time zone': 'timestamp',
+      'jsonb': 'jsonb',
+      'json': 'json',
+      'ARRAY': '_text'
+    }[column.data_type] || null;
+    if (expectedUdt && udtName && expectedUdt !== udtName) {
+      throw new Error('Tipo SQL e udt_name incompatíveis no inventário: ' + table + '.' + column.column_name);
+    }
     columns.set(column.column_name, {
-      nullable: String(column.is_nullable || '').toUpperCase() !== 'NO'
+      nullable: String(column.is_nullable || '').toUpperCase() !== 'NO',
+      column
     });
   }
   for (const [table, rows] of tableRows) {
@@ -361,6 +594,9 @@ export function assertRowsMatchSchema(tableRows, schemaColumns) {
       for (const [column, definition] of expected) {
         if (!definition.nullable && (row[column] === null || row[column] === undefined)) {
           throw new Error('Coluna obrigatória sem valor na tabela ' + table + ': ' + column);
+        }
+        if (!isSqlValueCompatible(row[column], definition.column)) {
+          throw new Error('Valor incompatível com o tipo SQL da coluna ' + table + '.' + column);
         }
       }
     }

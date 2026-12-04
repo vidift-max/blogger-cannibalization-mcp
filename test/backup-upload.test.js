@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createWriteStream } from 'node:fs';
@@ -121,12 +122,111 @@ test('reads a valid ZIP and reports bounded file and byte counts', async () => {
   }
 });
 
+test('verifies checksums and retains only Blogger IDs instead of HTML bodies', async () => {
+  const bloggerPath = 'blogger/blog-1/articles/part-00001.json';
+  const bloggerPayload = Buffer.from(JSON.stringify({
+    blog: { blogger_blog_id: 'blog-1' },
+    type: 'articles',
+    part: 1,
+    count: 1,
+    items: [{ type: 'article', blogger_post_id: 'post-1', content_html: '<p>Large body</p>' }]
+  }));
+  const manifest = {
+    format: 'blogger-admin-data-export',
+    formatVersion: 2,
+    checksums: [{
+      file: bloggerPath,
+      sha256: createHash('sha256').update(bloggerPayload).digest('hex')
+    }]
+  };
+  const fixture = await createZip([
+    { name: 'manifest.json', data: Buffer.from(JSON.stringify(manifest)) },
+    { name: bloggerPath, data: bloggerPayload }
+  ]);
+  let result;
+  try {
+    result = await readAndValidateBackupZip(fixture.zipPath);
+    assert.equal(result.checksumsVerified, true);
+    const compact = JSON.parse(result.files.get(bloggerPath).toString('utf8'));
+    assert.equal(compact.items[0].blogger_post_id, 'post-1');
+    assert.equal(compact.items[0].content_html, '');
+  } finally {
+    if (result?.tempDir) await fs.rm(result.tempDir, { recursive: true, force: true });
+    await fs.rm(fixture.directory, { recursive: true, force: true });
+  }
+});
+
+test('spools PostgreSQL table parts to disk after checksum verification', async () => {
+  const tablePath = 'database/tables/analysis_runs/part-00001.json';
+  const schemaPath = 'database/schema-inventory.json';
+  const tablePayload = Buffer.from(JSON.stringify({ table: 'analysis_runs', part: 1, rows: 1, rowsData: [{ id: 1 }] }));
+  const schemaPayload = Buffer.from(JSON.stringify({ columns: [], constraints: [] }));
+  const manifest = {
+    format: 'blogger-admin-data-export',
+    formatVersion: 2,
+    tables: [{ name: 'analysis_runs', rows: 1, files: [tablePath] }],
+    checksums: [
+      { file: schemaPath, sha256: createHash('sha256').update(schemaPayload).digest('hex') },
+      { file: tablePath, sha256: createHash('sha256').update(tablePayload).digest('hex') }
+    ]
+  };
+  const fixture = await createZip([
+    { name: 'manifest.json', data: Buffer.from(JSON.stringify(manifest)) },
+    { name: schemaPath, data: schemaPayload },
+    { name: tablePath, data: tablePayload }
+  ]);
+  let result;
+  try {
+    result = await readAndValidateBackupZip(fixture.zipPath);
+    assert.equal(result.checksumsVerified, true);
+    const reference = result.files.get(tablePath);
+    assert.equal(Buffer.isBuffer(reference), false);
+    assert.equal(typeof reference.backupTempPath, 'string');
+    assert.equal((await fs.readFile(reference.backupTempPath)).toString(), tablePayload.toString());
+  } finally {
+    if (result?.tempDir) await fs.rm(result.tempDir, { recursive: true, force: true });
+    await fs.rm(fixture.directory, { recursive: true, force: true });
+  }
+});
+
+test('rejects a Blogger payload whose original bytes do not match the manifest checksum', async () => {
+  const bloggerPath = 'blogger/blog-1/articles/part-00001.json';
+  const original = Buffer.from(JSON.stringify({ items: [] }));
+  const manifest = {
+    checksums: [{
+      file: bloggerPath,
+      sha256: createHash('sha256').update(original).digest('hex')
+    }]
+  };
+  const fixture = await createZip([
+    { name: 'manifest.json', data: Buffer.from(JSON.stringify(manifest)) },
+    { name: bloggerPath, data: Buffer.from(JSON.stringify({ items: [{ altered: true }] })) }
+  ]);
+  try {
+    await assert.rejects(() => readAndValidateBackupZip(fixture.zipPath), /Checksum divergente/);
+  } finally {
+    await fs.rm(fixture.directory, { recursive: true, force: true });
+  }
+});
+
 test('rejects ZIP path traversal from the original archive entry name', async () => {
   const fixture = await writeZip(rawZip([{ name: 'folder/../outside.json', data: '{}' }]));
   try {
     await assert.rejects(
       () => readAndValidateBackupZip(fixture.zipPath),
       /relative path|caminho relativo não permitido/
+    );
+  } finally {
+    await fs.rm(fixture.directory, { recursive: true, force: true });
+  }
+});
+
+test('rejects ZIP entry names containing a NUL byte', async () => {
+  const fixture = await writeZip(rawZip([{ name: 'folder\0evil.json', data: '{}' }]));
+  try {
+    await assert.rejects(
+      () => readAndValidateBackupZip(fixture.zipPath),
+      /Nome de arquivo ZIP inválido/
     );
   } finally {
     await fs.rm(fixture.directory, { recursive: true, force: true });
@@ -172,6 +272,22 @@ test('rejects duplicate ZIP entry names', async () => {
   }
 });
 
+test('rejects ZIP entries whose CRC-32 does not match the central directory', async () => {
+  const corrupted = rawZip([{ name: 'manifest.json', data: '{}' }]);
+  const nameLength = corrupted.readUInt16LE(26);
+  const extraLength = corrupted.readUInt16LE(28);
+  corrupted[30 + nameLength + extraLength] ^= 0x01;
+  const fixture = await writeZip(corrupted);
+  try {
+    await assert.rejects(
+      () => readAndValidateBackupZip(fixture.zipPath),
+      /CRC-32 divergente/
+    );
+  } finally {
+    await fs.rm(fixture.directory, { recursive: true, force: true });
+  }
+});
+
 test('rejects malformed non-ZIP input', async () => {
   const directory = await fs.mkdtemp(path.join(tmpdir(), 'backup-upload-invalid-'));
   const filePath = path.join(directory, 'invalid.zip');
@@ -183,6 +299,21 @@ test('rejects malformed non-ZIP input', async () => {
     );
   } finally {
     await fs.rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('admin validation mode rejects archives without a checksum manifest before second-pass retention', async () => {
+  const fixture = await createZip([
+    { name: 'manifest.json', data: '{"format":"blogger-admin-data-export","formatVersion":2}' },
+    { name: 'database/schema-inventory.json', data: '{"columns":[],"constraints":[]}' }
+  ]);
+  try {
+    await assert.rejects(
+      () => readAndValidateBackupZip(fixture.zipPath, { requireChecksums: true }),
+      /checksums SHA-256/
+    );
+  } finally {
+    await fs.rm(fixture.directory, { recursive: true, force: true });
   }
 });
 

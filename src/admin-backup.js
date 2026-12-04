@@ -117,6 +117,7 @@ adminBackupRouter.get('/page', requireAdminSession, (_req, res) => {
 adminBackupRouter.post('/validate', requireAdmin, (req, res, next) => {
   backupUpload.single('backup')(req, res, async error => {
     let filePath = req.file?.path;
+    let backupTempDir;
     try {
       if (error) {
         if (error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE') {
@@ -126,8 +127,9 @@ adminBackupRouter.post('/validate', requireAdmin, (req, res, next) => {
       }
       if (!req.file) return res.status(400).json({ error: 'backup_file_required', message: 'Selecione um arquivo ZIP.' });
 
-      const parsed = await readAndValidateBackupZip(filePath);
-      const validated = validateBackupEntries(parsed.files);
+      const parsed = await readAndValidateBackupZip(filePath, { requireChecksums: true });
+      backupTempDir = parsed.tempDir || null;
+      const validated = validateBackupEntries(parsed.files, { checksumsVerified: parsed.checksumsVerified === true, retainTableRows: false });
       assertRowsMatchSchema(validated.tableRows, validated.schema.columns);
       const oauthValidation = validateOAuthTokenDecryption(validated.tableRows, decryptSecret);
       const bloggerEntryFiles = validated.bloggerCoverage.files;
@@ -141,13 +143,13 @@ adminBackupRouter.post('/validate', requireAdmin, (req, res, next) => {
         uncompressedBytes: parsed.totalUncompressed,
         database: {
           tables: validated.tableNames.length,
-          rows: [...validated.tableRows.values()].reduce((sum, rows) => sum + rows.length, 0)
+          rows: validated.totalRows
         },
         oauth: oauthValidation,
         blogger: {
           complete: true,
           blogs: validated.bloggerCoverage.blogs,
-          blogDirectories: validated.bloggerCoverage.blogs,
+          blogDirectories: validated.bloggerCoverage.directories,
           files: bloggerEntryFiles,
           articles: validated.bloggerCoverage.articles,
           pages: validated.bloggerCoverage.pages,
@@ -171,6 +173,9 @@ adminBackupRouter.post('/validate', requireAdmin, (req, res, next) => {
     } finally {
       if (filePath) {
         try { await fs.unlink(filePath); } catch {}
+      }
+      if (backupTempDir) {
+        try { await fs.rm(backupTempDir, { recursive: true, force: true }); } catch {}
       }
     }
   });
