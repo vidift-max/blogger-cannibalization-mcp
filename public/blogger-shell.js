@@ -60,8 +60,8 @@
     backdrop.hidden=true;
     shell.append(backdrop);
     let previousBodyOverflow='';
-    const mobileQuery=typeof window.matchMedia==='function'?window.matchMedia('(max-width: 640px)'):null;
-    const isMobile=()=>mobileQuery?mobileQuery.matches:window.innerWidth<=640;
+    const mobileQuery=typeof window.matchMedia==='function'?window.matchMedia('(max-width: 1024px)'):null;
+    const isMobile=()=>mobileQuery?mobileQuery.matches:window.innerWidth<=1024;
     const closeMenu=({restoreFocus=true}={})=>{
       shell.classList.remove('bc-menu-open');
       menu.setAttribute('aria-expanded','false');
