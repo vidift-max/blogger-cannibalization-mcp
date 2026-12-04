@@ -69,7 +69,6 @@
       backdrop.hidden=true;
       sidebar.inert=isMobile();
     sidebar.setAttribute('aria-hidden',String(isMobile()));
-      sidebar.setAttribute('aria-hidden',String(isMobile()));
       document.body.style.overflow=previousBodyOverflow;
       if(restoreFocus && isMobile())menu.focus();
     };
