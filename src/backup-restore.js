@@ -300,10 +300,16 @@ export function validateBackupEntries(files, { checksumsVerified = false, retain
     }
     const rows = [];
     let rowCount = 0;
-    for (const file of table.files) {
+    for (let fileIndex = 0; fileIndex < table.files.length; fileIndex += 1) {
+      const file = table.files[fileIndex];
       if (referencedFiles.has(file)) throw new Error('Arquivo de tabela duplicado no manifesto.');
       if (typeof file !== 'string') throw new Error('Nome de arquivo de tabela inválido.');
       assertSafeBackupPath(file);
+      const expectedPart = fileIndex + 1;
+      const partMatch = file.match(/\\/part-(\\d{5})\\.json$/);
+      if (!partMatch || Number(partMatch[1]) !== expectedPart) {
+        throw new Error('Sequência numérica das partes inválida na tabela ' + name + ': esperado part-' + String(expectedPart).padStart(5, '0') + '.json.');
+      }
       referencedFiles.add(file);
       const buffer = files.get(file);
       if (!buffer) throw new Error('Arquivo de tabela ausente: ' + file);
@@ -313,8 +319,9 @@ export function validateBackupEntries(files, { checksumsVerified = false, retain
       let part;
       try { part = JSON.parse(buffer.toString('utf8')); }
       catch { throw new Error('JSON inválido: ' + file); }
-      if (part.table !== name || !Array.isArray(part.rowsData) || part.rows !== part.rowsData.length) {
-        throw new Error('Estrutura ou contagem inválida: ' + file);
+      if (part.table !== name || part.part !== expectedPart ||
+          !Array.isArray(part.rowsData) || part.rows !== part.rowsData.length) {
+        throw new Error('Estrutura, sequência ou contagem inválida: ' + file);
       }
       rowCount += part.rowsData.length;
       if (retainTableRows || ['app_users', 'blogs', 'oauth_tokens'].includes(name)) {
