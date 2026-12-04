@@ -221,6 +221,18 @@ test('rejects ZIP path traversal from the original archive entry name', async ()
   }
 });
 
+test('rejects ZIP entry names containing a NUL byte', async () => {
+  const fixture = await writeZip(rawZip([{ name: 'folder\\0evil.json', data: '{}' }]));
+  try {
+    await assert.rejects(
+      () => readAndValidateBackupZip(fixture.zipPath),
+      /Nome de arquivo ZIP inválido/
+    );
+  } finally {
+    await fs.rm(fixture.directory, { recursive: true, force: true });
+  }
+});
+
 test('rejects absolute ZIP paths from the original archive entry name', async () => {
   const fixture = await writeZip(rawZip([{ name: '/outside.json', data: '{}' }]));
   try {
