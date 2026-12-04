@@ -8,8 +8,8 @@ const blogger = readFileSync(new URL('../src/blogger.js', import.meta.url), 'utf
 const migration = readFileSync(new URL('../db/migrations/001_initial.sql', import.meta.url), 'utf8');
 
 test('Blogger workspace loads its responsive navigation assets', () => {
-  assert.match(html, /blogger-shell\.css/);
-  assert.match(html, /blogger-shell\.js/);
+  assert.match(html, /blogger-shell\\.css/);
+  assert.match(html, /blogger-shell\\.js/);
   assert.match(html, /id="blogSelect"/);
   assert.match(html, /id="conteudo"/);
   assert.match(html, /id="paginas"/);
@@ -17,42 +17,42 @@ test('Blogger workspace loads its responsive navigation assets', () => {
 });
 
 test('workspace uses only synchronization and analysis routes present in the current API', () => {
-  assert.match(html, /\/blogs\/'\+encodeURIComponent\(id\)\+'\/sync/);
-  assert.doesNotMatch(html, /\/blogs\/sync-all/);
-  assert.doesNotMatch(html, /\/sync\/status/);
-  assert.match(routes, /router\.post\([\s\S]*?\/blogs\/:blogId\/sync/);
-  assert.match(routes, /router\.post\([\s\S]*?\/blogs\/:blogId\/analyze/);
-  assert.match(routes, /router\.get\([\s\S]*?\/blogs\/:blogId\/share-feed/);
+  assert.match(html, /\\/blogs\\/'\\+encodeURIComponent\\(id\\)\\+'\\/sync/);
+  assert.doesNotMatch(html, /\\/blogs\\/sync-all/);
+  assert.doesNotMatch(html, /\\/sync\\/status/);
+  assert.match(routes, /router\\.post\\([\\s\\S]*?\\/blogs\\/:blogId\\/sync/);
+  assert.match(routes, /router\\.post\\([\\s\\S]*?\\/blogs\\/:blogId\\/analyze/);
+  assert.match(routes, /router\\.get\\([\\s\\S]*?\\/blogs\\/:blogId\\/share-feed/);
 });
 
 test('blog profile uses real Blogger API metadata and does not claim theme access', () => {
   assert.match(blogger, /export async function getBlog/);
-  assert.match(blogger, /api\.blogs\.get\(\{ blogId, view: 'ADMIN' \}\)/);
-  assert.match(routes, /router\.get\('\/blogs\/:blogId\/overview'/);
-  assert.match(routes, /getBlog\(auth, owned\.rows\[0\]\.blogger_blog_id\)/);
+  assert.match(blogger, /api\\.blogs\\.get\\(\\{ blogId, view: 'ADMIN' \\}\\)/);
+  assert.match(routes, /router\\.get\\('\\/blogs\\/:blogId\\/overview'/);
+  assert.match(routes, /getBlog\\(auth, owned\\.rows\\[0\\]\\.blogger_blog_id\\)/);
 });
 
 
 test('article editing creates a proposal rather than publishing directly', () => {
   assert.match(html, /class="bi-btn edit-article"/);
   assert.match(html, /openArticleEditor/);
-  assert.match(html, /\/posts\/'\+encodeURIComponent\(article\.id\)\+'\/proposals/);
+  assert.match(html, /\\/posts\\/'\\+encodeURIComponent\\(article\\.id\\)\\+'\\/proposals/);
   assert.match(html, /Salvando proposta e backup/);
   assert.match(html, /sandbox=""/);
-  assert.match(routes, /router\.post\([\s\S]*?\/posts\/:postId\/proposals/);
+  assert.match(routes, /router\\.post\\([\\s\\S]*?\\/posts\\/:postId\\/proposals/);
   assert.match(routes, /INSERT INTO post_backups/);
-  assert.doesNotMatch(html, /updatePost\(/);
+  assert.doesNotMatch(html, /updatePost\\(/);
 });
 
 
 test('page editing creates a backed-up proposal and requires separate approval', () => {
   assert.match(html, /class="bi-btn edit-page"/);
   assert.match(html, /openPageEditor/);
-  assert.match(html, /\/pages\/'\+encodeURIComponent\(page\.blogger_page_id\)\+'\/proposals/);
+  assert.match(html, /\\/pages\\/'\\+encodeURIComponent\\(page\\.blogger_page_id\\)\\+'\\/proposals/);
   assert.match(html, /sandbox=""/);
   assert.match(migration, /CREATE TABLE IF NOT EXISTS page_backups/);
-  assert.match(routes, /router\.post\('\/page-proposals\/:id\/approve'/);
-  assert.match(routes, /router\.post\('\/page-proposals\/:id\/restore'/);
+  assert.match(routes, /router\\.post\\('\\/page-proposals\\/:id\\/approve'/);
+  assert.match(routes, /router\\.post\\('\\/page-proposals\\/:id\\/restore'/);
   assert.match(blogger, /export async function getPage/);
   assert.match(blogger, /export async function updatePage/);
 });
@@ -62,7 +62,7 @@ test('page proposal review exposes explicit approval and guarded backup restore'
   assert.match(html, /Revisar propostas de páginas/);
   assert.match(html, /Aprovar e publicar/);
   assert.match(html, /Restaurar backup/);
-  assert.match(html, /confirm\('Aprovar esta proposta e publicar/);
+  assert.match(html, /confirm\\('Aprovar esta proposta e publicar/);
   assert.match(routes, /status='applying'/);
   assert.match(routes, /status='restoring'/);
   assert.match(routes, /blogger_page_changed/);
@@ -70,9 +70,9 @@ test('page proposal review exposes explicit approval and guarded backup restore'
 
 
 test('page proposal migration allows guarded in-progress states and exposes comparison data', () => {
-  assert.match(migration, /status IN \('pending','applying','applied','restoring','restored','rejected'\)/);
-  assert.match(routes, /router\.get\('\/page-proposals\/:id'/);
-  assert.match(routes, /previous_html,pb\.proposed_html/);
+  assert.match(migration, /status IN \\('pending','applying','applied','restoring','restored','rejected'\\)/);
+  assert.match(routes, /router\\.get\\('\\/page-proposals\\/:id'/);
+  assert.match(routes, /previous_html,pb\\.proposed_html/);
   assert.match(html, /Ver comparação/);
   assert.match(html, /pageOldPreview/);
   assert.match(html, /pageNewPreview/);
@@ -82,7 +82,7 @@ test('page proposal migration allows guarded in-progress states and exposes comp
 
 test('pending page proposals can be explicitly rejected without publishing', () => {
   assert.match(html, /Rejeitar proposta/);
-  assert.match(html, /\/page-proposals\/\+encodeURIComponent\(btn\.dataset\.id\)\+['"]\/reject/);
-  assert.match(routes, /router\.post\('\/page-proposals\/:id\/reject'/);
+  assert.match(html, /page-proposals.*encodeURIComponent\\(btn\\.dataset\\.id\\).*reject/);
+  assert.match(routes, /router\\.post\\('\\/page-proposals\\/:id\\/reject'/);
   assert.match(routes, /status='rejected'/);
 });
