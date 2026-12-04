@@ -124,8 +124,8 @@ test('proposal review exposes its state and source version for informed approval
 test('article proposals preserve the synchronized Blogger source version', () => {
   assert.ok(migration.includes('base_updated_at TIMESTAMPTZ'));
   assert.ok(migration.includes('ADD COLUMN IF NOT EXISTS base_updated_at TIMESTAMPTZ'));
-  assert.ok(routes.includes('content_html,\\n          updated_at\\n         FROM posts'));
-  assert.ok(routes.includes('base_updated_at\\n        )\\n        VALUES($1,$2,$3,$4,$5,$6)'));
+  assert.ok(routes.includes('content_html,\n          updated_at\n         FROM posts'));
+  assert.ok(routes.includes('base_updated_at\n        )\n        VALUES($1,$2,$3,$4,$5,$6)'));
 });
 
 test('article proposal approval claims a pending state and fails closed on unavailable or changed versions', () => {
