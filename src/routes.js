@@ -1030,7 +1030,7 @@ router.get('/page-proposals/:id', currentUser, async (req, res, next) => {
   try {
     const result = await query(
       `SELECT pb.id,pb.blog_id,pb.blogger_page_id,pb.previous_html,pb.proposed_html,
-              pb.status,pb.created_at,pb.applied_at,b.name AS blog_name
+              pb.status,pb.created_at,pb.base_updated_at,pb.applied_at,pb.restored_at,b.name AS blog_name
        FROM page_backups pb JOIN blogs b ON b.id=pb.blog_id
        WHERE pb.id=$1 AND pb.user_id=$2 AND b.user_id=$2`,
       [req.params.id, req.user.id]
