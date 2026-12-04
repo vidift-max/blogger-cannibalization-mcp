@@ -1593,7 +1593,7 @@ router.post(
         `UPDATE posts
          SET content_html=$1,
              content_text=$2,
-             updated_at=COALESCE($3,updated_at)
+             updated_at=$3
          WHERE id=$4
            AND user_id=$5`,
         [
@@ -1767,7 +1767,7 @@ router.post(
         `UPDATE posts
          SET content_html=$1,
              content_text=$2,
-             updated_at=COALESCE($3,updated_at)
+             updated_at=$3
          WHERE id=$4
            AND user_id=$5`,
         [
