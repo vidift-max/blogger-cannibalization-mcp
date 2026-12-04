@@ -30,3 +30,15 @@ test('blog profile uses real Blogger API metadata and does not claim theme acces
   assert.match(routes, /router\.get\('\/blogs\/:blogId\/overview'/);
   assert.match(routes, /getBlog\(auth, owned\.rows\[0\]\.blogger_blog_id\)/);
 });
+
+
+test('article editing creates a proposal rather than publishing directly', () => {
+  assert.match(html, /class="edit-article"/);
+  assert.match(html, /openArticleEditor/);
+  assert.match(html, /\/posts\/\+encodeURIComponent\(article\.id\)\+['"]\/proposals/);
+  assert.match(html, /Salvando proposta e backup/);
+  assert.match(html, /sandbox=""/);
+  assert.match(routes, /router\.post\([\s\S]*?\/posts\/:postId\/proposals/);
+  assert.match(routes, /INSERT INTO post_backups/);
+  assert.doesNotMatch(html, /updatePost\(/);
+});
