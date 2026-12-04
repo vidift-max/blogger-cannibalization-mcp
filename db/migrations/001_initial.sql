@@ -73,6 +73,21 @@ CREATE TABLE IF NOT EXISTS post_backups (
 ALTER TABLE post_backups
 ADD COLUMN IF NOT EXISTS change_count INTEGER NOT NULL DEFAULT 0;
 
+CREATE TABLE IF NOT EXISTS page_backups (
+  id BIGSERIAL PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES app_users(id) ON DELETE CASCADE,
+  blog_id BIGINT NOT NULL REFERENCES blogs(id) ON DELETE CASCADE,
+  blogger_page_id TEXT NOT NULL,
+  previous_html TEXT NOT NULL,
+  proposed_html TEXT NOT NULL,
+  base_updated_at TIMESTAMPTZ,
+  status TEXT NOT NULL CHECK (status IN ('pending','applied','restored','rejected')) DEFAULT 'pending',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  applied_at TIMESTAMPTZ,
+  restored_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS page_backups_user_status_idx ON page_backups(user_id,status,created_at DESC);
+
 CREATE TABLE IF NOT EXISTS analysis_runs (
   id BIGSERIAL PRIMARY KEY,
   user_id BIGINT NOT NULL REFERENCES app_users(id) ON DELETE CASCADE,
