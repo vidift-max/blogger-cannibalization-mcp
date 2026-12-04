@@ -195,6 +195,10 @@ function validateBloggerBackup(files, manifest, tableRows) {
     }
     record[kind] += payload.items.length;
     actualByKind[kind] += payload.items.length;
+    // Release each compressed-archive payload as soon as it has been checked.
+    // Keeping every JSON Buffer alive while parsing later Blogger parts caused
+    // avoidable peak memory usage on the small Render instance.
+    files.delete(name);
   }
 
   for (const [id, record] of byId) {
@@ -310,6 +314,12 @@ export function validateBackupEntries(files) {
   }
   for (const table of schemaTables) {
     if (!table || !IDENTIFIER.test(table)) throw new Error('Tabela inválida no inventário do schema.');
+  }
+  // Table JSON has already been parsed into the small relational row set.
+  // Drop its original archive buffers before parsing potentially larger Blogger
+  // content parts, keeping the validation peak bounded by one phase at a time.
+  for (const name of referencedFiles) {
+    if (name.startsWith('database/tables/')) files.delete(name);
   }
   const bloggerCoverage = validateBloggerBackup(files, manifest, tableRows);
   return { manifest, schema, tableRows, tableNames: [...tableNames], bloggerCoverage };
