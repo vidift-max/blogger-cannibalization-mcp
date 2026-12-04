@@ -113,14 +113,15 @@ export async function readAndValidateBackupZip(filePath) {
   });
 
   if (!fileCount) throw new Error('O ZIP não contém arquivos.');
-  if (!manifestBuffer) throw new Error('manifest.json ausente.');
-  let manifest;
-  try { manifest = JSON.parse(manifestBuffer.toString('utf8')); }
-  catch { throw new Error('manifest.json inválido.'); }
+  let manifest = null;
+  if (manifestBuffer) {
+    try { manifest = JSON.parse(manifestBuffer.toString('utf8')); }
+    catch { throw new Error('manifest.json inválido.'); }
+  }
 
   // Keep generic ZIP-reader unit tests useful, but the admin validation route
-  // will still reject manifests without a complete checksum inventory.
-  const hasChecksums = Array.isArray(manifest.checksums);
+  // will reject missing manifests or incomplete checksum inventories.
+  const hasChecksums = Array.isArray(manifest?.checksums);
   const checksums = new Map();
   if (hasChecksums) {
     for (const item of manifest.checksums) {
@@ -140,8 +141,11 @@ export async function readAndValidateBackupZip(filePath) {
   await scan(async (name, entry, zipFile) => {
     if (secondSeen.has(name)) throw new Error('O ZIP contém caminhos duplicados: ' + name);
     secondSeen.add(name);
-    if (name === 'manifest.json') return;
     const buffer = await readEntry(zipFile, entry);
+    if (name === 'manifest.json') {
+      if (!manifestBuffer || !buffer.equals(manifestBuffer)) throw new Error('O manifesto mudou durante a validação.');
+      return;
+    }
     if (!hasChecksums) {
       files.set(name, buffer);
       return;
