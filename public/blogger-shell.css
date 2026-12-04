@@ -39,3 +39,11 @@ body{padding:0!important;margin:0!important;background:var(--bc-bg)!important;co
   .bc-nav a{min-height:44px}
   .bc-menu{min-width:44px;min-height:44px}
 }
+
+
+/* Keyboard skip navigation and screen-reader-only route announcements. */
+.bc-skip-link{position:absolute;z-index:60;top:8px;left:8px;padding:10px 14px;border-radius:8px;background:#202124;color:#fff;text-decoration:none;transform:translateY(-160%);transition:transform .15s}
+.bc-skip-link:focus{transform:translateY(0);outline:3px solid var(--bc-orange);outline-offset:3px}
+.bc-live{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+.bc-content:focus{outline:none}
+@media(prefers-reduced-motion:reduce){.bc-skip-link{transition:none}}
