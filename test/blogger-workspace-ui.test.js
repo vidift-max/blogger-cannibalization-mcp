@@ -144,3 +144,24 @@ test('article backup restore refuses to overwrite a newer Blogger version', () =
   assert.match(routes, /status='restored'[\\s\\S]*?status='restoring'/);
   assert.match(routes, /O artigo mudou no Blogger depois da aplicação/);
 });
+
+test('article proposal review is available in Settings with isolated side-by-side previews', () => {
+  assert.match(html, /id="refreshArticleProposals"/);
+  assert.match(html, /id="articleProposalList"/);
+  assert.match(html, /function openArticleProposalReview/);
+  assert.match(html, /articleOldPreview/);
+  assert.match(html, /articleNewPreview/);
+  assert.match(html, /articleOldHtml/);
+  assert.match(html, /articleNewHtml/);
+  assert.match(html, /Aprovar esta proposta e publicar o HTML no Blogger/);
+  assert.match(html, /Restaurar o HTML original deste artigo no Blogger/);
+  assert.match(html, /loadArticleProposals\(\)/);
+});
+
+test('article proposal detail endpoint is authenticated, owner-scoped, and no-store', () => {
+  assert.match(routes, /router.get\('\/proposals\/:id', currentUser/);
+  assert.match(routes, /pb.previous_html,pb.proposed_html,pb.status/);
+  assert.match(routes, /pb.base_updated_at,pb.applied_at,pb.restored_at/);
+  assert.match(routes, /pb.user_id=\$2 AND p.user_id=\$2/);
+  assert.match(routes, /Cache-Control', 'no-store'/);
+});
