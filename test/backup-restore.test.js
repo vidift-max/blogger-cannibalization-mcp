@@ -548,3 +548,15 @@ test('rejects missing encrypted OAuth token values before declaring recovery rea
     encrypted_refresh_token: 'ciphertext-refresh'
   }]]]), value => value), /tokens OAuth ausentes ou inválidos/);
 });
+
+
+test('rejects gaps or reordered PostgreSQL table part filenames', () => {
+  const files = fixture();
+  const manifest = JSON.parse(files.get('manifest.json').toString('utf8'));
+  manifest.tables[0].files[0] = 'database/tables/app_users/part-00002.json';
+  files.set('manifest.json', Buffer.from(JSON.stringify(manifest)));
+  assert.throws(
+    () => validateBackupEntries(files),
+    /Sequência numérica das partes inválida/
+  );
+});
