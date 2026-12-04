@@ -60,6 +60,7 @@ CREATE TABLE IF NOT EXISTS post_backups (
   previous_html TEXT NOT NULL,
   proposed_html TEXT NOT NULL,
   change_count INTEGER NOT NULL DEFAULT 0,
+  base_updated_at TIMESTAMPTZ,
   status TEXT NOT NULL CHECK (
     status IN ('pending','applying','applied','restoring','restored','rejected')
   ) DEFAULT 'pending',
@@ -72,6 +73,8 @@ CREATE TABLE IF NOT EXISTS post_backups (
 -- Não apaga nem recria as propostas existentes.
 ALTER TABLE post_backups
 ADD COLUMN IF NOT EXISTS change_count INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE post_backups
+ADD COLUMN IF NOT EXISTS base_updated_at TIMESTAMPTZ;
 
 CREATE TABLE IF NOT EXISTS page_backups (
   id BIGSERIAL PRIMARY KEY,
