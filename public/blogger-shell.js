@@ -19,6 +19,7 @@
     shell.className='bc-shell';
     const sidebar=document.createElement('aside');
     sidebar.className='bc-sidebar';
+    sidebar.id='bc-sidebar';
     sidebar.setAttribute('aria-label','Menu principal');
     sidebar.innerHTML='<div class="bc-brand"><span class="bc-brand-mark">B</span><span>Blogger<br>Intelligence</span></div><div class="bc-caption">Seu espaço de trabalho</div><nav class="bc-nav" aria-label="Navegação principal">'+
       items.map(item=>'<a href="'+item.href+'" data-section="'+item.id+'"><span class="bc-nav-icon">'+item.icon+'</span><span>'+item.label+'</span></a>').join('')+
@@ -27,7 +28,7 @@
     workspace.className='bc-workspace';
     const top=document.createElement('div');
     top.className='bc-topbar';
-    top.innerHTML='<button class="bc-menu" type="button" aria-label="Abrir menu" aria-expanded="false">☰</button><div class="bc-context"><strong>Central inteligente</strong><br>Assistente do Blogger</div><div class="bc-context">Somente leitura até sua aprovação</div>';
+    top.innerHTML='<button class="bc-menu" type="button" aria-label="Abrir menu" aria-expanded="false" aria-controls="bc-sidebar">☰</button><div class="bc-context"><strong>Central inteligente</strong><br>Assistente do Blogger</div><div class="bc-context">Somente leitura até sua aprovação</div>';
     const area=document.createElement('div');
     area.className='bc-content';
     content.parentNode.insertBefore(shell,content);
@@ -41,9 +42,11 @@
       menu.setAttribute('aria-label','Abrir menu');
     };
     menu.addEventListener('click',()=>{
-      const open=shell.classList.toggle('bc-menu-open');
-      menu.setAttribute('aria-expanded',String(open));
-      menu.setAttribute('aria-label',open?'Fechar menu':'Abrir menu');
+      const open=shell.classList.contains('bc-menu-open');
+      if(open){closeMenu();menu.focus();return;}
+      shell.classList.add('bc-menu-open');
+      menu.setAttribute('aria-expanded','true');
+      menu.setAttribute('aria-label','Fechar menu');
     });
     const markActive=()=>{
       const hash=location.hash.replace('#','')||'painel';
@@ -56,12 +59,13 @@
       link.addEventListener('click',()=>{if(window.innerWidth<=640)closeMenu();});
     });
     window.addEventListener('hashchange',markActive);
+    window.addEventListener('bc:panelchange',markActive);
     document.addEventListener('click',event=>{
       if(window.innerWidth<=640 && shell.classList.contains('bc-menu-open') &&
         !sidebar.contains(event.target) && !menu.contains(event.target))closeMenu();
     });
     document.addEventListener('keydown',event=>{
-      if(event.key==='Escape' && shell.classList.contains('bc-menu-open'))closeMenu();
+      if(event.key==='Escape' && shell.classList.contains('bc-menu-open')){closeMenu();menu.focus();}
     });
     window.addEventListener('resize',()=>{if(window.innerWidth>640)closeMenu();});
     markActive();
