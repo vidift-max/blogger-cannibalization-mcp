@@ -367,6 +367,33 @@ export function validateBackupEntries(files, { checksumsVerified = false, retain
   return { manifest, schema, tableRows, tableNames: [...tableNames], bloggerCoverage, totalRows };
 }
 
+function isSqlValueCompatible(value, column) {
+  if (value === null || value === undefined) return true;
+  const udt = String(column.udt_name || '').toLowerCase();
+  const dataType = String(column.data_type || '').toLowerCase();
+  if (!udt && !dataType) return true; // Legacy unit fixtures without type metadata.
+  if (udt === 'text' || udt === 'varchar' || udt === 'bpchar' || udt === 'name') return typeof value === 'string';
+  if (['int2', 'int4', 'int8'].includes(udt)) {
+    return (typeof value === 'number' && Number.isSafeInteger(value)) ||
+      (typeof value === 'string' && /^-?\\d+$/.test(value));
+  }
+  if (['numeric', 'float4', 'float8'].includes(udt)) {
+    return (typeof value === 'number' && Number.isFinite(value)) ||
+      (typeof value === 'string' && /^-?(?:\\d+\\.?\\d*|\\.\\d+)(?:e[+-]?\\d+)?$/i.test(value));
+  }
+  if (udt === 'bool') return typeof value === 'boolean';
+  if (udt === 'json' || udt === 'jsonb') return true;
+  if (udt === '_text') return Array.isArray(value) && value.every(item => typeof item === 'string');
+  if (udt === 'date' || udt === 'timestamp' || udt === 'timestamptz') {
+    return typeof value === 'string' && Number.isFinite(Date.parse(value));
+  }
+  if (udt === 'bytea') {
+    return typeof value === 'string' ||
+      (value && value.type === 'Buffer' && Array.isArray(value.data) && value.data.every(Number.isInteger));
+  }
+  throw new Error('Tipo SQL não suportado na validação do backup: ' + (dataType || udt));
+}
+
 export function assertRowsMatchSchema(tableRows, schemaColumns) {
   if (!Array.isArray(schemaColumns)) {
     throw new Error('Inventário de colunas inválido.');
@@ -384,8 +411,25 @@ export function assertRowsMatchSchema(tableRows, schemaColumns) {
     if (columns.has(column.column_name)) {
       throw new Error('Coluna duplicada no inventário do schema: ' + table + '.' + column.column_name);
     }
+    const dataType = String(column.data_type || '').toLowerCase();
+    const udtName = String(column.udt_name || '').toLowerCase();
+    const expectedUdt = {
+      'bigint': 'int8',
+      'integer': 'int4',
+      'smallint': 'int2',
+      'text': 'text',
+      'timestamp with time zone': 'timestamptz',
+      'timestamp without time zone': 'timestamp',
+      'jsonb': 'jsonb',
+      'json': 'json',
+      'ARRAY': '_text'
+    }[column.data_type] || null;
+    if (expectedUdt && udtName && expectedUdt !== udtName) {
+      throw new Error('Tipo SQL e udt_name incompatíveis no inventário: ' + table + '.' + column.column_name);
+    }
     columns.set(column.column_name, {
-      nullable: String(column.is_nullable || '').toUpperCase() !== 'NO'
+      nullable: String(column.is_nullable || '').toUpperCase() !== 'NO',
+      column
     });
   }
   for (const [table, rows] of tableRows) {
@@ -402,6 +446,9 @@ export function assertRowsMatchSchema(tableRows, schemaColumns) {
       for (const [column, definition] of expected) {
         if (!definition.nullable && (row[column] === null || row[column] === undefined)) {
           throw new Error('Coluna obrigatória sem valor na tabela ' + table + ': ' + column);
+        }
+        if (!isSqlValueCompatible(row[column], definition.column)) {
+          throw new Error('Valor incompatível com o tipo SQL da coluna ' + table + '.' + column);
         }
       }
     }
