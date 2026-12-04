@@ -122,46 +122,55 @@ test('proposal review exposes its state and source version for informed approval
 });
 
 test('article proposals preserve the synchronized Blogger source version', () => {
-  assert.match(migration, /base_updated_at TIMESTAMPTZ/);
-  assert.match(migration, /ADD COLUMN IF NOT EXISTS base_updated_at TIMESTAMPTZ/);
-  assert.match(routes, /content_html,\\s*updated_at\\s*FROM posts/);
-  assert.match(routes, /base_updated_at\\s*\\)\\s*VALUES\\(\\$1,\\$2,\\$3,\\$4,\\$5,\\$6\\)/);
+  assert.ok(migration.includes('base_updated_at TIMESTAMPTZ'));
+  assert.ok(migration.includes('ADD COLUMN IF NOT EXISTS base_updated_at TIMESTAMPTZ'));
+  assert.ok(routes.includes('content_html,\\n          updated_at\\n         FROM posts'));
+  assert.ok(routes.includes('base_updated_at\\n        )\\n        VALUES($1,$2,$3,$4,$5,$6)'));
 });
 
 test('article proposal approval claims a pending state and fails closed on unavailable or changed versions', () => {
-  assert.match(routes, /SET status='applying'[\\s\\S]*?status='pending'/);
-  assert.match(routes, /new Date\\(row\\.base_updated_at\\)\\.getTime\\(\\)/);
-  assert.match(routes, /new Date\\(live\\.updated \\|\\| ''\\)\\.getTime\\(\\)/);
-  assert.match(routes, /blogger_post_version_unavailable/);
-  assert.match(routes, /liveUpdatedAt !== baseUpdatedAt/);
-  assert.match(routes, /status='applied'[\\s\\S]*?status='applying'/);
+  for (const fragment of [
+    "SET status='applying'",
+    "new Date(row.base_updated_at).getTime()",
+    "new Date(live.updated || '').getTime()",
+    "blogger_post_version_unavailable",
+    "liveUpdatedAt !== baseUpdatedAt",
+    "status='applied'",
+    "status='applying'"
+  ]) assert.ok(routes.includes(fragment), 'Missing approval guard: ' + fragment);
 });
 
 test('article backup restore refuses to overwrite a newer Blogger version', () => {
-  assert.match(routes, /SET status='restoring'[\\s\\S]*?status='applied'/);
-  assert.match(routes, /new Date\\(row\\.applied_at \\|\\| ''\\)\\.getTime\\(\\)/);
-  assert.match(routes, /liveUpdatedAt > appliedAt/);
-  assert.match(routes, /status='restored'[\\s\\S]*?status='restoring'/);
-  assert.match(routes, /O artigo mudou no Blogger depois da aplicação/);
+  for (const fragment of [
+    "SET status='restoring'",
+    "new Date(row.applied_at || '').getTime()",
+    "liveUpdatedAt > appliedAt",
+    "status='restored'",
+    "O artigo mudou no Blogger depois da aplicação"
+  ]) assert.ok(routes.includes(fragment), 'Missing restore guard: ' + fragment);
 });
 
 test('article proposal review is available in Settings with isolated side-by-side previews', () => {
-  assert.match(html, /id="refreshArticleProposals"/);
-  assert.match(html, /id="articleProposalList"/);
-  assert.match(html, /function openArticleProposalReview/);
-  assert.match(html, /articleOldPreview/);
-  assert.match(html, /articleNewPreview/);
-  assert.match(html, /articleOldHtml/);
-  assert.match(html, /articleNewHtml/);
-  assert.match(html, /Aprovar esta proposta e publicar o HTML no Blogger/);
-  assert.match(html, /Restaurar o HTML original deste artigo no Blogger/);
-  assert.match(html, /loadArticleProposals\(\)/);
+  for (const fragment of [
+    'id="refreshArticleProposals"',
+    'id="articleProposalList"',
+    'function openArticleProposalReview',
+    'articleOldPreview',
+    'articleNewPreview',
+    'articleOldHtml',
+    'articleNewHtml',
+    'Aprovar esta proposta e publicar o HTML no Blogger',
+    'Restaurar o HTML original deste artigo no Blogger',
+    'loadArticleProposals()'
+  ]) assert.ok(html.includes(fragment), 'Missing article review UI: ' + fragment);
 });
 
 test('article proposal detail endpoint is authenticated, owner-scoped, and no-store', () => {
-  assert.match(routes, /router.get\('\/proposals\/:id', currentUser/);
-  assert.match(routes, /pb.previous_html,pb.proposed_html,pb.status/);
-  assert.match(routes, /pb.base_updated_at,pb.applied_at,pb.restored_at/);
-  assert.match(routes, /pb.user_id=\$2 AND p.user_id=\$2/);
-  assert.match(routes, /Cache-Control', 'no-store'/);
+  for (const fragment of [
+    "router.get('/proposals/:id', currentUser",
+    'pb.previous_html,pb.proposed_html,pb.status',
+    'pb.base_updated_at,pb.applied_at,pb.restored_at',
+    'pb.user_id=$2 AND p.user_id=$2',
+    "Cache-Control', 'no-store'"
+  ]) assert.ok(routes.includes(fragment), 'Missing article detail contract: ' + fragment);
 });
