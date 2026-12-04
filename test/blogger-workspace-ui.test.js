@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
 const routes = readFileSync(new URL('../src/routes.js', import.meta.url), 'utf8');
 const blogger = readFileSync(new URL('../src/blogger.js', import.meta.url), 'utf8');
+const migration = readFileSync(new URL('../db/migrations/001_initial.sql', import.meta.url), 'utf8');
 
 test('Blogger workspace loads its responsive navigation assets', () => {
   assert.match(html, /blogger-shell\.css/);
@@ -49,7 +50,7 @@ test('page editing creates a backed-up proposal and requires separate approval',
   assert.match(html, /openPageEditor/);
   assert.match(html, /\/pages\/\+encodeURIComponent\(page\.blogger_page_id\)\+['"]\/proposals/);
   assert.match(html, /sandbox=""/);
-  assert.match(routes, /CREATE TABLE IF NOT EXISTS page_backups/);
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS page_backups/);
   assert.match(routes, /router\.post\('\/page-proposals\/:id\/approve'/);
   assert.match(routes, /router\.post\('\/page-proposals\/:id\/restore'/);
   assert.match(blogger, /export async function getPage/);
