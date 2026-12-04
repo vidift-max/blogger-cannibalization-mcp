@@ -101,6 +101,31 @@ test('validates all ZIP checksums and database table row counts', () => {
   assertRowsMatchSchema(result.tableRows, result.schema.columns);
 });
 
+test('validates disk-spooled PostgreSQL parts one at a time and removes each spool file', async () => {
+  const files = fixture();
+  const directory = await fs.mkdtemp(path.join(tmpdir(), 'backup-spooled-validator-'));
+  const spooledPaths = [];
+  try {
+    for (const name of [...files.keys()]) {
+      if (!name.startsWith('database/tables/')) continue;
+      const buffer = files.get(name);
+      const spoolPath = path.join(directory, String(spooledPaths.length) + '.json');
+      await fs.writeFile(spoolPath, buffer);
+      spooledPaths.push(spoolPath);
+      files.set(name, { backupTempPath: spoolPath });
+    }
+    const result = validateBackupEntries(files, { checksumsVerified: true });
+    assert.deepEqual(result.tableNames.sort(), ['app_users', 'blogs']);
+    assert.equal(result.tableRows.get('app_users').length, 1);
+    assert.equal(result.tableRows.get('blogs').length, 1);
+    for (const spoolPath of spooledPaths) {
+      await assert.rejects(() => fs.access(spoolPath));
+    }
+  } finally {
+    await fs.rm(directory, { recursive: true, force: true });
+  }
+});
+
 test('rejects modified backup content when its checksum no longer matches', () => {
   const files = fixture();
   files.set('database/tables/app_users/part-00001.json', Buffer.from('{"tampered":true}'));
