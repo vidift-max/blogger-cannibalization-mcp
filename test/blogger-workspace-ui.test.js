@@ -531,7 +531,8 @@ test('workspace navigation announces the active area to assistive technology', (
 
 test('navigation live region announces the active section name', () => {
   const shell = readFileSync(new URL('../public/blogger-shell.js', import.meta.url), 'utf8');
-  assert.ok(shell.includes("live.textContent='Área atual: '+active.label"));
+  assert.ok(shell.includes("const announcement='Área atual: '+active.label"));
+  assert.ok(shell.includes('live.textContent=announcement'));
 });
 
 test('topbar section heading follows the active Blogger workspace area', () => {

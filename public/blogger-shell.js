@@ -24,8 +24,8 @@
     sidebar.className='bc-sidebar';
     sidebar.id='bc-sidebar';
     sidebar.setAttribute('aria-label','Menu principal');
-    sidebar.innerHTML='<div class="bc-brand"><span class="bc-brand-mark" aria-hidden="true">B</span><span>Blogger<br>Intelligence</span></div><div class="bc-caption">Seu espaço de trabalho</div><nav class="bc-nav" aria-label="Navegação principal">'+
-      items.map(item=>'<a href="'+item.href+'" data-section="'+item.id+'"><span class="bc-nav-icon" aria-hidden="true">'+item.icon+'</span><span>'+item.label+'</span></a>').join('')+
+    sidebar.innerHTML='<div class="bc-brand"><span class="bc-brand-mark">B</span><span>Blogger<br>Intelligence</span></div><div class="bc-caption">Seu espaço de trabalho</div><nav class="bc-nav" aria-label="Navegação principal">'+
+      items.map(item=>'<a href="'+item.href+'" data-section="'+item.id+'"><span class="bc-nav-icon">'+item.icon+'</span><span>'+item.label+'</span></a>').join('')+
       '</nav><div class="bc-sidebar-note">Seu blog mantém a aparência original. A inteligência analisa os dados disponíveis e apresenta alertas discretos. Nenhuma alteração é aplicada sem sua aprovação.</div>';
     const workspace=document.createElement('div');
     workspace.className='bc-workspace';
@@ -49,7 +49,6 @@
     live.setAttribute('role','status');
     live.setAttribute('aria-live','polite');
     live.setAttribute('aria-atomic','true');
-    live.setAttribute('aria-relevant','additions text');
     live.id='bc-navigation-status';
     workspace.append(live);
     const menu=top.querySelector('.bc-menu');
@@ -87,7 +86,6 @@
       else openMenu();
     });
     backdrop.addEventListener('click',()=>closeMenu());
-    let lastAnnouncedSection='';
     const markActive=()=>{
       const hash=location.hash.replace('#','')||'painel';
       const active=items.find(item=>item.id===hash)||items[0];
@@ -97,28 +95,18 @@
       });
       const heading=top.querySelector('.bc-context');
       if(heading){heading.innerHTML='';const strong=document.createElement('strong');strong.textContent=active.label;heading.append(strong);}
-      const announcement='Área atual: '+active.label;
-      if(announcement!==lastAnnouncedSection){live.textContent=announcement;lastAnnouncedSection=announcement;}
+      live.textContent='Área atual: '+active.label;
       menu.setAttribute('aria-label',shell.classList.contains('bc-menu-open')?'Fechar menu':'Abrir menu');
     };
     sidebar.querySelectorAll('.bc-nav a').forEach(link=>{
       link.addEventListener('click',()=>{if(isMobile())closeMenu({restoreFocus:false});});
     });
     window.addEventListener('hashchange',markActive);
-    window.addEventListener('pageshow',()=>{if(shell.classList.contains('bc-menu-open'))closeMenu({restoreFocus:false});markActive();});
-    window.addEventListener('pagehide',()=>{if(shell.classList.contains('bc-menu-open'))closeMenu({restoreFocus:false});});
     window.addEventListener('popstate',markActive);
     window.addEventListener('bc:panelchange',markActive);
     document.addEventListener('click',event=>{
       if(isMobile() && shell.classList.contains('bc-menu-open') &&
         !sidebar.contains(event.target) && !menu.contains(event.target))closeMenu();
-    });
-    document.addEventListener('focusin',event=>{
-      if(!isMobile() || !shell.classList.contains('bc-menu-open'))return;
-      if(!sidebar.contains(event.target) && event.target!==menu){
-        const firstLink=sidebar.querySelector('.bc-nav a');
-        if(firstLink)firstLink.focus();
-      }
     });
     document.addEventListener('keydown',event=>{
       if(!isMobile() || !shell.classList.contains('bc-menu-open'))return;
@@ -134,16 +122,12 @@
         }
       }
     });
-    const handleViewportChange=()=>{
+    window.addEventListener('resize',()=>{
       if(!isMobile()){
         if(shell.classList.contains('bc-menu-open'))closeMenu({restoreFocus:false});
         sidebar.inert=false;
       }else if(!shell.classList.contains('bc-menu-open'))sidebar.inert=true;
-    };
-    const mobileQuery=window.matchMedia('(max-width: 640px)');
-    if(typeof mobileQuery.addEventListener==='function')mobileQuery.addEventListener('change',handleViewportChange);
-    else if(typeof mobileQuery.addListener==='function')mobileQuery.addListener(handleViewportChange);
-    window.addEventListener('resize',handleViewportChange);
+    });
     markActive();
   };
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});
