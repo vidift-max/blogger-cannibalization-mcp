@@ -267,3 +267,10 @@ test('workspace styles retain visible keyboard focus and respect reduced motion 
   assert.ok(css.includes('prefers-reduced-motion:reduce'));
   assert.ok(css.includes('.bc-alert-count{animation:none}'));
 });
+
+
+test('global scan summary still displays failures when every blog analysis fails', () => {
+  assert.ok(html.includes("if(!entries.length&&!Object.keys(blogScanErrors).length)"));
+  assert.ok(html.includes("var failed=Object.keys(blogScanErrors).length"));
+  assert.ok(html.includes("failed?'<ul class=\"bi-muted\">'+errorDetails+'</ul>':''"));
+});
