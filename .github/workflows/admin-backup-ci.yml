@@ -27,6 +27,7 @@ on:
       - 'test/backup-restore.integration.test.js'
       - 'test/security.test.js'
       - 'public/index.html'
+      - 'public/demo.html'
       - 'public/blogger-shell.css'
       - 'public/blogger-shell.js'
       - 'test/blogger-workspace-ui.test.js'
