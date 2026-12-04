@@ -2,16 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { listPosts, listPages } from '../src/blogger.js';
 
-function pagedApi(method, responses) {
+function pagedApi(resource, responses) {
   const calls = [];
   return {
     calls,
     api: {
-      [method]: async args => {
-        calls.push(args);
-        const response = responses.shift();
-        if (!response) throw new Error('Unexpected pagination request');
-        return { data: response };
+      [resource]: {
+        list: async args => {
+          calls.push(args);
+          const response = responses.shift();
+          if (!response) throw new Error('Unexpected pagination request');
+          return { data: response };
+        }
       }
     }
   };
