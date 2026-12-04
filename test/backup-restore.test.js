@@ -585,3 +585,44 @@ test('rejects gaps or reordered PostgreSQL table part filenames', () => {
     /Sequência numérica das partes inválida/
   );
 });
+
+
+test('removes a disk-spooled PostgreSQL part when JSON parsing fails', async () => {
+  const files = fixture();
+  const directory = await fs.mkdtemp(path.join(tmpdir(), 'backup-spooled-failure-'));
+  const spoolPath = path.join(directory, 'bad-part.json');
+  try {
+    await fs.writeFile(spoolPath, '{"table":');
+    files.set('database/tables/app_users/part-00001.json', { backupTempPath: spoolPath });
+    assert.throws(() => validateBackupEntries(files, { checksumsVerified: true }), /JSON inválido/);
+    await assert.rejects(() => fs.access(spoolPath));
+  } finally {
+    await fs.rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('rejects row values incompatible with PostgreSQL data_type and udt_name', () => {
+  assert.throws(() => assertRowsMatchSchema(
+    new Map([['app_users', [{ id: 'not-an-integer' }]]]),
+    [{
+      table_name: 'app_users',
+      column_name: 'id',
+      data_type: 'bigint',
+      udt_name: 'int8',
+      is_nullable: 'NO'
+    }]
+  ), /Valor incompatível com o tipo SQL/);
+});
+
+test('rejects an inconsistent PostgreSQL data_type and udt_name pair', () => {
+  assert.throws(() => assertRowsMatchSchema(
+    new Map([['app_users', []]]),
+    [{
+      table_name: 'app_users',
+      column_name: 'id',
+      data_type: 'bigint',
+      udt_name: 'text',
+      is_nullable: 'NO'
+    }]
+  ), /Tipo SQL e udt_name incompatíveis/);
+});
