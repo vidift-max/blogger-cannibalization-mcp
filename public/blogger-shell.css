@@ -23,8 +23,8 @@ body{padding:0!important;margin:0!important;background:var(--bc-bg)!important;co
 .bc-content .card{border-color:var(--bc-line)!important;border-radius:13px!important;box-shadow:0 1px 3px rgba(0,0,0,.035)}
 .bc-content button,.bc-content .btn{border-radius:8px}
 .bc-content a{overflow-wrap:anywhere}
-@media(min-width:641px) and (max-width:900px){:root{--bc-sidebar:220px}.bc-sidebar{padding:20px 10px}.bc-workspace{padding:20px 16px 38px}.bc-brand{font-size:16px}.bc-nav a{padding:10px 9px}}
-@media(max-width:640px){.bc-shell{grid-template-columns:1fr}.bc-sidebar{position:fixed;left:0;top:0;width:min(285px,85vw);height:100dvh;transform:translateX(-105%);transition:transform .2s;box-shadow:0 8px 30px rgba(0,0,0,.12)}.bc-shell.bc-menu-open .bc-sidebar{transform:translateX(0)}.bc-workspace{padding:15px 13px 32px}.bc-menu{display:inline-block;flex:0 0 auto}.bc-topbar{margin-bottom:16px}.bc-sidebar-note{margin-top:18px}.bc-context:last-child{display:none}}
+@media(min-width:1025px) and (max-width:900px){:root{--bc-sidebar:220px}.bc-sidebar{padding:20px 10px}.bc-workspace{padding:20px 16px 38px}.bc-brand{font-size:16px}.bc-nav a{padding:10px 9px}}
+@media(max-width:1024px){.bc-shell{grid-template-columns:1fr}.bc-sidebar{position:fixed;left:0;top:0;width:min(285px,85vw);height:100dvh;transform:translateX(-105%);transition:transform .2s;box-shadow:0 8px 30px rgba(0,0,0,.12)}.bc-shell.bc-menu-open .bc-sidebar{transform:translateX(0)}.bc-workspace{padding:15px 13px 32px}.bc-menu{display:inline-block;flex:0 0 auto}.bc-topbar{margin-bottom:16px}.bc-sidebar-note{margin-top:18px}.bc-context:last-child{display:none}}
 
 .bc-nav a:focus-visible,.bc-menu:focus-visible{outline:3px solid #f57c24;outline-offset:3px}
 @media(prefers-reduced-motion:reduce){.bc-nav a,.bc-sidebar{transition:none}.bc-alert-count{animation:none}}
@@ -33,8 +33,8 @@ body{padding:0!important;margin:0!important;background:var(--bc-bg)!important;co
 .bc-backdrop{position:fixed;inset:0;z-index:25;border:0;padding:0;background:rgba(16,24,40,.42);cursor:pointer}
 .bc-backdrop[hidden]{display:none}
 .bc-backdrop:focus-visible{outline:3px solid var(--bc-orange);outline-offset:-5px}
-@media(min-width:641px){.bc-backdrop{display:none!important}}
-@media(max-width:640px){
+@media(min-width:1025px){.bc-backdrop{display:none!important}}
+@media(max-width:1024px){
   .bc-sidebar{z-index:30;overscroll-behavior:contain}
   .bc-nav a{min-height:44px}
   .bc-menu{min-width:44px;min-height:44px}
@@ -66,7 +66,7 @@ body{padding:0!important;margin:0!important;background:var(--bc-bg)!important;co
 .bc-nav a{min-width:0;overflow-wrap:anywhere}
 .bc-nav-icon{flex:0 0 20px}
 @media(hover:hover) and (pointer:fine){.bc-nav a:hover{background:#fff4eb;color:#bd5b13}}
-@media(max-width:640px){.bc-sidebar{padding-top:max(22px,env(safe-area-inset-top));padding-bottom:max(22px,env(safe-area-inset-bottom))}.bc-workspace{padding-left:max(13px,env(safe-area-inset-left));padding-right:max(13px,env(safe-area-inset-right))}}
+@media(max-width:1024px){.bc-sidebar{padding-top:max(22px,env(safe-area-inset-top));padding-bottom:max(22px,env(safe-area-inset-bottom))}.bc-workspace{padding-left:max(13px,env(safe-area-inset-left));padding-right:max(13px,env(safe-area-inset-right))}}
 @media(forced-colors:active){.bc-sidebar,.bc-content .card{border:1px solid CanvasText}}
 
 /* Keep printed reports focused on the actual Blogger workspace content. */
