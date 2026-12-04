@@ -705,3 +705,30 @@ test('standalone demo drawer releases its scroll lock when the page is hidden',(
   assert.match(demo,/addEventListener\('pagehide'/);
   assert.match(demo,/if\(app\.classList\.contains\('open'\)\)close\(false\)/);
 });
+
+
+test('standalone demo provides a skip link, named main landmark, and controlled drawer button',()=>{
+ const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');
+ assert.match(demo,/<a class="skip-link" href="#main-content">/);
+ assert.match(demo,/<main class="main" id="main-content" tabindex="-1">/);
+ assert.match(demo,/<button class="hamb" id="hamb"[^>]*aria-controls="sidebar"/);
+});
+
+test('standalone demo updates the document title when its active section changes',()=>{
+ const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');
+ assert.match(demo,/document\.title=names\[id\]\+' — Demonstração Blogger SEO Intelligence'/);
+});
+
+test('standalone demo has visible keyboard focus and forced-colors support',()=>{
+ const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');
+ assert.match(demo,/\.skip-link:focus/);
+ assert.match(demo,/a:focus-visible,button:focus-visible/);
+ assert.match(demo,/@media\(forced-colors:active\)/);
+});
+
+test('standalone demo section IDs are unique and navigation uses fragment references',()=>{
+ const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');
+ const ids=[...demo.matchAll(/\\sid="([^"]+)"/g)].map(match=>match[1]);
+ assert.equal(ids.length,new Set(ids).size);
+ for(const id of ['painel','artigos','paginas','tema','configuracoes','dominio','adsense','seo']) assert.ok(demo.includes('href="#'+id+'"'));
+});
