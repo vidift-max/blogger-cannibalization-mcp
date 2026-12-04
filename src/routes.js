@@ -18,6 +18,7 @@ import {
   listBlogs,
   listPosts,
   listPages,
+  getBlog,
   getPost,
   updatePost
 } from './blogger.js';
@@ -482,6 +483,31 @@ router.get('/blogs', currentUser, async (req, res, next) => {
     }
 
     res.json({ blogs: saved });
+  } catch (e) {
+    next(e);
+  }
+});
+
+
+/*
+ * Perfil do blog: somente campos realmente expostos pela API oficial.
+ * Tema, gadgets e controles administrativos não são simulados.
+ */
+router.get('/blogs/:blogId/overview', currentUser, async (req, res, next) => {
+  try {
+    const owned = await query(
+      'SELECT blogger_blog_id FROM blogs WHERE id=$1 AND user_id=$2',
+      [req.params.blogId, req.user.id]
+    );
+    if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
+    const auth = await authForUser(req.user.id);
+    const profile = await getBlog(auth, owned.rows[0].blogger_blog_id);
+    await audit(req.user.id, 'blog_profile_inspected', {
+      blogId: String(req.params.blogId),
+      fields: ['name', 'description', 'url', 'locale', 'timeZone', 'updated', 'postsTotal', 'pagesTotal']
+    });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ profile });
   } catch (e) {
     next(e);
   }
