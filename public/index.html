@@ -240,7 +240,7 @@ body{background:#f8f9fa;color:var(--bi-ink)}
     else $('articleList').innerHTML=articles.map(function(a){
       var problems=a.problems||[];
       var dots=problems.map(function(p,i){return '<button class="bi-dot '+riskClass(p)+' open-problem" data-article="'+esc(a.id)+'" data-problem="'+i+'" aria-label="Abrir alerta do artigo" title="Ver alerta"></button>';}).join('');
-      return '<article class="bi-finding"><div class="bi-row"><h3>'+esc(a.title||'Artigo sem título')+'</h3><span>'+dots+'</span></div><div class="bi-muted">'+(problems.length?problems.length+' alerta(s)':'Sem alerta textual relevante')+'</div><a href="'+esc(a.url)+'" target="_blank" rel="noopener">Abrir artigo</a></article>';
+      return '<article class="bi-finding"><div class="bi-row"><h3>'+esc(a.title||'Artigo sem título')+'</h3><span>'+dots+'</span></div><div class="bi-muted">'+(problems.length?problems.length+' alerta(s)':'Sem alerta textual relevante')+'</div><div class="bi-actions"><button type="button" class="bi-btn edit-article" data-article="'+esc(a.id)+'">Editar artigo</button><a href="'+esc(a.url)+'" target="_blank" rel="noopener">Abrir artigo</a></div></article>';
     }).join('');
     var findings=data.findings||[];
     $('findingList').innerHTML=findings.length?findings.map(function(f){
@@ -248,7 +248,41 @@ body{background:#f8f9fa;color:var(--bi-ink)}
       return '<article class="bi-finding"><span class="bi-dot '+(f.risk==='HIGH'?'red':'orange')+'" aria-hidden="true"></span><strong>'+esc(f.classification||'Possível conflito')+'</strong><p>'+esc(names)+'</p><p class="bi-muted">Similaridade textual: '+Math.round((f.score||0)*100)+'%</p><p>'+esc(f.recommendation||'')+'</p></article>';
     }).join(''):'<div class="bi-empty">Nenhum possível conflito foi identificado nesta análise. Isso não substitui a avaliação de dados do Search Console.</div>';
     document.querySelectorAll('.open-problem').forEach(function(btn){btn.onclick=function(){var article=articles.find(function(a){return String(a.id)===String(btn.dataset.article);});var p=article&&article.problems[Number(btn.dataset.problem)];if(article&&p)openProblem(article,p);};});
+    bindArticleEditors(articles);
     $('articleList').className='';$('findingList').className='';
+  }
+  function openArticleEditor(article){
+    showModal('Editar artigo — proposta segura',
+      '<p class="bi-muted">Edite o HTML abaixo. A prévia é isolada e não executa scripts. Salvar cria uma proposta e um backup no sistema; não publica no Blogger.</p>'+
+      '<label for="articleHtml"><strong>HTML do artigo</strong></label>'+
+      '<textarea id="articleHtml" style="width:100%;min-height:260px;margin-top:8px;font-family:monospace" spellcheck="false"></textarea>'+
+      '<h3>Prévia isolada</h3><iframe id="articlePreview" sandbox="" title="Prévia do artigo" style="width:100%;height:320px;border:1px solid #ddd;border-radius:8px;background:white"></iframe>'+
+      '<div class="bi-actions"><button id="saveArticleProposal" class="bi-btn" type="button">Salvar proposta e backup</button></div>'+
+      '<p id="articleEditorStatus" class="bi-muted" aria-live="polite"></p>');
+    var field=$('articleHtml'),preview=$('articlePreview'),save=$('saveArticleProposal'),message=$('articleEditorStatus');
+    field.value=article.content_html||'';
+    function updatePreview(){preview.srcdoc=field.value;}
+    field.addEventListener('input',updatePreview);
+    updatePreview();
+    save.onclick=async function(){
+      if(!field.value.trim()){message.textContent='O HTML não pode ficar vazio.';return;}
+      if(field.value.length>1000000){message.textContent='O HTML excede o limite de 1 MB.';return;}
+      save.disabled=true;message.textContent='Salvando proposta e backup…';
+      try{
+        var result=await api('/posts/'+encodeURIComponent(article.id)+'/proposals',{method:'POST',body:JSON.stringify({html:field.value})});
+        message.textContent=(result.message||'Proposta salva.')+' ID: '+(result.proposal&&result.proposal.id||'—')+'. Revise em “Revisar propostas” antes de publicar.';
+        status('Proposta salva com backup. Nenhuma alteração foi publicada no Blogger.','success');
+      }catch(error){message.textContent='Não foi possível salvar: '+error.message;}
+      finally{save.disabled=false;}
+    };
+  }
+  function bindArticleEditors(articles){
+    document.querySelectorAll('.edit-article').forEach(function(btn){
+      btn.onclick=function(){
+        var article=articles.find(function(item){return String(item.id)===String(btn.dataset.article);});
+        if(article)openArticleEditor(article);
+      };
+    });
   }
   async function scanAll(){
     $('scan').disabled=true;
