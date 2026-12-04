@@ -312,28 +312,38 @@ export function validateBackupEntries(files, { checksumsVerified = false, retain
         throw new Error('Sequência numérica das partes inválida na tabela ' + name + ': esperado part-' + String(expectedPart).padStart(5, '0') + '.json.');
       }
       referencedFiles.add(file);
-      const buffer = files.get(file);
-      if (!buffer) throw new Error('Arquivo de tabela ausente: ' + file);
-      // Release the Map's reference before parsing the current part. The local
-      // Buffer remains alive only for this iteration.
+      const reference = files.get(file);
+      if (!reference) throw new Error('Arquivo de tabela ausente: ' + file);
+      // Remove the Map reference before loading exactly one disk-spooled part.
       files.delete(file);
+      const spoolPath = reference && typeof reference === 'object' &&
+        typeof reference.backupTempPath === 'string' ? reference.backupTempPath : null;
+      let buffer;
       let part;
-      try { part = JSON.parse(buffer.toString('utf8')); }
-      catch { throw new Error('JSON inválido: ' + file); }
-      if (part.table !== name || part.part !== expectedPart ||
+      try {
+        buffer = spoolPath ? readFileSync(spoolPath) : reference;
+        part = JSON.parse(buffer.toString('utf8'));
+      } catch {
+        throw new Error('JSON inválido: ' + file);
+      } finally {
+        if (spoolPath) {
+          try { unlinkSync(spoolPath); } catch {}
+        }
+      }
+      if (!Buffer.isBuffer(buffer) || part.table !== name || part.part !== expectedPart ||
           !Array.isArray(part.rowsData) || part.rows !== part.rowsData.length) {
         throw new Error('Estrutura, sequência ou contagem inválida: ' + file);
       }
       rowCount += part.rowsData.length;
       if (retainTableRows || ['app_users', 'blogs', 'oauth_tokens'].includes(name)) {
-        // Avoid argument-spread limits for large parts.
+        // Retain only the small identity/coverage tables needed by admin checks.
         for (const row of part.rowsData) rows.push(row);
       } else {
-        // Upload validation needs every row checked against PostgreSQL's
-        // exported column/nullability inventory, but does not need to retain
-        // large operational tables (notably analysis_runs) in heap.
+        // Validate operational rows one part at a time; do not retain them.
         assertRowsMatchSchema(new Map([[name, part.rowsData]]), schema.columns);
       }
+      part = null;
+      buffer = null;
     }
     if (rowCount !== table.rows) throw new Error('Contagem total divergente na tabela ' + name);
     totalRows += rowCount;
