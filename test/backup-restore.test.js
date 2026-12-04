@@ -626,3 +626,17 @@ test('rejects an inconsistent PostgreSQL data_type and udt_name pair', () => {
     }]
   ), /Tipo SQL e udt_name incompatíveis/);
 });
+
+
+test('accepts PostgreSQL bigint values serialized as decimal strings', () => {
+  assert.doesNotThrow(() => assertRowsMatchSchema(
+    new Map([['app_users', [{ id: '9223372036854775807' }]]]),
+    [{
+      table_name: 'app_users',
+      column_name: 'id',
+      data_type: 'bigint',
+      udt_name: 'int8',
+      is_nullable: 'NO'
+    }]
+  ));
+});
