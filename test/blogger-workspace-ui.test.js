@@ -734,9 +734,11 @@ test('standalone demo section IDs are unique and navigation uses fragment refere
 });
 
 
-test('standalone demo moves keyboard focus to main content after mobile navigation closes the drawer',()=>{
+test('standalone demo closes the mobile drawer and moves focus to the selected panel after navigation',()=>{
  const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');
- assert.match(demo,/if\(innerWidth<=1024&&app\.classList\.contains\('open'\)\)\{close\(false\);document\.getElementById\('main-content'\)\.focus\(\)\}/);
+ assert.match(demo,/if\(innerWidth<=1024&&app\.classList\.contains\('open'\)\)close\(false\)/);
+ assert.match(demo,/addEventListener\('hashchange',\(\)=>nav\(true\)\)/);
+ assert.match(demo,/if\(moveFocus\)document\.getElementById\(id\)\.focus\(\)/);
  assert.match(demo,/<main class="main" id="main-content" tabindex="-1">/);
 });
 
