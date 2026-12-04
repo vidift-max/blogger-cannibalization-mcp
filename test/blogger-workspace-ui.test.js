@@ -120,3 +120,27 @@ test('proposal review exposes its state and source version for informed approval
   assert.ok(html.includes('Versão-base:'));
   assert.ok(html.includes('Estado:'));
 });
+
+test('article proposals preserve the synchronized Blogger source version', () => {
+  assert.match(migration, /base_updated_at TIMESTAMPTZ/);
+  assert.match(migration, /ADD COLUMN IF NOT EXISTS base_updated_at TIMESTAMPTZ/);
+  assert.match(routes, /content_html,\\s*updated_at\\s*FROM posts/);
+  assert.match(routes, /base_updated_at\\s*\\)\\s*VALUES\\(\\$1,\\$2,\\$3,\\$4,\\$5,\\$6\\)/);
+});
+
+test('article proposal approval claims a pending state and fails closed on unavailable or changed versions', () => {
+  assert.match(routes, /SET status='applying'[\\s\\S]*?status='pending'/);
+  assert.match(routes, /new Date\\(row\\.base_updated_at\\)\\.getTime\\(\\)/);
+  assert.match(routes, /new Date\\(live\\.updated \\|\\| ''\\)\\.getTime\\(\\)/);
+  assert.match(routes, /blogger_post_version_unavailable/);
+  assert.match(routes, /liveUpdatedAt !== baseUpdatedAt/);
+  assert.match(routes, /status='applied'[\\s\\S]*?status='applying'/);
+});
+
+test('article backup restore refuses to overwrite a newer Blogger version', () => {
+  assert.match(routes, /SET status='restoring'[\\s\\S]*?status='applied'/);
+  assert.match(routes, /new Date\\(row\\.applied_at \\|\\| ''\\)\\.getTime\\(\\)/);
+  assert.match(routes, /liveUpdatedAt > appliedAt/);
+  assert.match(routes, /status='restored'[\\s\\S]*?status='restoring'/);
+  assert.match(routes, /O artigo mudou no Blogger depois da aplicação/);
+});
