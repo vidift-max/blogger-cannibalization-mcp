@@ -226,3 +226,44 @@ test('article approval and restore invalidate the local source version if Blogge
   assert.ok(routes.includes('updatedPost?.updated ? new Date(updatedPost.updated) : null'));
   assert.ok(routes.includes('restoredPost?.updated ? new Date(restoredPost.updated) : null'));
 });
+
+
+test('sidebar navigation tracks panel changes without requiring a page reload', () => {
+  const shell = readFileSync(new URL('../public/blogger-shell.js', import.meta.url), 'utf8');
+  assert.ok(html.includes("window.dispatchEvent(new Event('bc:panelchange'))"));
+  assert.ok(shell.includes("window.addEventListener('bc:panelchange',markActive)"));
+  assert.ok(shell.includes("link.setAttribute('aria-current','page')"));
+});
+
+test('mobile navigation exposes its controlled sidebar and restores focus on close', () => {
+  const shell = readFileSync(new URL('../public/blogger-shell.js', import.meta.url), 'utf8');
+  assert.ok(shell.includes("sidebar.id='bc-sidebar'"));
+  assert.ok(shell.includes('aria-controls="bc-sidebar"'));
+  assert.ok(shell.includes("menu.focus()"));
+  assert.ok(shell.includes("event.key==='Escape'"));
+});
+
+test('page inventory labels distinguish live Blogger reads from locally synchronized articles', () => {
+  assert.ok(html.includes('Páginas encontradas no Blogger'));
+  assert.ok(html.includes('consultadas diretamente no Blogger'));
+  assert.ok(html.includes('não as grava na tabela local de artigos'));
+});
+
+test('multi-blog scan reports current progress and locks blog switching during the scan', () => {
+  assert.ok(html.includes("$('blogSelect').disabled=true;$('refresh').disabled=true"));
+  assert.ok(html.includes("'Examinando blog '+(i+1)+' de '+blogs.length"));
+  assert.ok(html.includes("$('blogSelect').disabled=false;$('refresh').disabled=false"));
+});
+
+test('failed blog scans show escaped per-blog reasons instead of only an aggregate count', () => {
+  assert.ok(html.includes('var errorDetails=Object.keys(blogScanErrors)'));
+  assert.ok(html.includes('esc(blogScanErrors[id])'));
+  assert.ok(html.includes("failed?'<ul class=\"bi-muted\">'+errorDetails+'</ul>':'"));
+});
+
+test('workspace styles retain visible keyboard focus and respect reduced motion preferences', () => {
+  const css = readFileSync(new URL('../public/blogger-shell.css', import.meta.url), 'utf8');
+  assert.ok(css.includes(':focus-visible'));
+  assert.ok(css.includes('prefers-reduced-motion:reduce'));
+  assert.ok(css.includes('.bc-alert-count{animation:none}'));
+});
