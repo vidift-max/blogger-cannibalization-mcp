@@ -225,6 +225,22 @@ test('rejects duplicate ZIP entry names', async () => {
   }
 });
 
+test('rejects ZIP entries whose CRC-32 does not match the central directory', async () => {
+  const corrupted = rawZip([{ name: 'manifest.json', data: '{}' }]);
+  const nameLength = corrupted.readUInt16LE(26);
+  const extraLength = corrupted.readUInt16LE(28);
+  corrupted[30 + nameLength + extraLength] ^= 0x01;
+  const fixture = await writeZip(corrupted);
+  try {
+    await assert.rejects(
+      () => readAndValidateBackupZip(fixture.zipPath),
+      /CRC-32 divergente/
+    );
+  } finally {
+    await fs.rm(fixture.directory, { recursive: true, force: true });
+  }
+});
+
 test('rejects malformed non-ZIP input', async () => {
   const directory = await fs.mkdtemp(path.join(tmpdir(), 'backup-upload-invalid-'));
   const filePath = path.join(directory, 'invalid.zip');
