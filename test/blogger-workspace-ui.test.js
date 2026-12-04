@@ -589,9 +589,9 @@ test('programmatic focus cannot escape an open mobile navigation drawer', () => 
   assert.ok(shell.includes("document.addEventListener('focusin'"));
   assert.ok(shell.includes("!sidebar.contains(event.target) && event.target!==menu"));
 });
-test('responsive drawer state follows media-query changes including orientation and viewport transitions', () => {
+test('responsive drawer state follows tablet and mobile media-query changes including orientation and viewport transitions', () => {
   const shell = readFileSync(new URL('../public/blogger-shell.js', import.meta.url), 'utf8');
-  assert.ok(shell.includes("const mobileQuery=window.matchMedia('(max-width: 640px)')"));
+  assert.ok(shell.includes("const mobileQuery=window.matchMedia('(max-width: 1024px)')"));
   assert.ok(shell.includes("mobileQuery.addEventListener('change',handleViewportChange)"));
   assert.ok(shell.includes("mobileQuery.addListener(handleViewportChange)"));
 });
