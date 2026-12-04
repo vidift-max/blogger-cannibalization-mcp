@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { readFileSync, unlinkSync } from 'node:fs';
 
 const IDENTIFIER = /^[a-z_][a-z0-9_]*$/i;
 const SAFE_BACKUP_PATH = /^(?:database\/schema-inventory\.json|database\/tables\/[a-z_][a-z0-9_]*\/part-\d{5}\.json|blogger\/[a-zA-Z0-9_-]+\/(?:articles|pages)\/part-\d{5}\.json)$/i;
