@@ -215,12 +215,6 @@ async function streamDatabaseExport(req, res, next, exportPool) {
        ORDER BY table_class.relname, table_attr.attname`,
       [tables]
     );
-    // Sequence values and is_called are captured directly from each sequence.
-    // PostgreSQL does not include sequence state in the MVCC snapshot.
-    const sequencesCaptureStartedAt = new Date().toISOString();
-    const sequences = await captureSequenceStates(client, sequenceCatalog.rows);
-    const sequencesCapturedAt = new Date().toISOString();
-
     const constraints = await client.query(
       `SELECT table_class.relname AS table_name, constraint_info.conname AS constraint_name,
               constraint_info.contype AS constraint_type,
@@ -282,19 +276,6 @@ async function streamDatabaseExport(req, res, next, exportPool) {
        JOIN pg_namespace extension_schema ON extension_schema.oid = extension_info.extnamespace
        ORDER BY extension_info.extname`
     );
-    const schemaSnapshot = {
-      captured_at: new Date().toISOString(),
-      schema: 'public',
-      tables: tableDefinitions.rows,
-      columns: columns.rows,
-      constraints: constraints.rows,
-      indexes: indexes.rows,
-      triggers: triggers.rows,
-      policies: policies.rows,
-      extensions: extensions.rows,
-      sequences
-    };
-
     archive = (await import('archiver')).default('zip', { zlib: { level: 1 } });
     output = createWriteStream(archivePath, { flags: 'wx' });
     const outputDone = finished(output);
@@ -328,37 +309,7 @@ async function streamDatabaseExport(req, res, next, exportPool) {
     });
     archive.pipe(limiter).pipe(output);
 
-    const manifest = {
-      format: 'blogger-database-export',
-      version: 1,
-      created_at: new Date().toISOString(),
-      user_id: req.exportUserId,
-      source: {
-        database_name: sourceInfo.rows[0].database_name,
-        postgres_version: sourceInfo.rows[0].postgres_version,
-        server_encoding: sourceInfo.rows[0].server_encoding,
-        transaction_isolation: sourceInfo.rows[0].transaction_isolation,
-        transaction_read_only: sourceInfo.rows[0].transaction_read_only === 'on',
-        snapshot_consistency: sourceInfo.rows[0].transaction_isolation === 'repeatable read' &&
-          sourceInfo.rows[0].transaction_read_only === 'on',
-        snapshot_consistency_scope: 'exported table rows and schema only; PostgreSQL sequence state is non-transactional'
-      },
-      sequences_capture_started_at: sequencesCaptureStartedAt,
-      sequences_captured_at: sequencesCapturedAt,
-      sequence_state_is_transactional: false,
-      sequence_state_fields: ['last_value', 'is_called'],
-      sequences,
-      tables,
-      excluded: {
-        oauth_tokens: 'Google OAuth tokens are intentionally omitted; reconnect Google after migration.',
-        user_sessions: 'Active sessions and CSRF hashes are intentionally omitted.',
-        schema_migrations: 'Migration bookkeeping is not application data.'
-      },
-      import_note: 'Restore JSONL rows preserving primary keys, then reset PostgreSQL sequences.'
-    };
-    archive.append(JSON.stringify(manifest, null, 2), { name: 'manifest.json' });
     archive.append(JSON.stringify(columns.rows, null, 2), { name: 'schema-columns.json' });
-    archive.append(JSON.stringify(schemaSnapshot, null, 2), { name: 'schema-snapshot.json' });
 
     const counts = {};
     const checksums = {};
@@ -373,8 +324,6 @@ async function streamDatabaseExport(req, res, next, exportPool) {
     archive.append(countsStream, { name: 'row-counts.json' });
 
     // Finalize after all entries are queued, then produce one DB row at a time.
-    const archiveDone = archive.finalize();
-    archiveDone.catch(error => { archiveFailure = error; });
     for (const table of tables) {
       if (archiveBytes > MAX_ARCHIVE_BYTES) throw new Error('export_archive_size_limit_exceeded');
       if (archiveFailure) throw archiveFailure;
@@ -414,6 +363,59 @@ async function streamDatabaseExport(req, res, next, exportPool) {
       table_checksums: checksums,
       total_rows: Object.values(counts).reduce((sum, count) => sum + count, 0)
     }, null, 2));
+
+    // Capture sequence state only after the row snapshot has been fully streamed.
+    // This narrows the interval in which concurrent nextval() calls could move the
+    // sequence beyond the recorded high-water mark; it remains non-transactional.
+    const sequencesCaptureStartedAt = new Date().toISOString();
+    const sequences = await captureSequenceStates(client, sequenceCatalog.rows);
+    const sequencesCapturedAt = new Date().toISOString();
+
+    const schemaSnapshot = {
+      captured_at: new Date().toISOString(),
+      schema: 'public',
+      tables: tableDefinitions.rows,
+      columns: columns.rows,
+      constraints: constraints.rows,
+      indexes: indexes.rows,
+      triggers: triggers.rows,
+      policies: policies.rows,
+      extensions: extensions.rows,
+      sequences
+    };
+
+    const manifest = {
+      format: 'blogger-database-export',
+      version: 1,
+      created_at: new Date().toISOString(),
+      user_id: req.exportUserId,
+      source: {
+        database_name: sourceInfo.rows[0].database_name,
+        postgres_version: sourceInfo.rows[0].postgres_version,
+        server_encoding: sourceInfo.rows[0].server_encoding,
+        transaction_isolation: sourceInfo.rows[0].transaction_isolation,
+        transaction_read_only: sourceInfo.rows[0].transaction_read_only === 'on',
+        snapshot_consistency: sourceInfo.rows[0].transaction_isolation === 'repeatable read' &&
+          sourceInfo.rows[0].transaction_read_only === 'on',
+        snapshot_consistency_scope: 'exported table rows and schema only; PostgreSQL sequence state is non-transactional and captured after row streaming'
+      },
+      sequences_capture_started_at: sequencesCaptureStartedAt,
+      sequences_captured_at: sequencesCapturedAt,
+      sequence_state_is_transactional: false,
+      sequence_state_fields: ['last_value', 'is_called'],
+      sequences,
+      tables,
+      excluded: {
+        oauth_tokens: 'Google OAuth tokens are intentionally omitted; reconnect Google after migration.',
+        user_sessions: 'Active sessions and CSRF hashes are intentionally omitted.',
+        schema_migrations: 'Migration bookkeeping is not application data.'
+      },
+      import_note: 'Restore JSONL rows preserving primary keys, then restore each sequence last_value and is_called state after preventing source writes.'
+    };
+    archive.append(JSON.stringify(manifest, null, 2), { name: 'manifest.json' });
+    archive.append(JSON.stringify(schemaSnapshot, null, 2), { name: 'schema-snapshot.json' });
+    const archiveDone = archive.finalize();
+    archiveDone.catch(error => { archiveFailure = error; });
 
     await client.query('COMMIT');
     client.release();
