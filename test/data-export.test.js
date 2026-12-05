@@ -43,7 +43,7 @@ test('export bounds memory, limits concurrent work, and writes to disk before re
   assert.ok(source.includes('mkdtemp'));
   assert.ok(source.includes('createWriteStream(archivePath'));
   assert.ok(source.includes('await validateExportArchive(archivePath, {'));
-  assert.ok(source.indexOf('await validateExportArchive(archivePath)') < source.indexOf("res.setHeader('Content-Type', 'application/zip')"));
+  assert.ok(source.indexOf('await validateExportArchive(archivePath, {') < source.indexOf("res.setHeader('Content-Type', 'application/zip')"));
   assert.ok(source.includes('Content-Length'));
   assert.ok(source.includes('X-Export-Validated'));
 });
