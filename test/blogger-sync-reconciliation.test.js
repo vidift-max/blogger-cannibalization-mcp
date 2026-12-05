@@ -48,3 +48,22 @@ test('removed Blogger posts cannot be approved or restored from old proposals', 
   assert.ok(approve.includes('AND p.is_deleted=FALSE'));
   assert.ok(restore.includes('AND p.is_deleted=FALSE'));
 });
+
+test('proposal inventory and detail expose deleted-post state without hiding rejection history', () => {
+  const inventoryStart = routes.indexOf("'/proposals'");
+  const detailStart = routes.indexOf("'/proposals/:id'");
+  const rejectStart = routes.indexOf("'/proposals/:id/reject'");
+  const inventory = routes.slice(inventoryStart, detailStart);
+  const detail = routes.slice(detailStart, rejectStart);
+  assert.ok(inventory.includes('p.is_deleted AS post_deleted'));
+  assert.ok(detail.includes('p.is_deleted AS post_deleted'));
+  assert.ok(!inventory.includes('p.is_deleted=FALSE'));
+});
+test('local article cache updates after apply or restore never clear a deletion tombstone', () => {
+  const applyStart = routes.indexOf("'/proposals/:id/approve'");
+  const restoreStart = routes.indexOf("'/proposals/:id/restore'");
+  const apply = routes.slice(applyStart, restoreStart);
+  const restore = routes.slice(restoreStart);
+  assert.ok(apply.includes('AND is_deleted=FALSE'));
+  assert.ok(restore.includes('AND is_deleted=FALSE'));
+});
