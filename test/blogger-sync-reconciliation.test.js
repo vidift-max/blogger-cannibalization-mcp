@@ -33,3 +33,18 @@ test('article export excludes remotely deleted posts while preserving their back
   assert.match(download, /is_deleted=FALSE/);
   assert.ok(migration.includes('REFERENCES posts(id) ON DELETE CASCADE'));
 });
+
+test('removed Blogger posts cannot receive new edit proposals', () => {
+  const start = routes.indexOf("'/posts/:postId/proposals'");
+  const end = routes.indexOf("'/proposals/recalculate-counts'", start);
+  const createProposal = routes.slice(start, end);
+  assert.match(createProposal, /AND is_deleted=FALSE/);
+});
+test('removed Blogger posts cannot be approved or restored from old proposals', () => {
+  const approveStart = routes.indexOf("'/proposals/:id/approve'");
+  const restoreStart = routes.indexOf("'/proposals/:id/restore'");
+  const approve = routes.slice(approveStart, restoreStart);
+  const restore = routes.slice(restoreStart, routes.indexOf("'/posts/:postId/proposals'", restoreStart));
+  assert.match(approve, /AND p\\.is_deleted=FALSE/);
+  assert.match(restore, /AND p\\.is_deleted=FALSE/);
+});
