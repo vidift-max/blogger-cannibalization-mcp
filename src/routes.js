@@ -604,6 +604,7 @@ router.post(
       const client = await pool.connect();
       const lockKey = `blogger-blog:${req.user.id}:${owned.rows[0].id}`;
       let lockAcquired = false;
+      let posts = [];
 
       try {
         await client.query(
@@ -615,7 +616,7 @@ router.post(
         // Fetch the complete remote snapshot only after acquiring the per-blog
         // lock, so it cannot become stale behind an approval or another sync.
         const auth = await authForUser(req.user.id);
-        const posts = await listPosts(
+        posts = await listPosts(
           auth,
           owned.rows[0].blogger_blog_id
         );
@@ -1487,6 +1488,8 @@ router.post(
       await pool.connect();
 
     let row;
+    let lockKey;
+    let lockAcquired = false;
 
     try {
       const target = await client.query(
@@ -1498,12 +1501,10 @@ router.post(
       );
 
       if (!target.rowCount) {
-        client.release();
         return res.status(404).json({ error: 'proposal_not_found' });
       }
 
-      const lockKey = `blogger-blog:${req.user.id}:${target.rows[0].blog_id}`;
-      let lockAcquired = false;
+      lockKey = `blogger-blog:${req.user.id}:${target.rows[0].blog_id}`;
       await client.query(
         'SELECT pg_advisory_lock(hashtextextended($1, 0))',
         [lockKey]
