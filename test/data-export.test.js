@@ -13,12 +13,12 @@ import { validateExportArchive } from '../src/data-export.js';
 const source = readFileSync(new URL('../src/data-export.js', import.meta.url), 'utf8');
 
 test('database export scopes every table to the authenticated owner', () => {
-  assert.match(source, /app_users WHERE id=\\$1 AND id>\\$2/);
+  assert.ok(source.includes("app_users: 'SELECT * FROM app_users WHERE id=$1 AND id>$2'"));
   for (const table of ['blogs', 'posts', 'pages', 'post_backups', 'analysis_runs', 'sync_runs', 'audit_events', 'correction_batches']) {
     assert.ok(source.includes(`${table}: 'SELECT * FROM ${table} WHERE user_id=$1 AND id>$2`), `${table} query must be owner-scoped`);
   }
-  assert.match(source, /correction_batches batch ON batch\\.id=item\\.batch_id/);
-  assert.match(source, /WHERE batch\\.user_id=\\$1 AND item\\.id>\\$2/);
+  assert.ok(source.includes('JOIN correction_batches batch ON batch.id=item.batch_id'));
+  assert.ok(source.includes('WHERE batch.user_id=$1 AND item.id>$2'));
 });
 
 test('database export excludes credentials and uses a consistent read-only snapshot', () => {
