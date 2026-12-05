@@ -22,7 +22,7 @@ function assertSequenceState(sequence) {
       typeof sequence.table_name !== 'string' ||
       typeof sequence.column_name !== 'string' ||
       typeof sequence.last_value !== 'string' ||
-      !/^-?\\d+$/.test(sequence.last_value) ||
+      !/^-?\d+$/.test(sequence.last_value) ||
       typeof sequence.is_called !== 'boolean' ||
       typeof sequence.captured_at !== 'string' ||
       Number.isNaN(Date.parse(sequence.captured_at))) {
@@ -106,7 +106,7 @@ function validateJsonlLine(line, ids, table) {
   catch { throw new Error(`export_jsonl_invalid_json:${table}`); }
   if (!row || typeof row !== 'object' || Array.isArray(row) ||
       (typeof row.id !== 'number' && typeof row.id !== 'string') ||
-      !/^[1-9]\\d*$/.test(String(row.id))) {
+      !/^[1-9]\d*$/.test(String(row.id))) {
     throw new Error(`export_jsonl_invalid_primary_key:${table}`);
   }
   const id = String(row.id);
@@ -184,7 +184,7 @@ export async function validateExportArchive(filePath) {
     zipFile.on('entry', entry => {
       if (names.has(entry.fileName)) return fail(new Error('export_duplicate_entry'));
       names.add(entry.fileName);
-      const tableMatch = /^data\\/([a-z_]+)\\.jsonl$/.exec(entry.fileName);
+      const tableMatch = /^data\/([a-z_]+)\.jsonl$/.exec(entry.fileName);
       const isMetadata = ['manifest.json', 'row-counts.json', 'schema-columns.json', 'schema-snapshot.json'].includes(entry.fileName);
       const hash = tableMatch ? createHash('sha256') : null;
       const ids = tableMatch ? new Set() : null;
@@ -210,7 +210,7 @@ export async function validateExportArchive(filePath) {
             bytes += chunk.length;
             if (chunk.length) lastByte = chunk[chunk.length - 1];
             const textChunk = pendingLine + decoder.write(chunk);
-            const lines = textChunk.split('\\n');
+            const lines = textChunk.split('\n');
             pendingLine = lines.pop();
             for (const line of lines) {
               try { validateJsonlLine(line, ids, tableMatch[1]); }
