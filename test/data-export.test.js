@@ -8,7 +8,7 @@ import { createWriteStream } from 'node:fs';
 import { finished } from 'node:stream/promises';
 import archiver from 'archiver';
 import { createHash } from 'node:crypto';
-import { validateExportArchive } from '../src/data-export.js';
+import { validateExportArchive } from '../src/export-archive-validator.js';
 
 const source = readFileSync(new URL('../src/data-export.js', import.meta.url), 'utf8');
 
