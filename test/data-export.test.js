@@ -13,7 +13,7 @@ import { validateExportArchive } from '../src/export-archive-validator.js';
 const source = readFileSync(new URL('../src/data-export.js', import.meta.url), 'utf8');
 
 test('database export scopes every table to the authenticated owner', () => {
-  assert.ok(source.includes("app_users: 'SELECT * FROM app_users WHERE id=$1 AND id>$2 LIMIT $3'"));
+  assert.ok(source.includes("app_users: 'SELECT * FROM app_users WHERE id=$1 AND id>$2 ORDER BY id LIMIT $3'"));
   for (const table of ['blogs', 'posts', 'pages', 'post_backups', 'analysis_runs', 'sync_runs', 'audit_events', 'correction_batches']) {
     assert.ok(source.includes(`${table}: 'SELECT * FROM ${table} WHERE user_id=$1 AND id>$2`), `${table} query must be owner-scoped`);
   }
