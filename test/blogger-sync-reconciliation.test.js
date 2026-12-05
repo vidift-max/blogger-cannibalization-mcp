@@ -67,3 +67,12 @@ test('local article cache updates after apply or restore never clear a deletion 
   assert.ok(apply.includes('AND is_deleted=FALSE'));
   assert.ok(restore.includes('AND is_deleted=FALSE'));
 });
+
+test('proposal review clearly marks deleted Blogger articles and blocks approval in the UI', () => {
+  const proposalUi = readFileSync(new URL('../public/proposals.html', import.meta.url), 'utf8');
+  assert.ok(proposalUi.includes("proposal.post_deleted"));
+  assert.ok(proposalUi.includes("currentProposal.post_deleted"));
+  assert.ok(proposalUi.includes("$('approve').classList.toggle('hidden', Boolean(currentProposal.post_deleted))"));
+  assert.ok(proposalUi.includes('Este artigo foi removido do Blogger'));
+  assert.ok(proposalUi.includes("$('reject').classList.remove('hidden')"));
+});
