@@ -146,6 +146,47 @@ async function streamDatabaseExport(req, res, next, exportPool) {
       [tables]
     );
 
+    const sourceInfo = await client.query(
+      `SELECT current_database() AS database_name,
+              current_setting('server_version') AS postgres_version,
+              current_setting('transaction_isolation') AS transaction_isolation,
+              current_setting('transaction_read_only') AS transaction_read_only`
+    );
+    const sequenceInfo = await client.query(
+      `SELECT table_ns.nspname AS table_schema,
+              table_class.relname AS table_name,
+              table_attr.attname AS column_name,
+              sequence_ns.nspname AS sequence_schema,
+              sequence_class.relname AS sequence_name,
+              pg_sequences.data_type,
+              pg_sequences.start_value,
+              pg_sequences.min_value,
+              pg_sequences.max_value,
+              pg_sequences.increment_by,
+              pg_sequences.cycle,
+              pg_sequences.cache_size,
+              pg_sequences.last_value
+       FROM pg_class AS sequence_class
+       JOIN pg_namespace AS sequence_ns ON sequence_ns.oid = sequence_class.relnamespace
+       JOIN pg_sequences ON pg_sequences.schemaname = sequence_ns.nspname
+                        AND pg_sequences.sequencename = sequence_class.relname
+       JOIN pg_depend AS dependency
+         ON dependency.objid = sequence_class.oid
+        AND dependency.classid = 'pg_class'::regclass
+        AND dependency.refclassid = 'pg_class'::regclass
+        AND dependency.deptype IN ('a', 'i')
+       JOIN pg_class AS table_class ON table_class.oid = dependency.refobjid
+       JOIN pg_namespace AS table_ns ON table_ns.oid = table_class.relnamespace
+       JOIN pg_attribute AS table_attr
+         ON table_attr.attrelid = table_class.oid
+        AND table_attr.attnum = dependency.refobjsubid
+       WHERE sequence_class.relkind = 'S'
+         AND table_ns.nspname = 'public'
+         AND table_class.relname = ANY($1::text[])
+       ORDER BY table_class.relname, table_attr.attname`,
+      [tables]
+    );
+
     archive = (await import('archiver')).default('zip', { zlib: { level: 1 } });
     output = createWriteStream(archivePath, { flags: 'wx' });
     const outputDone = finished(output);
@@ -184,6 +225,15 @@ async function streamDatabaseExport(req, res, next, exportPool) {
       version: 1,
       created_at: new Date().toISOString(),
       user_id: req.exportUserId,
+      source: {
+        database_name: sourceInfo.rows[0].database_name,
+        postgres_version: sourceInfo.rows[0].postgres_version,
+        transaction_isolation: sourceInfo.rows[0].transaction_isolation,
+        transaction_read_only: sourceInfo.rows[0].transaction_read_only === 'on',
+        snapshot_consistency: sourceInfo.rows[0].transaction_isolation === 'repeatable read' &&
+          sourceInfo.rows[0].transaction_read_only === 'on'
+      },
+      sequences: sequenceInfo.rows,
       tables,
       excluded: {
         oauth_tokens: 'Google OAuth tokens are intentionally omitted; reconnect Google after migration.',
