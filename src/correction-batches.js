@@ -37,6 +37,14 @@ export function createCorrectionBatchesRouter({
    * ============================================================
    */
 
+  function sameTimestamp(a, b) {
+    if (!a && !b) return true;
+    if (!a || !b) return false;
+    const left = new Date(a).getTime();
+    const right = new Date(b).getTime();
+    return Number.isFinite(left) && Number.isFinite(right) && left === right;
+  }
+
   async function updateBatchCounters(db, batchId) {
     await db.query(
       `
@@ -584,11 +592,14 @@ export function createCorrectionBatchesRouter({
           });
         }
 
-        if ((item.content_html || '') !== (item.original_html || '')) {
+        if (
+          (item.content_html || '') !== (item.original_html || '') ||
+          !sameTimestamp(item.post_updated_at, item.base_updated_at)
+        ) {
           await client.query('ROLLBACK');
           return res.status(409).json({
             error: 'batch_item_stale',
-            message: 'O artigo mudou depois de entrar no lote. Atualize o lote e gere uma nova correção.'
+            message: 'O artigo ou sua versão mudou depois de entrar no lote. Atualize o lote e gere uma nova correção.'
           });
         }
 
