@@ -8,7 +8,7 @@ import { createWriteStream } from 'node:fs';
 import { finished } from 'node:stream/promises';
 import archiver from 'archiver';
 import { createHash } from 'node:crypto';
-import { validateExportArchive } from '../src/export-archive-validator.js';
+import { validateExportArchive, updateCrc32 } from '../src/export-archive-validator.js';
 
 const source = readFileSync(new URL('../src/data-export.js', import.meta.url), 'utf8');
 
@@ -115,6 +115,13 @@ function fixtureEntries({ checksumOverride, rowValue = { id: 1, title: 'safe tes
     })]
   ];
 }
+
+
+test('native incremental CRC-32 matches the ZIP standard known vector', () => {
+  let checksum = updateCrc32(0, Buffer.from('1234'));
+  checksum = updateCrc32(checksum, Buffer.from('56789'));
+  assert.equal(checksum, 0xcbf43926);
+});
 
 test('completed ZIP passes central-directory, table-count, byte-count and SHA-256 validation', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'export-test-'));
