@@ -173,7 +173,8 @@ test('ZIP with malformed JSONL is rejected even when its checksum matches', asyn
   const directory = await mkdtemp(join(tmpdir(), 'export-test-'));
   try {
     const malformed = '{invalid json}' + String.fromCharCode(10);
-    const path = await makeArchive(directory, fixtureEntries({ rawRow: malformed }));\n    await assert.rejects(validateExportArchive(path), /export_jsonl_invalid_json/);
+    const path = await makeArchive(directory, fixtureEntries({ rawRow: malformed }));
+    await assert.rejects(validateExportArchive(path), /export_jsonl_invalid_json/);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
