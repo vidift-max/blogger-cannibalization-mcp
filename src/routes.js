@@ -1632,11 +1632,9 @@ router.post(
           row.proposed_html
         );
       } catch (writeError) {
-        await query(
-          `UPDATE post_backups SET status='pending'
-           WHERE id=$1 AND user_id=$2 AND status='applying'`,
-          [row.id, req.user.id]
-        );
+        // A transport error is ambiguous: Blogger may have accepted the write
+        // before the connection failed. Keep the proposal in "applying" so the
+        // read-only recovery flow can inspect Blogger before any retry.
         throw writeError;
       }
 
