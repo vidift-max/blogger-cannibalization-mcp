@@ -1816,7 +1816,7 @@ router.post(
         [row.id, req.user.id, nextStatus, decision.updatedAt || null]
       );
 
-      if (decision.outcome === 'applied' || decision.outcome === 'restored') {
+      if ((decision.outcome === 'applied' || decision.outcome === 'restored') && decision.updatedAt) {
         const html = decision.outcome === 'restored' ? row.previous_html : row.proposed_html;
         await client.query(
           `UPDATE posts SET content_html=$1, content_text=$2, updated_at=$3
