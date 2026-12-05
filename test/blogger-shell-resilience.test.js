@@ -44,3 +44,11 @@ test('printed reports omit interactive controls and use a clean monochrome backg
   assert.ok(css.includes('.bc-content button,.bc-content .btn,.bi-actions{display:none!important}'));
   assert.ok(css.includes('body{background:#fff!important;color:#000!important}'));
 });
+
+
+test('sidebar section captions use a WCAG AA text color on white',()=>{
+  assert.ok(css.includes('.bc-caption,.bc-nav-subcaption{color:#626a73}'));
+});
+test('alert count badge uses a darker red that preserves white-text contrast',()=>{
+  assert.ok(css.includes('.bc-alert-count{background:#b42318}'));
+});
