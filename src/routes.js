@@ -1726,57 +1726,78 @@ router.post(
   currentUser,
   requireCsrf,
   async (req, res, next) => {
+    const client = await pool.connect();
+    let lockKey;
+    let lockAcquired = false;
+    let transactionOpen = false;
+
     try {
-      const r = await query(
+      const target = await client.query(
+        `SELECT p.blog_id
+         FROM post_backups pb
+         JOIN posts p ON p.id=pb.post_id
+         WHERE pb.id=$1 AND pb.user_id=$2 AND p.user_id=$2`,
+        [req.params.id, req.user.id]
+      );
+
+      if (!target.rowCount) {
+        return res.status(404).json({ error: 'backup_not_found' });
+      }
+
+      lockKey = `blogger-blog:${req.user.id}:${target.rows[0].blog_id}`;
+      await client.query(
+        'SELECT pg_advisory_lock(hashtextextended($1, 0))',
+        [lockKey]
+      );
+      lockAcquired = true;
+
+      await client.query('BEGIN');
+      transactionOpen = true;
+
+      const selected = await client.query(
         `SELECT
           pb.*,
           p.blogger_post_id,
           b.blogger_blog_id
          FROM post_backups pb
-         JOIN posts p
-           ON p.id=pb.post_id
-         JOIN blogs b
-           ON b.id=p.blog_id
+         JOIN posts p ON p.id=pb.post_id
+         JOIN blogs b ON b.id=p.blog_id
          WHERE pb.id=$1
            AND pb.user_id=$2
            AND p.user_id=$2
            AND b.user_id=$2
-             AND p.is_deleted=FALSE
+           AND p.is_deleted=FALSE
          FOR UPDATE`,
-        [
-          req.params.id,
-          req.user.id
-        ]
+        [req.params.id, req.user.id]
       );
 
-      if (!r.rowCount) {
-        return res.status(404).json({
-          error:
-            'backup_not_found'
-        });
+      if (!selected.rowCount) {
+        await client.query('ROLLBACK');
+        transactionOpen = false;
+        return res.status(404).json({ error: 'backup_not_found' });
       }
 
-      const row =
-        r.rows[0];
-
-      if (
-        row.status !== 'applied'
-      ) {
-        return res.status(409).json({
-          error:
-            'backup_not_applied'
-        });
+      const row = selected.rows[0];
+      if (row.status !== 'applied') {
+        await client.query('ROLLBACK');
+        transactionOpen = false;
+        return res.status(409).json({ error: 'backup_not_applied' });
       }
 
-      const claimed = await query(
+      const claimed = await client.query(
         `UPDATE post_backups
          SET status='restoring'
          WHERE id=$1 AND user_id=$2 AND status='applied'`,
         [row.id, req.user.id]
       );
       if (!claimed.rowCount) {
+        await client.query('ROLLBACK');
+        transactionOpen = false;
         return res.status(409).json({ error: 'backup_not_applied' });
       }
+
+      await client.query('COMMIT');
+      transactionOpen = false;
 
       let auth;
       let live;
@@ -1784,19 +1805,20 @@ router.post(
         auth = await authForUser(req.user.id);
         live = await getPost(auth, row.blogger_blog_id, row.blogger_post_id);
       } catch (readError) {
-        await query(
+        await client.query(
           `UPDATE post_backups SET status='applied'
            WHERE id=$1 AND user_id=$2 AND status='restoring'`,
           [row.id, req.user.id]
         );
         throw readError;
       }
+
       const appliedVersionUpdatedAt = row.applied_version_updated_at
         ? Date.parse(row.applied_version_updated_at)
         : NaN;
       const liveUpdatedAt = live.updated ? Date.parse(live.updated) : NaN;
       if (!Number.isFinite(appliedVersionUpdatedAt) || !Number.isFinite(liveUpdatedAt)) {
-        await query(
+        await client.query(
           `UPDATE post_backups SET status='applied'
            WHERE id=$1 AND user_id=$2 AND status='restoring'`,
           [row.id, req.user.id]
@@ -1807,7 +1829,7 @@ router.post(
         });
       }
       if (liveUpdatedAt !== appliedVersionUpdatedAt) {
-        await query(
+        await client.query(
           `UPDATE post_backups SET status='applied'
            WHERE id=$1 AND user_id=$2 AND status='restoring'`,
           [row.id, req.user.id]
@@ -1820,9 +1842,14 @@ router.post(
 
       let restoredPost;
       try {
-        restoredPost = await updatePost(auth, row.blogger_blog_id, row.blogger_post_id, row.previous_html);
+        restoredPost = await updatePost(
+          auth,
+          row.blogger_blog_id,
+          row.blogger_post_id,
+          row.previous_html
+        );
       } catch (writeError) {
-        await query(
+        await client.query(
           `UPDATE post_backups SET status='applied'
            WHERE id=$1 AND user_id=$2 AND status='restoring'`,
           [row.id, req.user.id]
@@ -1830,20 +1857,15 @@ router.post(
         throw writeError;
       }
 
-      await query(
+      await client.query(
         `UPDATE post_backups
          SET status='restored',
              restored_at=now()
-         WHERE id=$1
-           AND user_id=$2
-           AND status='restoring'`,
-        [
-          row.id,
-          req.user.id
-        ]
+         WHERE id=$1 AND user_id=$2 AND status='restoring'`,
+        [row.id, req.user.id]
       );
 
-      await query(
+      await client.query(
         `UPDATE posts
          SET content_html=$1,
              content_text=$2,
@@ -1860,25 +1882,27 @@ router.post(
         ]
       );
 
-      await audit(
-        req.user.id,
-        'proposal_restored',
-        {
-          proposalId:
-            row.id,
-          postId:
-            row.post_id
-        }
-      );
-
-      res.json({
-        ok: true,
-        restoredBackupId:
-          row.id
+      await audit(req.user.id, 'proposal_restored', {
+        proposalId: row.id,
+        postId: row.post_id
       });
 
+      res.json({ ok: true, restoredBackupId: row.id });
     } catch (e) {
+      if (transactionOpen) {
+        try { await client.query('ROLLBACK'); } catch {}
+      }
       next(e);
+    } finally {
+      if (lockAcquired) {
+        try {
+          await client.query(
+            'SELECT pg_advisory_unlock(hashtextextended($1, 0))',
+            [lockKey]
+          );
+        } catch {}
+      }
+      client.release();
     }
   }
 );
