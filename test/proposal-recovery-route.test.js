@@ -42,3 +42,13 @@ test('recovery-only proposal view hides publish and reject actions before reveal
   assert.ok(detail.indexOf("$('reject').classList.add('hidden')") < detail.indexOf("currentProposal.status === 'pending'"));
   assert.ok(detail.includes("$('recover').classList.remove('hidden')"));
 });
+
+test('ambiguous Blogger write failures remain interrupted until read-only recovery verifies remote state', () => {
+  const start = routes.indexOf("'/proposals/:id/approve'");
+  const end = routes.indexOf("'/proposals/:id/recover'", start);
+  const approval = routes.slice(start, end);
+  const writeCatch = approval.slice(approval.indexOf('} catch (writeError)'), approval.indexOf('const appliedVersionUpdatedAt'));
+  assert.ok(writeCatch.includes('Keep the proposal in "applying"'));
+  assert.ok(!writeCatch.includes("SET status='pending'"));
+  assert.ok(approval.includes("SET status='pending'") , 'safe pre-write/read failures may still return to pending');
+});
