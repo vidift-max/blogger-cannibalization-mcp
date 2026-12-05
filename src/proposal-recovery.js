@@ -13,7 +13,7 @@ export function classifyInterruptedProposal({
   if (operation === 'applying') {
     const baseTime = Date.parse(baseUpdatedAt || '');
     if (!Number.isFinite(baseTime)) return { outcome: 'conflict', reason: 'base_version_unavailable' };
-    if (liveContent === proposedHtml && liveTime !== baseTime) {
+    if (liveContent === proposedHtml && liveTime > baseTime) {
       return { outcome: 'applied', updatedAt: liveUpdatedAt };
     }
     if (liveContent === previousHtml && liveTime === baseTime) {
@@ -25,7 +25,7 @@ export function classifyInterruptedProposal({
   if (operation === 'restoring') {
     const appliedTime = Date.parse(appliedVersionUpdatedAt || '');
     if (!Number.isFinite(appliedTime)) return { outcome: 'conflict', reason: 'applied_version_unavailable' };
-    if (liveContent === previousHtml && liveTime !== appliedTime) {
+    if (liveContent === previousHtml && liveTime > appliedTime) {
       return { outcome: 'restored', updatedAt: liveUpdatedAt };
     }
     if (liveContent === proposedHtml && liveTime === appliedTime) {
