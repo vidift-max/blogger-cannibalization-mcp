@@ -1,4 +1,5 @@
 import express from 'express';
+import { createHash } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { pool } from './db.js';
 import { sha256 } from './security.js';
@@ -65,7 +66,7 @@ dataExportRouter.get('/download', authorizeExport, async (req, res, next) => {
   let clientDisconnected = false;
   try {
     client = await pool.connect();
-    await client.query('BEGIN READ ONLY');
+    await client.query('BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
 
     const userCheck = await client.query(
       'SELECT id FROM app_users WHERE id=$1',
@@ -135,10 +136,12 @@ dataExportRouter.get('/download', authorizeExport, async (req, res, next) => {
     archive.append(JSON.stringify(columns.rows, null, 2), { name: 'schema-columns.json' });
 
     const counts = {};
+    const checksums = {};
     for (const table of TABLES) {
       const rowStream = Readable.from((async function* () {
         let lastId = 0;
         let total = 0;
+        const hash = createHash('sha256');
         while (true) {
           const result = await client.query(
             EXPORT_QUERIES[table],
@@ -155,6 +158,7 @@ dataExportRouter.get('/download', authorizeExport, async (req, res, next) => {
           if (result.rowCount < PAGE_SIZE) break;
         }
         counts[table] = total;
+        checksums[table] = hash.digest('hex');
       })());
       archive.append(rowStream, { name: `data/${table}.jsonl` });
     }
@@ -165,6 +169,7 @@ dataExportRouter.get('/download', authorizeExport, async (req, res, next) => {
       const rowCounts = {
         created_at: new Date().toISOString(),
         row_counts: counts,
+        sha256: checksums,
         total_rows: Object.values(counts).reduce((sum, count) => sum + count, 0)
       };
       yield JSON.stringify(rowCounts, null, 2);
