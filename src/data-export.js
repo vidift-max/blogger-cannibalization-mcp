@@ -32,7 +32,7 @@ export const dataExportRouter = express.Router();
 // compression work on Render's small free instance.
 let exportInProgress = false;
 // Fetch bounded pages to avoid one database round-trip per exported row.
-const PAGE_SIZE = 100;
+const PAGE_SIZE = 10;
 const MAX_ARCHIVE_BYTES = 128 * 1024 * 1024;
 
 // Every query is explicitly scoped to the authenticated owner.
