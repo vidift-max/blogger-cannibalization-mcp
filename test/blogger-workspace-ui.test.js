@@ -251,7 +251,8 @@ test('article approval and restore invalidate the local source version if Blogge
   const articleRouteEnd = routes.indexOf("\nrouter.", articleRestoreStart + 1);
   const articleRoutes = routes.slice(articleRouteStart, articleRouteEnd < 0 ? undefined : articleRouteEnd);
   assert.ok(articleRouteStart >= 0 && articleRestoreStart > articleRouteStart);
-  assert.equal((articleRoutes.match(/updated_at=\$3/g) || []).length, 2);
+  assert.equal((articleRoutes.match(/updated_at=\$3/g) || []).length, 3);
+  assert.ok(articleRoutes.includes('applied_version_updated_at=$3'));
   assert.ok(!routes.includes('updated_at=COALESCE($3,updated_at)'));
   assert.ok(routes.includes('updatedPost?.updated ? new Date(updatedPost.updated) : null'));
   assert.ok(routes.includes('restoredPost?.updated ? new Date(restoredPost.updated) : null'));
