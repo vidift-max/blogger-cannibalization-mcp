@@ -392,7 +392,8 @@
     ? analysis.findings
     : [];
 
-  const blogId = data?.blogId;
+  const blogId = data?.blogId == null ? '' : String(data.blogId).trim();
+  const validBlogId = /^[1-9]\\d*$/.test(blogId);
 
   const $ = id => document.getElementById(id);
 
@@ -433,9 +434,13 @@
 
 
   async function loadFeedMonitor() {
-    if (!blogId) return;
     const toggle = $('feedMonitorToggle');
     toggle.disabled = true;
+    if (!validBlogId) {
+      $('feedMonitorLabel').textContent = 'Blog não identificado — monitoramento indisponível';
+      showStatus($('feedMonitorStatus'), 'O ID do blog não foi encontrado nesta análise. Volte ao painel, carregue os blogs e abra a análise pelo botão do blog desejado.', 'error');
+      return;
+    }
     try {
       const response = await fetch('/api/blogs/' + encodeURIComponent(blogId) + '/feed-monitor', { credentials: 'same-origin', cache: 'no-store' });
       const result = await response.json();
@@ -455,6 +460,11 @@
 
   $('feedMonitorToggle').addEventListener('change', async event => {
     const toggle = event.target;
+    if (!validBlogId) {
+      toggle.checked = false;
+      toggle.disabled = true;
+      return;
+    }
     toggle.disabled = true;
     try {
       const response = await fetch('/api/blogs/' + encodeURIComponent(blogId) + '/feed-monitor', {
