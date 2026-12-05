@@ -37,6 +37,7 @@ on:
       - 'public/blogger-shell.css'
       - 'public/blogger-shell.js'
       - 'test/blogger-workspace-ui.test.js'
+      - 'test/blogger-sync-reconciliation.test.js'
       - 'src/index.js'
       - 'package.json'
       - '.github/workflows/admin-backup-ci.yml'
