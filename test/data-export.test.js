@@ -31,6 +31,9 @@ test('database export excludes credentials and uses a consistent read-only snaps
 
 test('export bounds memory, limits concurrent work, and writes to disk before responding', () => {
   assert.ok(source.includes('const PAGE_SIZE = 10'));
+  assert.ok(source.includes('for (const row of result.rows)'));
+  assert.ok(source.includes("logExportProgress('validation_started')"));
+  assert.ok(source.includes("logExportProgress('validation_completed', validation)"));
   assert.ok(source.includes('zlib: { level: 1 }'));
   assert.ok(source.includes('let exportInProgress = false'));
   assert.ok(source.includes('export_already_in_progress'));
@@ -267,6 +270,22 @@ test('ZIP entry CRC-32 is verified independently of JSONL SHA-256', async () => 
     bytes[dataOffset + 17] ^= 0x01;
     await writeFile(path, bytes);
     await assert.rejects(validateExportArchive(path), error => error.message === 'export_zip_crc_mismatch:data/blogs.jsonl');
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+
+test('archive validator reports entry progress and completion without changing validation results', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'export-test-'));
+  try {
+    const path = await makeArchive(directory, fixtureEntries());
+    const events = [];
+    const result = await validateExportArchive(path, { onProgress: event => events.push(event) });
+    assert.deepEqual(result, { tables: 1, totalRows: 1, sequences: 0 });
+    assert.ok(events.some(event => event.event === 'entry_started' && event.entry === 'manifest.json'));
+    assert.ok(events.some(event => event.event === 'entry_completed' && event.entry === 'data/blogs.jsonl'));
+    assert.equal(events.at(-1).event, 'completed');
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
