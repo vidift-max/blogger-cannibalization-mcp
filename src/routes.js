@@ -1378,7 +1378,8 @@ router.get(
           pb.base_updated_at,
           pb.applied_at,
           p.title,
-          p.url
+          p.url,
+          p.is_deleted AS post_deleted
          FROM post_backups pb
          JOIN posts p
            ON p.id=pb.post_id
@@ -1425,7 +1426,7 @@ router.get('/proposals/:id', currentUser, async (req, res, next) => {
     const result = await query(
       `SELECT pb.id,pb.post_id,pb.previous_html,pb.proposed_html,pb.status,
               pb.created_at,pb.base_updated_at,pb.applied_at,pb.restored_at,
-              p.title,p.url
+              p.title,p.url,p.is_deleted AS post_deleted
        FROM post_backups pb
        JOIN posts p ON p.id=pb.post_id
        WHERE pb.id=$1 AND pb.user_id=$2 AND p.user_id=$2`,
@@ -1623,7 +1624,8 @@ router.post(
              content_text=$2,
              updated_at=$3
          WHERE id=$4
-           AND user_id=$5`,
+           AND user_id=$5
+           AND is_deleted=FALSE`,
         [
           row.proposed_html,
           stripHtml(row.proposed_html),
