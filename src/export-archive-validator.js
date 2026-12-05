@@ -1,26 +1,18 @@
 import { createHash } from 'node:crypto';
 import { StringDecoder } from 'node:string_decoder';
 import yauzl from 'yauzl';
+import { crc32 } from 'node:zlib';
 
 const MAX_METADATA_BYTES = 8 * 1024 * 1024;
 const MAX_JSONL_LINE_CHARS = 8 * 1024 * 1024;
 const MAX_ENTRY_UNCOMPRESSED_BYTES = 128 * 1024 * 1024;
 const MAX_TOTAL_UNCOMPRESSED_BYTES = 128 * 1024 * 1024;
 
-const CRC32_TABLE = Uint32Array.from({ length: 256 }, (_, value) => {
-  let crc = value;
-  for (let bit = 0; bit < 8; bit += 1) {
-    crc = (crc & 1) ? (0xedb88320 ^ (crc >>> 1)) : (crc >>> 1);
-  }
-  return crc >>> 0;
-});
-
-function updateCrc32(crc, chunk) {
-  let value = crc;
-  for (const byte of chunk) {
-    value = CRC32_TABLE[(value ^ byte) & 0xff] ^ (value >>> 8);
-  }
-  return value >>> 0;
+// Node's native zlib implementation calculates the standard ZIP CRC-32
+// in optimized native code. The seed is the previous finalized CRC, allowing
+// the checksum to be updated incrementally for each streamed chunk.
+export function updateCrc32(crc, chunk) {
+  return crc32(chunk, crc);
 }
 
 function openZip(filePath) {
@@ -244,7 +236,7 @@ export async function validateExportArchive(filePath, { onProgress } = {}) {
       let lastByte = null;
       let metadata = '';
       let pendingLine = '';
-      let crc = 0xffffffff;
+      let crc = 0;
       let entryBytes = 0;
 
       zipFile.openReadStream(entry, (error, stream) => {
@@ -281,7 +273,7 @@ export async function validateExportArchive(filePath, { onProgress } = {}) {
           if (entryBytes !== entry.uncompressedSize) {
             return fail(new Error(`export_entry_size_mismatch:${entry.fileName}`));
           }
-          if (((crc ^ 0xffffffff) >>> 0) !== entry.crc32) {
+          if (crc !== entry.crc32) {
             return fail(new Error(`export_zip_crc_mismatch:${entry.fileName}`));
           }
           if (entry.fileName === 'manifest.json') manifestText = metadata;
