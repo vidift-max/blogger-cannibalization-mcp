@@ -6,6 +6,7 @@ import { handleEditorialMcp, handleReadOnlyEditorialFeed, getEditorialMcpConfig 
 import { refreshBloggerCatalog } from './routes.js';
 import { authorizeEditorialMcpRequest, editorialMcpUserId } from './editorial-mcp-auth.js';
 import { migrationControlRouter } from './migration-control.js';
+import { dataExportRouter } from './data-export.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -63,6 +64,7 @@ app.all('/feed/editorial', (req, res, next) => {
 }, handleReadOnlyEditorialFeed);
 app.post('/mcp', handleEditorialMcp);
 app.use('/internal/migrations', migrationControlRouter);
+app.use('/internal/data-export', dataExportRouter);
 app.use('/internal/editorial-sync', (req, res, next) => {
   const key = `editorial-sync:${req.ip}:${Math.floor(Date.now() / 60000)}`;
   const count = (buckets.get(key) || 0) + 1;
