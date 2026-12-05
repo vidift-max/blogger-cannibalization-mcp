@@ -613,6 +613,15 @@ router.post(
       try {
         await client.query('BEGIN');
 
+        // Mark the previous snapshot as absent first; each item returned by the
+        // complete Blogger pagination is reactivated by the upsert below.
+        await client.query(
+          `UPDATE posts
+           SET is_deleted=TRUE
+           WHERE blog_id=$1 AND user_id=$2`,
+          [owned.rows[0].id, req.user.id]
+        );
+
         for (const p of posts) {
           await client.query(
             `INSERT INTO posts(
@@ -638,7 +647,8 @@ router.post(
               content_html=EXCLUDED.content_html,
               content_text=EXCLUDED.content_text,
               labels=EXCLUDED.labels,
-              updated_at=EXCLUDED.updated_at`,
+              updated_at=EXCLUDED.updated_at,
+              is_deleted=FALSE`,
             [
               req.user.id,
               owned.rows[0].id,
@@ -703,7 +713,8 @@ router.post(
          JOIN blogs b ON b.id=p.blog_id
          WHERE p.blog_id=$1
            AND p.user_id=$2
-           AND b.user_id=$2`,
+           AND b.user_id=$2
+           AND p.is_deleted=FALSE`,
         [
           req.params.blogId,
           req.user.id
@@ -844,6 +855,7 @@ router.get(
          FROM posts
          WHERE blog_id=$1
            AND user_id=$2
+           AND is_deleted=FALSE
          ORDER BY id ASC`,
         [
           blog.id,
