@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 
 const migration = readFileSync(new URL('../db/migrations/001_initial.sql', import.meta.url), 'utf8');
 const routes = readFileSync(new URL('../src/routes.js', import.meta.url), 'utf8');
+const ui = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
 
 test('Blogger sync tracks remote deletion without deleting local post rows or backup references', () => {
   assert.match(migration, /is_deleted BOOLEAN NOT NULL DEFAULT FALSE/);
@@ -138,4 +139,12 @@ test('backup restoration claims status under a real transaction and row lock', (
   assert.ok(restore.includes("SET status='restoring'"));
   assert.ok(restore.includes("await client.query('COMMIT')"));
   assert.ok(restore.includes('transactionOpen = false'));
+});
+
+test('full scan reports actual imported post and page totals from the sync API response', () => {
+  assert.match(ui, /var syncResultsByBlog=\{\}/);
+  assert.match(ui, /syncResultsByBlog\[id\]=await api\('\/blogs\/'\+encodeURIComponent\(id\)\+'\/sync'/);
+  assert.match(ui, /total\.posts\+=Number\(result\.posts\|\|result\.synced\|\|0\)/);
+  assert.match(ui, /total\.pages\+=Number\(result\.pages\|\|0\)/);
+  assert.match(ui, /postagens e '\+syncTotals\.pages\+' páginas importadas/);
 });
