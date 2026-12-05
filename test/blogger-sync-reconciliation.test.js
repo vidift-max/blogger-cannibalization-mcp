@@ -45,6 +45,6 @@ test('removed Blogger posts cannot be approved or restored from old proposals', 
   const restoreStart = routes.indexOf("'/proposals/:id/restore'");
   const approve = routes.slice(approveStart, restoreStart);
   const restore = routes.slice(restoreStart, routes.indexOf("'/posts/:postId/proposals'", restoreStart));
-  assert.match(approve, /AND p\\.is_deleted=FALSE/);
-  assert.match(restore, /AND p\\.is_deleted=FALSE/);
+  assert.ok(approve.includes('AND p.is_deleted=FALSE'));
+  assert.ok(restore.includes('AND p.is_deleted=FALSE'));
 });
