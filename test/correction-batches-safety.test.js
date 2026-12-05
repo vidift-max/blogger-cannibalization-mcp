@@ -15,6 +15,18 @@ test('correction batches exclude deleted posts and retain the exact source versi
   assert.ok(add.includes('base_updated_at'));
 });
 
+test('adding correction batch items is atomic and serialized with blog synchronization', () => {
+  const start = batches.indexOf("'/correction-batches/:batchId/items'");
+  const end = batches.indexOf("'/correction-batches/:batchId/items/:itemId/proposal'", start + 20);
+  const route = batches.slice(start, end);
+  assert.ok(route.includes('pg_advisory_lock(hashtextextended($1, 0))'));
+  assert.ok(route.includes('FOR UPDATE'));
+  assert.ok(route.includes("await client.query('BEGIN')"));
+  assert.ok(route.includes("await client.query('COMMIT')"));
+  assert.ok(route.includes("await client.query('ROLLBACK')"));
+  assert.ok(route.includes('await updateBatchCounters(client, batch.id)'));
+});
+
 test('batch proposals reject deleted or changed articles and store their base timestamp', () => {
   const start = batches.indexOf("'/correction-batches/:batchId/items/:itemId/proposal'");
   const end = batches.indexOf("'/correction-batches/:batchId/items/:itemId'", start + 20);
