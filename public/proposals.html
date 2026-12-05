@@ -82,7 +82,7 @@ a{color:#2563eb;overflow-wrap:anywhere}
 
 <div id="actions">
 <button id="approve" class="green">✓ Aprovar e publicar no Blogger</button>
-<button id="reject" class="red">✕ Rejeitar proposta</button>
+<button id="recover" class="gray hidden" onclick="recoverProposal()">🔎 Verificar estado no Blogger</button>\n    <button id="reject" class="red">✕ Rejeitar proposta</button>
 </div>
 </section>
 </main>
@@ -181,7 +181,10 @@ function statusLabel(status) {
     pending: 'Pendente',
     applied: 'Publicado',
     rejected: 'Rejeitado',
-    restored: 'Restaurado'
+    restored: 'Restaurado',
+    applying: 'Publicação interrompida',
+    restoring: 'Restauração interrompida',
+    recovery_required: 'Requer verificação'
   };
   return labels[status] || status;
 }
@@ -398,10 +401,39 @@ async function openProposal(id) {
       $('approve').classList.toggle('hidden', Boolean(currentProposal.post_deleted));
       $('reject').classList.remove('hidden');
     }
+    if (['applying', 'restoring', 'recovery_required'].includes(currentProposal.status) && !currentProposal.post_deleted) {
+      $('actions').classList.remove('hidden');
+      $('recover').classList.remove('hidden');
+      $('recover').disabled = false;
+    }
 
     $('detail').scrollIntoView({ behavior: 'smooth' });
   } catch (error) {
     showDetailMessage(error.message, 'error');
+  }
+}
+
+async function recoverProposal() {
+  if (!currentProposal) return;
+  if (!confirm('A verificação consultará o artigo no Blogger e comparará conteúdo e versão. Ela não publica nem restaura nada. Continuar?')) return;
+  const button = $('recover');
+  button.disabled = true;
+  button.textContent = '⏳ Verificando...';
+  try {
+    const token = csrfToken();
+    if (!token) throw new Error('Token de segurança não encontrado. Atualize a página.');
+    const response = await fetch('/api/proposals/' + encodeURIComponent(currentProposal.id) + '/recover', {
+      method: 'POST', credentials: 'same-origin', headers: { 'x-csrf-token': token }
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.message || result.error || 'Não foi possível verificar a operação.');
+    showDetailMessage(result.message || 'Estado reconciliado.', 'success');
+    await loadProposals();
+    await openProposal(currentProposal.id);
+  } catch (error) {
+    showDetailMessage(error.message, 'error');
+    button.disabled = false;
+    button.textContent = '🔎 Verificar estado no Blogger';
   }
 }
 
