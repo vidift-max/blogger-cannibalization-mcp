@@ -97,6 +97,9 @@ function fixtureEntries({ checksumOverride, rowValue = { id: 1, title: 'safe tes
       columns: [],
       constraints: [],
       indexes: [],
+      triggers: [],
+      policies: [],
+      extensions: [],
       sequences: sequenceOverride
     })],
     ['data/blogs.jsonl', row],
@@ -213,11 +216,29 @@ test('manifest sequence metadata requires is_called', async () => {
     };
     const entries = fixtureEntries({ sequenceOverride: [sequence] }).map(([name, value]) =>
       name === 'schema-snapshot.json'
-        ? [name, JSON.stringify({ schema: 'public', tables: [{ table_name: 'blogs' }], columns: [], constraints: [], indexes: [], sequences: [sequence] })]
+        ? [name, JSON.stringify({ schema: 'public', tables: [{ table_name: 'blogs' }], columns: [], constraints: [], indexes: [], triggers: [], policies: [], extensions: [], sequences: [sequence] })]
         : [name, value]
     );
     const path = await makeArchive(directory, entries);
     await assert.rejects(validateExportArchive(path), /export_sequence_state_incomplete/);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+
+test('ZIP accepts and preserves complete sequence state including is_called=false', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'export-test-'));
+  try {
+    const sequence = {
+      table_schema: 'public', table_name: 'blogs', column_name: 'id',
+      sequence_schema: 'public', sequence_name: 'blogs_id_seq',
+      data_type: 'bigint', start_value: '1', min_value: '1', max_value: '9223372036854775807',
+      increment_by: '1', cycle: false, cache_size: '1',
+      last_value: '1', is_called: false, captured_at: '2026-12-05T00:00:00.000Z'
+    };
+    const path = await makeArchive(directory, fixtureEntries({ sequenceOverride: [sequence] }));
+    assert.deepEqual(await validateExportArchive(path), { tables: 1, totalRows: 1, sequences: 1 });
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
