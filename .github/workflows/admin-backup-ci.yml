@@ -1,5 +1,5 @@
 name: Admin Backup Center CI
-# Includes offline-safety and responsive-navigation checks for the static tablet demo.
+# Includes offline-safety, responsive-navigation, and demo-only Pages publication contract checks.
 
 on:
   pull_request:
