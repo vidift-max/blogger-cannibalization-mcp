@@ -1,4 +1,5 @@
 import express from 'express';
+import { Readable } from 'node:stream';
 import { pool } from './db.js';
 import { sha256 } from './security.js';
 
@@ -21,7 +22,9 @@ const EXPORT_QUERIES = {
 };
 const TABLES = Object.keys(EXPORT_QUERIES);
 
-const PAGE_SIZE = 200;
+// Keep both the PostgreSQL page and the ZIP entry buffer bounded on small
+// Render instances. Rows are serialized as they are read, not accumulated.
+const PAGE_SIZE = 100;
 
 async function authorizeExport(req, res, next) {
   try {
@@ -58,6 +61,7 @@ async function authorizeExport(req, res, next) {
 
 dataExportRouter.get('/download', authorizeExport, async (req, res, next) => {
   let client;
+  let archive;
   try {
     client = await pool.connect();
     await client.query('BEGIN READ ONLY');
@@ -79,8 +83,9 @@ dataExportRouter.get('/download', authorizeExport, async (req, res, next) => {
       [TABLES]
     );
 
-    const archive = (await import('archiver')).default('zip', {
-      zlib: { level: 6 }
+    archive = (await import('archiver')).default('zip', {
+      // Level 1 reduces CPU and transient memory pressure on the free instance.
+      zlib: { level: 1 }
     });
 
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
@@ -91,15 +96,19 @@ dataExportRouter.get('/download', authorizeExport, async (req, res, next) => {
       `attachment; filename="blogger-db-export-${timestamp}.zip"`
     );
     res.setHeader('X-Export-Format', 'jsonl-v1');
+
     archive.on('warning', error => {
       if (error.code !== 'ENOENT') {
         console.error('[data-export-warning]', error.message);
-        res.destroy(error);
+        if (!res.destroyed) res.destroy(error);
       }
     });
     archive.on('error', error => {
       console.error('[data-export-error]', error.message);
-      res.destroy(error);
+      if (!res.destroyed) res.destroy(error);
+    });
+    res.on('close', () => {
+      if (!res.writableEnded && archive) archive.abort();
     });
     archive.pipe(res);
 
@@ -121,39 +130,53 @@ dataExportRouter.get('/download', authorizeExport, async (req, res, next) => {
 
     const counts = {};
     for (const table of TABLES) {
-      let lastId = 0;
-      let total = 0;
-      const chunks = [];
-      while (true) {
-        const result = await client.query(
-          EXPORT_QUERIES[table],
-          [req.exportUserId, lastId, PAGE_SIZE]
-        );
-        if (!result.rowCount) break;
-        const lines = result.rows.map(row => JSON.stringify(row)).join('\n') + '\n';
-        chunks.push(lines);
-        total += result.rowCount;
-        lastId = Number(result.rows[result.rows.length - 1].id);
-        if (result.rowCount < PAGE_SIZE) break;
-      }
-      archive.append(chunks.join(''), { name: `data/${table}.jsonl` });
-      counts[table] = total;
+      const rowStream = Readable.from((async function* () {
+        let lastId = 0;
+        let total = 0;
+        while (true) {
+          const result = await client.query(
+            EXPORT_QUERIES[table],
+            [req.exportUserId, lastId, PAGE_SIZE]
+          );
+          if (!result.rowCount) break;
+
+          for (const row of result.rows) {
+            yield JSON.stringify(row) + '\n';
+          }
+
+          total += result.rowCount;
+          lastId = Number(result.rows[result.rows.length - 1].id);
+          if (result.rowCount < PAGE_SIZE) break;
+        }
+        counts[table] = total;
+      })());
+      archive.append(rowStream, { name: `data/${table}.jsonl` });
     }
 
-    archive.append(JSON.stringify({
-      created_at: new Date().toISOString(),
-      row_counts: counts,
-      total_rows: Object.values(counts).reduce((sum, count) => sum + count, 0)
-    }, null, 2), { name: 'row-counts.json' });
+    // Archiver consumes entries in order, so this stream sees all completed
+    // table counts without buffering any table's JSONL contents in memory.
+    archive.append(Readable.from((async function* () {
+      const rowCounts = {
+        created_at: new Date().toISOString(),
+        row_counts: counts,
+        total_rows: Object.values(counts).reduce((sum, count) => sum + count, 0)
+      };
+      yield JSON.stringify(rowCounts, null, 2);
+    })()), { name: 'row-counts.json' });
 
+    await archive.finalize();
     await client.query('COMMIT');
     client.release();
     client = null;
-    await archive.finalize();
   } catch (error) {
+    if (archive && !archive.destroyed) archive.abort();
     if (client) {
       try { await client.query('ROLLBACK'); } catch {}
       client.release();
+    }
+    if (res.headersSent) {
+      if (!res.destroyed) res.destroy(error);
+      return;
     }
     next(error);
   }
