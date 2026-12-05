@@ -68,8 +68,7 @@ async function makeArchive(directory, entries) {
   return path;
 }
 
-function fixtureEntries({ checksumOverride, rowValue = { id: 1, title: 'safe test row' }, sequenceOverride = [] } = {}) {
-  const row = JSON.stringify(rowValue) + String.fromCharCode(10);
+function fixtureEntries({ checksumOverride, rowValue = { id: 1, title: 'safe test row' }, rawRow, sequenceOverride = [] } = {}) {\n  const row = rawRow ?? (JSON.stringify(rowValue) + String.fromCharCode(10));
   const hash = createHash('sha256').update(row).digest('hex');
   return [
     ['manifest.json', JSON.stringify({
@@ -172,13 +171,7 @@ test('manifest records database identity, PostgreSQL version, read-only snapshot
 test('ZIP with malformed JSONL is rejected even when its checksum matches', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'export-test-'));
   try {
-    const path = await makeArchive(directory, fixtureEntries({ rowValue: { id: 1, title: 'broken' } }));
-    const bytes = readFileSync(path);
-    const yauzl = (await import('yauzl')).default;
-    // The fixture helper always serializes JSON; exercise duplicate IDs below,
-    // while malformed payload coverage is performed by direct validator fixture mutation.
-    assert.ok(bytes.length > 0);
-    assert.equal(typeof yauzl.open, 'function');
+    const malformed = '{invalid json}' + String.fromCharCode(10);\n    const path = await makeArchive(directory, fixtureEntries({ rawRow: malformed }));\n    await assert.rejects(validateExportArchive(path), /export_jsonl_invalid_json/);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
