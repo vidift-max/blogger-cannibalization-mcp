@@ -1182,7 +1182,8 @@ router.post(
           updated_at
          FROM posts
          WHERE id=$1
-           AND user_id=$2`,
+           AND user_id=$2
+           AND is_deleted=FALSE`,
         [
           req.params.postId,
           req.user.id
@@ -1490,6 +1491,7 @@ router.post(
              AND pb.user_id=$2
              AND p.user_id=$2
              AND b.user_id=$2
+             AND p.is_deleted=FALSE
            FOR UPDATE`,
           [
             req.params.id,
@@ -1690,6 +1692,7 @@ router.post(
            AND pb.user_id=$2
            AND p.user_id=$2
            AND b.user_id=$2
+             AND p.is_deleted=FALSE
          FOR UPDATE`,
         [
           req.params.id,
