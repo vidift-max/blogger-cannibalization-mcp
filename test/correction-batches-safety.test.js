@@ -80,3 +80,14 @@ test('removing correction batch items updates counters atomically and preserves 
   assert.ok(route.includes('pg_advisory_unlock(hashtextextended($1, 0))'));
 });
 
+
+test('creating correction batch proposals serializes with Blogger synchronization', () => {
+  const start = batches.indexOf("'/correction-batches/:batchId/items/:itemId/proposal'");
+  const end = batches.indexOf("'/correction-batches/:batchId/items/:itemId'", start + 20);
+  const route = batches.slice(start, end);
+  assert.ok(route.includes('pg_advisory_lock(hashtextextended($1, 0))'));
+  assert.ok(route.includes('pg_advisory_unlock(hashtextextended($1, 0))'));
+  assert.ok(route.includes("await client.query('BEGIN')"));
+  assert.ok(route.includes('FOR UPDATE OF cbi, p'));
+});
+
