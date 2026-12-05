@@ -1088,7 +1088,18 @@ router.post('/page-proposals/:id/reject', currentUser, requireCsrf, async (req, 
 });
 
 router.post('/page-proposals/:id/approve', currentUser, requireCsrf, async (req, res, next) => {
+  const lockClient = await pool.connect();
+  let lockKey;
+  let lockAcquired = false;
   try {
+    const target = await lockClient.query(
+      'SELECT blog_id FROM page_backups WHERE id=$1 AND user_id=$2',
+      [req.params.id, req.user.id]
+    );
+    if (!target.rowCount) return res.status(404).json({ error: 'page_proposal_not_found' });
+    lockKey = `blogger-blog:${req.user.id}:${target.rows[0].blog_id}`;
+    await lockClient.query('SELECT pg_advisory_lock(hashtextextended($1, 0))', [lockKey]);
+    lockAcquired = true;
     const result = await query(
       `SELECT pb.*,b.blogger_blog_id FROM page_backups pb JOIN blogs b ON b.id=pb.blog_id
        WHERE pb.id=$1 AND pb.user_id=$2 AND b.user_id=$2`,
@@ -1130,10 +1141,27 @@ router.post('/page-proposals/:id/approve', currentUser, requireCsrf, async (req,
     await audit(req.user.id, 'page_proposal_applied', { proposalId: proposal.id, blogId: proposal.blog_id });
     res.json({ ok: true, backupId: proposal.id, message: 'Página atualizada no Blogger. O backup anterior foi preservado.' });
   } catch (e) { next(e); }
+  finally {
+    if (lockAcquired) {
+      try { await lockClient.query('SELECT pg_advisory_unlock(hashtextextended($1, 0))', [lockKey]); } catch {}
+    }
+    lockClient.release();
+  }
 });
 
 router.post('/page-proposals/:id/restore', currentUser, requireCsrf, async (req, res, next) => {
+  const lockClient = await pool.connect();
+  let lockKey;
+  let lockAcquired = false;
   try {
+    const target = await lockClient.query(
+      'SELECT blog_id FROM page_backups WHERE id=$1 AND user_id=$2',
+      [req.params.id, req.user.id]
+    );
+    if (!target.rowCount) return res.status(404).json({ error: 'page_backup_not_found' });
+    lockKey = `blogger-blog:${req.user.id}:${target.rows[0].blog_id}`;
+    await lockClient.query('SELECT pg_advisory_lock(hashtextextended($1, 0))', [lockKey]);
+    lockAcquired = true;
     const result = await query(
       `SELECT pb.*,b.blogger_blog_id FROM page_backups pb JOIN blogs b ON b.id=pb.blog_id
        WHERE pb.id=$1 AND pb.user_id=$2 AND b.user_id=$2`,
@@ -1169,6 +1197,12 @@ router.post('/page-proposals/:id/restore', currentUser, requireCsrf, async (req,
     await audit(req.user.id, 'page_proposal_restored', { proposalId: backup.id, blogId: backup.blog_id });
     res.json({ ok: true, backupId: backup.id, message: 'Backup restaurado no Blogger.' });
   } catch (e) { next(e); }
+  finally {
+    if (lockAcquired) {
+      try { await lockClient.query('SELECT pg_advisory_unlock(hashtextextended($1, 0))', [lockKey]); } catch {}
+    }
+    lockClient.release();
+  }
 });
 
 /* Reconcile interrupted Blogger page writes without sending a write. */
