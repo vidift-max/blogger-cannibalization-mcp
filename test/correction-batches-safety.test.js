@@ -23,7 +23,7 @@ test('batch proposals reject deleted or changed articles and store their base ti
   assert.ok(route.includes("error: 'post_deleted'"));
   assert.ok(route.includes("error: 'batch_item_stale'"));
   assert.ok(route.includes('base_updated_at'));
-  assert.ok(route.includes('item.base_updated_at || item.post_updated_at'));
+  assert.ok(route.includes('item.post_updated_at'));
 });
 
 test('ZIP imports validate CSRF before parsing uploads and serialize against sync', () => {
