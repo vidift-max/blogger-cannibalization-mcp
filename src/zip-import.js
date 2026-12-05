@@ -192,10 +192,12 @@ export function createZipImportRouter({
   router.post(
     '/blogs/:blogId/import-corrections',
     currentUser,
-    receiveZip,
     requireCsrf,
+    receiveZip,
     async (req, res, next) => {
       const client = await pool.connect();
+      let lockKey;
+      let lockAcquired = false;
 
       try {
         if (!req.file?.buffer) {
@@ -219,6 +221,13 @@ export function createZipImportRouter({
         }
 
         const blog = blogResult.rows[0];
+        lockKey = `blogger-blog:${req.user.id}:${blog.id}`;
+        await client.query(
+          'SELECT pg_advisory_lock(hashtextextended($1, 0))',
+          [lockKey]
+        );
+        lockAcquired = true;
+
         const files = await readZip(req.file.buffer);
         const manifestBuffer = files.get('manifest.json');
 
@@ -449,6 +458,14 @@ export function createZipImportRouter({
 
         next(error);
       } finally {
+        if (lockAcquired) {
+          try {
+            await client.query(
+              'SELECT pg_advisory_unlock(hashtextextended($1, 0))',
+              [lockKey]
+            );
+          } catch {}
+        }
         client.release();
       }
     }
