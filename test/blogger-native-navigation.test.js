@@ -30,7 +30,7 @@ test('layout and theme are distinct navigation destinations', () => {
 
 test('unsupported Blogger sections explain their real integration limits instead of fabricating data', () => {
   for (const id of ['estatisticas','comentarios','ganhos','layout','tema','lista-leitura']) {
-    assert.match(shell, new RegExp(id.replace('-', '\\-') + ':'));
+    assert.ok(shell.includes(id==='lista-leitura' ? "'lista-leitura':" : id+':'), `Missing destination ${id}`);
   }
   assert.match(shell, /Nenhum número será inventado/);
   assert.match(shell, /não estão conectadas nesta aplicação/);
