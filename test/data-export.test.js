@@ -127,3 +127,18 @@ test('legacy Render export uses a separate optional connection and same owner au
   assert.ok(source.includes('legacy_export_not_configured'));
   assert.ok(source.includes('streamDatabaseExport(req, res, next, pool)'));
 });
+
+test('manifest records database identity, PostgreSQL version, read-only snapshot and sequence state', () => {
+  assert.ok(source.includes("current_database() AS database_name"));
+  assert.ok(source.includes("current_setting('server_version') AS postgres_version"));
+  assert.ok(source.includes("current_setting('transaction_isolation') AS transaction_isolation"));
+  assert.ok(source.includes("current_setting('transaction_read_only') AS transaction_read_only"));
+  assert.ok(source.includes('snapshot_consistency:'));
+  assert.ok(source.includes('snapshot_consistency_scope:'));
+  assert.ok(source.includes('sequencesCapturedAt'));
+  assert.ok(source.includes('sequences_captured_at: sequencesCapturedAt'));
+  assert.ok(source.includes('sequence_state_is_transactional: false'));
+  assert.ok(source.includes('sequences: sequenceInfo.rows'));
+  assert.ok(source.includes('JOIN pg_sequences'));
+  assert.ok(source.includes('pg_depend'));
+});
