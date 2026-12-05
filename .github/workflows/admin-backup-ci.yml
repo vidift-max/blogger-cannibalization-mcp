@@ -23,6 +23,7 @@ on:
       - 'test/blogger-backup.test.js'
       - 'test/blogger-list-pagination.test.js'
       - 'test/blogger-demo-pagination.test.js'
+      - 'test/blogger-demo-safety.test.js'
       - 'test/blogger-shell-resilience.test.js'
       - 'test/backup-upload.test.js'
       - 'test/backup-restore.test.js'
