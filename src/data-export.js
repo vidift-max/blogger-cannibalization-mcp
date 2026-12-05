@@ -132,7 +132,7 @@ dataExportRouter.get('/download', authorizeExport, async (req, res, next) => {
     for (const table of TABLES) {
       const tableStream = new PassThrough({ highWaterMark: 64 * 1024 });
       tableStreams.set(table, tableStream);
-      archive.append(tableStream, { name: `data/\${table}.jsonl` });
+      archive.append(tableStream, { name: `data/${table}.jsonl` });
     }
     const countsStream = new PassThrough();
     archive.append(countsStream, { name: 'row-counts.json' });
@@ -141,7 +141,8 @@ dataExportRouter.get('/download', authorizeExport, async (req, res, next) => {
     // can fill a PassThrough buffer and wait forever for drain while Archiver
     // is still waiting for finalize() before consuming queued entries.
     let archiveError;
-    const archiveDone = archive.finalize().catch(error => { archiveError = error; });
+    const archiveDone = archive.finalize();
+    archiveDone.catch(error => { archiveError = error; });
     for (const table of TABLES) {
       if (res.destroyed) throw new Error('export_client_disconnected');
       const tableStream = tableStreams.get(table);
