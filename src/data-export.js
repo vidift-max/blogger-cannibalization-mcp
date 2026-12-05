@@ -255,6 +255,33 @@ async function streamDatabaseExport(req, res, next, exportPool) {
        ORDER BY table_class.relname`,
       [tables]
     );
+    const triggers = await client.query(
+      `SELECT table_class.relname AS table_name, trigger_info.tgname AS trigger_name,
+              pg_get_triggerdef(trigger_info.oid, true) AS definition,
+              trigger_info.tgenabled AS enabled
+       FROM pg_trigger trigger_info
+       JOIN pg_class table_class ON table_class.oid = trigger_info.tgrelid
+       JOIN pg_namespace table_ns ON table_ns.oid = table_class.relnamespace
+       WHERE NOT trigger_info.tgisinternal AND table_ns.nspname='public'
+         AND table_class.relname = ANY($1::text[])
+       ORDER BY table_class.relname, trigger_info.tgname`,
+      [tables]
+    );
+    const policies = await client.query(
+      `SELECT schemaname, tablename, policyname, permissive, roles, cmd, qual, with_check
+       FROM pg_policies
+       WHERE schemaname='public' AND tablename = ANY($1::text[])
+       ORDER BY tablename, policyname`,
+      [tables]
+    );
+    const extensions = await client.query(
+      `SELECT extension_info.extname AS extension_name,
+              extension_info.extversion AS version,
+              extension_schema.nspname AS schema
+       FROM pg_extension extension_info
+       JOIN pg_namespace extension_schema ON extension_schema.oid = extension_info.extnamespace
+       ORDER BY extension_info.extname`
+    );
     const schemaSnapshot = {
       captured_at: new Date().toISOString(),
       schema: 'public',
@@ -262,6 +289,9 @@ async function streamDatabaseExport(req, res, next, exportPool) {
       columns: columns.rows,
       constraints: constraints.rows,
       indexes: indexes.rows,
+      triggers: triggers.rows,
+      policies: policies.rows,
+      extensions: extensions.rows,
       sequences
     };
 
