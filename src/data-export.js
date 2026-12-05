@@ -108,6 +108,14 @@ async function streamDatabaseExport(req, res, next, exportPool) {
   let tempDir;
   let archivePath;
   const tableStreams = new Map();
+  const onClientClose = () => {
+    if (res.writableEnded) return;
+    const error = new Error('export_client_disconnected');
+    if (archive) archive.abort();
+    for (const stream of tableStreams.values()) stream.destroy(error);
+    if (output && !output.destroyed) output.destroy(error);
+  };
+  res.once('close', onClientClose);
   try {
     tempDir = await mkdtemp(join(tmpdir(), 'blogger-db-export-'));
     archivePath = join(tempDir, 'database-export.zip');
@@ -283,6 +291,7 @@ async function streamDatabaseExport(req, res, next, exportPool) {
     console.error('[data-export-failed]', error?.message || 'unknown_export_error');
     next(error);
   } finally {
+    res.off('close', onClientClose);
     if (output && !output.destroyed) output.destroy();
     if (tempDir) {
       try { await rm(tempDir, { recursive: true, force: true }); } catch (error) {
