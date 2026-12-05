@@ -79,7 +79,8 @@ test('restores a checksummed archive into an isolated empty PostgreSQL database'
         content_html: '<p>Restore fixture</p>',
         content_text: 'Restore fixture',
         labels: ['restore-ci'],
-        updated_at: null
+        updated_at: null,
+        is_deleted: false
       }]
     };
 
@@ -251,6 +252,8 @@ test('restores a checksummed archive into an isolated empty PostgreSQL database'
     );
     assert.deepEqual(counts.rows[0], { users: 1, blogs: 1, posts: 1 });
 
+    const restoredPost = await restoreClient.query('SELECT is_deleted FROM posts WHERE blogger_post_id=$1', ['restore-ci-post']);
+    assert.equal(restoredPost.rows[0].is_deleted, false, 'restored posts must retain their live/deleted state');
     const nextId = await restoreClient.query("SELECT nextval(pg_get_serial_sequence('public.app_users','id'))::bigint AS id");
     assert.equal(Number(nextId.rows[0].id), 502);
   } finally {
