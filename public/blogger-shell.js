@@ -41,7 +41,9 @@
       const card=document.createElement('div');
       card.className='bi-card';
       const heading=document.createElement('h2');
+      heading.id=id+'-heading';
       heading.textContent=items.find(item=>item.id===id).label;
+      panel.setAttribute('aria-labelledby',heading.id);
       const description=document.createElement('p');
       description.className='bi-muted';
       description.textContent=panelDescriptions[id];
