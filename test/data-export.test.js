@@ -54,7 +54,7 @@ test('ZIP archive starts consuming queued streams before producers write rows', 
   assert.ok(writeAt > finalizeAt, 'rows are written only after archive consumption starts');
   assert.match(source, /export_stream_closed_before_drain/);
   assert.match(source, /const archiveDone = archive\.finalize\(\)/);
-  assert.match(source, /archive\.finalize\(\)\.catch\(error => \{ archiveError = error; \}\)/);
+  assert.match(source, /archiveDone\.catch\(error => \{ archiveError = error; \}\)/);
 });
 
 test('export skips application tables absent from the connected database schema', () => {
