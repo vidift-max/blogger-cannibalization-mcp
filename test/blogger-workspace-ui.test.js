@@ -933,3 +933,22 @@ test('selecting a blog synchronizes its current Blogger articles before analyzin
   assert.ok(analyze > sync, 'Analysis must run only after synchronization succeeds.');
   assert.ok(selectedLoader.includes('if(!isCurrent())return;'));
 });
+
+test('refresh button reloads the selected blog from Blogger and refreshes its analysis', () => {
+  const handler = html.slice(html.indexOf("$('refresh').onclick="), html.indexOf("$('scan').onclick=scanAll"));
+  assert.ok(handler.includes('await loadBlogs();'));
+  assert.ok(handler.includes('await loadSelectedBlogData(true);'));
+  assert.ok(handler.includes('await loadStatus();'));
+  assert.ok(handler.includes("status('Blog atualizado e análise concluída."));
+});
+test('scan success count is incremented only after sync, profile, analysis, and feed all succeed', () => {
+  const start = html.indexOf('async function scanAll()');
+  const end = html.indexOf('\n  async function init()', start);
+  const scan = html.slice(start, end);
+  const increment = scan.indexOf('succeeded++;');
+  const sync = scan.indexOf("'/blogs/'+encodeURIComponent(id)+'/sync'");
+  const profile = scan.indexOf("'/blogs/'+encodeURIComponent(id)+'/overview'");
+  const analyze = scan.indexOf("'/blogs/'+encodeURIComponent(id)+'/analyze'");
+  const feed = scan.indexOf("'/blogs/'+encodeURIComponent(id)+'/share-feed'");
+  assert.ok(increment > feed && sync < profile && profile < analyze && analyze < feed);
+});
