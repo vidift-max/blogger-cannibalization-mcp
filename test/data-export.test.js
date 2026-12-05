@@ -32,3 +32,15 @@ test('ZIP export streams table rows with bounded memory and checksums', () => {
   assert.doesNotMatch(source, /chunks\.join/);
   assert.match(source, /if \(res\.destroyed\) throw new Error\('export_client_disconnected'\)/);
 });
+
+test('export covers every application table declared by migrations except credentials', () => {
+  const migrations = [
+    readFileSync(new URL('../db/migrations/001_initial.sql', import.meta.url), 'utf8'),
+    readFileSync(new URL('../db/migrations/002_editorial_sync.sql', import.meta.url), 'utf8')
+  ].join('\\n');
+  const declared = [...migrations.matchAll(/CREATE TABLE IF NOT EXISTS ([a-z_]+)/gi)]
+    .map(match => match[1])
+    .filter(table => !['oauth_tokens', 'user_sessions'].includes(table));
+  const queryKeys = [...source.matchAll(/^  ([a-z_]+):/gm)].map(match => match[1]);
+  assert.deepEqual([...queryKeys].sort(), [...declared].sort());
+});
