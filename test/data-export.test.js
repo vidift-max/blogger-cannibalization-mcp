@@ -56,7 +56,7 @@ async function makeArchive(directory, entries) {
 }
 
 function fixtureEntries({ checksumOverride } = {}) {
-  const row = JSON.stringify({ id: 1, title: 'safe test row' }) + '\\n';
+  const row = JSON.stringify({ id: 1, title: 'safe test row' }) + String.fromCharCode(10);
   const hash = createHash('sha256').update(row).digest('hex');
   return [
     ['manifest.json', JSON.stringify({
