@@ -301,6 +301,8 @@ export function createCorrectionBatchesRouter({
             p.url,
             p.blogger_post_id,
             p.updated_at AS post_updated_at,
+            p.is_deleted AS post_deleted,
+            cbi.base_updated_at,
 
             pb.status AS proposal_status,
             pb.change_count,
@@ -399,11 +401,13 @@ export function createCorrectionBatchesRouter({
             id,
             title,
             url,
-            content_html
+            content_html,
+            updated_at
           FROM posts
           WHERE id=ANY($1::bigint[])
             AND user_id=$2
             AND blog_id=$3
+            AND is_deleted=FALSE
           `,
           [
             normalizedPostIds,
@@ -427,13 +431,15 @@ export function createCorrectionBatchesRouter({
               batch_id,
               post_id,
               status,
-              original_html
+              original_html,
+              base_updated_at
             )
             VALUES (
               $1,
               $2,
               'pending',
-              $3
+              $3,
+              $4
             )
             ON CONFLICT (batch_id, post_id)
             DO NOTHING
@@ -442,7 +448,8 @@ export function createCorrectionBatchesRouter({
             [
               batchId,
               post.id,
-              post.content_html || ''
+              post.content_html || '',
+              post.updated_at
             ]
           );
 
@@ -532,6 +539,8 @@ export function createCorrectionBatchesRouter({
             cb.blog_id,
 
             p.content_html,
+            p.updated_at AS post_updated_at,
+            p.is_deleted AS post_deleted,
             p.title
 
           FROM correction_batch_items cbi
@@ -547,7 +556,7 @@ export function createCorrectionBatchesRouter({
             AND cb.user_id=$3
             AND p.user_id=$3
 
-          FOR UPDATE OF cbi
+          FOR UPDATE OF cbi, p
           `,
           [
             itemId,
@@ -566,6 +575,22 @@ export function createCorrectionBatchesRouter({
         }
 
         const item = itemResult.rows[0];
+
+        if (item.post_deleted) {
+          await client.query('ROLLBACK');
+          return res.status(409).json({
+            error: 'post_deleted',
+            message: 'O artigo foi removido do Blogger. Não é possível criar uma proposta para ele.'
+          });
+        }
+
+        if ((item.content_html || '') !== (item.original_html || '')) {
+          await client.query('ROLLBACK');
+          return res.status(409).json({
+            error: 'batch_item_stale',
+            message: 'O artigo mudou depois de entrar no lote. Atualize o lote e gere uma nova correção.'
+          });
+        }
 
         /*
          * Evita criar duas propostas pendentes
@@ -646,6 +671,7 @@ export function createCorrectionBatchesRouter({
             previous_html,
             proposed_html,
             change_count,
+            base_updated_at,
             status
           )
           VALUES (
@@ -654,6 +680,7 @@ export function createCorrectionBatchesRouter({
             $3,
             $4,
             $5,
+            $6,
             'pending'
           )
           RETURNING
@@ -668,7 +695,8 @@ export function createCorrectionBatchesRouter({
             item.post_id,
             previousHtml,
             html,
-            changeCount
+            changeCount,
+            item.base_updated_at || item.post_updated_at
           ]
         );
 
