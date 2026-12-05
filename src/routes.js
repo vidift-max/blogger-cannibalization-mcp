@@ -1585,16 +1585,21 @@ router.post(
         throw writeError;
       }
 
+      const appliedVersionUpdatedAt = updatedPost?.updated && Number.isFinite(Date.parse(updatedPost.updated))
+        ? updatedPost.updated
+        : null;
       await query(
         `UPDATE post_backups
          SET status='applied',
-             applied_at=now()
+             applied_at=now(),
+             applied_version_updated_at=$3
          WHERE id=$1
            AND user_id=$2
            AND status='applying'`,
         [
           row.id,
-          req.user.id
+          req.user.id,
+          appliedVersionUpdatedAt
         ]
       );
 
@@ -1722,9 +1727,11 @@ router.post(
         );
         throw readError;
       }
-      const appliedAt = new Date(row.applied_at || '').getTime();
-      const liveUpdatedAt = new Date(live.updated || '').getTime();
-      if (!Number.isFinite(appliedAt) || !Number.isFinite(liveUpdatedAt)) {
+      const appliedVersionUpdatedAt = row.applied_version_updated_at
+        ? Date.parse(row.applied_version_updated_at)
+        : NaN;
+      const liveUpdatedAt = live.updated ? Date.parse(live.updated) : NaN;
+      if (!Number.isFinite(appliedVersionUpdatedAt) || !Number.isFinite(liveUpdatedAt)) {
         await query(
           `UPDATE post_backups SET status='applied'
            WHERE id=$1 AND user_id=$2 AND status='restoring'`,
@@ -1732,10 +1739,10 @@ router.post(
         );
         return res.status(409).json({
           error: 'blogger_post_version_unavailable',
-          message: 'Não foi possível verificar a versão atual do artigo. O backup não foi restaurado.'
+          message: 'Não foi possível confirmar a versão exata publicada no Blogger. O backup não foi restaurado.'
         });
       }
-      if (liveUpdatedAt > appliedAt) {
+      if (liveUpdatedAt !== appliedVersionUpdatedAt) {
         await query(
           `UPDATE post_backups SET status='applied'
            WHERE id=$1 AND user_id=$2 AND status='restoring'`,
