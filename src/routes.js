@@ -749,7 +749,7 @@ router.get('/blogs', currentUser, async (req, res, next) => {
  */
 router.get('/blogs/:blogId/feed-monitor', currentUser, async (req, res, next) => {
   try {
-    if (!/^[1-9]\\d*$/.test(String(req.params.blogId || ''))) {
+    if (!/^[1-9]\d*$/.test(String(req.params.blogId || ''))) {
       return res.status(400).json({ error: 'invalid_blog_id' });
     }
     const owned = await query(
@@ -782,7 +782,7 @@ router.get('/blogs/:blogId/feed-monitor', currentUser, async (req, res, next) =>
 
 router.post('/blogs/:blogId/feed-monitor', currentUser, requireCsrf, async (req, res, next) => {
   try {
-    if (!/^[1-9]\\d*$/.test(String(req.params.blogId || ''))) {
+    if (!/^[1-9]\d*$/.test(String(req.params.blogId || ''))) {
       return res.status(400).json({ error: 'invalid_blog_id' });
     }
     const enabled = req.body?.enabled;
