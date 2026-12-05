@@ -115,43 +115,60 @@ dataExportRouter.get('/download', authorizeExport, async (req, res, next) => {
 
     const counts = {};
     const checksums = {};
+    const tableStreams = new Map();
+    for (const table of TABLES) {
+      const tableStream = new PassThrough({ highWaterMark: 64 * 1024 });
+      tableStreams.set(table, tableStream);
+      archive.append(tableStream, { name: \`data/\${table}.jsonl\` });
+    }
+    const countsStream = new PassThrough();
+    archive.append(countsStream, { name: 'row-counts.json' });
+
+    // Start ZIP consumption before writing table data. Otherwise a producer
+    // can fill a PassThrough buffer and wait forever for drain while Archiver
+    // is still waiting for finalize() before consuming queued entries.
+    const archiveDone = archive.finalize();
     for (const table of TABLES) {
       if (res.destroyed) throw new Error('export_client_disconnected');
+      const tableStream = tableStreams.get(table);
       let lastId = 0;
       let total = 0;
       let bytes = 0;
       const tableHash = createHash('sha256');
-      const tableStream = new PassThrough();
-      archive.append(tableStream, { name: `data/${table}.jsonl` });
-      while (true) {
-        if (res.destroyed) throw new Error('export_client_disconnected');
-        const result = await client.query(EXPORT_QUERIES[table], [req.exportUserId, lastId, PAGE_SIZE]);
-        if (!result.rowCount) break;
-        for (const row of result.rows) {
-          const line = JSON.stringify(row) + '\n';
-          tableHash.update(line);
-          bytes += Buffer.byteLength(line);
-          await writeChunk(tableStream, line);
+      try {
+        while (true) {
+          if (res.destroyed) throw new Error('export_client_disconnected');
+          const result = await client.query(EXPORT_QUERIES[table], [req.exportUserId, lastId, PAGE_SIZE]);
+          if (!result.rowCount) break;
+          for (const row of result.rows) {
+            const line = JSON.stringify(row) + '\n';
+            tableHash.update(line);
+            bytes += Buffer.byteLength(line);
+            await writeChunk(tableStream, line);
+          }
+          total += result.rowCount;
+          lastId = Number(result.rows[result.rows.length - 1].id);
+          if (result.rowCount < PAGE_SIZE) break;
         }
-        total += result.rowCount;
-        lastId = Number(result.rows[result.rows.length - 1].id);
-        if (result.rowCount < PAGE_SIZE) break;
+        tableStream.end();
+      } catch (error) {
+        tableStream.destroy(error);
+        throw error;
       }
-      tableStream.end();
       counts[table] = total;
       checksums[table] = { sha256: tableHash.digest('hex'), bytes };
     }
 
-    archive.append(JSON.stringify({
+    countsStream.end(JSON.stringify({
       created_at: new Date().toISOString(),
       row_counts: counts,
       table_checksums: checksums,
       total_rows: Object.values(counts).reduce((sum, count) => sum + count, 0)
-    }, null, 2), { name: 'row-counts.json' });
+    }, null, 2));
     await client.query('COMMIT');
     client.release();
     client = null;
-    await archive.finalize();
+    await archiveDone;
   } catch (error) {
     if (archive) archive.abort();
     if (client) {
