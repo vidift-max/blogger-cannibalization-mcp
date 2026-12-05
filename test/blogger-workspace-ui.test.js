@@ -140,6 +140,13 @@ test('page proposal mutation routes require CSRF and enforce the signed-in owner
   assert.ok(routes.includes('pb.user_id=$2 AND b.user_id=$2'));
 });
 
+test('page proposal UI offers a read-only recovery action for interrupted writes', () => {
+  assert.ok(html.includes("item.status==='recovery_required'"));
+  assert.ok(html.includes('recover-page-proposal'));
+  assert.ok(html.includes("'/page-proposals/'+encodeURIComponent(btn.dataset.id)+'/recover'"));
+  assert.ok(html.includes('Esta verificação é somente leitura'));
+});
+
 test('page proposal recovery is read-only and uses the per-blog lock', () => {
   const start = routes.indexOf("router.post('/page-proposals/:id/recover'");
   const end = routes.indexOf('\nrouter.', start + 1);
