@@ -148,6 +148,8 @@ async function streamDatabaseExport(req, res, next, exportPool) {
 
     archive = (await import('archiver')).default('zip', { zlib: { level: 1 } });
     output = createWriteStream(archivePath, { flags: 'wx' });
+    const outputDone = finished(output);
+    outputDone.catch(() => {});
     let archiveBytes = 0;
     const limiter = new Transform({
       transform(chunk, _encoding, callback) {
@@ -252,7 +254,7 @@ async function streamDatabaseExport(req, res, next, exportPool) {
     client.release();
     client = null;
     await archiveDone;
-    await finished(output);
+    await outputDone;
 
     const validation = await validateExportArchive(archivePath);
     const fileInfo = await stat(archivePath);
