@@ -576,11 +576,11 @@ body{background:#f8f9fa;color:var(--bi-ink)}
         status('Examinando blog '+(i+1)+' de '+blogs.length+': '+blog.name+'. Nenhuma alteração será publicada.','');
         try{
           await api('/blogs/'+encodeURIComponent(id)+'/sync',{method:'POST',body:'{}'});
-          succeeded++;
           var overview=await api('/blogs/'+encodeURIComponent(id)+'/overview');
           profilesByBlog[id]=overview.profile||{};
           analysesByBlog[id]=await api('/blogs/'+encodeURIComponent(id)+'/analyze',{method:'POST',body:'{}'});
           inventoriesByBlog[id]=await api('/blogs/'+encodeURIComponent(id)+'/share-feed');
+          succeeded++;
         }catch(blogError){
           failed++;
           blogScanErrors[id]=blogError.message;
@@ -613,8 +613,16 @@ body{background:#f8f9fa;color:var(--bi-ink)}
   $('refresh').onclick=async function(){
     if(refreshInProgress||scanInProgress)return;
     refreshInProgress=true;$('refresh').disabled=true;$('scan').disabled=true;$('refresh').setAttribute('aria-busy','true');
-    try{await loadBlogs();}
-    catch(error){status(error.message,'error');}
+    try{
+      await loadBlogs();
+      if(selectedBlogId){
+        status('Atualizando os dados atuais do blog selecionado. Nenhuma alteração será publicada.','');
+        await loadSelectedBlogData(true);
+        await loadStatus();
+        status('Blog atualizado e análise concluída. Nenhuma alteração foi publicada.','success');
+      }
+    }
+    catch(error){status('Não foi possível atualizar o blog: '+error.message,'error');}
     finally{refreshInProgress=false;$('refresh').disabled=false;$('scan').disabled=false;$('refresh').removeAttribute('aria-busy');}
   };
   $('scan').onclick=scanAll;
