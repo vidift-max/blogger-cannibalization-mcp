@@ -696,7 +696,7 @@ export function createCorrectionBatchesRouter({
             previousHtml,
             html,
             changeCount,
-            item.base_updated_at || item.post_updated_at
+            item.post_updated_at
           ]
         );
 
