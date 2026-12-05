@@ -62,6 +62,7 @@ async function authorizeExport(req, res, next) {
 dataExportRouter.get('/download', authorizeExport, async (req, res, next) => {
   let client;
   let archive;
+  let clientDisconnected = false;
   try {
     client = await pool.connect();
     await client.query('BEGIN READ ONLY');
@@ -72,6 +73,8 @@ dataExportRouter.get('/download', authorizeExport, async (req, res, next) => {
     );
     if (!userCheck.rowCount) {
       await client.query('ROLLBACK');
+      client.release();
+      client = null;
       return res.status(404).json({ error: 'export_user_not_found' });
     }
 
@@ -108,7 +111,10 @@ dataExportRouter.get('/download', authorizeExport, async (req, res, next) => {
       if (!res.destroyed) res.destroy(error);
     });
     res.on('close', () => {
-      if (!res.writableEnded && archive) archive.abort();
+      if (!res.writableEnded) {
+        clientDisconnected = true;
+        if (archive) archive.abort();
+      }
     });
     archive.pipe(res);
 
@@ -165,6 +171,7 @@ dataExportRouter.get('/download', authorizeExport, async (req, res, next) => {
     })()), { name: 'row-counts.json' });
 
     await archive.finalize();
+    if (clientDisconnected) throw new Error('export_client_disconnected');
     await client.query('COMMIT');
     client.release();
     client = null;
