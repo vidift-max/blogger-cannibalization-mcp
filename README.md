@@ -50,4 +50,4 @@ Nunca coloque `.env`, tokens, client secret ou chave de criptografia no GitHub.
 
 O arquivo `public/demo.html` é uma prévia estática e independente da interface. Ele usa somente dados fictícios no próprio HTML, não autentica contas, não consulta a API do Blogger, não envia dados e mantém as ações de backup/publicação desativadas. Pode ser aberto localmente em um navegador compatível.
 
-O endereço do arquivo no GitHub exibe o código-fonte, não a página renderizada. Ainda não há um endereço público de demonstração hospedada. A hospedagem só será configurada depois de confirmar uma opção gratuita e que não exponha credenciais, banco de dados ou conteúdo privado do projeto.
+O endereço do arquivo no GitHub exibe o código-fonte, não a página renderizada. Foi preparado um workflow manual para publicar **somente** essa página no GitHub Pages, sem backend ou dados reais. A primeira publicação ainda depende de integrar a alteração à branch padrão, habilitar GitHub Actions em Settings → Pages e executar o workflow manualmente. Consulte [o guia de publicação](docs/demo-pages-deployment.md). Até a conclusão dessas etapas, ainda não existe URL pública confirmada.
