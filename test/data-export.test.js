@@ -262,9 +262,9 @@ test('ZIP entry CRC-32 is verified independently of JSONL SHA-256', async () => 
       break;
     }
     assert.ok(dataOffset >= 0, 'stored JSONL local-file header must be found');
-    bytes[dataOffset + 5] ^= 0x01;
+    bytes[dataOffset + 17] ^= 0x01;
     await writeFile(path, bytes);
-    await assert.rejects(validateExportArchive(path), /export_zip_crc_mismatch:data\\/blogs\\.jsonl/);
+    await assert.rejects(validateExportArchive(path), error => error.message === 'export_zip_crc_mismatch:data/blogs.jsonl');
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
