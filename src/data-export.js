@@ -3,6 +3,22 @@ import { PassThrough } from 'node:stream';
 import { createHash } from 'node:crypto';
 import { pool } from './db.js';
 import { sha256 } from './security.js';
+import pg from 'pg';
+
+const { Pool } = pg;
+const legacyPool = process.env.LEGACY_DATABASE_URL
+  ? new Pool({
+      connectionString: process.env.LEGACY_DATABASE_URL,
+      ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : undefined,
+      max: 2,
+      connectionTimeoutMillis: 10000,
+      idleTimeoutMillis: 30000
+    })
+  : null;
+
+export async function closeLegacyExportPool() {
+  if (legacyPool) await legacyPool.end();
+}
 
 export const dataExportRouter = express.Router();
 
@@ -70,11 +86,11 @@ async function authorizeExport(req, res, next) {
   }
 }
 
-dataExportRouter.get('/download', authorizeExport, async (req, res, next) => {
+async function streamDatabaseExport(req, res, next, exportPool) {
   let client;
   let archive;
   try {
-    client = await pool.connect();
+    client = await exportPool.connect();
     await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
     const userCheck = await client.query('SELECT id FROM app_users WHERE id=$1', [req.exportUserId]);
     if (!userCheck.rowCount) {
@@ -203,4 +219,15 @@ dataExportRouter.get('/download', authorizeExport, async (req, res, next) => {
     }
     next(error);
   }
+}
+
+dataExportRouter.get('/download', authorizeExport, (req, res, next) =>
+  streamDatabaseExport(req, res, next, pool)
+);
+
+dataExportRouter.get('/legacy-download', authorizeExport, (req, res, next) => {
+  if (!legacyPool) {
+    return res.status(503).json({ error: 'legacy_export_not_configured' });
+  }
+  return streamDatabaseExport(req, res, next, legacyPool);
 });
