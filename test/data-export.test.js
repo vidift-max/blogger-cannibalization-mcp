@@ -44,3 +44,14 @@ test('export covers every application table declared by migrations except creden
   const queryKeys = [...source.matchAll(/^  ([a-z_]+):/gm)].map(match => match[1]);
   assert.deepEqual([...queryKeys].sort(), [...declared].sort());
 });
+
+test('ZIP archive starts consuming queued streams before producers write rows', () => {
+  const finalizeAt = source.indexOf('const archiveDone = archive.finalize()');
+  const writeAt = source.indexOf('await writeChunk(tableStream, line)');
+  const appendAt = source.indexOf('archive.append(tableStream');
+  assert.ok(appendAt >= 0, 'table streams are queued');
+  assert.ok(finalizeAt > appendAt, 'archive is finalized after streams are queued');
+  assert.ok(writeAt > finalizeAt, 'rows are written only after archive consumption starts');
+  assert.match(source, /export_stream_closed_before_drain/);
+  assert.match(source, /archiveDone\.catch\(error => \{ archiveError = error; \}\)/);
+});
