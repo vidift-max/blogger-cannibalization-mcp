@@ -726,19 +726,21 @@ test('backup and recovery is discoverable inside Settings and uses the protected
 });
 
 
-test('sidebar keeps Blogger core areas at top level and groups domain, AdSense and SEO beneath settings',()=>{
+test('sidebar follows Blogger core navigation and groups supplemental tools beneath settings',()=>{
   const shell=readFileSync(new URL('../public/blogger-shell.js',import.meta.url),'utf8');
-  assert.ok(shell.includes('items.slice(0,5)'));
-  assert.ok(shell.includes('items.slice(5)'));
+  assert.ok(shell.includes("items.filter(item=>item.group==='main')"));
+  assert.ok(shell.includes("items.filter(item=>item.group==='settings')"));
+  assert.ok(shell.includes("items.filter(item=>item.group==='action')"));
   assert.ok(shell.includes('bc-nav-group'));
   assert.ok(shell.includes('bc-nav-subitem'));
-  assert.ok(shell.indexOf('items.slice(0,5)')<shell.indexOf('items.slice(5)'));
+  assert.ok(shell.indexOf("items.filter(item=>item.group==='action')")<shell.indexOf("items.filter(item=>item.group==='main')"));
+  assert.ok(shell.indexOf("items.filter(item=>item.group==='main')")<shell.indexOf("items.filter(item=>item.group==='settings')"));
 });
 
 
 test('nested settings destinations retain Settings as their parent navigation context',()=>{
   const shell=readFileSync(new URL('../public/blogger-shell.js',import.meta.url),'utf8');
-  assert.ok(shell.includes("['dominio','adsense','seo'].includes(active.id)"));
+  assert.ok(shell.includes("if(active.group==='settings')"));
   assert.ok(shell.includes("settingsLink.setAttribute('aria-current','location')"));
 });
 
