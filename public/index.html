@@ -348,13 +348,13 @@ body{background:#f8f9fa;color:var(--bi-ink)}
     if(!articles.length){$('articleList').innerHTML='<div class="bi-empty">Nenhum artigo foi retornado pela análise. Verifique a sincronização.</div>';}
     else $('articleList').innerHTML=articles.map(function(a){
       var problems=a.problems||[];
-      var dots=problems.map(function(p,i){return '<button class="bi-dot '+riskClass(p)+' open-problem" data-article="'+esc(a.id)+'" data-problem="'+i+'" aria-label="Abrir alerta do artigo" title="Ver alerta"></button>';}).join('');
+      var dots=problems.map(function(p,i){var risk=p.risk==='HIGH'?'risco alto':p.risk==='MEDIUM'?'risco médio':'sugestão';return '<button class="bi-dot '+riskClass(p)+' open-problem" data-article="'+esc(a.id)+'" data-problem="'+i+'" aria-label="Abrir '+risk+' do artigo '+esc(a.title||'sem título')+'" title="Abrir '+risk+'"></button>';}).join('');
       return '<article class="bi-finding"><div class="bi-row"><h3>'+esc(a.title||'Artigo sem título')+'</h3><span>'+dots+'</span></div><div class="bi-muted">'+(problems.length?problems.length+' alerta(s)':'Sem alerta textual relevante')+'</div><div class="bi-actions"><button type="button" class="bi-btn edit-article" data-article="'+esc(a.id)+'">Editar artigo</button><a href="'+esc(a.url)+'" target="_blank" rel="noopener">Abrir artigo</a></div></article>';
     }).join('');
     var findings=data.findings||[];
     $('findingList').innerHTML=findings.length?findings.map(function(f){
       var names=(f.posts||[]).map(function(p){return p.title;}).join(' ↔ ');
-      return '<article class="bi-finding"><span class="bi-dot '+(f.risk==='HIGH'?'red':'orange')+'" aria-hidden="true"></span><strong>'+esc(f.classification||'Possível conflito')+'</strong><p>'+esc(names)+'</p><p class="bi-muted">Similaridade textual: '+Math.round((f.score||0)*100)+'%</p><p>'+esc(f.recommendation||'')+'</p></article>';
+      var riskLabel=f.risk==='HIGH'?'Risco alto':f.risk==='MEDIUM'?'Risco médio':'Sugestão';return '<article class="bi-finding"><span class="bi-dot '+(f.risk==='HIGH'?'red':f.risk==='MEDIUM'?'orange':'yellow')+'" aria-hidden="true"></span><strong>'+esc(f.classification||'Possível conflito')+'</strong><span class="bi-muted">'+riskLabel+'</span><p>'+esc(names)+'</p><p class="bi-muted">Similaridade textual: '+Math.round((f.score||0)*100)+'%</p><p>'+esc(f.recommendation||'')+'</p></article>';
     }).join(''):'<div class="bi-empty">Nenhum possível conflito foi identificado nesta análise. Isso não substitui a avaliação de dados do Search Console.</div>';
     document.querySelectorAll('.open-problem').forEach(function(btn){btn.onclick=function(){var article=articles.find(function(a){return String(a.id)===String(btn.dataset.article);});var p=article&&article.problems[Number(btn.dataset.problem)];if(article&&p)openProblem(article,p);};});
     bindArticleEditors(articles);
