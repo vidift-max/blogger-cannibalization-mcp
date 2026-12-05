@@ -10,7 +10,7 @@
   "scripts": {
     "start": "node src/index.js",
     "test": "node --test",
-    "check": "node --check src/index.js && node --check src/routes.js && node --check src/correction-batches.js && node --check src/zip-import.js && node --check src/proposal-recovery.js && node --check src/blogger.js && node --check src/security.js && node --check src/analysis.js && node --check src/db.js && node --check src/admin-backup.js && node --check src/admin-backup-progress.js && node --check src/backup-restore.js && node --check src/backup-upload.js && node --check scripts/restore-admin-backup.js",
+    "check": "node --check src/index.js && node --check src/routes.js && node --check src/correction-batches.js && node --check src/zip-import.js && node --check src/proposal-recovery.js && node --check src/blogger.js && node --check src/security.js && node --check src/analysis.js && node --check src/db.js && node --check src/admin-backup.js && node --check src/admin-backup-progress.js && node --check src/backup-restore.js && node --check src/backup-upload.js && node --check scripts/restore-admin-backup.js && node --check public/blogger-shell.js",
     "restore:admin-backup": "node scripts/restore-admin-backup.js"
   },
   "dependencies": {
