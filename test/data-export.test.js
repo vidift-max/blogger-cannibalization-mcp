@@ -15,7 +15,7 @@ const source = readFileSync(new URL('../src/data-export.js', import.meta.url), '
 test('database export scopes every table to the authenticated owner', () => {
   assert.match(source, /app_users WHERE id=\\$1 AND id>\\$2/);
   for (const table of ['blogs', 'posts', 'pages', 'post_backups', 'analysis_runs', 'sync_runs', 'audit_events', 'correction_batches']) {
-    assert.match(source, new RegExp(table + ' WHERE user_id=\\\\$1 AND id>\\\\$2'));
+    assert.ok(source.includes(`${table}: 'SELECT * FROM ${table} WHERE user_id=$1 AND id>$2`), `${table} query must be owner-scoped`);
   }
   assert.match(source, /correction_batches batch ON batch\\.id=item\\.batch_id/);
   assert.match(source, /WHERE batch\\.user_id=\\$1 AND item\\.id>\\$2/);
