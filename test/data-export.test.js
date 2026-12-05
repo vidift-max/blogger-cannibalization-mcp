@@ -111,7 +111,7 @@ test('completed ZIP passes central-directory, table-count, byte-count and SHA-25
   const directory = await mkdtemp(join(tmpdir(), 'export-test-'));
   try {
     const path = await makeArchive(directory, fixtureEntries());
-    assert.deepEqual(await validateExportArchive(path), { tables: 1, totalRows: 1 });
+    assert.deepEqual(await validateExportArchive(path), { tables: 1, totalRows: 1, sequences: 0 });
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
