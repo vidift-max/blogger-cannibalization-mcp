@@ -4,6 +4,24 @@ import yauzl from 'yauzl';
 
 const MAX_METADATA_BYTES = 8 * 1024 * 1024;
 const MAX_JSONL_LINE_CHARS = 8 * 1024 * 1024;
+const MAX_ENTRY_UNCOMPRESSED_BYTES = 128 * 1024 * 1024;
+const MAX_TOTAL_UNCOMPRESSED_BYTES = 128 * 1024 * 1024;
+
+const CRC32_TABLE = Uint32Array.from({ length: 256 }, (_, value) => {
+  let crc = value;
+  for (let bit = 0; bit < 8; bit += 1) {
+    crc = (crc & 1) ? (0xedb88320 ^ (crc >>> 1)) : (crc >>> 1);
+  }
+  return crc >>> 0;
+});
+
+function updateCrc32(crc, chunk) {
+  let value = crc;
+  for (const byte of chunk) {
+    value = CRC32_TABLE[(value ^ byte) & 0xff] ^ (value >>> 8);
+  }
+  return value >>> 0;
+}
 
 function openZip(filePath) {
   return new Promise((resolve, reject) => {
@@ -127,6 +145,7 @@ export async function validateExportArchive(filePath) {
     let schemaSnapshotText = '';
     const names = new Set();
     const tableStats = {};
+    let totalUncompressedBytes = 0;
 
     const fail = error => {
       if (settled) return;
@@ -187,6 +206,17 @@ export async function validateExportArchive(filePath) {
     zipFile.on('entry', entry => {
       if (names.has(entry.fileName)) return fail(new Error('export_duplicate_entry'));
       names.add(entry.fileName);
+      if (!Number.isSafeInteger(entry.uncompressedSize) || entry.uncompressedSize < 0 ||
+          entry.uncompressedSize > MAX_ENTRY_UNCOMPRESSED_BYTES) {
+        return fail(new Error('export_entry_uncompressed_size_invalid'));
+      }
+      totalUncompressedBytes += entry.uncompressedSize;
+      if (totalUncompressedBytes > MAX_TOTAL_UNCOMPRESSED_BYTES) {
+        return fail(new Error('export_total_uncompressed_size_exceeded'));
+      }
+      if (!Number.isInteger(entry.crc32) || entry.crc32 < 0 || entry.crc32 > 0xffffffff) {
+        return fail(new Error('export_entry_crc_missing'));
+      }
       const tableMatch = /^data\/([a-z_]+)\.jsonl$/.exec(entry.fileName);
       const isMetadata = ['manifest.json', 'row-counts.json', 'schema-columns.json', 'schema-snapshot.json'].includes(entry.fileName);
       const hash = tableMatch ? createHash('sha256') : null;
@@ -197,10 +227,14 @@ export async function validateExportArchive(filePath) {
       let lastByte = null;
       let metadata = '';
       let pendingLine = '';
+      let crc = 0xffffffff;
+      let entryBytes = 0;
 
       zipFile.openReadStream(entry, (error, stream) => {
         if (error) return fail(error);
         stream.on('data', chunk => {
+          entryBytes += chunk.length;
+          crc = updateCrc32(crc, chunk);
           if (isMetadata) {
             if (metadata.length + chunk.length > MAX_METADATA_BYTES) {
               stream.destroy(new Error('export_metadata_too_large'));
@@ -227,6 +261,12 @@ export async function validateExportArchive(filePath) {
         });
         stream.on('error', fail);
         stream.on('end', () => {
+          if (entryBytes !== entry.uncompressedSize) {
+            return fail(new Error(`export_entry_size_mismatch:${entry.fileName}`));
+          }
+          if (((crc ^ 0xffffffff) >>> 0) !== entry.crc32) {
+            return fail(new Error(`export_zip_crc_mismatch:${entry.fileName}`));
+          }
           if (entry.fileName === 'manifest.json') manifestText = metadata;
           if (entry.fileName === 'row-counts.json') countsText = metadata;
           if (entry.fileName === 'schema-columns.json') columnsText = metadata;

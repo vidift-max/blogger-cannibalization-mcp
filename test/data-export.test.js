@@ -56,9 +56,9 @@ test('export query map covers every non-credential application table in migratio
   assert.deepEqual([...queryKeys].sort(), [...declared].sort());
 });
 
-async function makeArchive(directory, entries) {
+async function makeArchive(directory, entries, { store = false } = {}) {
   const path = join(directory, 'fixture.zip');
-  const archive = archiver('zip', { zlib: { level: 1 } });
+  const archive = archiver('zip', store ? { store: true } : { zlib: { level: 1 } });
   const output = createWriteStream(path);
   archive.pipe(output);
   const outputDone = finished(output);
@@ -239,6 +239,32 @@ test('ZIP accepts and preserves complete sequence state including is_called=fals
     };
     const path = await makeArchive(directory, fixtureEntries({ sequenceOverride: [sequence] }));
     assert.deepEqual(await validateExportArchive(path), { tables: 1, totalRows: 1, sequences: 1 });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+
+test('ZIP entry CRC-32 is verified independently of JSONL SHA-256', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'export-test-'));
+  try {
+    const path = await makeArchive(directory, fixtureEntries(), { store: true });
+    const bytes = readFileSync(path);
+    const targetName = Buffer.from('data/blogs.jsonl');
+    let dataOffset = -1;
+    for (let offset = 0; offset <= bytes.length - 30; offset += 1) {
+      if (bytes.readUInt32LE(offset) !== 0x04034b50) continue;
+      const nameLength = bytes.readUInt16LE(offset + 26);
+      const extraLength = bytes.readUInt16LE(offset + 28);
+      const name = bytes.subarray(offset + 30, offset + 30 + nameLength);
+      if (!name.equals(targetName)) continue;
+      dataOffset = offset + 30 + nameLength + extraLength;
+      break;
+    }
+    assert.ok(dataOffset >= 0, 'stored JSONL local-file header must be found');
+    bytes[dataOffset + 17] ^= 0x01;
+    await writeFile(path, bytes);
+    await assert.rejects(validateExportArchive(path), error => error.message === 'export_zip_crc_mismatch:data/blogs.jsonl');
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
