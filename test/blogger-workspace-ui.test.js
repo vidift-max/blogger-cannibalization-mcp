@@ -147,6 +147,19 @@ test('page proposal UI offers a read-only recovery action for interrupted writes
   assert.ok(html.includes('Esta verificação é somente leitura'));
 });
 
+test('page approval and restore serialize against page recovery', () => {
+  for (const route of [
+    "router.post('/page-proposals/:id/approve'",
+    "router.post('/page-proposals/:id/restore'"
+  ]) {
+    const start = routes.indexOf(route);
+    const end = routes.indexOf("\nrouter.", start + 1);
+    const body = routes.slice(start, end < 0 ? undefined : end);
+    assert.ok(body.includes('pg_advisory_lock'));
+    assert.ok(body.includes('pg_advisory_unlock'));
+  }
+});
+
 test('page proposal recovery is read-only and uses the per-blog lock', () => {
   const start = routes.indexOf("router.post('/page-proposals/:id/recover'");
   const end = routes.indexOf('\nrouter.', start + 1);
