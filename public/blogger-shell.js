@@ -6,15 +6,59 @@
       document.querySelector('body > main');
     if (!content) return;
     const items = [
-      {href:'/#painel',label:'Visão geral',icon:'▦',id:'painel'},
-      {href:'/#conteudo',label:'Artigos',icon:'▤',id:'conteudo'},
-      {href:'/#paginas',label:'Páginas',icon:'▧',id:'paginas'},
-      {href:'/#estrutura',label:'Tema e esquema',icon:'▤',id:'estrutura'},
-      {href:'/#configuracoes',label:'Configurações',icon:'⚙',id:'configuracoes'},
-      {href:'/#dominio',label:'Domínio',icon:'↗',id:'dominio'},
-      {href:'/#adsense',label:'AdSense',icon:'◉',id:'adsense'},
-      {href:'/#seo',label:'SEO e canibalização',icon:'◎',id:'seo'}
+      {href:'/#painel',label:'Visão geral',icon:'▦',id:'painel',group:'main'},
+      {href:'/#conteudo',label:'Postagens',icon:'▤',id:'conteudo',group:'main'},
+      {href:'/#estatisticas',label:'Estatísticas',icon:'▥',id:'estatisticas',group:'main'},
+      {href:'/#comentarios',label:'Comentários',icon:'▧',id:'comentarios',group:'main'},
+      {href:'/#ganhos',label:'Ganhos',icon:'◉',id:'ganhos',group:'main'},
+      {href:'/#paginas',label:'Páginas',icon:'▧',id:'paginas',group:'main'},
+      {href:'/#layout',label:'Layout',icon:'▤',id:'layout',group:'main'},
+      {href:'/#tema',label:'Tema',icon:'▣',id:'tema',group:'main'},
+      {href:'/#configuracoes',label:'Configurações',icon:'⚙',id:'configuracoes',group:'main'},
+      {href:'/#lista-leitura',label:'Lista de leitura',icon:'▥',id:'lista-leitura',group:'main'},
+      {href:'https://www.blogger.com',label:'Ver blog',icon:'↗',id:'view-blog',group:'main',external:true},
+      {href:'https://www.blogger.com',label:'Nova postagem',icon:'＋',id:'new-post',group:'action',external:true},
+      {href:'/#dominio',label:'Domínio',icon:'↗',id:'dominio',group:'settings'},
+      {href:'/#adsense',label:'AdSense',icon:'◉',id:'adsense',group:'settings'},
+      {href:'/#seo',label:'SEO e canibalização',icon:'◎',id:'seo',group:'settings'}
     ];
+    const panelDescriptions = {
+      estatisticas:'O painel ainda não recebe métricas de visualizações, origem de tráfego ou desempenho pela integração atual. Nenhum número será inventado.',
+      comentarios:'A leitura e a moderação de comentários ainda não estão conectadas nesta aplicação. Use o painel oficial do Blogger para consultar e moderar comentários.',
+      ganhos:'Os dados de ganhos e a integração com AdSense não estão disponíveis nesta conexão. Esta área não estima nem exibe receita fictícia.',
+      layout:'A API atual não fornece a estrutura completa de layout e gadgets. Esta área orienta a inspeção manual no Blogger, sem afirmar que o layout foi lido.',
+      tema:'O HTML e as opções completas do tema não estão disponíveis pela integração atual. Nenhum tema será alterado por esta tela.',
+      'lista-leitura':'A Lista de leitura pertence à experiência do Blogger/Google e ainda não está integrada ao catálogo desta aplicação.'
+    };
+    Object.keys(panelDescriptions).forEach(id => {
+      if(document.getElementById(id)) return;
+      const panel=document.createElement('section');
+      panel.id=id;
+      panel.className='bi-panel';
+      panel.setAttribute('role','tabpanel');
+      panel.tabIndex=-1;
+      panel.hidden=true;
+      const card=document.createElement('div');
+      card.className='bi-card';
+      const heading=document.createElement('h2');
+      heading.textContent=items.find(item=>item.id===id).label;
+      const description=document.createElement('p');
+      description.className='bi-muted';
+      description.textContent=panelDescriptions[id];
+      const note=document.createElement('div');
+      note.className='bi-note';
+      note.textContent='Disponibilidade: não integrada nesta versão. A aplicação mostrará dados reais somente quando a fonte e a autorização estiverem implementadas.';
+      const link=document.createElement('a');
+      link.className='bi-btn secondary';
+      link.href='https://www.blogger.com';
+      link.target='_blank';
+      link.rel='noopener noreferrer';
+      link.textContent='Abrir Blogger';
+      card.append(heading,description,note,link);
+      panel.append(card);
+      const app=document.getElementById('app');
+      if(app) app.append(panel);
+    });
     if(!content.id)content.id='bc-main-content';
     if(!content.hasAttribute('tabindex'))content.setAttribute('tabindex','-1');
     if(!content.hasAttribute('aria-label'))content.setAttribute('aria-label','Conteúdo principal do Blogger Intelligence');
@@ -24,10 +68,12 @@
     sidebar.className='bc-sidebar';
     sidebar.id='bc-sidebar';
     sidebar.setAttribute('aria-label','Menu principal');
+    const navLink = item => '<a'+(item.group==='settings'?' class="bc-nav-subitem"':'')+(item.group==='action'?' class="bc-nav-primary"':'')+' href="'+item.href+'" data-section="'+item.id+'"'+(item.external?' target="_blank" rel="noopener noreferrer"':'')+'><span class="bc-nav-icon" aria-hidden="true">'+item.icon+'</span><span>'+item.label+'</span></a>';
     sidebar.innerHTML='<div class="bc-brand"><span class="bc-brand-mark" aria-hidden="true">B</span><span>Blogger<br>Intelligence</span></div><div class="bc-caption">Seu espaço de trabalho</div><nav class="bc-nav" aria-label="Navegação principal">'+
-      items.slice(0,5).map(item=>'<a href="'+item.href+'" data-section="'+item.id+'"><span class="bc-nav-icon" aria-hidden="true">'+item.icon+'</span><span>'+item.label+'</span></a>').join('')+
-      '<div class="bc-nav-group" aria-label="Mais configurações"><div class="bc-nav-subcaption">Configurações adicionais</div>'+items.slice(5).map(item=>'<a class="bc-nav-subitem" href="'+item.href+'" data-section="'+item.id+'"><span class="bc-nav-icon" aria-hidden="true">'+item.icon+'</span><span>'+item.label+'</span></a>').join('')+'</div>'+
-      '</nav><div class="bc-sidebar-note">Seu blog mantém a aparência original. A inteligência analisa os dados disponíveis e apresenta alertas discretos. Nenhuma alteração é aplicada sem sua aprovação.</div>';
+      items.filter(item=>item.group==='action').map(navLink).join('')+
+      items.filter(item=>item.group==='main').map(navLink).join('')+
+      '<div class="bc-nav-group" aria-label="Ferramentas adicionais"><div class="bc-nav-subcaption">Ferramentas adicionais</div>'+items.filter(item=>item.group==='settings').map(navLink).join('')+'</div>'+
+      '</nav><div class="bc-sidebar-note">Estrutura inspirada no Blogger. Recursos não integrados são identificados claramente; nenhuma alteração é aplicada sem sua aprovação.</div>';
     const workspace=document.createElement('div');
     workspace.className='bc-workspace';
     const top=document.createElement('div');
@@ -99,18 +145,38 @@
         if(link.dataset.section===active.id) link.setAttribute('aria-current','page');
         else link.removeAttribute('aria-current');
       });
-      if(['dominio','adsense','seo'].includes(active.id)){
+      if(active.group==='settings'){
         const settingsLink=sidebar.querySelector('[data-section="configuracoes"]');
         if(settingsLink)settingsLink.setAttribute('aria-current','location');
       }
       const heading=top.querySelector('.bc-context');
       if(heading){heading.innerHTML='';const strong=document.createElement('strong');strong.textContent=active.label;heading.append(strong);}
+      const pageTitle=document.getElementById('pageTitle');
+      if(pageTitle && active.id!=='view-blog' && active.id!=='new-post')pageTitle.textContent=active.label;
       const announcement='Área atual: '+active.label;
       if(announcement!==lastAnnouncedSection){live.textContent=announcement;lastAnnouncedSection=announcement;}
       menu.setAttribute('aria-label',shell.classList.contains('bc-menu-open')?'Fechar menu':'Abrir menu');
     };
     sidebar.querySelectorAll('.bc-nav a').forEach(link=>{
-      link.addEventListener('click',()=>{if(isMobile())closeMenu({restoreFocus:false});});
+      link.addEventListener('click',event=>{
+        if(link.dataset.section==='view-blog'){
+          const selected=document.getElementById('blogSelect');
+          const id=selected&&selected.value;
+          const blogButton=id&&document.querySelector('.choose-blog[data-id="'+CSS.escape(id)+'"]');
+          const urlNode=blogButton&&blogButton.closest('.bi-blog')&&blogButton.closest('.bi-blog').querySelector('.bi-muted');
+          const url=urlNode&&urlNode.textContent.trim();
+          try{
+            const parsed=new URL(url);
+            if(parsed.protocol==='http:'||parsed.protocol==='https:')link.href=parsed.href;
+            else throw new Error('URL inválida');
+          }catch(error){event.preventDefault();if(live)live.textContent='O endereço público deste blog ainda não está disponível.';}
+        }else if(link.dataset.section==='new-post'){
+          const id=document.getElementById('blogSelect')?.value;
+          if(id)link.href='https://www.blogger.com/blog/posts/'+encodeURIComponent(id);
+          else{event.preventDefault();if(live)live.textContent='Selecione um blog antes de abrir o painel para criar uma postagem.';}
+        }
+        if(isMobile())closeMenu({restoreFocus:false});
+      });
     });
     window.addEventListener('hashchange',markActive);
     window.addEventListener('pageshow',()=>{if(shell.classList.contains('bc-menu-open'))closeMenu({restoreFocus:false});markActive();});
