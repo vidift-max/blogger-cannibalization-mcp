@@ -1116,7 +1116,8 @@ router.post('/page-proposals/:id/approve', currentUser, requireCsrf, async (req,
     try {
       published = await updatePage(auth, proposal.blogger_blog_id, proposal.blogger_page_id, proposal.proposed_html);
     } catch (publishError) {
-      await query("UPDATE page_backups SET status='pending' WHERE id=$1 AND user_id=$2 AND status='applying'", [proposal.id, req.user.id]);
+      // Blogger may have accepted the update before the transport failed.
+      // Keep applying until the read-only recovery endpoint checks the live page.
       throw publishError;
     }
     const publishedUpdatedAt = published?.updated && Number.isFinite(Date.parse(published.updated))
@@ -1161,13 +1162,86 @@ router.post('/page-proposals/:id/restore', currentUser, requireCsrf, async (req,
     try {
       await updatePage(auth, backup.blogger_blog_id, backup.blogger_page_id, backup.previous_html);
     } catch (restoreError) {
-      await query("UPDATE page_backups SET status='applied' WHERE id=$1 AND user_id=$2 AND status='restoring'", [backup.id, req.user.id]);
+      // Do not assume a failed response means the remote restore did not happen.
       throw restoreError;
     }
     await query("UPDATE page_backups SET status='restored',restored_at=now() WHERE id=$1 AND user_id=$2 AND status='restoring'", [backup.id, req.user.id]);
     await audit(req.user.id, 'page_proposal_restored', { proposalId: backup.id, blogId: backup.blog_id });
     res.json({ ok: true, backupId: backup.id, message: 'Backup restaurado no Blogger.' });
   } catch (e) { next(e); }
+});
+
+/* Reconcile interrupted Blogger page writes without sending a write. */
+router.post('/page-proposals/:id/recover', currentUser, requireCsrf, async (req, res, next) => {
+  const client = await pool.connect();
+  let lockKey;
+  let lockAcquired = false;
+  try {
+    const target = await client.query(
+      'SELECT blog_id FROM page_backups WHERE id=$1 AND user_id=$2',
+      [req.params.id, req.user.id]
+    );
+    if (!target.rowCount) return res.status(404).json({ error: 'page_proposal_not_found' });
+    lockKey = `blogger-blog:${req.user.id}:${target.rows[0].blog_id}`;
+    await client.query('SELECT pg_advisory_lock(hashtextextended($1, 0))', [lockKey]);
+    lockAcquired = true;
+    await client.query('BEGIN');
+    const selected = await client.query(
+      `SELECT pb.*, b.blogger_blog_id
+       FROM page_backups pb JOIN blogs b ON b.id=pb.blog_id
+       WHERE pb.id=$1 AND pb.user_id=$2 AND b.user_id=$2
+       FOR UPDATE`,
+      [req.params.id, req.user.id]
+    );
+    if (!selected.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'page_proposal_not_found' });
+    }
+    const row = selected.rows[0];
+    const operation = row.status === 'recovery_required' ? row.interrupted_operation : row.status;
+    if (!['applying', 'restoring'].includes(operation) || !['applying', 'restoring', 'recovery_required'].includes(row.status)) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'page_proposal_not_interrupted' });
+    }
+    await client.query(
+      "UPDATE page_backups SET status='recovery_required', interrupted_operation=$3 WHERE id=$1 AND user_id=$2",
+      [row.id, req.user.id, operation]
+    );
+    await client.query('COMMIT');
+    const auth = await authForUser(req.user.id);
+    const live = await getPage(auth, row.blogger_blog_id, row.blogger_page_id);
+    const decision = classifyInterruptedProposal({
+      operation,
+      liveContent: live.content || '',
+      liveUpdatedAt: live.updated || null,
+      previousHtml: row.previous_html,
+      proposedHtml: row.proposed_html,
+      baseUpdatedAt: row.base_updated_at,
+      appliedVersionUpdatedAt: row.applied_version_updated_at
+    });
+    if (decision.outcome === 'conflict') {
+      await audit(req.user.id, 'page_proposal_recovery_conflict', { proposalId: row.id, operation, reason: decision.reason });
+      return res.status(409).json({ ok: false, status: 'recovery_required', reason: decision.reason, message: 'A versão da página no Blogger não corresponde com segurança ao histórico. Nenhuma alteração foi enviada; revise manualmente.' });
+    }
+    await client.query(
+      `UPDATE page_backups SET status=$3, interrupted_operation=NULL,
+       applied_at=CASE WHEN $3='applied' THEN COALESCE(applied_at,now()) ELSE applied_at END,
+       applied_version_updated_at=CASE WHEN $3='applied' AND $4::timestamptz IS NOT NULL THEN $4 ELSE applied_version_updated_at END,
+       restored_at=CASE WHEN $3='restored' THEN now() ELSE restored_at END
+       WHERE id=$1 AND user_id=$2 AND status='recovery_required'`,
+      [row.id, req.user.id, decision.outcome, decision.updatedAt || null]
+    );
+    await audit(req.user.id, 'page_proposal_recovery_completed', { proposalId: row.id, operation, outcome: decision.outcome });
+    return res.json({ ok: true, status: decision.outcome, message: 'Estado da página verificado no Blogger. Nenhuma publicação foi enviada durante a recuperação.' });
+  } catch (e) {
+    try { await client.query('ROLLBACK'); } catch {}
+    next(e);
+  } finally {
+    if (lockAcquired) {
+      try { await client.query('SELECT pg_advisory_unlock(hashtextextended($1, 0))', [lockKey]); } catch {}
+    }
+    client.release();
+  }
 });
 
 /*
