@@ -18,6 +18,7 @@ on:
       - 'private/admin-backup.html'
       - 'docs/admin-backups.md'
       - 'docs/backup-recovery-roadmap.md'
+      - 'docs/demo-pages-deployment.md'
       - 'docs/token-encryption-key-recovery.md'
       - 'test/admin-backup-contract.test.js'
       - 'test/admin-backup-progress.test.js'
@@ -25,6 +26,7 @@ on:
       - 'test/blogger-list-pagination.test.js'
       - 'test/blogger-demo-pagination.test.js'
       - 'test/blogger-demo-safety.test.js'
+      - 'test/demo-pages-workflow.test.js'
       - 'test/blogger-shell-resilience.test.js'
       - 'test/backup-upload.test.js'
       - 'test/backup-restore.test.js'
@@ -38,6 +40,7 @@ on:
       - 'src/index.js'
       - 'package.json'
       - '.github/workflows/admin-backup-ci.yml'
+      - '.github/workflows/demo-pages.yml'
 
 permissions:
   contents: read
