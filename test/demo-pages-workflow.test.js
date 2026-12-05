@@ -33,7 +33,7 @@ test('deployment guide clearly states setup, manual publication, and demo-only s
   assert.match(guide, /Settings → Pages/);
   assert.match(guide, /GitHub Actions/);
   assert.match(guide, /Run workflow/);
-  assert.match(guide, /somente.*public\/demo\.html/s);
+  assert.match(guide, /somente.*public\\/demo\\.html/s);
   assert.match(guide, /não publica alterações em nenhum blog/);
   assert.match(guide, /não há URL pública confirmada/);
 });
