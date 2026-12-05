@@ -18,11 +18,15 @@ import {
   listBlogs,
   listPosts,
   listPages,
+  getBlog,
   getPost,
-  updatePost
+  updatePost,
+  getPage,
+  updatePage
 } from './blogger.js';
 import { analyzePosts } from './analysis.js';
 import { countChangedSections } from './diff-count.js';
+import { classifyInterruptedProposal } from './proposal-recovery.js';
 
 export const router = express.Router();
 
@@ -134,6 +138,40 @@ async function audit(userId, eventType, details = {}) {
       JSON.stringify(details)
     ]
   );
+}
+
+async function updateCorrectionBatchItemsForProposal(proposalId, status) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const changed = await client.query(
+      `UPDATE correction_batch_items
+       SET status=$2, updated_at=NOW()
+       WHERE proposal_id=$1
+       RETURNING batch_id`,
+      [proposalId, status]
+    );
+    const batchIds = [...new Set(changed.rows.map(row => row.batch_id))];
+    for (const batchId of batchIds) {
+      await client.query(
+        `UPDATE correction_batches
+         SET total_items=(SELECT COUNT(*) FROM correction_batch_items WHERE batch_id=$1),
+             pending_items=(SELECT COUNT(*) FROM correction_batch_items WHERE batch_id=$1 AND status='pending'),
+             approved_items=(SELECT COUNT(*) FROM correction_batch_items WHERE batch_id=$1 AND status='approved'),
+             published_items=(SELECT COUNT(*) FROM correction_batch_items WHERE batch_id=$1 AND status='published'),
+             rejected_items=(SELECT COUNT(*) FROM correction_batch_items WHERE batch_id=$1 AND status='rejected'),
+             updated_at=NOW()
+         WHERE id=$1`,
+        [batchId]
+      );
+    }
+    await client.query('COMMIT');
+  } catch (error) {
+    try { await client.query('ROLLBACK'); } catch {}
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 
@@ -489,6 +527,31 @@ router.get('/blogs', currentUser, async (req, res, next) => {
 
 
 /*
+ * Perfil do blog: somente campos realmente expostos pela API oficial.
+ * Tema, gadgets e controles administrativos não são simulados.
+ */
+router.get('/blogs/:blogId/overview', currentUser, async (req, res, next) => {
+  try {
+    const owned = await query(
+      'SELECT blogger_blog_id FROM blogs WHERE id=$1 AND user_id=$2',
+      [req.params.blogId, req.user.id]
+    );
+    if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
+    const auth = await authForUser(req.user.id);
+    const profile = await getBlog(auth, owned.rows[0].blogger_blog_id);
+    await audit(req.user.id, 'blog_profile_inspected', {
+      blogId: String(req.params.blogId),
+      fields: ['name', 'description', 'url', 'locale', 'timeZone', 'updated', 'postsTotal', 'pagesTotal']
+    });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ profile });
+  } catch (e) {
+    next(e);
+  }
+});
+
+
+/*
  * ============================================================
  * FEED COMPLETO PARA COMPARTILHAMENTO COM CHATGPT
  * ============================================================
@@ -515,13 +578,24 @@ router.get(
         });
       }
 
-      const auth = await authForUser(req.user.id);
-      const bloggerBlogId = owned.rows[0].blogger_blog_id;
-
-      const [posts, pages] = await Promise.all([
-        listPosts(auth, bloggerBlogId),
-        listPages(auth, bloggerBlogId)
+      const [postRows, pageRows] = await Promise.all([
+        query(
+          `SELECT blogger_post_id,title,url,content_html,updated_at,labels
+           FROM posts
+           WHERE blog_id=$1 AND user_id=$2 AND is_deleted=FALSE
+           ORDER BY updated_at DESC NULLS LAST, id DESC`,
+          [req.params.blogId, req.user.id]
+        ),
+        query(
+          `SELECT blogger_page_id,title,url,content_html,updated_at
+           FROM blogger_pages
+           WHERE blog_id=$1 AND user_id=$2 AND is_deleted=FALSE
+           ORDER BY updated_at DESC NULLS LAST, id DESC`,
+          [req.params.blogId, req.user.id]
+        )
       ]);
+      const posts = postRows.rows.map(row => ({ type:'article', ...row }));
+      const pages = pageRows.rows.map(row => ({ type:'page', ...row }));
 
       await audit(
         req.user.id,
@@ -573,17 +647,42 @@ router.post(
         });
       }
 
-      const auth = await authForUser(req.user.id);
-
-      const posts = await listPosts(
-        auth,
-        owned.rows[0].blogger_blog_id
-      );
-
       const client = await pool.connect();
+      const lockKey = `blogger-blog:${req.user.id}:${owned.rows[0].id}`;
+      let lockAcquired = false;
+      let posts = [];
+      let pages = [];
 
       try {
+        await client.query(
+          'SELECT pg_advisory_lock(hashtextextended($1, 0))',
+          [lockKey]
+        );
+        lockAcquired = true;
+
+        // Fetch both complete remote snapshots while holding the shared blog lock.
+        // No local snapshot is changed unless both Blogger listings succeed.
+        const auth = await authForUser(req.user.id);
+        [posts, pages] = await Promise.all([
+          listPosts(auth, owned.rows[0].blogger_blog_id),
+          listPages(auth, owned.rows[0].blogger_blog_id)
+        ]);
+
         await client.query('BEGIN');
+
+        // Tombstone absent remote rows; preserve all rows and proposal backups.
+        await client.query(
+          `UPDATE posts
+           SET is_deleted=TRUE
+           WHERE blog_id=$1 AND user_id=$2`,
+          [owned.rows[0].id, req.user.id]
+        );
+        await client.query(
+          `UPDATE blogger_pages
+           SET is_deleted=TRUE
+           WHERE blog_id=$1 AND user_id=$2`,
+          [owned.rows[0].id, req.user.id]
+        );
 
         for (const p of posts) {
           await client.query(
@@ -610,7 +709,8 @@ router.post(
               content_html=EXCLUDED.content_html,
               content_text=EXCLUDED.content_text,
               labels=EXCLUDED.labels,
-              updated_at=EXCLUDED.updated_at`,
+              updated_at=EXCLUDED.updated_at,
+              is_deleted=FALSE`,
             [
               req.user.id,
               owned.rows[0].id,
@@ -620,6 +720,31 @@ router.post(
               p.content_html,
               stripHtml(p.content_html),
               p.labels,
+              p.updated_at
+            ]
+          );
+        }
+
+        for (const p of pages) {
+          await client.query(
+            `INSERT INTO blogger_pages(
+              user_id,blog_id,blogger_page_id,title,url,content_html,updated_at
+            )
+            VALUES($1,$2,$3,$4,$5,$6,$7)
+            ON CONFLICT(user_id,blog_id,blogger_page_id)
+            DO UPDATE SET
+              title=EXCLUDED.title,
+              url=EXCLUDED.url,
+              content_html=EXCLUDED.content_html,
+              updated_at=EXCLUDED.updated_at,
+              is_deleted=FALSE`,
+            [
+              req.user.id,
+              owned.rows[0].id,
+              p.blogger_page_id,
+              p.title,
+              p.url,
+              p.content_html,
               p.updated_at
             ]
           );
@@ -637,19 +762,30 @@ router.post(
 
         await client.query('COMMIT');
       } catch (e) {
-        await client.query('ROLLBACK');
+        try { await client.query('ROLLBACK'); } catch {}
         throw e;
       } finally {
+        if (lockAcquired) {
+          try {
+            await client.query(
+              'SELECT pg_advisory_unlock(hashtextextended($1, 0))',
+              [lockKey]
+            );
+          } catch {}
+        }
         client.release();
       }
 
       await audit(req.user.id, 'blog_synced', {
         blogId: owned.rows[0].id,
-        posts: posts.length
+        posts: posts.length,
+        pages: pages.length
       });
 
       res.json({
-        synced: posts.length
+        synced: posts.length,
+        posts: posts.length,
+        pages: pages.length
       });
     } catch (e) {
       next(e);
@@ -675,7 +811,8 @@ router.post(
          JOIN blogs b ON b.id=p.blog_id
          WHERE p.blog_id=$1
            AND p.user_id=$2
-           AND b.user_id=$2`,
+           AND b.user_id=$2
+           AND p.is_deleted=FALSE`,
         [
           req.params.blogId,
           req.user.id
@@ -816,6 +953,7 @@ router.get(
          FROM posts
          WHERE blog_id=$1
            AND user_id=$2
+           AND is_deleted=FALSE
          ORDER BY id ASC`,
         [
           blog.id,
@@ -964,6 +1102,262 @@ router.get(
 
 
 /*
+ * Propostas de edição de páginas Blogger — backup antes de qualquer publicação.
+ */
+router.post('/pages/:pageId/proposals', currentUser, requireCsrf, async (req, res, next) => {
+  try {
+    const { html, blogId } = req.body || {};
+    if (typeof html !== 'string' || !html.trim() || html.length > 1000000 || !blogId) {
+      return res.status(400).json({ error: 'invalid_page_proposal' });
+    }
+    const owned = await query('SELECT id,blogger_blog_id FROM blogs WHERE id=$1 AND user_id=$2', [blogId, req.user.id]);
+    if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
+    const auth = await authForUser(req.user.id);
+    const live = await getPage(auth, owned.rows[0].blogger_blog_id, req.params.pageId);
+    const saved = await query(
+      `INSERT INTO page_backups(user_id,blog_id,blogger_page_id,previous_html,proposed_html,base_updated_at)
+       VALUES($1,$2,$3,$4,$5,$6) RETURNING id,status,created_at`,
+      [req.user.id, owned.rows[0].id, String(req.params.pageId), live.content || '', html, live.updated || null]
+    );
+    await audit(req.user.id, 'page_proposal_created', { proposalId: saved.rows[0].id, blogId: owned.rows[0].id, bloggerPageId: String(req.params.pageId) });
+    res.status(201).json({ proposal: saved.rows[0], message: 'Proposta de página salva com backup do conteúdo atual. Nada foi publicado.' });
+  } catch (e) { next(e); }
+});
+
+router.get('/page-proposals', currentUser, async (req, res, next) => {
+  try {
+    const result = await query(
+      `SELECT pb.id,pb.blog_id,pb.blogger_page_id,pb.status,pb.created_at,pb.applied_at,b.name AS blog_name
+       FROM page_backups pb JOIN blogs b ON b.id=pb.blog_id
+       WHERE pb.user_id=$1 AND b.user_id=$1 ORDER BY pb.id DESC LIMIT 100`,
+      [req.user.id]
+    );
+    res.json({ proposals: result.rows });
+  } catch (e) { next(e); }
+});
+
+router.get('/page-proposals/:id', currentUser, async (req, res, next) => {
+  try {
+    const result = await query(
+      `SELECT pb.id,pb.blog_id,pb.blogger_page_id,pb.previous_html,pb.proposed_html,
+              pb.status,pb.created_at,pb.base_updated_at,pb.applied_at,pb.restored_at,b.name AS blog_name
+       FROM page_backups pb JOIN blogs b ON b.id=pb.blog_id
+       WHERE pb.id=$1 AND pb.user_id=$2 AND b.user_id=$2`,
+      [req.params.id, req.user.id]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: 'page_proposal_not_found' });
+    res.json({ proposal: result.rows[0] });
+  } catch (e) { next(e); }
+});
+
+router.post('/page-proposals/:id/reject', currentUser, requireCsrf, async (req, res, next) => {
+  try {
+    const result = await query(
+      `UPDATE page_backups pb SET status='rejected'
+       FROM blogs b
+       WHERE pb.id=$1 AND pb.blog_id=b.id AND pb.user_id=$2 AND b.user_id=$2
+         AND pb.status='pending'
+       RETURNING pb.id,pb.status`,
+      [req.params.id, req.user.id]
+    );
+    if (!result.rowCount) return res.status(409).json({ error: 'page_proposal_not_pending_or_not_found' });
+    await audit(req.user.id, 'page_proposal_rejected', { proposalId: result.rows[0].id });
+    res.json({ ok: true, proposal: result.rows[0], message: 'Proposta rejeitada. Nenhuma alteração foi publicada.' });
+  } catch (e) { next(e); }
+});
+
+router.post('/page-proposals/:id/approve', currentUser, requireCsrf, async (req, res, next) => {
+  const lockClient = await pool.connect();
+  let lockKey;
+  let lockAcquired = false;
+  try {
+    const target = await lockClient.query(
+      'SELECT blog_id FROM page_backups WHERE id=$1 AND user_id=$2',
+      [req.params.id, req.user.id]
+    );
+    if (!target.rowCount) return res.status(404).json({ error: 'page_proposal_not_found' });
+    lockKey = `blogger-blog:${req.user.id}:${target.rows[0].blog_id}`;
+    await lockClient.query('SELECT pg_advisory_lock(hashtextextended($1, 0))', [lockKey]);
+    lockAcquired = true;
+    const result = await query(
+      `SELECT pb.*,b.blogger_blog_id FROM page_backups pb JOIN blogs b ON b.id=pb.blog_id
+       WHERE pb.id=$1 AND pb.user_id=$2 AND b.user_id=$2`,
+      [req.params.id, req.user.id]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: 'page_proposal_not_found' });
+    const proposal = result.rows[0];
+    if (proposal.status !== 'pending') return res.status(409).json({ error: 'page_proposal_not_pending' });
+    const auth = await authForUser(req.user.id);
+    const live = await getPage(auth, proposal.blogger_blog_id, proposal.blogger_page_id);
+    const baseUpdatedAt = proposal.base_updated_at ? Date.parse(proposal.base_updated_at) : NaN;
+    const liveUpdatedAt = live.updated ? Date.parse(live.updated) : NaN;
+    if (!Number.isFinite(baseUpdatedAt) || !Number.isFinite(liveUpdatedAt)) {
+      return res.status(409).json({ error: 'blogger_page_version_unavailable', message: 'Não foi possível confirmar a versão atual da página no Blogger. A publicação foi bloqueada por segurança.' });
+    }
+    if (liveUpdatedAt !== baseUpdatedAt) {
+      return res.status(409).json({ error: 'blogger_page_changed', message: 'A página mudou no Blogger depois da criação da proposta. Gere uma nova proposta.' });
+    }
+    const claimed = await query(
+      "UPDATE page_backups SET status='applying' WHERE id=$1 AND user_id=$2 AND status='pending' RETURNING id",
+      [proposal.id, req.user.id]
+    );
+    if (!claimed.rowCount) return res.status(409).json({ error: 'page_proposal_not_pending' });
+    let published;
+    try {
+      published = await updatePage(auth, proposal.blogger_blog_id, proposal.blogger_page_id, proposal.proposed_html);
+    } catch (publishError) {
+      // Blogger may have accepted the update before the transport failed.
+      // Keep applying until the read-only recovery endpoint checks the live page.
+      throw publishError;
+    }
+    const publishedUpdatedAt = published?.updated && Number.isFinite(Date.parse(published.updated))
+      ? published.updated
+      : null;
+    await query(
+      "UPDATE page_backups SET status='applied',applied_at=now(),applied_version_updated_at=$3 WHERE id=$1 AND user_id=$2 AND status='applying'",
+      [proposal.id, req.user.id, publishedUpdatedAt]
+    );
+    await audit(req.user.id, 'page_proposal_applied', { proposalId: proposal.id, blogId: proposal.blog_id });
+    res.json({ ok: true, backupId: proposal.id, message: 'Página atualizada no Blogger. O backup anterior foi preservado.' });
+  } catch (e) { next(e); }
+  finally {
+    if (lockAcquired) {
+      try { await lockClient.query('SELECT pg_advisory_unlock(hashtextextended($1, 0))', [lockKey]); } catch {}
+    }
+    lockClient.release();
+  }
+});
+
+router.post('/page-proposals/:id/restore', currentUser, requireCsrf, async (req, res, next) => {
+  const lockClient = await pool.connect();
+  let lockKey;
+  let lockAcquired = false;
+  try {
+    const target = await lockClient.query(
+      'SELECT blog_id FROM page_backups WHERE id=$1 AND user_id=$2',
+      [req.params.id, req.user.id]
+    );
+    if (!target.rowCount) return res.status(404).json({ error: 'page_backup_not_found' });
+    lockKey = `blogger-blog:${req.user.id}:${target.rows[0].blog_id}`;
+    await lockClient.query('SELECT pg_advisory_lock(hashtextextended($1, 0))', [lockKey]);
+    lockAcquired = true;
+    const result = await query(
+      `SELECT pb.*,b.blogger_blog_id FROM page_backups pb JOIN blogs b ON b.id=pb.blog_id
+       WHERE pb.id=$1 AND pb.user_id=$2 AND b.user_id=$2`,
+      [req.params.id, req.user.id]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: 'page_backup_not_found' });
+    const backup = result.rows[0];
+    if (backup.status !== 'applied') return res.status(409).json({ error: 'page_backup_not_applied' });
+    const auth = await authForUser(req.user.id);
+    const live = await getPage(auth, backup.blogger_blog_id, backup.blogger_page_id);
+    const appliedVersionUpdatedAt = backup.applied_version_updated_at
+      ? Date.parse(backup.applied_version_updated_at)
+      : NaN;
+    const liveUpdatedAt = live.updated ? Date.parse(live.updated) : NaN;
+    if (!Number.isFinite(appliedVersionUpdatedAt) || !Number.isFinite(liveUpdatedAt)) {
+      return res.status(409).json({ error: 'blogger_page_version_unavailable', message: 'Não foi possível confirmar a versão exata publicada no Blogger. A restauração foi bloqueada por segurança.' });
+    }
+    if (liveUpdatedAt !== appliedVersionUpdatedAt) {
+      return res.status(409).json({ error: 'blogger_page_changed', message: 'A página não está mais na mesma versão publicada por esta proposta. A restauração foi bloqueada para preservar alterações posteriores.' });
+    }
+    const claimed = await query(
+      "UPDATE page_backups SET status='restoring' WHERE id=$1 AND user_id=$2 AND status='applied' RETURNING id",
+      [backup.id, req.user.id]
+    );
+    if (!claimed.rowCount) return res.status(409).json({ error: 'page_backup_not_applied' });
+    try {
+      await updatePage(auth, backup.blogger_blog_id, backup.blogger_page_id, backup.previous_html);
+    } catch (restoreError) {
+      // Do not assume a failed response means the remote restore did not happen.
+      throw restoreError;
+    }
+    await query("UPDATE page_backups SET status='restored',restored_at=now() WHERE id=$1 AND user_id=$2 AND status='restoring'", [backup.id, req.user.id]);
+    await audit(req.user.id, 'page_proposal_restored', { proposalId: backup.id, blogId: backup.blog_id });
+    res.json({ ok: true, backupId: backup.id, message: 'Backup restaurado no Blogger.' });
+  } catch (e) { next(e); }
+  finally {
+    if (lockAcquired) {
+      try { await lockClient.query('SELECT pg_advisory_unlock(hashtextextended($1, 0))', [lockKey]); } catch {}
+    }
+    lockClient.release();
+  }
+});
+
+/* Reconcile interrupted Blogger page writes without sending a write. */
+router.post('/page-proposals/:id/recover', currentUser, requireCsrf, async (req, res, next) => {
+  const client = await pool.connect();
+  let lockKey;
+  let lockAcquired = false;
+  try {
+    const target = await client.query(
+      'SELECT blog_id FROM page_backups WHERE id=$1 AND user_id=$2',
+      [req.params.id, req.user.id]
+    );
+    if (!target.rowCount) return res.status(404).json({ error: 'page_proposal_not_found' });
+    lockKey = `blogger-blog:${req.user.id}:${target.rows[0].blog_id}`;
+    await client.query('SELECT pg_advisory_lock(hashtextextended($1, 0))', [lockKey]);
+    lockAcquired = true;
+    await client.query('BEGIN');
+    const selected = await client.query(
+      `SELECT pb.*, b.blogger_blog_id
+       FROM page_backups pb JOIN blogs b ON b.id=pb.blog_id
+       WHERE pb.id=$1 AND pb.user_id=$2 AND b.user_id=$2
+       FOR UPDATE`,
+      [req.params.id, req.user.id]
+    );
+    if (!selected.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'page_proposal_not_found' });
+    }
+    const row = selected.rows[0];
+    const operation = row.status === 'recovery_required' ? row.interrupted_operation : row.status;
+    if (!['applying', 'restoring'].includes(operation) || !['applying', 'restoring', 'recovery_required'].includes(row.status)) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'page_proposal_not_interrupted' });
+    }
+    await client.query(
+      "UPDATE page_backups SET status='recovery_required', interrupted_operation=$3 WHERE id=$1 AND user_id=$2",
+      [row.id, req.user.id, operation]
+    );
+    await client.query('COMMIT');
+    const auth = await authForUser(req.user.id);
+    const live = await getPage(auth, row.blogger_blog_id, row.blogger_page_id);
+    const decision = classifyInterruptedProposal({
+      operation,
+      liveContent: live.content || '',
+      liveUpdatedAt: live.updated || null,
+      previousHtml: row.previous_html,
+      proposedHtml: row.proposed_html,
+      baseUpdatedAt: row.base_updated_at,
+      appliedVersionUpdatedAt: row.applied_version_updated_at
+    });
+    if (decision.outcome === 'conflict') {
+      await audit(req.user.id, 'page_proposal_recovery_conflict', { proposalId: row.id, operation, reason: decision.reason });
+      return res.status(409).json({ ok: false, status: 'recovery_required', reason: decision.reason, message: 'A versão da página no Blogger não corresponde com segurança ao histórico. Nenhuma alteração foi enviada; revise manualmente.' });
+    }
+    await client.query(
+      `UPDATE page_backups SET status=$3, interrupted_operation=NULL,
+       applied_at=CASE WHEN $3='applied' THEN COALESCE(applied_at,now()) ELSE applied_at END,
+       applied_version_updated_at=CASE WHEN $3='applied' AND $4::timestamptz IS NOT NULL THEN $4 ELSE applied_version_updated_at END,
+       restored_at=CASE WHEN $3='restored' THEN now() ELSE restored_at END
+       WHERE id=$1 AND user_id=$2 AND status='recovery_required'`,
+      [row.id, req.user.id, decision.outcome, decision.updatedAt || null]
+    );
+    await audit(req.user.id, 'page_proposal_recovery_completed', { proposalId: row.id, operation, outcome: decision.outcome });
+    return res.json({ ok: true, status: decision.outcome, message: 'Estado da página verificado no Blogger. Nenhuma publicação foi enviada durante a recuperação.' });
+  } catch (e) {
+    try { await client.query('ROLLBACK'); } catch {}
+    next(e);
+  } finally {
+    if (lockAcquired) {
+      try { await client.query('SELECT pg_advisory_unlock(hashtextextended($1, 0))', [lockKey]); } catch {}
+    }
+    client.release();
+  }
+});
+
+/*
  * ============================================================
  * CRIAÇÃO DE PROPOSTA INDIVIDUAL
  * ============================================================
@@ -990,10 +1384,12 @@ router.post(
       const r = await query(
         `SELECT
           id,
-          content_html
+          content_html,
+          updated_at
          FROM posts
          WHERE id=$1
-           AND user_id=$2`,
+           AND user_id=$2
+           AND is_deleted=FALSE`,
         [
           req.params.postId,
           req.user.id
@@ -1003,6 +1399,14 @@ router.post(
       if (!r.rowCount) {
         return res.status(404).json({
           error: 'post_not_found'
+        });
+      }
+
+      const baseUpdatedAt = r.rows[0].updated_at ? Date.parse(r.rows[0].updated_at) : NaN;
+      if (!Number.isFinite(baseUpdatedAt)) {
+        return res.status(409).json({
+          error: 'blogger_post_version_unavailable',
+          message: 'Sincronize este artigo com o Blogger antes de criar uma proposta. A versão original precisa ser verificada.'
         });
       }
 
@@ -1021,20 +1425,23 @@ router.post(
           post_id,
           previous_html,
           proposed_html,
-          change_count
+          change_count,
+          base_updated_at
         )
-        VALUES($1,$2,$3,$4,$5)
+        VALUES($1,$2,$3,$4,$5,$6)
         RETURNING
           id,
           status,
           created_at,
-          change_count`,
+          change_count,
+          base_updated_at`,
         [
           req.user.id,
           r.rows[0].id,
           previousHtml,
           html,
-          changeCount
+          changeCount,
+          r.rows[0].updated_at
         ]
       );
 
@@ -1174,9 +1581,11 @@ router.get(
           pb.status,
           pb.change_count,
           pb.created_at,
+          pb.base_updated_at,
           pb.applied_at,
           p.title,
-          p.url
+          p.url,
+          p.is_deleted AS post_deleted
          FROM post_backups pb
          JOIN posts p
            ON p.id=pb.post_id
@@ -1218,6 +1627,47 @@ router.get(
  * ============================================================
  */
 
+router.get('/proposals/:id', currentUser, async (req, res, next) => {
+  try {
+    const result = await query(
+      `SELECT pb.id,pb.post_id,pb.previous_html,pb.proposed_html,pb.status,
+              pb.created_at,pb.base_updated_at,pb.applied_at,pb.restored_at,
+              p.title,p.url,p.is_deleted AS post_deleted
+       FROM post_backups pb
+       JOIN posts p ON p.id=pb.post_id
+       WHERE pb.id=$1 AND pb.user_id=$2 AND p.user_id=$2`,
+      [req.params.id, req.user.id]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: 'proposal_not_found' });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ proposal: result.rows[0] });
+  } catch (e) { next(e); }
+});
+
+router.post('/proposals/:id/reject', currentUser, requireCsrf, async (req, res, next) => {
+  try {
+    const result = await query(
+      `UPDATE post_backups pb
+       SET status='rejected'
+       FROM posts p
+       WHERE pb.id=$1
+         AND pb.post_id=p.id
+         AND pb.user_id=$2
+         AND p.user_id=$2
+         AND pb.status='pending'
+       RETURNING pb.id,pb.post_id`,
+      [req.params.id, req.user.id]
+    );
+    if (!result.rowCount) return res.status(409).json({ error: 'proposal_not_pending_or_not_found' });
+    await updateCorrectionBatchItemsForProposal(result.rows[0].id, 'rejected');
+    await audit(req.user.id, 'proposal_rejected', {
+      proposalId: result.rows[0].id,
+      postId: result.rows[0].post_id
+    });
+    res.json({ ok: true, message: 'Proposta rejeitada. Nenhuma alteração foi enviada ao Blogger.' });
+  } catch (e) { next(e); }
+});
+
 router.post(
   '/proposals/:id/approve',
   currentUser,
@@ -1227,8 +1677,29 @@ router.post(
       await pool.connect();
 
     let row;
+    let lockKey;
+    let lockAcquired = false;
 
     try {
+      const target = await client.query(
+        `SELECT p.blog_id
+         FROM post_backups pb
+         JOIN posts p ON p.id=pb.post_id
+         WHERE pb.id=$1 AND pb.user_id=$2 AND p.user_id=$2`,
+        [req.params.id, req.user.id]
+      );
+
+      if (!target.rowCount) {
+        return res.status(404).json({ error: 'proposal_not_found' });
+      }
+
+      lockKey = `blogger-blog:${req.user.id}:${target.rows[0].blog_id}`;
+      await client.query(
+        'SELECT pg_advisory_lock(hashtextextended($1, 0))',
+        [lockKey]
+      );
+      lockAcquired = true;
+
       await client.query(
         'BEGIN'
       );
@@ -1249,6 +1720,7 @@ router.post(
              AND pb.user_id=$2
              AND p.user_id=$2
              AND b.user_id=$2
+             AND p.is_deleted=FALSE
            FOR UPDATE`,
           [
             req.params.id,
@@ -1283,80 +1755,109 @@ router.post(
         });
       }
 
-      await client.query(
+      const claimed = await client.query(
         `UPDATE post_backups
-         SET status=$1
-         WHERE id=$2
-           AND user_id=$3`,
-        [
-          'pending',
-          row.id,
-          req.user.id
-        ]
+         SET status='applying'
+         WHERE id=$1
+           AND user_id=$2
+           AND status='pending'`,
+        [row.id, req.user.id]
       );
+      if (!claimed.rowCount) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'proposal_not_pending' });
+      }
 
       await client.query(
         'COMMIT'
       );
 
-      const auth =
-        await authForUser(
-          req.user.id
+      let auth;
+      let live;
+      try {
+        auth = await authForUser(req.user.id);
+        live = await getPost(auth, row.blogger_blog_id, row.blogger_post_id);
+      } catch (readError) {
+        await query(
+          `UPDATE post_backups SET status='pending'
+           WHERE id=$1 AND user_id=$2 AND status='applying'`,
+          [row.id, req.user.id]
         );
+        throw readError;
+      }
 
-      const live =
-        await getPost(
-          auth,
-          row.blogger_blog_id,
-          row.blogger_post_id
+      const baseUpdatedAt = row.base_updated_at ? Date.parse(row.base_updated_at) : NaN;
+      const liveUpdatedAt = live.updated ? Date.parse(live.updated) : NaN;
+      if (!Number.isFinite(baseUpdatedAt) || !Number.isFinite(liveUpdatedAt)) {
+        await query(
+          `UPDATE post_backups SET status='pending'
+           WHERE id=$1 AND user_id=$2 AND status='applying'`,
+          [row.id, req.user.id]
         );
-
-      if (
-        row.local_updated_at &&
-        live.updated &&
-        new Date(live.updated) >
-          new Date(row.local_updated_at)
-      ) {
         return res.status(409).json({
-          error:
-            'blogger_post_changed',
-
-          message:
-            'O artigo mudou no Blogger desde a última sincronização. Sincronize novamente antes de aprovar.'
+          error: 'blogger_post_version_unavailable',
+          message: 'Não foi possível verificar a versão-base do artigo. Sincronize novamente e crie uma nova proposta.'
+        });
+      }
+      if (liveUpdatedAt !== baseUpdatedAt) {
+        await query(
+          `UPDATE post_backups SET status='pending'
+           WHERE id=$1 AND user_id=$2 AND status='applying'`,
+          [row.id, req.user.id]
+        );
+        return res.status(409).json({
+          error: 'blogger_post_changed',
+          message: 'O artigo mudou no Blogger desde a criação da proposta. Sincronize novamente e crie uma nova proposta.'
         });
       }
 
-      await updatePost(
-        auth,
-        row.blogger_blog_id,
-        row.blogger_post_id,
-        row.proposed_html
-      );
+      let updatedPost;
+      try {
+        updatedPost = await updatePost(
+          auth,
+          row.blogger_blog_id,
+          row.blogger_post_id,
+          row.proposed_html
+        );
+      } catch (writeError) {
+        // A transport error is ambiguous: Blogger may have accepted the write
+        // before the connection failed. Keep the proposal in "applying" so the
+        // read-only recovery flow can inspect Blogger before any retry.
+        throw writeError;
+      }
 
+      await updateCorrectionBatchItemsForProposal(row.id, 'published');
+
+      const appliedVersionUpdatedAt = updatedPost?.updated && Number.isFinite(Date.parse(updatedPost.updated))
+        ? updatedPost.updated
+        : null;
       await query(
         `UPDATE post_backups
          SET status='applied',
-             applied_at=now()
+             applied_at=now(),
+             applied_version_updated_at=$3
          WHERE id=$1
            AND user_id=$2
-           AND status='pending'`,
+           AND status='applying'`,
         [
           row.id,
-          req.user.id
+          req.user.id,
+          appliedVersionUpdatedAt
         ]
       );
 
       await query(
         `UPDATE posts
          SET content_html=$1,
-             content_text=$2
-         WHERE id=$3
-           AND user_id=$4`,
+             content_text=$2,
+             updated_at=$3
+         WHERE id=$4
+           AND user_id=$5
+           AND is_deleted=FALSE`,
         [
           row.proposed_html,
-          stripHtml(
-            row.proposed_html
-          ),
+          stripHtml(row.proposed_html),
+          updatedPost?.updated ? new Date(updatedPost.updated) : null,
           row.post_id,
           req.user.id
         ]
@@ -1389,6 +1890,151 @@ router.post(
       next(e);
 
     } finally {
+      if (lockAcquired) {
+        try {
+          await client.query(
+            'SELECT pg_advisory_unlock(hashtextextended($1, 0))',
+            [lockKey]
+          );
+        } catch {}
+      }
+      client.release();
+    }
+  }
+);
+
+
+/*
+ * Reconcile an interrupted apply/restore without issuing any Blogger write.
+ * The shared per-blog lock prevents racing a still-running mutation.
+ */
+router.post(
+  '/proposals/:id/recover',
+  currentUser,
+  requireCsrf,
+  async (req, res, next) => {
+    const client = await pool.connect();
+    let lockKey;
+    let lockAcquired = false;
+    let transactionOpen = false;
+
+    try {
+      const target = await client.query(
+        `SELECT p.blog_id
+         FROM post_backups pb
+         JOIN posts p ON p.id=pb.post_id
+         WHERE pb.id=$1 AND pb.user_id=$2 AND p.user_id=$2`,
+        [req.params.id, req.user.id]
+      );
+      if (!target.rowCount) return res.status(404).json({ error: 'proposal_not_found' });
+
+      lockKey = `blogger-blog:${req.user.id}:${target.rows[0].blog_id}`;
+      await client.query('SELECT pg_advisory_lock(hashtextextended($1, 0))', [lockKey]);
+      lockAcquired = true;
+
+      await client.query('BEGIN');
+      transactionOpen = true;
+      const selected = await client.query(
+        `SELECT pb.*, p.blogger_post_id, p.blog_id, p.is_deleted,
+                b.blogger_blog_id
+         FROM post_backups pb
+         JOIN posts p ON p.id=pb.post_id
+         JOIN blogs b ON b.id=p.blog_id
+         WHERE pb.id=$1 AND pb.user_id=$2
+           AND p.user_id=$2 AND b.user_id=$2
+         FOR UPDATE`,
+        [req.params.id, req.user.id]
+      );
+      if (!selected.rowCount) {
+        await client.query('ROLLBACK'); transactionOpen = false;
+        return res.status(404).json({ error: 'proposal_not_found' });
+      }
+
+      const row = selected.rows[0];
+      if (row.is_deleted) {
+        await client.query('ROLLBACK'); transactionOpen = false;
+        return res.status(409).json({ error: 'post_deleted', message: 'O artigo foi removido do Blogger; a recuperação automática foi bloqueada.' });
+      }
+      const operation = row.status === 'recovery_required'
+        ? row.interrupted_operation
+        : row.status;
+      if (!['applying', 'restoring'].includes(operation) || !['applying', 'restoring', 'recovery_required'].includes(row.status)) {
+        await client.query('ROLLBACK'); transactionOpen = false;
+        return res.status(409).json({ error: 'proposal_not_interrupted' });
+      }
+
+      await client.query(
+        `UPDATE post_backups
+         SET status='recovery_required', interrupted_operation=$3
+         WHERE id=$1 AND user_id=$2`,
+        [row.id, req.user.id, operation]
+      );
+      await client.query('COMMIT');
+      transactionOpen = false;
+
+      const auth = await authForUser(req.user.id);
+      const live = await getPost(auth, row.blogger_blog_id, row.blogger_post_id);
+      const decision = classifyInterruptedProposal({
+        operation,
+        liveContent: live.content || '',
+        liveUpdatedAt: live.updated || null,
+        previousHtml: row.previous_html,
+        proposedHtml: row.proposed_html,
+        baseUpdatedAt: row.base_updated_at,
+        appliedVersionUpdatedAt: row.applied_version_updated_at
+      });
+
+      if (decision.outcome === 'conflict') {
+        await audit(req.user.id, 'proposal_recovery_conflict', { proposalId: row.id, operation, reason: decision.reason });
+        return res.status(409).json({
+          ok: false, status: 'recovery_required', reason: decision.reason,
+          message: 'O conteúdo ou a versão no Blogger não corresponde com segurança ao histórico. Nenhuma alteração foi enviada; revise o artigo manualmente.'
+        });
+      }
+
+      const nextStatus = decision.outcome;
+      await client.query(
+        `UPDATE post_backups
+         SET status=$3,
+             interrupted_operation=NULL,
+             applied_at=CASE WHEN $3='applied' THEN COALESCE(applied_at, now()) ELSE applied_at END,
+             applied_version_updated_at=CASE WHEN $3='applied' AND $4::timestamptz IS NOT NULL THEN $4 ELSE applied_version_updated_at END,
+             restored_at=CASE WHEN $3='restored' THEN now() ELSE restored_at END
+         WHERE id=$1 AND user_id=$2 AND status='recovery_required'`,
+        [row.id, req.user.id, nextStatus, decision.updatedAt || null]
+      );
+
+      if (decision.outcome === 'applied') {
+        await updateCorrectionBatchItemsForProposal(row.id, 'published');
+      }
+
+      if ((decision.outcome === 'applied' || decision.outcome === 'restored') && decision.updatedAt) {
+        const html = decision.outcome === 'restored' ? row.previous_html : row.proposed_html;
+        await client.query(
+          `UPDATE posts SET content_html=$1, content_text=$2, updated_at=$3
+           WHERE id=$4 AND user_id=$5 AND is_deleted=FALSE`,
+          [html, stripHtml(html), new Date(decision.updatedAt), row.post_id, req.user.id]
+        );
+      }
+
+      await audit(req.user.id, 'proposal_recovery_completed', {
+        proposalId: row.id, operation, outcome: decision.outcome
+      });
+      res.json({
+        ok: true, status: decision.outcome,
+        message: decision.outcome === 'pending'
+          ? 'O Blogger ainda contém exatamente a versão original. A proposta voltou para Pendente; nenhuma publicação foi repetida.'
+          : decision.outcome === 'applied'
+            ? 'Confirmado: o conteúdo corrigido já está no Blogger. O histórico foi reconciliado sem publicar novamente.'
+            : 'Confirmado: o conteúdo original já está no Blogger. O backup foi marcado como restaurado sem repetir a restauração.'
+      });
+    } catch (e) {
+      if (transactionOpen) { try { await client.query('ROLLBACK'); } catch {} }
+      next(e);
+    } finally {
+      if (lockAcquired) {
+        try { await client.query('SELECT pg_advisory_unlock(hashtextextended($1, 0))', [lockKey]); } catch {}
+      }
       client.release();
     }
   }
@@ -1406,106 +2052,180 @@ router.post(
   currentUser,
   requireCsrf,
   async (req, res, next) => {
+    const client = await pool.connect();
+    let lockKey;
+    let lockAcquired = false;
+    let transactionOpen = false;
+
     try {
-      const r = await query(
+      const target = await client.query(
+        `SELECT p.blog_id
+         FROM post_backups pb
+         JOIN posts p ON p.id=pb.post_id
+         WHERE pb.id=$1 AND pb.user_id=$2 AND p.user_id=$2`,
+        [req.params.id, req.user.id]
+      );
+
+      if (!target.rowCount) {
+        return res.status(404).json({ error: 'backup_not_found' });
+      }
+
+      lockKey = `blogger-blog:${req.user.id}:${target.rows[0].blog_id}`;
+      await client.query(
+        'SELECT pg_advisory_lock(hashtextextended($1, 0))',
+        [lockKey]
+      );
+      lockAcquired = true;
+
+      await client.query('BEGIN');
+      transactionOpen = true;
+
+      const selected = await client.query(
         `SELECT
           pb.*,
           p.blogger_post_id,
           b.blogger_blog_id
          FROM post_backups pb
-         JOIN posts p
-           ON p.id=pb.post_id
-         JOIN blogs b
-           ON b.id=p.blog_id
+         JOIN posts p ON p.id=pb.post_id
+         JOIN blogs b ON b.id=p.blog_id
          WHERE pb.id=$1
            AND pb.user_id=$2
            AND p.user_id=$2
-           AND b.user_id=$2`,
-        [
-          req.params.id,
-          req.user.id
-        ]
+           AND b.user_id=$2
+           AND p.is_deleted=FALSE
+         FOR UPDATE`,
+        [req.params.id, req.user.id]
       );
 
-      if (!r.rowCount) {
-        return res.status(404).json({
-          error:
-            'backup_not_found'
-        });
+      if (!selected.rowCount) {
+        await client.query('ROLLBACK');
+        transactionOpen = false;
+        return res.status(404).json({ error: 'backup_not_found' });
       }
 
-      const row =
-        r.rows[0];
-
-      if (
-        row.status !== 'applied'
-      ) {
-        return res.status(409).json({
-          error:
-            'backup_not_applied'
-        });
+      const row = selected.rows[0];
+      if (row.status !== 'applied') {
+        await client.query('ROLLBACK');
+        transactionOpen = false;
+        return res.status(409).json({ error: 'backup_not_applied' });
       }
 
-      const auth =
-        await authForUser(
-          req.user.id
+      const claimed = await client.query(
+        `UPDATE post_backups
+         SET status='restoring'
+         WHERE id=$1 AND user_id=$2 AND status='applied'`,
+        [row.id, req.user.id]
+      );
+      if (!claimed.rowCount) {
+        await client.query('ROLLBACK');
+        transactionOpen = false;
+        return res.status(409).json({ error: 'backup_not_applied' });
+      }
+
+      await client.query('COMMIT');
+      transactionOpen = false;
+
+      let auth;
+      let live;
+      try {
+        auth = await authForUser(req.user.id);
+        live = await getPost(auth, row.blogger_blog_id, row.blogger_post_id);
+      } catch (readError) {
+        await client.query(
+          `UPDATE post_backups SET status='applied'
+           WHERE id=$1 AND user_id=$2 AND status='restoring'`,
+          [row.id, req.user.id]
         );
+        throw readError;
+      }
 
-      await updatePost(
-        auth,
-        row.blogger_blog_id,
-        row.blogger_post_id,
-        row.previous_html
-      );
+      const appliedVersionUpdatedAt = row.applied_version_updated_at
+        ? Date.parse(row.applied_version_updated_at)
+        : NaN;
+      const liveUpdatedAt = live.updated ? Date.parse(live.updated) : NaN;
+      if (!Number.isFinite(appliedVersionUpdatedAt) || !Number.isFinite(liveUpdatedAt)) {
+        await client.query(
+          `UPDATE post_backups SET status='applied'
+           WHERE id=$1 AND user_id=$2 AND status='restoring'`,
+          [row.id, req.user.id]
+        );
+        return res.status(409).json({
+          error: 'blogger_post_version_unavailable',
+          message: 'Não foi possível confirmar a versão exata publicada no Blogger. O backup não foi restaurado.'
+        });
+      }
+      if (liveUpdatedAt !== appliedVersionUpdatedAt) {
+        await client.query(
+          `UPDATE post_backups SET status='applied'
+           WHERE id=$1 AND user_id=$2 AND status='restoring'`,
+          [row.id, req.user.id]
+        );
+        return res.status(409).json({
+          error: 'blogger_post_changed',
+          message: 'O artigo mudou no Blogger depois da aplicação. O backup não foi restaurado para evitar sobrescrever alterações recentes.'
+        });
+      }
 
-      await query(
+      let restoredPost;
+      try {
+        restoredPost = await updatePost(
+          auth,
+          row.blogger_blog_id,
+          row.blogger_post_id,
+          row.previous_html
+        );
+      } catch (writeError) {
+        // The remote restore may have succeeded before the transport failed.
+        // Keep "restoring" so the read-only recovery endpoint can verify Blogger.
+        throw writeError;
+      }
+
+      await client.query(
         `UPDATE post_backups
          SET status='restored',
              restored_at=now()
-         WHERE id=$1
-           AND user_id=$2
-           AND status='applied'`,
-        [
-          row.id,
-          req.user.id
-        ]
+         WHERE id=$1 AND user_id=$2 AND status='restoring'`,
+        [row.id, req.user.id]
       );
 
-      await query(
+      await client.query(
         `UPDATE posts
          SET content_html=$1,
-             content_text=$2
-         WHERE id=$3
-           AND user_id=$4`,
+             content_text=$2,
+             updated_at=$3
+         WHERE id=$4
+           AND user_id=$5
+           AND is_deleted=FALSE`,
         [
           row.previous_html,
-          stripHtml(
-            row.previous_html
-          ),
+          stripHtml(row.previous_html),
+          restoredPost?.updated ? new Date(restoredPost.updated) : null,
           row.post_id,
           req.user.id
         ]
       );
 
-      await audit(
-        req.user.id,
-        'proposal_restored',
-        {
-          proposalId:
-            row.id,
-          postId:
-            row.post_id
-        }
-      );
-
-      res.json({
-        ok: true,
-        restoredBackupId:
-          row.id
+      await audit(req.user.id, 'proposal_restored', {
+        proposalId: row.id,
+        postId: row.post_id
       });
 
+      res.json({ ok: true, restoredBackupId: row.id });
     } catch (e) {
+      if (transactionOpen) {
+        try { await client.query('ROLLBACK'); } catch {}
+      }
       next(e);
+    } finally {
+      if (lockAcquired) {
+        try {
+          await client.query(
+            'SELECT pg_advisory_unlock(hashtextextended($1, 0))',
+            [lockKey]
+          );
+        } catch {}
+      }
+      client.release();
     }
   }
 );

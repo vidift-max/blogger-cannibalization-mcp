@@ -37,6 +37,14 @@ export function createCorrectionBatchesRouter({
    * ============================================================
    */
 
+  function sameTimestamp(a, b) {
+    if (!a && !b) return true;
+    if (!a || !b) return false;
+    const left = new Date(a).getTime();
+    const right = new Date(b).getTime();
+    return Number.isFinite(left) && Number.isFinite(right) && left === right;
+  }
+
   async function updateBatchCounters(db, batchId) {
     await db.query(
       `
@@ -301,6 +309,8 @@ export function createCorrectionBatchesRouter({
             p.url,
             p.blogger_post_id,
             p.updated_at AS post_updated_at,
+            p.is_deleted AS post_deleted,
+            cbi.base_updated_at,
 
             pb.status AS proposal_status,
             pb.change_count,
@@ -345,121 +355,75 @@ export function createCorrectionBatchesRouter({
     currentUser,
     requireCsrf,
     async (req, res, next) => {
+      const client = await pool.connect();
+      let lockKey;
+      let lockAcquired = false;
       try {
-        const batchId = req.params.batchId;
+        const postIds = Array.isArray(req.body?.postIds) ? req.body.postIds : [];
+        if (!postIds.length) return res.status(400).json({ error: 'post_ids_required' });
 
-        const postIds = Array.isArray(req.body?.postIds)
-          ? req.body.postIds
-          : [];
-
-        if (!postIds.length) {
-          return res.status(400).json({
-            error: 'post_ids_required'
-          });
+        const normalizedPostIds = [...new Set(postIds.map(Number).filter(Number.isSafeInteger).filter(id => id > 0))];
+        if (!normalizedPostIds.length || normalizedPostIds.length !== new Set(postIds).size) {
+          return res.status(400).json({ error: 'invalid_post_ids' });
         }
 
-        const normalizedPostIds = [
-          ...new Set(
-            postIds
-              .map(Number)
-              .filter(Number.isInteger)
-          )
-        ];
-
-        if (!normalizedPostIds.length) {
-          return res.status(400).json({
-            error: 'invalid_post_ids'
-          });
-        }
-
-        const batchResult = await query(
-          `
-          SELECT id, blog_id
-          FROM correction_batches
-          WHERE id=$1
-            AND user_id=$2
-          `,
-          [
-            batchId,
-            req.user.id
-          ]
+        const batchLookup = await client.query(
+          'SELECT id, blog_id FROM correction_batches WHERE id=$1 AND user_id=$2',
+          [req.params.batchId, req.user.id]
         );
+        if (!batchLookup.rowCount) return res.status(404).json({ error: 'batch_not_found' });
 
+        lockKey = `blogger-blog:${req.user.id}:${batchLookup.rows[0].blog_id}`;
+        await client.query('SELECT pg_advisory_lock(hashtextextended($1, 0))', [lockKey]);
+        lockAcquired = true;
+        await client.query('BEGIN');
+
+        const batchResult = await client.query(
+          'SELECT id, blog_id FROM correction_batches WHERE id=$1 AND user_id=$2 FOR UPDATE',
+          [req.params.batchId, req.user.id]
+        );
         if (!batchResult.rowCount) {
-          return res.status(404).json({
-            error: 'batch_not_found'
-          });
+          await client.query('ROLLBACK');
+          return res.status(404).json({ error: 'batch_not_found' });
         }
-
         const batch = batchResult.rows[0];
 
-        const postsResult = await query(
-          `
-          SELECT
-            id,
-            title,
-            url,
-            content_html
-          FROM posts
-          WHERE id=ANY($1::bigint[])
-            AND user_id=$2
-            AND blog_id=$3
-          `,
-          [
-            normalizedPostIds,
-            req.user.id,
-            batch.blog_id
-          ]
+        const postsResult = await client.query(
+          `SELECT id,title,url,content_html,updated_at
+           FROM posts
+           WHERE id=ANY($1::bigint[]) AND user_id=$2 AND blog_id=$3 AND is_deleted=FALSE
+           ORDER BY id
+           FOR UPDATE`,
+          [normalizedPostIds, req.user.id, batch.blog_id]
         );
-
         if (postsResult.rowCount !== normalizedPostIds.length) {
-          return res.status(400).json({
-            error: 'invalid_posts_for_batch'
-          });
+          await client.query('ROLLBACK');
+          return res.status(400).json({ error: 'invalid_posts_for_batch' });
         }
 
         let added = 0;
-
         for (const post of postsResult.rows) {
-          const result = await query(
-            `
-            INSERT INTO correction_batch_items (
-              batch_id,
-              post_id,
-              status,
-              original_html
-            )
-            VALUES (
-              $1,
-              $2,
-              'pending',
-              $3
-            )
-            ON CONFLICT (batch_id, post_id)
-            DO NOTHING
-            RETURNING id
-            `,
-            [
-              batchId,
-              post.id,
-              post.content_html || ''
-            ]
+          const result = await client.query(
+            `INSERT INTO correction_batch_items
+             (batch_id,post_id,status,original_html,base_updated_at)
+             VALUES($1,$2,'pending',$3,$4)
+             ON CONFLICT(batch_id,post_id) DO NOTHING
+             RETURNING id`,
+            [batch.id, post.id, post.content_html || '', post.updated_at]
           );
-
-          if (result.rowCount) {
-            added++;
-          }
+          if (result.rowCount) added++;
         }
-
-        await updateBatchCounters(query, batchId);
-
-        res.json({
-          ok: true,
-          added
-        });
-
+        await updateBatchCounters(client, batch.id);
+        await client.query('COMMIT');
+        return res.json({ ok: true, added });
       } catch (e) {
+        try { await client.query('ROLLBACK'); } catch {}
         next(e);
+      } finally {
+        if (lockAcquired) {
+          try { await client.query('SELECT pg_advisory_unlock(hashtextextended($1, 0))', [lockKey]); } catch {}
+        }
+        client.release();
       }
     }
   );
@@ -492,6 +456,8 @@ export function createCorrectionBatchesRouter({
     requireCsrf,
     async (req, res, next) => {
       const client = await pool.connect();
+      let lockKey;
+      let lockAcquired = false;
 
       try {
         const batchId = req.params.batchId;
@@ -508,6 +474,21 @@ export function createCorrectionBatchesRouter({
             message: 'O HTML precisa ser válido e ter no máximo 1 MB.'
           });
         }
+
+        const batchLookup = await client.query(
+          'SELECT blog_id FROM correction_batches WHERE id=$1 AND user_id=$2',
+          [batchId, req.user.id]
+        );
+        if (!batchLookup.rowCount) {
+          return res.status(404).json({ error: 'batch_not_found' });
+        }
+
+        lockKey = `blogger-blog:${req.user.id}:${batchLookup.rows[0].blog_id}`;
+        await client.query(
+          'SELECT pg_advisory_lock(hashtextextended($1, 0))',
+          [lockKey]
+        );
+        lockAcquired = true;
 
         await client.query('BEGIN');
 
@@ -532,6 +513,8 @@ export function createCorrectionBatchesRouter({
             cb.blog_id,
 
             p.content_html,
+            p.updated_at AS post_updated_at,
+            p.is_deleted AS post_deleted,
             p.title
 
           FROM correction_batch_items cbi
@@ -547,7 +530,7 @@ export function createCorrectionBatchesRouter({
             AND cb.user_id=$3
             AND p.user_id=$3
 
-          FOR UPDATE OF cbi
+          FOR UPDATE OF cbi, p
           `,
           [
             itemId,
@@ -566,6 +549,25 @@ export function createCorrectionBatchesRouter({
         }
 
         const item = itemResult.rows[0];
+
+        if (item.post_deleted) {
+          await client.query('ROLLBACK');
+          return res.status(409).json({
+            error: 'post_deleted',
+            message: 'O artigo foi removido do Blogger. Não é possível criar uma proposta para ele.'
+          });
+        }
+
+        if (
+          (item.content_html || '') !== (item.original_html || '') ||
+          !sameTimestamp(item.post_updated_at, item.base_updated_at)
+        ) {
+          await client.query('ROLLBACK');
+          return res.status(409).json({
+            error: 'batch_item_stale',
+            message: 'O artigo ou sua versão mudou depois de entrar no lote. Atualize o lote e gere uma nova correção.'
+          });
+        }
 
         /*
          * Evita criar duas propostas pendentes
@@ -646,6 +648,7 @@ export function createCorrectionBatchesRouter({
             previous_html,
             proposed_html,
             change_count,
+            base_updated_at,
             status
           )
           VALUES (
@@ -654,6 +657,7 @@ export function createCorrectionBatchesRouter({
             $3,
             $4,
             $5,
+            $6,
             'pending'
           )
           RETURNING
@@ -668,7 +672,8 @@ export function createCorrectionBatchesRouter({
             item.post_id,
             previousHtml,
             html,
-            changeCount
+            changeCount,
+            item.post_updated_at
           ]
         );
 
@@ -716,6 +721,14 @@ export function createCorrectionBatchesRouter({
         next(e);
 
       } finally {
+        if (lockAcquired) {
+          try {
+            await client.query(
+              'SELECT pg_advisory_unlock(hashtextextended($1, 0))',
+              [lockKey]
+            );
+          } catch {}
+        }
         client.release();
       }
     }
@@ -734,71 +747,92 @@ export function createCorrectionBatchesRouter({
     currentUser,
     requireCsrf,
     async (req, res, next) => {
+      const client = await pool.connect();
+      let lockKey;
+      let lockAcquired = false;
+
       try {
-        const batchId = req.params.batchId;
-        const itemId = req.params.itemId;
+        const batchLookup = await client.query(
+          'SELECT id, blog_id FROM correction_batches WHERE id=$1 AND user_id=$2',
+          [req.params.batchId, req.user.id]
+        );
 
-        const itemResult = await query(
-          `
-          SELECT
-            cbi.id,
-            cbi.status,
-            cbi.proposal_id
+        if (!batchLookup.rowCount) {
+          return res.status(404).json({ error: 'batch_not_found' });
+        }
 
-          FROM correction_batch_items cbi
+        lockKey = `blogger-blog:${req.user.id}:${batchLookup.rows[0].blog_id}`;
+        await client.query(
+          'SELECT pg_advisory_lock(hashtextextended($1, 0))',
+          [lockKey]
+        );
+        lockAcquired = true;
 
-          INNER JOIN correction_batches cb
-            ON cb.id=cbi.batch_id
+        await client.query('BEGIN');
 
-          WHERE cbi.id=$1
-            AND cbi.batch_id=$2
-            AND cb.user_id=$3
-          `,
-          [
-            itemId,
-            batchId,
-            req.user.id
-          ]
+        const batchResult = await client.query(
+          'SELECT id FROM correction_batches WHERE id=$1 AND user_id=$2 FOR UPDATE',
+          [req.params.batchId, req.user.id]
+        );
+
+        if (!batchResult.rowCount) {
+          await client.query('ROLLBACK');
+          return res.status(404).json({ error: 'batch_not_found' });
+        }
+
+        const itemResult = await client.query(
+          `SELECT cbi.id, cbi.status, cbi.proposal_id
+           FROM correction_batch_items cbi
+           WHERE cbi.id=$1 AND cbi.batch_id=$2
+           FOR UPDATE`,
+          [req.params.itemId, req.params.batchId]
         );
 
         if (!itemResult.rowCount) {
-          return res.status(404).json({
-            error: 'batch_item_not_found'
-          });
+          await client.query('ROLLBACK');
+          return res.status(404).json({ error: 'batch_item_not_found' });
         }
 
         const item = itemResult.rows[0];
 
-        if (
-          item.status === 'published' ||
-          item.status === 'approved'
-        ) {
+        if (item.status === 'published' || item.status === 'approved') {
+          await client.query('ROLLBACK');
           return res.status(409).json({
             error: 'item_cannot_be_removed',
             message: 'Este artigo já foi aprovado ou publicado e não pode ser removido do lote.'
           });
         }
 
-        await query(
-          `
-          DELETE FROM correction_batch_items
-          WHERE id=$1
-            AND batch_id=$2
-          `,
-          [
-            itemId,
-            batchId
-          ]
+        if (item.proposal_id) {
+          await client.query('ROLLBACK');
+          return res.status(409).json({
+            error: 'item_has_proposal',
+            message: 'Este item possui uma proposta vinculada. Preserve o histórico da proposta; rejeite-a ou mantenha o item no lote.'
+          });
+        }
+
+        await client.query(
+          'DELETE FROM correction_batch_items WHERE id=$1 AND batch_id=$2',
+          [req.params.itemId, req.params.batchId]
         );
 
-        await updateBatchCounters(query, batchId);
+        await updateBatchCounters(client, req.params.batchId);
+        await client.query('COMMIT');
 
-        res.json({
-          ok: true
-        });
-
+        return res.json({ ok: true });
       } catch (e) {
+        try { await client.query('ROLLBACK'); } catch {}
         next(e);
+      } finally {
+        if (lockAcquired) {
+          try {
+            await client.query(
+              'SELECT pg_advisory_unlock(hashtextextended($1, 0))',
+              [lockKey]
+            );
+          } catch {}
+        }
+        client.release();
       }
     }
   );

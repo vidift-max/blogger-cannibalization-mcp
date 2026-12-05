@@ -1,0 +1,116 @@
+:root{--bc-orange:#a84300;--bc-ink:#202124;--bc-muted:#687078;--bc-line:#e7e9ec;--bc-bg:#f8f9fa;--bc-sidebar:252px}
+*{box-sizing:border-box}
+body{padding:0!important;margin:0!important;background:var(--bc-bg)!important;color:var(--bc-ink);font-family:Arial,system-ui,sans-serif}
+.bc-shell{min-height:100vh;display:grid;grid-template-columns:var(--bc-sidebar) minmax(0,1fr)}
+.bc-sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;background:#fff;border-right:1px solid var(--bc-line);padding:22px 14px;z-index:30}
+.bc-brand{display:flex;align-items:center;gap:11px;padding:4px 10px 22px;font-size:18px;font-weight:700;color:#252525}
+.bc-brand-mark{width:34px;height:34px;border-radius:11px;background:var(--bc-orange);display:grid;place-items:center;color:white;font-weight:800;font-size:19px}
+.bc-caption{padding:10px 12px 7px;color:#92979d;font-size:10px;font-weight:700;letter-spacing:.11em;text-transform:uppercase}
+.bc-nav{display:grid;gap:4px}
+.bc-nav a{display:flex;align-items:center;gap:12px;padding:11px 13px;border-radius:9px;text-decoration:none;color:#4d5359;font-size:14px;font-weight:600;transition:background .15s,color .15s}
+.bc-nav a:hover{background:#fff4eb;color:#8a3500}
+.bc-nav a[aria-current=page]{background:#fff0e4;color:#8a3500}
+.bc-alert-count{margin-left:auto;min-width:21px;height:21px;padding:0 6px;border-radius:20px;background:#d92d20;color:#fff;display:grid;place-items:center;font-size:11px;font-weight:800;animation:bc-nav-pulse 1.2s infinite}@keyframes bc-nav-pulse{50%{opacity:.55}}.bc-nav-icon{width:20px;text-align:center;font-size:17px}
+.bc-sidebar-note{margin:26px 8px 0;padding:13px;border:1px solid var(--bc-line);border-radius:10px;color:var(--bc-muted);font-size:12px;line-height:1.5}
+.bc-workspace{min-width:0;padding:25px clamp(16px,3vw,38px) 48px}
+.bc-topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:1200px;margin:0 auto 22px}
+.bc-context{font-size:13px;color:var(--bc-muted)}
+.bc-context strong{color:#333}
+.bc-menu{display:none;border:1px solid var(--bc-line);background:#fff;color:#333;border-radius:9px;padding:9px 12px;font-size:18px}
+.bc-content{max-width:1200px;margin:0 auto;min-width:0}
+.bc-content>.wrap,.bc-content>.container,.bc-content>main{max-width:none!important;width:100%;margin:0!important;padding:0!important}
+.bc-content h1{color:#202124}
+.bc-content .card{border-color:var(--bc-line)!important;border-radius:13px!important;box-shadow:0 1px 3px rgba(0,0,0,.035)}
+.bc-content button,.bc-content .btn{border-radius:8px}
+.bc-content a{overflow-wrap:anywhere}
+@media(min-width:1025px) and (max-width:1280px){:root{--bc-sidebar:220px}.bc-sidebar{padding:20px 10px}.bc-workspace{padding:20px 16px 38px}.bc-brand{font-size:16px}.bc-nav a{padding:10px 9px}}
+@media(max-width:1024px){.bc-shell{grid-template-columns:1fr}.bc-sidebar{position:fixed;left:0;top:0;width:min(285px,85vw);height:100dvh;transform:translateX(-105%);transition:transform .2s;box-shadow:0 8px 30px rgba(0,0,0,.12)}.bc-shell.bc-menu-open .bc-sidebar{transform:translateX(0)}.bc-workspace{padding:15px 13px 32px}.bc-menu{display:inline-block;flex:0 0 auto}.bc-topbar{margin-bottom:16px}.bc-sidebar-note{margin-top:18px}.bc-context:last-child{display:none}}
+
+.bc-nav a:focus-visible,.bc-menu:focus-visible{outline:3px solid #a84300;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){.bc-nav a,.bc-sidebar{transition:none}.bc-alert-count{animation:none}}
+
+/* Mobile drawer backdrop: the sidebar remains above the dimmed page. */
+.bc-backdrop{position:fixed;inset:0;z-index:25;border:0;padding:0;background:rgba(16,24,40,.42);cursor:pointer}
+.bc-backdrop[hidden]{display:none}
+.bc-backdrop:focus-visible{outline:3px solid var(--bc-orange);outline-offset:-5px}
+@media(min-width:1025px){.bc-backdrop{display:none!important}}
+@media(max-width:1024px){
+  .bc-sidebar{z-index:30;overscroll-behavior:contain}
+  .bc-nav a{min-height:44px}
+  .bc-menu{min-width:44px;min-height:44px}
+}
+
+
+/* Keyboard skip navigation and screen-reader-only route announcements. */
+.bc-skip-link{position:absolute;z-index:60;top:8px;left:8px;padding:10px 14px;border-radius:8px;background:#202124;color:#fff;text-decoration:none;transform:translateY(-160%);transition:transform .15s}
+.bc-skip-link:focus{transform:translateY(0);outline:3px solid var(--bc-orange);outline-offset:3px}
+.bc-live{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+.bc-content:focus{outline:3px solid var(--bc-orange);outline-offset:4px}
+@media(prefers-reduced-motion:reduce){.bc-skip-link{transition:none}}
+
+
+/* Preserve navigation and focus cues in forced-colors mode. */
+@media(forced-colors:active){
+  .bc-nav a[aria-current=page]{outline:2px solid Highlight;outline-offset:-2px}
+  .bc-nav a:focus-visible,.bc-menu:focus-visible,.bc-skip-link:focus{outline:2px solid Highlight;outline-offset:3px}
+  .bc-backdrop{border:1px solid CanvasText}
+}
+
+
+/* Tablet and mobile viewport resilience. */
+.bc-shell{min-height:100dvh}
+.bc-sidebar{height:100dvh}
+.bc-workspace{padding-top:max(25px,env(safe-area-inset-top));padding-bottom:max(48px,env(safe-area-inset-bottom))}
+.bc-context{min-width:0;overflow-wrap:anywhere}
+.bc-topbar{flex-wrap:wrap}
+.bc-nav a{min-width:0;overflow-wrap:anywhere}
+.bc-nav-icon{flex:0 0 20px}
+@media(hover:hover) and (pointer:fine){.bc-nav a:hover{background:#fff4eb;color:#bd5b13}}
+@media(max-width:1024px){.bc-sidebar{padding-top:max(22px,env(safe-area-inset-top));padding-bottom:max(22px,env(safe-area-inset-bottom))}.bc-workspace{padding-left:max(13px,env(safe-area-inset-left));padding-right:max(13px,env(safe-area-inset-right))}}
+@media(forced-colors:active){.bc-sidebar,.bc-content .card{border:1px solid CanvasText}}
+
+/* Keep printed reports focused on the actual Blogger workspace content. */
+@media print{
+  .bc-sidebar,.bc-topbar,.bc-backdrop,.bc-skip-link{display:none!important}
+  .bc-shell{display:block!important;min-height:0!important}
+  .bc-workspace{padding:0!important;margin:0!important}
+  .bc-content{max-width:none!important;width:100%!important}
+  .bc-content .card,.bi-card,.bi-finding{break-inside:avoid;box-shadow:none!important}
+  .bc-content button,.bc-content .btn,.bi-actions{display:none!important}
+  body{background:#fff!important;color:#000!important}
+}
+
+/* Keep secondary Blogger tools grouped beneath the main Settings destination. */
+.bc-nav-group{margin:2px 0 0 32px;padding:5px 0 2px 9px;border-left:2px solid var(--bc-line);display:grid;gap:3px}
+.bc-nav-subcaption{padding:3px 8px 5px;color:#92979d;font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase}
+.bc-nav a.bc-nav-subitem{padding:9px 8px;font-size:13px;font-weight:500}
+.bc-nav a.bc-nav-subitem .bc-nav-icon{font-size:15px}
+@media(max-width:1024px){.bc-nav-group{margin-left:30px}}
+
+
+/* WCAG AA: secondary navigation labels and alert badges need readable text contrast. */
+.bc-caption,.bc-nav-subcaption{color:#626a73}
+.bc-alert-count{background:#b42318}
+
+
+/* Blogger-style primary action and a single, consistent navigation surface. */
+.bc-nav a.bc-nav-primary{
+  min-height:46px;
+  margin:0 4px 12px;
+  justify-content:center;
+  border-radius:9px;
+  background:var(--bc-orange);
+  color:#fff;
+  font-weight:700;
+}
+.bc-nav a.bc-nav-primary:hover{background:#873500;color:#fff}
+.bc-nav a.bc-nav-primary[aria-current=page]{background:#873500;color:#fff}
+.bc-nav a.bc-nav-primary .bc-nav-icon{font-weight:800}
+.bc-content .bi-tabs{display:none!important}
+.bc-nav-group{margin-top:8px}
+.bc-nav-group .bc-nav-subcaption{padding-top:8px}
+.bc-nav a[aria-current=location]{background:#fff7f0;color:#8a3500}
+@media(forced-colors:active){
+  .bc-nav a.bc-nav-primary{border:1px solid ButtonText;background:ButtonFace;color:ButtonText}
+  .bc-nav a[aria-current=location]{outline:1px dashed Highlight}
+}

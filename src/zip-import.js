@@ -192,10 +192,12 @@ export function createZipImportRouter({
   router.post(
     '/blogs/:blogId/import-corrections',
     currentUser,
-    receiveZip,
     requireCsrf,
+    receiveZip,
     async (req, res, next) => {
       const client = await pool.connect();
+      let lockKey;
+      let lockAcquired = false;
 
       try {
         if (!req.file?.buffer) {
@@ -219,6 +221,13 @@ export function createZipImportRouter({
         }
 
         const blog = blogResult.rows[0];
+        lockKey = `blogger-blog:${req.user.id}:${blog.id}`;
+        await client.query(
+          'SELECT pg_advisory_lock(hashtextextended($1, 0))',
+          [lockKey]
+        );
+        lockAcquired = true;
+
         const files = await readZip(req.file.buffer);
         const manifestBuffer = files.get('manifest.json');
 
@@ -265,7 +274,7 @@ export function createZipImportRouter({
              content_html,
              updated_at
            FROM posts
-           WHERE blog_id=$1 AND user_id=$2`,
+           WHERE blog_id=$1 AND user_id=$2 AND is_deleted=FALSE`,
           [blog.id, req.user.id]
         );
 
@@ -359,7 +368,7 @@ export function createZipImportRouter({
         const locked = await client.query(
           `SELECT id, blogger_post_id, updated_at
            FROM posts
-           WHERE blog_id=$1 AND user_id=$2
+           WHERE blog_id=$1 AND user_id=$2 AND is_deleted=FALSE
            FOR UPDATE`,
           [blog.id, req.user.id]
         );
@@ -403,16 +412,18 @@ export function createZipImportRouter({
                post_id,
                previous_html,
                proposed_html,
-               change_count
+               change_count,
+               base_updated_at
              )
-             VALUES($1,$2,$3,$4,$5)
+             VALUES($1,$2,$3,$4,$5,$6)
              RETURNING id,status,created_at,change_count`,
             [
               req.user.id,
               item.post.id,
               previousHtml,
               item.html,
-              changeCount
+              changeCount,
+              item.post.updated_at
             ]
           );
 
@@ -447,6 +458,14 @@ export function createZipImportRouter({
 
         next(error);
       } finally {
+        if (lockAcquired) {
+          try {
+            await client.query(
+              'SELECT pg_advisory_unlock(hashtextextended($1, 0))',
+              [lockKey]
+            );
+          } catch {}
+        }
         client.release();
       }
     }

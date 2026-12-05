@@ -96,86 +96,121 @@ export function reconcileBlogInventory(registeredBlogs, apiBlogs) {
 /*
  * LISTAR TODOS OS ARTIGOS
  */
-export async function listPosts(auth, blogId) {
-  const api = google.blogger({ version: 'v3', auth });
-
+export async function listPosts(auth, blogId, apiOverride = null) {
+  const api = apiOverride || google.blogger({ version: 'v3', auth });
   let pageToken;
   const all = [];
+  const seenIds = new Set();
+  const seenTokens = new Set();
   let pages = 0;
 
   do {
-    const r = await api.posts.list({
-      blogId,
-      fetchBodies: true,
-      maxResults: 500,
-      pageToken
+    if (pageToken) {
+      if (seenTokens.has(pageToken)) throw new Error('Token de paginação repetido nos artigos.');
+      seenTokens.add(pageToken);
+    }
+    const response = await api.posts.list({
+      blogId, fetchBodies: true, maxResults: 500, pageToken
     });
-
-    for (const p of r.data.items || []) {
+    for (const post of response.data.items || []) {
+      const id = String(post.id || '');
+      if (!id) throw new Error('A API Blogger retornou um artigo sem identificador.');
+      if (seenIds.has(id)) throw new Error('A API Blogger retornou um artigo duplicado na paginação.');
+      seenIds.add(id);
       all.push({
-        type: 'article',
-        blogger_post_id: String(p.id),
-        title: p.title || '',
-        url: p.url || '',
-        content_html: p.content || '',
-        updated_at: p.updated || null,
-        labels: p.labels || []
+        type: 'article', blogger_post_id: id, title: post.title || '',
+        url: post.url || '', content_html: post.content || '',
+        updated_at: post.updated || null, labels: post.labels || []
       });
     }
-
-    pageToken = r.data.nextPageToken;
+    const nextPageToken = response.data.nextPageToken || null;
+    if (nextPageToken && (nextPageToken === pageToken || seenTokens.has(nextPageToken))) {
+      throw new Error('A API Blogger repetiu um token de paginação dos artigos.');
+    }
     pages++;
+    pageToken = nextPageToken;
   } while (pageToken && pages < 100);
 
-  if (pageToken) {
-    throw new Error(
-      'Limite de paginação dos artigos atingido.'
-    );
-  }
-
+  if (pageToken) throw new Error('Limite de paginação dos artigos atingido.');
   return all;
 }
 
 /*
  * LISTAR TODAS AS PÁGINAS
  */
-export async function listPages(auth, blogId) {
-  const api = google.blogger({ version: 'v3', auth });
-
+export async function listPages(auth, blogId, apiOverride = null) {
+  const api = apiOverride || google.blogger({ version: 'v3', auth });
   let pageToken;
   const all = [];
+  const seenIds = new Set();
+  const seenTokens = new Set();
   let pages = 0;
 
   do {
-    const r = await api.pages.list({
-      blogId,
-      fetchBodies: true,
-      maxResults: 500,
-      pageToken
+    if (pageToken) {
+      if (seenTokens.has(pageToken)) throw new Error('Token de paginação repetido nas páginas.');
+      seenTokens.add(pageToken);
+    }
+    const response = await api.pages.list({
+      blogId, fetchBodies: true, maxResults: 500, pageToken
     });
-
-    for (const p of r.data.items || []) {
+    for (const page of response.data.items || []) {
+      const id = String(page.id || '');
+      if (!id) throw new Error('A API Blogger retornou uma página sem identificador.');
+      if (seenIds.has(id)) throw new Error('A API Blogger retornou uma página duplicada na paginação.');
+      seenIds.add(id);
       all.push({
-        type: 'page',
-        blogger_page_id: String(p.id),
-        title: p.title || '',
-        url: p.url || '',
-        content_html: p.content || '',
-        updated_at: p.updated || null
+        type: 'page', blogger_page_id: id, title: page.title || '',
+        url: page.url || '', content_html: page.content || '',
+        updated_at: page.updated || null
       });
     }
-
-    pageToken = r.data.nextPageToken;
+    const nextPageToken = response.data.nextPageToken || null;
+    if (nextPageToken && (nextPageToken === pageToken || seenTokens.has(nextPageToken))) {
+      throw new Error('A API Blogger repetiu um token de paginação das páginas.');
+    }
     pages++;
+    pageToken = nextPageToken;
   } while (pageToken && pages < 100);
 
-  if (pageToken) {
-    throw new Error(
-      'Limite de paginação das páginas atingido.'
-    );
-  }
-
+  if (pageToken) throw new Error('Limite de paginação das páginas atingido.');
   return all;
+}
+
+export async function getPage(auth, blogId, pageId) {
+  const api = google.blogger({ version: 'v3', auth });
+  return (await api.pages.get({ blogId, pageId })).data;
+}
+
+export async function updatePage(auth, blogId, pageId, html) {
+  const api = google.blogger({ version: 'v3', auth });
+  const existing = await api.pages.get({ blogId, pageId });
+  const response = await api.pages.update({
+    blogId,
+    pageId,
+    requestBody: { title: existing.data.title, content: html }
+  });
+  return response.data;
+}
+
+export async function getBlog(auth, blogId) {
+  const api = google.blogger({ version: 'v3', auth });
+  const response = await api.blogs.get({ blogId, view: 'ADMIN' });
+  const blog = response.data || {};
+  return {
+    id: String(blog.id || blogId),
+    name: blog.name || '',
+    description: blog.description || '',
+    url: blog.url || '',
+    locale: {
+      language: blog.locale?.language || null,
+      country: blog.locale?.country || null
+    },
+    timeZone: blog.timeZone || null,
+    updated: blog.updated || null,
+    postsTotal: Number(blog.posts?.totalItems || 0),
+    pagesTotal: Number(blog.pages?.totalItems || 0)
+  };
 }
 
 export async function getPost(auth, blogId, postId) {
@@ -197,7 +232,7 @@ export async function updatePost(auth, blogId, postId, html) {
     postId
   });
 
-  return api.posts.update({
+  const response = await api.posts.update({
     blogId,
     postId,
     requestBody: {
@@ -205,6 +240,7 @@ export async function updatePost(auth, blogId, postId, html) {
       content: html
     }
   });
+  return response.data;
 }
 
 /*

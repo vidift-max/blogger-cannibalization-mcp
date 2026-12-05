@@ -1,4 +1,5 @@
 name: Admin Backup Center CI
+# Includes offline-safety, responsive-navigation, and demo-only Pages publication contract checks.
 
 on:
   pull_request:
@@ -8,6 +9,8 @@ on:
       - 'src/admin-backup.js'
       - 'src/admin-backup-progress.js'
       - 'src/blogger.js'
+      - 'src/routes.js'
+      - 'db/migrations/001_initial.sql'
       - 'src/backup-restore.js'
       - 'src/backup-upload.js'
       - 'scripts/restore-admin-backup.js'
@@ -15,17 +18,30 @@ on:
       - 'private/admin-backup.html'
       - 'docs/admin-backups.md'
       - 'docs/backup-recovery-roadmap.md'
+      - 'docs/demo-pages-deployment.md'
       - 'docs/token-encryption-key-recovery.md'
       - 'test/admin-backup-contract.test.js'
       - 'test/admin-backup-progress.test.js'
       - 'test/blogger-backup.test.js'
+      - 'test/blogger-list-pagination.test.js'
+      - 'test/blogger-demo-pagination.test.js'
+      - 'test/blogger-demo-safety.test.js'
+      - 'test/demo-pages-workflow.test.js'
+      - 'test/blogger-shell-resilience.test.js'
       - 'test/backup-upload.test.js'
       - 'test/backup-restore.test.js'
       - 'test/backup-restore.integration.test.js'
       - 'test/security.test.js'
+      - 'public/index.html'
+      - 'public/demo.html'
+      - 'public/blogger-shell.css'
+      - 'public/blogger-shell.js'
+      - 'test/blogger-workspace-ui.test.js'
+      - 'test/blogger-sync-reconciliation.test.js'
       - 'src/index.js'
       - 'package.json'
       - '.github/workflows/admin-backup-ci.yml'
+      - '.github/workflows/demo-pages.yml'
 
 permissions:
   contents: read
@@ -60,5 +76,9 @@ jobs:
           node-version: 20
       - run: npm install
       - run: PGPASSWORD=postgres psql -h localhost -U postgres -d postgres -c "CREATE DATABASE blogger_app_test"
+      - name: Apply database migration
+        run: PGPASSWORD=postgres psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d blogger_app_test -f db/migrations/001_initial.sql
+      - name: Verify migration is idempotent
+        run: PGPASSWORD=postgres psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d blogger_app_test -f db/migrations/001_initial.sql
       - run: npm run check
       - run: npm test

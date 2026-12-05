@@ -26,8 +26,9 @@ button:disabled{opacity:.5}
 .badge{display:inline-block;padding:5px 9px;border-radius:20px;background:#e2e8f0;font-size:12px}
 .pending{background:#fef3c7;color:#92400e}
 .applied{background:#dcfce7;color:#166534}
+.recovery_required,.applying,.restoring{background:#ffedd5;color:#9a3412}
 .rejected{background:#fee2e2;color:#991b1b}
-.change-count{display:inline-block;margin:9px 0;padding:7px 10px;border-radius:7px;background:#eff6ff;color:#1e40af;font-size:13px;font-weight:bold}
+.deleted{background:#ffedd5;color:#9a3412}.deleted-warning{padding:12px;border-radius:8px;background:#fff7ed;color:#9a3412;font-weight:bold}.change-count{display:inline-block;margin:9px 0;padding:7px 10px;border-radius:7px;background:#eff6ff;color:#1e40af;font-size:13px;font-weight:bold}
 .change-count.zero{background:#f1f5f9;color:#475569}
 textarea{width:100%;min-height:260px;padding:12px;border:1px solid #cbd5e1;border-radius:8px;font-family:monospace;font-size:12px;resize:vertical}
 .comparison{display:grid;grid-template-columns:1fr 1fr;gap:14px}
@@ -61,6 +62,7 @@ a{color:#2563eb;overflow-wrap:anywhere}
 <section id="detail" class="card hidden">
 <h2 id="detailTitle">Comparar artigo</h2>
 <p id="detailInfo" class="muted"></p>
+<p id="deletedWarning" class="deleted-warning hidden">⚠️ Este artigo foi removido do Blogger. Aprovação e restauração estão bloqueadas. Você ainda pode rejeitar a proposta para arquivar o histórico.</p>
 <div id="detailChanges" class="change-count"></div>
 
 <div class="comparison">
@@ -81,7 +83,8 @@ a{color:#2563eb;overflow-wrap:anywhere}
 
 <div id="actions">
 <button id="approve" class="green">✓ Aprovar e publicar no Blogger</button>
-<button id="reject" class="red">✕ Rejeitar proposta</button>
+<button id="recover" class="gray hidden" onclick="recoverProposal()">🔎 Verificar estado no Blogger</button>
+    <button id="reject" class="red">✕ Rejeitar proposta</button>
 </div>
 </section>
 </main>
@@ -180,7 +183,10 @@ function statusLabel(status) {
     pending: 'Pendente',
     applied: 'Publicado',
     rejected: 'Rejeitado',
-    restored: 'Restaurado'
+    restored: 'Restaurado',
+    applying: 'Publicação interrompida',
+    restoring: 'Restauração interrompida',
+    recovery_required: 'Requer verificação'
   };
   return labels[status] || status;
 }
@@ -306,6 +312,13 @@ function renderProposals() {
     badge.textContent = statusLabel(proposal.status);
     card.appendChild(badge);
 
+    if (proposal.post_deleted) {
+      const deleted = document.createElement('span');
+      deleted.className = 'badge deleted';
+      deleted.textContent = 'Artigo removido do Blogger';
+      card.appendChild(deleted);
+    }
+
     const changes = document.createElement('div');
     const count = Number(proposal.change_count);
 
@@ -345,6 +358,9 @@ async function openProposal(id) {
   $('detailStatus').classList.add('hidden');
   $('detailChanges').textContent = '';
   $('actions').classList.add('hidden');
+  $('approve').classList.add('hidden');
+  $('reject').classList.add('hidden');
+  $('recover').classList.add('hidden');
 
   $('original').value = '';
   $('corrected').value = '';
@@ -371,6 +387,8 @@ async function openProposal(id) {
       ' | Situação: ' + statusLabel(currentProposal.status) +
       (currentProposal.url ? ' | ' + currentProposal.url : '');
 
+    $('deletedWarning').classList.toggle('hidden', !currentProposal.post_deleted);
+
     $('detailChanges').textContent =
       '✏️ ' + changeCountText(currentProposal.change_count);
 
@@ -385,6 +403,13 @@ async function openProposal(id) {
 
     if (currentProposal.status === 'pending') {
       $('actions').classList.remove('hidden');
+      $('approve').classList.toggle('hidden', Boolean(currentProposal.post_deleted));
+      $('reject').classList.remove('hidden');
+    }
+    if (['applying', 'restoring', 'recovery_required'].includes(currentProposal.status) && !currentProposal.post_deleted) {
+      $('actions').classList.remove('hidden');
+      $('recover').classList.remove('hidden');
+      $('recover').disabled = false;
     }
 
     $('detail').scrollIntoView({ behavior: 'smooth' });
@@ -393,10 +418,38 @@ async function openProposal(id) {
   }
 }
 
+async function recoverProposal() {
+  if (!currentProposal) return;
+  if (!confirm('A verificação consultará o artigo no Blogger e comparará conteúdo e versão. Ela não publica nem restaura nada. Continuar?')) return;
+  const button = $('recover');
+  button.disabled = true;
+  button.textContent = '⏳ Verificando...';
+  try {
+    const token = csrfToken();
+    if (!token) throw new Error('Token de segurança não encontrado. Atualize a página.');
+    const response = await fetch('/api/proposals/' + encodeURIComponent(currentProposal.id) + '/recover', {
+      method: 'POST', credentials: 'same-origin', headers: { 'x-csrf-token': token }
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.message || result.error || 'Não foi possível verificar a operação.');
+    showDetailMessage(result.message || 'Estado reconciliado.', 'success');
+    await loadProposals();
+    await openProposal(currentProposal.id);
+  } catch (error) {
+    showDetailMessage(error.message, 'error');
+    button.disabled = false;
+    button.textContent = '🔎 Verificar estado no Blogger';
+  }
+}
+
 async function performAction(action) {
   if (!currentProposal) return;
 
   const isApprove = action === 'approve';
+  if (isApprove && currentProposal.post_deleted) {
+    showDetailMessage('Este artigo foi removido do Blogger. A aprovação está bloqueada.', 'error');
+    return;
+  }
 
   const confirmation = isApprove
     ? 'ATENÇÃO: esta ação enviará o artigo corrigido para publicação no Blogger. Deseja continuar?'

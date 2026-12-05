@@ -47,11 +47,33 @@ CREATE TABLE IF NOT EXISTS posts (
   content_text TEXT NOT NULL DEFAULT '',
   labels TEXT[] NOT NULL DEFAULT '{}',
   updated_at TIMESTAMPTZ,
+  is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
   UNIQUE(user_id, blog_id, blogger_post_id)
 );
 
+-- Keep remotely deleted articles for backup/history references without including
+-- them in fresh analysis or exports. Safe for existing databases and reruns.
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN NOT NULL DEFAULT FALSE;
+
 CREATE INDEX IF NOT EXISTS posts_user_blog_idx
 ON posts(user_id, blog_id);
+
+-- Cache das páginas do Blogger, separado dos backups de propostas.
+-- Reexecução idempotente para atualizar bancos já existentes sem apagar dados.
+CREATE TABLE IF NOT EXISTS blogger_pages (
+  id BIGSERIAL PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES app_users(id) ON DELETE CASCADE,
+  blog_id BIGINT NOT NULL REFERENCES blogs(id) ON DELETE CASCADE,
+  blogger_page_id TEXT NOT NULL,
+  title TEXT NOT NULL DEFAULT '',
+  url TEXT,
+  content_html TEXT NOT NULL DEFAULT '',
+  updated_at TIMESTAMPTZ,
+  is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
+  UNIQUE(user_id, blog_id, blogger_page_id)
+);
+CREATE INDEX IF NOT EXISTS blogger_pages_user_blog_idx
+ON blogger_pages(user_id, blog_id);
 
 CREATE TABLE IF NOT EXISTS post_backups (
   id BIGSERIAL PRIMARY KEY,
@@ -60,8 +82,9 @@ CREATE TABLE IF NOT EXISTS post_backups (
   previous_html TEXT NOT NULL,
   proposed_html TEXT NOT NULL,
   change_count INTEGER NOT NULL DEFAULT 0,
+  base_updated_at TIMESTAMPTZ,
   status TEXT NOT NULL CHECK (
-    status IN ('pending','applied','restored','rejected')
+    status IN ('pending','applying','applied','restoring','restored','rejected')
   ) DEFAULT 'pending',
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   applied_at TIMESTAMPTZ,
@@ -72,6 +95,41 @@ CREATE TABLE IF NOT EXISTS post_backups (
 -- Não apaga nem recria as propostas existentes.
 ALTER TABLE post_backups
 ADD COLUMN IF NOT EXISTS change_count INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE post_backups
+ADD COLUMN IF NOT EXISTS base_updated_at TIMESTAMPTZ;
+ALTER TABLE post_backups
+ADD COLUMN IF NOT EXISTS applied_version_updated_at TIMESTAMPTZ;
+ALTER TABLE post_backups ADD COLUMN IF NOT EXISTS interrupted_operation TEXT;
+ALTER TABLE post_backups DROP CONSTRAINT IF EXISTS post_backups_status_check;
+ALTER TABLE post_backups ADD CONSTRAINT post_backups_status_check
+  CHECK (status IN ('pending','applying','applied','restoring','restored','rejected','recovery_required'));
+ALTER TABLE post_backups DROP CONSTRAINT IF EXISTS post_backups_interrupted_operation_check;
+ALTER TABLE post_backups ADD CONSTRAINT post_backups_interrupted_operation_check
+  CHECK (interrupted_operation IS NULL OR interrupted_operation IN ('applying','restoring'));
+
+CREATE TABLE IF NOT EXISTS page_backups (
+  id BIGSERIAL PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES app_users(id) ON DELETE CASCADE,
+  blog_id BIGINT NOT NULL REFERENCES blogs(id) ON DELETE CASCADE,
+  blogger_page_id TEXT NOT NULL,
+  previous_html TEXT NOT NULL,
+  proposed_html TEXT NOT NULL,
+  base_updated_at TIMESTAMPTZ,
+  status TEXT NOT NULL CHECK (status IN ('pending','applied','restored','rejected')) DEFAULT 'pending',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  applied_at TIMESTAMPTZ,
+  restored_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS page_backups_user_status_idx ON page_backups(user_id,status,created_at DESC);
+ALTER TABLE page_backups ADD COLUMN IF NOT EXISTS applied_version_updated_at TIMESTAMPTZ;
+ALTER TABLE page_backups ADD COLUMN IF NOT EXISTS interrupted_operation TEXT;
+ALTER TABLE page_backups DROP CONSTRAINT IF EXISTS page_backups_status_check;
+ALTER TABLE page_backups ADD CONSTRAINT page_backups_status_check
+  CHECK (status IN ('pending','applying','applied','restoring','restored','rejected','recovery_required'));
+ALTER TABLE page_backups DROP CONSTRAINT IF EXISTS page_backups_interrupted_operation_check;
+ALTER TABLE page_backups ADD CONSTRAINT page_backups_interrupted_operation_check
+  CHECK (interrupted_operation IS NULL OR interrupted_operation IN ('applying','restoring'));
+
 
 CREATE TABLE IF NOT EXISTS analysis_runs (
   id BIGSERIAL PRIMARY KEY,
@@ -168,6 +226,10 @@ CREATE INDEX IF NOT EXISTS idx_correction_batches_created
 -- ============================================================
 -- ÍNDICES DOS ITENS
 -- ============================================================
+
+-- Preserve the exact post version used when an article enters a correction batch.
+ALTER TABLE correction_batch_items
+  ADD COLUMN IF NOT EXISTS base_updated_at TIMESTAMPTZ;
 
 CREATE INDEX IF NOT EXISTS idx_correction_batch_items_batch
   ON correction_batch_items(batch_id);
