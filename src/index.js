@@ -6,7 +6,7 @@ import { handleEditorialMcp, handleReadOnlyEditorialFeed, getEditorialMcpConfig 
 import { refreshBloggerCatalog } from './routes.js';
 import { authorizeEditorialMcpRequest, editorialMcpUserId } from './editorial-mcp-auth.js';
 import { migrationControlRouter } from './migration-control.js';
-import { dataExportRouter } from './data-export.js';
+import { dataExportRouter, closeLegacyExportPool } from './data-export.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -96,6 +96,6 @@ app.use((err, _req, res, _next) => {
 });
 const port = Number(process.env.PORT || 3000);
 app.listen(port, '0.0.0.0', () => console.log(`Blogger Cannibalization AI listening on ${port}`));
-const shutdown = async () => { await pool.end(); process.exit(0); };
+const shutdown = async () => { await closeLegacyExportPool(); await pool.end(); process.exit(0); };
 process.on('SIGTERM', shutdown);
 process.on('SIGINT', shutdown);
