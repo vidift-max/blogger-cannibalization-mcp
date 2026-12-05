@@ -1082,12 +1082,18 @@ router.post('/page-proposals/:id/approve', currentUser, requireCsrf, async (req,
     );
     if (!claimed.rowCount) return res.status(409).json({ error: 'page_proposal_not_pending' });
     try {
-      await updatePage(auth, proposal.blogger_blog_id, proposal.blogger_page_id, proposal.proposed_html);
+      const published = await updatePage(auth, proposal.blogger_blog_id, proposal.blogger_page_id, proposal.proposed_html);
+      const publishedUpdatedAt = published?.updated && Number.isFinite(Date.parse(published.updated))
+        ? published.updated
+        : null;
+      await query(
+        "UPDATE page_backups SET status='applied',applied_at=now(),applied_version_updated_at=$3 WHERE id=$1 AND user_id=$2 AND status='applying'",
+        [proposal.id, req.user.id, publishedUpdatedAt]
+      );
     } catch (publishError) {
       await query("UPDATE page_backups SET status='pending' WHERE id=$1 AND user_id=$2 AND status='applying'", [proposal.id, req.user.id]);
       throw publishError;
     }
-    await query("UPDATE page_backups SET status='applied',applied_at=now() WHERE id=$1 AND user_id=$2 AND status='applying'", [proposal.id, req.user.id]);
     await audit(req.user.id, 'page_proposal_applied', { proposalId: proposal.id, blogId: proposal.blog_id });
     res.json({ ok: true, backupId: proposal.id, message: 'Página atualizada no Blogger. O backup anterior foi preservado.' });
   } catch (e) { next(e); }
@@ -1105,13 +1111,15 @@ router.post('/page-proposals/:id/restore', currentUser, requireCsrf, async (req,
     if (backup.status !== 'applied') return res.status(409).json({ error: 'page_backup_not_applied' });
     const auth = await authForUser(req.user.id);
     const live = await getPage(auth, backup.blogger_blog_id, backup.blogger_page_id);
-    const appliedAt = backup.applied_at ? Date.parse(backup.applied_at) : NaN;
+    const appliedVersionUpdatedAt = backup.applied_version_updated_at
+      ? Date.parse(backup.applied_version_updated_at)
+      : NaN;
     const liveUpdatedAt = live.updated ? Date.parse(live.updated) : NaN;
-    if (!Number.isFinite(appliedAt) || !Number.isFinite(liveUpdatedAt)) {
-      return res.status(409).json({ error: 'blogger_page_version_unavailable', message: 'Não foi possível confirmar a versão atual da página no Blogger. A restauração foi bloqueada por segurança.' });
+    if (!Number.isFinite(appliedVersionUpdatedAt) || !Number.isFinite(liveUpdatedAt)) {
+      return res.status(409).json({ error: 'blogger_page_version_unavailable', message: 'Não foi possível confirmar a versão exata publicada no Blogger. A restauração foi bloqueada por segurança.' });
     }
-    if (liveUpdatedAt > appliedAt) {
-      return res.status(409).json({ error: 'blogger_page_changed', message: 'A página foi alterada depois da publicação; restauração bloqueada para evitar sobrescrever alterações novas.' });
+    if (liveUpdatedAt !== appliedVersionUpdatedAt) {
+      return res.status(409).json({ error: 'blogger_page_changed', message: 'A página não está mais na mesma versão publicada por esta proposta. A restauração foi bloqueada para preservar alterações posteriores.' });
     }
     const claimed = await query(
       "UPDATE page_backups SET status='restoring' WHERE id=$1 AND user_id=$2 AND status='applied' RETURNING id",
