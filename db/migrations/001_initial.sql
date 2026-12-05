@@ -105,9 +105,13 @@ CREATE TABLE IF NOT EXISTS page_backups (
 );
 CREATE INDEX IF NOT EXISTS page_backups_user_status_idx ON page_backups(user_id,status,created_at DESC);
 ALTER TABLE page_backups ADD COLUMN IF NOT EXISTS applied_version_updated_at TIMESTAMPTZ;
+ALTER TABLE page_backups ADD COLUMN IF NOT EXISTS interrupted_operation TEXT;
 ALTER TABLE page_backups DROP CONSTRAINT IF EXISTS page_backups_status_check;
 ALTER TABLE page_backups ADD CONSTRAINT page_backups_status_check
-  CHECK (status IN ('pending','applying','applied','restoring','restored','rejected'));
+  CHECK (status IN ('pending','applying','applied','restoring','restored','rejected','recovery_required'));
+ALTER TABLE page_backups DROP CONSTRAINT IF EXISTS page_backups_interrupted_operation_check;
+ALTER TABLE page_backups ADD CONSTRAINT page_backups_interrupted_operation_check
+  CHECK (interrupted_operation IS NULL OR interrupted_operation IN ('applying','restoring'));
 
 
 CREATE TABLE IF NOT EXISTS analysis_runs (
