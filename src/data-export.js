@@ -133,6 +133,17 @@ async function streamDatabaseExport(req, res, next, exportPool) {
     });
   }
   exportInProgress = true;
+  const exportStartedAt = Date.now();
+  let exportPhase = 'initializing';
+  const logExportProgress = (phase, details = {}) => {
+    exportPhase = phase;
+    console.info('[data-export-progress]', JSON.stringify({
+      phase,
+      elapsed_ms: Date.now() - exportStartedAt,
+      ...details
+    }));
+  };
+  logExportProgress('started');
 
   let client;
   let archive;
@@ -153,6 +164,7 @@ async function streamDatabaseExport(req, res, next, exportPool) {
     tempDir = await mkdtemp(join(tmpdir(), 'blogger-db-export-'));
     archivePath = join(tempDir, 'database-export.zip');
     client = await exportPool.connect();
+    logExportProgress('database_connected');
     await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
 
     const userCheck = await client.query('SELECT id FROM app_users WHERE id=$1', [req.exportUserId]);
@@ -170,6 +182,7 @@ async function streamDatabaseExport(req, res, next, exportPool) {
     const existingTableNames = new Set(existingTables.rows.map(row => row.table_name));
     const tables = Object.keys(EXPORT_QUERIES).filter(table => existingTableNames.has(table));
     if (!tables.length) throw new Error('export_no_application_tables_found');
+    logExportProgress('schema_discovered', { table_count: tables.length });
 
     const columns = await client.query(
       `SELECT table_name, column_name, ordinal_position, data_type, udt_schema, udt_name,
@@ -330,8 +343,9 @@ async function streamDatabaseExport(req, res, next, exportPool) {
     countsStream.on('error', () => {});
     archive.append(countsStream, { name: 'row-counts.json' });
 
-    // Finalize after all entries are queued, then produce one DB row at a time.
+    // Finalize after all entries are queued, then produce bounded pages of rows.
     for (const table of tables) {
+      logExportProgress('table_started', { table });
       if (archiveBytes > MAX_ARCHIVE_BYTES) throw new Error('export_archive_size_limit_exceeded');
       if (archiveFailure) throw archiveFailure;
       if (res.destroyed) throw new Error('export_client_disconnected');
@@ -345,15 +359,19 @@ async function streamDatabaseExport(req, res, next, exportPool) {
         while (true) {
           if (res.destroyed) throw new Error('export_client_disconnected');
           const result = await client.query(EXPORT_QUERIES[table], [req.exportUserId, lastId, PAGE_SIZE]);
-          if (!result.rowCount) break;
-          const row = result.rows[0];
-          const line = JSON.stringify(row) + '\n';
-          tableHash.update(line);
-          bytes += Buffer.byteLength(line);
-          await writeChunk(tableStream, line);
-          total += 1;
-          lastId = Number(row.id);
-          if (!Number.isSafeInteger(lastId) || lastId < 1) throw new Error(`export_invalid_primary_key:${table}`);
+          if (!result.rows.length) break;
+          for (const row of result.rows) {
+            const line = JSON.stringify(row) + '\n';
+            tableHash.update(line);
+            bytes += Buffer.byteLength(line);
+            await writeChunk(tableStream, line);
+            total += 1;
+            const nextId = Number(row.id);
+            if (!Number.isSafeInteger(nextId) || nextId < 1 || nextId <= lastId) {
+              throw new Error(`export_invalid_primary_key:${table}`);
+            }
+            lastId = nextId;
+          }
         }
         tableStream.end();
       } catch (error) {
@@ -362,6 +380,7 @@ async function streamDatabaseExport(req, res, next, exportPool) {
       }
       counts[table] = total;
       checksums[table] = { sha256: tableHash.digest('hex'), bytes };
+      logExportProgress('table_completed', { table, rows: total, bytes });
     }
 
     countsStream.end(JSON.stringify({
@@ -377,6 +396,7 @@ async function streamDatabaseExport(req, res, next, exportPool) {
     const sequencesCaptureStartedAt = new Date().toISOString();
     const sequences = await captureSequenceStates(client, sequenceCatalog.rows);
     const sequencesCapturedAt = new Date().toISOString();
+    logExportProgress('sequences_captured', { sequence_count: sequences.length });
 
     const schemaSnapshot = {
       captured_at: new Date().toISOString(),
@@ -421,6 +441,7 @@ async function streamDatabaseExport(req, res, next, exportPool) {
     };
     archive.append(JSON.stringify(manifest, null, 2), { name: 'manifest.json' });
     archive.append(JSON.stringify(schemaSnapshot, null, 2), { name: 'schema-snapshot.json' });
+    logExportProgress('archive_finalizing', { archive_bytes: archiveBytes });
     const archiveDone = archive.finalize();
     archiveDone.catch(error => { archiveFailure = error; });
 
@@ -429,13 +450,19 @@ async function streamDatabaseExport(req, res, next, exportPool) {
     client = null;
     await archiveDone;
     await outputDone;
+    logExportProgress('archive_written', { archive_bytes: archiveBytes });
 
-    const validation = await validateExportArchive(archivePath);
+    logExportProgress('validation_started');
+    const validation = await validateExportArchive(archivePath, {
+      onProgress: details => logExportProgress('validation_progress', details)
+    });
+    logExportProgress('validation_completed', validation);
     const fileInfo = await stat(archivePath);
     if (fileInfo.size !== archiveBytes || fileInfo.size < 22) {
       throw new Error('export_archive_size_validation_failed');
     }
 
+    logExportProgress('download_started', { archive_bytes: fileInfo.size, rows: validation.totalRows });
     res.status(200);
     res.setHeader('Content-Type', 'application/zip');
     res.setHeader('Content-Disposition', `attachment; filename="blogger-db-export-${new Date().toISOString().replace(/[:.]/g, '-')}.zip"`);
@@ -445,7 +472,9 @@ async function streamDatabaseExport(req, res, next, exportPool) {
     res.setHeader('X-Export-Table-Count', String(validation.tables));
     res.setHeader('X-Export-Row-Count', String(validation.totalRows));
     await pipeline(createReadStream(archivePath), res);
+    logExportProgress('download_completed', { archive_bytes: fileInfo.size });
   } catch (error) {
+    logExportProgress('failed', { failed_phase: exportPhase, error: error?.message || 'unknown_export_error' });
     if (archive) archive.abort();
     if (client) {
       try { await client.query('ROLLBACK'); } catch {}
@@ -474,6 +503,7 @@ async function streamDatabaseExport(req, res, next, exportPool) {
         console.error('[data-export-cleanup]', error?.message || 'cleanup_failed');
       }
     }
+    logExportProgress('lock_released');
     exportInProgress = false;
   }
 }
