@@ -135,7 +135,7 @@ function validateJsonlLine(line, ids, table) {
   ids.add(id);
 }
 
-export async function validateExportArchive(filePath) {
+export async function validateExportArchive(filePath, { onProgress } = {}) {
   const zipFile = await openZip(filePath);
   return new Promise((resolve, reject) => {
     let settled = false;
@@ -146,10 +146,22 @@ export async function validateExportArchive(filePath) {
     const names = new Set();
     const tableStats = {};
     let totalUncompressedBytes = 0;
+    let currentEntry = null;
+    let completedEntries = 0;
+    const notify = details => {
+      try { onProgress?.(details); } catch {}
+    };
+    const progressTimer = setInterval(() => notify({
+      event: 'heartbeat', current_entry: currentEntry, completed_entries: completedEntries,
+      total_entries_seen: names.size
+    }), 30000);
+    progressTimer.unref?.();
 
     const fail = error => {
       if (settled) return;
       settled = true;
+      clearInterval(progressTimer);
+      notify({ event: 'failed', current_entry: currentEntry, error: error?.message || String(error) });
       try { zipFile.close(); } catch {}
       reject(error instanceof Error ? error : new Error(String(error)));
     };
@@ -196,8 +208,11 @@ export async function validateExportArchive(filePath) {
         }
         if (totalRows !== counts.total_rows) throw new Error('export_total_rows_mismatch');
         settled = true;
+        clearInterval(progressTimer);
+        const result = { tables: manifest.tables.length, totalRows, sequences: manifest.sequences.length };
+        notify({ event: 'completed', ...result, completed_entries: completedEntries });
         try { zipFile.close(); } catch {}
-        resolve({ tables: manifest.tables.length, totalRows, sequences: manifest.sequences.length });
+        resolve(result);
       } catch (error) {
         fail(error);
       }
@@ -206,6 +221,8 @@ export async function validateExportArchive(filePath) {
     zipFile.on('entry', entry => {
       if (names.has(entry.fileName)) return fail(new Error('export_duplicate_entry'));
       names.add(entry.fileName);
+      currentEntry = entry.fileName;
+      notify({ event: 'entry_started', entry: currentEntry, completed_entries: completedEntries });
       if (!Number.isSafeInteger(entry.uncompressedSize) || entry.uncompressedSize < 0 ||
           entry.uncompressedSize > MAX_ENTRY_UNCOMPRESSED_BYTES) {
         return fail(new Error('export_entry_uncompressed_size_invalid'));
@@ -277,6 +294,9 @@ export async function validateExportArchive(filePath) {
             if (tail.length) return fail(new Error(`export_jsonl_missing_final_newline:${tableMatch[1]}`));
             tableStats[tableMatch[1]] = { bytes, rows, sha256: hash.digest('hex') };
           }
+          completedEntries += 1;
+          notify({ event: 'entry_completed', entry: entry.fileName, bytes: entryBytes, rows, completed_entries: completedEntries });
+          currentEntry = null;
           zipFile.readEntry();
         });
       });
