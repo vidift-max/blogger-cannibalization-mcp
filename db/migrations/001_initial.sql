@@ -206,6 +206,10 @@ CREATE INDEX IF NOT EXISTS idx_correction_batches_created
 -- ÍNDICES DOS ITENS
 -- ============================================================
 
+-- Preserve the exact post version used when an article enters a correction batch.
+ALTER TABLE correction_batch_items
+  ADD COLUMN IF NOT EXISTS base_updated_at TIMESTAMPTZ;
+
 CREATE INDEX IF NOT EXISTS idx_correction_batch_items_batch
   ON correction_batch_items(batch_id);
 
