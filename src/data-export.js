@@ -1,11 +1,12 @@
 import express from 'express';
+import { PassThrough } from 'node:stream';
+import { once } from 'node:events';
 import { pool } from './db.js';
 import { sha256 } from './security.js';
 
 export const dataExportRouter = express.Router();
 
-// Every query is explicitly scoped to the authenticated owner. Never export
-// rows belonging to another account or orphaned global audit events.
+// Every query is explicitly scoped to the authenticated owner.
 const EXPORT_QUERIES = {
   app_users: 'SELECT * FROM app_users WHERE id=$1 AND id>$2 ORDER BY id LIMIT $3',
   blogs: 'SELECT * FROM blogs WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
@@ -20,35 +21,32 @@ const EXPORT_QUERIES = {
     ORDER BY item.id LIMIT $3`
 };
 const TABLES = Object.keys(EXPORT_QUERIES);
+const PAGE_SIZE = 100;
 
-const PAGE_SIZE = 200;
+async function writeChunk(stream, chunk) {
+  if (!stream.write(chunk)) await once(stream, 'drain');
+}
 
 async function authorizeExport(req, res, next) {
   try {
     res.setHeader('Cache-Control', 'no-store, private');
     res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
     res.setHeader('Pragma', 'no-cache');
-
     const allowedUserId = Number(process.env.MIGRATION_ALLOWED_USER_ID);
     if (!Number.isSafeInteger(allowedUserId) || allowedUserId < 1) {
       return res.status(503).json({ error: 'export_not_configured' });
     }
-
     const sid = req.cookies?.sid;
     if (!sid) return res.status(401).json({ error: 'not_authenticated' });
-
     const session = await pool.query(
-      `SELECT u.id
-       FROM user_sessions s
+      `SELECT u.id FROM user_sessions s
        JOIN app_users u ON u.id=s.user_id
        WHERE s.id_hash=$1 AND s.expires_at>now()`,
       [sha256(sid)]
     );
-
     if (!session.rowCount || Number(session.rows[0].id) !== allowedUserId) {
       return res.status(403).json({ error: 'export_not_authorized' });
     }
-
     req.exportUserId = allowedUserId;
     next();
   } catch (error) {
@@ -58,19 +56,15 @@ async function authorizeExport(req, res, next) {
 
 dataExportRouter.get('/download', authorizeExport, async (req, res, next) => {
   let client;
+  let archive;
   try {
     client = await pool.connect();
     await client.query('BEGIN READ ONLY');
-
-    const userCheck = await client.query(
-      'SELECT id FROM app_users WHERE id=$1',
-      [req.exportUserId]
-    );
+    const userCheck = await client.query('SELECT id FROM app_users WHERE id=$1', [req.exportUserId]);
     if (!userCheck.rowCount) {
       await client.query('ROLLBACK');
       return res.status(404).json({ error: 'export_user_not_found' });
     }
-
     const columns = await client.query(
       `SELECT table_name, column_name, data_type, is_nullable
        FROM information_schema.columns
@@ -79,17 +73,11 @@ dataExportRouter.get('/download', authorizeExport, async (req, res, next) => {
       [TABLES]
     );
 
-    const archive = (await import('archiver')).default('zip', {
-      zlib: { level: 6 }
-    });
-
+    archive = (await import('archiver')).default('zip', { zlib: { level: 6 } });
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
     res.status(200);
     res.setHeader('Content-Type', 'application/zip');
-    res.setHeader(
-      'Content-Disposition',
-      `attachment; filename="blogger-db-export-${timestamp}.zip"`
-    );
+    res.setHeader('Content-Disposition', `attachment; filename="blogger-db-export-${timestamp}.zip"`);
     res.setHeader('X-Export-Format', 'jsonl-v1');
     archive.on('warning', error => {
       if (error.code !== 'ENOENT') {
@@ -102,6 +90,9 @@ dataExportRouter.get('/download', authorizeExport, async (req, res, next) => {
       res.destroy(error);
     });
     archive.pipe(res);
+    res.on('close', () => {
+      if (!res.writableEnded) archive.abort();
+    });
 
     const manifest = {
       format: 'blogger-database-export',
@@ -121,22 +112,22 @@ dataExportRouter.get('/download', authorizeExport, async (req, res, next) => {
 
     const counts = {};
     for (const table of TABLES) {
+      if (res.destroyed) throw new Error('export_client_disconnected');
       let lastId = 0;
       let total = 0;
-      const chunks = [];
+      const tableStream = new PassThrough();
+      archive.append(tableStream, { name: `data/${table}.jsonl` });
       while (true) {
-        const result = await client.query(
-          EXPORT_QUERIES[table],
-          [req.exportUserId, lastId, PAGE_SIZE]
-        );
+        if (res.destroyed) throw new Error('export_client_disconnected');
+        const result = await client.query(EXPORT_QUERIES[table], [req.exportUserId, lastId, PAGE_SIZE]);
         if (!result.rowCount) break;
         const lines = result.rows.map(row => JSON.stringify(row)).join('\n') + '\n';
-        chunks.push(lines);
+        await writeChunk(tableStream, lines);
         total += result.rowCount;
         lastId = Number(result.rows[result.rows.length - 1].id);
         if (result.rowCount < PAGE_SIZE) break;
       }
-      archive.append(chunks.join(''), { name: `data/${table}.jsonl` });
+      tableStream.end();
       counts[table] = total;
     }
 
@@ -145,15 +136,19 @@ dataExportRouter.get('/download', authorizeExport, async (req, res, next) => {
       row_counts: counts,
       total_rows: Object.values(counts).reduce((sum, count) => sum + count, 0)
     }, null, 2), { name: 'row-counts.json' });
-
     await client.query('COMMIT');
     client.release();
     client = null;
     await archive.finalize();
   } catch (error) {
+    if (archive) archive.abort();
     if (client) {
       try { await client.query('ROLLBACK'); } catch {}
       client.release();
+    }
+    if (res.headersSent || res.destroyed) {
+      if (!res.destroyed) res.destroy(error);
+      return;
     }
     next(error);
   }
