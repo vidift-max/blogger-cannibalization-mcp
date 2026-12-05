@@ -140,6 +140,40 @@ async function audit(userId, eventType, details = {}) {
   );
 }
 
+async function updateCorrectionBatchItemsForProposal(proposalId, status) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const changed = await client.query(
+      `UPDATE correction_batch_items
+       SET status=$2, updated_at=NOW()
+       WHERE proposal_id=$1
+       RETURNING batch_id`,
+      [proposalId, status]
+    );
+    const batchIds = [...new Set(changed.rows.map(row => row.batch_id))];
+    for (const batchId of batchIds) {
+      await client.query(
+        `UPDATE correction_batches
+         SET total_items=(SELECT COUNT(*) FROM correction_batch_items WHERE batch_id=$1),
+             pending_items=(SELECT COUNT(*) FROM correction_batch_items WHERE batch_id=$1 AND status='pending'),
+             approved_items=(SELECT COUNT(*) FROM correction_batch_items WHERE batch_id=$1 AND status='approved'),
+             published_items=(SELECT COUNT(*) FROM correction_batch_items WHERE batch_id=$1 AND status='published'),
+             rejected_items=(SELECT COUNT(*) FROM correction_batch_items WHERE batch_id=$1 AND status='rejected'),
+             updated_at=NOW()
+         WHERE id=$1`,
+        [batchId]
+      );
+    }
+    await client.query('COMMIT');
+  } catch (error) {
+    try { await client.query('ROLLBACK'); } catch {}
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 
 /*
  * ============================================================
@@ -1580,6 +1614,7 @@ router.post('/proposals/:id/reject', currentUser, requireCsrf, async (req, res, 
       [req.params.id, req.user.id]
     );
     if (!result.rowCount) return res.status(409).json({ error: 'proposal_not_pending_or_not_found' });
+    await updateCorrectionBatchItemsForProposal(result.rows[0].id, 'rejected');
     await audit(req.user.id, 'proposal_rejected', {
       proposalId: result.rows[0].id,
       postId: result.rows[0].post_id
@@ -1764,6 +1799,8 @@ router.post(
         ]
       );
 
+      await updateCorrectionBatchItemsForProposal(row.id, 'published');
+
       await query(
         `UPDATE posts
          SET content_html=$1,
@@ -1921,6 +1958,10 @@ router.post(
          WHERE id=$1 AND user_id=$2 AND status='recovery_required'`,
         [row.id, req.user.id, nextStatus, decision.updatedAt || null]
       );
+
+      if (decision.outcome === 'applied') {
+        await updateCorrectionBatchItemsForProposal(row.id, 'published');
+      }
 
       if ((decision.outcome === 'applied' || decision.outcome === 'restored') && decision.updatedAt) {
         const html = decision.outcome === 'restored' ? row.previous_html : row.proposed_html;
