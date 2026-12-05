@@ -100,9 +100,13 @@ test('page proposal approval fails closed when either Blogger version timestamp 
   assert.ok(routes.includes('if (liveUpdatedAt !== baseUpdatedAt)'));
 });
 
-test('page backup restoration fails closed when the current Blogger version cannot be verified', () => {
-  assert.ok(routes.includes('if (!Number.isFinite(appliedAt) || !Number.isFinite(liveUpdatedAt))'));
-  assert.ok(routes.includes('if (liveUpdatedAt > appliedAt)'));
+test('page backup restoration compares the exact Blogger version returned by the publish operation', () => {
+  assert.ok(migration.includes('ADD COLUMN IF NOT EXISTS applied_version_updated_at TIMESTAMPTZ'));
+  assert.ok(routes.includes('applied_version_updated_at=$3'));
+  assert.ok(routes.includes('const appliedVersionUpdatedAt = backup.applied_version_updated_at'));
+  assert.ok(routes.includes('if (!Number.isFinite(appliedVersionUpdatedAt) || !Number.isFinite(liveUpdatedAt))'));
+  assert.ok(routes.includes('if (liveUpdatedAt !== appliedVersionUpdatedAt)'));
+  assert.ok(!routes.includes('if (liveUpdatedAt > appliedAt)'));
 });
 
 test('page proposal mutation routes require CSRF and enforce the signed-in owner', () => {
