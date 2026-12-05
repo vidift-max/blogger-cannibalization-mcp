@@ -19,6 +19,33 @@ test('Blogger sync tracks remote deletion without deleting local post rows or ba
   assert.ok(!sync.includes('DELETE FROM posts'));
 });
 
+test('Blogger sync persists a complete pages snapshot beside posts without deleting page history', () => {
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS blogger_pages/);
+  assert.match(migration, /UNIQUE\(user_id, blog_id, blogger_page_id\)/);
+  const syncStart = routes.indexOf("'/blogs/:blogId/sync'");
+  const syncEnd = routes.indexOf("'/blogs/:blogId/analyze'", syncStart);
+  const sync = routes.slice(syncStart, syncEnd);
+  assert.match(sync, /listPages\(auth,\s*owned\.rows\[0\]\.blogger_blog_id\)/);
+  assert.match(sync, /UPDATE blogger_pages\s+SET is_deleted=TRUE/);
+  assert.match(sync, /INSERT INTO blogger_pages/);
+  assert.match(sync, /is_deleted=FALSE/);
+  assert.match(sync, /pages: pages\.length/);
+  assert.ok(sync.includes("await client.query('BEGIN')"));
+  assert.ok(sync.includes("await client.query('COMMIT')"));
+  assert.ok(sync.includes("await client.query('ROLLBACK')"));
+  assert.ok(!sync.includes('DELETE FROM blogger_pages'));
+});
+
+test('shared inventory reads only the last successfully synchronized local snapshot', () => {
+  const start = routes.indexOf("'/blogs/:blogId/share-feed'");
+  const end = routes.indexOf("'/blogs/:blogId/sync'", start);
+  const feed = routes.slice(start, end);
+  assert.match(feed, /FROM posts/);
+  assert.match(feed, /FROM blogger_pages/);
+  assert.match(feed, /is_deleted=FALSE/);
+  assert.doesNotMatch(feed, /listPosts\(|listPages\(/);
+});
+
 test('SEO analysis excludes posts that disappeared from the live Blogger inventory', () => {
   const start = routes.indexOf("'/blogs/:blogId/analyze'");
   const end = routes.indexOf("'/blogs/:blogId/download-all'", start);
