@@ -13,10 +13,19 @@ test('database export scopes every table to the authenticated owner', () => {
   assert.match(source, /WHERE batch\.user_id=\$1 AND item\.id>\$2/);
 });
 
-test('database export excludes credentials and runs in a read-only transaction', () => {
+test('database export excludes credentials and is read-only', () => {
   assert.match(source, /BEGIN READ ONLY/);
   assert.match(source, /oauth_tokens: 'Google OAuth tokens are intentionally omitted/);
   assert.match(source, /user_sessions: 'Active sessions and CSRF hashes are intentionally omitted/);
   assert.doesNotMatch(source, /SELECT \* FROM oauth_tokens/);
   assert.doesNotMatch(source, /SELECT \* FROM user_sessions/);
+});
+
+test('ZIP export streams table pages instead of buffering full tables', () => {
+  assert.match(source, /new PassThrough\(\)/);
+  assert.match(source, /archive\.append\(tableStream/);
+  assert.match(source, /await writeChunk\(tableStream, lines\)/);
+  assert.doesNotMatch(source, /const chunks = \[\]/);
+  assert.doesNotMatch(source, /chunks\.join/);
+  assert.match(source, /if \(res\.destroyed\) throw new Error\('export_client_disconnected'\)/);
 });
