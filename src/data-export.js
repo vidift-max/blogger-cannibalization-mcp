@@ -31,7 +31,8 @@ export const dataExportRouter = express.Router();
 // A single export per process avoids multiplying database result buffers and ZIP
 // compression work on Render's small free instance.
 let exportInProgress = false;
-const PAGE_SIZE = 1;
+// Fetch bounded pages to avoid one database round-trip per exported row.
+const PAGE_SIZE = 10;
 const MAX_ARCHIVE_BYTES = 128 * 1024 * 1024;
 
 // Every query is explicitly scoped to the authenticated owner.
@@ -124,7 +125,13 @@ async function authorizeExport(req, res, next) {
 }
 
 async function streamDatabaseExport(req, res, next, exportPool) {
-  if (exportInProgress) return res.status(429).json({ error: 'export_already_in_progress' });
+  if (exportInProgress) {
+    res.setHeader('Retry-After', '15');
+    return res.status(429).json({
+      error: 'export_already_in_progress',
+      retry_after_seconds: 15
+    });
+  }
   exportInProgress = true;
 
   let client;
