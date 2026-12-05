@@ -17,8 +17,10 @@ const CRC32_TABLE = Uint32Array.from({ length: 256 }, (_, value) => {
 
 function updateCrc32(crc, chunk) {
   let value = crc;
-  for (const byte of chunk) {
-    value = CRC32_TABLE[(value ^ byte) & 0xff] ^ (value >>> 8);
+  // Indexed Buffer access avoids allocating/advancing a typed-array iterator
+  // for every byte. This matters for large JSONL entries on small instances.
+  for (let index = 0; index < chunk.length; index += 1) {
+    value = CRC32_TABLE[(value ^ chunk[index]) & 0xff] ^ (value >>> 8);
   }
   return value >>> 0;
 }

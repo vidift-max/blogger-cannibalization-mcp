@@ -290,3 +290,23 @@ test('archive validator reports entry progress and completion without changing v
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test('archive validator handles a multi-megabyte JSONL entry and preserves CRC and SHA-256 checks', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'export-large-entry-test-'));
+  try {
+    const payload = 'x'.repeat(4 * 1024 * 1024);
+    const path = await makeArchive(directory, fixtureEntries({
+      rowValue: { id: 1, payload }
+    }));
+    const events = [];
+    const result = await validateExportArchive(path, { onProgress: event => events.push(event) });
+    assert.deepEqual(result, { tables: 1, totalRows: 1, sequences: 0 });
+    const completed = events.find(event =>
+      event.event === 'entry_completed' && event.entry === 'data/blogs.jsonl'
+    );
+    assert.ok(completed);
+    assert.ok(completed.bytes > 4 * 1024 * 1024);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
