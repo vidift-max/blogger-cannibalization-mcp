@@ -186,6 +186,8 @@ async function streamDatabaseExport(req, res, next, exportPool) {
        ORDER BY table_class.relname, table_attr.attname`,
       [tables]
     );
+    // PostgreSQL sequence state is non-transactional and is not covered by the MVCC snapshot.
+    const sequencesCapturedAt = new Date().toISOString();
 
     archive = (await import('archiver')).default('zip', { zlib: { level: 1 } });
     output = createWriteStream(archivePath, { flags: 'wx' });
@@ -231,8 +233,11 @@ async function streamDatabaseExport(req, res, next, exportPool) {
         transaction_isolation: sourceInfo.rows[0].transaction_isolation,
         transaction_read_only: sourceInfo.rows[0].transaction_read_only === 'on',
         snapshot_consistency: sourceInfo.rows[0].transaction_isolation === 'repeatable read' &&
-          sourceInfo.rows[0].transaction_read_only === 'on'
+          sourceInfo.rows[0].transaction_read_only === 'on',
+        snapshot_consistency_scope: 'exported table rows and schema only; PostgreSQL sequence state is non-transactional'
       },
+      sequences_captured_at: sequencesCapturedAt,
+      sequence_state_is_transactional: false,
       sequences: sequenceInfo.rows,
       tables,
       excluded: {
