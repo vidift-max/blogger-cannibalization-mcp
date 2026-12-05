@@ -158,14 +158,21 @@ test('article proposal approval claims a pending state and fails closed on unava
   ]) assert.ok(routes.includes(fragment), 'Missing approval guard: ' + fragment);
 });
 
-test('article backup restore refuses to overwrite a newer Blogger version', () => {
+test('article backup restore compares the exact version returned by Blogger after publication', () => {
+  assert.ok(migration.includes('ADD COLUMN IF NOT EXISTS applied_version_updated_at TIMESTAMPTZ'));
   for (const fragment of [
     "SET status='restoring'",
-    "new Date(row.applied_at || '').getTime()",
-    "liveUpdatedAt > appliedAt",
+    "row.applied_version_updated_at",
+    "live.updated ? Date.parse(live.updated) : NaN",
+    "liveUpdatedAt !== appliedVersionUpdatedAt",
     "status='restored'",
     "O artigo mudou no Blogger depois da aplicação"
-  ]) assert.ok(routes.includes(fragment), 'Missing restore guard: ' + fragment);
+  ]) assert.ok(routes.includes(fragment), 'Missing exact-version restore guard: ' + fragment);
+  const restoreStart = routes.indexOf("router.post(\n  '/proposals/:id/restore'");
+  const restoreEnd = routes.indexOf("\nrouter.", restoreStart + 1);
+  const restoreRoute = routes.slice(restoreStart, restoreEnd < 0 ? undefined : restoreEnd);
+  assert.ok(restoreStart >= 0);
+  assert.ok(!restoreRoute.includes('liveUpdatedAt > appliedAt'));
 });
 
 test('article proposal review is available in Settings with isolated side-by-side previews', () => {
