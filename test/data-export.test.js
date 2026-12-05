@@ -35,3 +35,9 @@ test('row counts are emitted after streamed table entries', () => {
   assert.ok(source.includes('row_counts: counts'));
   assert.ok(source.includes("name: 'row-counts.json'"));
 });
+
+test('interrupted downloads abort the archive and do not commit', () => {
+  assert.ok(source.includes('clientDisconnected = true'));
+  assert.ok(source.includes("if (clientDisconnected) throw new Error('export_client_disconnected')"));
+  assert.ok(source.includes('client.release();\n      client = null;\n      return res.status(404)'));
+});
