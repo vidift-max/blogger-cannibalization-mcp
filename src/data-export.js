@@ -223,6 +223,7 @@ async function streamDatabaseExport(req, res, next, exportPool) {
   let client;
   let archive;
   let output;
+  let archiveFailure = null;
   let tempDir;
   let archivePath;
   const tableStreams = new Map();
@@ -276,6 +277,7 @@ async function streamDatabaseExport(req, res, next, exportPool) {
       }
     });
     archive.on('error', error => {
+      archiveFailure = error;
       for (const stream of tableStreams.values()) stream.destroy(error);
       limiter.destroy(error);
       output.destroy(error);
@@ -314,9 +316,10 @@ async function streamDatabaseExport(req, res, next, exportPool) {
 
     // Finalize after all entries are queued, then produce one DB row at a time.
     const archiveDone = archive.finalize();
+    archiveDone.catch(error => { archiveFailure = error; });
     for (const table of tables) {
       if (archiveBytes > MAX_ARCHIVE_BYTES) throw new Error('export_archive_size_limit_exceeded');
-      if (archiveErrorMessage()) throw new Error('export_archive_failed');
+      if (archiveFailure) throw archiveFailure;
       if (res.destroyed) throw new Error('export_client_disconnected');
 
       const tableStream = tableStreams.get(table);
@@ -376,7 +379,7 @@ async function streamDatabaseExport(req, res, next, exportPool) {
     res.setHeader('X-Export-Row-Count', String(validation.totalRows));
     await pipeline(createReadStream(archivePath), res);
   } catch (error) {
-    if (archive && !archive.pointer) archive.abort();
+    if (archive) archive.abort();
     if (client) {
       try { await client.query('ROLLBACK'); } catch {}
       client.release();
@@ -407,11 +410,6 @@ async function streamDatabaseExport(req, res, next, exportPool) {
   }
 }
 
-// The archive error listener records a failure before it can be mistaken for a
-// successful response. It is intentionally process-local with one export lock.
-function archiveErrorMessage() {
-  return null;
-}
 
 dataExportRouter.get('/download', authorizeExport, (req, res, next) =>
   streamDatabaseExport(req, res, next, pool)
