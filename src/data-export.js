@@ -12,8 +12,10 @@ const EXPORT_QUERIES = {
   app_users: 'SELECT * FROM app_users WHERE id=$1 AND id>$2 ORDER BY id LIMIT $3',
   blogs: 'SELECT * FROM blogs WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
   posts: 'SELECT * FROM posts WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
+  pages: 'SELECT * FROM pages WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
   post_backups: 'SELECT * FROM post_backups WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
   analysis_runs: 'SELECT * FROM analysis_runs WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
+  sync_runs: 'SELECT * FROM sync_runs WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
   audit_events: 'SELECT * FROM audit_events WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
   correction_batches: 'SELECT * FROM correction_batches WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
   correction_batch_items: `SELECT item.* FROM correction_batch_items item
@@ -60,7 +62,7 @@ dataExportRouter.get('/download', authorizeExport, async (req, res, next) => {
   let archive;
   try {
     client = await pool.connect();
-    await client.query('BEGIN READ ONLY');
+    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
     const userCheck = await client.query('SELECT id FROM app_users WHERE id=$1', [req.exportUserId]);
     if (!userCheck.rowCount) {
       await client.query('ROLLBACK');
