@@ -58,6 +58,23 @@ ALTER TABLE posts ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN NOT NULL DEFAULT F
 CREATE INDEX IF NOT EXISTS posts_user_blog_idx
 ON posts(user_id, blog_id);
 
+-- Cache das páginas do Blogger, separado dos backups de propostas.
+-- Reexecução idempotente para atualizar bancos já existentes sem apagar dados.
+CREATE TABLE IF NOT EXISTS blogger_pages (
+  id BIGSERIAL PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES app_users(id) ON DELETE CASCADE,
+  blog_id BIGINT NOT NULL REFERENCES blogs(id) ON DELETE CASCADE,
+  blogger_page_id TEXT NOT NULL,
+  title TEXT NOT NULL DEFAULT '',
+  url TEXT,
+  content_html TEXT NOT NULL DEFAULT '',
+  updated_at TIMESTAMPTZ,
+  is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
+  UNIQUE(user_id, blog_id, blogger_page_id)
+);
+CREATE INDEX IF NOT EXISTS blogger_pages_user_blog_idx
+ON blogger_pages(user_id, blog_id);
+
 CREATE TABLE IF NOT EXISTS post_backups (
   id BIGSERIAL PRIMARY KEY,
   user_id BIGINT NOT NULL REFERENCES app_users(id) ON DELETE CASCADE,
