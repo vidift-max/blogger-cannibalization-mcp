@@ -52,3 +52,12 @@ test('ambiguous Blogger write failures remain interrupted until read-only recove
   assert.ok(!writeCatch.includes("SET status='pending'"));
   assert.ok(approval.includes("SET status='pending'") , 'safe pre-write/read failures may still return to pending');
 });
+
+test('ambiguous Blogger restore failures remain restoring until read-only recovery verifies remote state', () => {
+  const start = routes.indexOf("'/proposals/:id/restore'");
+  const end = routes.indexOf("'/proposals/:id/recover'", start);
+  const restore = routes.slice(start, end);
+  const writeCatch = restore.slice(restore.indexOf('} catch (writeError)'), restore.indexOf("SET status='restored'"));
+  assert.ok(writeCatch.includes('Keep "restoring"'));
+  assert.ok(!writeCatch.includes("SET status='applied'"));
+});
