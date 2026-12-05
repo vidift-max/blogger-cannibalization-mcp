@@ -6,7 +6,7 @@ const source = readFileSync(new URL('../src/data-export.js', import.meta.url), '
 
 test('database export scopes every table to the authenticated owner', () => {
   assert.match(source, /app_users WHERE id=\$1 AND id>\$2/);
-  for (const table of ['blogs', 'posts', 'post_backups', 'analysis_runs', 'audit_events', 'correction_batches']) {
+  for (const table of ['blogs', 'posts', 'pages', 'post_backups', 'analysis_runs', 'sync_runs', 'audit_events', 'correction_batches']) {
     assert.match(source, new RegExp(table + ' WHERE user_id=\\$1 AND id>\\$2'));
   }
   assert.match(source, /correction_batches batch ON batch\.id=item\.batch_id/);
@@ -14,7 +14,7 @@ test('database export scopes every table to the authenticated owner', () => {
 });
 
 test('database export excludes credentials and is read-only', () => {
-  assert.match(source, /BEGIN READ ONLY/);
+  assert.match(source, /BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY/);
   assert.match(source, /oauth_tokens: 'Google OAuth tokens are intentionally omitted/);
   assert.match(source, /user_sessions: 'Active sessions and CSRF hashes are intentionally omitted/);
   assert.doesNotMatch(source, /SELECT \* FROM oauth_tokens/);
