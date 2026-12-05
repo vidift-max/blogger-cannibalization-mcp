@@ -135,6 +135,6 @@ test('manifest records database identity, PostgreSQL version, read-only snapshot
   assert.ok(source.includes("current_setting('transaction_read_only') AS transaction_read_only"));
   assert.ok(source.includes('snapshot_consistency:'));
   assert.ok(source.includes('sequences: sequenceInfo.rows'));
-  assert.ok(source.includes('FROM pg_sequences'));
+  assert.ok(source.includes('JOIN pg_sequences'));
   assert.ok(source.includes('pg_depend'));
 });
