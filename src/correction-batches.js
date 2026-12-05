@@ -456,6 +456,8 @@ export function createCorrectionBatchesRouter({
     requireCsrf,
     async (req, res, next) => {
       const client = await pool.connect();
+      let lockKey;
+      let lockAcquired = false;
 
       try {
         const batchId = req.params.batchId;
@@ -472,6 +474,21 @@ export function createCorrectionBatchesRouter({
             message: 'O HTML precisa ser válido e ter no máximo 1 MB.'
           });
         }
+
+        const batchLookup = await client.query(
+          'SELECT blog_id FROM correction_batches WHERE id=$1 AND user_id=$2',
+          [batchId, req.user.id]
+        );
+        if (!batchLookup.rowCount) {
+          return res.status(404).json({ error: 'batch_not_found' });
+        }
+
+        lockKey = `blogger-blog:${req.user.id}:${batchLookup.rows[0].blog_id}`;
+        await client.query(
+          'SELECT pg_advisory_lock(hashtextextended($1, 0))',
+          [lockKey]
+        );
+        lockAcquired = true;
 
         await client.query('BEGIN');
 
@@ -704,6 +721,14 @@ export function createCorrectionBatchesRouter({
         next(e);
 
       } finally {
+        if (lockAcquired) {
+          try {
+            await client.query(
+              'SELECT pg_advisory_unlock(hashtextextended($1, 0))',
+              [lockKey]
+            );
+          } catch {}
+        }
         client.release();
       }
     }
