@@ -1781,6 +1781,8 @@ router.post(
         throw writeError;
       }
 
+      await updateCorrectionBatchItemsForProposal(row.id, 'published');
+
       const appliedVersionUpdatedAt = updatedPost?.updated && Number.isFinite(Date.parse(updatedPost.updated))
         ? updatedPost.updated
         : null;
@@ -1798,8 +1800,6 @@ router.post(
           appliedVersionUpdatedAt
         ]
       );
-
-      await updateCorrectionBatchItemsForProposal(row.id, 'published');
 
       await query(
         `UPDATE posts
