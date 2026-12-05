@@ -601,16 +601,25 @@ router.post(
         });
       }
 
-      const auth = await authForUser(req.user.id);
-
-      const posts = await listPosts(
-        auth,
-        owned.rows[0].blogger_blog_id
-      );
-
       const client = await pool.connect();
+      const lockKey = `blogger-blog:${req.user.id}:${owned.rows[0].id}`;
+      let lockAcquired = false;
 
       try {
+        await client.query(
+          'SELECT pg_advisory_lock(hashtextextended($1, 0))',
+          [lockKey]
+        );
+        lockAcquired = true;
+
+        // Fetch the complete remote snapshot only after acquiring the per-blog
+        // lock, so it cannot become stale behind an approval or another sync.
+        const auth = await authForUser(req.user.id);
+        const posts = await listPosts(
+          auth,
+          owned.rows[0].blogger_blog_id
+        );
+
         await client.query('BEGIN');
 
         // Mark the previous snapshot as absent first; each item returned by the
@@ -675,9 +684,17 @@ router.post(
 
         await client.query('COMMIT');
       } catch (e) {
-        await client.query('ROLLBACK');
+        try { await client.query('ROLLBACK'); } catch {}
         throw e;
       } finally {
+        if (lockAcquired) {
+          try {
+            await client.query(
+              'SELECT pg_advisory_unlock(hashtextextended($1, 0))',
+              [lockKey]
+            );
+          } catch {}
+        }
         client.release();
       }
 
@@ -1472,6 +1489,27 @@ router.post(
     let row;
 
     try {
+      const target = await client.query(
+        `SELECT p.blog_id
+         FROM post_backups pb
+         JOIN posts p ON p.id=pb.post_id
+         WHERE pb.id=$1 AND pb.user_id=$2 AND p.user_id=$2`,
+        [req.params.id, req.user.id]
+      );
+
+      if (!target.rowCount) {
+        client.release();
+        return res.status(404).json({ error: 'proposal_not_found' });
+      }
+
+      const lockKey = `blogger-blog:${req.user.id}:${target.rows[0].blog_id}`;
+      let lockAcquired = false;
+      await client.query(
+        'SELECT pg_advisory_lock(hashtextextended($1, 0))',
+        [lockKey]
+      );
+      lockAcquired = true;
+
       await client.query(
         'BEGIN'
       );
@@ -1662,6 +1700,14 @@ router.post(
       next(e);
 
     } finally {
+      if (lockAcquired) {
+        try {
+          await client.query(
+            'SELECT pg_advisory_unlock(hashtextextended($1, 0))',
+            [lockKey]
+          );
+        } catch {}
+      }
       client.release();
     }
   }
