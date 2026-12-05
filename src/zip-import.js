@@ -265,7 +265,7 @@ export function createZipImportRouter({
              content_html,
              updated_at
            FROM posts
-           WHERE blog_id=$1 AND user_id=$2`,
+           WHERE blog_id=$1 AND user_id=$2 AND is_deleted=FALSE`,
           [blog.id, req.user.id]
         );
 
@@ -359,7 +359,7 @@ export function createZipImportRouter({
         const locked = await client.query(
           `SELECT id, blogger_post_id, updated_at
            FROM posts
-           WHERE blog_id=$1 AND user_id=$2
+           WHERE blog_id=$1 AND user_id=$2 AND is_deleted=FALSE
            FOR UPDATE`,
           [blog.id, req.user.id]
         );
@@ -403,16 +403,18 @@ export function createZipImportRouter({
                post_id,
                previous_html,
                proposed_html,
-               change_count
+               change_count,
+               base_updated_at
              )
-             VALUES($1,$2,$3,$4,$5)
+             VALUES($1,$2,$3,$4,$5,$6)
              RETURNING id,status,created_at,change_count`,
             [
               req.user.id,
               item.post.id,
               previousHtml,
               item.html,
-              changeCount
+              changeCount,
+              item.post.updated_at
             ]
           );
 
