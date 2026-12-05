@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const batches = readFileSync(new URL('../src/correction-batches.js', import.meta.url), 'utf8');
+const zip = readFileSync(new URL('../src/zip-import.js', import.meta.url), 'utf8');
+const migration = readFileSync(new URL('../db/migrations/001_initial.sql', import.meta.url), 'utf8');
+
+test('correction batches exclude deleted posts and retain the exact source version', () => {
+  const addStart = batches.indexOf("'/correction-batches/:batchId/items'");
+  const proposalStart = batches.indexOf("'/correction-batches/:batchId/items/:itemId/proposal'");
+  const add = batches.slice(addStart, proposalStart);
+  assert.ok(add.includes('AND is_deleted=FALSE'));
+  assert.ok(add.includes('updated_at'));
+  assert.ok(add.includes('base_updated_at'));
+});
+
+test('batch proposals reject deleted or changed articles and store their base timestamp', () => {
+  const start = batches.indexOf("'/correction-batches/:batchId/items/:itemId/proposal'");
+  const end = batches.indexOf("'/correction-batches/:batchId/items/:itemId'", start + 20);
+  const route = batches.slice(start, end < 0 ? undefined : end);
+  assert.ok(route.includes('p.is_deleted AS post_deleted'));
+  assert.ok(route.includes("error: 'post_deleted'"));
+  assert.ok(route.includes("error: 'batch_item_stale'"));
+  assert.ok(route.includes('base_updated_at'));
+  assert.ok(route.includes('item.base_updated_at || item.post_updated_at'));
+});
+
+test('ZIP imports validate CSRF before parsing uploads and serialize against sync', () => {
+  const start = zip.indexOf("'/blogs/:blogId/import-corrections'");
+  const end = zip.indexOf("'/proposals/:id'", start);
+  const route = zip.slice(start, end);
+  assert.ok(route.indexOf('requireCsrf') < route.indexOf('receiveZip'));
+  assert.ok(route.includes('pg_advisory_lock(hashtextextended($1, 0))'));
+  assert.ok(route.includes('pg_advisory_unlock(hashtextextended($1, 0))'));
+});
+
+test('ZIP-imported proposals exclude deleted posts and retain the exported source version', () => {
+  assert.match(zip, /WHERE blog_id=\$1 AND user_id=\$2 AND is_deleted=FALSE/);
+  assert.match(zip, /base_updated_at/);
+  assert.match(zip, /item\.post\.updated_at/);
+});
+
+test('correction batch base timestamp migration is idempotent', () => {
+  assert.match(migration, /ALTER TABLE correction_batch_items\s+ADD COLUMN IF NOT EXISTS base_updated_at TIMESTAMPTZ/);
+});
