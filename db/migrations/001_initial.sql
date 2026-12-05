@@ -82,9 +82,13 @@ ALTER TABLE post_backups
 ADD COLUMN IF NOT EXISTS base_updated_at TIMESTAMPTZ;
 ALTER TABLE post_backups
 ADD COLUMN IF NOT EXISTS applied_version_updated_at TIMESTAMPTZ;
+ALTER TABLE post_backups ADD COLUMN IF NOT EXISTS interrupted_operation TEXT;
 ALTER TABLE post_backups DROP CONSTRAINT IF EXISTS post_backups_status_check;
 ALTER TABLE post_backups ADD CONSTRAINT post_backups_status_check
-  CHECK (status IN ('pending','applying','applied','restoring','restored','rejected'));
+  CHECK (status IN ('pending','applying','applied','restoring','restored','rejected','recovery_required'));
+ALTER TABLE post_backups DROP CONSTRAINT IF EXISTS post_backups_interrupted_operation_check;
+ALTER TABLE post_backups ADD CONSTRAINT post_backups_interrupted_operation_check
+  CHECK (interrupted_operation IS NULL OR interrupted_operation IN ('applying','restoring'));
 
 CREATE TABLE IF NOT EXISTS page_backups (
   id BIGSERIAL PRIMARY KEY,
