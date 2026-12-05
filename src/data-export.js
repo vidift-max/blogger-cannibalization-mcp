@@ -132,7 +132,7 @@ dataExportRouter.get('/download', authorizeExport, async (req, res, next) => {
     for (const table of TABLES) {
       const tableStream = new PassThrough({ highWaterMark: 64 * 1024 });
       tableStreams.set(table, tableStream);
-      archive.append(tableStream, { name: \`data/\${table}.jsonl\` });
+      archive.append(tableStream, { name: `data/\${table}.jsonl` });
     }
     const countsStream = new PassThrough();
     archive.append(countsStream, { name: 'row-counts.json' });
