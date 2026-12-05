@@ -75,6 +75,9 @@ function validateSchemaSnapshot(schemaSnapshot, manifest, columnsText) {
       !Array.isArray(schemaSnapshot.columns) ||
       !Array.isArray(schemaSnapshot.constraints) ||
       !Array.isArray(schemaSnapshot.indexes) ||
+      !Array.isArray(schemaSnapshot.triggers) ||
+      !Array.isArray(schemaSnapshot.policies) ||
+      !Array.isArray(schemaSnapshot.extensions) ||
       !Array.isArray(schemaSnapshot.sequences)) {
     throw new Error('export_schema_snapshot_invalid');
   }
