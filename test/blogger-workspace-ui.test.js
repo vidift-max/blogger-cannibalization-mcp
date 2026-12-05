@@ -88,8 +88,13 @@ test('pending page proposals can be explicitly rejected without publishing', () 
 });
 
 
+test('Blogger page update returns the canonical updated resource for version tracking', () => {
+  assert.ok(blogger.includes('const response = await api.pages.update({'));
+  assert.ok(blogger.includes('return response.data;'));
+});
+
 test('page update sends only writable Blogger fields and preserves the current title', () => {
-  assert.ok(blogger.includes('api.pages.update({ blogId, pageId, requestBody: { title: existing.data.title, content: html } })'));
+  assert.ok(blogger.includes('requestBody: { title: existing.data.title, content: html }'));
   assert.ok(!blogger.includes('requestBody: { ...existing.data, content: html }'));
 });
 
