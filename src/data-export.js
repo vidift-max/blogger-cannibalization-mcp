@@ -4,16 +4,22 @@ import { sha256 } from './security.js';
 
 export const dataExportRouter = express.Router();
 
-const TABLES = [
-  'app_users',
-  'blogs',
-  'posts',
-  'post_backups',
-  'analysis_runs',
-  'audit_events',
-  'correction_batches',
-  'correction_batch_items'
-];
+// Every query is explicitly scoped to the authenticated owner. Never export
+// rows belonging to another account or orphaned global audit events.
+const EXPORT_QUERIES = {
+  app_users: 'SELECT * FROM app_users WHERE id=$1 AND id>$2 ORDER BY id LIMIT $3',
+  blogs: 'SELECT * FROM blogs WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
+  posts: 'SELECT * FROM posts WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
+  post_backups: 'SELECT * FROM post_backups WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
+  analysis_runs: 'SELECT * FROM analysis_runs WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
+  audit_events: 'SELECT * FROM audit_events WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
+  correction_batches: 'SELECT * FROM correction_batches WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
+  correction_batch_items: `SELECT item.* FROM correction_batch_items item
+    JOIN correction_batches batch ON batch.id=item.batch_id
+    WHERE batch.user_id=$1 AND item.id>$2
+    ORDER BY item.id LIMIT $3`
+};
+const TABLES = Object.keys(EXPORT_QUERIES);
 
 const PAGE_SIZE = 200;
 
@@ -120,8 +126,8 @@ dataExportRouter.get('/download', authorizeExport, async (req, res, next) => {
       const chunks = [];
       while (true) {
         const result = await client.query(
-          `SELECT * FROM "${table}" WHERE id > $1 ORDER BY id ASC LIMIT $2`,
-          [lastId, PAGE_SIZE]
+          EXPORT_QUERIES[table],
+          [req.exportUserId, lastId, PAGE_SIZE]
         );
         if (!result.rowCount) break;
         const lines = result.rows.map(row => JSON.stringify(row)).join('\n') + '\n';
