@@ -1981,11 +1981,8 @@ router.post(
           row.previous_html
         );
       } catch (writeError) {
-        await client.query(
-          `UPDATE post_backups SET status='applied'
-           WHERE id=$1 AND user_id=$2 AND status='restoring'`,
-          [row.id, req.user.id]
-        );
+        // The remote restore may have succeeded before the transport failed.
+        // Keep "restoring" so the read-only recovery endpoint can verify Blogger.
         throw writeError;
       }
 
