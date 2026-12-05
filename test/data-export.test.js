@@ -68,17 +68,40 @@ async function makeArchive(directory, entries) {
   return path;
 }
 
-function fixtureEntries({ checksumOverride } = {}) {
-  const row = JSON.stringify({ id: 1, title: 'safe test row' }) + String.fromCharCode(10);
+function fixtureEntries({ checksumOverride, rowValue = { id: 1, title: 'safe test row' }, rawRow, sequenceOverride = [] } = {}) {
+  const row = rawRow ?? (JSON.stringify(rowValue) + String.fromCharCode(10));
   const hash = createHash('sha256').update(row).digest('hex');
   return [
     ['manifest.json', JSON.stringify({
       format: 'blogger-database-export',
       version: 1,
       tables: ['blogs'],
+      source: {
+        database_name: 'fixture_db',
+        postgres_version: '18.6',
+        transaction_isolation: 'repeatable read',
+        transaction_read_only: true,
+        snapshot_consistency: true
+      },
+      sequence_state_is_transactional: false,
+      sequence_state_fields: ['last_value', 'is_called'],
+      sequences_capture_started_at: '2026-12-05T00:00:00.000Z',
+      sequences_captured_at: '2026-12-05T00:00:01.000Z',
+      sequences: sequenceOverride,
       excluded: { oauth_tokens: 'excluded', user_sessions: 'excluded', schema_migrations: 'excluded' }
     })],
     ['schema-columns.json', '[]'],
+    ['schema-snapshot.json', JSON.stringify({
+      schema: 'public',
+      tables: [{ table_name: 'blogs' }],
+      columns: [],
+      constraints: [],
+      indexes: [],
+      triggers: [],
+      policies: [],
+      extensions: [],
+      sequences: sequenceOverride
+    })],
     ['data/blogs.jsonl', row],
     ['row-counts.json', JSON.stringify({
       row_counts: { blogs: 1 },
@@ -92,7 +115,7 @@ test('completed ZIP passes central-directory, table-count, byte-count and SHA-25
   const directory = await mkdtemp(join(tmpdir(), 'export-test-'));
   try {
     const path = await makeArchive(directory, fixtureEntries());
-    assert.deepEqual(await validateExportArchive(path), { tables: 1, totalRows: 1 });
+    assert.deepEqual(await validateExportArchive(path), { tables: 1, totalRows: 1, sequences: 0 });
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -138,7 +161,85 @@ test('manifest records database identity, PostgreSQL version, read-only snapshot
   assert.ok(source.includes('sequencesCapturedAt'));
   assert.ok(source.includes('sequences_captured_at: sequencesCapturedAt'));
   assert.ok(source.includes('sequence_state_is_transactional: false'));
-  assert.ok(source.includes('sequences: sequenceInfo.rows'));
+  assert.ok(source.includes('sequences,'));
+  assert.ok(source.includes('sequence_state_fields: [\'last_value\', \'is_called\']'));
+  assert.ok(source.includes('SELECT last_value::text AS last_value, is_called'));
+  assert.ok(source.includes('schema-snapshot.json'));
+  assert.ok(source.includes('pg_get_constraintdef'));
+  assert.ok(source.includes('FROM pg_indexes'));
   assert.ok(source.includes('JOIN pg_sequences'));
   assert.ok(source.includes('pg_depend'));
+});
+
+
+test('ZIP with malformed JSONL is rejected even when its checksum matches', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'export-test-'));
+  try {
+    const malformed = '{invalid json}' + String.fromCharCode(10);
+    const path = await makeArchive(directory, fixtureEntries({ rawRow: malformed }));
+    await assert.rejects(validateExportArchive(path), /export_jsonl_invalid_json/);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('ZIP with duplicate primary keys is rejected', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'export-test-'));
+  try {
+    const row = JSON.stringify({ id: 1, title: 'same' }) + String.fromCharCode(10) +
+      JSON.stringify({ id: 1, title: 'duplicate' }) + String.fromCharCode(10);
+    const hash = createHash('sha256').update(row).digest('hex');
+    const entries = fixtureEntries();
+    const updated = entries.map(([name, value]) => {
+      if (name === 'data/blogs.jsonl') return [name, row];
+      if (name === 'row-counts.json') return [name, JSON.stringify({
+        row_counts: { blogs: 2 },
+        table_checksums: { blogs: { sha256: hash, bytes: Buffer.byteLength(row) } },
+        total_rows: 2
+      })];
+      return [name, value];
+    });
+    const path = await makeArchive(directory, updated);
+    await assert.rejects(validateExportArchive(path), /export_jsonl_duplicate_primary_key/);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('manifest sequence metadata requires is_called', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'export-test-'));
+  try {
+    const sequence = {
+      table_schema: 'public', table_name: 'blogs', column_name: 'id',
+      sequence_schema: 'public', sequence_name: 'blogs_id_seq',
+      last_value: '405', captured_at: '2026-12-05T00:00:00.000Z'
+    };
+    const entries = fixtureEntries({ sequenceOverride: [sequence] }).map(([name, value]) =>
+      name === 'schema-snapshot.json'
+        ? [name, JSON.stringify({ schema: 'public', tables: [{ table_name: 'blogs' }], columns: [], constraints: [], indexes: [], triggers: [], policies: [], extensions: [], sequences: [sequence] })]
+        : [name, value]
+    );
+    const path = await makeArchive(directory, entries);
+    await assert.rejects(validateExportArchive(path), /export_sequence_state_incomplete/);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+
+test('ZIP accepts and preserves complete sequence state including is_called=false', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'export-test-'));
+  try {
+    const sequence = {
+      table_schema: 'public', table_name: 'blogs', column_name: 'id',
+      sequence_schema: 'public', sequence_name: 'blogs_id_seq',
+      data_type: 'bigint', start_value: '1', min_value: '1', max_value: '9223372036854775807',
+      increment_by: '1', cycle: false, cache_size: '1',
+      last_value: '1', is_called: false, captured_at: '2026-12-05T00:00:00.000Z'
+    };
+    const path = await makeArchive(directory, fixtureEntries({ sequenceOverride: [sequence] }));
+    assert.deepEqual(await validateExportArchive(path), { tables: 1, totalRows: 1, sequences: 1 });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });

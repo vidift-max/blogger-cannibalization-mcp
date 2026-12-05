@@ -51,6 +51,32 @@ const EXPORT_QUERIES = {
     ORDER BY item.id LIMIT $3`
 };
 
+
+// Quote identifiers returned by PostgreSQL catalogs before using them in a
+// relation reference. Values never come from request parameters.
+function quoteIdentifier(identifier) {
+  return '"' + String(identifier).replaceAll('"', '""') + '"';
+}
+
+async function captureSequenceStates(client, catalogRows) {
+  const captured = [];
+  for (const sequence of catalogRows) {
+    const relation = `${quoteIdentifier(sequence.sequence_schema)}.${quoteIdentifier(sequence.sequence_name)}`;
+    const result = await client.query(`SELECT last_value::text AS last_value, is_called FROM ${relation}`);
+    if (result.rowCount !== 1 || typeof result.rows[0].is_called !== 'boolean' ||
+        result.rows[0].last_value === null) {
+      throw new Error(`export_sequence_state_unavailable:${sequence.sequence_schema}.${sequence.sequence_name}`);
+    }
+    captured.push({
+      ...sequence,
+      last_value: result.rows[0].last_value,
+      is_called: result.rows[0].is_called,
+      captured_at: new Date().toISOString()
+    });
+  }
+  return captured;
+}
+
 async function writeChunk(stream, chunk) {
   if (stream.destroyed) throw new Error('export_stream_closed');
   if (stream.write(chunk)) return;
@@ -139,7 +165,10 @@ async function streamDatabaseExport(req, res, next, exportPool) {
     if (!tables.length) throw new Error('export_no_application_tables_found');
 
     const columns = await client.query(
-      `SELECT table_name, column_name, data_type, is_nullable
+      `SELECT table_name, column_name, ordinal_position, data_type, udt_schema, udt_name,
+              is_nullable, column_default, character_maximum_length, numeric_precision,
+              numeric_scale, datetime_precision, is_identity, identity_generation,
+              is_generated, generation_expression
        FROM information_schema.columns
        WHERE table_schema='public' AND table_name = ANY($1::text[])
        ORDER BY table_name, ordinal_position`,
@@ -149,10 +178,11 @@ async function streamDatabaseExport(req, res, next, exportPool) {
     const sourceInfo = await client.query(
       `SELECT current_database() AS database_name,
               current_setting('server_version') AS postgres_version,
+              current_setting('server_encoding') AS server_encoding,
               current_setting('transaction_isolation') AS transaction_isolation,
               current_setting('transaction_read_only') AS transaction_read_only`
     );
-    const sequenceInfo = await client.query(
+    const sequenceCatalog = await client.query(
       `SELECT table_ns.nspname AS table_schema,
               table_class.relname AS table_name,
               table_attr.attname AS column_name,
@@ -164,8 +194,7 @@ async function streamDatabaseExport(req, res, next, exportPool) {
               pg_sequences.max_value,
               pg_sequences.increment_by,
               pg_sequences.cycle,
-              pg_sequences.cache_size,
-              pg_sequences.last_value
+              pg_sequences.cache_size
        FROM pg_class AS sequence_class
        JOIN pg_namespace AS sequence_ns ON sequence_ns.oid = sequence_class.relnamespace
        JOIN pg_sequences ON pg_sequences.schemaname = sequence_ns.nspname
@@ -186,9 +215,67 @@ async function streamDatabaseExport(req, res, next, exportPool) {
        ORDER BY table_class.relname, table_attr.attname`,
       [tables]
     );
-    // PostgreSQL sequence state is non-transactional and is not covered by the MVCC snapshot.
-    const sequencesCapturedAt = new Date().toISOString();
-
+    const constraints = await client.query(
+      `SELECT table_class.relname AS table_name, constraint_info.conname AS constraint_name,
+              constraint_info.contype AS constraint_type,
+              pg_get_constraintdef(constraint_info.oid, true) AS definition,
+              constraint_info.convalidated AS validated,
+              constraint_info.condeferrable AS deferrable,
+              constraint_info.condeferred AS initially_deferred
+       FROM pg_constraint constraint_info
+       JOIN pg_class table_class ON table_class.oid = constraint_info.conrelid
+       JOIN pg_namespace table_ns ON table_ns.oid = table_class.relnamespace
+       WHERE table_ns.nspname='public' AND table_class.relname = ANY($1::text[])
+       ORDER BY table_class.relname, constraint_info.conname`,
+      [tables]
+    );
+    const indexes = await client.query(
+      `SELECT tablename AS table_name, indexname AS index_name, indexdef AS definition
+       FROM pg_indexes
+       WHERE schemaname='public' AND tablename = ANY($1::text[])
+       ORDER BY tablename, indexname`,
+      [tables]
+    );
+    const tableDefinitions = await client.query(
+      `SELECT table_class.relname AS table_name,
+              pg_get_userbyid(table_class.relowner) AS owner,
+              table_class.relpersistence AS persistence,
+              table_class.relkind AS relation_kind,
+              obj_description(table_class.oid, 'pg_class') AS comment
+       FROM pg_class table_class
+       JOIN pg_namespace table_ns ON table_ns.oid = table_class.relnamespace
+       WHERE table_ns.nspname='public' AND table_class.relkind IN ('r', 'p')
+         AND table_class.relname = ANY($1::text[])
+       ORDER BY table_class.relname`,
+      [tables]
+    );
+    const triggers = await client.query(
+      `SELECT table_class.relname AS table_name, trigger_info.tgname AS trigger_name,
+              pg_get_triggerdef(trigger_info.oid, true) AS definition,
+              trigger_info.tgenabled AS enabled
+       FROM pg_trigger trigger_info
+       JOIN pg_class table_class ON table_class.oid = trigger_info.tgrelid
+       JOIN pg_namespace table_ns ON table_ns.oid = table_class.relnamespace
+       WHERE NOT trigger_info.tgisinternal AND table_ns.nspname='public'
+         AND table_class.relname = ANY($1::text[])
+       ORDER BY table_class.relname, trigger_info.tgname`,
+      [tables]
+    );
+    const policies = await client.query(
+      `SELECT schemaname, tablename, policyname, permissive, roles, cmd, qual, with_check
+       FROM pg_policies
+       WHERE schemaname='public' AND tablename = ANY($1::text[])
+       ORDER BY tablename, policyname`,
+      [tables]
+    );
+    const extensions = await client.query(
+      `SELECT extension_info.extname AS extension_name,
+              extension_info.extversion AS version,
+              extension_schema.nspname AS schema
+       FROM pg_extension extension_info
+       JOIN pg_namespace extension_schema ON extension_schema.oid = extension_info.extnamespace
+       ORDER BY extension_info.extname`
+    );
     archive = (await import('archiver')).default('zip', { zlib: { level: 1 } });
     output = createWriteStream(archivePath, { flags: 'wx' });
     const outputDone = finished(output);
@@ -222,32 +309,6 @@ async function streamDatabaseExport(req, res, next, exportPool) {
     });
     archive.pipe(limiter).pipe(output);
 
-    const manifest = {
-      format: 'blogger-database-export',
-      version: 1,
-      created_at: new Date().toISOString(),
-      user_id: req.exportUserId,
-      source: {
-        database_name: sourceInfo.rows[0].database_name,
-        postgres_version: sourceInfo.rows[0].postgres_version,
-        transaction_isolation: sourceInfo.rows[0].transaction_isolation,
-        transaction_read_only: sourceInfo.rows[0].transaction_read_only === 'on',
-        snapshot_consistency: sourceInfo.rows[0].transaction_isolation === 'repeatable read' &&
-          sourceInfo.rows[0].transaction_read_only === 'on',
-        snapshot_consistency_scope: 'exported table rows and schema only; PostgreSQL sequence state is non-transactional'
-      },
-      sequences_captured_at: sequencesCapturedAt,
-      sequence_state_is_transactional: false,
-      sequences: sequenceInfo.rows,
-      tables,
-      excluded: {
-        oauth_tokens: 'Google OAuth tokens are intentionally omitted; reconnect Google after migration.',
-        user_sessions: 'Active sessions and CSRF hashes are intentionally omitted.',
-        schema_migrations: 'Migration bookkeeping is not application data.'
-      },
-      import_note: 'Restore JSONL rows preserving primary keys, then reset PostgreSQL sequences.'
-    };
-    archive.append(JSON.stringify(manifest, null, 2), { name: 'manifest.json' });
     archive.append(JSON.stringify(columns.rows, null, 2), { name: 'schema-columns.json' });
 
     const counts = {};
@@ -263,8 +324,6 @@ async function streamDatabaseExport(req, res, next, exportPool) {
     archive.append(countsStream, { name: 'row-counts.json' });
 
     // Finalize after all entries are queued, then produce one DB row at a time.
-    const archiveDone = archive.finalize();
-    archiveDone.catch(error => { archiveFailure = error; });
     for (const table of tables) {
       if (archiveBytes > MAX_ARCHIVE_BYTES) throw new Error('export_archive_size_limit_exceeded');
       if (archiveFailure) throw archiveFailure;
@@ -304,6 +363,59 @@ async function streamDatabaseExport(req, res, next, exportPool) {
       table_checksums: checksums,
       total_rows: Object.values(counts).reduce((sum, count) => sum + count, 0)
     }, null, 2));
+
+    // Capture sequence state only after the row snapshot has been fully streamed.
+    // This narrows the interval in which concurrent nextval() calls could move the
+    // sequence beyond the recorded high-water mark; it remains non-transactional.
+    const sequencesCaptureStartedAt = new Date().toISOString();
+    const sequences = await captureSequenceStates(client, sequenceCatalog.rows);
+    const sequencesCapturedAt = new Date().toISOString();
+
+    const schemaSnapshot = {
+      captured_at: new Date().toISOString(),
+      schema: 'public',
+      tables: tableDefinitions.rows,
+      columns: columns.rows,
+      constraints: constraints.rows,
+      indexes: indexes.rows,
+      triggers: triggers.rows,
+      policies: policies.rows,
+      extensions: extensions.rows,
+      sequences
+    };
+
+    const manifest = {
+      format: 'blogger-database-export',
+      version: 1,
+      created_at: new Date().toISOString(),
+      user_id: req.exportUserId,
+      source: {
+        database_name: sourceInfo.rows[0].database_name,
+        postgres_version: sourceInfo.rows[0].postgres_version,
+        server_encoding: sourceInfo.rows[0].server_encoding,
+        transaction_isolation: sourceInfo.rows[0].transaction_isolation,
+        transaction_read_only: sourceInfo.rows[0].transaction_read_only === 'on',
+        snapshot_consistency: sourceInfo.rows[0].transaction_isolation === 'repeatable read' &&
+          sourceInfo.rows[0].transaction_read_only === 'on',
+        snapshot_consistency_scope: 'exported table rows and schema only; PostgreSQL sequence state is non-transactional and captured after row streaming'
+      },
+      sequences_capture_started_at: sequencesCaptureStartedAt,
+      sequences_captured_at: sequencesCapturedAt,
+      sequence_state_is_transactional: false,
+      sequence_state_fields: ['last_value', 'is_called'],
+      sequences,
+      tables,
+      excluded: {
+        oauth_tokens: 'Google OAuth tokens are intentionally omitted; reconnect Google after migration.',
+        user_sessions: 'Active sessions and CSRF hashes are intentionally omitted.',
+        schema_migrations: 'Migration bookkeeping is not application data.'
+      },
+      import_note: 'Restore JSONL rows preserving primary keys, then restore each sequence last_value and is_called state after preventing source writes.'
+    };
+    archive.append(JSON.stringify(manifest, null, 2), { name: 'manifest.json' });
+    archive.append(JSON.stringify(schemaSnapshot, null, 2), { name: 'schema-snapshot.json' });
+    const archiveDone = archive.finalize();
+    archiveDone.catch(error => { archiveFailure = error; });
 
     await client.query('COMMIT');
     client.release();
