@@ -133,6 +133,7 @@ body{background:#f8f9fa;color:var(--bi-ink)}
   var lastAnalysis=null;
   var analysesByBlog={};
   var inventoriesByBlog={};
+  var syncResultsByBlog={};
   var profilesByBlog={};
   var blogScanErrors={};
   var scanInProgress=false;
@@ -326,7 +327,7 @@ body{background:#f8f9fa;color:var(--bi-ink)}
     if(!isCurrent())return;
     if(force||!analysesByBlog[id]){
       status('Sincronizando postagens e páginas deste blog antes da análise. Nenhuma alteração será publicada.','');
-      await api('/blogs/'+encodeURIComponent(id)+'/sync',{method:'POST',body:'{}'});
+      syncResultsByBlog[id]=await api('/blogs/'+encodeURIComponent(id)+'/sync',{method:'POST',body:'{}'});
       if(!isCurrent())return;
       var analysis=await api('/blogs/'+encodeURIComponent(id)+'/analyze',{method:'POST',body:'{}'});
       analysesByBlog[id]=analysis;
@@ -588,14 +589,14 @@ body{background:#f8f9fa;color:var(--bi-ink)}
     $('scan').disabled=true;$('scan').setAttribute('aria-busy','true');$('blogSelect').disabled=true;$('refresh').disabled=true;
     status('Sincronizando e analisando os blogs conectados. Nenhuma alteração será publicada.','');
     try{
-      analysesByBlog={};inventoriesByBlog={};profilesByBlog={};blogScanErrors={};
+      analysesByBlog={};inventoriesByBlog={};syncResultsByBlog={};profilesByBlog={};blogScanErrors={};
       await loadBlogs();
       var succeeded=0,failed=0;
       for(var i=0;i<blogs.length;i++){
         var blog=blogs[i],id=String(blog.id);
         status('Examinando blog '+(i+1)+' de '+blogs.length+': '+blog.name+'. Nenhuma alteração será publicada.','');
         try{
-          await api('/blogs/'+encodeURIComponent(id)+'/sync',{method:'POST',body:'{}'});
+          syncResultsByBlog[id]=await api('/blogs/'+encodeURIComponent(id)+'/sync',{method:'POST',body:'{}'});
           var overview=await api('/blogs/'+encodeURIComponent(id)+'/overview');
           profilesByBlog[id]=overview.profile||{};
           analysesByBlog[id]=await api('/blogs/'+encodeURIComponent(id)+'/analyze',{method:'POST',body:'{}'});
@@ -613,7 +614,8 @@ body{background:#f8f9fa;color:var(--bi-ink)}
         renderBlogProfile(profilesByBlog[String(selectedBlogId)]||{});
       }
       await loadStatus();
-      status('Exame '+(failed?'concluído parcialmente':'concluído')+': '+succeeded+' blog(s) sincronizados e '+Object.keys(analysesByBlog).length+' analisados; '+failed+' falha(s). Nenhuma alteração foi publicada.',failed?'error':'success');
+      var syncTotals=Object.keys(syncResultsByBlog).reduce(function(total,id){var result=syncResultsByBlog[id]||{};total.posts+=Number(result.posts||result.synced||0);total.pages+=Number(result.pages||0);return total;},{posts:0,pages:0});
+      status('Exame '+(failed?'concluído parcialmente':'concluído')+': '+succeeded+' blog(s) sincronizados; '+syncTotals.posts+' postagens e '+syncTotals.pages+' páginas importadas; '+failed+' falha(s). Nenhuma alteração foi publicada.',failed?'error':'success');
       setPanel('painel');
     }catch(error){status('Não foi possível concluir o exame: '+error.message,'error');}
     finally{scanInProgress=false;$('app').removeAttribute('aria-busy');$('scan').removeAttribute('aria-busy');$('scan').disabled=false;$('blogSelect').disabled=false;$('refresh').disabled=false;document.querySelectorAll('.choose-blog').forEach(function(btn){btn.disabled=false;});}
