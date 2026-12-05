@@ -62,3 +62,11 @@ test('export skips application tables absent from the connected database schema'
   assert.match(source, /const tables = ALL_TABLES\.filter\(table => existingTableNames\.has\(table\)\)/);
   assert.match(source, /tables,\s*excluded:/);
 });
+
+test('legacy Render export uses a separate optional connection and same owner authorization', () => {
+  assert.match(source, /process\.env\.LEGACY_DATABASE_URL/);
+  assert.match(source, /dataExportRouter\.get\('\/legacy-download', authorizeExport/);
+  assert.match(source, /streamDatabaseExport\(req, res, next, legacyPool\)/);
+  assert.match(source, /legacy_export_not_configured/);
+  assert.match(source, /streamDatabaseExport\(req, res, next, pool\)/);
+});
