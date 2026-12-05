@@ -393,7 +393,7 @@
     : [];
 
   const blogId = data?.blogId == null ? '' : String(data.blogId).trim();
-  const validBlogId = /^[1-9]\\d*$/.test(blogId);
+  const validBlogId = /^[1-9]\d*$/.test(blogId);
 
   const $ = id => document.getElementById(id);
 
