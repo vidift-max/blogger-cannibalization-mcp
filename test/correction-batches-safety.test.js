@@ -65,3 +65,18 @@ test('ZIP-imported proposals exclude deleted posts and retain the exported sourc
 test('correction batch base timestamp migration is idempotent', () => {
   assert.match(migration, /ALTER TABLE correction_batch_items\s+ADD COLUMN IF NOT EXISTS base_updated_at TIMESTAMPTZ/);
 });
+
+test('removing correction batch items updates counters atomically and preserves proposal history', () => {
+  const start = batches.indexOf("'/correction-batches/:batchId/items/:itemId'");
+  const route = batches.slice(start);
+  assert.ok(route.includes('pg_advisory_lock(hashtextextended($1, 0))'));
+  assert.ok(route.includes('FOR UPDATE'));
+  assert.ok(route.includes("await client.query('BEGIN')"));
+  assert.ok(route.includes("await client.query('COMMIT')"));
+  assert.ok(route.includes("await client.query('ROLLBACK')"));
+  assert.ok(route.includes("error: 'item_has_proposal'"));
+  assert.ok(route.includes("error: 'item_cannot_be_removed'"));
+  assert.ok(route.includes('await updateBatchCounters(client, req.params.batchId)'));
+  assert.ok(route.includes('pg_advisory_unlock(hashtextextended($1, 0))'));
+});
+
