@@ -53,5 +53,6 @@ test('ZIP archive starts consuming queued streams before producers write rows', 
   assert.ok(finalizeAt > appendAt, 'archive is finalized after streams are queued');
   assert.ok(writeAt > finalizeAt, 'rows are written only after archive consumption starts');
   assert.match(source, /export_stream_closed_before_drain/);
+  assert.match(source, /const archiveDone = archive\.finalize\(\)/);
   assert.match(source, /archiveDone\.catch\(error => \{ archiveError = error; \}\)/);
 });
