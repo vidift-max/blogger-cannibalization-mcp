@@ -91,3 +91,26 @@ body{padding:0!important;margin:0!important;background:var(--bc-bg)!important;co
 /* WCAG AA: secondary navigation labels and alert badges need readable text contrast. */
 .bc-caption,.bc-nav-subcaption{color:#626a73}
 .bc-alert-count{background:#b42318}
+
+
+/* Blogger-style primary action and a single, consistent navigation surface. */
+.bc-nav a.bc-nav-primary{
+  min-height:46px;
+  margin:0 4px 12px;
+  justify-content:center;
+  border-radius:9px;
+  background:var(--bc-orange);
+  color:#fff;
+  font-weight:700;
+}
+.bc-nav a.bc-nav-primary:hover{background:#873500;color:#fff}
+.bc-nav a.bc-nav-primary[aria-current=page]{background:#873500;color:#fff}
+.bc-nav a.bc-nav-primary .bc-nav-icon{font-weight:800}
+.bc-content .bi-tabs{display:none!important}
+.bc-nav-group{margin-top:8px}
+.bc-nav-group .bc-nav-subcaption{padding-top:8px}
+.bc-nav a[aria-current=location]{background:#fff7f0;color:#8a3500}
+@media(forced-colors:active){
+  .bc-nav a.bc-nav-primary{border:1px solid ButtonText;background:ButtonFace;color:ButtonText}
+  .bc-nav a[aria-current=location]{outline:1px dashed Highlight}
+}
