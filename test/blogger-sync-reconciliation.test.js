@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const migration = readFileSync(new URL('../db/migrations/001_initial.sql', import.meta.url), 'utf8');
+const routes = readFileSync(new URL('../src/routes.js', import.meta.url), 'utf8');
+
+test('Blogger sync tracks remote deletion without deleting local post rows or backup references', () => {
+  assert.match(migration, /is_deleted BOOLEAN NOT NULL DEFAULT FALSE/);
+  assert.match(migration, /ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN NOT NULL DEFAULT FALSE/);
+  const syncStart = routes.indexOf("'/blogs/:blogId/sync'");
+  const syncEnd = routes.indexOf("'/blogs/:blogId/analyze'", syncStart);
+  const sync = routes.slice(syncStart, syncEnd);
+  assert.ok(sync.includes('SET is_deleted=TRUE'));
+  assert.ok(sync.includes('is_deleted=FALSE'));
+  assert.ok(sync.includes("await client.query('BEGIN')"));
+  assert.ok(sync.includes("await client.query('COMMIT')"));
+  assert.ok(sync.includes("await client.query('ROLLBACK')"));
+  assert.ok(!sync.includes('DELETE FROM posts'));
+});
+
+test('SEO analysis excludes posts that disappeared from the live Blogger inventory', () => {
+  const start = routes.indexOf("'/blogs/:blogId/analyze'");
+  const end = routes.indexOf("'/blogs/:blogId/download-all'", start);
+  const analyze = routes.slice(start, end);
+  assert.match(analyze, /p\.is_deleted=FALSE/);
+});
+
+test('article export excludes remotely deleted posts while preserving their backup history', () => {
+  const start = routes.indexOf("'/blogs/:blogId/download-all'");
+  const end = routes.indexOf("'/blogs/:blogId/", start + 10);
+  const download = routes.slice(start, end < 0 ? undefined : end);
+  assert.match(download, /is_deleted=FALSE/);
+  assert.ok(migration.includes('REFERENCES posts(id) ON DELETE CASCADE'));
+});
