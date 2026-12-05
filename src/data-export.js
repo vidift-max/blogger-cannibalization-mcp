@@ -1,7 +1,6 @@
 import express from 'express';
 import { PassThrough } from 'node:stream';
 import { createHash } from 'node:crypto';
-import { once } from 'node:events';
 import { pool } from './db.js';
 import { sha256 } from './security.js';
 
@@ -27,7 +26,21 @@ const TABLES = Object.keys(EXPORT_QUERIES);
 const PAGE_SIZE = 25;
 
 async function writeChunk(stream, chunk) {
-  if (!stream.write(chunk)) await once(stream, 'drain');
+  if (stream.destroyed) throw new Error('export_stream_closed');
+  if (stream.write(chunk)) return;
+  await new Promise((resolve, reject) => {
+    const cleanup = () => {
+      stream.off('drain', onDrain);
+      stream.off('error', onError);
+      stream.off('close', onClose);
+    };
+    const onDrain = () => { cleanup(); resolve(); };
+    const onError = error => { cleanup(); reject(error); };
+    const onClose = () => { cleanup(); reject(new Error('export_stream_closed_before_drain')); };
+    stream.once('drain', onDrain);
+    stream.once('error', onError);
+    stream.once('close', onClose);
+  });
 }
 
 async function authorizeExport(req, res, next) {
@@ -127,7 +140,8 @@ dataExportRouter.get('/download', authorizeExport, async (req, res, next) => {
     // Start ZIP consumption before writing table data. Otherwise a producer
     // can fill a PassThrough buffer and wait forever for drain while Archiver
     // is still waiting for finalize() before consuming queued entries.
-    const archiveDone = archive.finalize();
+    let archiveError;
+    const archiveDone = archive.finalize().catch(error => { archiveError = error; });
     for (const table of TABLES) {
       if (res.destroyed) throw new Error('export_client_disconnected');
       const tableStream = tableStreams.get(table);
@@ -169,6 +183,7 @@ dataExportRouter.get('/download', authorizeExport, async (req, res, next) => {
     client.release();
     client = null;
     await archiveDone;
+    if (archiveError) throw archiveError;
   } catch (error) {
     if (archive) archive.abort();
     if (client) {
