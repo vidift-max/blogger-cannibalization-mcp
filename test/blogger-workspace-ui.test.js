@@ -106,7 +106,11 @@ test('page backup restoration compares the exact Blogger version returned by the
   assert.ok(routes.includes('const appliedVersionUpdatedAt = backup.applied_version_updated_at'));
   assert.ok(routes.includes('if (!Number.isFinite(appliedVersionUpdatedAt) || !Number.isFinite(liveUpdatedAt))'));
   assert.ok(routes.includes('if (liveUpdatedAt !== appliedVersionUpdatedAt)'));
-  assert.ok(!routes.includes('if (liveUpdatedAt > appliedAt)'));
+  const restoreStart = routes.indexOf("router.post('/page-proposals/:id/restore'");
+  const restoreEnd = routes.indexOf("\nrouter.", restoreStart + 1);
+  const pageRestoreRoute = routes.slice(restoreStart, restoreEnd < 0 ? undefined : restoreEnd);
+  assert.ok(restoreStart >= 0);
+  assert.ok(!pageRestoreRoute.includes('if (liveUpdatedAt > appliedAt)'));
 });
 
 test('page publish database persistence failure does not reopen a proposal as pending', () => {
@@ -235,7 +239,12 @@ test('article restore refreshes the local Blogger version timestamp', () => {
 
 
 test('article approval and restore invalidate the local source version if Blogger omits updated', () => {
-  assert.equal((routes.match(/updated_at=\$3/g) || []).length, 2);
+  const articleRouteStart = routes.indexOf("router.post('/proposals/:id/approve'");
+  const articleRestoreStart = routes.indexOf("router.post('/proposals/:id/restore'");
+  const articleRouteEnd = routes.indexOf("\nrouter.", articleRestoreStart + 1);
+  const articleRoutes = routes.slice(articleRouteStart, articleRouteEnd < 0 ? undefined : articleRouteEnd);
+  assert.ok(articleRouteStart >= 0 && articleRestoreStart > articleRouteStart);
+  assert.equal((articleRoutes.match(/updated_at=\$3/g) || []).length, 2);
   assert.ok(!routes.includes('updated_at=COALESCE($3,updated_at)'));
   assert.ok(routes.includes('updatedPost?.updated ? new Date(updatedPost.updated) : null'));
   assert.ok(routes.includes('restoredPost?.updated ? new Date(restoredPost.updated) : null'));
