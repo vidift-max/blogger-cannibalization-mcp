@@ -29,3 +29,15 @@ test('divergent content or missing timestamps always require manual conflict han
     { operation: 'applying', liveContent: '<p>new</p>', liveUpdatedAt: null, previousHtml: '<p>old</p>', proposedHtml: '<p>new</p>', baseUpdatedAt: base }
   ]) assert.equal(classifyInterruptedProposal(input).outcome, 'conflict');
 });
+
+test('recovery never treats an older remote timestamp as proof that a write completed', () => {
+  const older = '2026-12-01T09:55:00.000Z';
+  assert.equal(classifyInterruptedProposal({
+    operation: 'applying', liveContent: '<p>new</p>', liveUpdatedAt: older,
+    previousHtml: '<p>old</p>', proposedHtml: '<p>new</p>', baseUpdatedAt: base
+  }).outcome, 'conflict');
+  assert.equal(classifyInterruptedProposal({
+    operation: 'restoring', liveContent: '<p>old</p>', liveUpdatedAt: older,
+    previousHtml: '<p>old</p>', proposedHtml: '<p>new</p>', appliedVersionUpdatedAt: applied
+  }).outcome, 'conflict');
+});
