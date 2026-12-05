@@ -162,7 +162,7 @@
         if(link.dataset.section==='view-blog'){
           const selected=document.getElementById('blogSelect');
           const id=selected&&selected.value;
-          const blogButton=id&&document.querySelector('.choose-blog[data-id="'+CSS.escape(id)+'"]');
+          const blogButton=id&&Array.from(document.querySelectorAll('.choose-blog')).find(button=>button.dataset.id===String(id));
           const urlNode=blogButton&&blogButton.closest('.bi-blog')&&blogButton.closest('.bi-blog').querySelector('.bi-muted');
           const url=urlNode&&urlNode.textContent.trim();
           try{
