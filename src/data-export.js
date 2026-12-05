@@ -150,7 +150,9 @@ dataExportRouter.get('/download', authorizeExport, async (req, res, next) => {
           if (!result.rowCount) break;
 
           for (const row of result.rows) {
-            yield JSON.stringify(row) + '\n';
+            const line = JSON.stringify(row) + '\n';
+            hash.update(line);
+            yield line;
           }
 
           total += result.rowCount;
