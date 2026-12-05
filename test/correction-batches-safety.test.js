@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
+const routes = readFileSync(new URL('../src/routes.js', import.meta.url), 'utf8');
 const batches = readFileSync(new URL('../src/correction-batches.js', import.meta.url), 'utf8');
 const zip = readFileSync(new URL('../src/zip-import.js', import.meta.url), 'utf8');
 const migration = readFileSync(new URL('../db/migrations/001_initial.sql', import.meta.url), 'utf8');
@@ -89,5 +90,17 @@ test('creating correction batch proposals serializes with Blogger synchronizatio
   assert.ok(route.includes('pg_advisory_unlock(hashtextextended($1, 0))'));
   assert.ok(route.includes("await client.query('BEGIN')"));
   assert.ok(route.includes('FOR UPDATE OF cbi, p'));
+});
+
+
+test('proposal approval, rejection, and recovery reconcile correction batch counters', () => {
+  assert.ok(routes.includes('async function updateCorrectionBatchItemsForProposal'));
+  assert.ok(routes.includes("updateCorrectionBatchItemsForProposal(result.rows[0].id, 'rejected')"));
+  assert.ok(routes.includes("updateCorrectionBatchItemsForProposal(row.id, 'published')"));
+  assert.ok(routes.includes("status='published'"));
+  assert.ok(routes.includes("status='rejected'"));
+  assert.ok(routes.includes('pending_items='));
+  assert.ok(routes.includes('published_items='));
+  assert.ok(routes.includes('rejected_items='));
 });
 
