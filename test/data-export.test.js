@@ -21,10 +21,13 @@ test('database export excludes credentials and is read-only', () => {
   assert.doesNotMatch(source, /SELECT \* FROM user_sessions/);
 });
 
-test('ZIP export streams table pages instead of buffering full tables', () => {
+test('ZIP export streams table rows with bounded memory and checksums', () => {
   assert.match(source, /new PassThrough\(\)/);
   assert.match(source, /archive\.append\(tableStream/);
-  assert.match(source, /await writeChunk\(tableStream, lines\)/);
+  assert.match(source, /await writeChunk\(tableStream, line\)/);
+  assert.match(source, /createHash\('sha256'\)/);
+  assert.match(source, /table_checksums: checksums/);
+  assert.match(source, /const PAGE_SIZE = 25/);
   assert.doesNotMatch(source, /const chunks = \[\]/);
   assert.doesNotMatch(source, /chunks\.join/);
   assert.match(source, /if \(res\.destroyed\) throw new Error\('export_client_disconnected'\)/);
