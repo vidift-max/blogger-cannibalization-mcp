@@ -33,3 +33,12 @@ test('proposal UI exposes manual verification for interrupted operations and war
   assert.ok(ui.includes('/recover'));
   assert.ok(ui.includes('não publica nem restaura nada'));
 });
+
+test('recovery-only proposal view hides publish and reject actions before revealing verification', () => {
+  const detailStart = ui.indexOf('async function openProposal');
+  const detailEnd = ui.indexOf('async function recoverProposal', detailStart);
+  const detail = ui.slice(detailStart, detailEnd);
+  assert.ok(detail.indexOf("$('approve').classList.add('hidden')") < detail.indexOf("currentProposal.status === 'pending'"));
+  assert.ok(detail.indexOf("$('reject').classList.add('hidden')") < detail.indexOf("currentProposal.status === 'pending'"));
+  assert.ok(detail.includes("$('recover').classList.remove('hidden')"));
+});
