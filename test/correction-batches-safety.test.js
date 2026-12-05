@@ -26,6 +26,15 @@ test('batch proposals reject deleted or changed articles and store their base ti
   assert.ok(route.includes('item.post_updated_at'));
 });
 
+test('batch proposal creation rejects timestamp-only source changes', () => {
+  const start = batches.indexOf("'/correction-batches/:batchId/items/:itemId/proposal'");
+  const end = batches.indexOf("'/correction-batches/:batchId/items/:itemId'", start + 20);
+  const route = batches.slice(start, end < 0 ? undefined : end);
+  assert.ok(route.includes('sameTimestamp(item.post_updated_at, item.base_updated_at)'));
+  assert.ok(route.includes('item.post_updated_at'));
+  assert.ok(route.includes('item.base_updated_at'));
+});
+
 test('ZIP imports validate CSRF before parsing uploads and serialize against sync', () => {
   const start = zip.indexOf("'/blogs/:blogId/import-corrections'");
   const end = zip.indexOf("'/proposals/:id'", start);
