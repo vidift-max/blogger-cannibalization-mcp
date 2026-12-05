@@ -246,10 +246,11 @@ async function streamDatabaseExport(req, res, next, exportPool) {
       `SELECT table_class.relname AS table_name,
               pg_get_userbyid(table_class.relowner) AS owner,
               table_class.relpersistence AS persistence,
+              table_class.relkind AS relation_kind,
               obj_description(table_class.oid, 'pg_class') AS comment
        FROM pg_class table_class
        JOIN pg_namespace table_ns ON table_ns.oid = table_class.relnamespace
-       WHERE table_ns.nspname='public' AND table_class.relkind='r'
+       WHERE table_ns.nspname='public' AND table_class.relkind IN ('r', 'p')
          AND table_class.relname = ANY($1::text[])
        ORDER BY table_class.relname`,
       [tables]
