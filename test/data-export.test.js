@@ -68,7 +68,8 @@ async function makeArchive(directory, entries) {
   return path;
 }
 
-function fixtureEntries({ checksumOverride, rowValue = { id: 1, title: 'safe test row' }, rawRow, sequenceOverride = [] } = {}) {\n  const row = rawRow ?? (JSON.stringify(rowValue) + String.fromCharCode(10));
+function fixtureEntries({ checksumOverride, rowValue = { id: 1, title: 'safe test row' }, rawRow, sequenceOverride = [] } = {}) {
+  const row = rawRow ?? (JSON.stringify(rowValue) + String.fromCharCode(10));
   const hash = createHash('sha256').update(row).digest('hex');
   return [
     ['manifest.json', JSON.stringify({
@@ -171,7 +172,8 @@ test('manifest records database identity, PostgreSQL version, read-only snapshot
 test('ZIP with malformed JSONL is rejected even when its checksum matches', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'export-test-'));
   try {
-    const malformed = '{invalid json}' + String.fromCharCode(10);\n    const path = await makeArchive(directory, fixtureEntries({ rawRow: malformed }));\n    await assert.rejects(validateExportArchive(path), /export_jsonl_invalid_json/);
+    const malformed = '{invalid json}' + String.fromCharCode(10);
+    const path = await makeArchive(directory, fixtureEntries({ rawRow: malformed }));\n    await assert.rejects(validateExportArchive(path), /export_jsonl_invalid_json/);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -180,8 +182,8 @@ test('ZIP with malformed JSONL is rejected even when its checksum matches', asyn
 test('ZIP with duplicate primary keys is rejected', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'export-test-'));
   try {
-    const row = JSON.stringify({ id: 1, title: 'same' }) + '\\n' +
-      JSON.stringify({ id: 1, title: 'duplicate' }) + '\\n';
+    const row = JSON.stringify({ id: 1, title: 'same' }) + String.fromCharCode(10) +
+      JSON.stringify({ id: 1, title: 'duplicate' }) + String.fromCharCode(10);
     const hash = createHash('sha256').update(row).digest('hex');
     const entries = fixtureEntries();
     const updated = entries.map(([name, value]) => {
