@@ -22,7 +22,7 @@ const EXPORT_QUERIES = {
     WHERE batch.user_id=$1 AND item.id>$2
     ORDER BY item.id LIMIT $3`
 };
-const TABLES = Object.keys(EXPORT_QUERIES);
+const ALL_TABLES = Object.keys(EXPORT_QUERIES);
 const PAGE_SIZE = 25;
 
 async function writeChunk(stream, chunk) {
@@ -81,12 +81,18 @@ dataExportRouter.get('/download', authorizeExport, async (req, res, next) => {
       await client.query('ROLLBACK');
       return res.status(404).json({ error: 'export_user_not_found' });
     }
+    const existingTables = await client.query(
+      `SELECT table_name FROM information_schema.tables
+       WHERE table_schema='public' AND table_type='BASE TABLE'`
+    );
+    const existingTableNames = new Set(existingTables.rows.map(row => row.table_name));
+    const tables = ALL_TABLES.filter(table => existingTableNames.has(table));
     const columns = await client.query(
       `SELECT table_name, column_name, data_type, is_nullable
        FROM information_schema.columns
        WHERE table_schema='public' AND table_name = ANY($1::text[])
        ORDER BY table_name, ordinal_position`,
-      [TABLES]
+      [tables]
     );
 
     archive = (await import('archiver')).default('zip', { zlib: { level: 6 } });
@@ -115,7 +121,7 @@ dataExportRouter.get('/download', authorizeExport, async (req, res, next) => {
       version: 1,
       created_at: new Date().toISOString(),
       user_id: req.exportUserId,
-      tables: TABLES,
+      tables,
       excluded: {
         oauth_tokens: 'Google OAuth tokens are intentionally omitted; reconnect Google after migration.',
         user_sessions: 'Active sessions and CSRF hashes are intentionally omitted.',
@@ -129,7 +135,7 @@ dataExportRouter.get('/download', authorizeExport, async (req, res, next) => {
     const counts = {};
     const checksums = {};
     const tableStreams = new Map();
-    for (const table of TABLES) {
+    for (const table of tables) {
       const tableStream = new PassThrough({ highWaterMark: 64 * 1024 });
       tableStreams.set(table, tableStream);
       archive.append(tableStream, { name: `data/${table}.jsonl` });
@@ -143,7 +149,7 @@ dataExportRouter.get('/download', authorizeExport, async (req, res, next) => {
     let archiveError;
     const archiveDone = archive.finalize();
     archiveDone.catch(error => { archiveError = error; });
-    for (const table of TABLES) {
+    for (const table of tables) {
       if (res.destroyed) throw new Error('export_client_disconnected');
       const tableStream = tableStreams.get(table);
       let lastId = 0;
