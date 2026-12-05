@@ -722,71 +722,92 @@ export function createCorrectionBatchesRouter({
     currentUser,
     requireCsrf,
     async (req, res, next) => {
+      const client = await pool.connect();
+      let lockKey;
+      let lockAcquired = false;
+
       try {
-        const batchId = req.params.batchId;
-        const itemId = req.params.itemId;
+        const batchLookup = await client.query(
+          'SELECT id, blog_id FROM correction_batches WHERE id=$1 AND user_id=$2',
+          [req.params.batchId, req.user.id]
+        );
 
-        const itemResult = await query(
-          `
-          SELECT
-            cbi.id,
-            cbi.status,
-            cbi.proposal_id
+        if (!batchLookup.rowCount) {
+          return res.status(404).json({ error: 'batch_not_found' });
+        }
 
-          FROM correction_batch_items cbi
+        lockKey = `blogger-blog:${req.user.id}:${batchLookup.rows[0].blog_id}`;
+        await client.query(
+          'SELECT pg_advisory_lock(hashtextextended($1, 0))',
+          [lockKey]
+        );
+        lockAcquired = true;
 
-          INNER JOIN correction_batches cb
-            ON cb.id=cbi.batch_id
+        await client.query('BEGIN');
 
-          WHERE cbi.id=$1
-            AND cbi.batch_id=$2
-            AND cb.user_id=$3
-          `,
-          [
-            itemId,
-            batchId,
-            req.user.id
-          ]
+        const batchResult = await client.query(
+          'SELECT id FROM correction_batches WHERE id=$1 AND user_id=$2 FOR UPDATE',
+          [req.params.batchId, req.user.id]
+        );
+
+        if (!batchResult.rowCount) {
+          await client.query('ROLLBACK');
+          return res.status(404).json({ error: 'batch_not_found' });
+        }
+
+        const itemResult = await client.query(
+          `SELECT cbi.id, cbi.status, cbi.proposal_id
+           FROM correction_batch_items cbi
+           WHERE cbi.id=$1 AND cbi.batch_id=$2
+           FOR UPDATE`,
+          [req.params.itemId, req.params.batchId]
         );
 
         if (!itemResult.rowCount) {
-          return res.status(404).json({
-            error: 'batch_item_not_found'
-          });
+          await client.query('ROLLBACK');
+          return res.status(404).json({ error: 'batch_item_not_found' });
         }
 
         const item = itemResult.rows[0];
 
-        if (
-          item.status === 'published' ||
-          item.status === 'approved'
-        ) {
+        if (item.status === 'published' || item.status === 'approved') {
+          await client.query('ROLLBACK');
           return res.status(409).json({
             error: 'item_cannot_be_removed',
             message: 'Este artigo já foi aprovado ou publicado e não pode ser removido do lote.'
           });
         }
 
-        await query(
-          `
-          DELETE FROM correction_batch_items
-          WHERE id=$1
-            AND batch_id=$2
-          `,
-          [
-            itemId,
-            batchId
-          ]
+        if (item.proposal_id) {
+          await client.query('ROLLBACK');
+          return res.status(409).json({
+            error: 'item_has_proposal',
+            message: 'Este item possui uma proposta vinculada. Preserve o histórico da proposta; rejeite-a ou mantenha o item no lote.'
+          });
+        }
+
+        await client.query(
+          'DELETE FROM correction_batch_items WHERE id=$1 AND batch_id=$2',
+          [req.params.itemId, req.params.batchId]
         );
 
-        await updateBatchCounters(query, batchId);
+        await updateBatchCounters(client, req.params.batchId);
+        await client.query('COMMIT');
 
-        res.json({
-          ok: true
-        });
-
+        return res.json({ ok: true });
       } catch (e) {
+        try { await client.query('ROLLBACK'); } catch {}
         next(e);
+      } finally {
+        if (lockAcquired) {
+          try {
+            await client.query(
+              'SELECT pg_advisory_unlock(hashtextextended($1, 0))',
+              [lockKey]
+            );
+          } catch {}
+        }
+        client.release();
       }
     }
   );
