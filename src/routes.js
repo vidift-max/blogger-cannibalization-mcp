@@ -1081,19 +1081,20 @@ router.post('/page-proposals/:id/approve', currentUser, requireCsrf, async (req,
       [proposal.id, req.user.id]
     );
     if (!claimed.rowCount) return res.status(409).json({ error: 'page_proposal_not_pending' });
+    let published;
     try {
-      const published = await updatePage(auth, proposal.blogger_blog_id, proposal.blogger_page_id, proposal.proposed_html);
-      const publishedUpdatedAt = published?.updated && Number.isFinite(Date.parse(published.updated))
-        ? published.updated
-        : null;
-      await query(
-        "UPDATE page_backups SET status='applied',applied_at=now(),applied_version_updated_at=$3 WHERE id=$1 AND user_id=$2 AND status='applying'",
-        [proposal.id, req.user.id, publishedUpdatedAt]
-      );
+      published = await updatePage(auth, proposal.blogger_blog_id, proposal.blogger_page_id, proposal.proposed_html);
     } catch (publishError) {
       await query("UPDATE page_backups SET status='pending' WHERE id=$1 AND user_id=$2 AND status='applying'", [proposal.id, req.user.id]);
       throw publishError;
     }
+    const publishedUpdatedAt = published?.updated && Number.isFinite(Date.parse(published.updated))
+      ? published.updated
+      : null;
+    await query(
+      "UPDATE page_backups SET status='applied',applied_at=now(),applied_version_updated_at=$3 WHERE id=$1 AND user_id=$2 AND status='applying'",
+      [proposal.id, req.user.id, publishedUpdatedAt]
+    );
     await audit(req.user.id, 'page_proposal_applied', { proposalId: proposal.id, blogId: proposal.blog_id });
     res.json({ ok: true, backupId: proposal.id, message: 'Página atualizada no Blogger. O backup anterior foi preservado.' });
   } catch (e) { next(e); }
