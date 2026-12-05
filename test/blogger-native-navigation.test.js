@@ -24,8 +24,8 @@ test('new post is a highlighted primary action rather than a settings submenu', 
 test('layout and theme are distinct navigation destinations', () => {
   assert.match(shell, /label:'Layout'.*id:'layout'/);
   assert.match(shell, /label:'Tema'.*id:'tema'/);
-  assert.match(shell, /id='layout'/);
-  assert.match(shell, /id='tema'/);
+  assert.match(shell, /panel\.id=id/);
+  assert.match(shell, /panelDescriptions/);
 });
 
 test('unsupported Blogger sections explain their real integration limits instead of fabricating data', () => {
@@ -39,7 +39,7 @@ test('unsupported Blogger sections explain their real integration limits instead
 });
 
 test('view blog resolves the selected blog public URL from the synchronized blog list', () => {
-  assert.match(shell, /data-section==='view-blog'/);
+  assert.match(shell, /link\.dataset\.section==='view-blog'/);
   assert.match(shell, /document\.getElementById\('blogSelect'\)/);
   assert.match(shell, /document\.querySelectorAll\('\.choose-blog'\)/);
   assert.match(shell, /new URL\(url\)/);
@@ -47,7 +47,7 @@ test('view blog resolves the selected blog public URL from the synchronized blog
 });
 
 test('new post opens the selected blog dashboard without pretending the app has a native editor', () => {
-  assert.match(shell, /data-section==='new-post'/);
+  assert.match(shell, /link\.dataset\.section==='new-post'/);
   assert.match(shell, /https:\/\/www\.blogger\.com\/blog\/posts\//);
   assert.match(shell, /Selecione um blog antes de abrir o painel para criar uma postagem/);
 });
