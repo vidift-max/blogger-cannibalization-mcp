@@ -78,10 +78,10 @@ function validateSchemaSnapshot(schemaSnapshot, manifest, columnsText) {
       !Array.isArray(schemaSnapshot.sequences)) {
     throw new Error('export_schema_snapshot_invalid');
   }
-  if (schemaSnapshot.columns.length !== JSON.parse(columnsText).length) {
+  if (JSON.stringify(schemaSnapshot.columns) !== JSON.stringify(JSON.parse(columnsText))) {
     throw new Error('export_schema_columns_mismatch');
   }
-  if (schemaSnapshot.sequences.length !== manifest.sequences.length) {
+  if (JSON.stringify(schemaSnapshot.sequences) !== JSON.stringify(manifest.sequences)) {
     throw new Error('export_schema_sequences_mismatch');
   }
   const snapshotSequenceIds = new Set(schemaSnapshot.sequences.map(
