@@ -749,6 +749,9 @@ router.get('/blogs', currentUser, async (req, res, next) => {
  */
 router.get('/blogs/:blogId/feed-monitor', currentUser, async (req, res, next) => {
   try {
+    if (!/^[1-9]\\d*$/.test(String(req.params.blogId || ''))) {
+      return res.status(400).json({ error: 'invalid_blog_id' });
+    }
     const owned = await query(
       'SELECT id,name FROM blogs WHERE id=$1 AND user_id=$2',
       [req.params.blogId, req.user.id]
@@ -779,6 +782,9 @@ router.get('/blogs/:blogId/feed-monitor', currentUser, async (req, res, next) =>
 
 router.post('/blogs/:blogId/feed-monitor', currentUser, requireCsrf, async (req, res, next) => {
   try {
+    if (!/^[1-9]\\d*$/.test(String(req.params.blogId || ''))) {
+      return res.status(400).json({ error: 'invalid_blog_id' });
+    }
     const enabled = req.body?.enabled;
     if (typeof enabled !== 'boolean') return res.status(400).json({ error: 'enabled_boolean_required' });
     const owned = await query(
