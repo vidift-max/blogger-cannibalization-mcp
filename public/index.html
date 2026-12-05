@@ -325,7 +325,7 @@ body{background:#f8f9fa;color:var(--bi-ink)}
     await loadBlogProfile(id);
     if(!isCurrent())return;
     if(force||!analysesByBlog[id]){
-      status('Sincronizando os artigos deste blog antes da análise. Nenhuma alteração será publicada.','');
+      status('Sincronizando postagens e páginas deste blog antes da análise. Nenhuma alteração será publicada.','');
       await api('/blogs/'+encodeURIComponent(id)+'/sync',{method:'POST',body:'{}'});
       if(!isCurrent())return;
       var analysis=await api('/blogs/'+encodeURIComponent(id)+'/analyze',{method:'POST',body:'{}'});
