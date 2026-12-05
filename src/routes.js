@@ -578,13 +578,24 @@ router.get(
         });
       }
 
-      const auth = await authForUser(req.user.id);
-      const bloggerBlogId = owned.rows[0].blogger_blog_id;
-
-      const [posts, pages] = await Promise.all([
-        listPosts(auth, bloggerBlogId),
-        listPages(auth, bloggerBlogId)
+      const [postRows, pageRows] = await Promise.all([
+        query(
+          `SELECT blogger_post_id,title,url,content_html,updated_at,labels
+           FROM posts
+           WHERE blog_id=$1 AND user_id=$2 AND is_deleted=FALSE
+           ORDER BY updated_at DESC NULLS LAST, id DESC`,
+          [req.params.blogId, req.user.id]
+        ),
+        query(
+          `SELECT blogger_page_id,title,url,content_html,updated_at
+           FROM blogger_pages
+           WHERE blog_id=$1 AND user_id=$2 AND is_deleted=FALSE
+           ORDER BY updated_at DESC NULLS LAST, id DESC`,
+          [req.params.blogId, req.user.id]
+        )
       ]);
+      const posts = postRows.rows.map(row => ({ type:'article', ...row }));
+      const pages = pageRows.rows.map(row => ({ type:'page', ...row }));
 
       await audit(
         req.user.id,
@@ -640,6 +651,7 @@ router.post(
       const lockKey = `blogger-blog:${req.user.id}:${owned.rows[0].id}`;
       let lockAcquired = false;
       let posts = [];
+      let pages = [];
 
       try {
         await client.query(
@@ -648,20 +660,25 @@ router.post(
         );
         lockAcquired = true;
 
-        // Fetch the complete remote snapshot only after acquiring the per-blog
-        // lock, so it cannot become stale behind an approval or another sync.
+        // Fetch both complete remote snapshots while holding the shared blog lock.
+        // No local snapshot is changed unless both Blogger listings succeed.
         const auth = await authForUser(req.user.id);
-        posts = await listPosts(
-          auth,
-          owned.rows[0].blogger_blog_id
-        );
+        [posts, pages] = await Promise.all([
+          listPosts(auth, owned.rows[0].blogger_blog_id),
+          listPages(auth, owned.rows[0].blogger_blog_id)
+        ]);
 
         await client.query('BEGIN');
 
-        // Mark the previous snapshot as absent first; each item returned by the
-        // complete Blogger pagination is reactivated by the upsert below.
+        // Tombstone absent remote rows; preserve all rows and proposal backups.
         await client.query(
           `UPDATE posts
+           SET is_deleted=TRUE
+           WHERE blog_id=$1 AND user_id=$2`,
+          [owned.rows[0].id, req.user.id]
+        );
+        await client.query(
+          `UPDATE blogger_pages
            SET is_deleted=TRUE
            WHERE blog_id=$1 AND user_id=$2`,
           [owned.rows[0].id, req.user.id]
@@ -708,6 +725,31 @@ router.post(
           );
         }
 
+        for (const p of pages) {
+          await client.query(
+            `INSERT INTO blogger_pages(
+              user_id,blog_id,blogger_page_id,title,url,content_html,updated_at
+            )
+            VALUES($1,$2,$3,$4,$5,$6,$7)
+            ON CONFLICT(user_id,blog_id,blogger_page_id)
+            DO UPDATE SET
+              title=EXCLUDED.title,
+              url=EXCLUDED.url,
+              content_html=EXCLUDED.content_html,
+              updated_at=EXCLUDED.updated_at,
+              is_deleted=FALSE`,
+            [
+              req.user.id,
+              owned.rows[0].id,
+              p.blogger_page_id,
+              p.title,
+              p.url,
+              p.content_html,
+              p.updated_at
+            ]
+          );
+        }
+
         await client.query(
           `UPDATE blogs
            SET synced_at=now()
@@ -736,11 +778,14 @@ router.post(
 
       await audit(req.user.id, 'blog_synced', {
         blogId: owned.rows[0].id,
-        posts: posts.length
+        posts: posts.length,
+        pages: pages.length
       });
 
       res.json({
-        synced: posts.length
+        synced: posts.length,
+        posts: posts.length,
+        pages: pages.length
       });
     } catch (e) {
       next(e);
