@@ -253,8 +253,10 @@ test('article restore refreshes the local Blogger version timestamp', () => {
 test('article approval and restore invalidate the local source version if Blogger omits updated', () => {
   const articleRouteStart = routes.indexOf("'/proposals/:id/approve'");
   const articleRestoreStart = routes.indexOf("'/proposals/:id/restore'");
+  const recoveryStart = routes.indexOf("'/proposals/:id/recover'");
   const articleRouteEnd = routes.indexOf("\nrouter.", articleRestoreStart + 1);
-  const articleRoutes = routes.slice(articleRouteStart, articleRouteEnd < 0 ? undefined : articleRouteEnd);
+  const articleRoutes = routes.slice(articleRouteStart, recoveryStart) +
+    routes.slice(articleRestoreStart, articleRouteEnd < 0 ? undefined : articleRouteEnd);
   assert.ok(articleRouteStart >= 0 && articleRestoreStart > articleRouteStart);
   assert.equal((articleRoutes.match(/updated_at=\$3/g) || []).length, 3);
   assert.ok(articleRoutes.includes('applied_version_updated_at=$3'));
