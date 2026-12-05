@@ -56,3 +56,9 @@ test('ZIP archive starts consuming queued streams before producers write rows', 
   assert.match(source, /const archiveDone = archive\.finalize\(\)/);
   assert.match(source, /archiveDone\.catch\(error => \{ archiveError = error; \}\)/);
 });
+
+test('export skips application tables absent from the connected database schema', () => {
+  assert.match(source, /FROM information_schema\.tables/);
+  assert.match(source, /const tables = ALL_TABLES\.filter\(table => existingTableNames\.has\(table\)\)/);
+  assert.match(source, /tables,\s*excluded:/);
+});
