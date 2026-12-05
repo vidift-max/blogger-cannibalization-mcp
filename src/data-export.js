@@ -308,10 +308,12 @@ async function streamDatabaseExport(req, res, next, exportPool) {
     const checksums = {};
     for (const table of tables) {
       const tableStream = new PassThrough({ highWaterMark: 32 * 1024 });
+      tableStream.on('error', () => {});
       tableStreams.set(table, tableStream);
       archive.append(tableStream, { name: `data/${table}.jsonl` });
     }
     const countsStream = new PassThrough({ highWaterMark: 16 * 1024 });
+    countsStream.on('error', () => {});
     archive.append(countsStream, { name: 'row-counts.json' });
 
     // Finalize after all entries are queued, then produce one DB row at a time.
