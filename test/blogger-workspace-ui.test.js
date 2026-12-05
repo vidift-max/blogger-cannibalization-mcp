@@ -921,3 +921,15 @@ test('demo result counts include active status filtering',()=>{const demo=readFi
 test('demo empty states account for status-filtered results',()=>{const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');assert.match(demo,/empty\.hidden=ordered\.length!==0/);});
 test('demo clear buttons reset category and status filters together',()=>{const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');assert.match(demo,/input\.value='';category\.value='all';statusFilter\.value='all';apply\(\);input\.focus\(\)/);});
 test('demo Escape key clears text category and status filters',()=>{const demo=readFileSync(new URL('../public/demo.html',import.meta.url),'utf8');assert.match(demo,/event\.key==='Escape'&&\(input\.value\|\|category\.value!=='all'\|\|statusFilter\.value!=='all'\)/);});
+
+test('selecting a blog synchronizes its current Blogger articles before analyzing the local catalog', () => {
+  const start = html.indexOf('async function loadSelectedBlogData(force)');
+  const end = html.indexOf('\n  function openProblem', start);
+  const selectedLoader = html.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  const sync = selectedLoader.indexOf("'/blogs/'+encodeURIComponent(id)+'/sync'");
+  const analyze = selectedLoader.indexOf("'/blogs/'+encodeURIComponent(id)+'/analyze'");
+  assert.ok(sync >= 0, 'Selected blog must be synchronized before analysis.');
+  assert.ok(analyze > sync, 'Analysis must run only after synchronization succeeds.');
+  assert.ok(selectedLoader.includes('if(!isCurrent())return;'));
+});
