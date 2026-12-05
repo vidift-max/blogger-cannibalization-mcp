@@ -43,6 +43,19 @@ test('export bounds memory, limits concurrent work, and writes to disk before re
   assert.ok(source.includes('X-Export-Validated'));
 });
 
+
+test('export query map covers every non-credential application table in migrations', () => {
+  const migrations = [
+    readFileSync(new URL('../db/migrations/001_initial.sql', import.meta.url), 'utf8'),
+    readFileSync(new URL('../db/migrations/002_editorial_sync.sql', import.meta.url), 'utf8')
+  ].join('\\n');
+  const declared = [...migrations.matchAll(/CREATE TABLE IF NOT EXISTS ([a-z_]+)/gi)]
+    .map(match => match[1])
+    .filter(table => !['oauth_tokens', 'user_sessions'].includes(table));
+  const queryKeys = [...source.matchAll(/^  ([a-z_]+):/gm)].map(match => match[1]);
+  assert.deepEqual([...queryKeys].sort(), [...declared].sort());
+});
+
 async function makeArchive(directory, entries) {
   const path = join(directory, 'fixture.zip');
   const archive = archiver('zip', { zlib: { level: 1 } });
