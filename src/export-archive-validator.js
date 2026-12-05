@@ -206,6 +206,17 @@ export async function validateExportArchive(filePath) {
     zipFile.on('entry', entry => {
       if (names.has(entry.fileName)) return fail(new Error('export_duplicate_entry'));
       names.add(entry.fileName);
+      if (!Number.isSafeInteger(entry.uncompressedSize) || entry.uncompressedSize < 0 ||
+          entry.uncompressedSize > MAX_ENTRY_UNCOMPRESSED_BYTES) {
+        return fail(new Error('export_entry_uncompressed_size_invalid'));
+      }
+      totalUncompressedBytes += entry.uncompressedSize;
+      if (totalUncompressedBytes > MAX_TOTAL_UNCOMPRESSED_BYTES) {
+        return fail(new Error('export_total_uncompressed_size_exceeded'));
+      }
+      if (!Number.isInteger(entry.crc32) || entry.crc32 < 0 || entry.crc32 > 0xffffffff) {
+        return fail(new Error('export_entry_crc_missing'));
+      }
       const tableMatch = /^data\/([a-z_]+)\.jsonl$/.exec(entry.fileName);
       const isMetadata = ['manifest.json', 'row-counts.json', 'schema-columns.json', 'schema-snapshot.json'].includes(entry.fileName);
       const hash = tableMatch ? createHash('sha256') : null;
