@@ -22,25 +22,25 @@ test('database export scopes every table to the authenticated owner', () => {
 });
 
 test('database export excludes credentials and uses a consistent read-only snapshot', () => {
-  assert.match(source, /BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY/);
-  assert.match(source, /oauth_tokens: 'Google OAuth tokens are intentionally omitted/);
-  assert.match(source, /user_sessions: 'Active sessions and CSRF hashes are intentionally omitted/);
-  assert.doesNotMatch(source, /SELECT \\* FROM oauth_tokens/);
-  assert.doesNotMatch(source, /SELECT \\* FROM user_sessions/);
+  assert.ok(source.includes('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY'));
+  assert.ok(source.includes("oauth_tokens: 'Google OAuth tokens are intentionally omitted"));
+  assert.ok(source.includes("user_sessions: 'Active sessions and CSRF hashes are intentionally omitted"));
+  assert.ok(!source.includes('SELECT * FROM oauth_tokens'));
+  assert.ok(!source.includes('SELECT * FROM user_sessions'));
 });
 
 test('export bounds memory, limits concurrent work, and writes to disk before responding', () => {
-  assert.match(source, /const PAGE_SIZE = 1/);
-  assert.match(source, /zlib: \\{ level: 1 \\}/);
-  assert.match(source, /let exportInProgress = false/);
-  assert.match(source, /export_already_in_progress/);
-  assert.match(source, /MAX_ARCHIVE_BYTES/);
-  assert.match(source, /mkdtemp/);
-  assert.match(source, /createWriteStream\\(archivePath/);
-  assert.match(source, /await validateExportArchive\\(archivePath\\)/);
+  assert.ok(source.includes('const PAGE_SIZE = 1'));
+  assert.ok(source.includes('zlib: { level: 1 }'));
+  assert.ok(source.includes('let exportInProgress = false'));
+  assert.ok(source.includes('export_already_in_progress'));
+  assert.ok(source.includes('MAX_ARCHIVE_BYTES'));
+  assert.ok(source.includes('mkdtemp'));
+  assert.ok(source.includes('createWriteStream(archivePath'));
+  assert.ok(source.includes('await validateExportArchive(archivePath)'));
   assert.ok(source.indexOf('await validateExportArchive(archivePath)') < source.indexOf("res.setHeader('Content-Type', 'application/zip')"));
-  assert.match(source, /Content-Length/);
-  assert.match(source, /X-Export-Validated/);
+  assert.ok(source.includes('Content-Length'));
+  assert.ok(source.includes('X-Export-Validated'));
 });
 
 async function makeArchive(directory, entries) {
@@ -108,9 +108,9 @@ test('truncated ZIP without a complete central directory is rejected', async () 
 });
 
 test('legacy Render export uses a separate optional connection and same owner authorization', () => {
-  assert.match(source, /process\\.env\\.LEGACY_DATABASE_URL/);
-  assert.match(source, /dataExportRouter\\.get\\('\\/legacy-download', authorizeExport/);
-  assert.match(source, /streamDatabaseExport\\(req, res, next, legacyPool\\)/);
-  assert.match(source, /legacy_export_not_configured/);
-  assert.match(source, /streamDatabaseExport\\(req, res, next, pool\\)/);
+  assert.ok(source.includes('process.env.LEGACY_DATABASE_URL'));
+  assert.ok(source.includes("dataExportRouter.get('/legacy-download', authorizeExport"));
+  assert.ok(source.includes('streamDatabaseExport(req, res, next, legacyPool)'));
+  assert.ok(source.includes('legacy_export_not_configured'));
+  assert.ok(source.includes('streamDatabaseExport(req, res, next, pool)'));
 });
