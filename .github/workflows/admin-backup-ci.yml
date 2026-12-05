@@ -22,6 +22,8 @@ on:
       - 'test/admin-backup-progress.test.js'
       - 'test/blogger-backup.test.js'
       - 'test/blogger-list-pagination.test.js'
+      - 'test/blogger-demo-pagination.test.js'
+      - 'test/blogger-shell-resilience.test.js'
       - 'test/backup-upload.test.js'
       - 'test/backup-restore.test.js'
       - 'test/backup-restore.integration.test.js'
