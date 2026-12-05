@@ -239,8 +239,8 @@ test('article restore refreshes the local Blogger version timestamp', () => {
 
 
 test('article approval and restore invalidate the local source version if Blogger omits updated', () => {
-  const articleRouteStart = routes.indexOf("router.post('/proposals/:id/approve'");
-  const articleRestoreStart = routes.indexOf("router.post('/proposals/:id/restore'");
+  const articleRouteStart = routes.indexOf("'/proposals/:id/approve'");
+  const articleRestoreStart = routes.indexOf("'/proposals/:id/restore'");
   const articleRouteEnd = routes.indexOf("\nrouter.", articleRestoreStart + 1);
   const articleRoutes = routes.slice(articleRouteStart, articleRouteEnd < 0 ? undefined : articleRouteEnd);
   assert.ok(articleRouteStart >= 0 && articleRestoreStart > articleRouteStart);
