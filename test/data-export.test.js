@@ -30,10 +30,12 @@ test('database export excludes credentials and uses a consistent read-only snaps
 });
 
 test('export bounds memory, limits concurrent work, and writes to disk before responding', () => {
-  assert.ok(source.includes('const PAGE_SIZE = 1'));
+  assert.ok(source.includes('const PAGE_SIZE = 100'));
   assert.ok(source.includes('zlib: { level: 1 }'));
   assert.ok(source.includes('let exportInProgress = false'));
   assert.ok(source.includes('export_already_in_progress'));
+  assert.ok(source.includes("res.setHeader('Retry-After', '15')"));
+  assert.ok(source.includes('retry_after_seconds: 15'));
   assert.ok(source.includes('MAX_ARCHIVE_BYTES'));
   assert.ok(source.includes('mkdtemp'));
   assert.ok(source.includes('createWriteStream(archivePath'));
