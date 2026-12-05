@@ -118,13 +118,14 @@ test('page backup restoration compares the exact Blogger version returned by the
   assert.ok(!pageRestoreRoute.includes('if (liveUpdatedAt > appliedAt)'));
 });
 
-test('page publish database persistence failure does not reopen a proposal as pending', () => {
+test('ambiguous page publish failures remain applying for read-only recovery', () => {
   const publishStart = routes.indexOf('published = await updatePage(auth, proposal.blogger_blog_id');
   const publishCatchEnd = routes.indexOf('const publishedUpdatedAt =', publishStart);
   const persistStart = routes.indexOf("SET status='applied',applied_at=now(),applied_version_updated_at=$3", publishCatchEnd);
   assert.ok(publishStart >= 0 && publishCatchEnd > publishStart && persistStart > publishCatchEnd);
   const publishCatch = routes.slice(publishStart, publishCatchEnd);
-  assert.ok(publishCatch.includes("SET status='pending'"));
+  assert.ok(!publishCatch.includes("SET status='pending'"));
+  assert.ok(publishCatch.includes("read-only recovery endpoint"));
   assert.ok(!routes.slice(persistStart, persistStart + 250).includes("SET status='pending'"));
 });
 
@@ -133,11 +134,24 @@ test('page proposal mutation routes require CSRF and enforce the signed-in owner
     "router.post('/pages/:pageId/proposals', currentUser, requireCsrf",
     "router.post('/page-proposals/:id/reject', currentUser, requireCsrf",
     "router.post('/page-proposals/:id/approve', currentUser, requireCsrf",
-    "router.post('/page-proposals/:id/restore', currentUser, requireCsrf"
+    "router.post('/page-proposals/:id/restore', currentUser, requireCsrf",
+    "router.post('/page-proposals/:id/recover', currentUser, requireCsrf"
   ]) assert.ok(routes.includes(route), 'Missing protected route: ' + route);
   assert.ok(routes.includes('pb.user_id=$2 AND b.user_id=$2'));
 });
 
+test('page proposal recovery is read-only and uses the per-blog lock', () => {
+  const start = routes.indexOf("router.post('/page-proposals/:id/recover'");
+  const end = routes.indexOf('\nrouter.', start + 1);
+  const recovery = routes.slice(start, end < 0 ? undefined : end);
+  assert.ok(start >= 0);
+  assert.ok(recovery.includes('pg_advisory_lock'));
+  assert.ok(recovery.includes('getPage(auth'));
+  assert.ok(recovery.includes('classifyInterruptedProposal'));
+  assert.ok(!recovery.includes('updatePage('));
+  assert.ok(migration.includes('recovery_required'));
+  assert.ok(migration.includes('interrupted_operation TEXT'));
+});
 test('proposal review exposes its state and source version for informed approval', () => {
   assert.ok(routes.includes('pb.status,pb.created_at,pb.base_updated_at,pb.applied_at,pb.restored_at'));
   assert.ok(html.includes('Versão-base:'));
