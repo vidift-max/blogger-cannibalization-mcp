@@ -47,8 +47,13 @@ CREATE TABLE IF NOT EXISTS posts (
   content_text TEXT NOT NULL DEFAULT '',
   labels TEXT[] NOT NULL DEFAULT '{}',
   updated_at TIMESTAMPTZ,
+  is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
   UNIQUE(user_id, blog_id, blogger_post_id)
 );
+
+-- Keep remotely deleted articles for backup/history references without including
+-- them in fresh analysis or exports. Safe for existing databases and reruns.
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN NOT NULL DEFAULT FALSE;
 
 CREATE INDEX IF NOT EXISTS posts_user_blog_idx
 ON posts(user_id, blog_id);
