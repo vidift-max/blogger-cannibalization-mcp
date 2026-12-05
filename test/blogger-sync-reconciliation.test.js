@@ -76,3 +76,39 @@ test('proposal review clearly marks deleted Blogger articles and blocks approval
   assert.ok(proposalUi.includes('Este artigo foi removido do Blogger'));
   assert.ok(proposalUi.includes("$('reject').classList.remove('hidden')"));
 });
+
+test('Blogger sync and proposal mutations share a per-blog advisory lock', () => {
+  const syncStart = routes.indexOf("'/blogs/:blogId/sync'");
+  const syncEnd = routes.indexOf("'/blogs/:blogId/analyze'", syncStart);
+  const sync = routes.slice(syncStart, syncEnd);
+  const approveStart = routes.indexOf("'/proposals/:id/approve'");
+  const restoreStart = routes.indexOf("'/proposals/:id/restore'");
+  const approve = routes.slice(approveStart, restoreStart);
+  const restore = routes.slice(restoreStart);
+
+  const lockSql = 'pg_advisory_lock(hashtextextended($1, 0))';
+  const unlockSql = 'pg_advisory_unlock(hashtextextended($1, 0))';
+
+  for (const route of [sync, approve, restore]) {
+    assert.ok(route.includes(lockSql), 'each mutation must acquire the blog lock');
+    assert.ok(route.includes(unlockSql), 'each mutation must release the blog lock');
+    assert.ok(route.includes('blogger-blog:'), 'lock keys must be scoped to user and blog');
+  }
+
+  assert.ok(sync.indexOf(lockSql) < sync.indexOf('listPosts('),
+    'sync must lock before fetching the remote snapshot');
+  assert.ok(approve.indexOf(lockSql) < approve.indexOf("'BEGIN'"),
+    'approval must lock before reading and claiming a proposal');
+  assert.ok(restore.indexOf(lockSql) < restore.indexOf("'BEGIN'"),
+    'restore must lock before reading and claiming a backup');
+});
+
+test('backup restoration claims status under a real transaction and row lock', () => {
+  const restoreStart = routes.indexOf("'/proposals/:id/restore'");
+  const restore = routes.slice(restoreStart);
+  assert.ok(restore.includes("await client.query('BEGIN')"));
+  assert.ok(restore.includes('FOR UPDATE'));
+  assert.ok(restore.includes("SET status='restoring'"));
+  assert.ok(restore.includes("await client.query('COMMIT')"));
+  assert.ok(restore.includes('transactionOpen = false'));
+});
