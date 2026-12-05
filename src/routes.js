@@ -1802,7 +1802,8 @@ router.post(
              content_text=$2,
              updated_at=$3
          WHERE id=$4
-           AND user_id=$5`,
+           AND user_id=$5
+           AND is_deleted=FALSE`,
         [
           row.previous_html,
           stripHtml(row.previous_html),
