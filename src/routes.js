@@ -79,7 +79,7 @@ async function handleAnalyticsOAuthCallback(req, res) {
     return res.status(400).send('A validação da autorização do Analytics falhou. A conexão Blogger não foi alterada.');
   }
   const session = await query(
-    `SELECT u.id FROM user_sessions s
+    `SELECT u.id,u.google_sub FROM user_sessions s
      JOIN app_users u ON u.id=s.user_id
      WHERE s.id_hash=$1 AND s.user_id=$2 AND s.expires_at>now()`,
     [state.sessionHash, state.userId]
@@ -96,6 +96,11 @@ async function handleAnalyticsOAuthCallback(req, res) {
 
   const client = oauthClient();
   const { tokens } = await client.getToken(req.query.code);
+  client.setCredentials(tokens);
+  const { data: googleProfile } = await google.oauth2({ version: 'v2', auth: client }).userinfo.get();
+  if (!googleProfile?.id || googleProfile.id !== session.rows[0].google_sub) {
+    return res.status(403).send('A conta Google autorizada não corresponde à conta Blogger conectada. Nenhuma credencial foi alterada.');
+  }
   if (!tokens?.access_token) {
     return res.redirect('/settings.html?ga4=failed');
   }
