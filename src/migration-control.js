@@ -35,6 +35,36 @@ function requireCsrf(req, res, next) {
   next();
 }
 
+migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const allowedUserId = Number(process.env.MIGRATION_ALLOWED_USER_ID);
+  const authorized = Number.isSafeInteger(allowedUserId) &&
+    allowedUserId > 0 && req.migrationUser.id === allowedUserId;
+
+  if (!authorized) {
+    return res.json({ authorized: false, proposalLifecycleReady: null });
+  }
+
+  try {
+    const result = await pool.query(
+      `SELECT pg_get_constraintdef(oid) AS definition
+       FROM pg_constraint
+       WHERE conrelid=to_regclass('public.post_backups')
+         AND conname='post_backups_status_check'`
+    );
+    const definition = result.rows[0]?.definition || '';
+    const ready = definition.includes('applying') && definition.includes('restoring');
+    return res.json({
+      authorized: true,
+      proposalLifecycleReady: ready,
+      requiresAction: !ready
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+
 migrationControlRouter.post('/apply', requireUser, requireCsrf, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
 
