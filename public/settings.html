@@ -22,5 +22,39 @@
 <a class="tile" href="https://search.google.com/search-console" target="_blank" rel="noopener noreferrer"><strong>Google Search Console</strong><span class="muted">Acesse os dados de desempenho de pesquisa.</span></a>
 <a class="tile" href="https://www.google.com/adsense/" target="_blank" rel="noopener noreferrer"><strong>Google AdSense</strong><span class="muted">Gerencie sua conta e configurações de monetização.</span></a>
 </div></section>
+<section class="card"><h2>Conexão com o GPT-6 (MCP editorial)</h2>
+<p class="muted">A ponte consulta o catálogo editorial sem publicar ou editar artigos. O status abaixo verifica somente se o servidor está configurado; não revela tokens ou credenciais.</p>
+<div id="mcpStatus" class="muted" role="status" aria-live="polite">Verificando servidor MCP…</div>
+<div id="mcpOwner" class="muted"></div>
+<p class="muted">A ativação exige um token Bearer configurado no Render e o ID do usuário proprietário. Depois, o endpoint ainda precisa ser cadastrado e autorizado como integração MCP compatível com o ChatGPT.</p>
+</section>
+<section class="card"><h2>Sincronização automática</h2>
+<p class="muted">A rotina diária do catálogo está preparada no GitHub Actions. Ela só será considerada ativa após a confirmação dos secrets EDITORIAL_SYNC_URL e EDITORIAL_SYNC_TOKEN e de uma execução agendada bem-sucedida.</p>
+<div id="scheduleStatus" class="muted">Automação preparada; ativação ainda não confirmada.</div>
+</section>
 <section class="card"><h2>Segurança</h2><p class="muted">As alterações em artigos continuam dependendo de uma proposta revisada e de uma aprovação explícita. Nenhuma publicação automática é executada por esta tela.</p></section>
-</main><script src="/blogger-shell.js" defer></script></body></html>
+</main><script>
+(async()=>{
+  const status=document.getElementById('mcpStatus');
+  const owner=document.getElementById('mcpOwner');
+  try{
+    const response=await fetch('/mcp/health',{cache:'no-store'});
+    const data=await response.json();
+    status.textContent=data.configured
+      ? 'Servidor MCP configurado e online. Falta confirmar o cadastro e a autorização da conexão no ChatGPT.'
+      : 'Servidor MCP online, mas ainda não configurado. A conexão com o GPT-6 permanece inativa.';
+    status.style.color=data.configured?'#027a48':'#b54708';
+  }catch(error){
+    status.textContent='Não foi possível verificar o servidor MCP.';
+    status.style.color='#b42318';
+  }
+  try{
+    const response=await fetch('/api/me',{credentials:'same-origin',cache:'no-store'});
+    if(response.ok){
+      const data=await response.json();
+      owner.textContent='ID numérico da conta proprietária: '+data.user.id;
+    }
+  }catch{}
+})();
+</script>
+<script src="/blogger-shell.js" defer></script></body></html>
