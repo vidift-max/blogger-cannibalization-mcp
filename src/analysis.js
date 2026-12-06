@@ -175,7 +175,7 @@ function uniqueWords(text) {
 // disappear before the intent comparison runs.
 function intentTokens(text) {
   return normalize(text)
-    .split(/\\s+/)
+    .split(/\s+/)
     .filter(word => word.length >= 3);
 }
 
