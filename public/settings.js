@@ -124,8 +124,9 @@
         container.textContent = 'Nenhum blog sincronizado foi encontrado.';
         return;
       }
+      const accountNames = [...new Set(properties.map(property => property.account).filter(Boolean))];
       const intro = document.createElement('p');
-      intro.textContent = 'Associe cada blog à propriedade GA4 correspondente. A associação não altera o Blogger.';
+      intro.textContent = properties.length + ' propriedades GA4 acessíveis em ' + (accountNames.length || 'conta(s)') + ' conta(s) do Google Analytics. Contas: ' + (accountNames.join(', ') || 'não informado') + '. Confira conta, domínio e ID antes de salvar. Nenhuma associação é automática.';
       container.appendChild(intro);
       for (const blog of blogs) {
         const row = document.createElement('div');
@@ -155,7 +156,11 @@
           const option = document.createElement('option');
           option.value = property.id;
           const sites = Array.isArray(property.websiteUris) ? property.websiteUris.join(', ') : '';
-          option.textContent = property.displayName + (sites ? ' · ' + sites : '') + ' · ' + property.id +
+          const streamSummary = Array.isArray(property.streams) && property.streams.length
+            ? property.streams.map(stream => [stream.name, stream.type].filter(Boolean).join(' / ')).join(', ')
+            : (property.streamLookupAvailable === false ? 'fluxos indisponíveis' : 'sem fluxo listado');
+          option.textContent = property.displayName + ' · Conta: ' + (property.account || 'não informada') +
+            (sites ? ' · Site: ' + sites : '') + ' · Fluxos: ' + streamSummary + ' · ID: ' + property.id +
             (propertyMatches(property) ? ' · domínio correspondente' : '');
           select.appendChild(option);
         }
@@ -178,9 +183,13 @@
             : selectedMatches
               ? 'O domínio da propriedade corresponde ao blog.'
               : 'ATENÇÃO: o domínio selecionado não corresponde ao domínio deste blog.';
-          siteHint.textContent = 'Endereço do blog: ' + blogUrl + ' · Site cadastrado na propriedade GA4: ' +
+          const streamDetails = property?.streams?.length
+            ? ' · Fluxos: ' + property.streams.map(stream => [stream.name, stream.type].filter(Boolean).join(' / ')).join(', ')
+            : '';
+          siteHint.textContent = 'Endereço do blog: ' + blogUrl + ' · Conta GA4: ' + (property?.account || 'não selecionada') +
+            ' · Site cadastrado na propriedade GA4: ' +
             (sites || (property?.streamLookupAvailable === false ? 'não foi possível consultar os fluxos' : 'não identificado')) +
-            ' · ' + matchMessage;
+            streamDetails + ' · ' + matchMessage;
           siteHint.style.color = property && selectedMatches ? '#027a48' : '#b54708';
         };
         select.addEventListener('change', updateSiteHint);
