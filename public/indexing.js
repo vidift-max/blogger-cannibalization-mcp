@@ -137,7 +137,7 @@
     inspectButton.disabled=true;
     sitemapButton.disabled=true;
     const batchSize=Number(document.getElementById('urlLimit').value)||50;
-    let offset=0,total=0,articles=0,pages=0,inspected=0;
+    let offset=0,total=0,articles=0,pages=0,inspected=0,siteUrl='';
     const allResults=[];
     try{
       while(true){
@@ -146,7 +146,7 @@
           method:'POST',headers:{'Content-Type':'application/json','x-csrf-token':csrfToken()},
           body:JSON.stringify({blogId:blogSelect.value,maxUrls:batchSize,offset})
         });
-        total=data.total||0;articles=data.articles||0;pages=data.pages||0;
+        total=data.total||0;articles=data.articles||0;pages=data.pages||0;siteUrl=data.siteUrl||siteUrl;
         allResults.push(...(data.results||[]));
         inspected+=data.inspected||0;
         renderRows(allResults);
@@ -158,7 +158,7 @@
       }
       const counts=allResults.reduce((acc,item)=>{const label=diagnosis(item);acc[label]=(acc[label]||0)+1;return acc;},{});
       const summary=Object.entries(counts).map(([label,count])=>label+': '+count).join(' · ');
-      actionStatus.textContent='Auditoria integral concluída: '+inspected+' de '+total+' URLs consultadas em '+(allResults[0]?.siteUrl||'Search Console')+'.';
+      actionStatus.textContent='Auditoria integral concluída: '+inspected+' de '+total+' URLs consultadas em '+(siteUrl||'Search Console')+'.';
       actionStatus.className='muted good';
       auditSummary.textContent='Inventário: '+articles+' artigos + '+pages+' páginas. Diagnósticos: '+(summary||'sem resultados')+'.';
     }catch(error){
