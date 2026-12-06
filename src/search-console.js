@@ -148,17 +148,17 @@ export function createSearchConsoleRouter({ currentUser, requireCsrf, authForUse
                   COUNT(*) FILTER (WHERE content_type='article')::int AS articles,
                   COUNT(*) FILTER (WHERE content_type='page')::int AS pages
            FROM (
-             SELECT url, 'article' AS content_type FROM posts WHERE user_id=$1 AND blog_id=$2
+             SELECT url, 'article' AS content_type FROM posts WHERE user_id=$1 AND blog_id=$2 AND availability_status='available'
              UNION ALL
-             SELECT url, 'page' AS content_type FROM pages WHERE user_id=$1 AND blog_id=$2
+             SELECT url, 'page' AS content_type FROM pages WHERE user_id=$1 AND blog_id=$2 AND availability_status='available'
            ) inventory`,
           [req.user.id, blogId]
         ),
         query(
           `SELECT title,url,updated_at,content_type FROM (
-             SELECT title,url,updated_at,'article' AS content_type FROM posts WHERE user_id=$1 AND blog_id=$2
+             SELECT title,url,updated_at,'article' AS content_type FROM posts WHERE user_id=$1 AND blog_id=$2 AND availability_status='available'
              UNION ALL
-             SELECT title,url,updated_at,'page' AS content_type FROM pages WHERE user_id=$1 AND blog_id=$2
+             SELECT title,url,updated_at,'page' AS content_type FROM pages WHERE user_id=$1 AND blog_id=$2 AND availability_status='available'
            ) inventory
            ORDER BY updated_at DESC NULLS LAST, url
            LIMIT $4 OFFSET $5`,
