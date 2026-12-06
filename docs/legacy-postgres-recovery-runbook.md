@@ -1,8 +1,17 @@
 # Legacy PostgreSQL recovery runbook
 
-Status: preparation only. This document does not authorize or perform a production restore.
+Status: isolated importer implemented and verified with a synthetic PostgreSQL 18 end-to-end fixture. The real 392-row archive has not been restored. This document does not authorize or perform a production restore.
 
 ## 1. Scope and verified source
+
+### Implementation status (6 Dec 2026)
+
+- PR #31 added `src/legacy-importer.js`, a library-only streaming importer. It is not wired to application startup, an HTTP route, or a CLI.
+- PR #32 added a real ZIP-reader integration test. It verifies archive validation and that the explicit destination gate stops the process before a transaction when opt-in is absent.
+- PR #33 added an ephemeral PostgreSQL 18 GitHub Actions test. It applies migrations 001/002, restores a synthetic eight-table archive, checks all eight row counts, and verifies the next generated ID. The test passed.
+- The importer requires `allowIsolatedTarget: true`, an exact `expectedDatabaseName`, and a verifiable host. It rejects Neon and Render hosts, requires migrations 001/002, locks the target application/auth tables, and refuses non-empty tables.
+- These tests prove the importer works with a generated fixture. They do not prove that the user's 392-row backup has been imported into any database.
+
 
 The legacy Render PostgreSQL database was inspected read-only. Its public schema contained ten application tables:
 
@@ -68,7 +77,7 @@ Keep the original archive immutable. Record its SHA-256 separately and verify it
 
 ## 5. Import rows in foreign-key order
 
-The import must preserve all original primary keys and values. Use a streaming importer with parameterized database operations; do not paste JSONL into SQL by hand and do not use string concatenation to construct SQL values.
+The import must preserve all original primary keys and values. The repository now provides `restoreLegacyArchive({ archivePath, client, allowIsolatedTarget: true, expectedDatabaseName })` in `src/legacy-importer.js`. It first runs `validateExportArchive`, then streams JSONL rows into parameterized INSERT statements. It is deliberately not exposed through the web app and has no command-line wrapper yet. Do not invoke it against production or any managed Neon/Render host. Do not paste JSONL into SQL by hand.
 
 Recommended dependency order:
 
@@ -87,7 +96,7 @@ For each table:
 - Insert only the columns present in the legacy export. This is important because the target's `blogs` and `posts` tables have additional columns from migration 002; those new columns must receive their migration defaults rather than explicit NULL values.
 - Preserve JSONB, PostgreSQL arrays, timestamps, nullable values, and text exactly through typed/parameterized conversion.
 - Do not use `ON CONFLICT DO NOTHING` or `DO UPDATE`. Any duplicate key or unexpected pre-existing row must stop the restore.
-- Keep the import transaction strategy bounded and record per-table inserted counts.
+- Keep the target isolated. The importer uses a serializable transaction, locks the allowlisted target tables, rejects non-empty tables, and checks per-table inserted counts before commit. PostgreSQL sequence `setval` changes are non-transactional; a failed attempt can leave sequence values advanced even when table rows roll back. This is safe for a disposable empty target and must be accounted for before retrying.
 
 The legacy export contains no `pages` or `sync_runs` rows because those tables did not exist in the source. They should remain empty in this recovery. New sync metadata columns should retain the defaults established by migration 002.
 
@@ -95,7 +104,9 @@ The legacy export contains no `pages` or `sync_runs` rows because those tables d
 
 The archive records each exported sequence's `last_value` and `is_called`. Sequence state is not part of PostgreSQL's repeatable-read transaction, so it must be treated as separately captured metadata.
 
-After all eight tables are imported:
+After all eight tables are imported, the current importer reads each target `MAX(id)` and applies the validated sequence state with a max-ID safeguard. Remember that PostgreSQL sequence changes are not rolled back with the table transaction. For an independent acceptance test, verify the next generated value for every sequence in a disposable target.
+
+The importer performs these steps as part of its restore operation:
 
 1. Match each sequence only to its validated `public` table and `id` column from the manifest/schema snapshot.
 2. Read the target table's `MAX(id)`.
@@ -108,7 +119,9 @@ The target-only sequences created for `pages` and `sync_runs` are not in the leg
 
 ## 7. Reconciliation checks
 
-The restore is not accepted until all checks pass:
+The restore is not accepted until all checks pass. The PostgreSQL 18 CI fixture currently verifies all eight table row counts and the next generated ID for `app_users`; it does not yet run the full reconciliation suite against the actual 392-row archive.
+
+
 
 - Per-table row counts exactly match the eight expected counts; total = 392.
 - Every primary key is unique.
