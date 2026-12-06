@@ -61,7 +61,7 @@
     $('items').replaceChildren();
     const loading = document.createElement('tr');
     const cell = document.createElement('td');
-    cell.colSpan = 3;
+    cell.colSpan = 4;
     cell.textContent = 'Consultando catálogo…';
     loading.appendChild(cell);
     $('items').appendChild(loading);
@@ -79,7 +79,7 @@
       if (!result.items.length) {
         const row = document.createElement('tr');
         const empty = document.createElement('td');
-        empty.colSpan = 3;
+        empty.colSpan = 4;
         empty.textContent = 'Nenhum resultado encontrado para este blog.';
         row.appendChild(empty);
         $('items').appendChild(row);
@@ -117,6 +117,15 @@
             titleWrap.appendChild(title);
           }
           titleCell.appendChild(titleWrap);
+          const viewsCell = document.createElement('td');
+          const views = item.ga4_page_views;
+          if (views !== null && views !== undefined && Number.isSafeInteger(Number(views))) {
+            viewsCell.textContent = Number(views).toLocaleString('pt-BR');
+            viewsCell.title = 'Visualizações nos últimos 28 dias, conforme Google Analytics 4';
+          } else {
+            viewsCell.textContent = '—';
+            viewsCell.title = 'Sem dados GA4 disponíveis para este conteúdo';
+          }
           const dateCell = document.createElement('td');
           dateCell.textContent = formatDate(item.updated_at);
           const statusCell = document.createElement('td');
@@ -124,7 +133,7 @@
           badge.className = 'badge' + (item.availability_status === 'missing' ? ' missing' : '');
           badge.textContent = item.availability_status === 'missing' ? 'Não encontrado na última sincronização' : 'Disponível';
           statusCell.appendChild(badge);
-          row.append(titleCell, dateCell, statusCell);
+          row.append(titleCell, viewsCell, dateCell, statusCell);
           $('items').appendChild(row);
         }
       }
@@ -132,7 +141,7 @@
         (result.total ? offset + 1 : 0) + '–' + (offset + result.items.length);
       $('previous').disabled = offset === 0;
       $('next').disabled = !result.hasMore;
-      message('Blog: ' + (result.blog.name || 'Selecionado') + ' · Catálogo atualizado a partir dos dados sincronizados.');
+      message('Blog: ' + (result.blog.name || 'Selecionado') + ' · Catálogo sincronizado.' + (result.ga4_views_available ? ' Visualizações GA4: últimos 28 dias.' : ' Visualizações GA4 ainda não disponíveis; confira a associação em Configurações.'));
     } catch (error) {
       message(error.message, true);
       $('items').replaceChildren();
