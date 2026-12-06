@@ -161,8 +161,8 @@ export function createSearchConsoleRouter({ currentUser, requireCsrf, authForUse
              SELECT title,url,updated_at,'page' AS content_type FROM pages WHERE user_id=$1 AND blog_id=$2 AND availability_status='available'
            ) inventory
            ORDER BY updated_at DESC NULLS LAST, url
-           LIMIT $4 OFFSET $5`,
-          [req.user.id, blogId, parsedBlog.host,
+           LIMIT $3 OFFSET $4`,
+          [req.user.id, blogId,
             Math.min(50, Math.max(1, Number.parseInt(req.body?.maxUrls, 10) || 25)),
             Math.max(0, Number.parseInt(req.body?.offset, 10) || 0)]
         )
