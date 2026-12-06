@@ -88,6 +88,8 @@
     if (coverage.includes('discovered') && coverage.includes('not indexed')) return 'Descoberta, não indexada';
     if (indexing.includes('not_indexed')) return 'Não indexada';
     if (verdict.includes('fail')) return 'Requer atenção';
+    if (item.error === 'invalid_catalog_url') return 'URL inválida no catálogo';
+    if (item.error === 'catalog_url_domain_mismatch') return 'URL de outro domínio';
     if (item.error) return 'Falha na consulta';
     return 'Sem diagnóstico conclusivo';
   }
