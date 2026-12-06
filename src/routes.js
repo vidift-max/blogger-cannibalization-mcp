@@ -29,6 +29,7 @@ import { countChangedSections } from './diff-count.js';
 import { createBloggerSyncService } from './blogger-sync.js';
 import { transitionProposalStatus } from './proposal-lifecycle.js';
 import { catalogPaginationClause } from './catalog-pagination.js';
+import { normalizeGa4Url, ga4PageviewKey, mapGa4PageviewRows } from './ga4-pageviews.js';
 
 export const router = express.Router();
 
@@ -959,6 +960,133 @@ router.get('/sync/status', currentUser, async (req, res, next) => {
     next(e);
   }
 });
+
+async function loadGa4Pageviews(userId, blogId, type) {
+  const table = type === 'articles' ? 'posts' : 'pages';
+  const periodKey = 'last_28_days';
+  let blog;
+  try {
+    const result = await query(
+      'SELECT ga4_property_id FROM blogs WHERE id=$1 AND user_id=$2',
+      [blogId, userId]
+    );
+    blog = result.rows[0];
+  } catch (error) {
+    if (error.code === '42703') return { available: false, counts: new Map() };
+    throw error;
+  }
+  if (!blog?.ga4_property_id) return { available: false, counts: new Map() };
+
+  let cached = [];
+  try {
+    const result = await query(
+      `SELECT host_name,page_path,page_views,fetched_at
+       FROM ga4_pageview_cache
+       WHERE user_id=$1 AND blog_id=$2 AND content_type=$3 AND period_key=$4`,
+      [userId, blogId, type, periodKey]
+    );
+    cached = result.rows;
+  } catch (error) {
+    if (error.code === '42P01') return { available: false, counts: new Map() };
+    throw error;
+  }
+
+  const newest = cached.reduce((latest, row) =>
+    !latest || new Date(row.fetched_at) > new Date(latest) ? row.fetched_at : latest, null);
+  const cacheFresh = newest && Date.now() - new Date(newest).getTime() < 6 * 60 * 60 * 1000;
+
+  if (!cacheFresh) {
+    try {
+      const scopeResult = await query('SELECT scopes FROM oauth_tokens WHERE user_id=$1', [userId]);
+      const scopes = scopeResult.rows[0]?.scopes || [];
+      if (!scopes.includes(ANALYTICS_READONLY_SCOPE) &&
+          !scopes.includes('https://www.googleapis.com/auth/analytics')) {
+        return {
+          available: cached.length > 0,
+          counts: new Map(cached.map(row => [
+            ga4PageviewKey(row.host_name, row.page_path), Number(row.page_views)
+          ])),
+          stale: cached.length > 0
+        };
+      }
+
+      const contentResult = await query(
+        `SELECT url FROM ${table}
+         WHERE user_id=$1 AND blog_id=$2 AND url IS NOT NULL AND url<>''`,
+        [userId, blogId]
+      );
+      const auth = await authForUser(userId);
+      const analyticsData = google.analyticsdata({ version: 'v1beta', auth });
+      const reportRows = [];
+      const limit = 100000;
+      let offset = 0;
+      let totalRows = 0;
+      do {
+        const response = await analyticsData.properties.runReport({
+          property: 'properties/' + blog.ga4_property_id,
+          requestBody: {
+            dateRanges: [{ startDate: '28daysAgo', endDate: 'today' }],
+            dimensions: [{ name: 'hostName' }, { name: 'pagePath' }],
+            metrics: [{ name: 'screenPageViews' }],
+            limit: String(limit),
+            offset: String(offset)
+          }
+        });
+        const pageRows = response.data.rows || [];
+        reportRows.push(...pageRows);
+        totalRows = Number(response.data.rowCount || pageRows.length);
+        offset += pageRows.length;
+        if (!pageRows.length) break;
+      } while (offset < totalRows && offset < 250000);
+
+      const counts = mapGa4PageviewRows(reportRows);
+      const end = new Date();
+      const start = new Date(end);
+      start.setUTCDate(start.getUTCDate() - 27);
+      const periodEnd = end.toISOString().slice(0, 10);
+      const periodStart = start.toISOString().slice(0, 10);
+
+      for (const item of contentResult.rows) {
+        const normalized = normalizeGa4Url(item.url);
+        if (!normalized) continue;
+        const count = counts.get(ga4PageviewKey(normalized.hostName, normalized.pagePath)) ?? 0;
+        await query(
+          `INSERT INTO ga4_pageview_cache(
+             user_id,blog_id,content_type,host_name,page_path,page_views,
+             period_key,period_start,period_end,fetched_at
+           )
+           VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,now())
+           ON CONFLICT(blog_id,content_type,host_name,page_path,period_key)
+           DO UPDATE SET
+             user_id=EXCLUDED.user_id,
+             page_views=EXCLUDED.page_views,
+             period_start=EXCLUDED.period_start,
+             period_end=EXCLUDED.period_end,
+             fetched_at=now()`,
+          [userId, blogId, type, normalized.hostName, normalized.pagePath,
+            count, periodKey, periodStart, periodEnd]
+        );
+      }
+    } catch (error) {
+      console.warn('[ga4-pageviews-refresh]', error?.code || 'refresh_failed');
+      // A failed refresh must not erase or replace previously collected metrics.
+    }
+  }
+
+  const finalCache = await query(
+    `SELECT host_name,page_path,page_views,fetched_at
+     FROM ga4_pageview_cache
+     WHERE user_id=$1 AND blog_id=$2 AND content_type=$3 AND period_key=$4`,
+    [userId, blogId, type, periodKey]
+  );
+  return {
+    available: finalCache.rowCount > 0,
+    counts: new Map(finalCache.rows.map(row => [
+      ga4PageviewKey(row.host_name, row.page_path), Number(row.page_views)
+    ])),
+    period: 'Últimos 28 dias'
+  };
+}
 
 router.get('/catalog', currentUser, async (req, res, next) => {
   try {
