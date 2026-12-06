@@ -99,9 +99,13 @@ export function buildLegacyImportPlan({
     };
   });
 
+  if (manifest.sequences.length !== LEGACY_TABLE_ORDER.length) {
+    throw new Error('restore_sequence_count_mismatch');
+  }
   const sequenceTargets = new Map(targetSequences.map(sequence => [
     `${sequence.table_name}.${sequence.column_name}`, sequence
   ]));
+  const seenSequenceColumns = new Set();
   const sequences = manifest.sequences.map(sequence => {
     const table = assertIdentifier(sequence.table_name, 'sequence_table');
     const column = assertIdentifier(sequence.column_name, 'sequence_column');
@@ -111,7 +115,10 @@ export function buildLegacyImportPlan({
         !LEGACY_TABLE_ORDER.includes(table) || column !== 'id') {
       throw new Error('restore_sequence_mapping_invalid');
     }
-    const target = sequenceTargets.get(`${table}.${column}`);
+    const sequenceKey = `${table}.${column}`;
+    if (seenSequenceColumns.has(sequenceKey)) throw new Error('restore_duplicate_sequence_mapping');
+    seenSequenceColumns.add(sequenceKey);
+    const target = sequenceTargets.get(sequenceKey);
     if (!target || target.sequence_schema !== 'public' || target.sequence_name !== sequenceName) {
       throw new Error(`restore_target_sequence_mismatch:${table}.${column}`);
     }
