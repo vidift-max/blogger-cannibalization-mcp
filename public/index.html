@@ -39,7 +39,7 @@ button:disabled{opacity:.6;cursor:not-allowed}
   border-top:1px solid #eaecf0;
   padding:12px 0
 }
-.status{padding:8px 0}
+.status{padding:8px 0}.overview-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:14px 0}.overview-stat{padding:14px;border:1px solid #eaecf0;border-radius:10px;background:#fbfcfe}.overview-stat strong{display:block;font-size:24px;color:#202124}.overview-stat span{font-size:12px;color:#667085}.status.error{color:#b42318}
 a{overflow-wrap:anywhere}
 </style>
   <link rel="stylesheet" href="/blogger-shell.css">
@@ -89,6 +89,18 @@ Sair
 </button>
 
 
+
+<section class="card" id="overviewStats" hidden>
+  <h2>Visão geral</h2>
+  <div class="overview-grid">
+    <div class="overview-stat"><strong id="overviewBlogs">0</strong><span>Blogs conectados</span></div>
+    <div class="overview-stat"><strong id="overviewArticles">—</strong><span>Artigos na última sincronização</span></div>
+    <div class="overview-stat"><strong id="overviewPages">—</strong><span>Páginas na última sincronização</span></div>
+    <div class="overview-stat"><strong id="overviewLastSync">—</strong><span>Última sincronização bem-sucedida</span></div>
+  </div>
+  <button id="sync-all" type="button">Sincronizar os nove blogs</button>
+  <p id="overview-status" class="status" role="status" aria-live="polite"></p>
+</section>
 
 <div id="blogs"></div>
 
@@ -177,6 +189,26 @@ document.querySelector('#load').onclick=async()=>{
   try{
 
     const data=await api('/blogs');
+    document.querySelector('#overviewStats').hidden=false;
+    document.querySelector('#overviewBlogs').textContent=String(data.blogs.length);
+    try {
+      const sync=await api('/sync/status');
+      const states=sync.blogs||[];
+      const totalArticles=states.reduce((sum,b)=>sum+Number(b.last_sync_posts_count||0),0);
+      const totalPages=states.reduce((sum,b)=>sum+Number(b.last_sync_pages_count||0),0);
+      const successful=states.map(b=>b.last_successful_sync_at).filter(Boolean).sort().reverse();
+      document.querySelector('#overviewArticles').textContent=String(totalArticles);
+      document.querySelector('#overviewPages').textContent=String(totalPages);
+      document.querySelector('#overviewLastSync').textContent=successful.length
+        ? new Date(successful[0]).toLocaleString('pt-BR')
+        : 'Ainda não sincronizado';
+      document.querySelector('#overview-status').textContent =
+        states.filter(b=>b.sync_status==='error').length
+          ? states.filter(b=>b.sync_status==='error').length+' blog(s) com erro na última sincronização.'
+          : 'Status consultado. Os totais representam os registros da última sincronização concluída.';
+    } catch(error) {
+      document.querySelector('#overview-status').textContent='Não foi possível carregar o resumo de sincronização: '+error.message;
+    }
 
     document.querySelector('#blogs').innerHTML=
       data.blogs.map(
@@ -271,6 +303,23 @@ document.querySelector('#load').onclick=async()=>{
 
   }
 
+};
+
+
+document.querySelector('#sync-all').onclick=async()=>{
+  const button=document.querySelector('#sync-all');
+  const status=document.querySelector('#overview-status');
+  button.disabled=true;
+  status.textContent='Sincronizando todos os blogs conectados. Aguarde…';
+  try{
+    const result=await api('/blogs/sync-all',{method:'POST'});
+    status.textContent='Sincronização concluída: '+result.successful_blogs+' de '+result.total_blogs+' blogs atualizados; '+result.failed_blogs+' com falha. Nenhum artigo foi publicado.';
+    document.querySelector('#load').click();
+  }catch(error){
+    status.textContent='Falha na sincronização: '+error.message;
+  }finally{
+    button.disabled=false;
+  }
 };
 
 
