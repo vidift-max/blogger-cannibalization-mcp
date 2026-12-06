@@ -27,6 +27,7 @@ test('maps GA4 hostName and pagePath dimensions to numeric screenPageViews', () 
   const counts = mapGa4PageviewRows(rows);
   assert.equal(counts.get(ga4PageviewKey('example.blogspot.com', '/article.html')), 1234);
   assert.equal(pageviewCountForUrl('https://example.blogspot.com/article.html', counts), 1234);
+  assert.equal(pageviewCountForUrl('https://example.blogspot.com/article.html/', counts), 1234);
 });
 
 test('does not invent counts for missing rows or invalid metric values', () => {
