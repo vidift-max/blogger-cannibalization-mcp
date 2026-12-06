@@ -1547,7 +1547,7 @@ router.post(
   async (req, res, next) => {
     const client = await pool.connect();
     let row;
-    let remoteApplied = false;
+    let remoteWriteStarted = false;
     let claimed = false;
 
     try {
@@ -1609,8 +1609,8 @@ router.post(
         });
       }
 
+      remoteWriteStarted = true;
       const appliedResult = await updatePost(auth, row.blogger_blog_id, row.blogger_post_id, row.proposed_html);
-      remoteApplied = true;
       const appliedUpdatedAt = appliedResult?.data?.updated || appliedResult?.updated || null;
 
       await client.query('BEGIN');
@@ -1642,7 +1642,7 @@ router.post(
       return res.json({ ok: true, backupId: row.id });
     } catch (error) {
       try { await client.query('ROLLBACK'); } catch {}
-      if (claimed && !remoteApplied && row?.id) {
+      if (claimed && !remoteWriteStarted && row?.id) {
         try {
           await transitionProposalStatus(pool, {
             id: row.id,
@@ -1675,7 +1675,7 @@ router.post(
   async (req, res, next) => {
     const client = await pool.connect();
     let row;
-    let remoteRestored = false;
+    let remoteWriteStarted = false;
     let claimed = false;
 
     try {
@@ -1735,8 +1735,8 @@ router.post(
         });
       }
 
+      remoteWriteStarted = true;
       const restoredResult = await updatePost(auth, row.blogger_blog_id, row.blogger_post_id, row.previous_html);
-      remoteRestored = true;
       const restoredUpdatedAt = restoredResult?.data?.updated || restoredResult?.updated || null;
 
       await client.query('BEGIN');
@@ -1768,7 +1768,7 @@ router.post(
       return res.json({ ok: true, restoredBackupId: row.id });
     } catch (error) {
       try { await client.query('ROLLBACK'); } catch {}
-      if (claimed && !remoteRestored && row?.id) {
+      if (claimed && !remoteWriteStarted && row?.id) {
         try {
           await transitionProposalStatus(pool, {
             id: row.id,
