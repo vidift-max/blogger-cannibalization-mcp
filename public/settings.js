@@ -45,14 +45,16 @@
         button.hidden = true;
         return;
       }
-      if (data.proposalLifecycleReady && data.internalPageLabelsReady) {
-        message.textContent = 'Estrutura atualizada. As propostas e as tags internas das páginas estão prontas.';
+      if (data.proposalLifecycleReady && data.internalPageLabelsReady && data.ga4PageviewsReady) {
+        message.textContent = 'Estrutura atualizada. Propostas, dados internos e base de visualizações GA4 estão prontos.';
         button.hidden = true;
         return;
       }
-      message.textContent = data.internalPageLabelsReady
+      message.textContent = !data.proposalLifecycleReady
         ? 'A atualização estrutural das propostas está pendente. Nenhum artigo do Blogger será alterado.'
-        : 'A atualização das tags internas das páginas está pendente. Ela altera somente a estrutura do banco, não as páginas publicadas.';
+        : !data.internalPageLabelsReady
+          ? 'A atualização das tags internas das páginas está pendente. Ela altera somente a estrutura do banco, não as páginas publicadas.'
+          : 'A estrutura de associação GA4 e cache de visualizações está pendente. Ela altera somente o banco de dados, sem modificar artigos ou páginas publicados.';
       button.hidden = false;
       button.onclick = async () => {
         if (!window.confirm('Confirma aplicar as migrações pendentes de segurança no banco configurado para esta aplicação? Nenhum artigo será publicado ou modificado.')) return;
@@ -84,6 +86,105 @@
     }
   }
 
+  async function loadGa4Mappings() {
+    const container = document.getElementById('ga4PropertyMappings');
+    const refreshButton = document.getElementById('loadGa4Properties');
+    if (!container) return;
+    container.textContent = 'Carregando propriedades GA4 e blogs…';
+    if (refreshButton) refreshButton.disabled = true;
+    try {
+      const [propertyResponse, blogResponse] = await Promise.all([
+        fetch('/api/integrations/google/analytics/properties', {
+          credentials: 'same-origin', cache: 'no-store'
+        }),
+        fetch('/api/integrations/google/analytics/blogs', {
+          credentials: 'same-origin', cache: 'no-store'
+        })
+      ]);
+      const propertiesData = await propertyResponse.json().catch(() => ({}));
+      const blogsData = await blogResponse.json().catch(() => ({}));
+      if (!propertyResponse.ok) {
+        throw new Error(propertyResponse.status === 403
+          ? 'Autorize primeiro a leitura do Google Analytics.'
+          : propertiesData.error || 'Não foi possível listar as propriedades GA4.');
+      }
+      if (!blogResponse.ok) {
+        throw new Error(blogsData.error === 'ga4_schema_migration_pending'
+          ? 'A atualização estrutural GA4 ainda precisa ser aplicada em Configurações.'
+          : blogsData.error || 'Não foi possível carregar os blogs.');
+      }
+      const properties = Array.isArray(propertiesData.properties) ? propertiesData.properties : [];
+      const blogs = Array.isArray(blogsData.blogs) ? blogsData.blogs : [];
+      container.replaceChildren();
+      if (!properties.length) {
+        container.textContent = 'Nenhuma propriedade GA4 acessível foi encontrada nessa conta Google.';
+        return;
+      }
+      if (!blogs.length) {
+        container.textContent = 'Nenhum blog sincronizado foi encontrado.';
+        return;
+      }
+      const intro = document.createElement('p');
+      intro.textContent = 'Associe cada blog à propriedade GA4 correspondente. A associação não altera o Blogger.';
+      container.appendChild(intro);
+      for (const blog of blogs) {
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 0;border-top:1px solid #eaecf0';
+        const name = document.createElement('strong');
+        name.textContent = blog.name || blog.url || 'Blog';
+        name.style.cssText = 'min-width:160px;flex:1';
+        const select = document.createElement('select');
+        select.style.cssText = 'min-width:190px;max-width:100%;padding:9px;border:1px solid #d0d5dd;border-radius:8px';
+        const empty = document.createElement('option');
+        empty.value = '';
+        empty.textContent = 'Não vinculado';
+        select.appendChild(empty);
+        for (const property of properties) {
+          const option = document.createElement('option');
+          option.value = property.id;
+          option.textContent = property.displayName + ' · ' + property.id;
+          select.appendChild(option);
+        }
+        select.value = blog.ga4_property_id || '';
+        const save = document.createElement('button');
+        save.type = 'button';
+        save.textContent = 'Salvar';
+        const feedback = document.createElement('span');
+        feedback.className = 'muted';
+        save.addEventListener('click', async () => {
+          save.disabled = true;
+          feedback.textContent = 'Salvando…';
+          try {
+            const csrfCookie = document.cookie.split('; ').find(item => item.startsWith('csrf='));
+            const csrf = csrfCookie ? decodeURIComponent(csrfCookie.slice(5)) : '';
+            if (!csrf) throw new Error('Sessão expirada. Atualize a página e entre novamente.');
+            const response = await fetch('/api/integrations/google/analytics/blogs/' + encodeURIComponent(blog.id), {
+              method: 'PUT',
+              credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrf },
+              body: JSON.stringify({ propertyId: select.value || null })
+            });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(result.error || 'Falha ao salvar a associação.');
+            feedback.textContent = 'Associação salva.';
+            feedback.style.color = '#027a48';
+          } catch (error) {
+            feedback.textContent = error.message;
+            feedback.style.color = '#b42318';
+          } finally {
+            save.disabled = false;
+          }
+        });
+        row.append(name, select, save, feedback);
+        container.appendChild(row);
+      }
+    } catch (error) {
+      container.textContent = error.message;
+    } finally {
+      if (refreshButton) refreshButton.disabled = false;
+    }
+  }
+
   async function loadGoogleScopeStatus() {
     const target = document.getElementById('ga4ScopeStatus');
     if (!target) return;
@@ -100,9 +201,14 @@
       const data = await response.json();
       const analyticsGranted = data.analyticsReadonly || data.analyticsFull;
       target.textContent = analyticsGranted
-        ? 'Permissão de leitura do Google Analytics já concedida. Ainda é necessário confirmar a propriedade GA4 de cada blog.'
+        ? 'Permissão de leitura do Google Analytics já concedida. Associe cada blog à propriedade GA4 correta abaixo.'
         : 'A permissão de leitura do Google Analytics ainda não foi concedida. A conexão Blogger permanece intacta; nenhuma autorização foi alterada.';
       target.style.color = analyticsGranted ? '#027a48' : '#b54708';
+      const loadButton = document.getElementById('loadGa4Properties');
+      if (loadButton) {
+        loadButton.hidden = !analyticsGranted;
+        if (analyticsGranted) loadGa4Mappings();
+      }
     } catch {
       target.textContent = 'Não foi possível consultar as permissões Google. Nenhuma configuração foi modificada.';
       target.style.color = '#b42318';
@@ -111,6 +217,8 @@
 
   const ga4Button = document.getElementById('authorizeGa4');
   const ga4ActionStatus = document.getElementById('ga4ActionStatus');
+  const loadGa4Button = document.getElementById('loadGa4Properties');
+  if (loadGa4Button) loadGa4Button.addEventListener('click', loadGa4Mappings);
   if (ga4Button) {
     const result = new URLSearchParams(window.location.search).get('ga4');
     if (result === 'connected' && ga4ActionStatus) {
