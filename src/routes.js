@@ -775,6 +775,105 @@ router.get('/integrations/google-scopes', currentUser, async (req, res, next) =>
 });
 
 
+async function listAccessibleGa4Properties(auth) {
+  const analyticsAdmin = google.analyticsadmin({ version: 'v1beta', auth });
+  const properties = [];
+  let pageToken;
+  do {
+    const response = await analyticsAdmin.accountSummaries.list({
+      pageSize: 200,
+      ...(pageToken ? { pageToken } : {})
+    });
+    for (const account of response.data.accountSummaries || []) {
+      for (const property of account.propertySummaries || []) {
+        const resource = String(property.property || '');
+        const match = resource.match(/^properties\/(\d+)$/);
+        if (match) {
+          properties.push({
+            id: match[1],
+            resource,
+            displayName: property.displayName || resource,
+            account: account.displayName || ''
+          });
+        }
+      }
+    }
+    pageToken = response.data.nextPageToken || undefined;
+  } while (pageToken);
+  return properties;
+}
+
+router.get('/integrations/google/analytics/properties', currentUser, async (req, res, next) => {
+  try {
+    const token = await query('SELECT scopes FROM oauth_tokens WHERE user_id=$1', [req.user.id]);
+    const scopes = token.rows[0]?.scopes || [];
+    if (!scopes.includes(ANALYTICS_READONLY_SCOPE) &&
+        !scopes.includes('https://www.googleapis.com/auth/analytics')) {
+      return res.status(403).json({ error: 'analytics_readonly_scope_required' });
+    }
+    const auth = await authForUser(req.user.id);
+    const properties = await listAccessibleGa4Properties(auth);
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ properties });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get('/integrations/google/analytics/blogs', currentUser, async (req, res, next) => {
+  try {
+    const result = await query(
+      'SELECT id,name,url,ga4_property_id FROM blogs WHERE user_id=$1 ORDER BY name',
+      [req.user.id]
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ blogs: result.rows });
+  } catch (error) {
+    if (error.code === '42703') {
+      return res.status(503).json({ error: 'ga4_schema_migration_pending' });
+    }
+    next(error);
+  }
+});
+
+router.put('/integrations/google/analytics/blogs/:blogId', currentUser, requireCsrf, async (req, res, next) => {
+  try {
+    const blogId = String(req.params.blogId || '');
+    const propertyId = req.body?.propertyId === null || req.body?.propertyId === ''
+      ? null
+      : String(req.body?.propertyId || '');
+    if (!/^[1-9]\d*$/.test(blogId) ||
+        (propertyId !== null && !/^\d{5,}$/.test(propertyId))) {
+      return res.status(400).json({ error: 'invalid_blog_or_property_id' });
+    }
+    const owned = await query('SELECT id FROM blogs WHERE id=$1 AND user_id=$2', [blogId, req.user.id]);
+    if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
+
+    if (propertyId) {
+      const auth = await authForUser(req.user.id);
+      const properties = await listAccessibleGa4Properties(auth);
+      if (!properties.some(property => property.id === propertyId)) {
+        return res.status(400).json({ error: 'ga4_property_not_accessible' });
+      }
+    }
+    const updated = await query(
+      'UPDATE blogs SET ga4_property_id=$1 WHERE id=$2 AND user_id=$3 RETURNING id,ga4_property_id',
+      [propertyId, blogId, req.user.id]
+    );
+    await audit(req.user.id, 'ga4_blog_property_mapped', {
+      blogId,
+      propertyConfigured: Boolean(propertyId)
+    });
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ blog: updated.rows[0] });
+  } catch (error) {
+    if (error.code === '42703') {
+      return res.status(503).json({ error: 'ga4_schema_migration_pending' });
+    }
+    next(error);
+  }
+});
+
 router.get('/me', currentUser, (req, res) => {
   res.json({
     user: {
