@@ -1039,6 +1039,69 @@ router.post(
 );
 
 
+// Read-only, tenant-scoped cross-blog analysis. No Blogger content is modified.
+router.post(
+  '/analysis/cross-blog',
+  currentUser,
+  requireCsrf,
+  async (req, res, next) => {
+    try {
+      const blogsResult = await query(
+        `SELECT id, name, url, sync_status, synced_at
+         FROM blogs WHERE user_id=$1 ORDER BY id`,
+        [req.user.id]
+      );
+      if (!blogsResult.rowCount) {
+        return res.status(409).json({ error: 'catalog_empty', message: 'Nenhum blog foi sincronizado ainda.' });
+      }
+      const incomplete = blogsResult.rows.filter(blog => blog.sync_status !== 'success' || !blog.synced_at);
+      if (incomplete.length) {
+        return res.status(409).json({
+          error: 'catalog_sync_incomplete',
+          message: 'A comparação cruzada exige que todos os blogs estejam sincronizados com sucesso.',
+          blogs: incomplete.map(blog => ({ id: blog.id, name: blog.name, sync_status: blog.sync_status }))
+        });
+      }
+      const postsResult = await query(
+        `SELECT p.id, p.blog_id, b.name AS blog_name, b.url AS blog_url,
+                p.title, p.url, p.content_html, p.content_text
+         FROM posts p
+         JOIN blogs b ON b.id=p.blog_id AND b.user_id=p.user_id
+         WHERE p.user_id=$1 AND p.availability_status='available'
+         ORDER BY p.blog_id, p.id LIMIT 2001`,
+        [req.user.id]
+      );
+      if (postsResult.rowCount > 2000) {
+        return res.status(413).json({
+          error: 'cross_blog_catalog_too_large',
+          limit: 2000,
+          message: 'O catálogo ultrapassou o limite seguro desta versão. Nenhuma análise parcial foi executada.'
+        });
+      }
+      const findings = analyzeCrossBlogPosts(postsResult.rows);
+      const blogSummary = blogsResult.rows.map(blog => ({
+        id: blog.id, name: blog.name, url: blog.url, synced_at: blog.synced_at
+      }));
+      await audit(req.user.id, 'cross_blog_analysis_run', {
+        blogs: blogSummary.length, articles: postsResult.rowCount, findings: findings.length
+      });
+      return res.json({
+        scope: 'cross_blog_read_only',
+        blogs: blogSummary,
+        blog_count: blogSummary.length,
+        articles: postsResult.rowCount,
+        findings_count: findings.length,
+        findings,
+        checked_at: new Date().toISOString(),
+        note: 'Relatório textual somente de leitura. Os sinais não comprovam canibalização; valide dados do Search Console antes de qualquer decisão editorial.'
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+
 router.post(
   '/blogs/:blogId/analyze',
   currentUser,
