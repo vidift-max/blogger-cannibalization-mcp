@@ -713,7 +713,7 @@ router.get('/catalog', currentUser, async (req, res, next) => {
     const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 50, 1), 100);
     const offset = Math.max(Number.parseInt(req.query.offset, 10) || 0, 0);
 
-    if (!/^[1-9]\\d*$/.test(blogId)) {
+    if (!/^[1-9]\d*$/.test(blogId)) {
       return res.status(400).json({ error: 'valid_blog_id_required' });
     }
     if (!['articles', 'pages'].includes(type)) {
