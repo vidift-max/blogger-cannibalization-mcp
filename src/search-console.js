@@ -142,20 +142,40 @@ export function createSearchConsoleRouter({ currentUser, requireCsrf, authForUse
         });
       }
 
-      const [posts, pages] = await Promise.all([
-        query('SELECT title,url,updated_at FROM posts WHERE user_id=$1 AND blog_id=$2 ORDER BY updated_at DESC NULLS LAST', [req.user.id, blogId]),
-        query('SELECT title,url,updated_at FROM pages WHERE user_id=$1 AND blog_id=$2 ORDER BY updated_at DESC NULLS LAST', [req.user.id, blogId])
+      const [counts, catalog] = await Promise.all([
+        query(
+          `SELECT COUNT(*)::int AS total,
+                  COUNT(*) FILTER (WHERE content_type='article')::int AS articles,
+                  COUNT(*) FILTER (WHERE content_type='page')::int AS pages
+           FROM (
+             SELECT url, 'article' AS content_type FROM posts WHERE user_id=$1 AND blog_id=$2
+             UNION ALL
+             SELECT url, 'page' AS content_type FROM pages WHERE user_id=$1 AND blog_id=$2
+           ) inventory
+           WHERE url ~* '^https?://'
+             AND lower(regexp_replace(split_part(split_part(url, '://', 2), '/', 1), '^www\\.', ''))=$3`,
+          [req.user.id, blogId, parsedBlog.host]
+        ),
+        query(
+          `SELECT title,url,updated_at,content_type FROM (
+             SELECT title,url,updated_at,'article' AS content_type FROM posts WHERE user_id=$1 AND blog_id=$2
+             UNION ALL
+             SELECT title,url,updated_at,'page' AS content_type FROM pages WHERE user_id=$1 AND blog_id=$2
+           ) inventory
+           WHERE url ~* '^https?://'
+             AND lower(regexp_replace(split_part(split_part(url, '://', 2), '/', 1), '^www\\.', ''))=$3
+           ORDER BY updated_at DESC NULLS LAST, url
+           LIMIT $4 OFFSET $5`,
+          [req.user.id, blogId, parsedBlog.host,
+            Math.min(50, Math.max(1, Number.parseInt(req.body?.maxUrls, 10) || 25)),
+            Math.max(0, Number.parseInt(req.body?.offset, 10) || 0)]
+        )
       ]);
-      const candidates = [...posts.rows, ...pages.rows]
-        .filter(item => {
-          try {
-            const url = new URL(item.url);
-            return ['http:', 'https:'].includes(url.protocol) && cleanHost(url.hostname) === parsedBlog.host;
-          } catch { return false; }
-        });
-      const maxUrls = Math.min(50, Math.max(1, Number.parseInt(req.body?.maxUrls, 10) || 25));
-      const selected = candidates.slice(0, maxUrls);
-      if (!selected.length) {
+      const inventory = counts.rows[0] || { total: 0, articles: 0, pages: 0 };
+      const total = Number(inventory.total || 0);
+      const selected = catalog.rows;
+      const offset = Math.max(0, Number.parseInt(req.body?.offset, 10) || 0);
+      if (!total || !selected.length) {
         return res.status(409).json({ error: 'no_published_urls_for_blog' });
       }
 
@@ -203,7 +223,13 @@ export function createSearchConsoleRouter({ currentUser, requireCsrf, authForUse
       return res.json({
         blog: { id: blog.id, name: blog.name, url: blog.url },
         siteUrl: matchedSite.siteUrl,
+        offset,
+        total,
+        articles: Number(inventory.articles || 0),
+        pages: Number(inventory.pages || 0),
         inspected: results.length,
+        nextOffset: offset + results.length < total ? offset + results.length : null,
+        hasMore: offset + results.length < total,
         results
       });
     } catch (error) {
