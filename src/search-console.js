@@ -151,9 +151,7 @@ export function createSearchConsoleRouter({ currentUser, requireCsrf, authForUse
              SELECT url, 'article' AS content_type FROM posts WHERE user_id=$1 AND blog_id=$2
              UNION ALL
              SELECT url, 'page' AS content_type FROM pages WHERE user_id=$1 AND blog_id=$2
-           ) inventory
-           WHERE url ~* '^https?://'
-             AND lower(regexp_replace(split_part(split_part(url, '://', 2), '/', 1), '^www\\.', ''))=$3`,
+           ) inventory`,
           [req.user.id, blogId, parsedBlog.host]
         ),
         query(
@@ -162,8 +160,6 @@ export function createSearchConsoleRouter({ currentUser, requireCsrf, authForUse
              UNION ALL
              SELECT title,url,updated_at,'page' AS content_type FROM pages WHERE user_id=$1 AND blog_id=$2
            ) inventory
-           WHERE url ~* '^https?://'
-             AND lower(regexp_replace(split_part(split_part(url, '://', 2), '/', 1), '^www\\.', ''))=$3
            ORDER BY updated_at DESC NULLS LAST, url
            LIMIT $4 OFFSET $5`,
           [req.user.id, blogId, parsedBlog.host,
@@ -183,6 +179,16 @@ export function createSearchConsoleRouter({ currentUser, requireCsrf, authForUse
       const results = [];
       for (const item of selected) {
         try {
+          let candidateUrl;
+          try { candidateUrl = new URL(String(item.url || '')); } catch {}
+          if (!candidateUrl || !['http:', 'https:'].includes(candidateUrl.protocol)) {
+            results.push({ url: item.url || '', title: item.title, contentType: item.content_type, error: 'invalid_catalog_url' });
+            continue;
+          }
+          if (cleanHost(candidateUrl.hostname) !== parsedBlog.host) {
+            results.push({ url: item.url, title: item.title, contentType: item.content_type, error: 'catalog_url_domain_mismatch' });
+            continue;
+          }
           const response = await api.urlInspection.index.inspect({
             requestBody: {
               inspectionUrl: item.url,
