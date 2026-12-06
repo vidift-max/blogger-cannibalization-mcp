@@ -1,0 +1,266 @@
+import express from 'express';
+import { google } from 'googleapis';
+
+export const SEARCH_CONSOLE_SCOPE = 'https://www.googleapis.com/auth/webmasters.readonly';
+export const SEARCH_CONSOLE_WRITE_SCOPE = 'https://www.googleapis.com/auth/webmasters';
+
+function cleanHost(value) {
+  return String(value || '').toLowerCase().replace(/^www\./, '').replace(/\.$/, '');
+}
+
+function parseBlog(blog) {
+  try {
+    const url = new URL(blog.url);
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+    return { url, host: cleanHost(url.hostname) };
+  } catch {
+    return null;
+  }
+}
+
+function siteMatchesBlog(siteUrl, blogHost) {
+  if (siteUrl.startsWith('sc-domain:')) {
+    return cleanHost(siteUrl.slice('sc-domain:'.length)) === blogHost;
+  }
+  try {
+    return cleanHost(new URL(siteUrl).hostname) === blogHost;
+  } catch {
+    return false;
+  }
+}
+
+function chooseSite(sites, blogHost) {
+  const matches = sites.filter(site => siteMatchesBlog(site.siteUrl, blogHost));
+  if (!matches.length) return null;
+  return matches.find(site => site.siteUrl.startsWith('sc-domain:')) || matches[0];
+}
+
+function statusOf(result = {}) {
+  return {
+    verdict: result.verdict || 'VERDICT_UNSPECIFIED',
+    coverageState: result.coverageState || '',
+    indexingState: result.indexingState || '',
+    robotsTxtState: result.robotsTxtState || '',
+    pageFetchState: result.pageFetchState || '',
+    googleCanonical: result.googleCanonical || '',
+    userCanonical: result.userCanonical || '',
+    lastCrawlTime: result.lastCrawlTime || null,
+    referringUrls: Array.isArray(result.referringUrls) ? result.referringUrls : [],
+    sitemap: Array.isArray(result.sitemap) ? result.sitemap : []
+  };
+}
+
+export function createSearchConsoleRouter({ currentUser, requireCsrf, authForUser, query, audit }) {
+  const router = express.Router();
+
+  async function requireScope(userId, write = false) {
+    const token = await query('SELECT scopes FROM oauth_tokens WHERE user_id=$1', [userId]);
+    const scopes = token.rows[0]?.scopes || [];
+    const hasRead = scopes.includes(SEARCH_CONSOLE_SCOPE) || scopes.includes(SEARCH_CONSOLE_WRITE_SCOPE);
+    const hasWrite = scopes.includes(SEARCH_CONSOLE_WRITE_SCOPE);
+    if (!hasRead || (write && !hasWrite)) {
+      const error = new Error(write ? 'search_console_write_scope_required' : 'search_console_scope_required');
+      error.code = write ? 'SEARCH_CONSOLE_WRITE_SCOPE_REQUIRED' : 'SEARCH_CONSOLE_SCOPE_REQUIRED';
+      throw error;
+    }
+    return authForUser(userId);
+  }
+
+  async function ownedBlog(userId, blogId) {
+    const result = await query(
+      'SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2',
+      [blogId, userId]
+    );
+    return result.rows[0] || null;
+  }
+
+  async function accessibleSites(auth) {
+    const api = google.searchconsole({ version: 'v1', auth });
+    const response = await api.sites.list();
+    return (response.data.siteEntry || []).map(site => ({
+      siteUrl: site.siteUrl,
+      permissionLevel: site.permissionLevel
+    }));
+  }
+
+  router.get('/integrations/search-console/status', currentUser, async (req, res, next) => {
+    try {
+      const token = await query('SELECT scopes FROM oauth_tokens WHERE user_id=$1', [req.user.id]);
+      const scopes = token.rows[0]?.scopes || [];
+      const connected = scopes.includes(SEARCH_CONSOLE_SCOPE) ||
+        scopes.includes(SEARCH_CONSOLE_WRITE_SCOPE);
+      const canSubmitSitemap = scopes.includes(SEARCH_CONSOLE_WRITE_SCOPE);
+      res.setHeader('Cache-Control', 'no-store');
+      return res.json({ connected, canSubmitSitemap, scope: SEARCH_CONSOLE_SCOPE });
+    } catch (error) { next(error); }
+  });
+
+  router.get('/integrations/search-console/sites', currentUser, async (req, res, next) => {
+    try {
+      const auth = await requireScope(req.user.id);
+      const sites = await accessibleSites(auth);
+      res.setHeader('Cache-Control', 'no-store');
+      return res.json({ sites });
+    } catch (error) {
+      if (error.code === 'SEARCH_CONSOLE_SCOPE_REQUIRED') {
+        return res.status(403).json({ error: 'search_console_scope_required' });
+      }
+      next(error);
+    }
+  });
+
+  router.get('/integrations/search-console/blogs', currentUser, async (req, res, next) => {
+    try {
+      const result = await query(
+        'SELECT id,name,url FROM blogs WHERE user_id=$1 ORDER BY name',
+        [req.user.id]
+      );
+      res.setHeader('Cache-Control', 'no-store');
+      return res.json({ blogs: result.rows });
+    } catch (error) { next(error); }
+  });
+
+  router.post('/integrations/search-console/inspect', currentUser, requireCsrf, async (req, res, next) => {
+    try {
+      const blogId = String(req.body?.blogId || '');
+      if (!/^[1-9]\d*$/.test(blogId)) {
+        return res.status(400).json({ error: 'invalid_blog_id' });
+      }
+      const blog = await ownedBlog(req.user.id, blogId);
+      if (!blog) return res.status(404).json({ error: 'blog_not_found' });
+      const parsedBlog = parseBlog(blog);
+      if (!parsedBlog) return res.status(400).json({ error: 'invalid_blog_url' });
+
+      const auth = await requireScope(req.user.id);
+      const sites = await accessibleSites(auth);
+      const matchedSite = chooseSite(sites, parsedBlog.host);
+      if (!matchedSite) {
+        return res.status(409).json({
+          error: 'search_console_property_missing',
+          blog: { id: blog.id, name: blog.name, url: blog.url },
+          availableSites: sites
+        });
+      }
+
+      const [posts, pages] = await Promise.all([
+        query('SELECT title,url,updated_at FROM posts WHERE user_id=$1 AND blog_id=$2 ORDER BY updated_at DESC NULLS LAST', [req.user.id, blogId]),
+        query('SELECT title,url,updated_at FROM pages WHERE user_id=$1 AND blog_id=$2 ORDER BY updated_at DESC NULLS LAST', [req.user.id, blogId])
+      ]);
+      const candidates = [...posts.rows, ...pages.rows]
+        .filter(item => {
+          try {
+            const url = new URL(item.url);
+            return ['http:', 'https:'].includes(url.protocol) && cleanHost(url.hostname) === parsedBlog.host;
+          } catch { return false; }
+        });
+      const maxUrls = Math.min(50, Math.max(1, Number.parseInt(req.body?.maxUrls, 10) || 25));
+      const selected = candidates.slice(0, maxUrls);
+      if (!selected.length) {
+        return res.status(409).json({ error: 'no_published_urls_for_blog' });
+      }
+
+      const api = google.searchconsole({ version: 'v1', auth });
+      const results = [];
+      for (const item of selected) {
+        try {
+          const response = await api.urlInspection.index.inspect({
+            requestBody: {
+              inspectionUrl: item.url,
+              siteUrl: matchedSite.siteUrl,
+              languageCode: 'pt-BR'
+            }
+          });
+          const inspection = response.data.inspectionResult || {};
+          const indexStatus = statusOf(inspection.indexStatusResult || {});
+          await query(
+            `INSERT INTO search_console_inspections
+              (user_id,blog_id,url,site_url,verdict,coverage_state,indexing_state,robots_txt_state,
+               page_fetch_state,google_canonical,user_canonical,last_crawl_time,referring_urls,sitemap,raw_result,inspected_at)
+             VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb,$14::jsonb,$15::jsonb,now())
+             ON CONFLICT(blog_id,url) DO UPDATE SET
+               user_id=EXCLUDED.user_id,site_url=EXCLUDED.site_url,verdict=EXCLUDED.verdict,
+               coverage_state=EXCLUDED.coverage_state,indexing_state=EXCLUDED.indexing_state,
+               robots_txt_state=EXCLUDED.robots_txt_state,page_fetch_state=EXCLUDED.page_fetch_state,
+               google_canonical=EXCLUDED.google_canonical,user_canonical=EXCLUDED.user_canonical,
+               last_crawl_time=EXCLUDED.last_crawl_time,referring_urls=EXCLUDED.referring_urls,
+               sitemap=EXCLUDED.sitemap,raw_result=EXCLUDED.raw_result,inspected_at=now()`,
+            [req.user.id, blogId, item.url, matchedSite.siteUrl, indexStatus.verdict,
+              indexStatus.coverageState, indexStatus.indexingState, indexStatus.robotsTxtState,
+              indexStatus.pageFetchState, indexStatus.googleCanonical, indexStatus.userCanonical,
+              indexStatus.lastCrawlTime, JSON.stringify(indexStatus.referringUrls),
+              JSON.stringify(indexStatus.sitemap), JSON.stringify(inspection)]
+          );
+          results.push({ url: item.url, title: item.title, ...indexStatus, error: null });
+        } catch (error) {
+          results.push({ url: item.url, title: item.title, error: error.code || 'inspection_failed' });
+        }
+      }
+      await audit(req.user.id, 'search_console_url_inspection_batch', {
+        blogId, siteUrl: matchedSite.siteUrl, inspected: results.length,
+        succeeded: results.filter(item => !item.error).length
+      });
+      res.setHeader('Cache-Control', 'no-store');
+      return res.json({
+        blog: { id: blog.id, name: blog.name, url: blog.url },
+        siteUrl: matchedSite.siteUrl,
+        inspected: results.length,
+        results
+      });
+    } catch (error) {
+      if (error.code === 'SEARCH_CONSOLE_SCOPE_REQUIRED') {
+        return res.status(403).json({ error: 'search_console_scope_required' });
+      }
+      next(error);
+    }
+  });
+
+  router.get('/integrations/search-console/inspections', currentUser, async (req, res, next) => {
+    try {
+      const blogId = String(req.query.blogId || '');
+      if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
+      const blog = await ownedBlog(req.user.id, blogId);
+      if (!blog) return res.status(404).json({ error: 'blog_not_found' });
+      const result = await query(
+        `SELECT url,site_url,verdict,coverage_state,indexing_state,robots_txt_state,
+                page_fetch_state,google_canonical,user_canonical,last_crawl_time,inspected_at
+         FROM search_console_inspections WHERE user_id=$1 AND blog_id=$2
+         ORDER BY inspected_at DESC,url LIMIT 500`,
+        [req.user.id, blogId]
+      );
+      res.setHeader('Cache-Control', 'no-store');
+      return res.json({ inspections: result.rows });
+    } catch (error) { next(error); }
+  });
+
+  router.post('/integrations/search-console/sitemaps/submit', currentUser, requireCsrf, async (req, res, next) => {
+    try {
+      const blogId = String(req.body?.blogId || '');
+      if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
+      const blog = await ownedBlog(req.user.id, blogId);
+      if (!blog) return res.status(404).json({ error: 'blog_not_found' });
+      const parsedBlog = parseBlog(blog);
+      if (!parsedBlog) return res.status(400).json({ error: 'invalid_blog_url' });
+      const auth = await requireScope(req.user.id, true);
+      const sites = await accessibleSites(auth);
+      const matchedSite = chooseSite(sites, parsedBlog.host);
+      if (!matchedSite) return res.status(409).json({ error: 'search_console_property_missing' });
+      const sitemapUrl = new URL('/sitemap.xml', parsedBlog.url).toString();
+      const api = google.searchconsole({ version: 'v1', auth });
+      await api.sitemaps.submit({ siteUrl: matchedSite.siteUrl, feedpath: sitemapUrl });
+      await audit(req.user.id, 'search_console_sitemap_submitted', {
+        blogId, siteUrl: matchedSite.siteUrl, sitemapUrl
+      });
+      return res.json({ submitted: true, siteUrl: matchedSite.siteUrl, sitemapUrl });
+    } catch (error) {
+      if (error.code === 'SEARCH_CONSOLE_SCOPE_REQUIRED') {
+        return res.status(403).json({ error: 'search_console_scope_required' });
+      }
+      if (error.code === 'SEARCH_CONSOLE_WRITE_SCOPE_REQUIRED') {
+        return res.status(403).json({ error: 'search_console_write_scope_required' });
+      }
+      next(error);
+    }
+  });
+
+  return router;
+}
