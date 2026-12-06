@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Artigos — Blogger SEO Intelligence</title>
+  <link rel="stylesheet" href="/blogger-shell.css">
+  <style>
+    .catalog-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap}
+    .catalog-controls{display:grid;grid-template-columns:minmax(180px,1fr) minmax(220px,2fr) auto;gap:10px;align-items:end}
+    .catalog-controls label{display:grid;gap:6px;font-size:13px;font-weight:600;color:#475467}
+    .catalog-controls input,.catalog-controls select{width:100%;min-width:0;padding:12px;border:1px solid #d0d5dd;border-radius:9px;background:#fff}
+    .catalog-table-wrap{overflow-x:auto}
+    .catalog-table{width:100%;border-collapse:collapse;min-width:560px}
+    .catalog-table th,.catalog-table td{text-align:left;padding:13px 10px;border-bottom:1px solid #eaecf0;font-size:14px}
+    .catalog-table th{font-size:12px;color:#667085;text-transform:uppercase;letter-spacing:.04em}
+    .catalog-table a{color:#175cd3;text-decoration:none;font-weight:600}
+    .catalog-table a:hover{text-decoration:underline}
+    .badge{display:inline-block;border-radius:20px;padding:5px 9px;font-size:12px;font-weight:700;background:#ecfdf3;color:#027a48}
+    .badge.missing{background:#fff4ed;color:#b54708}
+    .catalog-footer{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px}
+    .muted{color:#667085;font-size:13px}
+    .status{padding:12px;border-radius:9px;background:#eff8ff;color:#175cd3;margin:12px 0;white-space:pre-wrap}
+    button{border:0;border-radius:8px;background:#175cd3;color:#fff;padding:11px 15px;font-weight:600}
+    button:disabled{opacity:.5}
+    @media(max-width:680px){.catalog-controls{grid-template-columns:1fr}.catalog-head h1{font-size:22px}}
+  </style>
+</head>
+<body data-catalog-type="articles">
+<main class="wrap">
+  <div class="catalog-head">
+    <div><h1>Artigos</h1><p class="muted">Consulte o conteúdo sincronizado do Blogger. Esta tela não publica nem modifica artigos.</p></div>
+    <button id="refresh" type="button">Atualizar lista</button>
+  </div>
+  <section class="card">
+    <div class="catalog-controls">
+      <label>Blog<select id="blogSelect"><option value="">Carregando blogs…</option></select></label>
+      <label>Pesquisar título ou conteúdo<input id="search" type="search" placeholder="Digite palavras para pesquisar"></label>
+      <button id="searchButton" type="button">Pesquisar</button>
+    </div>
+    <p id="message" class="status" role="status" aria-live="polite">Carregando…</p>
+    <div class="catalog-table-wrap">
+      <table class="catalog-table">
+        <thead><tr><th>Título</th><th>Atualização</th><th>Disponibilidade</th></tr></thead>
+        <tbody id="items"><tr><td colspan="3">Carregando…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="catalog-footer">
+      <span id="count" class="muted"></span>
+      <div><button id="previous" type="button" disabled>Anterior</button> <button id="next" type="button" disabled>Próxima</button></div>
+    </div>
+  </section>
+</main>
+<script src="/catalog.js" defer></script>
+<script src="/blogger-shell.js" defer></script>
+</body>
+</html>
