@@ -2,6 +2,7 @@ import express from 'express';
 import { google } from 'googleapis';
 
 export const SEARCH_CONSOLE_SCOPE = 'https://www.googleapis.com/auth/webmasters.readonly';
+export const SEARCH_CONSOLE_WRITE_SCOPE = 'https://www.googleapis.com/auth/webmasters';
 
 function cleanHost(value) {
   return String(value || '').toLowerCase().replace(/^www\./, '').replace(/\.$/, '');
@@ -52,13 +53,14 @@ function statusOf(result = {}) {
 export function createSearchConsoleRouter({ currentUser, requireCsrf, authForUser, query, audit }) {
   const router = express.Router();
 
-  async function requireScope(userId) {
+  async function requireScope(userId, write = false) {
     const token = await query('SELECT scopes FROM oauth_tokens WHERE user_id=$1', [userId]);
     const scopes = token.rows[0]?.scopes || [];
-    if (!scopes.includes(SEARCH_CONSOLE_SCOPE) &&
-        !scopes.includes('https://www.googleapis.com/auth/webmasters')) {
-      const error = new Error('search_console_scope_required');
-      error.code = 'SEARCH_CONSOLE_SCOPE_REQUIRED';
+    const hasRead = scopes.includes(SEARCH_CONSOLE_SCOPE) || scopes.includes(SEARCH_CONSOLE_WRITE_SCOPE);
+    const hasWrite = scopes.includes(SEARCH_CONSOLE_WRITE_SCOPE);
+    if (!hasRead || (write && !hasWrite)) {
+      const error = new Error(write ? 'search_console_write_scope_required' : 'search_console_scope_required');
+      error.code = write ? 'SEARCH_CONSOLE_WRITE_SCOPE_REQUIRED' : 'SEARCH_CONSOLE_SCOPE_REQUIRED';
       throw error;
     }
     return authForUser(userId);
@@ -237,7 +239,7 @@ export function createSearchConsoleRouter({ currentUser, requireCsrf, authForUse
       if (!blog) return res.status(404).json({ error: 'blog_not_found' });
       const parsedBlog = parseBlog(blog);
       if (!parsedBlog) return res.status(400).json({ error: 'invalid_blog_url' });
-      const auth = await requireScope(req.user.id);
+      const auth = await requireScope(req.user.id, true);
       const sites = await accessibleSites(auth);
       const matchedSite = chooseSite(sites, parsedBlog.host);
       if (!matchedSite) return res.status(409).json({ error: 'search_console_property_missing' });
@@ -251,6 +253,9 @@ export function createSearchConsoleRouter({ currentUser, requireCsrf, authForUse
     } catch (error) {
       if (error.code === 'SEARCH_CONSOLE_SCOPE_REQUIRED') {
         return res.status(403).json({ error: 'search_console_scope_required' });
+      }
+      if (error.code === 'SEARCH_CONSOLE_WRITE_SCOPE_REQUIRED') {
+        return res.status(403).json({ error: 'search_console_write_scope_required' });
       }
       next(error);
     }
