@@ -861,6 +861,8 @@ router.put('/integrations/google/analytics/blogs/:blogId', currentUser, requireC
       'UPDATE blogs SET ga4_property_id=$1 WHERE id=$2 AND user_id=$3 RETURNING id,ga4_property_id',
       [propertyId, blogId, req.user.id]
     );
+    await query('DELETE FROM ga4_pageview_cache WHERE blog_id=$1 AND user_id=$2', [blogId, req.user.id])
+      .catch(error => { if (error.code !== '42P01') throw error; });
     await audit(req.user.id, 'ga4_blog_property_mapped', {
       blogId,
       propertyConfigured: Boolean(propertyId)
@@ -1006,7 +1008,9 @@ async function loadGa4Pageviews(userId, blogId, type) {
           counts: new Map(cached.map(row => [
             ga4PageviewKey(row.host_name, row.page_path), Number(row.page_views)
           ])),
-          stale: cached.length > 0
+          stale: cached.length > 0,
+          period: 'Últimos 28 dias',
+          fetchedAt: newest
         };
       }
 
@@ -1035,9 +1039,11 @@ async function loadGa4Pageviews(userId, blogId, type) {
         const pageRows = response.data.rows || [];
         reportRows.push(...pageRows);
         totalRows = Number(response.data.rowCount || pageRows.length);
+        if (totalRows > 250000) throw new Error('GA4 report exceeds the safe row limit');
         offset += pageRows.length;
         if (!pageRows.length) break;
       } while (offset < totalRows && offset < 250000);
+      if (offset < totalRows) throw new Error('GA4 report pagination was incomplete');
 
       const counts = mapGa4PageviewRows(reportRows);
       const end = new Date();
@@ -1079,12 +1085,16 @@ async function loadGa4Pageviews(userId, blogId, type) {
      WHERE user_id=$1 AND blog_id=$2 AND content_type=$3 AND period_key=$4`,
     [userId, blogId, type, periodKey]
   );
+  const finalNewest = finalCache.rows.reduce((latest, row) =>
+    !latest || new Date(row.fetched_at) > new Date(latest) ? row.fetched_at : latest, null);
   return {
     available: finalCache.rowCount > 0,
     counts: new Map(finalCache.rows.map(row => [
       ga4PageviewKey(row.host_name, row.page_path), Number(row.page_views)
     ])),
-    period: 'Últimos 28 dias'
+    period: 'Últimos 28 dias',
+    fetchedAt: finalNewest,
+    stale: Boolean(finalNewest && Date.now() - new Date(finalNewest).getTime() >= 6 * 60 * 60 * 1000)
   };
 }
 
@@ -1140,6 +1150,8 @@ router.get('/catalog', currentUser, async (req, res, next) => {
       type,
       ga4_views_available: pageviews.available,
       ga4_views_period: pageviews.period || null,
+      ga4_views_fetched_at: pageviews.fetchedAt || null,
+      ga4_views_stale: pageviews.stale === true,
       items: rows.rows.map(item => {
         const normalized = normalizeGa4Url(item.url);
         const pageviewKey = normalized
