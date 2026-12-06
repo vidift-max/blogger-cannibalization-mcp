@@ -217,6 +217,8 @@
 
   const ga4Button = document.getElementById('authorizeGa4');
   const ga4ActionStatus = document.getElementById('ga4ActionStatus');
+  const loadGa4Button = document.getElementById('loadGa4Properties');
+  if (loadGa4Button) loadGa4Button.addEventListener('click', loadGa4Mappings);
   if (ga4Button) {
     const result = new URLSearchParams(window.location.search).get('ga4');
     if (result === 'connected' && ga4ActionStatus) {
