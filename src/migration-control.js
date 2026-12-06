@@ -55,11 +55,19 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
          AND conname='post_backups_status_check'`
     );
     const definition = result.rows[0]?.definition || '';
-    const ready = definition.includes('applying') && definition.includes('restoring');
+    const proposalLifecycleReady = definition.includes('applying') && definition.includes('restoring');
+    const migration = await pool.query(
+      `SELECT EXISTS(
+         SELECT 1 FROM schema_migrations
+         WHERE filename='004_internal_page_labels.sql'
+       ) AS internal_page_labels_ready`
+    );
+    const internalPageLabelsReady = migration.rows[0]?.internal_page_labels_ready === true;
     return res.json({
       authorized: true,
-      proposalLifecycleReady: ready,
-      requiresAction: !ready
+      proposalLifecycleReady,
+      internalPageLabelsReady,
+      requiresAction: !proposalLifecycleReady || !internalPageLabelsReady
     });
   } catch (error) {
     next(error);
