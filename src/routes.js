@@ -74,10 +74,10 @@ function verifyAnalyticsOAuthState(state) {
   return { userId, sessionHash };
 }
 
-function createSearchConsoleOAuthState(userId, sessionHash) {
+function createSearchConsoleOAuthState(userId, sessionHash, write = false) {
   const issuedAt = Date.now().toString();
   const nonce = randomToken();
-  const payload = `searchconsole.${userId}.${sessionHash}.${issuedAt}.${nonce}`;
+  const payload = `${write ? 'searchconsolewrite' : 'searchconsole'}.${userId}.${sessionHash}.${issuedAt}.${nonce}`;
   const signature = crypto.createHmac('sha256', getTokenEncryptionKey()).update(payload).digest('base64url');
   return `${payload}.${signature}`;
 }
@@ -85,7 +85,7 @@ function createSearchConsoleOAuthState(userId, sessionHash) {
 function verifySearchConsoleOAuthState(state) {
   if (typeof state !== 'string') return null;
   const parts = state.split('.');
-  if (parts.length !== 6 || parts[0] !== 'searchconsole') return null;
+  if (parts.length !== 6 || !['searchconsole', 'searchconsolewrite'].includes(parts[0])) return null;
   const [, userId, sessionHash, issuedAt, nonce, signature] = parts;
   if (!/^[1-9]\d*$/.test(userId) || !/^[a-f0-9]{64}$/.test(sessionHash) ||
       !/^\d{13}$/.test(issuedAt) || !/^[A-Za-z0-9_-]{40,}$/.test(nonce) ||
@@ -96,7 +96,7 @@ function verifySearchConsoleOAuthState(state) {
   const expected = crypto.createHmac('sha256', getTokenEncryptionKey()).update(payload).digest();
   const received = Buffer.from(signature, 'base64url');
   if (received.length !== expected.length || !crypto.timingSafeEqual(received, expected)) return null;
-  return { userId, sessionHash };
+  return { userId, sessionHash, write: parts[0] === 'searchconsolewrite' };
 }
 
 async function handleSearchConsoleOAuthCallback(req, res) {
@@ -124,8 +124,8 @@ async function handleSearchConsoleOAuthCallback(req, res) {
   }
   if (!tokens?.access_token) return res.redirect('/indexing.html?gsc=failed');
   const granted = String(tokens.scope || '').split(' ').filter(Boolean);
-  if (!granted.includes(SEARCH_CONSOLE_SCOPE) &&
-      !granted.includes('https://www.googleapis.com/auth/webmasters')) {
+  const requiredScope = state.write ? 'https://www.googleapis.com/auth/webmasters' : SEARCH_CONSOLE_SCOPE;
+  if (!granted.includes(requiredScope)) {
     return res.redirect('/indexing.html?gsc=scope_missing');
   }
   const prior = await query(
@@ -140,7 +140,7 @@ async function handleSearchConsoleOAuthCallback(req, res) {
   const scopes = [...new Set([
     ...(Array.isArray(prior.rows[0].scopes) ? prior.rows[0].scopes : []),
     ...granted,
-    SEARCH_CONSOLE_SCOPE
+    requiredScope
   ])];
   await query(
     `UPDATE oauth_tokens SET encrypted_access_token=$1,encrypted_refresh_token=$2,
@@ -149,7 +149,7 @@ async function handleSearchConsoleOAuthCallback(req, res) {
       tokens.expiry_date ? new Date(tokens.expiry_date) : null, scopes, state.userId]
   );
   await audit(state.userId, 'google_search_console_readonly_authorized');
-  return res.redirect('/indexing.html?gsc=connected');
+  return res.redirect(state.write ? '/indexing.html?gsc=write_connected' : '/indexing.html?gsc=connected');
 }
 
 async function handleAnalyticsOAuthCallback(req, res) {
@@ -529,6 +529,22 @@ function logOAuthStartFailure(stage, error) {
   }));
 }
 
+router.post('/integrations/search-console/authorize-sitemap', currentUser, requireCsrf, (req, res, next) => {
+  try {
+    const client = oauthClient();
+    const state = createSearchConsoleOAuthState(req.user.id, req.sessionHash, true);
+    const url = client.generateAuthUrl({
+      access_type: 'offline',
+      include_granted_scopes: true,
+      prompt: 'consent',
+      scope: ['https://www.googleapis.com/auth/webmasters'],
+      state
+    });
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ authorizationUrl: url });
+  } catch (error) { next(error); }
+});
+
 router.post('/integrations/search-console/authorize', currentUser, requireCsrf, (req, res, next) => {
   try {
     const client = oauthClient();
@@ -611,7 +627,7 @@ router.get('/auth/google', (req, res) => {
 
 
 router.get('/oauth/google/callback', async (req, res, next) => {
-  if (typeof req.query.state === 'string' && req.query.state.startsWith('searchconsole.')) {
+  if (typeof req.query.state === 'string' && (req.query.state.startsWith('searchconsole.') || req.query.state.startsWith('searchconsolewrite.'))) {
     try { return await handleSearchConsoleOAuthCallback(req, res); }
     catch (error) {
       console.error('[search-console-oauth-callback]', error?.code || error?.message || 'callback_failed');
