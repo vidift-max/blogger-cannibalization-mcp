@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Análise entre blogs — Blogger SEO Intelligence</title>
+<link rel="stylesheet" href="/blogger-shell.css">
+<style>
+.wrap{max-width:1100px;margin:0 auto;padding:22px}.card{background:#fff;border:1px solid #e5e7eb;border-radius:13px;padding:18px;margin:14px 0}.muted{color:#667085;font-size:13px;line-height:1.55}.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}button{border:0;border-radius:8px;padding:12px 16px;background:#2563eb;color:#fff;font-weight:700;cursor:pointer}button:disabled{opacity:.55;cursor:wait}.status{padding:13px;border-radius:8px;background:#eff6ff;color:#1e40af;white-space:pre-wrap;overflow-wrap:anywhere}.error{background:#fef2f2;color:#991b1b}.success{background:#f0fdf4;color:#166534}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.stat{background:#f8fafc;padding:14px;border-radius:9px}.stat strong{display:block;font-size:25px}.finding{border:1px solid #e5e7eb;border-radius:10px;padding:15px;margin:12px 0}.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}.blog{background:#f8fafc;border-radius:8px;padding:12px;min-width:0}.blog a{overflow-wrap:anywhere;color:#175cd3}.risk{display:inline-block;border-radius:20px;padding:5px 9px;font-size:12px;font-weight:700;background:#fff1f0;color:#b42318}.risk.medium{background:#fffaeb;color:#b54708}h1{font-size:25px}h2{font-size:18px;margin:8px 0}p{line-height:1.5}a{color:#175cd3}
+</style>
+</head>
+<body><main class="wrap">
+<h1>Análise SEO entre os nove blogs</h1>
+<p class="muted">Compara artigos de blogs diferentes para encontrar possíveis disputas pela mesma intenção de busca. A análise é textual e somente de leitura.</p>
+<section class="card">
+<div class="actions"><button id="run" type="button">Executar análise cruzada</button><span class="muted">Exige que todos os blogs estejam sincronizados com sucesso.</span></div>
+<div id="status" class="status" role="status" aria-live="polite" style="margin-top:12px">Pronto para analisar. Nenhum artigo será alterado ou publicado.</div>
+</section>
+<section id="summary" class="card" hidden>
+<h2>Resumo da análise</h2><div class="stats">
+<div class="stat"><strong id="blogs">0</strong><span class="muted">Blogs incluídos</span></div>
+<div class="stat"><strong id="articles">0</strong><span class="muted">Artigos analisados</span></div>
+<div class="stat"><strong id="findings">0</strong><span class="muted">Possíveis conflitos</span></div>
+</div><p id="checked" class="muted"></p><div id="blogList"></div>
+</section>
+<section id="results" class="card" hidden><h2>Artigos que merecem revisão</h2><p class="muted">Os resultados são sinais de sobreposição textual, não uma confirmação de canibalização. Antes de qualquer decisão, confira consultas, impressões, cliques e posições no Search Console.</p><div id="findingList"></div></section>
+</main>
+<script>
+(() => {
+ const $=id=>document.getElementById(id);
+ const status=(message,kind='')=>{ $('status').textContent=message; $('status').className='status'+(kind?' '+kind:''); };
+ const addText=(parent,tag,value,className='')=>{const el=document.createElement(tag);el.textContent=value??'';if(className)el.className=className;parent.appendChild(el);return el;};
+ function render(data){
+  $('summary').hidden=false;$('results').hidden=false;
+  $('blogs').textContent=data.blog_count;$('articles').textContent=data.articles;$('findings').textContent=data.findings_count;
+  $('checked').textContent='Verificado em: '+new Date(data.checked_at).toLocaleString('pt-BR');
+  const blogList=$('blogList');blogList.replaceChildren();addText(blogList,'h2','Blogs incluídos');
+  const names=document.createElement('p');names.className='muted';
+  names.textContent=(data.blogs||[]).map(b=>b.name).join(' · ');blogList.appendChild(names);
+  const list=$('findingList');list.replaceChildren();
+  if(!data.findings?.length){addText(list,'p','Nenhum possível conflito textual foi identificado entre blogs diferentes. Isso não substitui a análise de desempenho no Search Console.');return;}
+  data.findings.forEach((f,index)=>{
+   const card=document.createElement('article');card.className='finding';
+   const heading=document.createElement('div');heading.className='actions';
+   addText(heading,'strong','Possível conflito '+(index+1));
+   addText(heading,'span',(f.risk==='HIGH'?'Risco alto':'Risco médio')+' · pontuação '+f.score,(f.risk==='HIGH'?'risk':'risk medium'));
+   card.appendChild(heading);
+   const pair=document.createElement('div');pair.className='pair';
+   (f.posts||[]).forEach(post=>{
+    const box=document.createElement('div');box.className='blog';
+    addText(box,'strong',post.blog_name||'Blog sem nome');
+    addText(box,'p',post.title||'Artigo sem título');
+    if(post.url){const link=document.createElement('a');link.href=post.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Abrir artigo';box.appendChild(link);}
+    pair.appendChild(box);
+   });
+   card.appendChild(pair);
+   if(f.shared_terms?.length)addText(card,'p','Termos compartilhados: '+f.shared_terms.join(', '),'muted');
+   if(f.shared_topics?.length)addText(card,'p','Tópicos em comum: '+f.shared_topics.join(', '),'muted');
+   addText(card,'p',f.recommendation||'Revise manualmente.','muted');
+   list.appendChild(card);
+  });
+ }
+ $('run').addEventListener('click',async()=>{
+  const button=$('run');button.disabled=true;$('summary').hidden=true;$('results').hidden=true;status('Comparando os artigos dos blogs sincronizados…');
+  try{
+   const csrfCookie=document.cookie.split('; ').find(item=>item.startsWith('csrf='));
+   const csrf=csrfCookie?decodeURIComponent(csrfCookie.slice(5)):'';
+   if(!csrf)throw new Error('Sessão de segurança não encontrada. Atualize a página e entre novamente.');
+   const response=await fetch('/api/analysis/cross-blog',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'x-csrf-token':csrf,'Content-Type':'application/json'},body:'{}'});
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok){
+    if(data.error==='catalog_sync_incomplete'){
+     const names=(data.blogs||[]).map(b=>b.name+' ('+(b.sync_status||'sem status')+')').join(', ');
+     throw new Error((data.message||'Há blogs que precisam ser sincronizados.')+(names?' Blogs pendentes: '+names:''));
+    }
+    if(data.error==='cross_blog_catalog_too_large')throw new Error('O catálogo excede o limite seguro de 2.000 artigos nesta versão. Nenhuma análise parcial foi executada.');
+    throw new Error(data.message||data.error||'Não foi possível executar a análise.');
+   }
+   render(data);status(data.findings_count+' possível(is) conflito(s) encontrado(s). Nenhum artigo foi alterado.','success');
+  }catch(error){status(error.message||'Falha ao executar a análise.','error');}
+  finally{button.disabled=false;}
+ });
+})();
+</script>
+<script src="/blogger-shell.js"></script>
+</body></html>
