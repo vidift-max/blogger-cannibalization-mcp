@@ -77,16 +77,36 @@
         for (const item of result.items) {
           const row = document.createElement('tr');
           const titleCell = document.createElement('td');
+          const titleWrap = document.createElement('div');
+          titleWrap.className = 'item-title';
+          if (item.hero_image_url) {
+            const thumbnail = document.createElement('img');
+            thumbnail.className = 'item-hero-thumbnail';
+            thumbnail.src = item.hero_image_url;
+            thumbnail.alt = '';
+            thumbnail.loading = 'lazy';
+            thumbnail.decoding = 'async';
+            thumbnail.addEventListener('error', () => thumbnail.remove(), { once: true });
+            titleWrap.appendChild(thumbnail);
+          } else {
+            const placeholder = document.createElement('span');
+            placeholder.className = 'item-hero-placeholder';
+            placeholder.setAttribute('aria-hidden', 'true');
+            titleWrap.appendChild(placeholder);
+          }
           if (item.url) {
             const link = document.createElement('a');
             link.href = item.url;
             link.target = '_blank';
             link.rel = 'noopener noreferrer';
             link.textContent = item.title || 'Sem título';
-            titleCell.appendChild(link);
+            titleWrap.appendChild(link);
           } else {
-            titleCell.textContent = item.title || 'Sem título';
+            const title = document.createElement('span');
+            title.textContent = item.title || 'Sem título';
+            titleWrap.appendChild(title);
           }
+          titleCell.appendChild(titleWrap);
           const dateCell = document.createElement('td');
           dateCell.textContent = formatDate(item.updated_at);
           const statusCell = document.createElement('td');
