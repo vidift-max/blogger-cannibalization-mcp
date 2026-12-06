@@ -545,6 +545,29 @@ function comparePosts(a, b) {
 }
 
 
+// Compare only pairs that belong to different Blogger blogs. The result is read-only.
+export function analyzeCrossBlogPosts(posts) {
+  const findings = [];
+  if (!Array.isArray(posts) || posts.length < 2) return findings;
+  for (let i = 0; i < posts.length; i++) {
+    for (let j = i + 1; j < posts.length; j++) {
+      const a = posts[i], b = posts[j];
+      if (String(a.blog_id) === String(b.blog_id)) continue;
+      const result = comparePosts(a, b);
+      if (!result.classification) continue;
+      findings.push({
+        ...result,
+        posts: [
+          { id: a.id, blog_id: a.blog_id, blog_name: a.blog_name, blog_url: a.blog_url, title: a.title, url: a.url },
+          { id: b.id, blog_id: b.blog_id, blog_name: b.blog_name, blog_url: b.blog_url, title: b.title, url: b.url }
+        ]
+      });
+    }
+  }
+  return findings.sort((a, b) => b.score - a.score);
+}
+
+
 export function analyzePosts(posts) {
 
   const findings = [];

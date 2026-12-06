@@ -102,6 +102,14 @@ Sair
   <p id="overview-status" class="status" role="status" aria-live="polite"></p>
 </section>
 
+<section class="card" id="crossBlogSection" hidden>
+  <h2>Análise cruzada dos nove blogs</h2>
+  <p class="muted">Compara artigos de blogs diferentes para localizar possíveis disputas de intenção de busca. Relatório somente de leitura: nada será alterado ou publicado.</p>
+  <button id="runCrossBlog" type="button">Comparar artigos entre os blogs</button>
+  <p id="crossBlogStatus" class="status" role="status" aria-live="polite"></p>
+  <div id="crossBlogResults"></div>
+</section>
+
 <div id="blogs"></div>
 
 </section>
@@ -191,6 +199,7 @@ document.querySelector('#load').onclick=async()=>{
 
     const data=await api('/blogs');
     document.querySelector('#overviewStats').hidden=false;
+    document.querySelector('#crossBlogSection').hidden=data.blogs.length<2;
     document.querySelector('#overviewBlogs').textContent=String(data.blogs.length);
     try {
       const sync=await api('/sync/status');
@@ -304,6 +313,39 @@ document.querySelector('#load').onclick=async()=>{
 
   }
 
+};
+
+
+document.querySelector('#runCrossBlog').onclick=async()=>{
+  const button=document.querySelector('#runCrossBlog');
+  const status=document.querySelector('#crossBlogStatus');
+  const results=document.querySelector('#crossBlogResults');
+  button.disabled=true;
+  status.textContent='Comparando o catálogo sincronizado dos blogs. Aguarde…';
+  results.innerHTML='';
+  try{
+    const report=await api('/analysis/cross-blog',{method:'POST'});
+    status.textContent=report.findings_count
+      ? report.findings_count+' possível(is) conflito(s) encontrado(s) em '+report.articles+' artigos de '+report.blog_count+' blogs.'
+      : 'Nenhum possível conflito textual entre blogs diferentes foi encontrado em '+report.articles+' artigos.';
+    const items=report.findings.slice(0,100);
+    results.innerHTML=items.map(item=>{
+      const a=item.posts[0], b=item.posts[1];
+      return '<article class="blog"><b>'+esc(item.risk||'SINAL')+' · '+Math.round(item.score*100)+'% de similaridade</b>'+
+        '<p><b>'+esc(a.blog_name)+'</b>: '+esc(a.title)+'</p>'+
+        '<p><b>'+esc(b.blog_name)+'</b>: '+esc(b.title)+'</p>'+
+        '<p class="muted">Termos compartilhados: '+esc((item.shared_terms||[]).join(', ')||'—')+'</p>'+
+        '<p class="muted">'+esc(item.recommendation||'Revise os dados antes de decidir.')+'</p></article>';
+    }).join('');
+    if(report.findings_count>items.length){
+      results.insertAdjacentHTML('beforeend','<p class="muted">Exibindo os primeiros '+items.length+' de '+report.findings_count+' resultados.</p>');
+    }
+    results.insertAdjacentHTML('beforeend','<p class="muted">'+esc(report.note||'Relatório somente de leitura.')+'</p>');
+  }catch(error){
+    status.textContent='Não foi possível concluir a análise: '+error.message;
+  }finally{
+    button.disabled=false;
+  }
 };
 
 
