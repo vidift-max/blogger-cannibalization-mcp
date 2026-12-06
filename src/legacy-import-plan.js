@@ -23,7 +23,7 @@ function quoteIdentifier(value, label) {
 }
 
 function assertSafeIntegerString(value, label) {
-  if (typeof value !== 'string' || !/^-?\\d+$/.test(value)) {
+  if (typeof value !== 'string' || !/^-?\d+$/.test(value)) {
     throw new Error(`restore_invalid_integer:${label}`);
   }
   return BigInt(value);
