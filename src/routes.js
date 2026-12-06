@@ -621,6 +621,31 @@ router.get('/oauth/google/callback', async (req, res, next) => {
 });
 
 
+router.get('/integrations/google-scopes', currentUser, async (req, res, next) => {
+  try {
+    const result = await query(
+      'SELECT scopes, updated_at FROM oauth_tokens WHERE user_id=$1 LIMIT 1',
+      [req.user.id]
+    );
+    if (!result.rowCount) {
+      return res.status(404).json({ error: 'google_connection_not_found' });
+    }
+    const scopes = Array.isArray(result.rows[0].scopes)
+      ? result.rows[0].scopes
+      : [];
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({
+      blogger: scopes.includes(BLOGGER_SCOPE),
+      analyticsReadonly: scopes.includes('https://www.googleapis.com/auth/analytics.readonly'),
+      analyticsFull: scopes.includes('https://www.googleapis.com/auth/analytics'),
+      checkedAt: result.rows[0].updated_at
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+
 router.get('/me', currentUser, (req, res) => {
   res.json({
     user: {
