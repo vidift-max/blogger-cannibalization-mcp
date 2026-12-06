@@ -141,7 +141,7 @@
         (result.total ? offset + 1 : 0) + '–' + (offset + result.items.length);
       $('previous').disabled = offset === 0;
       $('next').disabled = !result.hasMore;
-      message('Blog: ' + (result.blog.name || 'Selecionado') + ' · Catálogo sincronizado.' + (result.ga4_views_available ? ' Visualizações GA4: últimos 28 dias.' : ' Visualizações GA4 ainda não disponíveis; confira a associação em Configurações.'));
+      message('Blog: ' + (result.blog.name || 'Selecionado') + ' · Catálogo sincronizado.' + (result.ga4_views_available ? ' Visualizações GA4: últimos 28 dias; consulta em ' + formatDate(result.ga4_views_fetched_at) + (result.ga4_views_stale ? ' (cache desatualizado).' : '.') : ' Visualizações GA4 ainda não disponíveis; confira a associação em Configurações.'));
     } catch (error) {
       message(error.message, true);
       $('items').replaceChildren();
