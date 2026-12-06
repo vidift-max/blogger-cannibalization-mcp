@@ -810,13 +810,22 @@ async function listAccessibleGa4Properties(auth) {
         parent: property.resource,
         pageSize: 200
       });
-      const streams = (response.data.dataStreams || []).map(stream => ({
-        name: stream.displayName || '',
-        type: stream.type || '',
-        defaultUri: stream.webStreamData?.defaultUri || ''
-      }));
+      const streams = (response.data.dataStreams || []).map(stream => {
+        const defaultUri = stream.webStreamData?.defaultUri || '';
+        let websiteOrigin = '';
+        try {
+          const parsed = new URL(defaultUri);
+          if (['http:', 'https:'].includes(parsed.protocol)) websiteOrigin = parsed.origin;
+        } catch {}
+        return {
+          name: stream.displayName || '',
+          type: stream.type || '',
+          defaultUri,
+          websiteOrigin
+        };
+      });
       const websiteUris = [...new Set(streams
-        .map(stream => stream.defaultUri)
+        .map(stream => stream.websiteOrigin)
         .filter(Boolean))];
       return { ...property, streams, websiteUris, streamLookupAvailable: true };
     } catch (error) {
