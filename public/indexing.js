@@ -6,6 +6,7 @@
   const sitemapButton = document.getElementById('sitemapButton');
   const authorizeSitemapButton = document.getElementById('authorizeSitemapButton');
   const actionStatus = document.getElementById('actionStatus');
+  const auditSummary = document.getElementById('auditSummary');
   const body = document.getElementById('resultsBody');
 
   function csrfToken() {
@@ -27,15 +28,13 @@
     const map = {
       search_console_scope_required:'Autorize o Search Console pelo botão acima.',
       search_console_property_missing:'Este domínio ainda não está cadastrado como propriedade no Search Console da conta conectada.',
-      search_console_api_disabled:'A API Google Search Console ainda não está habilitada no projeto Google do aplicativo. Ative-a pelo link indicado nas instruções e tente novamente.',
+      search_console_api_disabled:'A API Google Search Console ainda não está habilitada no projeto Google do aplicativo.',
       search_console_schema_migration_pending:'A atualização estrutural 006 do banco Neon ainda não foi aplicada. Abra Configurações e aplique a atualização estrutural segura.',
       no_published_urls_for_blog:'Não foram encontradas URLs publicadas no catálogo sincronizado deste blog.'
     };
     actionStatus.textContent = map[error.message] || error.message;
     actionStatus.className = 'muted warn';
-    if (error.message === 'search_console_write_scope_required' && authorizeSitemapButton) {
-      authorizeSitemapButton.hidden = false;
-    }
+    if (error.message === 'search_console_write_scope_required' && authorizeSitemapButton) authorizeSitemapButton.hidden = false;
   }
   async function loadStatus() {
     try {
@@ -70,25 +69,49 @@
       blogSelect.appendChild(option);
     }
   }
+  function contentType(url) {
+    try { return new URL(url).pathname.toLowerCase().includes('/p/') ? 'Página' : 'Artigo'; }
+    catch { return 'Conteúdo'; }
+  }
+  function diagnosis(item) {
+    const coverage = String(item.coverageState || item.coverage_state || '').toLowerCase();
+    const indexing = String(item.indexingState || item.indexing_state || '').toLowerCase();
+    const robots = String(item.robotsTxtState || item.robots_txt_state || '').toLowerCase();
+    const fetch = String(item.pageFetchState || item.page_fetch_state || '').toLowerCase();
+    const verdict = String(item.verdict || '').toLowerCase();
+    if (indexing.includes('indexed') && !indexing.includes('not_indexed')) return 'Indexada';
+    if (coverage.includes('submitted and indexed') || coverage === 'indexed') return 'Indexada';
+    if (robots.includes('disallowed')) return 'Bloqueada por robots.txt';
+    if (fetch.includes('redirect_error') || coverage.includes('redirect')) return 'Erro de redirecionamento';
+    if (fetch.includes('not_found') || fetch.includes('soft_404') || fetch.includes('server_error') || fetch.includes('access_denied')) return 'Falha de acesso';
+    if (coverage.includes('crawled') && coverage.includes('not indexed')) return 'Rastreada, não indexada';
+    if (coverage.includes('discovered') && coverage.includes('not indexed')) return 'Descoberta, não indexada';
+    if (indexing.includes('not_indexed')) return 'Não indexada';
+    if (verdict.includes('fail')) return 'Requer atenção';
+    if (item.error) return 'Falha na consulta';
+    return 'Sem diagnóstico conclusivo';
+  }
   function renderRows(rows) {
     body.replaceChildren();
     if (!rows.length) {
       const tr=document.createElement('tr'),td=document.createElement('td');
-      td.colSpan=6;td.textContent='Nenhum resultado disponível.';tr.appendChild(td);body.appendChild(tr);return;
+      td.colSpan=7;td.textContent='Nenhum resultado disponível.';tr.appendChild(td);body.appendChild(tr);return;
     }
     for (const item of rows) {
       const tr=document.createElement('tr');
+      const url=item.url || '';
       const values=[
-        item.url,
-        item.verdict || item.error || 'Sem resultado',
-        item.coverageState || item.indexingState || '—',
-        [item.robotsTxtState,item.pageFetchState].filter(Boolean).join(' / ') || '—',
-        item.googleCanonical || '—',
-        item.lastCrawlTime ? new Date(item.lastCrawlTime).toLocaleString('pt-BR') : '—'
+        item.contentType || item.content_type || contentType(url),
+        url,
+        diagnosis(item),
+        item.coverageState || item.coverage_state || item.indexingState || item.indexing_state || '—',
+        [item.robotsTxtState || item.robots_txt_state,item.pageFetchState || item.page_fetch_state].filter(Boolean).join(' / ') || '—',
+        item.googleCanonical || item.google_canonical || '—',
+        (item.lastCrawlTime || item.last_crawl_time) ? new Date(item.lastCrawlTime || item.last_crawl_time).toLocaleString('pt-BR') : '—'
       ];
       values.forEach((value,index)=>{
         const td=document.createElement('td');
-        if(index===0){
+        if(index===1 && value){
           const a=document.createElement('a');a.href=value;a.target='_blank';a.rel='noopener noreferrer';a.textContent=value;td.appendChild(a);
         } else td.textContent=value;
         tr.appendChild(td);
@@ -99,45 +122,58 @@
   async function loadSaved() {
     if (!blogSelect.value) return;
     const data=await jsonFetch('/api/integrations/search-console/inspections?blogId='+encodeURIComponent(blogSelect.value));
-    renderRows(data.inspections.map(item=>({
-      ...item,
-      coverageState:item.coverage_state,
-      indexingState:item.indexing_state,
-      robotsTxtState:item.robots_txt_state,
-      pageFetchState:item.page_fetch_state,
-      googleCanonical:item.google_canonical,
-      lastCrawlTime:item.last_crawl_time
-    })));
+    renderRows(data.inspections);
+    auditSummary.textContent='Resultados salvos: '+data.inspections.length+' URLs inspecionadas anteriormente. A nova auditoria percorrerá o inventário completo.';
   }
   authorize.addEventListener('click', async()=>{
     authorize.disabled=true;
     try{
-      const data=await jsonFetch('/api/integrations/search-console/authorize',{
-        method:'POST',headers:{'x-csrf-token':csrfToken()}
-      });
+      const data=await jsonFetch('/api/integrations/search-console/authorize',{method:'POST',headers:{'x-csrf-token':csrfToken()}});
       location.href=data.authorizationUrl;
     }catch(error){displayError(error);authorize.disabled=false;}
   });
   inspectButton.addEventListener('click', async()=>{
     if(!blogSelect.value)return;
-    inspectButton.disabled=true;actionStatus.textContent='Consultando o Google URL Inspection API…';
+    inspectButton.disabled=true;
+    sitemapButton.disabled=true;
+    const batchSize=Number(document.getElementById('urlLimit').value)||50;
+    let offset=0,total=0,articles=0,pages=0,inspected=0;
+    const allResults=[];
     try{
-      const data=await jsonFetch('/api/integrations/search-console/inspect',{
-        method:'POST',headers:{'Content-Type':'application/json','x-csrf-token':csrfToken()},
-        body:JSON.stringify({blogId:blogSelect.value,maxUrls:Number(document.getElementById('urlLimit').value)})
-      });
-      renderRows(data.results);
-      actionStatus.textContent='Auditoria concluída: '+data.inspected+' URLs consultadas em '+data.siteUrl+'. Os resultados foram salvos.';
+      while(true){
+        actionStatus.textContent='Preparando inventário completo do blog…';
+        const data=await jsonFetch('/api/integrations/search-console/inspect',{
+          method:'POST',headers:{'Content-Type':'application/json','x-csrf-token':csrfToken()},
+          body:JSON.stringify({blogId:blogSelect.value,maxUrls:batchSize,offset})
+        });
+        total=data.total||0;articles=data.articles||0;pages=data.pages||0;
+        allResults.push(...(data.results||[]));
+        inspected+=data.inspected||0;
+        renderRows(allResults);
+        auditSummary.textContent='Inventário: '+articles+' artigos + '+pages+' páginas = '+total+' URLs. Progresso: '+inspected+' de '+total+'.';
+        actionStatus.textContent='Lote concluído. '+inspected+' de '+total+' URLs processadas…';
+        actionStatus.className='muted';
+        if(!data.hasMore || data.nextOffset===null || !data.inspected) break;
+        offset=data.nextOffset;
+      }
+      const counts=allResults.reduce((acc,item)=>{const label=diagnosis(item);acc[label]=(acc[label]||0)+1;return acc;},{});
+      const summary=Object.entries(counts).map(([label,count])=>label+': '+count).join(' · ');
+      actionStatus.textContent='Auditoria integral concluída: '+inspected+' de '+total+' URLs consultadas em '+(allResults[0]?.siteUrl||'Search Console')+'.';
       actionStatus.className='muted good';
-    }catch(error){displayError(error);}
-    finally{inspectButton.disabled=false;}
+      auditSummary.textContent='Inventário: '+articles+' artigos + '+pages+' páginas. Diagnósticos: '+(summary||'sem resultados')+'.';
+    }catch(error){
+      renderRows(allResults);
+      displayError(error);
+      auditSummary.textContent='Auditoria interrompida após '+inspected+' de '+(total||'?')+' URLs. Os lotes concluídos permanecem salvos e podem ser retomados.';
+    }finally{
+      inspectButton.disabled=false;
+      sitemapButton.disabled=false;
+    }
   });
   if (authorizeSitemapButton) authorizeSitemapButton.addEventListener('click', async()=>{
     authorizeSitemapButton.disabled=true;
     try{
-      const data=await jsonFetch('/api/integrations/search-console/authorize-sitemap',{
-        method:'POST',headers:{'x-csrf-token':csrfToken()}
-      });
+      const data=await jsonFetch('/api/integrations/search-console/authorize-sitemap',{method:'POST',headers:{'x-csrf-token':csrfToken()}});
       location.href=data.authorizationUrl;
     }catch(error){displayError(error);authorizeSitemapButton.disabled=false;}
   });
