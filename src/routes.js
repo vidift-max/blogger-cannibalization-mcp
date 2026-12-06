@@ -769,7 +769,7 @@ router.get('/catalog', currentUser, async (req, res, next) => {
     );
     const rows = await query(
       `SELECT id, ${sourceId} AS blogger_id, title, url, content_html, updated_at,
-              availability_status${type === 'articles' ? ', labels' : ''}
+              availability_status, labels
        FROM ${table}
        WHERE user_id=$1 AND blog_id=$2${searchClause}
        ORDER BY updated_at DESC NULLS LAST, id DESC
@@ -784,8 +784,9 @@ router.get('/catalog', currentUser, async (req, res, next) => {
       items: rows.rows.map(item => ({
         ...item,
         hero_image_url: extractHeroImageUrl(item.content_html),
-        labels: type === 'articles' && Array.isArray(item.labels) ? item.labels : [],
-        labels_available: type === 'articles'
+        labels: Array.isArray(item.labels) ? item.labels : [],
+        labels_available: true,
+        labels_source: type === 'articles' ? 'blogger' : 'internal'
       })),
       total: count.rows[0]?.total || 0,
       limit,
@@ -797,6 +798,38 @@ router.get('/catalog', currentUser, async (req, res, next) => {
   }
 });
 
+
+
+router.post('/pages/:pageId/labels', currentUser, requireCsrf, async (req, res, next) => {
+  try {
+    const pageId = String(req.params.pageId || '');
+    if (!/^[1-9]\d*$/.test(pageId)) {
+      return res.status(400).json({ error: 'invalid_page_id' });
+    }
+    const labels = req.body?.labels;
+    if (!Array.isArray(labels) || labels.length > 30 ||
+        labels.some(label => typeof label !== 'string')) {
+      return res.status(400).json({ error: 'invalid_labels' });
+    }
+    const normalized = [...new Set(labels
+      .map(label => label.trim().replace(/\s+/g, ' ').slice(0, 50))
+      .filter(Boolean))].slice(0, 30);
+    const updated = await query(
+      \`UPDATE pages SET labels=$1
+       WHERE id=$2 AND user_id=$3
+       RETURNING id, labels\`,
+      [normalized, pageId, req.user.id]
+    );
+    if (!updated.rowCount) return res.status(404).json({ error: 'page_not_found' });
+    await audit(req.user.id, 'internal_page_labels_updated', {
+      pageId, labelsCount: normalized.length
+    });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ id: updated.rows[0].id, labels: updated.rows[0].labels });
+  } catch (error) {
+    next(error);
+  }
+});
 
 router.get('/blogs', currentUser, async (req, res, next) => {
   try {
