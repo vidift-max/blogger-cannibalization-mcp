@@ -88,12 +88,7 @@ Carregar blogs
 Sair
 </button>
 
-<section class="card" id="migration-card" style="margin-top:18px;border:1px solid #f0c36d">
-  <h3>Manutenção do banco de desenvolvimento</h3>
-  <p class="muted">Aplicar a migração editorial adiciona tabelas, colunas e índices necessários ao feed. Não apaga artigos nem altera o Blogger. Execute somente no ambiente de desenvolvimento.</p>
-  <button id="apply-migration" class="secondary" type="button">Aplicar migração editorial</button>
-  <p id="migration-status" class="status" role="status" aria-live="polite"></p>
-</section>
+
 
 <div id="blogs"></div>
 
@@ -278,51 +273,6 @@ document.querySelector('#load').onclick=async()=>{
 
 };
 
-
-document.querySelector('#apply-migration').onclick=async()=>{
-  const button=document.querySelector('#apply-migration');
-  const status=document.querySelector('#migration-status');
-
-  if(!csrf){
-    status.textContent='Sessão sem token de segurança. Atualize a página e entre novamente.';
-    return;
-  }
-
-  if(!window.confirm('Confirma aplicar a migração editorial somente no banco deste ambiente de desenvolvimento? A operação adiciona estrutura e não altera os artigos do Blogger.')){
-    return;
-  }
-
-  button.disabled=true;
-  status.textContent='Aplicando migração com a sessão autenticada...';
-
-  try{
-    const response=await fetch('/internal/migrations/apply',{
-      method:'POST',
-      credentials:'same-origin',
-      headers:{'x-csrf-token':csrf}
-    });
-    const data=await response.json().catch(()=>({}));
-
-    if(!response.ok){
-      const messages={
-        not_authenticated:'Sua sessão expirou. Entre novamente no aplicativo.',
-        session_expired:'Sua sessão expirou. Entre novamente no aplicativo.',
-        csrf_invalid:'A validação de segurança falhou. Atualize a página e tente novamente.',
-        migration_not_authorized_for_user:'Esta conta não está autorizada pelo servidor para executar migrações. Nenhuma alteração foi feita.',
-        migration_rate_limit_exceeded:'Limite de tentativas atingido. Aguarde 15 minutos antes de tentar novamente.'
-      };
-      throw new Error(messages[data.error] || data.message || data.error || 'Não foi possível aplicar a migração.');
-    }
-
-    const applied=Array.isArray(data.applied)?data.applied.length:null;
-    const skipped=Array.isArray(data.skipped)?data.skipped.length:null;
-    status.textContent='Migração concluída. '+(applied===null?'':applied+' migração(ões) aplicada(s). ')+(skipped===null?'':skipped+' já estavam aplicadas. ')+'Atualize a página para conferir o feed.';
-    button.textContent='Migração concluída';
-  }catch(error){
-    status.textContent=error.message;
-    button.disabled=false;
-  }
-};
 
 document.querySelector('#logout').onclick=async()=>{
 
