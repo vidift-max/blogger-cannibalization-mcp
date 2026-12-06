@@ -19,7 +19,7 @@ test('articles and pages use distinct catalog types and screens', async () => {
   ]);
   assert.match(articles, /data-catalog-type="articles"/);
   assert.match(pages, /data-catalog-type="pages"/);
-  assert.match(script, /type,\s*q:/);
+  assert.match(script, /\\/catalog\\?/);
   assert.match(script, /\/api\/catalog/);
 });
 
