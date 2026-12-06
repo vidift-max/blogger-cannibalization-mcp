@@ -1609,14 +1609,16 @@ router.post(
         });
       }
 
-      await updatePost(auth, row.blogger_blog_id, row.blogger_post_id, row.proposed_html);
+      const appliedResult = await updatePost(auth, row.blogger_blog_id, row.blogger_post_id, row.proposed_html);
       remoteApplied = true;
+      const appliedUpdatedAt = appliedResult?.data?.updated || appliedResult?.updated || null;
 
       await client.query('BEGIN');
       await client.query(
-        `UPDATE posts SET content_html=$1, content_text=$2
-         WHERE id=$3 AND user_id=$4`,
-        [row.proposed_html, stripHtml(row.proposed_html), row.post_id, req.user.id]
+        `UPDATE posts SET content_html=$1, content_text=$2,
+                          updated_at=COALESCE($3, updated_at)
+         WHERE id=$4 AND user_id=$5`,
+        [row.proposed_html, stripHtml(row.proposed_html), appliedUpdatedAt, row.post_id, req.user.id]
       );
       const completed = await transitionProposalStatus(client, {
         id: row.id,
@@ -1733,14 +1735,16 @@ router.post(
         });
       }
 
-      await updatePost(auth, row.blogger_blog_id, row.blogger_post_id, row.previous_html);
+      const restoredResult = await updatePost(auth, row.blogger_blog_id, row.blogger_post_id, row.previous_html);
       remoteRestored = true;
+      const restoredUpdatedAt = restoredResult?.data?.updated || restoredResult?.updated || null;
 
       await client.query('BEGIN');
       await client.query(
-        `UPDATE posts SET content_html=$1, content_text=$2
-         WHERE id=$3 AND user_id=$4`,
-        [row.previous_html, stripHtml(row.previous_html), row.post_id, req.user.id]
+        `UPDATE posts SET content_html=$1, content_text=$2,
+                          updated_at=COALESCE($3, updated_at)
+         WHERE id=$4 AND user_id=$5`,
+        [row.previous_html, stripHtml(row.previous_html), restoredUpdatedAt, row.post_id, req.user.id]
       );
       const completed = await transitionProposalStatus(client, {
         id: row.id,
