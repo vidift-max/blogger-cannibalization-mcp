@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
 
 test('normal dashboard does not expose development-only database migration controls', () => {
-  assert.doesNotMatch(html, /id="apply-migration"/);
-  assert.doesNotMatch(html, /id="migration-status"/);
-  assert.doesNotMatch(html, /internal\\/migrations\\/apply/);
+  assert.ok(!html.includes('id="apply-migration"'));
+  assert.ok(!html.includes('id="migration-status"'));
+  assert.ok(!html.includes('/internal/migrations/apply'));
 });
