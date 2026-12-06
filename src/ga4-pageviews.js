@@ -13,7 +13,9 @@ export function normalizeGa4Url(value) {
 }
 
 export function ga4PageviewKey(hostName, pagePath) {
-  return `${String(hostName || '').toLowerCase()}\n${String(pagePath || '/')}`;
+  let normalizedPath = String(pagePath || '/');
+  if (normalizedPath.length > 1) normalizedPath = normalizedPath.replace(/\\/+$/, '');
+  return `${String(hostName || '').toLowerCase()}\n${normalizedPath}`;
 }
 
 export function mapGa4PageviewRows(rows = []) {
