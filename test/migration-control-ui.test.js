@@ -4,12 +4,8 @@ import { readFileSync } from 'node:fs';
 
 const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
 
-test('development dashboard exposes an authenticated migration control', () => {
-  assert.match(html, /id="apply-migration"/);
-  assert.match(html, /id="migration-status"/);
-  assert.match(html, /window\.confirm\(/);
-  assert.match(html, /fetch\('\/internal\/migrations\/apply'/);
-  assert.match(html, /'x-csrf-token':csrf/);
-  assert.match(html, /credentials:'same-origin'/);
-  assert.match(html, /migration_not_authorized_for_user/);
+test('normal dashboard does not expose development-only database migration controls', () => {
+  assert.ok(!html.includes('id="apply-migration"'));
+  assert.ok(!html.includes('id="migration-status"'));
+  assert.ok(!html.includes('/internal/migrations/apply'));
 });

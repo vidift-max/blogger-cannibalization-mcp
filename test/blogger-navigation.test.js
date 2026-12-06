@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const read = path => readFile(new URL(path, import.meta.url), 'utf8');
+
+test('primary navigation exposes exactly the five agreed Blogger areas', async () => {
+  const shell = await read('../public/blogger-shell.js');
+  const labels = ['Visão geral', 'Artigos', 'Páginas', 'Tema', 'Configurações'];
+  for (const label of labels) assert.ok(shell.includes(`label:'${label}'`), `missing nav item: ${label}`);
+  assert.equal((shell.match(/label:'/g) || []).length, 5);
+});
+
+test('articles and pages use distinct catalog types and screens', async () => {
+  const [articles, pages, script] = await Promise.all([
+    read('../public/articles.html'),
+    read('../public/pages.html'),
+    read('../public/catalog.js')
+  ]);
+  assert.ok(articles.includes('data-catalog-type="articles"'));
+  assert.ok(pages.includes('data-catalog-type="pages"'));
+  assert.ok(script.includes("'/catalog?'"));
+});
+
+test('advanced SEO tools are grouped in settings, not primary navigation', async () => {
+  const [shell, settings] = await Promise.all([
+    read('../public/blogger-shell.js'),
+    read('../public/settings.html')
+  ]);
+  assert.ok(!shell.includes("label:'Análise SEO'"));
+  assert.ok(!shell.includes("label:'Lotes de correção'"));
+  assert.ok(settings.includes('Análise SEO'));
+  assert.ok(settings.includes('Lotes de correção'));
+  assert.ok(settings.includes('Propostas e backups'));
+});
+
+test('overview exposes nine-blog sync metrics without auto-publishing', async () => {
+  const index = await read('../public/index.html');
+  for (const id of ['overviewBlogs', 'overviewArticles', 'overviewPages', 'overviewLastSync']) {
+    assert.ok(index.includes(id), `missing overview metric: ${id}`);
+  }
+  assert.ok(index.includes('/blogs/sync-all'));
+  assert.ok(index.includes('Nenhum artigo foi publicado'));
+});
+
+test('public dashboard no longer exposes development database migration controls', async () => {
+  const index = await read('../public/index.html');
+  assert.ok(!index.includes('apply-migration'));
+  assert.ok(!index.includes('migration-card'));
+  assert.ok(!index.includes('Aplicar migração editorial'));
+});

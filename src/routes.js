@@ -705,6 +705,67 @@ router.get('/sync/status', currentUser, async (req, res, next) => {
   }
 });
 
+router.get('/catalog', currentUser, async (req, res, next) => {
+  try {
+    const blogId = String(req.query.blogId || '');
+    const type = String(req.query.type || 'articles');
+    const search = String(req.query.q || '').trim().slice(0, 200);
+    const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 50, 1), 100);
+    const offset = Math.max(Number.parseInt(req.query.offset, 10) || 0, 0);
+
+    if (!/^[1-9]\d*$/.test(blogId)) {
+      return res.status(400).json({ error: 'valid_blog_id_required' });
+    }
+    if (!['articles', 'pages'].includes(type)) {
+      return res.status(400).json({ error: 'invalid_catalog_type' });
+    }
+
+    const owned = await query(
+      'SELECT id,name FROM blogs WHERE id=$1 AND user_id=$2',
+      [blogId, req.user.id]
+    );
+    if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
+
+    const table = type === 'articles' ? 'posts' : 'pages';
+    const sourceId = type === 'articles' ? 'blogger_post_id' : 'blogger_page_id';
+    const values = [req.user.id, blogId];
+    let searchClause = '';
+    if (search) {
+      values.push(`%${search}%`);
+      searchClause = ` AND (title ILIKE $3 OR content_text ILIKE $3)`;
+    }
+
+    const count = await query(
+      `SELECT COUNT(*)::int AS total FROM ${table}
+       WHERE user_id=$1 AND blog_id=$2${searchClause}`,
+      values
+    );
+    const rows = await query(
+      `SELECT id, ${sourceId} AS blogger_id, title, url, updated_at,
+              availability_status
+       FROM ${table}
+       WHERE user_id=$1 AND blog_id=$2${searchClause}
+       ORDER BY updated_at DESC NULLS LAST, id DESC
+       LIMIT ${values.length + 1} OFFSET ${values.length + 2}`,
+      [...values, limit, offset]
+    );
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      blog: owned.rows[0],
+      type,
+      items: rows.rows,
+      total: count.rows[0]?.total || 0,
+      limit,
+      offset,
+      hasMore: offset + rows.rowCount < Number(count.rows[0]?.total || 0)
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+
 router.get('/blogs', currentUser, async (req, res, next) => {
   try {
     const auth = await authForUser(req.user.id);
