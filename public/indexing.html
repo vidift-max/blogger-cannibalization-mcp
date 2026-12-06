@@ -28,17 +28,19 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 <h2>Auditoria dos dois domínios financeiros</h2>
 <div class="row">
 <label for="blogSelect">Blog</label><select id="blogSelect"><option value="">Carregando blogs…</option></select>
-<label for="urlLimit">URLs por rodada</label>
-<select id="urlLimit"><option value="10">10</option><option value="25" selected>25</option><option value="50">50</option></select>
+<label for="urlLimit">URLs por lote (automático até concluir)</label>
+<select id="urlLimit"><option value="10">10</option><option value="25">25</option><option value="50" selected>50</option></select>
 <button id="inspectButton" type="button">Inspecionar indexação</button>
-<button id="sitemapButton" type="button">Enviar sitemap.xml</button>\n<button id="authorizeSitemapButton" type="button" hidden>Autorizar envio de sitemap</button>
+<button id="sitemapButton" type="button">Enviar sitemap.xml</button>
+<button id="authorizeSitemapButton" type="button" hidden>Autorizar envio de sitemap</button>
 </div>
 <p id="actionStatus" class="muted" role="status" aria-live="polite">Selecione um dos dois blogs para começar.</p>
+<p id="auditSummary" class="muted" aria-live="polite">O inventário completo de artigos e páginas será percorrido automaticamente.</p>
 </section>
 <section class="card">
 <h2>Resultados e correções necessárias</h2>
-<p class="muted">Cada URL mostrará o veredito, cobertura, bloqueio de rastreamento, canonical e data do último rastreamento. Os resultados são salvos para comparação entre auditorias.</p>
-<div class="table-wrap"><table><thead><tr><th>URL</th><th>Veredito</th><th>Estado de indexação</th><th>Robots / rastreamento</th><th>Canonical do Google</th><th>Último rastreamento</th></tr></thead><tbody id="resultsBody"><tr><td colspan="6">Nenhuma auditoria carregada.</td></tr></tbody></table></div>
+<p class="muted">Todos os artigos e páginas publicados no catálogo sincronizado serão consultados em lotes automáticos de até 50 URLs. Os resultados são salvos para comparação entre auditorias.</p>
+<div class="table-wrap"><table><thead><tr><th>Tipo</th><th>URL</th><th>Diagnóstico</th><th>Estado de indexação</th><th>Robots / rastreamento</th><th>Canonical do Google</th><th>Último rastreamento</th></tr></thead><tbody id="resultsBody"><tr><td colspan="7">Nenhuma auditoria carregada.</td></tr></tbody></table></div>
 </section>
 <section class="card">
 <h2>Limites importantes</h2>
