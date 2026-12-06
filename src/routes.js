@@ -30,6 +30,7 @@ import { createBloggerSyncService } from './blogger-sync.js';
 import { transitionProposalStatus } from './proposal-lifecycle.js';
 import { catalogPaginationClause } from './catalog-pagination.js';
 import { normalizeGa4Url, ga4PageviewKey, mapGa4PageviewRows } from './ga4-pageviews.js';
+import { SEARCH_CONSOLE_SCOPE, createSearchConsoleRouter } from './search-console.js';
 
 export const router = express.Router();
 
@@ -71,6 +72,84 @@ function verifyAnalyticsOAuthState(state) {
   const received = Buffer.from(signature, 'base64url');
   if (received.length !== expected.length || !crypto.timingSafeEqual(received, expected)) return null;
   return { userId, sessionHash };
+}
+
+function createSearchConsoleOAuthState(userId, sessionHash) {
+  const issuedAt = Date.now().toString();
+  const nonce = randomToken();
+  const payload = `searchconsole.${userId}.${sessionHash}.${issuedAt}.${nonce}`;
+  const signature = crypto.createHmac('sha256', getTokenEncryptionKey()).update(payload).digest('base64url');
+  return `${payload}.${signature}`;
+}
+
+function verifySearchConsoleOAuthState(state) {
+  if (typeof state !== 'string') return null;
+  const parts = state.split('.');
+  if (parts.length !== 6 || parts[0] !== 'searchconsole') return null;
+  const [, userId, sessionHash, issuedAt, nonce, signature] = parts;
+  if (!/^[1-9]\\d*$/.test(userId) || !/^[a-f0-9]{64}$/.test(sessionHash) ||
+      !/^\\d{13}$/.test(issuedAt) || !/^[A-Za-z0-9_-]{40,}$/.test(nonce) ||
+      !/^[A-Za-z0-9_-]+$/.test(signature)) return null;
+  const age = Date.now() - Number(issuedAt);
+  if (age < 0 || age > 10 * 60 * 1000) return null;
+  const payload = parts.slice(0, 5).join('.');
+  const expected = crypto.createHmac('sha256', getTokenEncryptionKey()).update(payload).digest();
+  const received = Buffer.from(signature, 'base64url');
+  if (received.length !== expected.length || !crypto.timingSafeEqual(received, expected)) return null;
+  return { userId, sessionHash };
+}
+
+async function handleSearchConsoleOAuthCallback(req, res) {
+  const state = verifySearchConsoleOAuthState(req.query.state);
+  const sid = req.cookies?.sid;
+  if (!state || !sid || sha256(sid) !== state.sessionHash) {
+    return res.status(400).send('A validação do Search Console falhou. A conexão Blogger e o Analytics não foram alterados.');
+  }
+  const session = await query(
+    `SELECT u.id,u.google_sub FROM user_sessions s
+     JOIN app_users u ON u.id=s.user_id
+     WHERE s.id_hash=$1 AND s.user_id=$2 AND s.expires_at>now()`,
+    [state.sessionHash, state.userId]
+  );
+  if (!session.rowCount) return res.status(401).send('Sua sessão expirou. Entre novamente e tente autorizar o Search Console.');
+  if (typeof req.query.error === 'string') return res.redirect('/indexing.html?gsc=cancelled');
+  if (typeof req.query.code !== 'string') return res.status(400).send('O Google não retornou o código de autorização do Search Console.');
+
+  const client = oauthClient();
+  const { tokens } = await client.getToken(req.query.code);
+  client.setCredentials(tokens);
+  const { data: googleProfile } = await google.oauth2({ version: 'v2', auth: client }).userinfo.get();
+  if (!googleProfile?.id || googleProfile.id !== session.rows[0].google_sub) {
+    return res.status(403).send('A conta Google autorizada não corresponde à conta Blogger conectada. Nenhuma credencial foi alterada.');
+  }
+  if (!tokens?.access_token) return res.redirect('/indexing.html?gsc=failed');
+  const granted = String(tokens.scope || '').split(' ').filter(Boolean);
+  if (!granted.includes(SEARCH_CONSOLE_SCOPE) &&
+      !granted.includes('https://www.googleapis.com/auth/webmasters')) {
+    return res.redirect('/indexing.html?gsc=scope_missing');
+  }
+  const prior = await query(
+    'SELECT encrypted_refresh_token, scopes FROM oauth_tokens WHERE user_id=$1',
+    [state.userId]
+  );
+  if (!prior.rowCount || !prior.rows[0].encrypted_refresh_token) {
+    return res.status(409).send('A conexão Blogger existente não foi encontrada. Nenhuma credencial foi substituída.');
+  }
+  decryptSecret(prior.rows[0].encrypted_refresh_token);
+  const refresh = tokens.refresh_token ? encryptSecret(tokens.refresh_token) : prior.rows[0].encrypted_refresh_token;
+  const scopes = [...new Set([
+    ...(Array.isArray(prior.rows[0].scopes) ? prior.rows[0].scopes : []),
+    ...granted,
+    SEARCH_CONSOLE_SCOPE
+  ])];
+  await query(
+    `UPDATE oauth_tokens SET encrypted_access_token=$1,encrypted_refresh_token=$2,
+      token_expiry=COALESCE($3,token_expiry),scopes=$4,updated_at=now() WHERE user_id=$5`,
+    [encryptSecret(tokens.access_token), refresh,
+      tokens.expiry_date ? new Date(tokens.expiry_date) : null, scopes, state.userId]
+  );
+  await audit(state.userId, 'google_search_console_readonly_authorized');
+  return res.redirect('/indexing.html?gsc=connected');
 }
 
 async function handleAnalyticsOAuthCallback(req, res) {
@@ -450,6 +529,22 @@ function logOAuthStartFailure(stage, error) {
   }));
 }
 
+router.post('/integrations/search-console/authorize', currentUser, requireCsrf, (req, res, next) => {
+  try {
+    const client = oauthClient();
+    const state = createSearchConsoleOAuthState(req.user.id, req.sessionHash);
+    const url = client.generateAuthUrl({
+      access_type: 'offline',
+      include_granted_scopes: true,
+      prompt: 'consent',
+      scope: [SEARCH_CONSOLE_SCOPE],
+      state
+    });
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ authorizationUrl: url });
+  } catch (error) { next(error); }
+});
+
 router.post('/integrations/google/analytics/authorize', currentUser, requireCsrf, (req, res, next) => {
   try {
     const client = oauthClient();
@@ -516,6 +611,13 @@ router.get('/auth/google', (req, res) => {
 
 
 router.get('/oauth/google/callback', async (req, res, next) => {
+  if (typeof req.query.state === 'string' && req.query.state.startsWith('searchconsole.')) {
+    try { return await handleSearchConsoleOAuthCallback(req, res); }
+    catch (error) {
+      console.error('[search-console-oauth-callback]', error?.code || error?.message || 'callback_failed');
+      return res.redirect('/indexing.html?gsc=failed');
+    }
+  }
   if (typeof req.query.state === 'string' && req.query.state.startsWith('analytics.')) {
     try { return await handleAnalyticsOAuthCallback(req, res); }
     catch (error) {
@@ -907,6 +1009,8 @@ router.put('/integrations/google/analytics/blogs/:blogId', currentUser, requireC
     next(error);
   }
 });
+
+router.use(createSearchConsoleRouter({ currentUser, requireCsrf, authForUser, query, audit }));
 
 router.get('/me', currentUser, (req, res) => {
   res.json({
