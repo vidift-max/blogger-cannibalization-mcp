@@ -45,12 +45,14 @@
         button.hidden = true;
         return;
       }
-      if (data.proposalLifecycleReady) {
-        message.textContent = 'Estrutura atualizada. As propostas já possuem estados de operação e restauração protegidos.';
+      if (data.proposalLifecycleReady && data.internalPageLabelsReady) {
+        message.textContent = 'Estrutura atualizada. As propostas e as tags internas das páginas estão prontas.';
         button.hidden = true;
         return;
       }
-      message.textContent = 'A atualização de segurança está pendente. Ela altera somente a estrutura do banco, não os artigos do Blogger.';
+      message.textContent = data.internalPageLabelsReady
+        ? 'A atualização estrutural das propostas está pendente. Nenhum artigo do Blogger será alterado.'
+        : 'A atualização das tags internas das páginas está pendente. Ela altera somente a estrutura do banco, não as páginas publicadas.';
       button.hidden = false;
       button.onclick = async () => {
         if (!window.confirm('Confirma aplicar as migrações pendentes de segurança no banco configurado para esta aplicação? Nenhum artigo será publicado ou modificado.')) return;
