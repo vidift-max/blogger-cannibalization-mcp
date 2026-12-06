@@ -17,10 +17,20 @@
     return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('pt-BR');
   }
 
-  async function api(path) {
+  function csrfToken() {
+    const match = document.cookie.match(/(?:^|; )csrf=([^;]*)/);
+    return match ? decodeURIComponent(match[1]) : '';
+  }
+
+  async function api(path, options = {}) {
     const response = await fetch('/api' + path, {
       credentials: 'same-origin',
-      cache: 'no-store'
+      cache: 'no-store',
+      ...options,
+      headers: {
+        ...(options.headers || {}),
+        ...(options.method && options.method !== 'GET' ? { 'x-csrf-token': csrfToken() } : {})
+      }
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.message || data.error || 'Falha ao consultar o catálogo.');
@@ -118,9 +128,41 @@
               labelsWrap.appendChild(chip);
             }
             labelsCell.appendChild(labelsWrap);
-          } else {
-            labelsCell.textContent = item.labels_available ? 'Sem etiquetas' : 'Não se aplica no Blogger';
+          } else if (type === 'articles') {
+            labelsCell.textContent = 'Sem etiquetas';
             labelsCell.className = 'muted';
+          }
+          if (type === 'pages') {
+            const editor = document.createElement('div');
+            editor.className = 'page-label-editor';
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.maxLength = 1000;
+            input.placeholder = 'Adicionar tags separadas por vírgula';
+            input.value = item.labels.join(', ');
+            input.setAttribute('aria-label', 'Tags internas da página');
+            const save = document.createElement('button');
+            save.type = 'button';
+            save.textContent = 'Salvar tags';
+            save.addEventListener('click', async () => {
+              save.disabled = true;
+              try {
+                const labels = input.value.split(',').map(value => value.trim()).filter(Boolean);
+                await api('/pages/' + encodeURIComponent(item.id) + '/labels', {
+                  method: 'POST',
+                  headers: { 'content-type': 'application/json' },
+                  body: JSON.stringify({ labels })
+                });
+                message('Tags internas da página salvas. Nada foi enviado ao Blogger.');
+                await loadItems();
+              } catch (error) {
+                message(error.message, true);
+              } finally {
+                save.disabled = false;
+              }
+            });
+            editor.append(input, save);
+            labelsCell.appendChild(editor);
           }
           const dateCell = document.createElement('td');
           dateCell.textContent = formatDate(item.updated_at);
