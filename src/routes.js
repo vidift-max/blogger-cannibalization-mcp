@@ -26,6 +26,7 @@ import {
 import { analyzePosts } from './analysis.js';
 import { countChangedSections } from './diff-count.js';
 import { createBloggerSyncService } from './blogger-sync.js';
+import { transitionProposalStatus } from './proposal-lifecycle.js';
 
 export const router = express.Router();
 
@@ -1544,171 +1545,114 @@ router.post(
   currentUser,
   requireCsrf,
   async (req, res, next) => {
-    const client =
-      await pool.connect();
-
+    const client = await pool.connect();
     let row;
+    let remoteApplied = false;
+    let claimed = false;
 
     try {
-      await client.query(
-        'BEGIN'
+      await client.query('BEGIN');
+      const selected = await client.query(
+        `SELECT pb.*, p.blogger_post_id,
+                p.updated_at AS local_updated_at,
+                b.blogger_blog_id
+         FROM post_backups pb
+         JOIN posts p ON p.id=pb.post_id
+         JOIN blogs b ON b.id=p.blog_id
+         WHERE pb.id=$1 AND pb.user_id=$2
+           AND p.user_id=$2 AND b.user_id=$2
+         FOR UPDATE OF pb, p`,
+        [req.params.id, req.user.id]
       );
 
-      const p =
-        await client.query(
-          `SELECT
-            pb.*,
-            p.blogger_post_id,
-            p.updated_at AS local_updated_at,
-            b.blogger_blog_id
-           FROM post_backups pb
-           JOIN posts p
-             ON p.id=pb.post_id
-           JOIN blogs b
-             ON b.id=p.blog_id
-           WHERE pb.id=$1
-             AND pb.user_id=$2
-             AND p.user_id=$2
-             AND b.user_id=$2
-           FOR UPDATE`,
-          [
-            req.params.id,
-            req.user.id
-          ]
-        );
-
-      if (!p.rowCount) {
-        await client.query(
-          'ROLLBACK'
-        );
-
-        return res.status(404).json({
-          error:
-            'proposal_not_found'
-        });
+      if (!selected.rowCount) {
+        await client.query('ROLLBACK');
+        return res.status(404).json({ error: 'proposal_not_found' });
       }
 
-      row =
-        p.rows[0];
-
-      if (
-        row.status !== 'pending'
-      ) {
-        await client.query(
-          'ROLLBACK'
-        );
-
-        return res.status(409).json({
-          error:
-            'proposal_not_pending'
-        });
+      row = selected.rows[0];
+      if (row.status !== 'pending') {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'proposal_not_pending', status: row.status });
       }
 
-      await client.query(
-        `UPDATE post_backups
-         SET status=$1
-         WHERE id=$2
-           AND user_id=$3`,
-        [
-          'pending',
-          row.id,
-          req.user.id
-        ]
-      );
+      claimed = await transitionProposalStatus(client, {
+        id: row.id,
+        userId: req.user.id,
+        expectedStatus: 'pending',
+        nextStatus: 'applying'
+      });
+      if (!claimed) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'proposal_not_pending' });
+      }
+      await client.query('COMMIT');
 
-      await client.query(
-        'COMMIT'
-      );
-
-      const auth =
-        await authForUser(
-          req.user.id
-        );
-
-      const live =
-        await getPost(
-          auth,
-          row.blogger_blog_id,
-          row.blogger_post_id
-        );
+      const auth = await authForUser(req.user.id);
+      const live = await getPost(auth, row.blogger_blog_id, row.blogger_post_id);
 
       if (
         row.local_updated_at &&
         live.updated &&
-        new Date(live.updated) >
-          new Date(row.local_updated_at)
+        new Date(live.updated).getTime() !== new Date(row.local_updated_at).getTime()
       ) {
+        await transitionProposalStatus(pool, {
+          id: row.id,
+          userId: req.user.id,
+          expectedStatus: 'applying',
+          nextStatus: 'pending'
+        });
+        claimed = false;
         return res.status(409).json({
-          error:
-            'blogger_post_changed',
-
-          message:
-            'O artigo mudou no Blogger desde a última sincronização. Sincronize novamente antes de aprovar.'
+          error: 'blogger_post_changed',
+          message: 'O artigo mudou no Blogger desde a última sincronização. Sincronize novamente antes de aprovar.'
         });
       }
 
-      await updatePost(
-        auth,
-        row.blogger_blog_id,
-        row.blogger_post_id,
-        row.proposed_html
-      );
+      await updatePost(auth, row.blogger_blog_id, row.blogger_post_id, row.proposed_html);
+      remoteApplied = true;
 
-      await query(
-        `UPDATE post_backups
-         SET status='applied',
-             applied_at=now()
-         WHERE id=$1
-           AND user_id=$2
-           AND status='pending'`,
-        [
-          row.id,
-          req.user.id
-        ]
+      await client.query('BEGIN');
+      await client.query(
+        `UPDATE posts SET content_html=$1, content_text=$2
+         WHERE id=$3 AND user_id=$4`,
+        [row.proposed_html, stripHtml(row.proposed_html), row.post_id, req.user.id]
       );
-
-      await query(
-        `UPDATE posts
-         SET content_html=$1,
-             content_text=$2
-         WHERE id=$3
-           AND user_id=$4`,
-        [
-          row.proposed_html,
-          stripHtml(
-            row.proposed_html
-          ),
-          row.post_id,
-          req.user.id
-        ]
-      );
-
-      await audit(
-        req.user.id,
-        'proposal_applied',
-        {
-          proposalId:
-            row.id,
-          postId:
-            row.post_id
-        }
-      );
-
-      res.json({
-        ok: true,
-        backupId:
-          row.id
+      const completed = await transitionProposalStatus(client, {
+        id: row.id,
+        userId: req.user.id,
+        expectedStatus: 'applying',
+        nextStatus: 'applied'
       });
-
-    } catch (e) {
-      try {
-        await client.query(
-          'ROLLBACK'
-        );
-      } catch {}
-
-      next(e);
-
+      if (!completed) throw new Error('proposal_state_transition_lost_after_remote_apply');
+      await client.query(
+        `UPDATE post_backups SET applied_at=now()
+         WHERE id=$1 AND user_id=$2`,
+        [row.id, req.user.id]
+      );
+      await client.query(
+        `INSERT INTO audit_events(user_id,event_type,details)
+         VALUES($1,'proposal_applied',$2)`,
+        [req.user.id, JSON.stringify({ proposalId: row.id, postId: row.post_id })]
+      );
+      await client.query('COMMIT');
+      claimed = false;
+      return res.json({ ok: true, backupId: row.id });
+    } catch (error) {
+      try { await client.query('ROLLBACK'); } catch {}
+      if (claimed && !remoteApplied && row?.id) {
+        try {
+          await transitionProposalStatus(pool, {
+            id: row.id,
+            userId: req.user.id,
+            expectedStatus: 'applying',
+            nextStatus: 'pending'
+          });
+        } catch (releaseError) {
+          console.error('[proposal-claim-release]', releaseError.message);
+        }
+      }
+      next(error);
     } finally {
       client.release();
     }
@@ -1727,106 +1671,114 @@ router.post(
   currentUser,
   requireCsrf,
   async (req, res, next) => {
+    const client = await pool.connect();
+    let row;
+    let remoteRestored = false;
+    let claimed = false;
+
     try {
-      const r = await query(
-        `SELECT
-          pb.*,
-          p.blogger_post_id,
-          b.blogger_blog_id
+      await client.query('BEGIN');
+      const selected = await client.query(
+        `SELECT pb.*, p.blogger_post_id, p.updated_at AS local_updated_at,
+                b.blogger_blog_id
          FROM post_backups pb
-         JOIN posts p
-           ON p.id=pb.post_id
-         JOIN blogs b
-           ON b.id=p.blog_id
-         WHERE pb.id=$1
-           AND pb.user_id=$2
-           AND p.user_id=$2
-           AND b.user_id=$2`,
-        [
-          req.params.id,
-          req.user.id
-        ]
+         JOIN posts p ON p.id=pb.post_id
+         JOIN blogs b ON b.id=p.blog_id
+         WHERE pb.id=$1 AND pb.user_id=$2
+           AND p.user_id=$2 AND b.user_id=$2
+         FOR UPDATE OF pb, p`,
+        [req.params.id, req.user.id]
       );
 
-      if (!r.rowCount) {
-        return res.status(404).json({
-          error:
-            'backup_not_found'
-        });
+      if (!selected.rowCount) {
+        await client.query('ROLLBACK');
+        return res.status(404).json({ error: 'backup_not_found' });
       }
 
-      const row =
-        r.rows[0];
-
-      if (
-        row.status !== 'applied'
-      ) {
-        return res.status(409).json({
-          error:
-            'backup_not_applied'
-        });
+      row = selected.rows[0];
+      if (row.status !== 'applied') {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'backup_not_applied', status: row.status });
       }
 
-      const auth =
-        await authForUser(
-          req.user.id
-        );
-
-      await updatePost(
-        auth,
-        row.blogger_blog_id,
-        row.blogger_post_id,
-        row.previous_html
-      );
-
-      await query(
-        `UPDATE post_backups
-         SET status='restored',
-             restored_at=now()
-         WHERE id=$1
-           AND user_id=$2
-           AND status='applied'`,
-        [
-          row.id,
-          req.user.id
-        ]
-      );
-
-      await query(
-        `UPDATE posts
-         SET content_html=$1,
-             content_text=$2
-         WHERE id=$3
-           AND user_id=$4`,
-        [
-          row.previous_html,
-          stripHtml(
-            row.previous_html
-          ),
-          row.post_id,
-          req.user.id
-        ]
-      );
-
-      await audit(
-        req.user.id,
-        'proposal_restored',
-        {
-          proposalId:
-            row.id,
-          postId:
-            row.post_id
-        }
-      );
-
-      res.json({
-        ok: true,
-        restoredBackupId:
-          row.id
+      claimed = await transitionProposalStatus(client, {
+        id: row.id,
+        userId: req.user.id,
+        expectedStatus: 'applied',
+        nextStatus: 'restoring'
       });
+      if (!claimed) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'backup_not_applied' });
+      }
+      await client.query('COMMIT');
 
-    } catch (e) {
-      next(e);
+      const auth = await authForUser(req.user.id);
+      const live = await getPost(auth, row.blogger_blog_id, row.blogger_post_id);
+      if (
+        row.local_updated_at &&
+        live.updated &&
+        new Date(live.updated).getTime() !== new Date(row.local_updated_at).getTime()
+      ) {
+        await transitionProposalStatus(pool, {
+          id: row.id,
+          userId: req.user.id,
+          expectedStatus: 'restoring',
+          nextStatus: 'applied'
+        });
+        claimed = false;
+        return res.status(409).json({
+          error: 'blogger_post_changed',
+          message: 'O artigo mudou no Blogger desde a última sincronização. Sincronize novamente antes de restaurar.'
+        });
+      }
+
+      await updatePost(auth, row.blogger_blog_id, row.blogger_post_id, row.previous_html);
+      remoteRestored = true;
+
+      await client.query('BEGIN');
+      await client.query(
+        `UPDATE posts SET content_html=$1, content_text=$2
+         WHERE id=$3 AND user_id=$4`,
+        [row.previous_html, stripHtml(row.previous_html), row.post_id, req.user.id]
+      );
+      const completed = await transitionProposalStatus(client, {
+        id: row.id,
+        userId: req.user.id,
+        expectedStatus: 'restoring',
+        nextStatus: 'restored'
+      });
+      if (!completed) throw new Error('proposal_state_transition_lost_after_remote_restore');
+      await client.query(
+        `UPDATE post_backups SET restored_at=now()
+         WHERE id=$1 AND user_id=$2`,
+        [row.id, req.user.id]
+      );
+      await client.query(
+        `INSERT INTO audit_events(user_id,event_type,details)
+         VALUES($1,'proposal_restored',$2)`,
+        [req.user.id, JSON.stringify({ proposalId: row.id, postId: row.post_id })]
+      );
+      await client.query('COMMIT');
+      claimed = false;
+      return res.json({ ok: true, restoredBackupId: row.id });
+    } catch (error) {
+      try { await client.query('ROLLBACK'); } catch {}
+      if (claimed && !remoteRestored && row?.id) {
+        try {
+          await transitionProposalStatus(pool, {
+            id: row.id,
+            userId: req.user.id,
+            expectedStatus: 'restoring',
+            nextStatus: 'applied'
+          });
+        } catch (releaseError) {
+          console.error('[proposal-restore-claim-release]', releaseError.message);
+        }
+      }
+      next(error);
+    } finally {
+      client.release();
     }
   }
 );
