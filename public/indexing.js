@@ -4,6 +4,7 @@
   const blogSelect = document.getElementById('blogSelect');
   const inspectButton = document.getElementById('inspectButton');
   const sitemapButton = document.getElementById('sitemapButton');
+  const authorizeSitemapButton = document.getElementById('authorizeSitemapButton');
   const actionStatus = document.getElementById('actionStatus');
   const body = document.getElementById('resultsBody');
 
@@ -25,6 +26,9 @@
     };
     actionStatus.textContent = map[error.message] || error.message;
     actionStatus.className = 'muted warn';
+    if (error.message === 'search_console_write_scope_required' && authorizeSitemapButton) {
+      authorizeSitemapButton.hidden = false;
+    }
   }
   async function loadStatus() {
     try {
@@ -34,6 +38,7 @@
         : 'Falta autorizar a leitura do Search Console.';
       status.className = data.connected ? 'muted good' : 'muted warn';
       authorize.hidden = data.connected;
+      if (authorizeSitemapButton) authorizeSitemapButton.hidden = !data.connected || data.canSubmitSitemap;
     } catch (error) { displayError(error); }
   }
   async function loadBlogs() {
@@ -119,6 +124,15 @@
       actionStatus.className='muted good';
     }catch(error){displayError(error);}
     finally{inspectButton.disabled=false;}
+  });
+  if (authorizeSitemapButton) authorizeSitemapButton.addEventListener('click', async()=>{
+    authorizeSitemapButton.disabled=true;
+    try{
+      const data=await jsonFetch('/api/integrations/search-console/authorize-sitemap',{
+        method:'POST',headers:{'x-csrf-token':csrfToken()}
+      });
+      location.href=data.authorizationUrl;
+    }catch(error){displayError(error);authorizeSitemapButton.disabled=false;}
   });
   sitemapButton.addEventListener('click', async()=>{
     if(!blogSelect.value)return;
