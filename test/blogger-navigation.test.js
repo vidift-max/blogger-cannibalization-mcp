@@ -34,6 +34,16 @@ test('advanced SEO tools are grouped in settings, not primary navigation', async
   assert.match(settings, /Propostas e backups/);
 });
 
+test('overview exposes nine-blog sync metrics without auto-publishing', async () => {
+  const index = await read('../public/index.html');
+  assert.match(index, /overviewBlogs/);
+  assert.match(index, /overviewArticles/);
+  assert.match(index, /overviewPages/);
+  assert.match(index, /overviewLastSync/);
+  assert.match(index, /blogs\\/sync-all/);
+  assert.match(index, /Nenhum artigo foi publicado/);
+});
+
 test('public dashboard no longer exposes development database migration controls', async () => {
   const index = await read('../public/index.html');
   assert.doesNotMatch(index, /apply-migration|migration-card|Aplicar migração editorial/);
