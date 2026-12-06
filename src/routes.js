@@ -23,7 +23,7 @@ import {
   getPost,
   updatePost
 } from './blogger.js';
-import { analyzePosts } from './analysis.js';
+import { analyzePosts, analyzeCrossBlogPosts } from './analysis.js';
 import { countChangedSections } from './diff-count.js';
 import { createBloggerSyncService } from './blogger-sync.js';
 import { transitionProposalStatus } from './proposal-lifecycle.js';
