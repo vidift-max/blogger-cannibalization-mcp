@@ -142,10 +142,25 @@
         for (const property of properties) {
           const option = document.createElement('option');
           option.value = property.id;
-          option.textContent = property.displayName + ' · ' + property.id;
+          const sites = Array.isArray(property.websiteUris) ? property.websiteUris.join(', ') : '';
+          option.textContent = property.displayName + (sites ? ' · ' + sites : '') + ' · ' + property.id;
           select.appendChild(option);
         }
         select.value = blog.ga4_property_id || '';
+        const siteHint = document.createElement('span');
+        siteHint.className = 'muted';
+        siteHint.style.cssText = 'display:block;flex-basis:100%;padding-left:4px';
+        const selectedProperty = () => properties.find(item => item.id === select.value);
+        const updateSiteHint = () => {
+          const property = selectedProperty();
+          const sites = property?.websiteUris?.length ? property.websiteUris.join(', ') : '';
+          const blogUrl = blog.url || 'URL do blog indisponível';
+          siteHint.textContent = 'Endereço do blog: ' + blogUrl + ' · Site cadastrado na propriedade GA4: ' +
+            (sites || (property?.streamLookupAvailable === false ? 'não foi possível consultar os fluxos' : 'não identificado'));
+          siteHint.style.color = property && sites ? '#344054' : '#b54708';
+        };
+        select.addEventListener('change', updateSiteHint);
+        updateSiteHint();
         const save = document.createElement('button');
         save.type = 'button';
         save.textContent = 'Salvar';
@@ -175,7 +190,7 @@
             save.disabled = false;
           }
         });
-        row.append(name, select, save, feedback);
+        row.append(name, select, save, feedback, siteHint);
         container.appendChild(row);
       }
     } catch (error) {
