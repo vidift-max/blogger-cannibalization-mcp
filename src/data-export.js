@@ -1,7 +1,7 @@
 import express from 'express';
 import { PassThrough, Transform } from 'node:stream';
 import { finished, pipeline } from 'node:stream/promises';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
 import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -31,6 +31,8 @@ export const dataExportRouter = express.Router();
 // A single export per process avoids multiplying database result buffers and ZIP
 // compression work on Render's small free instance.
 let exportInProgress = false;
+let activeLegacyExportJob = null;
+const LEGACY_EXPORT_JOB_TTL_MS = 30 * 60 * 1000;
 // Fetch bounded pages to avoid one database round-trip per exported row.
 const PAGE_SIZE = 10;
 const MAX_ARCHIVE_BYTES = 128 * 1024 * 1024;
@@ -124,7 +126,7 @@ async function authorizeExport(req, res, next) {
   }
 }
 
-async function streamDatabaseExport(req, res, next, exportPool) {
+async function streamDatabaseExport(req, res, next, exportPool, { preserveArchive = false, onProgress } = {}) {
   if (exportInProgress) {
     res.setHeader('Retry-After', '15');
     return res.status(429).json({
@@ -137,11 +139,9 @@ async function streamDatabaseExport(req, res, next, exportPool) {
   let exportPhase = 'initializing';
   const logExportProgress = (phase, details = {}) => {
     exportPhase = phase;
-    console.info('[data-export-progress]', JSON.stringify({
-      phase,
-      elapsed_ms: Date.now() - exportStartedAt,
-      ...details
-    }));
+    const event = { phase, elapsed_ms: Date.now() - exportStartedAt, ...details };
+    try { onProgress?.(event); } catch {}
+    console.info('[data-export-progress]', JSON.stringify(event));
   };
   logExportProgress('started');
 
@@ -151,6 +151,7 @@ async function streamDatabaseExport(req, res, next, exportPool) {
   let archiveFailure = null;
   let tempDir;
   let archivePath;
+  let archivePreserved = false;
   const tableStreams = new Map();
   const onClientClose = () => {
     if (res.writableEnded) return;
@@ -462,6 +463,14 @@ async function streamDatabaseExport(req, res, next, exportPool) {
       throw new Error('export_archive_size_validation_failed');
     }
 
+    if (preserveArchive) {
+      res.archiveResult = { archivePath, tempDir, fileInfo, validation };
+      tempDir = null;
+      archivePreserved = true;
+      logExportProgress('archive_ready', { archive_bytes: fileInfo.size, rows: validation.totalRows });
+      return;
+    }
+
     logExportProgress('download_started', { archive_bytes: fileInfo.size, rows: validation.totalRows });
     res.status(200);
     res.setHeader('Content-Type', 'application/zip');
@@ -503,8 +512,12 @@ async function streamDatabaseExport(req, res, next, exportPool) {
         console.error('[data-export-cleanup]', error?.message || 'cleanup_failed');
       }
     }
-    logExportProgress('lock_released');
-    exportInProgress = false;
+    if (archivePreserved) {
+      logExportProgress('lock_preserved_until_download_or_expiry');
+    } else {
+      logExportProgress('lock_released');
+      exportInProgress = false;
+    }
   }
 }
 
@@ -513,9 +526,97 @@ dataExportRouter.get('/download', authorizeExport, (req, res, next) =>
   streamDatabaseExport(req, res, next, pool)
 );
 
-dataExportRouter.get('/legacy-download', authorizeExport, (req, res, next) => {
-  if (!legacyPool) {
-    return res.status(503).json({ error: 'legacy_export_not_configured' });
+function renderLegacyExportProgressPage(jobId) {
+  const statusUrl = `/internal/data-export/legacy-download/status/${jobId}`;
+  const downloadUrl = `/internal/data-export/legacy-download/file/${jobId}`;
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive"><title>Preparando backup</title>
+<style>body{font:16px system-ui,sans-serif;max-width:620px;margin:12vh auto;padding:24px;color:#172033;background:#f6f8fb}main{background:white;padding:28px;border-radius:16px;box-shadow:0 8px 32px #17203312}h1{font-size:1.35rem}#state{font-weight:600}progress{width:100%;height:14px}small{color:#667085}</style></head>
+<body><main><h1>Preparando seu backup PostgreSQL</h1><p id="state">A exportação começou. Esta página pode permanecer aberta.</p>
+<progress id="bar" max="12" value="0"></progress><p id="detail">Gerando e verificando o arquivo ZIP.</p>
+<small>O download só será liberado depois da validação de integridade. Não atualize a página repetidamente.</small></main>
+<script>
+const statusUrl=${JSON.stringify(statusUrl)},downloadUrl=${JSON.stringify(downloadUrl)};let downloading=false;
+async function poll(){try{const response=await fetch(statusUrl,{cache:'no-store',credentials:'same-origin'});if(!response.ok)throw new Error('Não foi possível consultar o andamento ('+response.status+').');const job=await response.json();const phase=job.progress?.phase||job.status;document.getElementById('state').textContent=job.status==='ready'?'Backup validado. Iniciando download…':job.status==='failed'?'A exportação falhou.':'Exportação em andamento…';document.getElementById('detail').textContent=phase+(job.progress?.table?' — '+job.progress.table:'')+(job.progress?.current_entry?' — '+job.progress.current_entry:'');document.getElementById('bar').value=Math.min(12,job.progress?.completed_entries||0);if(job.status==='ready'&&!downloading){downloading=true;window.location.assign(downloadUrl);return;}if(job.status==='failed'){document.getElementById('detail').textContent='Não foi possível gerar o backup. Código: '+(job.error||'backup_generation_failed');return;}}catch(error){document.getElementById('detail').textContent=error.message;}setTimeout(poll,3000);}poll();
+</script></body></html>`;
+}
+
+function scheduleLegacyExportCleanup(job) {
+  if (job.cleanupTimer) clearTimeout(job.cleanupTimer);
+  job.cleanupTimer = setTimeout(() => { void cleanupLegacyExportJob(job); }, LEGACY_EXPORT_JOB_TTL_MS);
+  job.cleanupTimer.unref?.();
+}
+
+async function cleanupLegacyExportJob(job) {
+  if (job.cleanupTimer) clearTimeout(job.cleanupTimer);
+  if (job.tempDir) {
+    try { await rm(job.tempDir, { recursive: true, force: true }); } catch (error) {
+      console.error('[data-export-job-cleanup]', error?.message || 'cleanup_failed');
+    }
   }
-  return streamDatabaseExport(req, res, next, legacyPool);
+  if (job.lockHeld) { job.lockHeld = false; exportInProgress = false; }
+  if (activeLegacyExportJob === job) activeLegacyExportJob = null;
+}
+
+async function startLegacyExport(req, res) {
+  if (!legacyPool) return res.status(503).json({ error: 'legacy_export_not_configured' });
+  if (activeLegacyExportJob && ['running', 'ready'].includes(activeLegacyExportJob.status)) {
+    return res.status(200).type('html').send(renderLegacyExportProgressPage(activeLegacyExportJob.id));
+  }
+  if (exportInProgress) { res.setHeader('Retry-After', '15'); return res.status(429).json({ error: 'export_already_in_progress', retry_after_seconds: 15 }); }
+  const job = { id: randomUUID(), status: 'running', createdAt: new Date().toISOString(), progress: { phase: 'queued', elapsed_ms: 0 }, error: null, archivePath: null, tempDir: null, fileInfo: null, validation: null, lockHeld: false, downloadInProgress: false, cleanupTimer: null };
+  activeLegacyExportJob = job;
+  const workerResponse = new PassThrough();
+  workerResponse.statusCode = 200;
+  workerResponse.status = code => { workerResponse.statusCode = code; return workerResponse; };
+  workerResponse.setHeader = () => workerResponse;
+  workerResponse.json = body => { workerResponse.payload = body; workerResponse.end(); return workerResponse; };
+  void (async () => {
+    let forwardedError = null;
+    try {
+      await streamDatabaseExport({ exportUserId: req.exportUserId }, workerResponse, error => { forwardedError = error; }, legacyPool, { preserveArchive: true, onProgress: event => { job.progress = event; } });
+      if (forwardedError) throw forwardedError;
+      if (workerResponse.payload) throw new Error(workerResponse.payload.error || 'export_failed');
+      if (!workerResponse.archiveResult) throw new Error('export_archive_not_ready');
+      Object.assign(job, workerResponse.archiveResult); job.status = 'ready'; job.lockHeld = true;
+      job.progress = { ...job.progress, phase: 'ready' };
+      console.info('[data-export-job]', JSON.stringify({ event: 'ready', job_id: job.id, archive_bytes: job.fileInfo.size, tables: job.validation.tables, rows: job.validation.totalRows }));
+      scheduleLegacyExportCleanup(job);
+    } catch (error) {
+      job.status = 'failed'; job.error = 'backup_generation_failed'; job.progress = { ...job.progress, phase: 'failed' };
+      console.error('[data-export-job]', JSON.stringify({ event: 'failed', job_id: job.id, error: error?.message || 'unknown_export_error' }));
+      scheduleLegacyExportCleanup(job);
+    } finally { if (!workerResponse.writableEnded) workerResponse.end(); }
+  })();
+  return res.status(202).type('html').send(renderLegacyExportProgressPage(job.id));
+}
+
+dataExportRouter.get('/legacy-download/status/:jobId', authorizeExport, (req, res) => {
+  const job = activeLegacyExportJob;
+  if (!job || req.params.jobId !== job.id) return res.status(404).json({ error: 'export_job_not_found' });
+  return res.json({ id: job.id, status: job.status, created_at: job.createdAt, progress: job.progress, error: job.error });
 });
+
+dataExportRouter.get('/legacy-download/file/:jobId', authorizeExport, async (req, res, next) => {
+  const job = activeLegacyExportJob;
+  if (!job || req.params.jobId !== job.id) return res.status(404).json({ error: 'export_job_not_found' });
+  if (job.status !== 'ready' || !job.archivePath || !job.fileInfo) return res.status(409).json({ error: 'export_job_not_ready' });
+  if (job.downloadInProgress) return res.status(409).json({ error: 'export_download_in_progress' });
+  job.downloadInProgress = true;
+  res.setHeader('Content-Type', 'application/zip');
+  res.setHeader('Content-Disposition', `attachment; filename="blogger-db-export-${new Date().toISOString().replace(/[:.]/g, '-')}.zip"`);
+  res.setHeader('Content-Length', String(job.fileInfo.size));
+  res.setHeader('X-Export-Format', 'jsonl-v1'); res.setHeader('X-Export-Validated', 'true');
+  res.setHeader('X-Export-Table-Count', String(job.validation.tables)); res.setHeader('X-Export-Row-Count', String(job.validation.totalRows));
+  try {
+    await pipeline(createReadStream(job.archivePath), res);
+    console.info('[data-export-job]', JSON.stringify({ event: 'download_completed', job_id: job.id, archive_bytes: job.fileInfo.size }));
+    await cleanupLegacyExportJob(job);
+  } catch (error) {
+    job.downloadInProgress = false;
+    console.error('[data-export-job]', JSON.stringify({ event: 'download_interrupted', job_id: job.id, error: error?.message || 'download_failed' }));
+    if (!res.destroyed && !res.headersSent) next(error);
+  }
+});
+
+dataExportRouter.get('/legacy-download', authorizeExport, startLegacyExport);

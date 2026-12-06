@@ -157,8 +157,10 @@ test('truncated ZIP without a complete central directory is rejected', async () 
 
 test('legacy Render export uses a separate optional connection and same owner authorization', () => {
   assert.ok(source.includes('process.env.LEGACY_DATABASE_URL'));
-  assert.ok(source.includes("dataExportRouter.get('/legacy-download', authorizeExport"));
-  assert.ok(source.includes('streamDatabaseExport(req, res, next, legacyPool)'));
+  assert.ok(source.includes("dataExportRouter.get('/legacy-download', authorizeExport, startLegacyExport)"));
+  assert.ok(source.includes("dataExportRouter.get('/legacy-download/status/:jobId', authorizeExport"));
+  assert.ok(source.includes("dataExportRouter.get('/legacy-download/file/:jobId', authorizeExport"));
+  assert.ok(source.includes('preserveArchive: true'));
   assert.ok(source.includes('legacy_export_not_configured'));
   assert.ok(source.includes('streamDatabaseExport(req, res, next, pool)'));
 });
@@ -296,4 +298,17 @@ test('archive validator reports entry progress and completion without changing v
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+});
+
+
+test('legacy export uses an authenticated background job and preserves the validated archive for retryable download', () => {
+  assert.ok(source.includes('let activeLegacyExportJob = null'));
+  assert.ok(source.includes('LEGACY_EXPORT_JOB_TTL_MS'));
+  assert.ok(source.includes('archive_ready'));
+  assert.ok(source.includes('lock_preserved_until_download_or_expiry'));
+  assert.ok(source.includes('cleanupLegacyExportJob(job)'));
+  assert.ok(source.includes('download_interrupted'));
+  assert.ok(source.includes('job.downloadInProgress'));
+  assert.ok(source.includes('window.location.assign(downloadUrl)'));
+  assert.ok(source.includes("credentials:'same-origin'"));
 });
