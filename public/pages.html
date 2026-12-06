@@ -7,8 +7,6 @@
   <link rel="stylesheet" href="/blogger-shell.css">
   <style>
 
-    .catalog-labels{display:flex;flex-wrap:wrap;gap:5px;max-width:260px}.catalog-label{display:inline-block;padding:3px 8px;border-radius:12px;background:#eef4ff;color:#3538cd;font-size:11px;font-weight:600;white-space:nowrap}
-    .page-label-editor{display:grid;gap:6px;margin-top:8px;min-width:190px}.page-label-editor input{width:100%;padding:8px;border:1px solid #d0d5dd;border-radius:7px}.page-label-editor button{padding:7px 9px;font-size:12px;justify-self:start}
     .item-title{display:flex;align-items:center;gap:10px;min-height:48px}
     .item-hero-thumbnail,.item-hero-placeholder{width:64px;height:48px;flex:0 0 64px;border-radius:7px;object-fit:cover;background:#f2f4f7;display:block}
     .catalog-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap}
@@ -34,7 +32,7 @@
 <body data-catalog-type="pages">
 <main class="wrap">
   <div class="catalog-head">
-    <div><h1>Páginas</h1><p class="muted">Consulte páginas sincronizadas. As tags abaixo são internas do sistema e não alteram nem publicam páginas no Blogger.</p></div>
+    <div><h1>Páginas</h1><p class="muted">Consulte as páginas sincronizadas do Blogger, com suas imagens de capa e informações de desempenho.</p></div>
     <button id="refresh" type="button">Atualizar lista</button>
   </div>
   <section class="card">
@@ -46,7 +44,7 @@
     <p id="message" class="status" role="status" aria-live="polite">Carregando…</p>
     <div class="catalog-table-wrap">
       <table class="catalog-table">
-        <thead><tr><th>Título</th><th>Tags internas</th><th>Atualização</th><th>Disponibilidade</th></tr></thead>
+        <thead><tr><th>Conteúdo</th><th>Última atualização</th><th>Disponibilidade</th></tr></thead>
         <tbody id="items"><tr><td colspan="4">Carregando…</td></tr></tbody>
       </table>
     </div>
