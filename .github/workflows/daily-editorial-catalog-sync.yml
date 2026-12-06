@@ -1,0 +1,45 @@
+name: Daily editorial catalog sync
+
+on:
+  schedule:
+    - cron: "15 8 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-editorial-catalog-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Refresh Blogger editorial catalog
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Validate required secrets
+        shell: bash
+        env:
+          EDITORIAL_SYNC_URL: ${{ secrets.EDITORIAL_SYNC_URL }}
+          EDITORIAL_SYNC_TOKEN: ${{ secrets.EDITORIAL_SYNC_TOKEN }}
+        run: |
+          test -n "$EDITORIAL_SYNC_URL" || { echo "Missing EDITORIAL_SYNC_URL"; exit 1; }
+          test -n "$EDITORIAL_SYNC_TOKEN" || { echo "Missing EDITORIAL_SYNC_TOKEN"; exit 1; }
+          case "$EDITORIAL_SYNC_URL" in
+            https://blogger-cannibalization-ai.onrender.com/internal/editorial-sync) ;;
+            *) echo "EDITORIAL_SYNC_URL must point to the production editorial sync endpoint"; exit 1 ;;
+          esac
+
+      - name: Run read-only catalog synchronization
+        shell: bash
+        env:
+          EDITORIAL_SYNC_URL: ${{ secrets.EDITORIAL_SYNC_URL }}
+          EDITORIAL_SYNC_TOKEN: ${{ secrets.EDITORIAL_SYNC_TOKEN }}
+        run: |
+          set -euo pipefail
+          curl --silent --show-error --fail-with-body --max-time 600 \
+            --request POST \
+            --header "Authorization: Bearer ${EDITORIAL_SYNC_TOKEN}" \
+            --header "Accept: application/json" \
+            "$EDITORIAL_SYNC_URL"
