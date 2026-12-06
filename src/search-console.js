@@ -152,7 +152,7 @@ export function createSearchConsoleRouter({ currentUser, requireCsrf, authForUse
              UNION ALL
              SELECT url, 'page' AS content_type FROM pages WHERE user_id=$1 AND blog_id=$2
            ) inventory`,
-          [req.user.id, blogId, parsedBlog.host]
+          [req.user.id, blogId]
         ),
         query(
           `SELECT title,url,updated_at,content_type FROM (
