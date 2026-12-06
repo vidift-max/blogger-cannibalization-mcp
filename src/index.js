@@ -1,6 +1,8 @@
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import { pool } from './db.js';
+import { getTokenEncryptionKey } from './security.js';
+import { inspectEncryptedSecret } from './oauth-diagnostics.js';
 import { router } from './routes.js';
 import { handleEditorialMcp, handleReadOnlyEditorialFeed, getEditorialMcpConfig } from './editorial-mcp.js';
 import { refreshBloggerCatalog } from './routes.js';
@@ -89,6 +91,50 @@ app.post('/internal/editorial-sync', async (req, res) => {
     res.status(500).json({ error: 'editorial_sync_failed' });
   }
 });
+
+app.post('/internal/oauth-diagnostics', async (req, res) => {
+  if (!authorizeEditorialMcpRequest(req)) {
+    res.setHeader('WWW-Authenticate', 'Bearer');
+    return res.status(401).json({ error: 'unauthorized' });
+  }
+  const userId = editorialMcpUserId();
+  if (!userId) return res.status(503).json({ error: 'editorial_sync_not_configured' });
+
+  const rateKey = `oauth-diagnostics:${req.ip}:${Math.floor(Date.now() / 60000)}`;
+  const attempts = (buckets.get(rateKey) || 0) + 1;
+  buckets.set(rateKey, attempts);
+  if (attempts > 2) return res.status(429).json({ error: 'oauth_diagnostics_rate_limit_exceeded' });
+
+  try {
+    const result = await pool.query(
+      `SELECT encrypted_access_token, encrypted_refresh_token, updated_at
+       FROM oauth_tokens WHERE user_id=$1 LIMIT 1`,
+      [userId]
+    );
+    let encryptionKeyValid = false;
+    try { getTokenEncryptionKey(); encryptionKeyValid = true; } catch {}
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+    if (!result.rowCount) {
+      return res.status(404).json({
+        rowFound: false,
+        encryptionKeyValid
+      });
+    }
+    const row = result.rows[0];
+    return res.json({
+      rowFound: true,
+      encryptionKeyValid,
+      accessToken: inspectEncryptedSecret(row.encrypted_access_token),
+      refreshToken: inspectEncryptedSecret(row.encrypted_refresh_token),
+      updatedAt: row.updated_at
+    });
+  } catch (error) {
+    console.error('[oauth-diagnostics]', error?.code || 'diagnostic_failed');
+    return res.status(500).json({ error: 'oauth_diagnostic_failed' });
+  }
+});
+
 app.use('/api', router);
 app.use((err, _req, res, _next) => {
   console.error('[request]', err.message);
