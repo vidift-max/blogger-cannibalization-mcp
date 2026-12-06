@@ -1,6 +1,7 @@
 import express from 'express';
 import { pool, migrate } from './db.js';
 import { sha256, safeEqual } from './security.js';
+import { isMigrationAuthorized } from './migration-auth.js';
 
 export const migrationControlRouter = express.Router();
 
@@ -37,9 +38,10 @@ function requireCsrf(req, res, next) {
 
 migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
   res.setHeader('Cache-Control', 'no-store');
-  const allowedUserId = Number(process.env.MIGRATION_ALLOWED_USER_ID);
-  const authorized = Number.isSafeInteger(allowedUserId) &&
-    allowedUserId > 0 && req.migrationUser.id === allowedUserId;
+  const authorized = isMigrationAuthorized(
+    req.migrationUser.id,
+    process.env.MIGRATION_ALLOWED_USER_ID
+  );
 
   if (!authorized) {
     return res.json({ authorized: false, proposalLifecycleReady: null });
@@ -64,13 +66,13 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
   }
 });
 
-
 migrationControlRouter.post('/apply', requireUser, requireCsrf, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
 
-  const allowedUserId = Number(process.env.MIGRATION_ALLOWED_USER_ID);
-  if (!Number.isSafeInteger(allowedUserId) || allowedUserId < 1 ||
-      req.migrationUser.id !== allowedUserId) {
+  if (!isMigrationAuthorized(
+    req.migrationUser.id,
+    process.env.MIGRATION_ALLOWED_USER_ID
+  )) {
     return res.status(403).json({ error: 'migration_not_authorized_for_user' });
   }
 
