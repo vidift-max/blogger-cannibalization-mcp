@@ -106,6 +106,8 @@
     for (const item of rows) {
       const tr=document.createElement('tr');
       const url=item.url || '';
+      const userCanonical=item.userCanonical || item.user_canonical || '';
+      const googleCanonical=item.googleCanonical || item.google_canonical || '';
       const values=[
         item.contentType || item.content_type || contentType(url),
         url,
@@ -164,12 +166,16 @@
         renderRows(allResults);
       }
       while(true){
-        actionStatus.textContent='Preparando inventário completo do blog…';
+        actionStatus.textContent = offset === 0
+          ? 'Inventariando artigos e páginas e iniciando o primeiro lote de até '+batchSize+' URLs. A consulta ao Google pode levar alguns instantes…'
+          : 'Consultando lote seguinte: '+(offset+1)+' a '+Math.min(offset+batchSize,total)+' de '+total+' URLs…';
+        actionStatus.className='muted';
         const data=await jsonFetch('/api/integrations/search-console/inspect',{
           method:'POST',headers:{'Content-Type':'application/json','x-csrf-token':csrfToken()},
           body:JSON.stringify({blogId:blogSelect.value,maxUrls:batchSize,offset})
         });
         total=data.total||0;articles=data.articles||0;pages=data.pages||0;siteUrl=data.siteUrl||siteUrl;
+        auditSummary.textContent='Inventário encontrado: '+articles+' artigos + '+pages+' páginas = '+total+' URLs. Consultando o Google em lotes de até '+batchSize+'.';
         allResults.push(...(data.results||[]));
         inspected+=data.inspected||0;
         if(data.hasMore && data.nextOffset!==null) {
