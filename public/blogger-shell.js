@@ -7,10 +7,11 @@
     if (!content) return;
     const path = location.pathname;
     const items = [
-      {href:'/',label:'Painel e blogs',icon:'▦',match:p=>p==='/'||p==='/index.html'},
-      {href:'/analysis.html',label:'Análise SEO',icon:'◉',match:p=>p==='/analysis.html'},
-      {href:'/corrections.html',label:'Lotes de correção',icon:'▤',match:p=>p==='/corrections.html'},
-      {href:'/proposals.html',label:'Propostas',icon:'✓',match:p=>p==='/proposals.html'}
+      {href:'/',label:'Visão geral',icon:'▦',match:p=>p==='/'||p==='/index.html'},
+      {href:'/articles.html',label:'Artigos',icon:'▤',match:p=>p==='/articles.html'},
+      {href:'/pages.html',label:'Páginas',icon:'▧',match:p=>p==='/pages.html'},
+      {href:'/theme.html',label:'Tema',icon:'◈',match:p=>p==='/theme.html'},
+      {href:'/settings.html',label:'Configurações',icon:'⚙',match:p=>p==='/settings.html'||['/analysis.html','/corrections.html','/proposals.html'].includes(p)}
     ];
     const shell=document.createElement('div');
     shell.className='bc-shell';
