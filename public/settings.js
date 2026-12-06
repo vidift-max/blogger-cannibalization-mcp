@@ -139,11 +139,24 @@
         empty.value = '';
         empty.textContent = 'Não vinculado';
         select.appendChild(empty);
+        const blogHost = (() => {
+          try { return new URL(blog.url).hostname.toLowerCase().replace(/^www\\./, ''); }
+          catch { return ''; }
+        })();
+        const propertyMatches = property => (Array.isArray(property.websiteUris) ? property.websiteUris : [])
+          .some(uri => {
+            try {
+              const host = new URL(uri).hostname.toLowerCase().replace(/^www\\./, '');
+              return Boolean(blogHost && host === blogHost);
+            } catch { return false; }
+          });
+        const matchingProperties = properties.filter(propertyMatches);
         for (const property of properties) {
           const option = document.createElement('option');
           option.value = property.id;
           const sites = Array.isArray(property.websiteUris) ? property.websiteUris.join(', ') : '';
-          option.textContent = property.displayName + (sites ? ' · ' + sites : '') + ' · ' + property.id;
+          option.textContent = property.displayName + (sites ? ' · ' + sites : '') + ' · ' + property.id +
+            (propertyMatches(property) ? ' · domínio correspondente' : '');
           select.appendChild(option);
         }
         select.value = blog.ga4_property_id || '';
@@ -155,9 +168,20 @@
           const property = selectedProperty();
           const sites = property?.websiteUris?.length ? property.websiteUris.join(', ') : '';
           const blogUrl = blog.url || 'URL do blog indisponível';
+          const selectedMatches = property ? propertyMatches(property) : false;
+          const matchMessage = !property
+            ? (matchingProperties.length === 1
+                ? 'Correspondência exata encontrada na propriedade ' + matchingProperties[0].id + ' (não vinculada automaticamente).'
+                : matchingProperties.length > 1
+                  ? 'Mais de uma propriedade usa este domínio; escolha após conferir os IDs.'
+                  : 'Nenhuma propriedade GA4 retornada corresponde exatamente ao domínio deste blog.')
+            : selectedMatches
+              ? 'O domínio da propriedade corresponde ao blog.'
+              : 'ATENÇÃO: o domínio selecionado não corresponde ao domínio deste blog.';
           siteHint.textContent = 'Endereço do blog: ' + blogUrl + ' · Site cadastrado na propriedade GA4: ' +
-            (sites || (property?.streamLookupAvailable === false ? 'não foi possível consultar os fluxos' : 'não identificado'));
-          siteHint.style.color = property && sites ? '#344054' : '#b54708';
+            (sites || (property?.streamLookupAvailable === false ? 'não foi possível consultar os fluxos' : 'não identificado')) +
+            ' · ' + matchMessage;
+          siteHint.style.color = property && selectedMatches ? '#027a48' : '#b54708';
         };
         select.addEventListener('change', updateSiteHint);
         updateSiteHint();
