@@ -43,6 +43,110 @@ function createOAuthState() {
   return `${payload}.${signature}`;
 }
 
+const ANALYTICS_READONLY_SCOPE = 'https://www.googleapis.com/auth/analytics.readonly';
+
+function createAnalyticsOAuthState(userId, sessionHash) {
+  const issuedAt = Date.now().toString();
+  const nonce = randomToken();
+  const payload = `analytics.${userId}.${sessionHash}.${issuedAt}.${nonce}`;
+  const signature = crypto.createHmac('sha256', getTokenEncryptionKey())
+    .update(payload).digest('base64url');
+  return `${payload}.${signature}`;
+}
+
+function verifyAnalyticsOAuthState(state) {
+  if (typeof state !== 'string') return null;
+  const parts = state.split('.');
+  if (parts.length !== 6 || parts[0] !== 'analytics') return null;
+  const [, userId, sessionHash, issuedAt, nonce, signature] = parts;
+  if (!/^[1-9]\d*$/.test(userId) || !/^[a-f0-9]{64}$/.test(sessionHash) ||
+      !/^\d{13}$/.test(issuedAt) || !/^[A-Za-z0-9_-]{40,}$/.test(nonce) ||
+      !/^[A-Za-z0-9_-]+$/.test(signature)) return null;
+  const age = Date.now() - Number(issuedAt);
+  if (age < 0 || age > 10 * 60 * 1000) return null;
+  const payload = parts.slice(0, 5).join('.');
+  const expected = crypto.createHmac('sha256', getTokenEncryptionKey())
+    .update(payload).digest();
+  const received = Buffer.from(signature, 'base64url');
+  if (received.length !== expected.length || !crypto.timingSafeEqual(received, expected)) return null;
+  return { userId, sessionHash };
+}
+
+async function handleAnalyticsOAuthCallback(req, res) {
+  const state = verifyAnalyticsOAuthState(req.query.state);
+  const sid = req.cookies?.sid;
+  if (!state || !sid || sha256(sid) !== state.sessionHash) {
+    return res.status(400).send('A validação da autorização do Analytics falhou. A conexão Blogger não foi alterada.');
+  }
+  const session = await query(
+    `SELECT u.id,u.google_sub FROM user_sessions s
+     JOIN app_users u ON u.id=s.user_id
+     WHERE s.id_hash=$1 AND s.user_id=$2 AND s.expires_at>now()`,
+    [state.sessionHash, state.userId]
+  );
+  if (!session.rowCount) {
+    return res.status(401).send('Sua sessão expirou. Entre novamente e tente autorizar o Analytics.');
+  }
+  if (typeof req.query.error === 'string') {
+    return res.redirect('/settings.html?ga4=cancelled');
+  }
+  if (typeof req.query.code !== 'string') {
+    return res.status(400).send('O Google não retornou o código de autorização do Analytics.');
+  }
+
+  const client = oauthClient();
+  const { tokens } = await client.getToken(req.query.code);
+  client.setCredentials(tokens);
+  const { data: googleProfile } = await google.oauth2({ version: 'v2', auth: client }).userinfo.get();
+  if (!googleProfile?.id || googleProfile.id !== session.rows[0].google_sub) {
+    return res.status(403).send('A conta Google autorizada não corresponde à conta Blogger conectada. Nenhuma credencial foi alterada.');
+  }
+  if (!tokens?.access_token) {
+    return res.redirect('/settings.html?ga4=failed');
+  }
+  const granted = String(tokens.scope || '').split(' ').filter(Boolean);
+  if (!granted.includes(ANALYTICS_READONLY_SCOPE)) {
+    return res.redirect('/settings.html?ga4=scope_missing');
+  }
+
+  const prior = await query(
+    'SELECT encrypted_refresh_token, scopes FROM oauth_tokens WHERE user_id=$1',
+    [state.userId]
+  );
+  if (!prior.rowCount || !prior.rows[0].encrypted_refresh_token) {
+    return res.status(409).send('A conexão Blogger existente não foi encontrada. Nenhuma credencial foi substituída.');
+  }
+  // Verify the existing refresh token remains decryptable before preserving it.
+  decryptSecret(prior.rows[0].encrypted_refresh_token);
+  const refresh = tokens.refresh_token
+    ? encryptSecret(tokens.refresh_token)
+    : prior.rows[0].encrypted_refresh_token;
+  const scopes = [...new Set([
+    ...(Array.isArray(prior.rows[0].scopes) ? prior.rows[0].scopes : []),
+    ...granted,
+    ANALYTICS_READONLY_SCOPE
+  ])];
+
+  await query(
+    `UPDATE oauth_tokens SET
+       encrypted_access_token=$1,
+       encrypted_refresh_token=$2,
+       token_expiry=COALESCE($3,token_expiry),
+       scopes=$4,
+       updated_at=now()
+     WHERE user_id=$5`,
+    [
+      encryptSecret(tokens.access_token),
+      refresh,
+      tokens.expiry_date ? new Date(tokens.expiry_date) : null,
+      scopes,
+      state.userId
+    ]
+  );
+  await audit(state.userId, 'google_analytics_readonly_authorized');
+  return res.redirect('/settings.html?ga4=connected');
+}
+
 function oauthStateFailureReason(state) {
   if (typeof state !== 'string') return 'state_missing_or_not_string';
   const parts = state.split('.');
@@ -345,6 +449,24 @@ function logOAuthStartFailure(stage, error) {
   }));
 }
 
+router.get('/integrations/google/analytics/authorize', currentUser, (req, res, next) => {
+  try {
+    const client = oauthClient();
+    const state = createAnalyticsOAuthState(req.user.id, req.sessionHash);
+    const url = client.generateAuthUrl({
+      access_type: 'offline',
+      include_granted_scopes: true,
+      prompt: 'consent',
+      scope: [ANALYTICS_READONLY_SCOPE],
+      state
+    });
+    res.setHeader('Cache-Control', 'no-store');
+    return res.redirect(url);
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.get('/auth/google', (req, res) => {
   let state;
   try {
@@ -393,6 +515,13 @@ router.get('/auth/google', (req, res) => {
 
 
 router.get('/oauth/google/callback', async (req, res, next) => {
+  if (typeof req.query.state === 'string' && req.query.state.startsWith('analytics.')) {
+    try { return await handleAnalyticsOAuthCallback(req, res); }
+    catch (error) {
+      console.error('[analytics-oauth-callback]', error?.code || error?.message || 'callback_failed');
+      return res.redirect('/settings.html?ga4=failed');
+    }
+  }
   try {
     const { code, state, error: googleError } = req.query;
     console.info('[oauth-callback] received', JSON.stringify({

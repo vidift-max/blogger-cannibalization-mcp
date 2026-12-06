@@ -109,6 +109,26 @@
     }
   }
 
+  const ga4Button = document.getElementById('authorizeGa4');
+  const ga4ActionStatus = document.getElementById('ga4ActionStatus');
+  if (ga4Button) {
+    const result = new URLSearchParams(window.location.search).get('ga4');
+    if (result === 'connected' && ga4ActionStatus) {
+      ga4ActionStatus.textContent = 'Permissão de leitura do Analytics concedida. A conexão Blogger foi preservada.';
+      ga4ActionStatus.style.color = '#027a48';
+    } else if (result && ga4ActionStatus) {
+      ga4ActionStatus.textContent = result === 'cancelled'
+        ? 'A autorização foi cancelada. Nenhuma configuração foi alterada.'
+        : 'Não foi possível concluir a autorização do Analytics. A conexão Blogger foi preservada.';
+      ga4ActionStatus.style.color = '#b54708';
+    }
+    ga4Button.addEventListener('click', () => {
+      ga4Button.disabled = true;
+      if (ga4ActionStatus) ga4ActionStatus.textContent = 'Redirecionando para a autorização oficial do Google…';
+      window.location.assign('/api/integrations/google/analytics/authorize');
+    });
+  }
+
   if (status && owner) loadMcpStatus();
   loadMigrationStatus();
   loadGoogleScopeStatus();
