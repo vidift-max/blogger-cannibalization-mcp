@@ -993,9 +993,21 @@ async function loadGa4Pageviews(userId, blogId, type) {
     throw error;
   }
 
+  const contentResult = await query(
+    `SELECT url FROM ${table}
+     WHERE user_id=$1 AND blog_id=$2 AND url IS NOT NULL AND url<>''`,
+    [userId, blogId]
+  );
+  const expectedKeys = new Set(contentResult.rows
+    .map(item => normalizeGa4Url(item.url))
+    .filter(Boolean)
+    .map(item => ga4PageviewKey(item.hostName, item.pagePath)));
+  const cachedKeys = new Set(cached.map(row => ga4PageviewKey(row.host_name, row.page_path)));
+  const cacheComplete = [...expectedKeys].every(key => cachedKeys.has(key));
   const newest = cached.reduce((latest, row) =>
     !latest || new Date(row.fetched_at) > new Date(latest) ? row.fetched_at : latest, null);
-  const cacheFresh = newest && Date.now() - new Date(newest).getTime() < 6 * 60 * 60 * 1000;
+  const cacheFresh = newest && cacheComplete &&
+    Date.now() - new Date(newest).getTime() < 6 * 60 * 60 * 1000;
 
   if (!cacheFresh) {
     try {
@@ -1014,11 +1026,6 @@ async function loadGa4Pageviews(userId, blogId, type) {
         };
       }
 
-      const contentResult = await query(
-        `SELECT url FROM ${table}
-         WHERE user_id=$1 AND blog_id=$2 AND url IS NOT NULL AND url<>''`,
-        [userId, blogId]
-      );
       const auth = await authForUser(userId);
       const analyticsData = google.analyticsdata({ version: 'v1beta', auth });
       const reportRows = [];
