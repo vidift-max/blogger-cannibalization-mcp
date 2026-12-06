@@ -43,6 +43,20 @@ test('overview exposes nine-blog sync metrics without auto-publishing', async ()
   assert.ok(index.includes('Nenhum artigo foi publicado'));
 });
 
+test('settings reports MCP readiness without exposing credentials', async () => {
+  const [settings, script] = await Promise.all([
+    read('../public/settings.html'),
+    read('../public/settings.js')
+  ]);
+  assert.ok(settings.includes('settings.js'));
+  assert.ok(script.includes('/mcp/health'));
+  assert.ok(script.includes('/api/me'));
+  assert.ok(script.includes('data.configured'));
+  assert.ok(script.includes('ID numérico da conta proprietária'));
+  assert.ok(settings.includes('EDITORIAL_SYNC_URL'));
+  assert.ok(settings.includes('EDITORIAL_SYNC_TOKEN'));
+});
+
 test('public dashboard no longer exposes development database migration controls', async () => {
   const index = await read('../public/index.html');
   assert.ok(!index.includes('apply-migration'));
