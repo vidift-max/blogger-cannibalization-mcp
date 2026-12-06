@@ -450,7 +450,7 @@ function logOAuthStartFailure(stage, error) {
   }));
 }
 
-router.get('/integrations/google/analytics/authorize', currentUser, (req, res, next) => {
+router.post('/integrations/google/analytics/authorize', currentUser, requireCsrf, (req, res, next) => {
   try {
     const client = oauthClient();
     const state = createAnalyticsOAuthState(req.user.id, req.sessionHash);
@@ -462,7 +462,7 @@ router.get('/integrations/google/analytics/authorize', currentUser, (req, res, n
       state
     });
     res.setHeader('Cache-Control', 'no-store');
-    return res.redirect(url);
+    return res.json({ authorizationUrl: url });
   } catch (error) {
     next(error);
   }
