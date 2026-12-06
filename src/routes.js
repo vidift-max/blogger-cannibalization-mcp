@@ -815,9 +815,9 @@ router.post('/pages/:pageId/labels', currentUser, requireCsrf, async (req, res, 
       .map(label => label.trim().replace(/\s+/g, ' ').slice(0, 50))
       .filter(Boolean))].slice(0, 30);
     const updated = await query(
-      \`UPDATE pages SET labels=$1
+      `UPDATE pages SET labels=$1
        WHERE id=$2 AND user_id=$3
-       RETURNING id, labels\`,
+       RETURNING id, labels`,
       [normalized, pageId, req.user.id]
     );
     if (!updated.rowCount) return res.status(404).json({ error: 'page_not_found' });
