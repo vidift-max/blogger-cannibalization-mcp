@@ -142,20 +142,36 @@ export function createSearchConsoleRouter({ currentUser, requireCsrf, authForUse
         });
       }
 
-      const [posts, pages] = await Promise.all([
-        query('SELECT title,url,updated_at FROM posts WHERE user_id=$1 AND blog_id=$2 ORDER BY updated_at DESC NULLS LAST', [req.user.id, blogId]),
-        query('SELECT title,url,updated_at FROM pages WHERE user_id=$1 AND blog_id=$2 ORDER BY updated_at DESC NULLS LAST', [req.user.id, blogId])
+      const [counts, catalog] = await Promise.all([
+        query(
+          `SELECT COUNT(*)::int AS total,
+                  COUNT(*) FILTER (WHERE content_type='article')::int AS articles,
+                  COUNT(*) FILTER (WHERE content_type='page')::int AS pages
+           FROM (
+             SELECT url, 'article' AS content_type FROM posts WHERE user_id=$1 AND blog_id=$2 AND availability_status='available'
+             UNION ALL
+             SELECT url, 'page' AS content_type FROM pages WHERE user_id=$1 AND blog_id=$2 AND availability_status='available'
+           ) inventory`,
+          [req.user.id, blogId]
+        ),
+        query(
+          `SELECT title,url,updated_at,content_type FROM (
+             SELECT title,url,updated_at,'article' AS content_type FROM posts WHERE user_id=$1 AND blog_id=$2 AND availability_status='available'
+             UNION ALL
+             SELECT title,url,updated_at,'page' AS content_type FROM pages WHERE user_id=$1 AND blog_id=$2 AND availability_status='available'
+           ) inventory
+           ORDER BY updated_at DESC NULLS LAST, url
+           LIMIT $3 OFFSET $4`,
+          [req.user.id, blogId,
+            Math.min(50, Math.max(1, Number.parseInt(req.body?.maxUrls, 10) || 25)),
+            Math.max(0, Number.parseInt(req.body?.offset, 10) || 0)]
+        )
       ]);
-      const candidates = [...posts.rows, ...pages.rows]
-        .filter(item => {
-          try {
-            const url = new URL(item.url);
-            return ['http:', 'https:'].includes(url.protocol) && cleanHost(url.hostname) === parsedBlog.host;
-          } catch { return false; }
-        });
-      const maxUrls = Math.min(50, Math.max(1, Number.parseInt(req.body?.maxUrls, 10) || 25));
-      const selected = candidates.slice(0, maxUrls);
-      if (!selected.length) {
+      const inventory = counts.rows[0] || { total: 0, articles: 0, pages: 0 };
+      const total = Number(inventory.total || 0);
+      const selected = catalog.rows;
+      const offset = Math.max(0, Number.parseInt(req.body?.offset, 10) || 0);
+      if (!total || !selected.length) {
         return res.status(409).json({ error: 'no_published_urls_for_blog' });
       }
 
@@ -163,6 +179,16 @@ export function createSearchConsoleRouter({ currentUser, requireCsrf, authForUse
       const results = [];
       for (const item of selected) {
         try {
+          let candidateUrl;
+          try { candidateUrl = new URL(String(item.url || '')); } catch {}
+          if (!candidateUrl || !['http:', 'https:'].includes(candidateUrl.protocol)) {
+            results.push({ url: item.url || '', title: item.title, contentType: item.content_type, error: 'invalid_catalog_url' });
+            continue;
+          }
+          if (cleanHost(candidateUrl.hostname) !== parsedBlog.host) {
+            results.push({ url: item.url, title: item.title, contentType: item.content_type, error: 'catalog_url_domain_mismatch' });
+            continue;
+          }
           const response = await api.urlInspection.index.inspect({
             requestBody: {
               inspectionUrl: item.url,
@@ -190,7 +216,7 @@ export function createSearchConsoleRouter({ currentUser, requireCsrf, authForUse
               indexStatus.lastCrawlTime, JSON.stringify(indexStatus.referringUrls),
               JSON.stringify(indexStatus.sitemap), JSON.stringify(inspection)]
           );
-          results.push({ url: item.url, title: item.title, ...indexStatus, error: null });
+          results.push({ url: item.url, title: item.title, contentType: item.content_type, ...indexStatus, error: null });
         } catch (error) {
           results.push({ url: item.url, title: item.title, error: error.code || 'inspection_failed' });
         }
@@ -203,7 +229,13 @@ export function createSearchConsoleRouter({ currentUser, requireCsrf, authForUse
       return res.json({
         blog: { id: blog.id, name: blog.name, url: blog.url },
         siteUrl: matchedSite.siteUrl,
+        offset,
+        total,
+        articles: Number(inventory.articles || 0),
+        pages: Number(inventory.pages || 0),
         inspected: results.length,
+        nextOffset: offset + results.length < total ? offset + results.length : null,
+        hasMore: offset + results.length < total,
         results
       });
     } catch (error) {
@@ -224,7 +256,7 @@ export function createSearchConsoleRouter({ currentUser, requireCsrf, authForUse
         `SELECT url,site_url,verdict,coverage_state,indexing_state,robots_txt_state,
                 page_fetch_state,google_canonical,user_canonical,last_crawl_time,inspected_at
          FROM search_console_inspections WHERE user_id=$1 AND blog_id=$2
-         ORDER BY inspected_at DESC,url LIMIT 500`,
+         ORDER BY inspected_at DESC,url`,
         [req.user.id, blogId]
       );
       res.setHeader('Cache-Control', 'no-store');
