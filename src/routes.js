@@ -744,7 +744,7 @@ router.get('/catalog', currentUser, async (req, res, next) => {
     );
     const rows = await query(
       `SELECT id, ${sourceId} AS blogger_id, title, url, content_html, updated_at,
-              availability_status
+              availability_status${type === 'articles' ? ', labels' : ''}
        FROM ${table}
        WHERE user_id=$1 AND blog_id=$2${searchClause}
        ORDER BY updated_at DESC NULLS LAST, id DESC
@@ -758,7 +758,9 @@ router.get('/catalog', currentUser, async (req, res, next) => {
       type,
       items: rows.rows.map(item => ({
         ...item,
-        hero_image_url: extractHeroImageUrl(item.content_html)
+        hero_image_url: extractHeroImageUrl(item.content_html),
+        labels: type === 'articles' && Array.isArray(item.labels) ? item.labels : [],
+        labels_available: type === 'articles'
       })),
       total: count.rows[0]?.total || 0,
       limit,
