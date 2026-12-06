@@ -6,6 +6,7 @@ on:
       - feat/editorial-central-nine-blogs
   pull_request:
     branches:
+      - feat/editorial-central-nine-blogs
       - v2-saas-alpha
 
 jobs:
