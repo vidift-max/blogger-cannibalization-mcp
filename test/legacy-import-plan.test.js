@@ -114,3 +114,13 @@ test('rejects non-positive sequence increments and malformed sequence state', ()
   assert.throws(() => buildLegacyImportPlan(input), /restore_sequence_increment_invalid/);
   assert.throws(() => planLegacySequenceRestore({ exportedLastValue: 'not-a-number', isCalled: false }, null), /restore_invalid_integer/);
 });
+
+test('requires exactly one source sequence for each legacy table id', () => {
+  const missing = fixture();
+  missing.manifest.sequences.pop();
+  assert.throws(() => buildLegacyImportPlan(missing), /restore_sequence_count_mismatch/);
+
+  const duplicate = fixture();
+  duplicate.manifest.sequences[1] = { ...duplicate.manifest.sequences[0] };
+  assert.throws(() => buildLegacyImportPlan(duplicate), /restore_duplicate_sequence_mapping/);
+});
