@@ -20,7 +20,8 @@ export function assertLegacyImportTarget({ allowIsolatedTarget, expectedDatabase
       !expectedDatabaseName.trim() || actualDatabaseName !== expectedDatabaseName) {
     throw new Error('restore_explicit_isolated_target_confirmation_required');
   }
-  const normalizedHost = String(host || '').toLowerCase();
+  if (typeof host !== 'string' || !host.trim()) throw new Error('restore_target_host_unverified');
+  const normalizedHost = host.toLowerCase();
   if (normalizedHost.includes('neon.tech') || normalizedHost.includes('render.com')) {
     throw new Error('restore_managed_production_host_blocked');
   }
