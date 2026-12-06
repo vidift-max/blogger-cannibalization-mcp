@@ -79,14 +79,21 @@
           const titleCell = document.createElement('td');
           const titleWrap = document.createElement('div');
           titleWrap.className = 'item-title';
-          const typeIcon = document.createElement('span');
-          typeIcon.className = 'item-type-icon' + (type === 'pages' ? ' page' : '');
-          typeIcon.setAttribute('role', 'img');
-          typeIcon.setAttribute('aria-label', type === 'pages' ? 'Página' : 'Artigo');
-          typeIcon.innerHTML = type === 'pages'
-            ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3.8h7l4 4V20a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 20V5.3A1.5 1.5 0 0 1 7.5 3.8Z"/><path d="M14 4v4h4M9 13h6M9 17h6"/></svg>'
-            : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H20v17H7.5A2.5 2.5 0 0 0 5 21.5Z"/><path d="M5 4.5v17M9 7h7M9 11h7M9 15h5"/></svg>';
-          titleWrap.appendChild(typeIcon);
+          if (item.hero_image_url) {
+            const thumbnail = document.createElement('img');
+            thumbnail.className = 'item-hero-thumbnail';
+            thumbnail.src = item.hero_image_url;
+            thumbnail.alt = '';
+            thumbnail.loading = 'lazy';
+            thumbnail.decoding = 'async';
+            thumbnail.addEventListener('error', () => thumbnail.remove(), { once: true });
+            titleWrap.appendChild(thumbnail);
+          } else {
+            const placeholder = document.createElement('span');
+            placeholder.className = 'item-hero-placeholder';
+            placeholder.setAttribute('aria-hidden', 'true');
+            titleWrap.appendChild(placeholder);
+          }
           if (item.url) {
             const link = document.createElement('a');
             link.href = item.url;
