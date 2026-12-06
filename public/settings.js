@@ -29,5 +29,59 @@
     }
   }
 
+  async function loadMigrationStatus() {
+    const message = document.getElementById('migrationStatus');
+    const button = document.getElementById('applyMigration');
+    if (!message || !button) return;
+    try {
+      const response = await fetch('/internal/migrations/status', {
+        credentials: 'same-origin',
+        cache: 'no-store'
+      });
+      if (!response.ok) throw new Error('status_unavailable');
+      const data = await response.json();
+      if (!data.authorized) {
+        message.textContent = 'Atualização estrutural restrita à conta autorizada pelo servidor.';
+        button.hidden = true;
+        return;
+      }
+      if (data.proposalLifecycleReady) {
+        message.textContent = 'Estrutura atualizada. As propostas já possuem estados de operação e restauração protegidos.';
+        button.hidden = true;
+        return;
+      }
+      message.textContent = 'A atualização de segurança está pendente. Ela altera somente a estrutura do banco, não os artigos do Blogger.';
+      button.hidden = false;
+      button.onclick = async () => {
+        if (!window.confirm('Confirma aplicar as migrações pendentes de segurança no banco configurado para esta aplicação? Nenhum artigo será publicado ou modificado.')) return;
+        button.disabled = true;
+        message.textContent = 'Aplicando atualização estrutural…';
+        try {
+          const csrf = document.cookie.split('; ').find(item => item.startsWith('csrf='));
+          const token = csrf ? decodeURIComponent(csrf.slice(5)) : '';
+          if (!token) throw new Error('Atualize a página e entre novamente para validar a sessão.');
+          const applied = await fetch('/internal/migrations/apply', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'x-csrf-token': token }
+          });
+          const result = await applied.json().catch(() => ({}));
+          if (!applied.ok) throw new Error(result.message || result.error || 'Falha ao aplicar migrações.');
+          message.textContent = result.applied?.length
+            ? 'Atualização concluída: ' + result.applied.join(', ')
+            : 'Nenhuma migração pendente. Estrutura atualizada.';
+          button.hidden = true;
+        } catch (error) {
+          message.textContent = error.message;
+          button.disabled = false;
+        }
+      };
+    } catch {
+      message.textContent = 'Não foi possível verificar a estrutura do banco. Nenhuma migração foi executada.';
+      button.hidden = true;
+    }
+  }
+
   if (status && owner) loadMcpStatus();
+  loadMigrationStatus();
 })();
