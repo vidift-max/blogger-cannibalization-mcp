@@ -88,9 +88,10 @@ export function createSearchConsoleRouter({ currentUser, requireCsrf, authForUse
       const token = await query('SELECT scopes FROM oauth_tokens WHERE user_id=$1', [req.user.id]);
       const scopes = token.rows[0]?.scopes || [];
       const connected = scopes.includes(SEARCH_CONSOLE_SCOPE) ||
-        scopes.includes('https://www.googleapis.com/auth/webmasters');
+        scopes.includes(SEARCH_CONSOLE_WRITE_SCOPE);
+      const canSubmitSitemap = scopes.includes(SEARCH_CONSOLE_WRITE_SCOPE);
       res.setHeader('Cache-Control', 'no-store');
-      return res.json({ connected, scope: SEARCH_CONSOLE_SCOPE });
+      return res.json({ connected, canSubmitSitemap, scope: SEARCH_CONSOLE_SCOPE });
     } catch (error) { next(error); }
   });
 
