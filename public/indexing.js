@@ -79,6 +79,10 @@
     const robots = String(item.robotsTxtState || item.robots_txt_state || '').toLowerCase();
     const fetch = String(item.pageFetchState || item.page_fetch_state || '').toLowerCase();
     const verdict = String(item.verdict || '').toLowerCase();
+    const googleCanonical=item.googleCanonical || item.google_canonical || '';
+    const userCanonical=item.userCanonical || item.user_canonical || '';
+    if (googleCanonical && userCanonical && googleCanonical !== userCanonical) return 'Canonical divergente';
+    if (indexing.includes('unknown') || coverage.includes('unknown')) return 'Google não reconhece a URL';
     if (indexing.includes('indexed') && !indexing.includes('not_indexed')) return 'Indexada';
     if (coverage.includes('submitted and indexed') || coverage === 'indexed') return 'Indexada';
     if (robots.includes('disallowed')) return 'Bloqueada por robots.txt';
@@ -97,7 +101,7 @@
     body.replaceChildren();
     if (!rows.length) {
       const tr=document.createElement('tr'),td=document.createElement('td');
-      td.colSpan=7;td.textContent='Nenhum resultado disponível.';tr.appendChild(td);body.appendChild(tr);return;
+      td.colSpan=8;td.textContent='Nenhum resultado disponível.';tr.appendChild(td);body.appendChild(tr);return;
     }
     for (const item of rows) {
       const tr=document.createElement('tr');
@@ -108,7 +112,8 @@
         diagnosis(item),
         item.coverageState || item.coverage_state || item.indexingState || item.indexing_state || '—',
         [item.robotsTxtState || item.robots_txt_state,item.pageFetchState || item.page_fetch_state].filter(Boolean).join(' / ') || '—',
-        item.googleCanonical || item.google_canonical || '—',
+        userCanonical || '—',
+        googleCanonical || '—',
         (item.lastCrawlTime || item.last_crawl_time) ? new Date(item.lastCrawlTime || item.last_crawl_time).toLocaleString('pt-BR') : '—'
       ];
       values.forEach((value,index)=>{
