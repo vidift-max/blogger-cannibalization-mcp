@@ -170,6 +170,15 @@ function uniqueWords(text) {
   return [...new Set(words(text))];
 }
 
+// Keep intent modifiers even when they are stop words for similarity scoring.
+// Words such as "best" and "how" carry search-intent meaning and must not
+// disappear before the intent comparison runs.
+function intentTokens(text) {
+  return normalize(text)
+    .split(/\\s+/)
+    .filter(word => word.length >= 3);
+}
+
 
 function jaccard(a, b) {
   const A = new Set(a);
@@ -382,7 +391,10 @@ function comparePosts(a, b) {
 
   const phraseEvidence = Math.min(shared.length / 2, 1);
 
-  const difference = intentDifference(titleA, titleB);
+  const difference = intentDifference(
+    intentTokens(a.title),
+    intentTokens(b.title)
+  );
 
   const topicInfo = compareTopics(
     '',
