@@ -57,17 +57,18 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
     const definition = result.rows[0]?.definition || '';
     const proposalLifecycleReady = definition.includes('applying') && definition.includes('restoring');
     const migration = await pool.query(
-      `SELECT EXISTS(
-         SELECT 1 FROM schema_migrations
-         WHERE filename='004_internal_page_labels.sql'
-       ) AS internal_page_labels_ready`
+      `SELECT
+         EXISTS(SELECT 1 FROM schema_migrations WHERE filename='004_internal_page_labels.sql') AS internal_page_labels_ready,
+         EXISTS(SELECT 1 FROM schema_migrations WHERE filename='005_ga4_pageviews.sql') AS ga4_pageviews_ready`
     );
     const internalPageLabelsReady = migration.rows[0]?.internal_page_labels_ready === true;
+    const ga4PageviewsReady = migration.rows[0]?.ga4_pageviews_ready === true;
     return res.json({
       authorized: true,
       proposalLifecycleReady,
       internalPageLabelsReady,
-      requiresAction: !proposalLifecycleReady || !internalPageLabelsReady
+      ga4PageviewsReady,
+      requiresAction: !proposalLifecycleReady || !internalPageLabelsReady || !ga4PageviewsReady
     });
   } catch (error) {
     next(error);
