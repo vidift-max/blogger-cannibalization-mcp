@@ -210,7 +210,7 @@ export function createSearchConsoleRouter({ currentUser, requireCsrf, authForUse
               indexStatus.lastCrawlTime, JSON.stringify(indexStatus.referringUrls),
               JSON.stringify(indexStatus.sitemap), JSON.stringify(inspection)]
           );
-          results.push({ url: item.url, title: item.title, ...indexStatus, error: null });
+          results.push({ url: item.url, title: item.title, contentType: item.content_type, ...indexStatus, error: null });
         } catch (error) {
           results.push({ url: item.url, title: item.title, error: error.code || 'inspection_failed' });
         }
@@ -250,7 +250,7 @@ export function createSearchConsoleRouter({ currentUser, requireCsrf, authForUse
         `SELECT url,site_url,verdict,coverage_state,indexing_state,robots_txt_state,
                 page_fetch_state,google_canonical,user_canonical,last_crawl_time,inspected_at
          FROM search_console_inspections WHERE user_id=$1 AND blog_id=$2
-         ORDER BY inspected_at DESC,url LIMIT 500`,
+         ORDER BY inspected_at DESC,url`,
         [req.user.id, blogId]
       );
       res.setHeader('Cache-Control', 'no-store');
