@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Central de Indexação — Blogger SEO Intelligence</title>
+<link rel="stylesheet" href="/blogger-shell.css">
+<style>
+.card{background:#fff;border:1px solid #e7e9ec;border-radius:13px;padding:18px;margin:14px 0}
+.muted{color:#667085;font-size:13px;line-height:1.5}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+select,button{padding:10px;border:1px solid #d0d5dd;border-radius:8px}
+button{cursor:pointer}button:disabled{opacity:.55;cursor:wait}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:9px;border-bottom:1px solid #eaecf0;vertical-align:top}
+.bad{color:#b42318}.good{color:#027a48}.warn{color:#b54708}
+.table-wrap{overflow:auto}
+</style>
+</head>
+<body><main class="wrap">
+<h1>Central de Indexação</h1>
+<p class="muted">Projeto-piloto: STATESIDE MONEY e Smart Travel Finance. Consulte o estado real informado pelo Google, prepare ações e acompanhe os resultados. Esta primeira versão não altera artigos ou páginas publicados.</p>
+<section class="card">
+<h2>Conexão Google Search Console</h2>
+<p id="connectionStatus" class="muted">Verificando autorização…</p>
+<button id="authorizeButton" type="button" hidden>Autorizar leitura do Search Console</button>
+<p class="muted">A autorização é separada do Blogger e do Google Analytics. Não substitui nem remove as conexões existentes.</p>
+</section>
+<section class="card">
+<h2>Auditoria dos dois domínios financeiros</h2>
+<div class="row">
+<label for="blogSelect">Blog</label><select id="blogSelect"><option value="">Carregando blogs…</option></select>
+<label for="urlLimit">URLs por rodada</label>
+<select id="urlLimit"><option value="10">10</option><option value="25" selected>25</option><option value="50">50</option></select>
+<button id="inspectButton" type="button">Inspecionar indexação</button>
+<button id="sitemapButton" type="button">Enviar sitemap.xml</button>
+</div>
+<p id="actionStatus" class="muted" role="status" aria-live="polite">Selecione um dos dois blogs para começar.</p>
+</section>
+<section class="card">
+<h2>Resultados e correções necessárias</h2>
+<p class="muted">Cada URL mostrará o veredito, cobertura, bloqueio de rastreamento, canonical e data do último rastreamento. Os resultados são salvos para comparação entre auditorias.</p>
+<div class="table-wrap"><table><thead><tr><th>URL</th><th>Veredito</th><th>Estado de indexação</th><th>Robots / rastreamento</th><th>Canonical do Google</th><th>Último rastreamento</th></tr></thead><tbody id="resultsBody"><tr><td colspan="6">Nenhuma auditoria carregada.</td></tr></tbody></table></div>
+</section>
+<section class="card">
+<h2>Limites importantes</h2>
+<p class="muted">O Search Console API permite inspecionar URLs e enviar sitemaps, mas não oferece uma API geral para forçar a indexação de artigos comuns. Quando uma correção depender do HTML, tema ou configuração do Blogger, a Central deverá preparar uma alteração reversível, fazer backup e pedir sua aprovação antes de publicar.</p>
+</section>
+<p><a href="/settings.html">Voltar às Configurações</a></p>
+</main>
+<script src="/indexing.js" defer></script><script src="/blogger-shell.js" defer></script>
+</body></html>
