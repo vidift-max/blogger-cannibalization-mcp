@@ -44,10 +44,14 @@ test('overview exposes nine-blog sync metrics without auto-publishing', async ()
 });
 
 test('settings reports MCP readiness without exposing credentials', async () => {
-  const settings = await read('../public/settings.html');
-  assert.ok(settings.includes('/mcp/health'));
-  assert.ok(settings.includes('/api/me'));
-  assert.ok(settings.includes('data.configured'));
+  const [settings, script] = await Promise.all([
+    read('../public/settings.html'),
+    read('../public/settings.js')
+  ]);
+  assert.ok(settings.includes('settings.js'));
+  assert.ok(script.includes('/mcp/health'));
+  assert.ok(script.includes('/api/me'));
+  assert.ok(script.includes('data.configured'));
   assert.ok(settings.includes('ID numérico da conta proprietária'));
   assert.ok(settings.includes('EDITORIAL_SYNC_URL'));
   assert.ok(settings.includes('EDITORIAL_SYNC_TOKEN'));
