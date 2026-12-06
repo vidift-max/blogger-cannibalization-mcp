@@ -87,8 +87,8 @@ function verifySearchConsoleOAuthState(state) {
   const parts = state.split('.');
   if (parts.length !== 6 || parts[0] !== 'searchconsole') return null;
   const [, userId, sessionHash, issuedAt, nonce, signature] = parts;
-  if (!/^[1-9]\\d*$/.test(userId) || !/^[a-f0-9]{64}$/.test(sessionHash) ||
-      !/^\\d{13}$/.test(issuedAt) || !/^[A-Za-z0-9_-]{40,}$/.test(nonce) ||
+  if (!/^[1-9]\d*$/.test(userId) || !/^[a-f0-9]{64}$/.test(sessionHash) ||
+      !/^\d{13}$/.test(issuedAt) || !/^[A-Za-z0-9_-]{40,}$/.test(nonce) ||
       !/^[A-Za-z0-9_-]+$/.test(signature)) return null;
   const age = Date.now() - Number(issuedAt);
   if (age < 0 || age > 10 * 60 * 1000) return null;
