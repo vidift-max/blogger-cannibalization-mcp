@@ -17,3 +17,20 @@ test('não sinaliza artigos sem relação textual', () => {
   assert.equal(out.length, 0);
 });
 
+
+test('preserva modificadores de intenção removidos da similaridade textual', () => {
+  const out = analyzePosts([
+    {
+      id: 1,
+      title: 'Best credit cards students guide',
+      content_text: 'Credit cards help students understand balances, fees, interest rates and payment options.'
+    },
+    {
+      id: 2,
+      title: 'How credit cards students work',
+      content_text: 'Credit cards help students understand balances, fees, interest rates and payment options.'
+    }
+  ]);
+  assert.ok(out.length > 0);
+  assert.equal(out[0].intent_difference, true);
+});
