@@ -230,10 +230,30 @@
         : 'Não foi possível concluir a autorização do Analytics. A conexão Blogger foi preservada.';
       ga4ActionStatus.style.color = '#b54708';
     }
-    ga4Button.addEventListener('click', () => {
+    ga4Button.addEventListener('click', async () => {
       ga4Button.disabled = true;
-      if (ga4ActionStatus) ga4ActionStatus.textContent = 'Redirecionando para a autorização oficial do Google…';
-      window.location.assign('/api/integrations/google/analytics/authorize');
+      if (ga4ActionStatus) ga4ActionStatus.textContent = 'Preparando a autorização oficial do Google…';
+      try {
+        const csrfCookie = document.cookie.split('; ').find(item => item.startsWith('csrf='));
+        const csrf = csrfCookie ? decodeURIComponent(csrfCookie.slice(5)) : '';
+        if (!csrf) throw new Error('Sessão expirada. Atualize a página e entre novamente.');
+        const response = await fetch('/api/integrations/google/analytics/authorize', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'x-csrf-token': csrf }
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || typeof result.authorizationUrl !== 'string') {
+          throw new Error(result.message || result.error || 'Não foi possível iniciar a autorização.');
+        }
+        window.location.assign(result.authorizationUrl);
+      } catch (error) {
+        if (ga4ActionStatus) {
+          ga4ActionStatus.textContent = error.message;
+          ga4ActionStatus.style.color = '#b42318';
+        }
+        ga4Button.disabled = false;
+      }
     });
   }
 
