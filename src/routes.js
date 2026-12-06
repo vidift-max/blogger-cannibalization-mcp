@@ -24,6 +24,7 @@ import {
   updatePost
 } from './blogger.js';
 import { analyzePosts, analyzeCrossBlogPosts } from './analysis.js';
+import { extractHeroImageUrl } from './hero-image.js';
 import { countChangedSections } from './diff-count.js';
 import { createBloggerSyncService } from './blogger-sync.js';
 import { transitionProposalStatus } from './proposal-lifecycle.js';
@@ -742,7 +743,7 @@ router.get('/catalog', currentUser, async (req, res, next) => {
       values
     );
     const rows = await query(
-      `SELECT id, ${sourceId} AS blogger_id, title, url, updated_at,
+      `SELECT id, ${sourceId} AS blogger_id, title, url, content_html, updated_at,
               availability_status
        FROM ${table}
        WHERE user_id=$1 AND blog_id=$2${searchClause}
@@ -755,7 +756,10 @@ router.get('/catalog', currentUser, async (req, res, next) => {
     res.json({
       blog: owned.rows[0],
       type,
-      items: rows.rows,
+      items: rows.rows.map(item => ({
+        ...item,
+        hero_image_url: extractHeroImageUrl(item.content_html)
+      })),
       total: count.rows[0]?.total || 0,
       limit,
       offset,
