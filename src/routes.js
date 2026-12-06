@@ -27,6 +27,7 @@ import { analyzePosts, analyzeCrossBlogPosts } from './analysis.js';
 import { countChangedSections } from './diff-count.js';
 import { createBloggerSyncService } from './blogger-sync.js';
 import { transitionProposalStatus } from './proposal-lifecycle.js';
+import { catalogPaginationClause } from './catalog-pagination.js';
 
 export const router = express.Router();
 
@@ -746,7 +747,7 @@ router.get('/catalog', currentUser, async (req, res, next) => {
        FROM ${table}
        WHERE user_id=$1 AND blog_id=$2${searchClause}
        ORDER BY updated_at DESC NULLS LAST, id DESC
-       LIMIT ${values.length + 1} OFFSET ${values.length + 2}`,
+       ${catalogPaginationClause(values.length)}`,
       [...values, limit, offset]
     );
 
