@@ -40,7 +40,7 @@
     const data = await jsonFetch('/api/integrations/search-console/blogs');
     const pilots = data.blogs.filter(blog => {
       try {
-        const host = new URL(blog.url).hostname.replace(/^www\\./,'').toLowerCase();
+        const host = new URL(blog.url).hostname.replace(/^www\./,'').toLowerCase();
         return ['statesidemoney.com','smarttravelfinance.com'].includes(host);
       } catch { return false; }
     });
