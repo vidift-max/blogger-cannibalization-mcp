@@ -82,6 +82,32 @@
     }
   }
 
+  async function loadGoogleScopeStatus() {
+    const target = document.getElementById('ga4ScopeStatus');
+    if (!target) return;
+    try {
+      const response = await fetch('/api/integrations/google-scopes', {
+        credentials: 'same-origin',
+        cache: 'no-store'
+      });
+      if (response.status === 401) {
+        target.textContent = 'Entre na aplicação para verificar as permissões da conta Google.';
+        return;
+      }
+      if (!response.ok) throw new Error('scope_status_unavailable');
+      const data = await response.json();
+      const analyticsGranted = data.analyticsReadonly || data.analyticsFull;
+      target.textContent = analyticsGranted
+        ? 'Permissão de leitura do Google Analytics já concedida. Ainda é necessário confirmar a propriedade GA4 de cada blog.'
+        : 'A permissão de leitura do Google Analytics ainda não foi concedida. A conexão Blogger permanece intacta; nenhuma autorização foi alterada.';
+      target.style.color = analyticsGranted ? '#027a48' : '#b54708';
+    } catch {
+      target.textContent = 'Não foi possível consultar as permissões Google. Nenhuma configuração foi modificada.';
+      target.style.color = '#b42318';
+    }
+  }
+
   if (status && owner) loadMcpStatus();
   loadMigrationStatus();
+  loadGoogleScopeStatus();
 })();
