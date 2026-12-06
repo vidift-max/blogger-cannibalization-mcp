@@ -4,7 +4,7 @@ import { google } from 'googleapis';
 export const SEARCH_CONSOLE_SCOPE = 'https://www.googleapis.com/auth/webmasters.readonly';
 
 function cleanHost(value) {
-  return String(value || '').toLowerCase().replace(/^www\\./, '').replace(/\\.$/, '');
+  return String(value || '').toLowerCase().replace(/^www\./, '').replace(/\.$/, '');
 }
 
 function parseBlog(blog) {
@@ -120,7 +120,7 @@ export function createSearchConsoleRouter({ currentUser, requireCsrf, authForUse
   router.post('/integrations/search-console/inspect', currentUser, requireCsrf, async (req, res, next) => {
     try {
       const blogId = String(req.body?.blogId || '');
-      if (!/^[1-9]\\d*$/.test(blogId)) {
+      if (!/^[1-9]\d*$/.test(blogId)) {
         return res.status(400).json({ error: 'invalid_blog_id' });
       }
       const blog = await ownedBlog(req.user.id, blogId);
@@ -214,7 +214,7 @@ export function createSearchConsoleRouter({ currentUser, requireCsrf, authForUse
   router.get('/integrations/search-console/inspections', currentUser, async (req, res, next) => {
     try {
       const blogId = String(req.query.blogId || '');
-      if (!/^[1-9]\\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
+      if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
       const blog = await ownedBlog(req.user.id, blogId);
       if (!blog) return res.status(404).json({ error: 'blog_not_found' });
       const result = await query(
@@ -232,7 +232,7 @@ export function createSearchConsoleRouter({ currentUser, requireCsrf, authForUse
   router.post('/integrations/search-console/sitemaps/submit', currentUser, requireCsrf, async (req, res, next) => {
     try {
       const blogId = String(req.body?.blogId || '');
-      if (!/^[1-9]\\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
+      if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
       const blog = await ownedBlog(req.user.id, blogId);
       if (!blog) return res.status(404).json({ error: 'blog_not_found' });
       const parsedBlog = parseBlog(blog);
