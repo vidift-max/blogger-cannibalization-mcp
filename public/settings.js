@@ -140,13 +140,13 @@
         empty.textContent = 'Não vinculado';
         select.appendChild(empty);
         const blogHost = (() => {
-          try { return new URL(blog.url).hostname.toLowerCase().replace(/^www\\./, ''); }
+          try { return new URL(blog.url).hostname.toLowerCase().replace(/^www\./, ''); }
           catch { return ''; }
         })();
         const propertyMatches = property => (Array.isArray(property.websiteUris) ? property.websiteUris : [])
           .some(uri => {
             try {
-              const host = new URL(uri).hostname.toLowerCase().replace(/^www\\./, '');
+              const host = new URL(uri).hostname.toLowerCase().replace(/^www\./, '');
               return Boolean(blogHost && host === blogHost);
             } catch { return false; }
           });
