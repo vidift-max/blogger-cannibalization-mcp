@@ -33,28 +33,5 @@
 <div id="scheduleStatus" class="muted">Automação preparada; ativação ainda não confirmada.</div>
 </section>
 <section class="card"><h2>Segurança</h2><p class="muted">As alterações em artigos continuam dependendo de uma proposta revisada e de uma aprovação explícita. Nenhuma publicação automática é executada por esta tela.</p></section>
-</main><script>
-(async()=>{
-  const status=document.getElementById('mcpStatus');
-  const owner=document.getElementById('mcpOwner');
-  try{
-    const response=await fetch('/mcp/health',{cache:'no-store'});
-    const data=await response.json();
-    status.textContent=data.configured
-      ? 'Servidor MCP configurado e online. Falta confirmar o cadastro e a autorização da conexão no ChatGPT.'
-      : 'Servidor MCP online, mas ainda não configurado. A conexão com o GPT-6 permanece inativa.';
-    status.style.color=data.configured?'#027a48':'#b54708';
-  }catch(error){
-    status.textContent='Não foi possível verificar o servidor MCP.';
-    status.style.color='#b42318';
-  }
-  try{
-    const response=await fetch('/api/me',{credentials:'same-origin',cache:'no-store'});
-    if(response.ok){
-      const data=await response.json();
-      owner.textContent='ID numérico da conta proprietária: '+data.user.id;
-    }
-  }catch{}
-})();
-</script>
+</main><script src="/settings.js" defer></script>
 <script src="/blogger-shell.js" defer></script></body></html>
