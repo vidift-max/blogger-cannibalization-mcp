@@ -17,9 +17,9 @@ test('articles and pages use distinct catalog types and screens', async () => {
     read('../public/pages.html'),
     read('../public/catalog.js')
   ]);
-  assert.match(articles, /data-catalog-type="articles"/);
-  assert.match(pages, /data-catalog-type="pages"/);
-  assert.match(script, /\\/catalog\\?/);
+  assert.ok(articles.includes('data-catalog-type="articles"'));
+  assert.ok(pages.includes('data-catalog-type="pages"'));
+  assert.ok(script.includes("'/catalog?'"));
 });
 
 test('advanced SEO tools are grouped in settings, not primary navigation', async () => {
@@ -27,24 +27,25 @@ test('advanced SEO tools are grouped in settings, not primary navigation', async
     read('../public/blogger-shell.js'),
     read('../public/settings.html')
   ]);
-  assert.doesNotMatch(shell, /label:'Análise SEO'/);
-  assert.doesNotMatch(shell, /label:'Lotes de correção'/);
-  assert.match(settings, /Análise SEO/);
-  assert.match(settings, /Lotes de correção/);
-  assert.match(settings, /Propostas e backups/);
+  assert.ok(!shell.includes("label:'Análise SEO'"));
+  assert.ok(!shell.includes("label:'Lotes de correção'"));
+  assert.ok(settings.includes('Análise SEO'));
+  assert.ok(settings.includes('Lotes de correção'));
+  assert.ok(settings.includes('Propostas e backups'));
 });
 
 test('overview exposes nine-blog sync metrics without auto-publishing', async () => {
   const index = await read('../public/index.html');
-  assert.match(index, /overviewBlogs/);
-  assert.match(index, /overviewArticles/);
-  assert.match(index, /overviewPages/);
-  assert.match(index, /overviewLastSync/);
-  assert.match(index, /blogs\\/sync-all/);
-  assert.match(index, /Nenhum artigo foi publicado/);
+  for (const id of ['overviewBlogs', 'overviewArticles', 'overviewPages', 'overviewLastSync']) {
+    assert.ok(index.includes(id), `missing overview metric: ${id}`);
+  }
+  assert.ok(index.includes('/blogs/sync-all'));
+  assert.ok(index.includes('Nenhum artigo foi publicado'));
 });
 
 test('public dashboard no longer exposes development database migration controls', async () => {
   const index = await read('../public/index.html');
-  assert.doesNotMatch(index, /apply-migration|migration-card|Aplicar migração editorial/);
+  assert.ok(!index.includes('apply-migration'));
+  assert.ok(!index.includes('migration-card'));
+  assert.ok(!index.includes('Aplicar migração editorial'));
 });
