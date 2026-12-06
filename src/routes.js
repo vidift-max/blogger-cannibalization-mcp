@@ -801,7 +801,29 @@ async function listAccessibleGa4Properties(auth) {
     }
     pageToken = response.data.nextPageToken || undefined;
   } while (pageToken);
-  return properties;
+
+  // Account summaries do not expose the website URL. Read each property's
+  // web data streams so the owner can distinguish properties with identical names.
+  return Promise.all(properties.map(async property => {
+    try {
+      const response = await analyticsAdmin.properties.dataStreams.list({
+        parent: property.resource,
+        pageSize: 200
+      });
+      const streams = (response.data.dataStreams || []).map(stream => ({
+        name: stream.displayName || '',
+        type: stream.type || '',
+        defaultUri: stream.webStreamData?.defaultUri || ''
+      }));
+      const websiteUris = [...new Set(streams
+        .map(stream => stream.defaultUri)
+        .filter(Boolean))];
+      return { ...property, streams, websiteUris, streamLookupAvailable: true };
+    } catch (error) {
+      console.warn('[ga4-property-streams]', error?.code || 'stream_lookup_failed');
+      return { ...property, streams: [], websiteUris: [], streamLookupAvailable: false };
+    }
+  }));
 }
 
 router.get('/integrations/google/analytics/properties', currentUser, async (req, res, next) => {
