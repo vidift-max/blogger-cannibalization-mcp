@@ -15,13 +15,20 @@
   async function jsonFetch(url, options={}) {
     const response = await fetch(url, { credentials:'same-origin', cache:'no-store', ...options });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || 'Falha na comunicação com o servidor.');
+    if (!response.ok) {
+      const raw = String(data.error || '');
+      if (raw.includes('search_console_inspections') || raw.includes('does not exist')) throw new Error('search_console_schema_migration_pending');
+      if (raw.includes('SERVICE_DISABLED') || raw.includes('has not been used in project')) throw new Error('search_console_api_disabled');
+      throw new Error(data.error || 'Falha na comunicação com o servidor.');
+    }
     return data;
   }
   function displayError(error) {
     const map = {
       search_console_scope_required:'Autorize o Search Console pelo botão acima.',
       search_console_property_missing:'Este domínio ainda não está cadastrado como propriedade no Search Console da conta conectada.',
+      search_console_api_disabled:'A API Google Search Console ainda não está habilitada no projeto Google do aplicativo. Ative-a pelo link indicado nas instruções e tente novamente.',
+      search_console_schema_migration_pending:'A atualização estrutural 006 do banco Neon ainda não foi aplicada. Abra Configurações e aplique a atualização estrutural segura.',
       no_published_urls_for_blog:'Não foram encontradas URLs publicadas no catálogo sincronizado deste blog.'
     };
     actionStatus.textContent = map[error.message] || error.message;
