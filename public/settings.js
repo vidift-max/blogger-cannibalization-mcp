@@ -45,14 +45,16 @@
         button.hidden = true;
         return;
       }
-      if (data.proposalLifecycleReady && data.internalPageLabelsReady) {
-        message.textContent = 'Estrutura atualizada. As propostas e as tags internas das páginas estão prontas.';
+      if (data.proposalLifecycleReady && data.internalPageLabelsReady && data.ga4PageviewsReady) {
+        message.textContent = 'Estrutura atualizada. Propostas, dados internos e base de visualizações GA4 estão prontos.';
         button.hidden = true;
         return;
       }
-      message.textContent = data.internalPageLabelsReady
+      message.textContent = !data.proposalLifecycleReady
         ? 'A atualização estrutural das propostas está pendente. Nenhum artigo do Blogger será alterado.'
-        : 'A atualização das tags internas das páginas está pendente. Ela altera somente a estrutura do banco, não as páginas publicadas.';
+        : !data.internalPageLabelsReady
+          ? 'A atualização das tags internas das páginas está pendente. Ela altera somente a estrutura do banco, não as páginas publicadas.'
+          : 'A estrutura de associação GA4 e cache de visualizações está pendente. Ela altera somente o banco de dados, sem modificar artigos ou páginas publicados.';
       button.hidden = false;
       button.onclick = async () => {
         if (!window.confirm('Confirma aplicar as migrações pendentes de segurança no banco configurado para esta aplicação? Nenhum artigo será publicado ou modificado.')) return;
