@@ -51,7 +51,7 @@
     $('items').replaceChildren();
     const loading = document.createElement('tr');
     const cell = document.createElement('td');
-    cell.colSpan = 3;
+    cell.colSpan = 4;
     cell.textContent = 'Consultando catálogo…';
     loading.appendChild(cell);
     $('items').appendChild(loading);
@@ -69,7 +69,7 @@
       if (!result.items.length) {
         const row = document.createElement('tr');
         const empty = document.createElement('td');
-        empty.colSpan = 3;
+        empty.colSpan = 4;
         empty.textContent = 'Nenhum resultado encontrado para este blog.';
         row.appendChild(empty);
         $('items').appendChild(row);
@@ -107,6 +107,21 @@
             titleWrap.appendChild(title);
           }
           titleCell.appendChild(titleWrap);
+          const labelsCell = document.createElement('td');
+          if (item.labels_available && item.labels.length) {
+            const labelsWrap = document.createElement('div');
+            labelsWrap.className = 'catalog-labels';
+            for (const label of item.labels) {
+              const chip = document.createElement('span');
+              chip.className = 'catalog-label';
+              chip.textContent = label;
+              labelsWrap.appendChild(chip);
+            }
+            labelsCell.appendChild(labelsWrap);
+          } else {
+            labelsCell.textContent = item.labels_available ? 'Sem etiquetas' : 'Não se aplica no Blogger';
+            labelsCell.className = 'muted';
+          }
           const dateCell = document.createElement('td');
           dateCell.textContent = formatDate(item.updated_at);
           const statusCell = document.createElement('td');
@@ -114,7 +129,7 @@
           badge.className = 'badge' + (item.availability_status === 'missing' ? ' missing' : '');
           badge.textContent = item.availability_status === 'missing' ? 'Não encontrado na última sincronização' : 'Disponível';
           statusCell.appendChild(badge);
-          row.append(titleCell, dateCell, statusCell);
+          row.append(titleCell, labelsCell, dateCell, statusCell);
           $('items').appendChild(row);
         }
       }
