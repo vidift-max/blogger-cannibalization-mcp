@@ -28,3 +28,10 @@ test('accepts an explicitly confirmed isolated local PostgreSQL database', () =>
     actualDatabaseName: 'restore_test', host: '127.0.0.1'
   }));
 });
+
+test('fails closed when the database host cannot be verified', () => {
+  assert.throws(() => assertLegacyImportTarget({
+    allowIsolatedTarget: true, expectedDatabaseName: 'restore_test',
+    actualDatabaseName: 'restore_test', host: ''
+  }), /restore_target_host_unverified/);
+});
