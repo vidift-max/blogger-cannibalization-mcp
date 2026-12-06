@@ -137,9 +137,25 @@
     inspectButton.disabled=true;
     sitemapButton.disabled=true;
     const batchSize=Number(document.getElementById('urlLimit').value)||50;
-    let offset=0,total=0,articles=0,pages=0,inspected=0,siteUrl='';
-    const allResults=[];
+    const progressKey='search-console-audit-progress:'+blogSelect.value;
+    let savedProgress=null;
+    try { savedProgress=JSON.parse(localStorage.getItem(progressKey)||'null'); } catch {}
+    const resume=Boolean(savedProgress && savedProgress.offset>0 && savedProgress.offset<savedProgress.total &&
+      window.confirm('Existe uma auditoria interrompida em '+savedProgress.offset+' de '+savedProgress.total+' URLs. Deseja continuar de onde parou?'));
+    if(!resume) localStorage.removeItem(progressKey);
+    let offset=resume?savedProgress.offset:0;
+    let total=resume?savedProgress.total:0;
+    let articles=resume?savedProgress.articles:0;
+    let pages=resume?savedProgress.pages:0;
+    let inspected=offset;
+    let siteUrl=resume?(savedProgress.siteUrl||''):'';
+    const allResults=resume?[]:[];
     try{
+      if(resume){
+        const saved=await jsonFetch('/api/integrations/search-console/inspections?blogId='+encodeURIComponent(blogSelect.value));
+        allResults.push(...saved.inspections);
+        renderRows(allResults);
+      }
       while(true){
         actionStatus.textContent='Preparando inventário completo do blog…';
         const data=await jsonFetch('/api/integrations/search-console/inspect',{
@@ -149,6 +165,9 @@
         total=data.total||0;articles=data.articles||0;pages=data.pages||0;siteUrl=data.siteUrl||siteUrl;
         allResults.push(...(data.results||[]));
         inspected+=data.inspected||0;
+        if(data.hasMore && data.nextOffset!==null) {
+          localStorage.setItem(progressKey,JSON.stringify({offset:data.nextOffset,total,articles,pages,siteUrl}));
+        }
         renderRows(allResults);
         auditSummary.textContent='Inventário: '+articles+' artigos + '+pages+' páginas = '+total+' URLs. Progresso: '+inspected+' de '+total+'.';
         actionStatus.textContent='Lote concluído. '+inspected+' de '+total+' URLs processadas…';
@@ -156,6 +175,7 @@
         if(!data.hasMore || data.nextOffset===null || !data.inspected) break;
         offset=data.nextOffset;
       }
+      localStorage.removeItem(progressKey);
       const counts=allResults.reduce((acc,item)=>{const label=diagnosis(item);acc[label]=(acc[label]||0)+1;return acc;},{});
       const summary=Object.entries(counts).map(([label,count])=>label+': '+count).join(' · ');
       actionStatus.textContent='Auditoria integral concluída: '+inspected+' de '+total+' URLs consultadas em '+(siteUrl||'Search Console')+'.';
@@ -164,7 +184,7 @@
     }catch(error){
       renderRows(allResults);
       displayError(error);
-      auditSummary.textContent='Auditoria interrompida após '+inspected+' de '+(total||'?')+' URLs. Os lotes concluídos permanecem salvos e podem ser retomados.';
+      auditSummary.textContent='Auditoria interrompida após '+inspected+' de '+(total||'?')+' URLs. Os lotes concluídos foram salvos; ao iniciar novamente, a Central oferecerá a opção de continuar de onde parou.';
     }finally{
       inspectButton.disabled=false;
       sitemapButton.disabled=false;
