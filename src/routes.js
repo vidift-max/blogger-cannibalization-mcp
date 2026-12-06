@@ -1132,18 +1132,30 @@ router.get('/catalog', currentUser, async (req, res, next) => {
        ${catalogPaginationClause(values.length)}`,
       [...values, limit, offset]
     );
+    const pageviews = await loadGa4Pageviews(req.user.id, blogId, type);
 
     res.setHeader('Cache-Control', 'no-store');
     res.json({
       blog: owned.rows[0],
       type,
-      items: rows.rows.map(item => ({
-        ...item,
-        hero_image_url: extractHeroImageUrl(item.content_html),
-        labels: Array.isArray(item.labels) ? item.labels : [],
-        labels_available: true,
-        labels_source: type === 'articles' ? 'blogger' : 'internal'
-      })),
+      ga4_views_available: pageviews.available,
+      ga4_views_period: pageviews.period || null,
+      items: rows.rows.map(item => {
+        const normalized = normalizeGa4Url(item.url);
+        const pageviewKey = normalized
+          ? ga4PageviewKey(normalized.hostName, normalized.pagePath)
+          : null;
+        return {
+          ...item,
+          hero_image_url: extractHeroImageUrl(item.content_html),
+          ga4_page_views: pageviews.available && pageviewKey
+            ? (pageviews.counts.get(pageviewKey) ?? null)
+            : null,
+          labels: Array.isArray(item.labels) ? item.labels : [],
+          labels_available: true,
+          labels_source: type === 'articles' ? 'blogger' : 'internal'
+        };
+      }),
       total: count.rows[0]?.total || 0,
       limit,
       offset,
