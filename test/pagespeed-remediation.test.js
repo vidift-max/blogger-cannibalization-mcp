@@ -11,7 +11,11 @@ test('turns Lighthouse opportunities into ranked, approval-required proposals', 
   });
   assert.equal(plan.summary.total, 2);
   assert.equal(plan.actions[0].id, 'render-blocking-resources');
-  assert.equal(plan.actions[0].executionMode, 'proposal_only');
+  assert.equal(plan.actions[0].executionMode, 'recommendation_only');
+  assert.equal(plan.actions[0].persistedProposal, false);
+  assert.equal(plan.actions[0].reviewRequired, true);
+  assert.equal(plan.actions[0].approvalRequired, false);
+  assert.equal(plan.actions[0].targetScope, 'theme_template');
   assert.equal(plan.actions[0].approvalRequired, true);
   assert.equal(plan.summary.automaticExecutionAllowed, 0);
 });
@@ -21,7 +25,8 @@ test('protects third-party scripts and AdSense-related resources from automatic 
     diagnostics: [{ id: 'third-party-summary', title: 'Third-party code' }]
   });
   assert.equal(plan.actions[0].risk, 'third_party_review');
-  assert.equal(plan.actions[0].automaticExecutionAllowed, false);\n  assert.equal(plan.actions[0].targetScope, 'external_script_review');
+  assert.equal(plan.actions[0].automaticExecutionAllowed, false);
+  assert.equal(plan.actions[0].targetScope, 'external_script_review');
   assert.equal(plan.protections.scriptsRemoved, false);
 });
 
