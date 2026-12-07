@@ -60,6 +60,14 @@ a{color:#2563eb;overflow-wrap:anywhere}
 <div id="proposals">Carregando...</div>
 </section>
 
+<section class="card">
+<h2>Verificação de operações interrompidas</h2>
+<p class="muted">Use somente quando uma publicação ou restauração permanecer em andamento por pelo menos 5 minutos. A verificação consulta o HTML atual no Blogger e compara com as duas versões salvas. Ela não publica, restaura nem altera o status da proposta.</p>
+<button id="refreshReconciliation" class="gray" type="button">Atualizar operações em andamento</button>
+<div id="reconciliationList">Carregando operações...</div>
+<div id="reconciliationResult" class="status hidden"></div>
+</section>
+
 <section id="detail" class="card hidden">
 <h2 id="detailTitle">Comparar artigo</h2>
 <p id="detailInfo" class="muted"></p>
@@ -228,6 +236,103 @@ async function loadProposals() {
   } catch (error) {
     $('proposals').textContent = error.message;
     showMessage(error.message, 'error');
+  }
+}
+
+function reconciliationLabel(value) {
+  const labels = {
+    remote_matches_proposed: 'O Blogger corresponde à versão proposta',
+    remote_matches_previous: 'O Blogger corresponde à versão original',
+    remote_differs_from_both: 'O Blogger não corresponde a nenhuma das versões salvas',
+    remote_matches_both: 'As versões original e proposta são idênticas'
+  };
+  return labels[value] || value;
+}
+
+async function loadReconciliation() {
+  $('reconciliationList').textContent = 'Consultando operações em andamento...';
+  try {
+    const response = await fetch('/api/proposals/reconciliation', {
+      credentials: 'same-origin',
+      cache: 'no-store'
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.message || result.error || 'Não foi possível consultar as propostas.');
+    const container = $('reconciliationList');
+    container.replaceChildren();
+    const items = result.proposals || [];
+    if (!items.length) {
+      container.textContent = 'Nenhuma proposta está marcada como publicação ou restauração em andamento.';
+      return;
+    }
+    items.forEach(item => {
+      const card = document.createElement('div');
+      card.className = 'article';
+      const title = document.createElement('h3');
+      title.textContent = item.title || 'Artigo sem título';
+      card.appendChild(title);
+      const info = document.createElement('p');
+      info.className = 'muted';
+      info.textContent = 'Proposta #' + item.id + ' · ' + item.blogName + ' · ' +
+        (item.status === 'applying' ? 'Publicação em andamento' : 'Restauração em andamento');
+      card.appendChild(info);
+      if (item.url) {
+        const link = document.createElement('a');
+        link.href = item.url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = 'Abrir artigo no Blogger';
+        card.appendChild(link);
+      }
+      const button = document.createElement('button');
+      button.className = 'gray';
+      button.textContent = 'Verificar conteúdo no Blogger';
+      button.addEventListener('click', () => reconcileProposal(item.id, button));
+      card.appendChild(button);
+      container.appendChild(card);
+    });
+  } catch (error) {
+    $('reconciliationList').textContent = error.message;
+  }
+}
+
+async function reconcileProposal(id, button) {
+  const token = csrfToken();
+  if (!token) {
+    $('reconciliationResult').textContent = 'Token de segurança não encontrado. Atualize a página e tente novamente.';
+    $('reconciliationResult').classList.remove('hidden');
+    return;
+  }
+  if (!confirm('A verificação fará uma consulta somente de leitura ao Blogger. Faça isso apenas se a operação estiver parada há pelo menos 5 minutos. Continuar?')) return;
+  button.disabled = true;
+  button.textContent = 'Consultando Blogger...';
+  const output = $('reconciliationResult');
+  output.className = 'status';
+  output.textContent = 'Consultando o conteúdo remoto. Nenhuma alteração será enviada ao Blogger.';
+  try {
+    const response = await fetch('/api/proposals/' + encodeURIComponent(id) + '/reconcile', {
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { 'x-csrf-token': token }
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.message || result.error || 'A verificação não foi concluída.');
+    output.textContent =
+      reconciliationLabel(result.classification) + '\n' +
+      'Verificado em: ' + new Date(result.checkedAt).toLocaleString() + '\n' +
+      'Hash remoto: ' + result.remoteHash + '\n' +
+      'Hash original: ' + result.previousHash + '\n' +
+      'Hash proposto: ' + result.proposedHash + '\n\n' +
+      'Resultado apenas informativo. O status não foi alterado. Repita a consulta após um intervalo para confirmar que o conteúdo permaneceu estável. A resolução exige revisão manual.';
+    output.classList.remove('hidden');
+  } catch (error) {
+    output.textContent = error.message;
+    output.className = 'status error';
+    output.classList.remove('hidden');
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Verificar conteúdo no Blogger';
   }
 }
 
@@ -470,6 +575,7 @@ $('approve').addEventListener('click', () => performAction('approve'));
 $('reject').addEventListener('click', () => performAction('reject'));
 $('refresh').addEventListener('click', loadProposals);
 $('recalculateCounts').addEventListener('click', recalculateCounts);
+$('refreshReconciliation').addEventListener('click', loadReconciliation);
 
 $('copyOriginal').addEventListener('click', () =>
   copyHTML('original', 'copyOriginal', '📋 Copiar HTML original')
@@ -480,6 +586,7 @@ $('copyCorrected').addEventListener('click', () =>
 );
 
 loadProposals();
+loadReconciliation();
 })();
 </script>
   <script src="/blogger-shell.js"></script>
