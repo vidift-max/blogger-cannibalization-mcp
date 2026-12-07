@@ -1,6 +1,7 @@
 import express from 'express';
 import { google } from 'googleapis';
 import { analyzeOnPageSeo } from './on-page-audit.js';
+import { inspectRedirectChain } from './redirect-diagnostics.js';
 
 export const SEARCH_CONSOLE_SCOPE = 'https://www.googleapis.com/auth/webmasters.readonly';
 export const SEARCH_CONSOLE_WRITE_SCOPE = 'https://www.googleapis.com/auth/webmasters';
@@ -369,6 +370,51 @@ export function createSearchConsoleRouter({ currentUser, requireCsrf, authForUse
       );
       res.setHeader('Cache-Control', 'no-store');
       return res.json({ inspections: result.rows });
+    } catch (error) { next(error); }
+  });
+
+  router.post('/integrations/search-console/redirect-diagnostics', currentUser, requireCsrf, async (req, res, next) => {
+    try {
+      const blogId = String(req.body?.blogId || '');
+      if (!/^[1-9]\\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
+      const blog = await ownedBlog(req.user.id, blogId);
+      if (!blog) return res.status(404).json({ error: 'blog_not_found' });
+      const parsedBlog = parseBlog(blog);
+      if (!parsedBlog) return res.status(400).json({ error: 'invalid_blog_url' });
+      const stored = await query(
+        `SELECT url,coverage_state,page_fetch_state
+         FROM search_console_inspections
+         WHERE user_id=$1 AND blog_id=$2
+           AND (LOWER(COALESCE(coverage_state,'')) LIKE '%redirect%'
+             OR LOWER(COALESCE(page_fetch_state,'')) LIKE '%redirect%')
+         ORDER BY inspected_at DESC,url
+         LIMIT 50`,
+        [req.user.id, blogId]
+      );
+      const results = [];
+      for (let offset = 0; offset < stored.rows.length; offset += 4) {
+        const batch = stored.rows.slice(offset, offset + 4);
+        const checked = await Promise.all(batch.map(async item => ({
+          ...await inspectRedirectChain(item.url, parsedBlog.host),
+          coverageState: item.coverage_state || '',
+          pageFetchState: item.page_fetch_state || ''
+        })));
+        results.push(...checked);
+      }
+      await audit(req.user.id, 'search_console_redirect_diagnostics_completed', {
+        blogId, checked: results.length,
+        classifications: results.reduce((counts, item) => {
+          counts[item.classification] = (counts[item.classification] || 0) + 1;
+          return counts;
+        }, {})
+      });
+      res.setHeader('Cache-Control', 'no-store');
+      return res.json({
+        blog: { id: blog.id, name: blog.name, url: blog.url },
+        checked: results.length,
+        results,
+        note: 'Diagnóstico somente leitura. Nenhum redirecionamento, artigo ou página foi alterado.'
+      });
     } catch (error) { next(error); }
   });
 
