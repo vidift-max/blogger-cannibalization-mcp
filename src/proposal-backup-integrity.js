@@ -7,9 +7,12 @@ export function hashBackupHtml(value) {
   return sha256(value);
 }
 
-export function verifyProposalBackupIntegrity({
-  previousHtml, proposedHtml, previousHtmlSha256, proposedHtmlSha256, integrityVersion
-}) {
+export function verifyProposalBackupIntegrity(snapshot) {
+  const previousHtml = snapshot.previousHtml ?? snapshot.previous_html;
+  const proposedHtml = snapshot.proposedHtml ?? snapshot.proposed_html;
+  const previousHtmlSha256 = snapshot.previousHtmlSha256 ?? snapshot.previous_html_sha256;
+  const proposedHtmlSha256 = snapshot.proposedHtmlSha256 ?? snapshot.proposed_html_sha256;
+  const integrityVersion = snapshot.integrityVersion ?? snapshot.integrity_version;
   if (integrityVersion !== 1 ||
       typeof previousHtml !== 'string' || typeof proposedHtml !== 'string' ||
       typeof previousHtmlSha256 !== 'string' || typeof proposedHtmlSha256 !== 'string' ||
