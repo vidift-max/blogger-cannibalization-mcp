@@ -38,7 +38,7 @@ export function createIndexingRecoveryRouter({ currentUser, requireCsrf, query, 
   router.get('/integrations/recovery/settings', currentUser, async (req, res, next) => {
     try {
       const blogId = String(req.query.blogId || '');
-      if (!/^[1-9]\\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
+      if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
       const blog = await ownedBlog(req.user.id, blogId);
       if (!blog) return res.status(404).json({ error: 'pilot_blog_not_found' });
       const saved = await query(
@@ -62,7 +62,7 @@ export function createIndexingRecoveryRouter({ currentUser, requireCsrf, query, 
   router.post('/integrations/recovery/settings', currentUser, requireCsrf, async (req, res, next) => {
     try {
       const blogId = String(req.body?.blogId || '');
-      if (!/^[1-9]\\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
+      if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
       const blog = await ownedBlog(req.user.id, blogId);
       if (!blog) return res.status(404).json({ error: 'pilot_blog_not_found' });
       const { automaticRecoveryEnabled, adsenseMonitoringEnabled, intervalHours } = req.body || {};
@@ -93,7 +93,7 @@ export function createIndexingRecoveryRouter({ currentUser, requireCsrf, query, 
   router.post('/integrations/recovery/run', currentUser, requireCsrf, async (req, res, next) => {
     try {
       const blogId = String(req.body?.blogId || '');
-      if (!/^[1-9]\\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
+      if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
       const blog = await ownedBlog(req.user.id, blogId);
       if (!blog) return res.status(404).json({ error: 'pilot_blog_not_found' });
       const [catalog, inspections, settingsResult] = await Promise.all([
@@ -169,7 +169,7 @@ export function createIndexingRecoveryRouter({ currentUser, requireCsrf, query, 
   router.get('/integrations/recovery/latest', currentUser, async (req, res, next) => {
     try {
       const blogId = String(req.query.blogId || '');
-      if (!/^[1-9]\\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
+      if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
       const blog = await ownedBlog(req.user.id, blogId);
       if (!blog) return res.status(404).json({ error: 'pilot_blog_not_found' });
       const saved = await query(
