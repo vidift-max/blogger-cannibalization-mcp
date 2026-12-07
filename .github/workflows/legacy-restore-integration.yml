@@ -26,6 +26,7 @@ jobs:
           --health-retries 12
     env:
       LEGACY_RESTORE_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/legacy_restore_test
+      PROPOSAL_CONCURRENCY_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/legacy_restore_test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -33,3 +34,4 @@ jobs:
           node-version: 22
       - run: npm install --no-audit --no-fund
       - run: node --test test/legacy-importer-postgres.test.js
+      - run: node --test test/proposal-lifecycle-postgres.test.js
