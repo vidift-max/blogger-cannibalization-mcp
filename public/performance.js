@@ -88,6 +88,21 @@
       scores.appendChild(metric(label, report.categories[key], '/100'));
     }
     result.appendChild(scores);
+    if (report.fieldData) {
+      const fieldHeading = document.createElement('h3');
+      fieldHeading.textContent = 'Experiência real de usuários (CrUX)';
+      result.appendChild(fieldHeading);
+      const fieldStatus = document.createElement('p');
+      fieldStatus.className = 'muted';
+      fieldStatus.textContent = 'Classificação geral: ' + (report.fieldData.overallCategory || 'não informada') + '. Os dados de campo podem não existir para URLs com pouco tráfego.';
+      result.appendChild(fieldStatus);
+      const fieldGrid = document.createElement('div');
+      fieldGrid.className = 'grid';
+      for (const [id, item] of Object.entries(report.fieldData.metrics || {})) {
+        fieldGrid.appendChild(metric(id.replaceAll('_',' '), item.percentile, ' ms · ' + (item.category || '')));
+      }
+      result.appendChild(fieldGrid);
+    }
     const heading = document.createElement('h3');
     heading.textContent = 'Métricas de laboratório — ' + (data.strategy === 'mobile' ? 'Celular' : 'Computador');
     result.appendChild(heading);
