@@ -11,7 +11,6 @@
       {href:'/articles.html',label:'Artigos',icon:'▤',match:p=>p==='/articles.html'},
       {href:'/pages.html',label:'Páginas',icon:'▧',match:p=>p==='/pages.html'},
       {href:'/theme.html',label:'Tema',icon:'◈',match:p=>p==='/theme.html'},
-      {href:'/corrections-center.html',label:'Central de Correções',icon:'✓',match:p=>p==='/corrections-center.html'},
       {href:'/settings.html',label:'Configurações',icon:'⚙',match:p=>p==='/settings.html'||['/analysis.html','/corrections.html','/proposals.html'].includes(p)}
     ];
     const shell=document.createElement('div');
