@@ -45,7 +45,7 @@
         button.hidden = true;
         return;
       }
-      if (data.proposalLifecycleReady && data.internalPageLabelsReady && data.ga4PageviewsReady && data.searchConsoleIndexingReady && data.searchConsoleInspectionErrorsReady && data.onPageAuditRunsReady && data.searchConsoleRedirectDiagnosticsReady) {
+      if (data.proposalLifecycleReady && data.internalPageLabelsReady && data.ga4PageviewsReady && data.searchConsoleIndexingReady && data.searchConsoleInspectionErrorsReady && data.onPageAuditRunsReady && data.searchConsoleRedirectDiagnosticsReady && data.indexingRecoveryReady) {
         message.textContent = 'Estrutura atualizada. Propostas, integrações e históricos de auditoria estão prontos.';
         button.hidden = true;
         return;
@@ -62,7 +62,9 @@
               ? 'A estrutura de persistência dos erros de inspeção está pendente. Ela guarda os erros por URL no histórico, sem modificar artigos ou páginas publicados.'
               : !data.onPageAuditRunsReady
                 ? 'A estrutura do histórico de auditoria SEO do conteúdo está pendente. Ela salva relatórios no banco sem modificar artigos ou páginas publicados.'
-                : 'A estrutura de verificação atual de redirecionamentos está pendente. Ela salva somente diagnósticos HTTP para separar erros antigos do Google de redirecionamentos atuais.';
+                : !data.searchConsoleRedirectDiagnosticsReady
+                  ? 'A estrutura de verificação atual de redirecionamentos está pendente. Ela salva somente diagnósticos HTTP para separar erros antigos do Google de redirecionamentos atuais.'
+                  : 'A estrutura do monitoramento de indexação e relatórios AdSense está pendente. Ela cria somente tabelas internas de configurações e relatórios, sem alterar artigos, anúncios, URLs ou redirecionamentos.';
       button.hidden = false;
       button.onclick = async () => {
         if (!window.confirm('Confirma aplicar as migrações pendentes de segurança no banco configurado para esta aplicação? Nenhum artigo será publicado ou modificado.')) return;
