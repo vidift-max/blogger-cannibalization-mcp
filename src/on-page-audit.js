@@ -66,7 +66,7 @@ export function analyzeOnPageSeo(items, blogUrl) {
     else if (title.length > 70) add('long_title','BAIXA','Título longo para revisão','Avaliar se o título pode ficar mais direto sem perder contexto ou precisão.');
 
     if (!words) add('empty_content','ALTA','Conteúdo sem texto detectável','Verificar se o corpo foi sincronizado corretamente e se a página realmente possui conteúdo útil.');
-    else if (words < 250) add('short_content_review','MÉDIA','Conteúdo curto — revisar intenção e utilidade','Avaliar se a página responde completamente à necessidade do leitor. 250 palavras é apenas um alerta interno, não uma exigência do Google.');
+    else if (words < 250) add('short_content_review','MÉDIA','Conteúdo curto — revisar intenção e utilidade','Avaliar se a página responde completamente à necessidade do leitor. 250 palavras é apenas um alerta interno; não é uma exigência do Google.');
 
     const missingAlt = imagesWithoutAlt(html);
     if (missingAlt) add('images_missing_alt','MÉDIA',missingAlt+' imagem(ns) sem texto alternativo','Adicionar texto alternativo descritivo às imagens informativas; imagens decorativas podem usar alt vazio intencionalmente.');
