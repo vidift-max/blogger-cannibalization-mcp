@@ -297,7 +297,8 @@ async function streamDatabaseExport(req, res, next, exportPool, { preserveArchiv
        JOIN pg_namespace extension_schema ON extension_schema.oid = extension_info.extnamespace
        ORDER BY extension_info.extname`
     );
-    archive = (await import('archiver')).default('zip', { zlib: { level: 1 } });
+    const { ZipArchive } = await import('archiver');
+    archive = new ZipArchive({ zlib: { level: 1 } });
     output = createWriteStream(archivePath, { flags: 'wx' });
     const outputDone = finished(output);
     outputDone.catch(() => {});

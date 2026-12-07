@@ -5,7 +5,7 @@ import { createWriteStream } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import archiver from 'archiver';
+import { ZipArchive } from 'archiver';
 import pg from 'pg';
 import { restoreLegacyArchive } from '../src/legacy-importer.js';
 
@@ -142,7 +142,7 @@ async function buildFixtureArchive(client, directory) {
   ];
   const archivePath = join(directory, 'legacy-fixture.zip');
   const output = createWriteStream(archivePath);
-  const zip = archiver('zip', { zlib: { level: 6 } });
+  const zip = new ZipArchive({ zlib: { level: 6 } });
   const closed = new Promise((resolve, reject) => {
     output.once('close', resolve);
     output.once('error', reject);

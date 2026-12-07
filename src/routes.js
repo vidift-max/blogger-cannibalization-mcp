@@ -1,6 +1,6 @@
 import express from 'express';
 import crypto from 'node:crypto';
-import archiver from 'archiver';
+import { ZipArchive } from 'archiver';
 import { google } from 'googleapis';
 import { createZipImportRouter } from './zip-import.js';
 import { createCorrectionBatchesRouter } from './correction-batches.js';
@@ -1961,7 +1961,7 @@ router.get(
         'no-store'
       );
 
-      const archive = archiver('zip', {
+      const archive = new ZipArchive({
         zlib: {
           level: 9
         }
