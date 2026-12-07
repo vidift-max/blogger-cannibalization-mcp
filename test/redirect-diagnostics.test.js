@@ -64,3 +64,17 @@ test('returns a bounded network error', async () => {
   );
   assert.equal(result.classification, 'network_error');
 });
+
+test('uses a minimal range GET when the origin does not support HEAD', async () => {
+  const methods = [];
+  const result = await inspectRedirectChain(
+    'https://www.smarttravelfinance.com/a',
+    'smarttravelfinance.com',
+    async (_url, options) => {
+      methods.push(options.method);
+      return response(options.method === 'HEAD' ? 405 : 200);
+    }
+  );
+  assert.deepEqual(methods, ['HEAD', 'GET']);
+  assert.equal(result.classification, 'no_redirect');
+});
