@@ -28,6 +28,10 @@ test('migration action is located in settings and gated by server authorization'
   assert.ok(route.includes('proposal_backup_integrity_ready'));
   assert.ok(route.includes('proposalBackupIntegrityReady'));
   assert.ok(settingsScript.includes('data.proposalBackupIntegrityReady'));
+  assert.ok(route.includes('014_pagespeed_batches.sql'));
+  assert.ok(route.includes('pagespeedBatchesReady'));
+  assert.ok(settingsScript.includes('data.pagespeedBatchesReady'));
+  assert.ok(settingsScript.includes('014_pagespeed_batches.sql'));
   assert.ok(settings.includes('hashes SHA-256'));
 });
 
