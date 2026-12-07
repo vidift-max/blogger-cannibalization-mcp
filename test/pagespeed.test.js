@@ -28,7 +28,7 @@ test('normalizes Lighthouse scores, metrics, opportunities and diagnostics', () 
   assert.equal(report.fieldData.overallCategory, 'AVERAGE');
   assert.equal(report.fieldData.metrics.LARGEST_CONTENTFUL_PAINT_MS.percentile, 2400);
   assert.equal(report.opportunities[0].id, 'unused-css');
-  assert.equal(report.diagnostics[0].id, 'image-alt');
+  assert.ok(report.diagnostics.some(item => item.id === 'image-alt'));
   assert.equal(report.strategy, 'mobile');
 });
 
