@@ -44,7 +44,7 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
   );
 
   if (!authorized) {
-    return res.json({ authorized: false, proposalLifecycleReady: null });
+    return res.json({ authorized: false, proposalLifecycleReady: null, indexingRecoveryReady: null });
   }
 
   try {
@@ -82,6 +82,7 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
       searchConsoleInspectionErrorsReady,
       onPageAuditRunsReady,
       searchConsoleRedirectDiagnosticsReady,
+      indexingRecoveryReady,
       requiresAction: !proposalLifecycleReady || !internalPageLabelsReady || !ga4PageviewsReady || !searchConsoleIndexingReady || !searchConsoleInspectionErrorsReady || !onPageAuditRunsReady || !searchConsoleRedirectDiagnosticsReady || !indexingRecoveryReady
     });
   } catch (error) {
