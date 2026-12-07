@@ -1371,7 +1371,7 @@ router.get('/integrations/corrections/blogs', currentUser, async (req, res, next
 router.get('/integrations/corrections/overview', currentUser, async (req, res, next) => {
   try {
     const blogId = String(req.query.blogId || '');
-    if (!/^[1-9]\\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
+    if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
     const owned = await query(
       'SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2',
       [blogId, req.user.id]
