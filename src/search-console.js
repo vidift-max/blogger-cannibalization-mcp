@@ -162,7 +162,7 @@ export function createSearchConsoleRouter({ currentUser, requireCsrf, authForUse
   router.get('/integrations/search-console/on-page-audit/latest', currentUser, async (req,res,next)=>{
     try{
       const blogId=String(req.query.blogId||'');
-      if(!/^[1-9]\\d*$/.test(blogId))return res.status(400).json({error:'invalid_blog_id'});
+      if(!/^[1-9]\d*$/.test(blogId))return res.status(400).json({error:'invalid_blog_id'});
       const blog=await ownedBlog(req.user.id,blogId);
       if(!blog)return res.status(404).json({error:'blog_not_found'});
       const saved=await query(
