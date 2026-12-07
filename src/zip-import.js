@@ -461,10 +461,8 @@ export function createZipImportRouter({
     currentUser,
     async (req, res, next) => {
       try {
-        const proposalId = String(req.params.id || '');
-        if (!/^[1-9]\d*$/.test(proposalId)) {
-          return res.status(400).json({ error: 'invalid_proposal_id' });
-        }
+        const proposalId = parsePositiveBigIntId(req.params.id);
+        if (!proposalId) return res.status(400).json({ error: 'invalid_proposal_id' });
         const result = await query(
           `SELECT
              pb.id,
