@@ -18,8 +18,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Generate lockfile from declared dependency ranges
-        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Install exact locked dependency tree
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Run npm audit and preserve full report
         shell: bash
         run: |
