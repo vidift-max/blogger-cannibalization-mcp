@@ -137,7 +137,7 @@
     body.replaceChildren();
     if (!rows.length) {
       const tr=document.createElement('tr'),td=document.createElement('td');
-      td.colSpan=10;td.textContent='Nenhum resultado disponível.';tr.appendChild(td);body.appendChild(tr);renderRemediationPlan([]);return;
+      td.colSpan=11;td.textContent='Nenhum resultado disponível.';tr.appendChild(td);body.appendChild(tr);renderRemediationPlan([]);return;
     }
     for (const item of rows) {
       const tr=document.createElement('tr');
@@ -155,7 +155,8 @@
         userCanonical || '—',
         googleCanonical || '—',
         d.action,
-        (item.lastCrawlTime || item.last_crawl_time) ? new Date(item.lastCrawlTime || item.last_crawl_time).toLocaleString('pt-BR') : '—'
+        (item.lastCrawlTime || item.last_crawl_time) ? new Date(item.lastCrawlTime || item.last_crawl_time).toLocaleString('pt-BR') : '—',
+        (item.inspectedAt || item.inspected_at) ? new Date(item.inspectedAt || item.inspected_at).toLocaleString('pt-BR') : '—'
       ];
       values.forEach((value,index)=>{
         const td=document.createElement('td');
@@ -251,7 +252,9 @@
     const progressKey='search-console-audit-progress:'+blogSelect.value;
     let savedProgress=null;
     try { savedProgress=JSON.parse(localStorage.getItem(progressKey)||'null'); } catch {}
-    const resume=Boolean(savedProgress && savedProgress.offset>0 && savedProgress.offset<savedProgress.total &&
+    const resumableProgress=Boolean(savedProgress && savedProgress.offset>0 && savedProgress.offset<savedProgress.total &&
+      Array.isArray(savedProgress.results) && savedProgress.results.length===savedProgress.offset);
+    const resume=Boolean(resumableProgress &&
       window.confirm('Existe uma auditoria interrompida em '+savedProgress.offset+' de '+savedProgress.total+' URLs. Deseja continuar de onde parou?'));
     if(!resume) localStorage.removeItem(progressKey);
     let offset=resume?savedProgress.offset:0;
@@ -260,13 +263,9 @@
     let pages=resume?savedProgress.pages:0;
     let inspected=offset;
     let siteUrl=resume?(savedProgress.siteUrl||''):'';
-    const allResults=resume?[]:[];
+    const allResults=resume && Array.isArray(savedProgress.results) ? savedProgress.results : [];
     try{
-      if(resume){
-        const saved=await jsonFetch('/api/integrations/search-console/inspections?blogId='+encodeURIComponent(blogSelect.value));
-        allResults.push(...saved.inspections);
-        renderRows(allResults);
-      }
+      if(resume) renderRows(allResults);
       while(true){
         actionStatus.textContent = offset === 0
           ? (totalMode ? 'Auditoria TOTAL: inventariando todos os artigos e páginas. O sistema consultará tudo em lotes automáticos de até 50 URLs…' : 'Inventariando artigos e páginas e iniciando o primeiro lote de até '+batchSize+' URLs. A consulta ao Google pode levar alguns instantes…')
@@ -278,10 +277,11 @@
         });
         total=data.total||0;articles=data.articles||0;pages=data.pages||0;siteUrl=data.siteUrl||siteUrl;
         auditSummary.textContent='Inventário encontrado: '+articles+' artigos + '+pages+' páginas = '+total+' URLs. '+(totalMode?'Modo Total: percorrendo todo o inventário':'Consultando o inventário completo em lotes de até '+batchSize)+' URLs.';
-        allResults.push(...(data.results||[]));
+        const batchInspectedAt = data.inspectedAt || new Date().toISOString();
+        allResults.push(...(data.results||[]).map(item=>({...item,inspected_at:item.inspected_at||item.inspectedAt||batchInspectedAt})));
         inspected+=data.inspected||0;
         if(data.hasMore && data.nextOffset!==null) {
-          localStorage.setItem(progressKey,JSON.stringify({offset:data.nextOffset,total,articles,pages,siteUrl}));
+          localStorage.setItem(progressKey,JSON.stringify({offset:data.nextOffset,total,articles,pages,siteUrl,results:allResults}));
         }
         renderRows(allResults);
         auditSummary.textContent='Inventário: '+articles+' artigos + '+pages+' páginas = '+total+' URLs. '+(totalMode?'Modo Total · ':'')+'Progresso: '+inspected+' de '+total+'.';
