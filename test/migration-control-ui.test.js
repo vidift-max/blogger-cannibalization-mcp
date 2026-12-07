@@ -25,6 +25,10 @@ test('migration action is located in settings and gated by server authorization'
   assert.ok(route.includes('proposalLifecycleReady'));
   assert.ok(route.includes('ga4_pageviews_ready'));
   assert.ok(settingsScript.includes('data.ga4PageviewsReady'));
+  assert.ok(route.includes('proposal_backup_integrity_ready'));
+  assert.ok(route.includes('proposalBackupIntegrityReady'));
+  assert.ok(settingsScript.includes('data.proposalBackupIntegrityReady'));
+  assert.ok(settings.includes('hashes SHA-256'));
 });
 
 test('migration status endpoint does not disclose details to unauthorized users', () => {
