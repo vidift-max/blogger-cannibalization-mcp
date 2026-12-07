@@ -455,6 +455,23 @@
     for(const [label,value] of Object.entries(report.indexing||{})){
       const p=document.createElement('p');p.className='muted';p.textContent=label+': '+(value??'—');recoveryReport.appendChild(p);
     }
+    if(report.seoIntelligence){
+      const intelligence=report.seoIntelligence;
+      const stats=intelligence.summary||{};
+      const heading=document.createElement('h3');heading.textContent='Diagnóstico inteligente priorizado';recoveryReport.appendChild(heading);
+      const overview=document.createElement('p');
+      overview.textContent=(stats.pagesWithFindings||0)+' URLs com sinais · '+(stats.critical||0)+' críticas · '+(stats.high||0)+' altas · '+(stats.medium||0)+' médias · '+(stats.low||0)+' baixas · '+(stats.requiresFreshInspection||0)+' precisam de dados atualizados.';
+      recoveryReport.appendChild(overview);
+      for(const item of (intelligence.cases||[]).slice(0,10)){
+        const card=document.createElement('article');card.className='remediation-item';
+        const title=document.createElement('h4');title.textContent=item.priority+' · '+item.diagnosis+' · pontuação '+item.score+'/100';card.appendChild(title);
+        const url=document.createElement('p');url.className='muted';url.textContent=item.url;card.appendChild(url);
+        const reason=document.createElement('p');reason.textContent='Sinais: '+item.signals.map(signal=>signal.code.replace(/_/g,' ')).join(', ')+' · evidência: '+item.confidence+' · atualização: '+item.freshness;card.appendChild(reason);
+        const next=document.createElement('p');next.textContent='Próximo passo recomendado: '+item.nextStep;card.appendChild(next);
+        recoveryReport.appendChild(card);
+      }
+      const note=document.createElement('p');note.className='muted';note.textContent='A pontuação organiza prioridades e não representa uma previsão de ranking. Evidências antigas ou ausentes exigem nova inspeção antes de decidir.';recoveryReport.appendChild(note);
+    }
     if(report.remediationPlan){
       const plan=report.remediationPlan;
       const p=document.createElement('p');p.textContent='Plano de recuperação: '+plan.summary.total+' ações identificadas · '+plan.summary.diagnosticOnly+' diagnósticos somente leitura · '+plan.summary.approvalRequired+' ações que exigem aprovação. Nenhuma alteração foi executada.';recoveryReport.appendChild(p);
