@@ -70,7 +70,7 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
     const searchConsoleIndexingReady = migration.rows[0]?.search_console_indexing_ready === true;
     const searchConsoleInspectionErrorsReady = migration.rows[0]?.search_console_inspection_errors_ready === true;
     const onPageAuditRunsReady = migration.rows[0]?.on_page_audit_runs_ready === true;
-    const searchConsoleRedirectDiagnosticsReady = migration.rows[0]?.search_console_redirect_diagnostics_ready === true;
+    const searchConsoleRedirectDiagnosticsReady = migration.rows[0]?.search_console_redirect_diagnostics_ready === true;\n    const indexingRecoveryReady = migration.rows[0]?.indexing_recovery_ready === true;
     return res.json({
       authorized: true,
       proposalLifecycleReady,
@@ -80,7 +80,7 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
       searchConsoleInspectionErrorsReady,
       onPageAuditRunsReady,
       searchConsoleRedirectDiagnosticsReady,
-      requiresAction: !proposalLifecycleReady || !internalPageLabelsReady || !ga4PageviewsReady || !searchConsoleIndexingReady || !searchConsoleInspectionErrorsReady || !onPageAuditRunsReady || !searchConsoleRedirectDiagnosticsReady
+      requiresAction: !proposalLifecycleReady || !internalPageLabelsReady || !ga4PageviewsReady || !searchConsoleIndexingReady || !searchConsoleInspectionErrorsReady || !onPageAuditRunsReady || !searchConsoleRedirectDiagnosticsReady || !indexingRecoveryReady
     });
   } catch (error) {
     next(error);
