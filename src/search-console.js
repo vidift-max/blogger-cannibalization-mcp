@@ -130,13 +130,18 @@ export function createSearchConsoleRouter({ currentUser, requireCsrf, authForUse
         return res.status(503).json({ error: 'blogger_catalog_sync_unavailable' });
       }
       const result = await syncBlog(req.user.id, blog.blogger_blog_id);
+      const syncDetails = Array.isArray(result.results) ? result.results[0] : result;
+      const syncStatus = syncDetails?.status || 'completed';
       await audit(req.user.id, 'search_console_blog_catalog_refreshed', {
         blogId, bloggerBlogId: String(blog.blogger_blog_id),
-        postsSeen: result.posts_seen || 0, pagesSeen: result.pages_seen || 0,
-        status: result.status || 'completed'
+        postsSeen: syncDetails?.posts_seen || 0, pagesSeen: syncDetails?.pages_seen || 0,
+        status: syncStatus
       });
+      if (syncStatus === 'error') {
+        return res.status(502).json({ error: 'blogger_catalog_sync_failed', detail: syncDetails.error || 'sync_failed' });
+      }
       res.setHeader('Cache-Control', 'no-store');
-      return res.json({ ok: true, blog: { id: blog.id, name: blog.name }, result });
+      return res.json({ ok: true, blog: { id: blog.id, name: blog.name }, result, syncDetails });
     } catch (error) { next(error); }
   });
 
