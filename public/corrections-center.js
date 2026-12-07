@@ -53,7 +53,7 @@
       for(const signal of item.signals||[]) {
         addFinding(map,{
           url:item.url,code:signal.code,title:item.diagnosis,area:(item.categories||[]).join(', ')||'SEO / Indexação',
-          priority:String(signal.priority||item.priority||'low').toLowerCase(),
+          priority:priorityValue(signal.priority||item.priority||'low'),
           action:item.nextStep,reason:item.diagnosis,date:recoveryRow?.created_at,
           source:signal.source==='search_console'?'Search Console':'Inteligência SEO',
           evidence:item.evidence||[],freshness:item.freshness
