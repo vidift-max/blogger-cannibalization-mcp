@@ -32,7 +32,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 <label for="blogSelect">Blog</label><select id="blogSelect"><option value="">Carregando blogs…</option></select>
 <label for="urlLimit">URLs por lote (automático até concluir)</label>
 <select id="urlLimit"><option value="10">10</option><option value="20">20</option><option value="50" selected>50</option><option value="all">Total (Tudo)</option></select>
-<button id="inspectButton" type="button">Inspecionar indexação</button>
+<button id="syncCatalogButton" type="button">Atualizar catálogo deste blog</button>\n<button id="inspectButton" type="button">Inspecionar indexação</button>
 <button id="sitemapButton" type="button">Enviar sitemap.xml</button>
 <button id="authorizeSitemapButton" type="button" hidden>Autorizar envio de sitemap</button>
 </div>
@@ -41,7 +41,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 </section>
 <section class="card">
 <h2>Resultados e correções necessárias</h2>
-<p class="muted">Todos os artigos e páginas publicados no catálogo sincronizado serão consultados em lotes automáticos de até 50 URLs. Os resultados são salvos para comparação entre auditorias.</p>
+<p class="muted">Atualize o catálogo de um único blog a partir do Blogger sem alterar publicações. Depois, inspecione todos os artigos e páginas em lotes automáticos de até 50 URLs.</p>
 <div id="remediationSummary" aria-live="polite"><p class="muted">O plano de resolução será montado após a inspeção.</p></div>
 <div class="table-wrap"><table><thead><tr><th>Tipo</th><th>URL</th><th>Diagnóstico</th><th>Prioridade</th><th>Estado de indexação</th><th>Robots / rastreamento</th><th>Canonical declarado</th><th>Canonical do Google</th><th>Próxima ação recomendada</th><th>Último rastreamento</th></tr></thead><tbody id="resultsBody"><tr><td colspan="10">Nenhuma auditoria carregada.</td></tr></tbody></table></div>
 </section>
