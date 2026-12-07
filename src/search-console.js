@@ -51,7 +51,7 @@ function statusOf(result = {}) {
   };
 }
 
-export function createSearchConsoleRouter({ currentUser, requireCsrf, authForUser, query, audit }) {
+export function createSearchConsoleRouter({ currentUser, requireCsrf, authForUser, query, audit, syncBlog }) {
   const router = express.Router();
 
   async function requireScope(userId, write = false) {
