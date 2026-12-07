@@ -44,7 +44,7 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
   );
 
   if (!authorized) {
-    return res.json({ authorized: false, proposalLifecycleReady: null, indexingRecoveryReady: null });
+    return res.json({ authorized: false, proposalLifecycleReady: null });
   }
 
   try {
