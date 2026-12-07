@@ -330,7 +330,11 @@
         no_redirect: 'Sem redirecionamento',
         http_error: 'Resposta HTTP de erro',
         network_error: 'Falha de rede/tempo limite',
-        too_many_redirects: 'Limite de redirecionamentos excedido'
+        too_many_redirects: 'Limite de redirecionamentos excedido',
+        redirect_without_location: 'Resposta de redirecionamento sem destino',
+        invalid_location: 'Destino de redirecionamento inválido',
+        blocked_url: 'URL bloqueada por segurança',
+        invalid_url: 'URL inválida'
       };
       for (const item of data.results || []) {
         const card = document.createElement('article');
@@ -338,12 +342,23 @@
         const heading = document.createElement('h3');
         heading.textContent = (labels[item.classification] || item.classification) + ' · ' + (item.statusCode || item.status || '—');
         card.appendChild(heading);
-        const link = document.createElement('a');
-        link.href = item.url;
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        link.textContent = item.url;
-        card.appendChild(link);
+        let safeUrl = null;
+        try {
+          const parsed = new URL(item.url);
+          if (['http:', 'https:'].includes(parsed.protocol)) safeUrl = parsed.href;
+        } catch {}
+        if (safeUrl) {
+          const link = document.createElement('a');
+          link.href = safeUrl;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.textContent = item.url;
+          card.appendChild(link);
+        } else {
+          const source = document.createElement('p');
+          source.textContent = item.url || 'URL inválida';
+          card.appendChild(source);
+        }
         const detail = document.createElement('p');
         detail.textContent = 'Destino final: ' + (item.finalUrl || 'não determinado') + ' · Etapas: ' + (item.chain || []).length;
         card.appendChild(detail);
