@@ -2,7 +2,8 @@
   const status = document.getElementById('connectionStatus');
   const authorize = document.getElementById('authorizeButton');
   const blogSelect = document.getElementById('blogSelect');
-  const inspectButton = document.getElementById('inspectButton');\n  const syncCatalogButton = document.getElementById('syncCatalogButton');
+  const inspectButton = document.getElementById('inspectButton');
+  const syncCatalogButton = document.getElementById('syncCatalogButton');
   const sitemapButton = document.getElementById('sitemapButton');
   const authorizeSitemapButton = document.getElementById('authorizeSitemapButton');
   const actionStatus = document.getElementById('actionStatus');
