@@ -36,7 +36,7 @@ test('fails closed when the database host cannot be verified', () => {
   }), /restore_target_host_unverified/);
 });
 
-import archiver from 'archiver';
+import { ZipArchive } from 'archiver';
 import { createHash } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -104,7 +104,7 @@ async function createValidArchiveFixture() {
     }))]
   ];
   const output = createWriteStream(archivePath);
-  const zip = archiver('zip', { zlib: { level: 6 } });
+  const zip = new ZipArchive({ zlib: { level: 6 } });
   const closed = new Promise((resolve, reject) => {
     output.once('close', resolve);
     output.once('error', reject);
