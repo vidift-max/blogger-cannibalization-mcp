@@ -281,5 +281,14 @@
   blogSelect.addEventListener('change',()=>loadUrls().catch(showError));
   mobileRun.addEventListener('click',()=>run('mobile',mobileRun));
   desktopRun.addEventListener('click',()=>run('desktop',desktopRun));
-  loadBlogs().then(()=>{status.textContent='Catálogo carregado. Escolha uma URL para analisar.';}).catch(showError);
+  loadBlogs().then(async ()=>{
+    status.textContent='Catálogo carregado. Escolha uma URL para analisar.';
+    activeBatchId = localStorage.getItem('pagespeedActiveBatch:' + blogSelect.value);
+    if (activeBatchId) {
+      try {
+        const batch = await loadBatch();
+        if (batch && (batch.pending > 0 || batch.running > 0 || ['queued','running'].includes(batch.status))) scheduleBatchStep(0);
+      } catch (error) { batchStatus.textContent = 'Não foi possível recuperar a fila: ' + error.message; }
+    }
+  }).catch(showError);
 })();
