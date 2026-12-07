@@ -29,6 +29,7 @@ import { analyzeOnPageSeo } from './on-page-audit.js';
 import { countChangedSections } from './diff-count.js';
 import { createBloggerSyncService } from './blogger-sync.js';
 import { transitionProposalStatus, compareProposalRemoteHtml } from './proposal-lifecycle.js';
+import { hashBackupHtml, verifyProposalBackupIntegrity, proposalBackupIntegritySchemaReady } from './proposal-backup-integrity.js';
 import { parsePositiveBigIntId } from './route-ids.js';
 import { createProposalReconciliationRouter } from './proposal-reconciliation.js';
 import { catalogPaginationClause } from './catalog-pagination.js';
@@ -2082,6 +2083,12 @@ router.post(
   requireCsrf,
   async (req, res, next) => {
     try {
+      if (!await proposalBackupIntegritySchemaReady(query)) {
+        return res.status(503).json({
+          error: 'proposal_backup_integrity_migration_pending',
+          message: 'A proteção de integridade dos backups precisa ser habilitada em Configurações antes de criar novas propostas.'
+        });
+      }
       const { html } = req.body || {};
 
       if (
@@ -2128,9 +2135,13 @@ router.post(
           post_id,
           previous_html,
           proposed_html,
-          change_count
+          change_count,
+          previous_html_sha256,
+          proposed_html_sha256,
+          integrity_version,
+          integrity_recorded_at
         )
-        VALUES($1,$2,$3,$4,$5)
+        VALUES($1,$2,$3,$4,$5,$6,$7,1,now())
         RETURNING
           id,
           status,
@@ -2141,7 +2152,9 @@ router.post(
           r.rows[0].id,
           previousHtml,
           html,
-          changeCount
+          changeCount,
+          hashBackupHtml(previousHtml),
+          hashBackupHtml(html)
         ]
       );
 
@@ -2338,6 +2351,9 @@ router.post(
     try {
       const proposalId = parsePositiveBigIntId(req.params.id);
       if (!proposalId) return res.status(400).json({ error: 'invalid_proposal_id' });
+      if (!await proposalBackupIntegritySchemaReady(query)) {
+        return res.status(503).json({ error: 'proposal_backup_integrity_migration_pending' });
+      }
       client = await pool.connect();
       await client.query('BEGIN');
       const selected = await client.query(
@@ -2362,6 +2378,14 @@ router.post(
       if (row.status !== 'pending') {
         await client.query('ROLLBACK');
         return res.status(409).json({ error: 'proposal_not_pending', status: row.status });
+      }
+      const backupIntegrity = verifyProposalBackupIntegrity(row);
+      if (!backupIntegrity.valid) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({
+          error: backupIntegrity.reason === 'integrity_mismatch' ? 'proposal_backup_integrity_mismatch' : 'proposal_backup_integrity_unverified',
+          message: 'O backup original ou corrigido não possui integridade SHA-256 confirmada. Nenhuma alteração foi enviada ao Blogger.'
+        });
       }
 
       claimed = await transitionProposalStatus(client, {
@@ -2474,6 +2498,9 @@ router.post(
     try {
       const proposalId = parsePositiveBigIntId(req.params.id);
       if (!proposalId) return res.status(400).json({ error: 'invalid_proposal_id' });
+      if (!await proposalBackupIntegritySchemaReady(query)) {
+        return res.status(503).json({ error: 'proposal_backup_integrity_migration_pending' });
+      }
       client = await pool.connect();
       await client.query('BEGIN');
       const selected = await client.query(
@@ -2497,6 +2524,14 @@ router.post(
       if (row.status !== 'applied') {
         await client.query('ROLLBACK');
         return res.status(409).json({ error: 'backup_not_applied', status: row.status });
+      }
+      const backupIntegrity = verifyProposalBackupIntegrity(row);
+      if (!backupIntegrity.valid) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({
+          error: backupIntegrity.reason === 'integrity_mismatch' ? 'proposal_backup_integrity_mismatch' : 'proposal_backup_integrity_unverified',
+          message: 'O backup original ou corrigido não possui integridade SHA-256 confirmada. Nenhuma restauração foi enviada ao Blogger.'
+        });
       }
 
       claimed = await transitionProposalStatus(client, {

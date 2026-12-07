@@ -1,6 +1,7 @@
 import express from 'express';
 import { createHash } from 'node:crypto';
 import { parsePositiveBigIntId } from './route-ids.js';
+import { verifyProposalBackupIntegrity, proposalBackupIntegritySchemaReady } from './proposal-backup-integrity.js';
 
 export function hashProposalHtml(value) {
   return createHash('sha256').update(String(value ?? ''), 'utf8').digest('hex');
@@ -98,9 +99,13 @@ export function createProposalReconciliationRouter({
     try {
       const id = parsePositiveBigIntId(req.params.id);
       if (!id) return res.status(400).json({ error: 'invalid_proposal_id' });
+      if (!await proposalBackupIntegritySchemaReady(query)) {
+        return res.status(503).json({ error: 'proposal_backup_integrity_migration_pending' });
+      }
 
       const selected = await query(
         `SELECT pb.id, pb.status, pb.previous_html, pb.proposed_html,
+                pb.previous_html_sha256, pb.proposed_html_sha256, pb.integrity_version,
                 p.blogger_post_id, p.title, p.url,
                 b.blogger_blog_id, b.name AS blog_name
          FROM post_backups pb
@@ -116,6 +121,10 @@ export function createProposalReconciliationRouter({
       }
 
       const row = selected.rows[0];
+      const backupIntegrity = verifyProposalBackupIntegrity(row);
+      if (!backupIntegrity.valid) {
+        return res.status(409).json({ error: 'proposal_backup_integrity_unverified', reason: backupIntegrity.reason });
+      }
       const auth = await authForUser(req.user.id);
       const live = await getPost(auth, row.blogger_blog_id, row.blogger_post_id);
       if (!live || typeof live.content !== 'string') {
@@ -175,6 +184,9 @@ export function createProposalReconciliationRouter({
   router.post('/proposals/:id/resolve', currentUser, requireCsrf, async (req, res, next) => {
     const id = parsePositiveBigIntId(req.params.id);
     if (!id) return res.status(400).json({ error: 'invalid_proposal_id' });
+    if (!await proposalBackupIntegritySchemaReady(query)) {
+      return res.status(503).json({ error: 'proposal_backup_integrity_migration_pending' });
+    }
     const { confirmResolution, expectedStatus, expectedClassification, checkedAt } = req.body || {};
     if (confirmResolution !== true ||
         !['applying', 'restoring'].includes(expectedStatus) ||
@@ -188,7 +200,8 @@ export function createProposalReconciliationRouter({
     let client;
     try {
       const selected = await query(
-        `SELECT pb.id, pb.status, pb.previous_html, pb.proposed_html, pb.post_id,
+        `SELECT pb.id, pb.status, pb.previous_html, pb.proposed_html,
+                pb.previous_html_sha256, pb.proposed_html_sha256, pb.integrity_version, pb.post_id,
                 p.blogger_post_id, p.title, p.url,
                 b.blogger_blog_id, b.name AS blog_name
          FROM post_backups pb
@@ -201,6 +214,10 @@ export function createProposalReconciliationRouter({
       );
       if (!selected.rowCount) return res.status(404).json({ error: 'in_flight_proposal_not_found' });
       const row = selected.rows[0];
+      const backupIntegrity = verifyProposalBackupIntegrity(row);
+      if (!backupIntegrity.valid) {
+        return res.status(409).json({ error: 'proposal_backup_integrity_unverified', reason: backupIntegrity.reason });
+      }
       if (row.status !== expectedStatus) {
         return res.status(409).json({ error: 'proposal_state_changed', message: 'O estado mudou. Faça uma nova verificação.' });
       }
@@ -230,13 +247,23 @@ export function createProposalReconciliationRouter({
       client = await pool.connect();
       await client.query('BEGIN');
       const locked = await client.query(
-        `SELECT id, status, post_id, previous_html, proposed_html
+        `SELECT id, status, post_id, previous_html, proposed_html,
+                previous_html_sha256, proposed_html_sha256, integrity_version
          FROM post_backups WHERE id=$1 AND user_id=$2 FOR UPDATE`,
         [id, req.user.id]
       );
       if (!locked.rowCount || locked.rows[0].status !== row.status) {
         await client.query('ROLLBACK');
         return res.status(409).json({ error: 'proposal_state_changed', message: 'A proposta foi alterada por outra operação.' });
+      }
+      const lockedIntegrity = verifyProposalBackupIntegrity(locked.rows[0]);
+      if (!lockedIntegrity.valid ||
+          locked.rows[0].previous_html !== row.previous_html ||
+          locked.rows[0].proposed_html !== row.proposed_html ||
+          locked.rows[0].previous_html_sha256 !== row.previous_html_sha256 ||
+          locked.rows[0].proposed_html_sha256 !== row.proposed_html_sha256) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'proposal_backup_changed_during_resolution' });
       }
       const html = nextStatus === 'applied' ? row.proposed_html : row.previous_html;
       const postUpdate = await client.query(
