@@ -124,7 +124,7 @@
       result.appendChild(planHeading);
       const summary = document.createElement('p');
       summary.className = 'muted';
-      summary.textContent = report.remediationPlan.summary.total + ' propostas · ' + report.remediationPlan.summary.high + ' prioritárias · ' + report.remediationPlan.summary.reviewRequired + ' aguardam revisão. Nenhuma proposta foi gravada e nenhuma alteração foi executada.';
+      summary.textContent = report.remediationPlan.summary.total + ' recomendações · ' + report.remediationPlan.summary.high + ' prioritárias · ' + report.remediationPlan.summary.reviewRequired + ' aguardam revisão. Nenhuma proposta foi gravada e nenhuma alteração foi executada.';
       result.appendChild(summary);
       for (const action of report.remediationPlan.actions) {
         const box = document.createElement('article'); box.className = 'item';
