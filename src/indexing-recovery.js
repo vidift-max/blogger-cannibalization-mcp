@@ -1,6 +1,8 @@
 import express from 'express';
 import { analyzeOnPageSeo } from './on-page-audit.js';
 import { safeEqual } from './security.js';
+import { buildRemediationPlan } from './indexing-remediation.js';
+import { buildSeoIntelligence } from './seo-intelligence.js';
 
 const PILOT_HOSTS = new Set(['statesidemoney.com', 'smarttravelfinance.com']);
 
@@ -41,7 +43,8 @@ async function createReadOnlyReport({ query, audit, userId, blog, executionMode 
       [userId, blog.id]
     ),
     query(
-      `SELECT coverage_state,indexing_state,last_crawl_time,inspection_error
+      `SELECT url,coverage_state,indexing_state,robots_txt_state,page_fetch_state,
+              google_canonical,user_canonical,last_crawl_time,inspection_error
        FROM search_console_inspections WHERE user_id=$1 AND blog_id=$2`,
       [userId, blog.id]
     ),
@@ -51,6 +54,8 @@ async function createReadOnlyReport({ query, audit, userId, blog, executionMode 
     )
   ]);
   const onPage = analyzeOnPageSeo(catalog.rows, blog.url);
+  const remediationPlan = buildRemediationPlan({ onPageReport: onPage, inspections: inspections.rows });
+  const seoIntelligence = buildSeoIntelligence({ onPageReport: onPage, inspections: inspections.rows });
   const pagePaths = new Set(catalog.rows.filter(row => row.content_type === 'page')
     .map(row => { try { return new URL(row.url).pathname.toLowerCase(); } catch { return ''; } }));
   const essential = [
@@ -66,6 +71,8 @@ async function createReadOnlyReport({ query, audit, userId, blog, executionMode 
     scope: 'read_only',
     indexing: summarizeIndexing(inspections.rows),
     content: { checked: onPage.checked, articles: onPage.articles, pages: onPage.pages, issueCount: onPage.issueCount },
+    remediationPlan,
+    seoIntelligence,
     adsenseReadiness: adsenseEnabled ? {
       status: 'preliminary_review_only',
       essentialPages: essential,

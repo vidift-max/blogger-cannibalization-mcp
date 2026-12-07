@@ -1,0 +1,124 @@
+const PILOT_HOSTS = new Set(['statesidemoney.com', 'smarttravelfinance.com']);
+
+export function normalizePageSpeedUrl(value) {
+  try {
+    const url = new URL(String(value || ''));
+    if (url.protocol !== 'https:' || !PILOT_HOSTS.has(url.hostname.toLowerCase().replace(/^www\./, ''))) return null;
+    url.hash = '';
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
+function score(value) {
+  return Number.isFinite(value) ? Math.round(value * 100) : null;
+}
+
+function fieldMetrics(experience) {
+  if (!experience?.metrics || typeof experience.metrics !== 'object') return null;
+  const metrics = {};
+  for (const [id, item] of Object.entries(experience.metrics)) {
+    if (!item || typeof item !== 'object') continue;
+    metrics[id] = {
+      percentile: Number.isFinite(item.percentile) ? item.percentile : null,
+      category: String(item.category || ''),
+      distributions: Array.isArray(item.distributions) ? item.distributions.map(part => ({
+        min: Number.isFinite(part.min) ? part.min : null,
+        max: Number.isFinite(part.max) ? part.max : null,
+        proportion: Number.isFinite(part.proportion) ? part.proportion : null
+      })) : []
+    };
+  }
+  return { overallCategory: String(experience.overall_category || ''), metrics };
+}
+
+function auditValue(audit) {
+  if (!audit || audit.score === null || audit.score === 1 || audit.score === '1') return null;
+  const details = audit.displayValue || audit.description || '';
+  return {
+    id: String(audit.id || ''),
+    title: String(audit.title || audit.id || 'Auditoria Lighthouse'),
+    score: score(typeof audit.score === 'number' ? audit.score : null),
+    displayValue: String(details).slice(0, 240),
+    savingsMs: Number.isFinite(audit.details?.overallSavingsMs) ? Math.round(audit.details.overallSavingsMs) : null,
+    savingsBytes: Number.isFinite(audit.details?.overallSavingsBytes) ? Math.round(audit.details.overallSavingsBytes) : null
+  };
+}
+
+export function normalizePageSpeedReport(payload, strategy = 'mobile') {
+  const lighthouse = payload?.lighthouseResult;
+  if (!lighthouse || !lighthouse.categories || !lighthouse.audits) {
+    throw new Error('pagespeed_report_incomplete');
+  }
+  const categories = {};
+  for (const [key, item] of Object.entries(lighthouse.categories)) {
+    categories[key] = score(item?.score);
+  }
+  const metricIds = ['largest-contentful-paint', 'interaction-to-next-paint', 'cumulative-layout-shift',
+    'first-contentful-paint', 'speed-index', 'total-blocking-time'];
+  const metrics = {};
+  for (const id of metricIds) {
+    const item = lighthouse.audits[id];
+    if (item) metrics[id] = {
+      title: String(item.title || id),
+      displayValue: String(item.displayValue || ''),
+      numericValue: Number.isFinite(item.numericValue) ? Math.round(item.numericValue) : null,
+      score: score(typeof item.score === 'number' ? item.score : null)
+    };
+  }
+  const entries = Object.entries(lighthouse.audits);
+  const opportunities = entries
+    .filter(([, item]) => item?.details?.type === 'opportunity' && item.score !== null && item.score < 1)
+    .map(([id, item]) => auditValue({ ...item, id: item.id || id })).filter(Boolean)
+    .sort((a, b) => (b.savingsMs || 0) - (a.savingsMs || 0))
+    .slice(0, 20);
+  const diagnostics = entries
+    .filter(([, item]) => item && item.score !== null && item.score < 0.9 && item.details?.type !== 'opportunity')
+    .map(([id, item]) => auditValue({ ...item, id: item.id || id })).filter(Boolean).slice(0, 30);
+  return {
+    requestedAt: new Date().toISOString(),
+    strategy,
+    finalUrl: normalizePageSpeedUrl(lighthouse.finalDisplayedUrl || lighthouse.finalUrl) || null,
+    fetchTime: lighthouse.fetchTime || null,
+    lighthouseVersion: lighthouse.lighthouseVersion || null,
+    categories,
+    metrics,
+    fieldData: fieldMetrics(payload.loadingExperience),
+    originFieldData: fieldMetrics(payload.originLoadingExperience),
+    opportunities,
+    diagnostics,
+    source: 'Google PageSpeed Insights API / Lighthouse',
+    dataCaveat: 'Lighthouse é uma medição laboratorial. Dados de campo do CrUX só aparecem quando disponíveis para a URL ou origem.'
+  };
+}
+
+export async function requestPageSpeedReport(url, strategy = 'mobile', { apiKey = '', fetchImpl = fetch } = {}) {
+  const safeUrl = normalizePageSpeedUrl(url);
+  if (!safeUrl) throw new Error('pagespeed_url_not_allowed');
+  if (!['mobile', 'desktop'].includes(strategy)) throw new Error('pagespeed_strategy_invalid');
+  const endpoint = new URL('https://www.googleapis.com/pagespeedonline/v5/runPagespeed');
+  endpoint.searchParams.set('url', safeUrl);
+  endpoint.searchParams.set('strategy', strategy);
+  for (const category of ['performance', 'accessibility', 'best-practices', 'seo']) {
+    endpoint.searchParams.append('category', category);
+  }
+  if (apiKey) endpoint.searchParams.set('key', apiKey);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 45000);
+  try {
+    const response = await fetchImpl(endpoint, { signal: controller.signal, headers: { Accept: 'application/json' } });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      if (response.status === 429) throw new Error('pagespeed_quota_exceeded');
+      if (response.status === 400 || response.status === 403) throw new Error('pagespeed_request_rejected');
+      throw new Error('pagespeed_upstream_failed');
+    }
+    return normalizePageSpeedReport(payload, strategy);
+  } catch (error) {
+    if (error?.name === 'AbortError') throw new Error('pagespeed_timeout');
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
