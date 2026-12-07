@@ -2480,7 +2480,7 @@ router.post(
          WHERE pb.id=$1 AND pb.user_id=$2
            AND p.user_id=$2 AND b.user_id=$2
          FOR UPDATE OF pb, p`,
-        [req.params.id, req.user.id]
+        [proposalId, req.user.id]
       );
 
       if (!selected.rowCount) {
@@ -2558,7 +2558,7 @@ router.post(
       claimed = false;
       return res.json({ ok: true, restoredBackupId: row.id });
     } catch (error) {
-      try { await client.query('ROLLBACK'); } catch {}
+      try { if (client) await client.query('ROLLBACK'); } catch {}
       if (claimed && !remoteWriteStarted && row?.id) {
         try {
           await transitionProposalStatus(pool, {
@@ -2573,7 +2573,7 @@ router.post(
       }
       next(error);
     } finally {
-      client.release();
+      client?.release();
     }
   }
 );
