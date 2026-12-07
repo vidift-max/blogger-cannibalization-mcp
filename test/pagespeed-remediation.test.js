@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildPageSpeedRemediationPlan } from '../src/pagespeed-remediation.js';
 
-test('turns Lighthouse opportunities into ranked, approval-required proposals', () => {
+test('turns Lighthouse opportunities into ranked recommendations for manual review', () => {
   const plan = buildPageSpeedRemediationPlan({
     opportunities: [
       { id: 'unused-css-rules', title: 'Reduce unused CSS', savingsMs: 180 },
@@ -11,8 +11,11 @@ test('turns Lighthouse opportunities into ranked, approval-required proposals', 
   });
   assert.equal(plan.summary.total, 2);
   assert.equal(plan.actions[0].id, 'render-blocking-resources');
-  assert.equal(plan.actions[0].executionMode, 'proposal_only');
-  assert.equal(plan.actions[0].approvalRequired, true);
+  assert.equal(plan.actions[0].executionMode, 'recommendation_only');
+  assert.equal(plan.actions[0].persistedProposal, false);
+  assert.equal(plan.actions[0].reviewRequired, true);
+  assert.equal(plan.actions[0].approvalRequired, false);
+  assert.equal(plan.actions[0].targetScope, 'theme_template_or_external_dependency');
   assert.equal(plan.summary.automaticExecutionAllowed, 0);
 });
 
@@ -22,6 +25,7 @@ test('protects third-party scripts and AdSense-related resources from automatic 
   });
   assert.equal(plan.actions[0].risk, 'third_party_review');
   assert.equal(plan.actions[0].automaticExecutionAllowed, false);
+  assert.equal(plan.actions[0].targetScope, 'external_script_review');
   assert.equal(plan.protections.scriptsRemoved, false);
 });
 
