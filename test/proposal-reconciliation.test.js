@@ -69,3 +69,34 @@ test('refuses ambiguous or changed remote content classifications', () => {
   assert.equal(proposalResolutionOutcome('pending', 'remote_matches_proposed'), null);
   assert.equal(proposalResolutionOutcome('restored', 'remote_matches_previous'), null);
 });
+
+
+test('fails closed when any remote or stored snapshot is missing or malformed', () => {
+  const valid = {
+    remoteHtml: '<p>Remote</p>',
+    previousHtml: '<p>Original</p>',
+    proposedHtml: '<p>Corrected</p>'
+  };
+  for (const key of Object.keys(valid)) {
+    for (const invalid of [null, undefined, 42, {}]) {
+      const result = classifyProposalRemoteContent({ ...valid, [key]: invalid });
+      assert.equal(result.classification, 'snapshot_unavailable');
+      assert.equal(result.remoteHash, null);
+      assert.equal(result.previousHash, null);
+      assert.equal(result.proposedHash, null);
+      assert.equal(result.matchesPrevious, false);
+      assert.equal(result.matchesProposed, false);
+    }
+  }
+});
+
+test('does not treat an empty remote value as a valid empty backup match', () => {
+  const result = classifyProposalRemoteContent({
+    remoteHtml: '',
+    previousHtml: null,
+    proposedHtml: ''
+  });
+  assert.equal(result.classification, 'snapshot_unavailable');
+  assert.equal(proposalResolutionOutcome('applying', result.classification), null);
+  assert.equal(proposalResolutionOutcome('restoring', result.classification), null);
+});

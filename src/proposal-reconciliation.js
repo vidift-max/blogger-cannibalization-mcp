@@ -7,6 +7,21 @@ export function hashProposalHtml(value) {
 }
 
 export function classifyProposalRemoteContent({ remoteHtml, previousHtml, proposedHtml }) {
+  // Missing or malformed snapshots must never be coerced to empty strings:
+  // doing so could make a damaged backup appear to match live Blogger content.
+  if (typeof remoteHtml !== 'string' ||
+      typeof previousHtml !== 'string' ||
+      typeof proposedHtml !== 'string') {
+    return {
+      classification: 'snapshot_unavailable',
+      remoteHash: null,
+      previousHash: null,
+      proposedHash: null,
+      matchesPrevious: false,
+      matchesProposed: false
+    };
+  }
+
   const remoteHash = hashProposalHtml(remoteHtml);
   const previousHash = hashProposalHtml(previousHtml);
   const proposedHash = hashProposalHtml(proposedHtml);
