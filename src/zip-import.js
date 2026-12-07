@@ -1,5 +1,6 @@
 
 import express from 'express';
+import { parsePositiveBigIntId } from './route-ids.js';
 import multer from 'multer';
 import yauzl from 'yauzl';
 import { pool, query } from './db.js';
@@ -198,6 +199,9 @@ export function createZipImportRouter({
       const client = await pool.connect();
 
       try {
+        const blogId = parsePositiveBigIntId(req.params.blogId);
+        if (!blogId) return res.status(400).json({ error: 'invalid_blog_id' });
+
         if (!req.file?.buffer) {
           return res.status(400).json({
             error: 'zip_required',
@@ -209,7 +213,7 @@ export function createZipImportRouter({
           `SELECT id, blogger_blog_id
            FROM blogs
            WHERE id=$1 AND user_id=$2`,
-          [req.params.blogId, req.user.id]
+          [blogId, req.user.id]
         );
 
         if (!blogResult.rowCount) {
@@ -457,10 +461,8 @@ export function createZipImportRouter({
     currentUser,
     async (req, res, next) => {
       try {
-        const proposalId = String(req.params.id || '');
-        if (!/^[1-9]\d*$/.test(proposalId)) {
-          return res.status(400).json({ error: 'invalid_proposal_id' });
-        }
+        const proposalId = parsePositiveBigIntId(req.params.id);
+        if (!proposalId) return res.status(400).json({ error: 'invalid_proposal_id' });
         const result = await query(
           `SELECT
              pb.id,
@@ -499,6 +501,9 @@ export function createZipImportRouter({
     requireCsrf,
     async (req, res, next) => {
       try {
+        const proposalId = parsePositiveBigIntId(req.params.id);
+        if (!proposalId) return res.status(400).json({ error: 'invalid_proposal_id' });
+
         const result = await query(
           `UPDATE post_backups
            SET status='rejected'
@@ -506,7 +511,7 @@ export function createZipImportRouter({
              AND user_id=$2
              AND status='pending'
            RETURNING id,status`,
-          [req.params.id, req.user.id]
+          [proposalId, req.user.id]
         );
 
         if (!result.rowCount) {
