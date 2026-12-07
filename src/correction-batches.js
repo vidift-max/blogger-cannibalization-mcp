@@ -2,6 +2,7 @@
 import express from 'express';
 import { pool, query } from './db.js';
 import { countChangedSections } from './diff-count.js';
+import { parsePositiveBigIntId } from './route-ids.js';
 
 /*
  * ============================================================
@@ -101,9 +102,11 @@ export function createCorrectionBatchesRouter({
         const { blogId, name } = req.body || {};
 
         if (!blogId) {
-          return res.status(400).json({
-            error: 'blog_id_required'
-          });
+          return res.status(400).json({ error: 'blog_id_required' });
+        }
+        const normalizedBlogId = parsePositiveBigIntId(blogId);
+        if (!normalizedBlogId) {
+          return res.status(400).json({ error: 'invalid_blog_id' });
         }
 
         const batchName =
@@ -118,7 +121,7 @@ export function createCorrectionBatchesRouter({
             AND user_id=$2
           `,
           [
-            blogId,
+            normalizedBlogId,
             req.user.id
           ]
         );
@@ -194,7 +197,9 @@ export function createCorrectionBatchesRouter({
         `;
 
         if (blogId) {
-          params.push(blogId);
+          const normalizedBlogId = parsePositiveBigIntId(blogId);
+          if (!normalizedBlogId) return res.status(400).json({ error: 'invalid_blog_id' });
+          params.push(normalizedBlogId);
 
           where += `
             AND cb.blog_id=$2
@@ -255,7 +260,8 @@ export function createCorrectionBatchesRouter({
     currentUser,
     async (req, res, next) => {
       try {
-        const batchId = req.params.batchId;
+        const batchId = parsePositiveBigIntId(req.params.batchId);
+        if (!batchId) return res.status(400).json({ error: 'invalid_batch_id' });
 
         const batchResult = await query(
           `
@@ -346,7 +352,8 @@ export function createCorrectionBatchesRouter({
     requireCsrf,
     async (req, res, next) => {
       try {
-        const batchId = req.params.batchId;
+        const batchId = parsePositiveBigIntId(req.params.batchId);
+        if (!batchId) return res.status(400).json({ error: 'invalid_batch_id' });
 
         const postIds = Array.isArray(req.body?.postIds)
           ? req.body.postIds
@@ -358,15 +365,13 @@ export function createCorrectionBatchesRouter({
           });
         }
 
-        const normalizedPostIds = [
-          ...new Set(
-            postIds
-              .map(Number)
-              .filter(Number.isInteger)
-          )
-        ];
+        const normalizedPostIds = postIds.map(parsePositiveBigIntId);
+        if (normalizedPostIds.some(id => !id)) {
+          return res.status(400).json({ error: 'invalid_post_ids' });
+        }
+        const uniquePostIds = [...new Set(normalizedPostIds)];
 
-        if (!normalizedPostIds.length) {
+        if (!uniquePostIds.length) {
           return res.status(400).json({
             error: 'invalid_post_ids'
           });
@@ -406,13 +411,13 @@ export function createCorrectionBatchesRouter({
             AND blog_id=$3
           `,
           [
-            normalizedPostIds,
+            uniquePostIds,
             req.user.id,
             batch.blog_id
           ]
         );
 
-        if (postsResult.rowCount !== normalizedPostIds.length) {
+        if (postsResult.rowCount !== uniquePostIds.length) {
           return res.status(400).json({
             error: 'invalid_posts_for_batch'
           });
@@ -491,11 +496,13 @@ export function createCorrectionBatchesRouter({
     currentUser,
     requireCsrf,
     async (req, res, next) => {
-      const client = await pool.connect();
+      let client;
 
       try {
-        const batchId = req.params.batchId;
-        const itemId = req.params.itemId;
+        const batchId = parsePositiveBigIntId(req.params.batchId);
+        const itemId = parsePositiveBigIntId(req.params.itemId);
+        if (!batchId) return res.status(400).json({ error: 'invalid_batch_id' });
+        if (!itemId) return res.status(400).json({ error: 'invalid_batch_item_id' });
         const html = req.body?.html;
 
         if (
@@ -509,6 +516,7 @@ export function createCorrectionBatchesRouter({
           });
         }
 
+        client = await pool.connect();
         await client.query('BEGIN');
 
         /*
@@ -716,7 +724,7 @@ export function createCorrectionBatchesRouter({
         next(e);
 
       } finally {
-        client.release();
+        client?.release();
       }
     }
   );
@@ -735,8 +743,10 @@ export function createCorrectionBatchesRouter({
     requireCsrf,
     async (req, res, next) => {
       try {
-        const batchId = req.params.batchId;
-        const itemId = req.params.itemId;
+        const batchId = parsePositiveBigIntId(req.params.batchId);
+        const itemId = parsePositiveBigIntId(req.params.itemId);
+        if (!batchId) return res.status(400).json({ error: 'invalid_batch_id' });
+        if (!itemId) return res.status(400).json({ error: 'invalid_batch_item_id' });
 
         const itemResult = await query(
           `
