@@ -120,16 +120,16 @@
     result.appendChild(metrics);
     if (report.remediationPlan) {
       const planHeading = document.createElement('h3');
-      planHeading.textContent = 'Plano inteligente de correções propostas';
+      planHeading.textContent = 'Plano de correções sugeridas — revisão técnica';
       result.appendChild(planHeading);
       const summary = document.createElement('p');
       summary.className = 'muted';
-      summary.textContent = report.remediationPlan.summary.total + ' propostas · ' + report.remediationPlan.summary.high + ' prioritárias · ' + report.remediationPlan.summary.approvalRequired + ' exigem aprovação. Nenhuma alteração foi executada.';
+      summary.textContent = report.remediationPlan.summary.total + ' propostas · ' + report.remediationPlan.summary.high + ' prioritárias · ' + report.remediationPlan.summary.reviewRequired + ' aguardam revisão. Nenhuma proposta foi gravada e nenhuma alteração foi executada.';
       result.appendChild(summary);
       for (const action of report.remediationPlan.actions) {
         const box = document.createElement('article'); box.className = 'item';
         const title = document.createElement('h3'); title.textContent = action.title + ' · ' + action.priority.toUpperCase();
-        const area = document.createElement('p'); area.className = 'muted'; area.textContent = action.area + ' · risco: ' + action.risk;
+        const area = document.createElement('p'); area.className = 'muted'; area.textContent = action.area + ' · alvo provável: ' + action.targetScope + ' · risco: ' + action.risk;
         const detail = document.createElement('p'); detail.textContent = action.action;
         const reason = document.createElement('p'); reason.className = 'muted'; reason.textContent = action.reason;
         box.append(title, area, detail, reason);
