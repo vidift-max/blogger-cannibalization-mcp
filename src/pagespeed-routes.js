@@ -97,6 +97,7 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
       res.setHeader('Cache-Control', 'no-store');
       return res.json({ id: saved.rows[0].id, createdAt: saved.rows[0].created_at, url, strategy, report });
     } catch (error) {
+      if (error.code === '42P01') return res.status(503).json({ error: 'pagespeed_schema_migration_pending' });
       if (error.message === 'pagespeed_quota_exceeded') return res.status(429).json({ error: error.message });
       if (['pagespeed_request_rejected','pagespeed_timeout','pagespeed_upstream_failed'].includes(error.message)) {
         return res.status(502).json({ error: error.message });
