@@ -123,7 +123,7 @@ export function createSearchConsoleRouter({ currentUser, requireCsrf, authForUse
   router.post('/integrations/search-console/resync-blog', currentUser, requireCsrf, async (req, res, next) => {
     try {
       const blogId = String(req.body?.blogId || '');
-      if (!/^[1-9]\\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
+      if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
       const blog = await ownedBlog(req.user.id, blogId);
       if (!blog) return res.status(404).json({ error: 'blog_not_found' });
       if (typeof syncBlog !== 'function' || !blog.blogger_blog_id) {
