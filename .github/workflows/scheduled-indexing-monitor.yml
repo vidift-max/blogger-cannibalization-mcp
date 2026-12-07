@@ -2,7 +2,7 @@ name: Scheduled indexing monitor
 
 on:
   schedule:
-    - cron: '17 7 * * *'
+    - cron: '15 9 * * *'
   workflow_dispatch:
 
 permissions:
