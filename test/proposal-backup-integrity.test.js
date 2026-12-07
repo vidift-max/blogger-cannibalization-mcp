@@ -44,3 +44,15 @@ test('fails closed for malformed hashes, versions, and missing HTML', () => {
     { previousHtml: null }, { proposedHtml: 123 }
   ]) assert.equal(verifyProposalBackupIntegrity({ ...validSnapshot, ...overrides }).valid, false);
 });
+
+
+test('verifies database rows using PostgreSQL snake_case column names', () => {
+  const row = {
+    previous_html: previousHtml,
+    proposed_html: proposedHtml,
+    previous_html_sha256: validSnapshot.previousHtmlSha256,
+    proposed_html_sha256: validSnapshot.proposedHtmlSha256,
+    integrity_version: 1
+  };
+  assert.equal(verifyProposalBackupIntegrity(row).valid, true);
+});
