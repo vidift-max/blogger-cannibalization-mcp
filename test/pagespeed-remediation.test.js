@@ -21,7 +21,7 @@ test('protects third-party scripts and AdSense-related resources from automatic 
     diagnostics: [{ id: 'third-party-summary', title: 'Third-party code' }]
   });
   assert.equal(plan.actions[0].risk, 'third_party_review');
-  assert.equal(plan.actions[0].automaticExecutionAllowed, false);
+  assert.equal(plan.actions[0].automaticExecutionAllowed, false);\n  assert.equal(plan.actions[0].targetScope, 'external_script_review');
   assert.equal(plan.protections.scriptsRemoved, false);
 });
 
