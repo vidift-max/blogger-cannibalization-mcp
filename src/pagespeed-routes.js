@@ -1,5 +1,6 @@
 import express from 'express';
 import { normalizePageSpeedUrl, requestPageSpeedReport } from './pagespeed.js';
+import { buildPageSpeedRemediationPlan } from './pagespeed-remediation.js';
 
 const PILOT_HOSTS = new Set(['statesidemoney.com', 'smarttravelfinance.com']);
 const recentRuns = new Map();
@@ -84,6 +85,7 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
       const report = await requestPageSpeedReport(url, strategy, {
         apiKey: process.env.GOOGLE_PAGESPEED_API_KEY || ''
       });
+      report.remediationPlan = buildPageSpeedRemediationPlan(report);
       const saved = await query(
         `INSERT INTO pagespeed_reports(user_id,blog_id,url,strategy,report)
          VALUES($1,$2,$3,$4,$5::jsonb) RETURNING id,created_at`,
