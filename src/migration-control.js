@@ -76,6 +76,7 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
       ga4PageviewsReady,
       searchConsoleIndexingReady,
       searchConsoleInspectionErrorsReady,
+      onPageAuditRunsReady,
       requiresAction: !proposalLifecycleReady || !internalPageLabelsReady || !ga4PageviewsReady || !searchConsoleIndexingReady || !searchConsoleInspectionErrorsReady || !onPageAuditRunsReady
     });
   } catch (error) {
