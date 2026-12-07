@@ -3,6 +3,8 @@
   const authorize = document.getElementById('authorizeButton');
   const blogSelect = document.getElementById('blogSelect');
   const inspectButton = document.getElementById('inspectButton');
+  const redirectDiagnosticsButton = document.getElementById('redirectDiagnosticsButton');
+  const redirectDiagnosticsResults = document.getElementById('redirectDiagnosticsResults');
   const syncCatalogButton = document.getElementById('syncCatalogButton');
   const onPageAuditButton = document.getElementById('onPageAuditButton');
   const sitemapButton = document.getElementById('sitemapButton');
@@ -301,6 +303,70 @@
     }finally{
       inspectButton.disabled=false;
       sitemapButton.disabled=false;
+    }
+  });
+  if (redirectDiagnosticsButton) redirectDiagnosticsButton.addEventListener('click', async () => {
+    if (!blogSelect.value) return;
+    redirectDiagnosticsButton.disabled = true;
+    redirectDiagnosticsResults.replaceChildren();
+    actionStatus.textContent = 'Verificando os redirecionamentos das URLs sinalizadas pelo Search Console…';
+    actionStatus.className = 'muted';
+    try {
+      const data = await jsonFetch('/api/integrations/search-console/redirect-diagnostics', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrfToken() },
+        body: JSON.stringify({ blogId: blogSelect.value })
+      });
+      const summary = document.createElement('p');
+      summary.className = 'muted';
+      summary.textContent = data.checked + ' URLs verificadas. ' + data.note;
+      redirectDiagnosticsResults.appendChild(summary);
+      const labels = {
+        redirect_to_homepage: 'Redireciona para a página inicial — revisar com prioridade',
+        https_normalization: 'Normalização HTTP → HTTPS — normalmente esperada',
+        redirect_chain: 'Cadeia de redirecionamentos — revisar',
+        redirect_loop: 'Loop de redirecionamento — corrigir',
+        external_redirect_blocked: 'Destino fora do domínio — bloqueado por segurança',
+        no_redirect: 'Sem redirecionamento',
+        http_error: 'Resposta HTTP de erro',
+        network_error: 'Falha de rede/tempo limite',
+        too_many_redirects: 'Limite de redirecionamentos excedido'
+      };
+      for (const item of data.results || []) {
+        const card = document.createElement('article');
+        card.className = 'remediation-item';
+        const heading = document.createElement('h3');
+        heading.textContent = (labels[item.classification] || item.classification) + ' · ' + (item.statusCode || item.status || '—');
+        card.appendChild(heading);
+        const link = document.createElement('a');
+        link.href = item.url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = item.url;
+        card.appendChild(link);
+        const detail = document.createElement('p');
+        detail.textContent = 'Destino final: ' + (item.finalUrl || 'não determinado') + ' · Etapas: ' + (item.chain || []).length;
+        card.appendChild(detail);
+        for (const hop of item.chain || []) {
+          const line = document.createElement('p');
+          line.className = 'muted';
+          line.textContent = hop.statusCode + ' · ' + hop.url + (hop.location ? ' → ' + hop.location : '');
+          card.appendChild(line);
+        }
+        redirectDiagnosticsResults.appendChild(card);
+      }
+      if (!data.checked) {
+        const empty = document.createElement('p');
+        empty.className = 'muted';
+        empty.textContent = 'Nenhuma URL com diagnóstico de redirecionamento foi encontrada nas inspeções salvas. Execute primeiro a inspeção do Search Console.';
+        redirectDiagnosticsResults.appendChild(empty);
+      }
+      actionStatus.textContent = 'Diagnóstico de redirecionamentos concluído. Nenhuma publicação foi modificada.';
+      actionStatus.className = 'muted good';
+    } catch (error) {
+      displayError(error);
+    } finally {
+      redirectDiagnosticsButton.disabled = false;
     }
   });
   if (authorizeSitemapButton) authorizeSitemapButton.addEventListener('click', async()=>{
