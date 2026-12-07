@@ -30,3 +30,11 @@ test('keeps unknown Lighthouse audits as explicit manual investigations', () => 
   assert.equal(plan.actions[0].risk, 'unknown');
   assert.match(plan.actions[0].action, /Investigar/);
 });
+
+
+test('carries bounded Lighthouse evidence into the proposal plan', () => {
+  const evidence = [{ selector: '.hero img', url: 'https://cdn.example.com/hero.webp', wastedBytes: 24000 }];
+  const plan = buildPageSpeedRemediationPlan({ opportunities: [{ id: 'uses-responsive-images', title: 'Properly size images', evidence }] });
+  assert.deepEqual(plan.actions[0].evidence, evidence);
+  assert.equal(plan.actions[0].automaticExecutionAllowed, false);
+});

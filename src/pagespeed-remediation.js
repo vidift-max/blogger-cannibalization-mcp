@@ -76,6 +76,7 @@ export function buildPageSpeedRemediationPlan(report = {}) {
       score: Number.isFinite(finding.score) ? finding.score : null,
       savingsMs: Number.isFinite(finding.savingsMs) ? finding.savingsMs : null,
       savingsBytes: Number.isFinite(finding.savingsBytes) ? finding.savingsBytes : null,
+      evidence: Array.isArray(finding.evidence) ? finding.evidence.slice(0, 8) : [],
       area: rule?.area || 'Revisão técnica',
       priority: rule?.priority || 'low',
       risk: rule?.risk || 'unknown',

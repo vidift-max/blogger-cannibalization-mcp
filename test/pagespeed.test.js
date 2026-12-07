@@ -17,7 +17,7 @@ test('normalizes Lighthouse scores, metrics, opportunities and diagnostics', () 
       categories: { performance: { score: 0.81 }, seo: { score: 1 } },
       audits: {
         'largest-contentful-paint': { title: 'Largest Contentful Paint', displayValue: '2.8 s', numericValue: 2800, score: 0.7 },
-        'unused-css': { id: 'unused-css', title: 'Reduce unused CSS', score: 0.5, details: { type: 'opportunity', overallSavingsMs: 200, overallSavingsBytes: 1200 } },
+        'unused-css': { id: 'unused-css', title: 'Reduce unused CSS', score: 0.5, details: { type: 'opportunity', overallSavingsMs: 200, overallSavingsBytes: 1200, items: [{ url: 'https://cdn.example.com/site.css', wastedBytes: 1200, totalBytes: 4000, node: { selector: '.unused-widget', snippet: '<div class="unused-widget">' } }] } },
         'image-alt': { id: 'image-alt', title: 'Image elements have alt attributes', score: 0, details: { type: 'table' } }
       }
     },
@@ -27,7 +27,10 @@ test('normalizes Lighthouse scores, metrics, opportunities and diagnostics', () 
   assert.equal(report.metrics['largest-contentful-paint'].numericValue, 2800);
   assert.equal(report.fieldData.overallCategory, 'AVERAGE');
   assert.equal(report.fieldData.metrics.LARGEST_CONTENTFUL_PAINT_MS.percentile, 2400);
+  assert.equal(report.fieldData.metrics.LARGEST_CONTENTFUL_PAINT_MS.unit, 'ms');
   assert.equal(report.opportunities[0].id, 'unused-css');
+  assert.equal(report.opportunities[0].evidence[0].selector, '.unused-widget');
+  assert.equal(report.opportunities[0].evidence[0].wastedBytes, 1200);
   assert.ok(report.diagnostics.some(item => item.id === 'image-alt'));
   assert.equal(report.strategy, 'mobile');
 });

@@ -100,7 +100,7 @@
       const fieldGrid = document.createElement('div');
       fieldGrid.className = 'grid';
       for (const [id, item] of Object.entries(report.fieldData.metrics || {})) {
-        fieldGrid.appendChild(metric(id.replaceAll('_',' '), item.percentile, ' · ' + (item.category || '')));
+        fieldGrid.appendChild(metric(id.replaceAll('_',' '), item.percentile, (item.unit === 'ms' ? ' ms' : item.unit === 'bytes' ? ' bytes' : '') + ' · ' + (item.category || '')));
       }
       result.appendChild(fieldGrid);
     }
@@ -132,7 +132,20 @@
         const area = document.createElement('p'); area.className = 'muted'; area.textContent = action.area + ' · risco: ' + action.risk;
         const detail = document.createElement('p'); detail.textContent = action.action;
         const reason = document.createElement('p'); reason.className = 'muted'; reason.textContent = action.reason;
-        box.append(title, area, detail, reason); result.appendChild(box);
+        box.append(title, area, detail, reason);
+        for (const evidence of action.evidence || []) {
+          const evidenceLine = document.createElement('p');
+          evidenceLine.className = 'muted';
+          evidenceLine.textContent = [
+            evidence.selector ? 'Seletor: ' + evidence.selector : '',
+            evidence.url ? 'Recurso: ' + evidence.url : '',
+            evidence.snippet ? 'Elemento: ' + evidence.snippet : '',
+            evidence.wastedMs !== null ? 'Tempo desperdiçado: ' + evidence.wastedMs + ' ms' : '',
+            evidence.wastedBytes !== null ? 'Bytes desperdiçados: ' + evidence.wastedBytes : ''
+          ].filter(Boolean).join(' · ');
+          if (evidenceLine.textContent) box.appendChild(evidenceLine);
+        }
+        result.appendChild(box);
       }
     }
     for (const [title, items] of [['Oportunidades de melhoria',report.opportunities],['Diagnósticos',report.diagnostics]]) {

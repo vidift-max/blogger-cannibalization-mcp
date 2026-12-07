@@ -22,6 +22,7 @@ function fieldMetrics(experience) {
     if (!item || typeof item !== 'object') continue;
     metrics[id] = {
       percentile: Number.isFinite(item.percentile) ? item.percentile : null,
+      unit: /_MS$/.test(id) ? 'ms' : /_BYTES$/.test(id) ? 'bytes' : 'score',
       category: String(item.category || ''),
       distributions: Array.isArray(item.distributions) ? item.distributions.map(part => ({
         min: Number.isFinite(part.min) ? part.min : null,
@@ -33,6 +34,27 @@ function fieldMetrics(experience) {
   return { overallCategory: String(experience.overall_category || ''), metrics };
 }
 
+function auditEvidence(details) {
+  const items = Array.isArray(details?.items) ? details.items : [];
+  return items.slice(0, 8).map(item => {
+    const node = item?.node && typeof item.node === 'object' ? item.node : {};
+    let url = null;
+    try {
+      const parsed = new URL(typeof item?.url === 'string' ? item.url : '');
+      if (parsed.protocol === 'https:') url = parsed.toString().slice(0, 500);
+    } catch {}
+    return {
+      url,
+      selector: typeof node.selector === 'string' ? node.selector.slice(0, 300) : null,
+      snippet: typeof node.snippet === 'string' ? node.snippet.replace(/\s+/g, ' ').slice(0, 300) : null,
+      nodeType: typeof node.type === 'string' ? node.type.slice(0, 80) : null,
+      wastedBytes: Number.isFinite(item?.wastedBytes) ? Math.round(item.wastedBytes) : null,
+      wastedMs: Number.isFinite(item?.wastedMs) ? Math.round(item.wastedMs) : null,
+      totalBytes: Number.isFinite(item?.totalBytes) ? Math.round(item.totalBytes) : null
+    };
+  }).filter(item => item.url || item.selector || item.snippet || item.wastedBytes !== null || item.wastedMs !== null);
+}
+
 function auditValue(audit) {
   if (!audit || audit.score === null || audit.score === 1 || audit.score === '1') return null;
   const details = audit.displayValue || audit.description || '';
@@ -42,7 +64,8 @@ function auditValue(audit) {
     score: score(typeof audit.score === 'number' ? audit.score : null),
     displayValue: String(details).slice(0, 240),
     savingsMs: Number.isFinite(audit.details?.overallSavingsMs) ? Math.round(audit.details.overallSavingsMs) : null,
-    savingsBytes: Number.isFinite(audit.details?.overallSavingsBytes) ? Math.round(audit.details.overallSavingsBytes) : null
+    savingsBytes: Number.isFinite(audit.details?.overallSavingsBytes) ? Math.round(audit.details.overallSavingsBytes) : null,
+    evidence: auditEvidence(audit.details)
   };
 }
 
