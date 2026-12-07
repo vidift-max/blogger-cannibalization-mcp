@@ -131,21 +131,24 @@
     body.replaceChildren();
     if (!rows.length) {
       const tr=document.createElement('tr'),td=document.createElement('td');
-      td.colSpan=10;td.textContent='Nenhum resultado disponível.';tr.appendChild(td);body.appendChild(tr);return;
+      td.colSpan=10;td.textContent='Nenhum resultado disponível.';tr.appendChild(td);body.appendChild(tr);renderRemediationPlan([]);return;
     }
     for (const item of rows) {
       const tr=document.createElement('tr');
       const url=item.url || '';
       const userCanonical=item.userCanonical || item.user_canonical || '';
       const googleCanonical=item.googleCanonical || item.google_canonical || '';
+      const d=diagnose(item);
       const values=[
         item.contentType || item.content_type || contentType(url),
         url,
-        diagnosis(item),
+        d.label,
+        d.priority,
         item.coverageState || item.coverage_state || item.indexingState || item.indexing_state || '—',
         [item.robotsTxtState || item.robots_txt_state,item.pageFetchState || item.page_fetch_state].filter(Boolean).join(' / ') || '—',
         userCanonical || '—',
         googleCanonical || '—',
+        d.action,
         (item.lastCrawlTime || item.last_crawl_time) ? new Date(item.lastCrawlTime || item.last_crawl_time).toLocaleString('pt-BR') : '—'
       ];
       values.forEach((value,index)=>{
@@ -157,6 +160,7 @@
       });
       body.appendChild(tr);
     }
+    renderRemediationPlan(rows);
   }
   async function loadSaved() {
     if (!blogSelect.value) return;
