@@ -68,7 +68,7 @@ export function createSearchConsoleRouter({ currentUser, requireCsrf, authForUse
 
   async function ownedBlog(userId, blogId) {
     const result = await query(
-      'SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2',
+      'SELECT id,name,url,blogger_blog_id FROM blogs WHERE id=$1 AND user_id=$2',
       [blogId, userId]
     );
     return result.rows[0] || null;
@@ -117,6 +117,26 @@ export function createSearchConsoleRouter({ currentUser, requireCsrf, authForUse
       );
       res.setHeader('Cache-Control', 'no-store');
       return res.json({ blogs: result.rows });
+    } catch (error) { next(error); }
+  });
+
+  router.post('/integrations/search-console/resync-blog', currentUser, requireCsrf, async (req, res, next) => {
+    try {
+      const blogId = String(req.body?.blogId || '');
+      if (!/^[1-9]\\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
+      const blog = await ownedBlog(req.user.id, blogId);
+      if (!blog) return res.status(404).json({ error: 'blog_not_found' });
+      if (typeof syncBlog !== 'function' || !blog.blogger_blog_id) {
+        return res.status(503).json({ error: 'blogger_catalog_sync_unavailable' });
+      }
+      const result = await syncBlog(req.user.id, blog.blogger_blog_id);
+      await audit(req.user.id, 'search_console_blog_catalog_refreshed', {
+        blogId, bloggerBlogId: String(blog.blogger_blog_id),
+        postsSeen: result.posts_seen || 0, pagesSeen: result.pages_seen || 0,
+        status: result.status || 'completed'
+      });
+      res.setHeader('Cache-Control', 'no-store');
+      return res.json({ ok: true, blog: { id: blog.id, name: blog.name }, result });
     } catch (error) { next(error); }
   });
 
