@@ -249,11 +249,32 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
            WHERE id=$3 AND user_id=$4`,
           [quota ? 'pending' : 'failed', error.message || 'pagespeed_upstream_failed', claimed.id, req.user.id]
         ).catch(() => {});
-        await query(
-          `UPDATE pagespeed_batches SET status=CASE WHEN $1 THEN 'queued' ELSE 'running' END,updated_at=now()
-           WHERE id=$2 AND user_id=$3`,
-          [quota, req.params.id, req.user.id]
-        ).catch(() => {});
+        if (quota) {
+          await query(
+            `UPDATE pagespeed_batches SET status='queued',updated_at=now(),finished_at=NULL
+             WHERE id=$1 AND user_id=$2`,
+            [req.params.id, req.user.id]
+          ).catch(() => {});
+        } else {
+          await query(
+            `WITH counts AS (
+               SELECT count(*) FILTER(WHERE status='pending') AS pending,
+                      count(*) FILTER(WHERE status='running') AS running,
+                      count(*) FILTER(WHERE status='completed') AS completed,
+                      count(*) FILTER(WHERE status='failed') AS failed
+               FROM pagespeed_batch_items WHERE batch_id=$1 AND user_id=$2
+             )
+             UPDATE pagespeed_batches b SET
+               completed_items=counts.completed, failed_items=counts.failed,
+               status=CASE WHEN counts.pending+counts.running>0 THEN 'running'
+                 WHEN counts.failed>0 AND counts.completed>0 THEN 'partial'
+                 WHEN counts.failed>0 THEN 'failed' ELSE 'completed' END,
+               updated_at=now(),
+               finished_at=CASE WHEN counts.pending+counts.running=0 THEN now() ELSE NULL END
+             FROM counts WHERE b.id=$1 AND b.user_id=$2`,
+            [req.params.id, req.user.id]
+          ).catch(() => {});
+        }
       }
       if (error.code === '42P01') return res.status(503).json({ error: 'pagespeed_batch_schema_pending' });
       if (error.message === 'pagespeed_quota_exceeded') return res.status(429).json({ error: error.message });
