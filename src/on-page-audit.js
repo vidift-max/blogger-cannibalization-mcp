@@ -1,37 +1,37 @@
 function plainText(value) {
   return String(value || '')
-    .replace(/<script\\b[\\s\\S]*?<\\/script>/gi, ' ')
-    .replace(/<style\\b[\\s\\S]*?<\\/style>/gi, ' ')
+    .replace(/<script\b[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style\b[\s\S]*?<\/style>/gi, ' ')
     .replace(/<[^>]*>/g, ' ')
     .replace(/&nbsp;|&#160;/gi, ' ')
     .replace(/&amp;/gi, '&')
     .replace(/&[a-z]+;/gi, ' ')
-    .replace(/\\s+/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim();
 }
 
 function wordCount(value) {
-  return (plainText(value).match(/[\\p{L}\\p{N}]+/gu) || []).length;
+  return (plainText(value).match(/[\p{L}\p{N}]+/gu) || []).length;
 }
 
 function internalLinkCount(html, blogHost) {
-  const links = String(html || '').match(/<a\\b[^>]*href\\s*=\\s*(['"])[^'"]+\\1[^>]*>/gi) || [];
+  const links = String(html || '').match(/<a\b[^>]*href\s*=\s*(['"])[^'"]+\1[^>]*>/gi) || [];
   let count = 0;
   for (const tag of links) {
-    const href = tag.match(/href\\s*=\\s*(['"])(.*?)\\1/i)?.[2];
+    const href = tag.match(/href\s*=\s*(['"])(.*?)\1/i)?.[2];
     if (!href || href.startsWith('#') || /^(mailto:|tel:|javascript:)/i.test(href)) continue;
     try {
       const parsed = new URL(href, 'https://' + blogHost);
-      if (parsed.hostname.toLowerCase().replace(/^www\\./, '') === blogHost) count++;
+      if (parsed.hostname.toLowerCase().replace(/^www\./, '') === blogHost) count++;
     } catch {}
   }
   return count;
 }
 
 function imagesWithoutAlt(html) {
-  const images = String(html || '').match(/<img\\b[^>]*>/gi) || [];
+  const images = String(html || '').match(/<img\b[^>]*>/gi) || [];
   return images.filter(tag => {
-    const alt = tag.match(/\\balt\\s*=\\s*(['"])(.*?)\\1/i);
+    const alt = tag.match(/\balt\s*=\s*(['"])(.*?)\1/i);
     return !alt || !alt[2].trim();
   }).length;
 }
@@ -42,11 +42,11 @@ function imagesWithoutAlt(html) {
  */
 export function analyzeOnPageSeo(items, blogUrl) {
   let blogHost = '';
-  try { blogHost = new URL(blogUrl).hostname.toLowerCase().replace(/^www\\./, ''); } catch {}
+  try { blogHost = new URL(blogUrl).hostname.toLowerCase().replace(/^www\./, ''); } catch {}
   const safeItems = Array.isArray(items) ? items : [];
   const titleGroups = new Map();
   for (const item of safeItems) {
-    const key = String(item.title || '').trim().toLowerCase().replace(/\\s+/g, ' ');
+    const key = String(item.title || '').trim().toLowerCase().replace(/\s+/g, ' ');
     if (!key) continue;
     titleGroups.set(key, [...(titleGroups.get(key) || []), item]);
   }
@@ -75,7 +75,7 @@ export function analyzeOnPageSeo(items, blogUrl) {
       add('no_internal_links','MÉDIA','Nenhum link interno detectado no conteúdo','Avaliar se existem artigos ou páginas relacionados que ajudem o leitor a continuar a navegação. Adicionar somente links contextualmente úteis.');
     }
 
-    const titleKey = title.toLowerCase().replace(/\\s+/g, ' ');
+    const titleKey = title.toLowerCase().replace(/\s+/g, ' ');
     if (titleKey && (titleGroups.get(titleKey) || []).length > 1) {
       add('duplicate_title','MÉDIA','Título repetido em mais de um conteúdo','Comparar URL, assunto e intenção de busca. Diferenciar títulos quando os conteúdos tiverem propósitos distintos; não excluir nem redirecionar automaticamente.');
     }
