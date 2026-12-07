@@ -875,7 +875,7 @@ router.get('/oauth/google/callback', async (req, res, next) => {
       await client.query('ROLLBACK');
       throw e;
     } finally {
-      client?.release();
+      client.release();
     }
   } catch (e) {
     next(e);
@@ -2444,7 +2444,7 @@ router.post(
       }
       next(error);
     } finally {
-      client.release();
+      client?.release();
     }
   }
 );
