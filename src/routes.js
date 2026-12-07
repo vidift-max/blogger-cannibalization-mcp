@@ -29,6 +29,7 @@ import { analyzeOnPageSeo } from './on-page-audit.js';
 import { countChangedSections } from './diff-count.js';
 import { createBloggerSyncService } from './blogger-sync.js';
 import { transitionProposalStatus } from './proposal-lifecycle.js';
+import { parsePositiveBigIntId } from './route-ids.js';
 import { createProposalReconciliationRouter } from './proposal-reconciliation.js';
 import { catalogPaginationClause } from './catalog-pagination.js';
 import { normalizeGa4Url, ga4PageviewKey, mapGa4PageviewRows } from './ga4-pageviews.js';
@@ -874,7 +875,7 @@ router.get('/oauth/google/callback', async (req, res, next) => {
       await client.query('ROLLBACK');
       throw e;
     } finally {
-      client.release();
+      client?.release();
     }
   } catch (e) {
     next(e);
@@ -2329,12 +2330,15 @@ router.post(
   currentUser,
   requireCsrf,
   async (req, res, next) => {
-    const client = await pool.connect();
+    let client;
     let row;
     let remoteWriteStarted = false;
     let claimed = false;
 
     try {
+      const proposalId = parsePositiveBigIntId(req.params.id);
+      if (!proposalId) return res.status(400).json({ error: 'invalid_proposal_id' });
+      client = await pool.connect();
       await client.query('BEGIN');
       const selected = await client.query(
         `SELECT pb.*, p.blogger_post_id,
@@ -2346,7 +2350,7 @@ router.post(
          WHERE pb.id=$1 AND pb.user_id=$2
            AND p.user_id=$2 AND b.user_id=$2
          FOR UPDATE OF pb, p`,
-        [req.params.id, req.user.id]
+        [proposalId, req.user.id]
       );
 
       if (!selected.rowCount) {
@@ -2425,7 +2429,7 @@ router.post(
       claimed = false;
       return res.json({ ok: true, backupId: row.id });
     } catch (error) {
-      try { await client.query('ROLLBACK'); } catch {}
+      try { if (client) await client.query('ROLLBACK'); } catch {}
       if (claimed && !remoteWriteStarted && row?.id) {
         try {
           await transitionProposalStatus(pool, {
@@ -2457,12 +2461,15 @@ router.post(
   currentUser,
   requireCsrf,
   async (req, res, next) => {
-    const client = await pool.connect();
+    let client;
     let row;
     let remoteWriteStarted = false;
     let claimed = false;
 
     try {
+      const proposalId = parsePositiveBigIntId(req.params.id);
+      if (!proposalId) return res.status(400).json({ error: 'invalid_proposal_id' });
+      client = await pool.connect();
       await client.query('BEGIN');
       const selected = await client.query(
         `SELECT pb.*, p.blogger_post_id, p.updated_at AS local_updated_at,
