@@ -45,7 +45,7 @@
         button.hidden = true;
         return;
       }
-      if (data.proposalLifecycleReady && data.internalPageLabelsReady && data.ga4PageviewsReady && data.searchConsoleIndexingReady && data.searchConsoleInspectionErrorsReady && data.onPageAuditRunsReady && data.searchConsoleRedirectDiagnosticsReady && data.indexingRecoveryReady && data.indexingRemediationActionsReady && data.pagespeedReportsReady) {
+      if (data.proposalLifecycleReady && data.internalPageLabelsReady && data.ga4PageviewsReady && data.searchConsoleIndexingReady && data.searchConsoleInspectionErrorsReady && data.onPageAuditRunsReady && data.searchConsoleRedirectDiagnosticsReady && data.indexingRecoveryReady && data.indexingRemediationActionsReady && data.pagespeedReportsReady && data.proposalBackupIntegrityReady) {
         message.textContent = 'Estrutura atualizada. Propostas, integrações e históricos de auditoria estão prontos.';
         button.hidden = true;
         return;
@@ -64,7 +64,9 @@
                 ? 'A estrutura do histórico de auditoria SEO do conteúdo está pendente. Ela salva relatórios no banco sem modificar artigos ou páginas publicados.'
                 : !data.searchConsoleRedirectDiagnosticsReady
                   ? 'A estrutura de verificação atual de redirecionamentos está pendente. Ela salva somente diagnósticos HTTP para separar erros antigos do Google de redirecionamentos atuais.'
-                  : 'Há migrações estruturais pendentes: ' + [['010_indexing_recovery.sql', data.indexingRecoveryReady], ['011_indexing_remediation_actions.sql', data.indexingRemediationActionsReady], ['012_pagespeed_reports.sql', data.pagespeedReportsReady]].filter(([, ready]) => ready === false).map(([name]) => name).join(', ') + '. Elas criam tabelas internas de monitoramento, propostas e histórico PageSpeed, sem alterar artigos, páginas, tema, anúncios, URLs ou redirecionamentos.';
+                  : !data.proposalBackupIntegrityReady
+                    ? 'A proteção SHA-256 dos backups está pendente. Ela habilitará hashes para novas propostas; backups antigos permanecerão identificados como não verificados e não serão aprovados/restaurados automaticamente.'
+                    : 'Há migrações estruturais pendentes: ' + [['010_indexing_recovery.sql', data.indexingRecoveryReady], ['011_indexing_remediation_actions.sql', data.indexingRemediationActionsReady], ['012_pagespeed_reports.sql', data.pagespeedReportsReady], ['013_proposal_backup_integrity.sql', data.proposalBackupIntegrityReady]].filter(([, ready]) => ready === false).map(([name]) => name).join(', ') + '. Elas criam tabelas internas de monitoramento, propostas e histórico PageSpeed, sem alterar artigos, páginas, tema, anúncios, URLs ou redirecionamentos.';
       button.hidden = false;
       button.onclick = async () => {
         if (!window.confirm('Confirma aplicar as migrações estruturais pendentes no banco configurado para esta aplicação? Confirme que existe um backup recente. Nenhum artigo, página, tema, anúncio ou URL será publicado ou modificado.')) return;
