@@ -136,12 +136,43 @@ export function createSearchConsoleRouter({ currentUser, requireCsrf, authForUse
         [req.user.id,blogId]
       );
       const report = analyzeOnPageSeo(catalog.rows,blog.url);
+      const saved = await query(
+        `INSERT INTO on_page_audit_runs(user_id,blog_id,report)
+         VALUES($1,$2,$3::jsonb) RETURNING id,created_at`,
+        [req.user.id,blogId,JSON.stringify(report)]
+      );
+      await query(
+        `DELETE FROM on_page_audit_runs
+         WHERE user_id=$1 AND blog_id=$2
+           AND id NOT IN (
+             SELECT id FROM on_page_audit_runs
+             WHERE user_id=$1 AND blog_id=$2
+             ORDER BY id DESC LIMIT 10
+           )`,
+        [req.user.id,blogId]
+      );
       await audit(req.user.id,'on_page_seo_audit_completed',{
-        blogId,checked:report.checked,articles:report.articles,pages:report.pages,issueCount:report.issueCount
+        blogId,runId:saved.rows[0].id,checked:report.checked,articles:report.articles,pages:report.pages,issueCount:report.issueCount
       });
       res.setHeader('Cache-Control','no-store');
-      return res.json({blog:{id:blog.id,name:blog.name,url:blog.url},...report});
+      return res.json({blog:{id:blog.id,name:blog.name,url:blog.url},runId:saved.rows[0].id,createdAt:saved.rows[0].created_at,...report});
     } catch(error){next(error);}
+  });
+
+  router.get('/integrations/search-console/on-page-audit/latest', currentUser, async (req,res,next)=>{
+    try{
+      const blogId=String(req.query.blogId||'');
+      if(!/^[1-9]\\d*$/.test(blogId))return res.status(400).json({error:'invalid_blog_id'});
+      const blog=await ownedBlog(req.user.id,blogId);
+      if(!blog)return res.status(404).json({error:'blog_not_found'});
+      const saved=await query(
+        `SELECT id,report,created_at FROM on_page_audit_runs
+         WHERE user_id=$1 AND blog_id=$2 ORDER BY id DESC LIMIT 1`,
+        [req.user.id,blogId]
+      );
+      res.setHeader('Cache-Control','no-store');
+      return res.json({blog:{id:blog.id,name:blog.name},run:saved.rows[0]||null});
+    }catch(error){next(error);}
   });
 
   router.post('/integrations/search-console/resync-blog', currentUser, requireCsrf, async (req, res, next) => {
