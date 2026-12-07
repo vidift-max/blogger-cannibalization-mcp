@@ -282,7 +282,7 @@ export function createSearchConsoleRouter({ currentUser, requireCsrf, authForUse
       if (!blog) return res.status(404).json({ error: 'blog_not_found' });
       const result = await query(
         `SELECT url,site_url,verdict,coverage_state,indexing_state,robots_txt_state,
-                page_fetch_state,google_canonical,user_canonical,last_crawl_time,inspected_at
+                page_fetch_state,google_canonical,user_canonical,last_crawl_time,inspection_error,inspected_at
          FROM search_console_inspections WHERE user_id=$1 AND blog_id=$2
          ORDER BY inspected_at DESC,url`,
         [req.user.id, blogId]
