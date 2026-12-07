@@ -82,8 +82,8 @@
     const googleCanonical = item.googleCanonical || item.google_canonical || '';
     const userCanonical = item.userCanonical || item.user_canonical || '';
     const result = (label, priority, cause, action, mode='manual_review') => ({label,priority,cause,action,mode});
-    if (item.error === 'invalid_catalog_url') return result('URL inválida no catálogo','CRÍTICA','O endereço armazenado no catálogo não é uma URL HTTP/HTTPS válida.','Revalidar a URL na sincronização Blogger e confirmar se o conteúdo ainda existe. Não publicar nem redirecionar automaticamente.');
-    if (item.error === 'catalog_url_domain_mismatch') return result('URL de outro domínio','CRÍTICA','A URL do catálogo não pertence ao domínio deste blog.','Conferir a associação blog/artigo e executar nova sincronização do catálogo.');
+    if (issueError === 'invalid_catalog_url') return result('URL inválida no catálogo','CRÍTICA','O endereço armazenado no catálogo não é uma URL HTTP/HTTPS válida.','Revalidar a URL na sincronização Blogger e confirmar se o conteúdo ainda existe. Não publicar nem redirecionar automaticamente.');
+    if (issueError === 'catalog_url_domain_mismatch') return result('URL de outro domínio','CRÍTICA','A URL do catálogo não pertence ao domínio deste blog.','Conferir a associação blog/artigo e executar nova sincronização do catálogo.');
     if (robots.includes('disallowed')) return result('Bloqueada por robots.txt','CRÍTICA','As regras robots.txt informadas pelo Google impedem o rastreamento.','Revisar as configurações de rastreadores e robots personalizados no Blogger antes de liberar qualquer caminho.');
     if (fetch.includes('redirect_error') || coverage.includes('redirect')) return result('Erro de redirecionamento','ALTA','O Google encontrou um redirecionamento que não conseguiu processar corretamente.','Verificar URL de destino, cadeia de redirecionamentos e redirecionamentos personalizados do Blogger. Alterar somente após prévia.');
     if (fetch.includes('not_found') || fetch.includes('soft_404')) return result('Página não encontrada / soft 404','ALTA','O Google recebeu uma resposta de página inexistente ou conteúdo interpretado como inexistente.','Confirmar se a página foi removida, mudou de endereço ou está vazia. Só então preparar restauração ou redirecionamento com backup.');
@@ -95,7 +95,7 @@
     if (coverage.includes('submitted and indexed') || coverage === 'indexed') return result('Indexada','OK','O Search Console informa que a URL está indexada.','Nenhuma correção de indexação necessária. Monitorar alterações futuras.','none');
     if (indexing.includes('unknown') || coverage.includes('unknown')) return result('Google não reconhece a URL','BAIXA','Não há informação suficiente para confirmar que o Google conhece a URL.','Confirmar publicação e URL, verificar presença no sitemap e criar links internos úteis. Repetir a inspeção depois.');
     if (indexing.includes('not_indexed') || verdict.includes('fail')) return result('Não indexada / requer análise','MÉDIA','O resultado indica que a URL não está indexada, mas não identifica sozinho a causa raiz.','Abrir os detalhes da inspeção, conferir cobertura, rastreamento, canonical e conteúdo antes de escolher uma correção.');
-    if (item.error) return result('Falha na consulta','MÉDIA','A inspeção desta URL não foi concluída.','Verificar permissões, disponibilidade da API e limites de consulta; depois repetir somente as URLs que falharam.');
+    if (issueError) return result('Falha na consulta','MÉDIA','A inspeção desta URL não foi concluída.','Verificar permissões, disponibilidade da API e limites de consulta; depois repetir somente as URLs que falharam.');
     return result('Sem diagnóstico conclusivo','BAIXA','O retorno não contém dados suficientes para atribuir uma causa.','Repetir a inspeção e conferir o relatório de cobertura no Search Console.');
   }
   function diagnosis(item) { return diagnose(item).label; }
