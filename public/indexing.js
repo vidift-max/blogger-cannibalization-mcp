@@ -252,7 +252,9 @@
     const progressKey='search-console-audit-progress:'+blogSelect.value;
     let savedProgress=null;
     try { savedProgress=JSON.parse(localStorage.getItem(progressKey)||'null'); } catch {}
-    const resume=Boolean(savedProgress && savedProgress.offset>0 && savedProgress.offset<savedProgress.total &&
+    const resumableProgress=Boolean(savedProgress && savedProgress.offset>0 && savedProgress.offset<savedProgress.total &&
+      Array.isArray(savedProgress.results) && savedProgress.results.length===savedProgress.offset);
+    const resume=Boolean(resumableProgress &&
       window.confirm('Existe uma auditoria interrompida em '+savedProgress.offset+' de '+savedProgress.total+' URLs. Deseja continuar de onde parou?'));
     if(!resume) localStorage.removeItem(progressKey);
     let offset=resume?savedProgress.offset:0;
