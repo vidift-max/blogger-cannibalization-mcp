@@ -13,19 +13,19 @@ ALTER TABLE post_backups
 ALTER TABLE post_backups
   ADD CONSTRAINT post_backups_integrity_check
   CHECK (
-    (integrity_version = 0
+    (
+      integrity_version = 0
       AND previous_html_sha256 IS NULL
       AND proposed_html_sha256 IS NULL
-      AND integrity_recorded_at IS NULL)
+      AND integrity_recorded_at IS NULL
+    )
     OR
-    (integrity_version = 1
+    (
+      integrity_version = 1
       AND previous_html_sha256 IS NOT NULL
-      AND previous_html_sha256 ~ '^[a-f0-9]{64}
-  );
-
+      AND previous_html_sha256 ~ '^[a-f0-9]{64}$'
       AND proposed_html_sha256 IS NOT NULL
-      AND proposed_html_sha256 ~ '^[a-f0-9]{64}
-  );
-
-      AND integrity_recorded_at IS NOT NULL)
+      AND proposed_html_sha256 ~ '^[a-f0-9]{64}$'
+      AND integrity_recorded_at IS NOT NULL
+    )
   );
