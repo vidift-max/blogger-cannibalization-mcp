@@ -1033,7 +1033,7 @@ router.put('/integrations/google/analytics/blogs/:blogId', currentUser, requireC
 router.use(createSearchConsoleRouter({ currentUser, requireCsrf, authForUser, query, audit, syncBlog: (userId, bloggerBlogId) => bloggerSync.syncBlog(userId, bloggerBlogId) }));
 router.use(createIndexingRecoveryRouter({ currentUser, requireCsrf, query, audit }));
 router.use(createPageSpeedRouter({ currentUser, requireCsrf, query, audit }));
-router.use(createProposalReconciliationRouter({ currentUser, requireCsrf, query, authForUser, getPost, audit }));
+router.use(createProposalReconciliationRouter({ pool, stripHtml, currentUser, requireCsrf, query, authForUser, getPost, audit }));
 
 router.get('/me', currentUser, (req, res) => {
   res.json({
