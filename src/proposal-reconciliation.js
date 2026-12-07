@@ -160,7 +160,7 @@ export function createProposalReconciliationRouter({
 
   router.post('/proposals/:id/resolve', currentUser, requireCsrf, async (req, res, next) => {
     const id = String(req.params.id || '');
-    if (!/^[1-9]\\d*$/.test(id)) {
+    if (!/^[1-9]\d*$/.test(id)) {
       return res.status(400).json({ error: 'invalid_proposal_id' });
     }
     const { confirmResolution, expectedStatus, expectedClassification, checkedAt } = req.body || {};
