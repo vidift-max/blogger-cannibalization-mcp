@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createWriteStream } from 'node:fs';
 import { finished } from 'node:stream/promises';
-import archiver from 'archiver';
+import { ZipArchive } from 'archiver';
 import { createHash } from 'node:crypto';
 import { validateExportArchive, updateCrc32 } from '../src/export-archive-validator.js';
 
@@ -63,7 +63,7 @@ test('export query map covers every non-credential application table in migratio
 
 async function makeArchive(directory, entries, { store = false } = {}) {
   const path = join(directory, 'fixture.zip');
-  const archive = archiver('zip', store ? { store: true } : { zlib: { level: 1 } });
+  const archive = new ZipArchive(store ? { store: true } : { zlib: { level: 1 } });
   const output = createWriteStream(path);
   archive.pipe(output);
   const outputDone = finished(output);
