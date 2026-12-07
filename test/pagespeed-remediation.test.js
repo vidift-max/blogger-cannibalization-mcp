@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildPageSpeedRemediationPlan } from '../src/pagespeed-remediation.js';
 
-test('turns Lighthouse opportunities into ranked, approval-required proposals', () => {
+test('turns Lighthouse opportunities into ranked recommendations for manual review', () => {
   const plan = buildPageSpeedRemediationPlan({
     opportunities: [
       { id: 'unused-css-rules', title: 'Reduce unused CSS', savingsMs: 180 },
@@ -15,8 +15,7 @@ test('turns Lighthouse opportunities into ranked, approval-required proposals', 
   assert.equal(plan.actions[0].persistedProposal, false);
   assert.equal(plan.actions[0].reviewRequired, true);
   assert.equal(plan.actions[0].approvalRequired, false);
-  assert.equal(plan.actions[0].targetScope, 'theme_template');
-  assert.equal(plan.actions[0].approvalRequired, true);
+  assert.equal(plan.actions[0].targetScope, 'theme_template_or_external_dependency');
   assert.equal(plan.summary.automaticExecutionAllowed, 0);
 });
 
