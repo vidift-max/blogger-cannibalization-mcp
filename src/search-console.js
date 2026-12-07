@@ -182,11 +182,27 @@ export function createSearchConsoleRouter({ currentUser, requireCsrf, authForUse
           let candidateUrl;
           try { candidateUrl = new URL(String(item.url || '')); } catch {}
           if (!candidateUrl || !['http:', 'https:'].includes(candidateUrl.protocol)) {
-            results.push({ url: item.url || '', title: item.title, contentType: item.content_type, error: 'invalid_catalog_url' });
+            const code='invalid_catalog_url';
+            await query(
+              `INSERT INTO search_console_inspections(user_id,blog_id,url,site_url,inspection_error,inspected_at)
+               VALUES($1,$2,$3,$4,$5,now())
+               ON CONFLICT(blog_id,url) DO UPDATE SET user_id=EXCLUDED.user_id,
+                 site_url=EXCLUDED.site_url,inspection_error=EXCLUDED.inspection_error,inspected_at=now()`,
+              [req.user.id,blogId,String(item.url||''),matchedSite.siteUrl,code]
+            );
+            results.push({ url: item.url || '', title: item.title, contentType: item.content_type, error: code });
             continue;
           }
           if (cleanHost(candidateUrl.hostname) !== parsedBlog.host) {
-            results.push({ url: item.url, title: item.title, contentType: item.content_type, error: 'catalog_url_domain_mismatch' });
+            const code='catalog_url_domain_mismatch';
+            await query(
+              `INSERT INTO search_console_inspections(user_id,blog_id,url,site_url,inspection_error,inspected_at)
+               VALUES($1,$2,$3,$4,$5,now())
+               ON CONFLICT(blog_id,url) DO UPDATE SET user_id=EXCLUDED.user_id,
+                 site_url=EXCLUDED.site_url,inspection_error=EXCLUDED.inspection_error,inspected_at=now()`,
+              [req.user.id,blogId,item.url,matchedSite.siteUrl,code]
+            );
+            results.push({ url: item.url, title: item.title, contentType: item.content_type, error: code });
             continue;
           }
           const response = await api.urlInspection.index.inspect({
@@ -209,7 +225,7 @@ export function createSearchConsoleRouter({ currentUser, requireCsrf, authForUse
                robots_txt_state=EXCLUDED.robots_txt_state,page_fetch_state=EXCLUDED.page_fetch_state,
                google_canonical=EXCLUDED.google_canonical,user_canonical=EXCLUDED.user_canonical,
                last_crawl_time=EXCLUDED.last_crawl_time,referring_urls=EXCLUDED.referring_urls,
-               sitemap=EXCLUDED.sitemap,raw_result=EXCLUDED.raw_result,inspected_at=now()`,
+               sitemap=EXCLUDED.sitemap,raw_result=EXCLUDED.raw_result,inspection_error=NULL,inspected_at=now()`,
             [req.user.id, blogId, item.url, matchedSite.siteUrl, indexStatus.verdict,
               indexStatus.coverageState, indexStatus.indexingState, indexStatus.robotsTxtState,
               indexStatus.pageFetchState, indexStatus.googleCanonical, indexStatus.userCanonical,
@@ -218,7 +234,19 @@ export function createSearchConsoleRouter({ currentUser, requireCsrf, authForUse
           );
           results.push({ url: item.url, title: item.title, contentType: item.content_type, ...indexStatus, error: null });
         } catch (error) {
-          results.push({ url: item.url, title: item.title, error: error.code || 'inspection_failed' });
+          const code=String(error.code || 'inspection_failed').slice(0,120);
+          try {
+            await query(
+              `INSERT INTO search_console_inspections(user_id,blog_id,url,site_url,inspection_error,inspected_at)
+               VALUES($1,$2,$3,$4,$5,now())
+               ON CONFLICT(blog_id,url) DO UPDATE SET user_id=EXCLUDED.user_id,
+                 site_url=EXCLUDED.site_url,inspection_error=EXCLUDED.inspection_error,inspected_at=now()`,
+              [req.user.id,blogId,String(item.url||''),matchedSite.siteUrl,code]
+            );
+          } catch (persistError) {
+            console.error('[search-console-inspection-error-persist]', persistError.code || 'database_error');
+          }
+          results.push({ url: item.url, title: item.title, error: code });
         }
       }
       await audit(req.user.id, 'search_console_url_inspection_batch', {
