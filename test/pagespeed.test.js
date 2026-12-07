@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { normalizePageSpeedUrl, normalizePageSpeedReport } from '../src/pagespeed.js';
+
+test('PageSpeed only accepts HTTPS URLs on the two pilot domains', () => {
+  assert.equal(normalizePageSpeedUrl('https://www.smarttravelfinance.com/post'), 'https://www.smarttravelfinance.com/post');
+  assert.equal(normalizePageSpeedUrl('http://smarttravelfinance.com/post'), null);
+  assert.equal(normalizePageSpeedUrl('https://example.com/'), null);
+  assert.equal(normalizePageSpeedUrl('file:///etc/passwd'), null);
+});
+
+test('normalizes Lighthouse scores, metrics, opportunities and diagnostics', () => {
+  const report = normalizePageSpeedReport({
+    lighthouseResult: {
+      finalDisplayedUrl: 'https://smarttravelfinance.com/post',
+      lighthouseVersion: '12.0',
+      categories: { performance: { score: 0.81 }, seo: { score: 1 } },
+      audits: {
+        'largest-contentful-paint': { title: 'Largest Contentful Paint', displayValue: '2.8 s', numericValue: 2800, score: 0.7 },
+        'unused-css': { id: 'unused-css', title: 'Reduce unused CSS', score: 0.5, details: { type: 'opportunity', overallSavingsMs: 200, overallSavingsBytes: 1200 } },
+        'image-alt': { id: 'image-alt', title: 'Image elements have alt attributes', score: 0, details: { type: 'table' } }
+      }
+    }
+  }, 'mobile');
+  assert.equal(report.categories.performance, 81);
+  assert.equal(report.metrics['largest-contentful-paint'].numericValue, 2800);
+  assert.equal(report.opportunities[0].id, 'unused-css');
+  assert.equal(report.diagnostics[0].id, 'image-alt');
+  assert.equal(report.strategy, 'mobile');
+});
+
+test('rejects incomplete Lighthouse responses', () => {
+  assert.throws(() => normalizePageSpeedReport({}), /pagespeed_report_incomplete/);
+});
