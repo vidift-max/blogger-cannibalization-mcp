@@ -79,7 +79,7 @@ export function buildPageSpeedRemediationPlan(report = {}) {
       evidence: Array.isArray(finding.evidence) ? finding.evidence.slice(0, 8) : [],
       area: rule?.area || 'Revisão técnica',
       priority: rule?.priority || 'low',
-      risk: rule?.risk || 'unknown',
+      risk: rule?.risk || 'unknown',\n      targetScope: rule?.targetScope || 'manual_triage_required',
       action: rule?.action || 'Investigar a auditoria e identificar o elemento afetado antes de propor uma mudança.',
       reason: rule?.reason || 'Não existe regra de correção validada para este achado.',
       executionMode: 'proposal_only',
@@ -89,13 +89,13 @@ export function buildPageSpeedRemediationPlan(report = {}) {
   }
   actions.sort((a,b) => priorityRank(a.priority)-priorityRank(b.priority) || (b.savingsMs||0)-(a.savingsMs||0));
   return {
-    mode: 'proposal_only',
+    mode: 'recommendation_only',
     summary: {
       total: actions.length,
       high: actions.filter(item => item.priority === 'high').length,
       medium: actions.filter(item => item.priority === 'medium').length,
       low: actions.filter(item => item.priority === 'low').length,
-      approvalRequired: actions.length,
+      reviewRequired: actions.length,
       automaticExecutionAllowed: 0
     },
     protections: {
