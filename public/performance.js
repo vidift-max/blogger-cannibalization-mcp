@@ -24,7 +24,8 @@
       pagespeed_quota_exceeded: 'A cota da API PageSpeed foi atingida. Tente mais tarde.',
       pagespeed_url_not_in_catalog: 'A URL não pertence ao catálogo publicado deste blog. Atualize o catálogo e tente novamente.',
       pagespeed_request_rejected: 'O Google recusou a consulta. Verifique a cota e a configuração da API.',
-      pagespeed_timeout: 'A análise demorou mais que o limite permitido. Tente novamente.'
+      pagespeed_timeout: 'A análise demorou mais que o limite permitido. Tente novamente.',
+      pagespeed_schema_migration_pending: 'A estrutura do histórico PageSpeed ainda não foi aplicada. Abra Configurações e execute a migração pendente antes de salvar relatórios.'
     };
     status.textContent = messages[error.message] || error.message;
     status.className = 'muted warn';
