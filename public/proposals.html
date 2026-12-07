@@ -27,6 +27,7 @@ button:disabled{opacity:.5}
 .pending{background:#fef3c7;color:#92400e}
 .applied{background:#dcfce7;color:#166534}
 .rejected{background:#fee2e2;color:#991b1b}
+.applying,.restoring{background:#ffedd5;color:#9a3412}
 .change-count{display:inline-block;margin:9px 0;padding:7px 10px;border-radius:7px;background:#eff6ff;color:#1e40af;font-size:13px;font-weight:bold}
 .change-count.zero{background:#f1f5f9;color:#475569}
 textarea{width:100%;min-height:260px;padding:12px;border:1px solid #cbd5e1;border-radius:8px;font-family:monospace;font-size:12px;resize:vertical}
@@ -181,7 +182,9 @@ function statusLabel(status) {
     pending: 'Pendente',
     applied: 'Publicado',
     rejected: 'Rejeitado',
-    restored: 'Restaurado'
+    restored: 'Restaurado',
+    applying: 'Publicação em andamento',
+    restoring: 'Restauração em andamento'
   };
   return labels[status] || status;
 }
@@ -206,6 +209,7 @@ async function loadProposals() {
     const pending = proposals.filter(p => p.status === 'pending').length;
     const applied = proposals.filter(p => p.status === 'applied').length;
     const rejected = proposals.filter(p => p.status === 'rejected').length;
+    const inProgress = proposals.filter(p => ['applying', 'restoring'].includes(p.status)).length;
 
     const totalChanges = proposals.reduce((sum, p) => {
       const count = Number(p.change_count);
@@ -217,6 +221,7 @@ async function loadProposals() {
       ' | Pendentes: ' + pending +
       ' | Publicadas: ' + applied +
       ' | Rejeitadas: ' + rejected +
+      ' | Em andamento: ' + inProgress +
       ' | Trechos alterados: ' + totalChanges;
 
     renderProposals();
@@ -386,6 +391,12 @@ async function openProposal(id) {
 
     if (currentProposal.status === 'pending') {
       $('actions').classList.remove('hidden');
+    } else if (['applying', 'restoring'].includes(currentProposal.status)) {
+      showDetailMessage(
+        currentProposal.status === 'applying'
+          ? 'Esta proposta está com uma publicação em andamento. Não tente aprovar novamente. Atualize a lista para verificar o resultado.'
+          : 'Esta proposta está com uma restauração em andamento. Não tente restaurar novamente. Atualize a lista para verificar o resultado.'
+      );
     }
 
     $('detail').scrollIntoView({ behavior: 'smooth' });
