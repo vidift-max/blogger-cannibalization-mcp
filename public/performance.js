@@ -99,7 +99,7 @@
       const fieldGrid = document.createElement('div');
       fieldGrid.className = 'grid';
       for (const [id, item] of Object.entries(report.fieldData.metrics || {})) {
-        fieldGrid.appendChild(metric(id.replaceAll('_',' '), item.percentile, ' ms · ' + (item.category || '')));
+        fieldGrid.appendChild(metric(id.replaceAll('_',' '), item.percentile, ' · ' + (item.category || '')));
       }
       result.appendChild(fieldGrid);
     }
