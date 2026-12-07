@@ -15,6 +15,24 @@ function score(value) {
   return Number.isFinite(value) ? Math.round(value * 100) : null;
 }
 
+function fieldMetrics(experience) {
+  if (!experience?.metrics || typeof experience.metrics !== 'object') return null;
+  const metrics = {};
+  for (const [id, item] of Object.entries(experience.metrics)) {
+    if (!item || typeof item !== 'object') continue;
+    metrics[id] = {
+      percentile: Number.isFinite(item.percentile) ? item.percentile : null,
+      category: String(item.category || ''),
+      distributions: Array.isArray(item.distributions) ? item.distributions.map(part => ({
+        min: Number.isFinite(part.min) ? part.min : null,
+        max: Number.isFinite(part.max) ? part.max : null,
+        proportion: Number.isFinite(part.proportion) ? part.proportion : null
+      })) : []
+    };
+  }
+  return { overallCategory: String(experience.overall_category || ''), metrics };
+}
+
 function auditValue(audit) {
   if (!audit || audit.score === null || audit.score === 1 || audit.score === '1') return null;
   const details = audit.displayValue || audit.description || '';
@@ -66,6 +84,8 @@ export function normalizePageSpeedReport(payload, strategy = 'mobile') {
     lighthouseVersion: lighthouse.lighthouseVersion || null,
     categories,
     metrics,
+    fieldData: fieldMetrics(payload.loadingExperience),
+    originFieldData: fieldMetrics(payload.originLoadingExperience),
     opportunities,
     diagnostics,
     source: 'Google PageSpeed Insights API / Lighthouse',
