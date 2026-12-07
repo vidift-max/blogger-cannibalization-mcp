@@ -79,6 +79,7 @@
     const robots = String(item.robotsTxtState || item.robots_txt_state || '').toLowerCase();
     const fetch = String(item.pageFetchState || item.page_fetch_state || '').toLowerCase();
     const verdict = String(item.verdict || '').toLowerCase();
+    const issueError = item.error || item.inspection_error || '';
     const googleCanonical = item.googleCanonical || item.google_canonical || '';
     const userCanonical = item.userCanonical || item.user_canonical || '';
     const result = (label, priority, cause, action, mode='manual_review') => ({label,priority,cause,action,mode});
