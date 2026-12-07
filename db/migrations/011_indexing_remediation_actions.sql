@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS indexing_remediation_actions (
   action_code TEXT NOT NULL,
   source TEXT NOT NULL CHECK (source IN ('search_console','on_page_audit','system')),
   priority TEXT NOT NULL CHECK (priority IN ('CRITICAL','HIGH','MEDIUM','LOW')),
-  execution_mode TEXT NOT NULL CHECK (execution_mode IN ('automatic_diagnostic','approval_required')),
+  execution_mode TEXT NOT NULL CHECK (execution_mode IN ('diagnostic_only','approval_required')),
   status TEXT NOT NULL DEFAULT 'proposed'
     CHECK (status IN ('proposed','approved','rejected','executing','completed','failed','cancelled')),
   requires_approval BOOLEAN NOT NULL DEFAULT TRUE,
