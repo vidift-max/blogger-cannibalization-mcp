@@ -1,69 +1,150 @@
 (() => {
   const $ = id => document.getElementById(id);
   const blogSelect = $('blogSelect'), filterSelect = $('filterSelect');
-  let findings = [], selected = new Set(), blogs = [];
-  const safeText = value => String(value ?? '');
-  function csrfToken(){const item=document.cookie.split('; ').find(v=>v.startsWith('csrf='));return item?decodeURIComponent(item.slice(5)):'';}
-  async function getJson(url){const response=await fetch(url,{credentials:'same-origin',cache:'no-store'});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.message||data.error||'Falha ao consultar relatórios.');return data;}
-  function normalize(reportRow){
-    let report=reportRow.report||{};if(typeof report==='string'){try{report=JSON.parse(report)}catch{report={}}}
-    const plan=report.remediationPlan||{actions:[]};
-    return (plan.actions||[]).map(action=>({
-      key:[reportRow.url,action.id].join('::'),url:reportRow.url,strategy:reportRow.strategy,
-      date:reportRow.created_at,id:action.id,title:action.title||action.id,area:action.area||'Revisão técnica',
-      priority:action.priority||'low',risk:action.risk||'unknown',targetScope:action.targetScope||'manual_triage_required',
-      action:action.action||'Investigar o problema antes de alterar o conteúdo.',reason:action.reason||'Não há instrução adicional.',
-      evidence:Array.isArray(action.evidence)?action.evidence:[],automatic:action.automaticExecutionAllowed===true,
-      score:action.score,savingsMs:action.savingsMs,savingsBytes:action.savingsBytes
-    }));
+  let findings = [], selected = new Set(), blogs = [], overview = null;
+  const priorityRank = {critical:0,high:1,medium:2,low:3};
+  const priorityValue = value => { const key=String(value||'low').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''); return ({critica:'critical',alta:'high',media:'medium',baixa:'low'})[key]||key; };
+  const parseReport = value => {
+    if (typeof value === 'string') { try { return JSON.parse(value); } catch { return {}; } }
+    return value && typeof value === 'object' ? value : {};
+  };
+  async function getJson(url) {
+    const response = await fetch(url,{credentials:'same-origin',cache:'no-store'});
+    const data = await response.json().catch(()=>({}));
+    if (!response.ok) throw new Error(data.message||data.error||'Falha ao consultar diagnósticos.');
+    return data;
   }
-  function guide(item){
-    const steps=['Abra o artigo ou a página no Blogger e entre no modo de edição correspondente.'];
-    if(item.risk==='third_party_review'||item.id.includes('javascript')||item.id.includes('third-party')) {
-      steps.push('No Tema ou na área onde o gadget/script foi instalado, identifique o fornecedor e a finalidade do recurso.');
-      steps.push('Não remova anúncios, AdSense, Analytics, consentimento ou widgets essenciais. Teste primeiro em uma cópia/tema de teste.');
-    } else if(item.id.includes('image')||item.area==='Imagens'||item.area==='Layout') {
-      steps.push('Localize a imagem indicada no diagnóstico e confirme se é a imagem principal ou aparece abaixo da primeira tela.');
-      steps.push('Preserve a URL e o texto alternativo. Só ajuste dimensões ou carregamento depois de conferir a proporção e a aparência no celular.');
-    } else if(item.area==='CSS'||item.area==='Fontes'||item.area==='CSS e JavaScript') {
-      steps.push('Acesse Tema → Editar HTML e faça uma cópia de segurança do tema antes de qualquer edição.');
-      steps.push('Localize o recurso apontado e altere somente o trecho identificado; não remova regras ou scripts sem testar todas as páginas e dispositivos.');
-    } else {
-      steps.push('Confira a evidência e a causa no diagnóstico antes de escolher a alteração.');
-      steps.push('Se a correção envolver título, texto, URL, redirecionamento ou estrutura do tema, prepare uma proposta e revise a prévia antes de publicar.');
+  function addFinding(map,item) {
+    if(!item.url || !item.code) return;
+    const key=item.url+'::'+item.code;
+    const old=map.get(key);
+    if(old) {
+      old.sources.add(item.source);
+      old.evidence.push(...(item.evidence||[]));
+      if(priorityRank[item.priority]<priorityRank[old.priority])old.priority=item.priority;
+      if(item.action && !old.action)old.action=item.action;
+      if(item.reason && !old.reason)old.reason=item.reason;
+      if(item.date && (!old.date||item.date>old.date))old.date=item.date;
+      if(item.savingsMs)old.savingsMs=Math.max(old.savingsMs||0,item.savingsMs);
+      if(item.savingsBytes)old.savingsBytes=Math.max(old.savingsBytes||0,item.savingsBytes);
+      return;
     }
-    steps.push('Salve primeiro uma cópia/backup, confira a prévia e teste a página no celular e no computador.');
-    steps.push('Depois da correção, execute novamente a análise PageSpeed para comparar o resultado.');
+    map.set(key,{
+      key,url:item.url,code:item.code,title:item.title||item.code,area:item.area||'SEO e qualidade',
+      priority:item.priority||'low',risk:item.risk||'unknown',action:item.action||'Investigar a causa e preparar uma correção revisável.',
+      reason:item.reason||'O diagnóstico encontrou um sinal que precisa ser validado.',
+      date:item.date||null,source:item.source||'diagnóstico',sources:new Set([item.source||'diagnóstico']),
+      evidence:[...(item.evidence||[])],automatic:false,savingsMs:item.savingsMs||null,savingsBytes:item.savingsBytes||null,
+      contentType:item.contentType||'conteúdo',freshness:item.freshness||null
+    });
+  }
+  function normalizeOverview(data) {
+    const map=new Map(), sources=data.sources||{};
+    const onPageRow=sources.onPage, onPage=parseReport(onPageRow?.report);
+    for(const page of onPage.results||[]) for(const issue of page.issues||[]) {
+      addFinding(map,{
+        url:page.url,code:issue.code,title:issue.diagnosis||issue.code,area:'SEO on-page',
+        priority:priorityValue(issue.priority||'BAIXA'),
+        action:issue.recommendation,reason:issue.diagnosis,date:onPageRow?.created_at,
+        source:'Auditoria SEO',contentType:page.contentType
+      });
+    }
+    const recoveryRow=sources.recovery, recovery=parseReport(recoveryRow?.report);
+    for(const item of recovery.seoIntelligence?.cases||[]) {
+      for(const signal of item.signals||[]) {
+        addFinding(map,{
+          url:item.url,code:signal.code,title:item.diagnosis,area:(item.categories||[]).join(', ')||'SEO / Indexação',
+          priority:priorityValue(signal.priority||item.priority||'low'),
+          action:item.nextStep,reason:item.diagnosis,date:recoveryRow?.created_at,
+          source:signal.source==='search_console'?'Search Console':'Inteligência SEO',
+          evidence:item.evidence||[],freshness:item.freshness
+        });
+      }
+    }
+    // Fallback: classify saved Search Console inspections when no recovery report exists.
+    if(!recovery.seoIntelligence?.cases?.length) for(const row of sources.inspections||[]) {
+      const state=String(row.coverage_state||row.indexing_state||'').toLowerCase();
+      const robots=String(row.robots_txt_state||'').toLowerCase();
+      const fetch=String(row.page_fetch_state||'').toLowerCase();
+      let code='',title='',priority='medium',action='';
+      if(row.inspection_error){code='inspection_error';title='Falha na inspeção do Search Console';priority='high';action='Verificar permissões, disponibilidade e cota antes de repetir.';}
+      else if(robots.includes('disallowed')){code='robots_block';title='Bloqueio em robots.txt';priority='critical';action='Revisar a regra no Blogger; não alterar automaticamente.';}
+      else if(fetch.includes('not found')||fetch.includes('soft 404')){code='not_found_or_soft_404';title='URL não encontrada ou soft 404';priority='high';action='Abrir a URL e confirmar conteúdo antes de restaurar ou redirecionar.';}
+      else if(row.google_canonical&&row.user_canonical&&row.google_canonical!==row.user_canonical){code='canonical_mismatch';title='Divergência de URL canônica';priority='high';action='Comparar canonical, conteúdo e redirecionamentos.';}
+      else if(state.includes('crawled')&&state.includes('not indexed')){code='crawled_not_indexed';title='Rastreada, mas não indexada';priority='medium';action='Revisar utilidade, duplicidade, canonical e links internos.';}
+      else if(state.includes('discovered')&&state.includes('not indexed')){code='discovered_not_indexed';title='Descoberta, ainda não indexada';priority='medium';action='Verificar sitemap e links internos relevantes e aguardar rastreamento.';}
+      if(code)addFinding(map,{url:row.url,code,title,priority,action,reason:title,source:'Search Console',date:row.inspected_at,evidence:[row.coverage_state,row.page_fetch_state,row.inspection_error].filter(Boolean)});
+    }
+    for(const row of sources.pageSpeedReports||[]) {
+      const report=parseReport(row.report);
+      for(const action of report.remediationPlan?.actions||[]) addFinding(map,{
+        url:row.url,code:'pagespeed:'+action.id,title:action.title,area:action.area||'Desempenho',
+        priority:action.priority||'low',risk:action.risk,action:action.action,reason:action.reason,
+        date:row.created_at,source:'PageSpeed '+(row.strategy==='mobile'?'celular':'computador'),
+        evidence:action.evidence||[],savingsMs:action.savingsMs,savingsBytes:action.savingsBytes
+      });
+    }
+    const rows=[...map.values()];
+    const rootCounts=new Map();
+    rows.forEach(item=>rootCounts.set(item.code,(rootCounts.get(item.code)||new Set()).add(item.url)));
+    rows.forEach(item=>item.affectedCount=rootCounts.get(item.code)?.size||1);
+    return rows.sort((a,b)=>(priorityRank[a.priority]??9)-(priorityRank[b.priority]??9)||b.affectedCount-a.affectedCount||a.url.localeCompare(b.url));
+  }
+  function guide(item) {
+    const steps=['Abra a publicação correspondente no Blogger e confira o diagnóstico e a evidência.'];
+    if(item.code.includes('robots')||item.code.includes('canonical')||item.code.includes('not_found')||item.code.includes('redirect')) {
+      steps.push('No Blogger, confira Configurações → Rastreadores e indexação, a URL publicada e os redirecionamentos personalizados.');
+      steps.push('Não altere robots.txt, canonical, URL ou redirecionamento sem confirmar qual endereço deve permanecer indexável.');
+    } else if(item.code.includes('image')||item.area.includes('Imagens')) {
+      steps.push('Localize a imagem e confirme sua função. Não invente texto alternativo; imagens decorativas podem manter alt vazio.');
+      steps.push('Preserve a URL original e confira proporção, qualidade e carregamento no celular.');
+    } else if(item.code.startsWith('pagespeed:')) {
+      steps.push('Abra a auditoria PageSpeed correspondente e identifique o elemento/recurso apontado.');
+      steps.push('Se envolver tema, CSS, JavaScript, fontes ou terceiros, faça backup do tema e teste em cópia antes de aplicar.');
+    } else if(item.code.includes('title')||item.code.includes('content')||item.code.includes('duplicate')) {
+      steps.push('Compare o título, a intenção de busca e o conteúdo com os demais artigos do blog.');
+      steps.push('Prepare uma proposta editorial diferenciada. Não reescreva nem publique sem prévia e aprovação.');
+    } else {
+      steps.push('Acesse Tema → Editar HTML apenas se a causa estiver no tema; faça backup antes de qualquer edição.');
+      steps.push('Altere somente o trecho comprovadamente relacionado ao problema e teste páginas e dispositivos.');
+    }
+    steps.push('Depois da alteração aprovada, confira a página publicada e execute novamente as auditorias relevantes.');
     return steps;
   }
   function badge(text,cls=''){const el=document.createElement('span');el.className='badge '+cls;el.textContent=text;return el;}
   function renderSummary(){
-    const total=findings.length, auto=findings.filter(x=>x.automatic).length;
-    const high=findings.filter(x=>x.priority==='high').length, manual=total-auto;
+    const total=findings.length,high=findings.filter(x=>x.priority==='high'||x.priority==='critical').length;
+    const seo=findings.filter(x=>!x.code.startsWith('pagespeed:')).length;
+    const performance=findings.filter(x=>x.code.startsWith('pagespeed:')).length;
+    const repeated=[...new Set(findings.filter(x=>x.affectedCount>1).map(x=>x.code))].length;
     $('summary').replaceChildren();
-    [['Problemas encontrados',total],['Prioridade alta',high],['Automáticos seguros',auto],['Revisão/manual',manual]].forEach(([label,value])=>{
+    [['Problemas encontrados',total],['Críticos e altos',high],['SEO e indexação',seo],['Desempenho',performance],['Causas repetidas',repeated],['Automáticos seguros',0]].forEach(([label,value])=>{
       const box=document.createElement('div');box.className='metric';const strong=document.createElement('strong');strong.textContent=value;const small=document.createElement('span');small.textContent=label;box.append(strong,small);$('summary').append(box);
     });
   }
   function render(){
     const root=$('issues');root.replaceChildren();
     const filter=filterSelect.value;
-    const visible=findings.filter(x=>filter==='all'||(filter==='safe'?x.automatic:filter==='manual'?!x.automatic:x.priority===filter));
-    if(!visible.length){const empty=document.createElement('div');empty.className='empty';empty.textContent=findings.length?'Nenhum problema corresponde a este filtro.':'Nenhum problema encontrado nos relatórios salvos. Execute ou atualize uma auditoria na Central de Desempenho.';root.append(empty);}
+    const visible=findings.filter(x=>filter==='all'||(filter==='safe'?x.automatic:filter==='manual'?!x.automatic:filter==='high'?(x.priority==='high'||x.priority==='critical'):filter==='performance'?x.code.startsWith('pagespeed:'):filter==='seo'?x.sources.has('Auditoria SEO'):filter==='indexing'?(x.sources.has('Search Console')||x.area.toLowerCase().includes('index')):x.priority===filter));
+    if(!visible.length){const empty=document.createElement('div');empty.className='empty';empty.textContent=findings.length?'Nenhum problema corresponde a este filtro.':'Não há achados salvos. Execute as auditorias SEO, Search Console e PageSpeed para preencher a central.';root.append(empty);}
     visible.forEach(item=>{
       const card=document.createElement('article');card.className='issue';
       const head=document.createElement('div');head.className='issue-head';
-      const check=document.createElement('input');check.type='checkbox';check.checked=selected.has(item.key);check.disabled=item.automatic===false&&item.risk==='unknown' ? false : false;
-      check.setAttribute('aria-label','Selecionar '+item.title);check.addEventListener('change',()=>{check.checked?selected.add(item.key):selected.delete(item.key);updateSelected();});
+      const check=document.createElement('input');check.type='checkbox';check.checked=selected.has(item.key);check.setAttribute('aria-label','Selecionar '+item.title);
+      check.addEventListener('change',()=>{check.checked?selected.add(item.key):selected.delete(item.key);updateSelected();});
       const content=document.createElement('div');content.style.minWidth='0';
       const title=document.createElement('h3');title.textContent=item.title;content.append(title);
-      content.append(badge(item.priority==='high'?'Prioridade alta':item.priority==='medium'?'Prioridade média':'Prioridade baixa',item.priority));
+      const priorityLabel=item.priority==='critical'?'Crítica':item.priority==='high'?'Alta':item.priority==='medium'?'Média':'Baixa';
+      content.append(badge('Prioridade '+priorityLabel,item.priority==='critical'||item.priority==='high'?'high':item.priority==='low'?'low':''));
       content.append(badge(item.automatic?'Automática segura':'Revisão/manual',item.automatic?'safe':''));
       content.append(badge(item.area));
-      const url=document.createElement('p');url.className='muted';url.textContent=item.url+' · '+(item.strategy==='mobile'?'Celular':'Computador')+' · '+(item.date?new Date(item.date).toLocaleString('pt-BR'):'');content.append(url);
+      if(item.affectedCount>1)content.append(badge('Mesma causa em '+item.affectedCount+' URLs','high'));
+      const url=document.createElement('p');url.className='muted';url.textContent=item.url+' · '+item.contentType+' · '+(item.date?new Date(item.date).toLocaleString('pt-BR'):'');content.append(url);
+      const source=document.createElement('p');source.className='muted';source.textContent='Fontes: '+[...item.sources].join(' · ');content.append(source);
       const desc=document.createElement('p');desc.textContent=item.reason;content.append(desc);
-      const recommendation=document.createElement('p');recommendation.textContent='Recomendação: '+item.action;content.append(recommendation);
-      if(item.savingsMs||item.savingsBytes){const impact=document.createElement('p');impact.className='muted';impact.textContent='Economia estimada pelo Lighthouse: '+(item.savingsMs?Math.round(item.savingsMs)+' ms ':'')+(item.savingsBytes?Math.round(item.savingsBytes/1024)+' KB':'');content.append(impact);}
+      const recommendation=document.createElement('p');recommendation.textContent='Próxima ação: '+item.action;content.append(recommendation);
+      if(item.savingsMs||item.savingsBytes){const impact=document.createElement('p');impact.className='muted';impact.textContent='Economia estimada: '+(item.savingsMs?Math.round(item.savingsMs)+' ms ':'')+(item.savingsBytes?Math.round(item.savingsBytes/1024)+' KB':'');content.append(impact);}
+      if(item.evidence.length){const evidence=document.createElement('p');evidence.className='muted';evidence.textContent='Evidências: '+item.evidence.slice(0,5).map(x=>typeof x==='string'?x:(x.detail||x.source||JSON.stringify(x))).join(' · ');content.append(evidence);}
       const guideBox=document.createElement('div');guideBox.className='guide';const strong=document.createElement('strong');strong.textContent='Como resolver profissionalmente';guideBox.append(strong);const list=document.createElement('ol');guide(item).forEach(step=>{const li=document.createElement('li');li.textContent=step;list.append(li)});guideBox.append(list);content.append(guideBox);
       const link=document.createElement('p');const a=document.createElement('a');a.href=item.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Abrir página publicada';link.append(a);content.append(link);
       head.append(check,content);card.append(head);root.append(card);
@@ -72,30 +153,25 @@
   }
   function updateSelected(){$('selectedCount').textContent=selected.size;$('prepare').disabled=selected.size===0;}
   async function loadReports(){
-    $('status').textContent='Carregando blogs e relatórios PageSpeed salvos…';
+    $('status').textContent='Carregando todos os blogs e fontes de diagnóstico…';
     try{
-      const data=await getJson('/api/integrations/pagespeed/blogs');blogs=data.blogs||[];
+      const data=await getJson('/api/integrations/corrections/blogs');blogs=data.blogs||[];
       blogSelect.replaceChildren();
       blogs.forEach(blog=>{const option=document.createElement('option');option.value=blog.id;option.textContent=blog.name+' — '+blog.url;blogSelect.append(option)});
-      if(!blogs.length){$('status').textContent='Nenhum blog-piloto disponível para esta central.';findings=[];renderSummary();render();return;}
+      if(!blogs.length){$('status').textContent='Nenhum blog encontrado na conta.';findings=[];renderSummary();render();return;}
       const params=new URLSearchParams(location.search);if(params.get('blogId')&&blogs.some(b=>String(b.id)===params.get('blogId')))blogSelect.value=params.get('blogId');
       await loadSelectedBlog();
     }catch(error){$('status').textContent=error.message;$('status').className='muted warn';}
   }
   async function loadSelectedBlog(){
     if(!blogSelect.value)return;
-    $('status').textContent='Consultando os últimos diagnósticos…';
+    $('status').textContent='Reunindo auditoria SEO, Search Console, indexação e PageSpeed…';
     try{
-      const data=await getJson('/api/integrations/pagespeed/latest?blogId='+encodeURIComponent(blogSelect.value));
-      const grouped=new Map();
-      (data.reports||[]).forEach(row=>normalize(row).forEach(item=>{
-        const existing=grouped.get(item.key);
-        if(existing){existing.strategies.add(item.strategy);if(item.date>existing.date)existing.date=item.date;}
-        else grouped.set(item.key,{...item,strategies:new Set([item.strategy])});
-      }));
-      findings=[...grouped.values()].map(item=>({...item,strategy:[...item.strategies].join(', ')}));
-      selected.clear();renderSummary();render();
-      $('status').textContent=(data.reports||[]).length+' relatórios consultados. '+findings.length+' recomendações organizadas. Os resultados dependem das auditorias já executadas.';
+      overview=await getJson('/api/integrations/corrections/overview?blogId='+encodeURIComponent(blogSelect.value));
+      findings=normalizeOverview(overview);selected.clear();renderSummary();render();
+      const s=overview.sources||{};
+      const sources=[s.onPage?'SEO on-page':'SEO on-page ainda não executado',s.recovery?'relatório de indexação':'relatório de indexação ainda não executado',(s.inspections||[]).length+' inspeções Search Console',(s.pageSpeedReports||[]).length+' auditorias PageSpeed'];
+      $('status').textContent=findings.length+' problemas consolidados. Fontes: '+sources.join(' · ')+'. Todos os dados são somente leitura nesta etapa.';
       $('status').className='muted';
     }catch(error){$('status').textContent=error.message;$('status').className='muted warn';}
   }
@@ -105,7 +181,7 @@
     $('workPlan').classList.remove('hidden');$('planItems').replaceChildren();
     chosen.forEach(item=>{
       const box=document.createElement('article');box.className='issue';const title=document.createElement('h3');title.textContent=item.title;box.append(title);
-      const p=document.createElement('p');p.textContent=item.url+' · '+item.area+' · '+(item.automatic?'Automática segura':'Revisão/manual');box.append(p);
+      const p=document.createElement('p');p.textContent=item.url+' · '+item.area+' · '+[...item.sources].join(', ');box.append(p);
       const reason=document.createElement('p');reason.textContent=item.reason+' '+item.action;box.append(reason);
       const ol=document.createElement('ol');guide(item).forEach(step=>{const li=document.createElement('li');li.textContent=step;ol.append(li)});box.append(ol);$('planItems').append(box);
     });
@@ -113,11 +189,12 @@
   }
   function downloadPlan(){
     const chosen=selectedItems();if(!chosen.length)return;
-    const text=['PLANO DE CORREÇÕES — BLOGGER SEO INTELLIGENCE','Blog: '+(blogSelect.selectedOptions[0]?.textContent||''),'Gerado em: '+new Date().toLocaleString('pt-BR'),'','IMPORTANTE: este documento é um guia. Nenhuma alteração foi enviada ao Blogger.',''];
-    chosen.forEach((item,index)=>{text.push((index+1)+'. '+item.title,'URL: '+item.url,'Área: '+item.area,'Risco: '+item.risk,'Causa: '+item.reason,'Recomendação: '+item.action,'Passos:');guide(item).forEach((step,n)=>text.push('  '+(n+1)+'. '+step));text.push('');});
-    const blob=new Blob([text.join('\n')],{type:'text/plain;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='plano-correcoes-blogger.txt';a.click();URL.revokeObjectURL(url);
+    const lines=['PLANO DE CORREÇÕES — BLOGGER SEO INTELLIGENCE','Blog: '+(blogSelect.selectedOptions[0]?.textContent||''),'Gerado em: '+new Date().toLocaleString('pt-BR'),'','Este plano é orientativo. Nenhuma alteração foi enviada ao Blogger.',''];
+    chosen.forEach((item,index)=>{lines.push((index+1)+'. '+item.title,'URL: '+item.url,'Fontes: '+[...item.sources].join(', '),'Prioridade: '+item.priority,'Causa: '+item.reason,'Recomendação: '+item.action,'Passos:');guide(item).forEach((step,n)=>lines.push('  '+(n+1)+'. '+step));lines.push('');});
+    const blob=new Blob([lines.join('\n')],{type:'text/plain;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='plano-correcoes-blogger.txt';a.click();URL.revokeObjectURL(url);
   }
   $('refresh').addEventListener('click',loadSelectedBlog);blogSelect.addEventListener('change',loadSelectedBlog);filterSelect.addEventListener('change',render);
+  $('runSeo').addEventListener('click',async()=>{if(!blogSelect.value)return;const button=$('runSeo');button.disabled=true;$('status').textContent='Executando auditoria local dos artigos e páginas…';try{const cookie=document.cookie.split('; ').find(v=>v.startsWith('csrf='));const token=cookie?decodeURIComponent(cookie.slice(5)):'';const response=await fetch('/api/integrations/search-console/on-page-audit',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','x-csrf-token':token},body:JSON.stringify({blogId:blogSelect.value})});const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.message||result.error||'Não foi possível executar a auditoria SEO.');await loadSelectedBlog();$('status').textContent='Auditoria SEO concluída: '+(result.checked||0)+' conteúdos verificados e '+(result.issueCount||0)+' alertas encontrados. '+$('status').textContent;}catch(error){$('status').textContent=error.message;}finally{button.disabled=false;}});
   $('selectSafe').addEventListener('click',()=>{findings.filter(x=>x.automatic).forEach(x=>selected.add(x.key));render();});
   $('prepare').addEventListener('click',preparePlan);$('downloadPlan').addEventListener('click',downloadPlan);
   loadReports();

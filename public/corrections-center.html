@@ -28,9 +28,9 @@ select{width:100%;background:#fff}button{cursor:pointer;background:#2457d6;color
 <section class="card">
 <div class="toolbar">
 <div><label for="blogSelect">Blog analisado</label><select id="blogSelect"><option value="">Carregando blogs…</option></select></div>
-<div><label for="filterSelect">Exibir</label><select id="filterSelect"><option value="all">Todos os problemas</option><option value="high">Prioridade alta</option><option value="medium">Prioridade média</option><option value="low">Prioridade baixa</option><option value="safe">Correção automática segura</option><option value="manual">Revisão ou correção manual</option></select></div>
+<div><label for="filterSelect">Exibir</label><select id="filterSelect"><option value="all">Todos os problemas</option><option value="high">Prioridade alta</option><option value="medium">Prioridade média</option><option value="low">Prioridade baixa</option><option value="safe">Correção automática segura</option><option value="manual">Revisão ou correção manual</option><option value="seo">SEO on-page</option><option value="indexing">Indexação</option><option value="performance">Desempenho PageSpeed</option></select></div>
 </div>
-<div class="row" style="margin-top:10px"><button id="refresh" class="secondary" type="button">↻ Atualizar diagnósticos</button><a href="/performance.html">Central de Desempenho</a><a href="/corrections.html">Lotes de correção</a></div>
+<div class="row" style="margin-top:10px"><button id="refresh" class="secondary" type="button">↻ Atualizar diagnósticos salvos</button><button id="runSeo" type="button">Executar auditoria SEO gratuita</button><a href="/performance.html">Central de Desempenho</a><a href="/corrections.html">Lotes de correção</a></div>
 <p id="status" class="muted" role="status" aria-live="polite">Carregando relatórios salvos…</p>
 </section>
 <section class="card">

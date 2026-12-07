@@ -1356,6 +1356,65 @@ router.get('/catalog', currentUser, async (req, res, next) => {
 
 
 
+// Read-only aggregation endpoint for the Central de Correções.
+router.get('/integrations/corrections/blogs', currentUser, async (req, res, next) => {
+  try {
+    const result = await query(
+      'SELECT id,name,url FROM blogs WHERE user_id=$1 ORDER BY name',
+      [req.user.id]
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ blogs: result.rows });
+  } catch (error) { next(error); }
+});
+
+router.get('/integrations/corrections/overview', currentUser, async (req, res, next) => {
+  try {
+    const blogId = String(req.query.blogId || '');
+    if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
+    const owned = await query(
+      'SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2',
+      [blogId, req.user.id]
+    );
+    if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
+
+    const safeRows = async (sql, params) => {
+      try { return (await query(sql, params)).rows; }
+      catch (error) {
+        if (error.code === '42P01') return [];
+        throw error;
+      }
+    };
+    const params = [req.user.id, blogId];
+    const [onPageRuns, recoveryRuns, inspections, pageSpeedReports] = await Promise.all([
+      safeRows('SELECT id,report,created_at FROM on_page_audit_runs WHERE user_id=$1 AND blog_id=$2 ORDER BY id DESC LIMIT 1', params),
+      safeRows('SELECT id,report,created_at FROM indexing_recovery_runs WHERE user_id=$1 AND blog_id=$2 ORDER BY id DESC LIMIT 1', params),
+      safeRows(
+        `SELECT url,coverage_state,indexing_state,robots_txt_state,page_fetch_state,
+                google_canonical,user_canonical,last_crawl_time,inspection_error,inspected_at
+         FROM search_console_inspections WHERE user_id=$1 AND blog_id=$2
+         ORDER BY inspected_at DESC,url`, params
+      ),
+      safeRows(
+        'SELECT id,url,strategy,report,created_at FROM pagespeed_reports WHERE user_id=$1 AND blog_id=$2 ORDER BY created_at DESC LIMIT 100',
+        params
+      )
+    ]);
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({
+      blog: owned.rows[0],
+      sources: {
+        onPage: onPageRuns[0] || null,
+        recovery: recoveryRuns[0] || null,
+        inspections,
+        pageSpeedReports
+      },
+      generatedAt: new Date().toISOString(),
+      readOnly: true
+    });
+  } catch (error) { next(error); }
+});
+
 // Read-only on-page SEO audit for every synchronized article and page in one blog.
 router.post('/audit/on-page', currentUser, requireCsrf, async (req, res, next) => {
   try {
