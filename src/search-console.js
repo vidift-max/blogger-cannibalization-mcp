@@ -1,5 +1,6 @@
 import express from 'express';
-import { google } from 'googleapis';\nimport { analyzeOnPageSeo } from './on-page-audit.js';
+import { google } from 'googleapis';
+import { analyzeOnPageSeo } from './on-page-audit.js';
 
 export const SEARCH_CONSOLE_SCOPE = 'https://www.googleapis.com/auth/webmasters.readonly';
 export const SEARCH_CONSOLE_WRITE_SCOPE = 'https://www.googleapis.com/auth/webmasters';
@@ -123,7 +124,7 @@ export function createSearchConsoleRouter({ currentUser, requireCsrf, authForUse
   router.post('/integrations/search-console/on-page-audit', currentUser, requireCsrf, async (req, res, next) => {
     try {
       const blogId = String(req.body?.blogId || '');
-      if (!/^[1-9]\\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
+      if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
       const blog = await ownedBlog(req.user.id, blogId);
       if (!blog) return res.status(404).json({ error: 'blog_not_found' });
       const catalog = await query(
