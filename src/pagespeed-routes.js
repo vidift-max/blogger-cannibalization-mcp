@@ -1,15 +1,12 @@
 import express from 'express';
 import { normalizePageSpeedUrl, requestPageSpeedReport } from './pagespeed.js';
 import { buildPageSpeedRemediationPlan } from './pagespeed-remediation.js';
-import { buildPageSpeedBatchItems } from './pagespeed-batches.js';
+import { buildPageSpeedBatchItems, normalizePageSpeedHost } from './pagespeed-batches.js';
 
 const PILOT_HOSTS = new Set(['statesidemoney.com', 'smarttravelfinance.com']);
 const recentRuns = new Map();
 
-function hostOf(value) {
-  try { return new URL(value).hostname.toLowerCase().replace(/^www\\./, ''); }
-  catch { return ''; }
-}
+function hostOf(value) { return normalizePageSpeedHost(value); }
 function allowedBlog(blog) {
   return Boolean(blog && PILOT_HOSTS.has(hostOf(blog.url)));
 }

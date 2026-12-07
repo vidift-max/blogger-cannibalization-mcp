@@ -9,3 +9,9 @@ export function buildPageSpeedBatchItems(values) {
     { url, strategy: 'desktop' }
   ]);
 }
+
+// Normalize hostnames across Blogger www/non-www URL variants.
+export function normalizePageSpeedHost(value) {
+  try { return new URL(value).hostname.toLowerCase().replace(/^www\./, ''); }
+  catch { return ''; }
+}

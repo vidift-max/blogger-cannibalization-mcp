@@ -20,3 +20,11 @@ test('returns an empty queue for invalid catalog input', () => {
   assert.deepEqual(buildPageSpeedBatchItems(null), []);
   assert.deepEqual(buildPageSpeedBatchItems(['https://example.com/']), []);
 });
+
+test('normalizes www and non-www pilot blog hosts consistently', async () => {
+  const { normalizePageSpeedHost } = await import('../src/pagespeed-batches.js');
+  assert.equal(normalizePageSpeedHost('https://www.smarttravelfinance.com/'), 'smarttravelfinance.com');
+  assert.equal(normalizePageSpeedHost('https://smarttravelfinance.com/'), 'smarttravelfinance.com');
+  assert.equal(normalizePageSpeedHost('https://WWW.STATESIDEMONEY.COM/'), 'statesidemoney.com');
+  assert.equal(normalizePageSpeedHost('not-a-url'), '');
+});
