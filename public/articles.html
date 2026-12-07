@@ -35,6 +35,14 @@
     <div><h1>Artigos</h1><p class="muted">Consulte o conteúdo sincronizado do Blogger. Esta tela não publica nem modifica artigos.</p></div>
     <button id="refresh" type="button">Atualizar lista</button>
   </div>
+  <section class="card" aria-labelledby="auditTitle">
+    <h2 id="auditTitle">Auditoria SEO de conteúdo</h2>
+    <p class="muted">Analisa todos os artigos e páginas sincronizados do blog selecionado. Diagnóstico somente de leitura: não altera nem publica conteúdo.</p>
+    <button id="runContentAudit" type="button">Executar auditoria SEO</button>
+    <p id="auditStatus" class="status" role="status" aria-live="polite">Selecione um blog e execute a auditoria para ver os resultados.</p>
+    <div id="auditSummary" aria-live="polite"></div>
+    <div id="auditResults"></div>
+  </section>
   <section class="card">
     <div class="catalog-controls">
       <label>Blog<select id="blogSelect"><option value="">Carregando blogs…</option></select></label>

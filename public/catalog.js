@@ -150,6 +150,89 @@
     }
   }
 
+
+  async function runContentAudit() {
+    const button = $('runContentAudit');
+    const status = $('auditStatus');
+    const summary = $('auditSummary');
+    const results = $('auditResults');
+    const blogId = $('blogSelect').value;
+    if (!blogId) {
+      status.textContent = 'Selecione um blog antes de executar a auditoria.';
+      return;
+    }
+    button.disabled = true;
+    status.textContent = 'Analisando todos os artigos e páginas sincronizados. Aguarde…';
+    summary.replaceChildren();
+    results.replaceChildren();
+    try {
+      const report = await api('/audit/on-page', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ blogId })
+      });
+      const heading = document.createElement('h3');
+      heading.textContent = report.blog.name + ' — resultado da auditoria';
+      summary.appendChild(heading);
+      const stats = document.createElement('p');
+      stats.textContent = report.checked + ' conteúdos verificados: ' +
+        report.articles + ' artigos e ' + report.pages + ' páginas. ' +
+        report.issueCount + ' alertas para revisão.';
+      summary.appendChild(stats);
+      const generated = document.createElement('p');
+      generated.className = 'muted';
+      generated.textContent = 'Executada em ' + formatDate(report.generatedAt) +
+        '. Diagnóstico somente de leitura; nenhuma publicação foi alterada.';
+      summary.appendChild(generated);
+
+      const filtered = report.results.filter(item => item.issueCount > 0);
+      if (!filtered.length) {
+        const clean = document.createElement('p');
+        clean.textContent = 'Nenhum alerta encontrado nos conteúdos sincronizados.';
+        results.appendChild(clean);
+      }
+      for (const item of filtered) {
+        const card = document.createElement('article');
+        card.className = 'card';
+        const title = document.createElement('h3');
+        title.textContent = (item.contentType === 'page' ? 'Página: ' : 'Artigo: ') +
+          (item.title || 'Sem título');
+        card.appendChild(title);
+        if (item.url) {
+          const link = document.createElement('a');
+          link.href = item.url;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.textContent = 'Abrir conteúdo publicado';
+          card.appendChild(link);
+        }
+        const detail = document.createElement('p');
+        detail.className = 'muted';
+        detail.textContent = item.wordCount + ' palavras · ' + item.issueCount + ' alerta(s)';
+        card.appendChild(detail);
+        const list = document.createElement('ul');
+        for (const issue of item.issues) {
+          const li = document.createElement('li');
+          const strong = document.createElement('strong');
+          strong.textContent = issue.priority + ' — ' + issue.diagnosis + '. ';
+          li.appendChild(strong);
+          li.appendChild(document.createTextNode(issue.recommendation));
+          list.appendChild(li);
+        }
+        card.appendChild(list);
+        results.appendChild(card);
+      }
+      status.textContent = 'Auditoria concluída. Foram verificados ' + report.checked +
+        ' conteúdos; revise os alertas abaixo. Nenhuma alteração foi feita no Blogger.';
+    } catch (error) {
+      status.textContent = 'Não foi possível executar a auditoria: ' + error.message;
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  $('runContentAudit').addEventListener('click', runContentAudit);
+
   $('blogSelect').addEventListener('change', () => { offset = 0; loadItems(); });
   $('searchButton').addEventListener('click', () => { offset = 0; loadItems(); });
   $('search').addEventListener('keydown', event => {

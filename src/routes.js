@@ -25,6 +25,7 @@ import {
 } from './blogger.js';
 import { analyzePosts, analyzeCrossBlogPosts } from './analysis.js';
 import { extractHeroImageUrl } from './hero-image.js';
+import { analyzeOnPageSeo } from './on-page-audit.js';
 import { countChangedSections } from './diff-count.js';
 import { createBloggerSyncService } from './blogger-sync.js';
 import { transitionProposalStatus } from './proposal-lifecycle.js';
@@ -1336,6 +1337,48 @@ router.get('/catalog', currentUser, async (req, res, next) => {
   }
 });
 
+
+
+
+// Read-only on-page SEO audit for every synchronized article and page in one blog.
+router.post('/audit/on-page', currentUser, requireCsrf, async (req, res, next) => {
+  try {
+    const blogId = String(req.body?.blogId || '');
+    if (!/^[1-9]\d*$/.test(blogId)) {
+      return res.status(400).json({ error: 'valid_blog_id_required' });
+    }
+    const owned = await query(
+      'SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2',
+      [blogId, req.user.id]
+    );
+    if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
+
+    const [articles, pages] = await Promise.all([
+      query(
+        `SELECT id, title, url, content_html, content_text, 'article' AS content_type
+         FROM posts WHERE user_id=$1 AND blog_id=$2
+         ORDER BY id`,
+        [req.user.id, blogId]
+      ),
+      query(
+        `SELECT id, title, url, content_html, content_text, 'page' AS content_type
+         FROM pages WHERE user_id=$1 AND blog_id=$2
+         ORDER BY id`,
+        [req.user.id, blogId]
+      )
+    ]);
+    const report = analyzeOnPageSeo([...articles.rows, ...pages.rows], owned.rows[0].url);
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({
+      blog: { id: owned.rows[0].id, name: owned.rows[0].name, url: owned.rows[0].url },
+      generatedAt: new Date().toISOString(),
+      readOnly: true,
+      ...report
+    });
+  } catch (error) {
+    next(error);
+  }
+});
 
 
 router.post('/pages/:pageId/labels', currentUser, requireCsrf, async (req, res, next) => {
