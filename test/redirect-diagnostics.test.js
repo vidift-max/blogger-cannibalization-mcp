@@ -78,3 +78,35 @@ test('uses a minimal range GET when the origin does not support HEAD', async () 
   assert.deepEqual(methods, ['HEAD', 'GET']);
   assert.equal(result.classification, 'no_redirect');
 });
+
+test('verifies a HEAD 204 with a minimal GET before classifying the URL', async () => {
+  const methods = [];
+  const result = await inspectRedirectChain(
+    'https://www.smarttravelfinance.com/a',
+    'smarttravelfinance.com',
+    async (_url, options) => {
+      methods.push(options.method);
+      return response(options.method === 'HEAD' ? 204 : 200);
+    }
+  );
+  assert.deepEqual(methods, ['HEAD', 'GET']);
+  assert.equal(result.status, 200);
+  assert.equal(result.classification, 'no_redirect');
+});
+
+test('follows a redirect discovered by GET after HEAD returns 204', async () => {
+  const methods = [];
+  const result = await inspectRedirectChain(
+    'https://www.smarttravelfinance.com/old-page',
+    'smarttravelfinance.com',
+    async (url, options) => {
+      methods.push(options.method);
+      if (options.method === 'HEAD') return response(204);
+      if (url.endsWith('/old-page')) return response(301, '/');
+      return response(200);
+    }
+  );
+  assert.deepEqual(methods, ['HEAD', 'GET', 'HEAD']);
+  assert.equal(result.classification, 'redirect_to_homepage');
+  assert.equal(result.finalUrl, 'https://www.smarttravelfinance.com/');
+});
