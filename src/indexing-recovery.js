@@ -1,5 +1,6 @@
 import express from 'express';
 import { analyzeOnPageSeo } from './on-page-audit.js';
+import { safeEqual } from './security.js';
 
 const PILOT_HOSTS = new Set(['statesidemoney.com', 'smarttravelfinance.com']);
 
@@ -22,6 +23,84 @@ function summarizeIndexing(rows) {
   return summary;
 }
 
+
+export function isRecoveryCronAuthorized(provided, expected) {
+  return Boolean(expected && provided && safeEqual(provided, expected));
+}
+
+let recoveryCronRunning = false;
+
+async function createReadOnlyReport({ query, audit, userId, blog, executionMode = 'manual' }) {
+  const [catalog, inspections, settingsResult] = await Promise.all([
+    query(
+      `SELECT title,url,content_html,content_text,'article' AS content_type FROM posts
+       WHERE user_id=$1 AND blog_id=$2 AND availability_status='available'
+       UNION ALL
+       SELECT title,url,content_html,content_text,'page' AS content_type FROM pages
+       WHERE user_id=$1 AND blog_id=$2 AND availability_status='available'`,
+      [userId, blog.id]
+    ),
+    query(
+      `SELECT coverage_state,indexing_state,last_crawl_time,inspection_error
+       FROM search_console_inspections WHERE user_id=$1 AND blog_id=$2`,
+      [userId, blog.id]
+    ),
+    query(
+      'SELECT adsense_monitoring_enabled FROM indexing_recovery_settings WHERE user_id=$1 AND blog_id=$2',
+      [userId, blog.id]
+    )
+  ]);
+  const onPage = analyzeOnPageSeo(catalog.rows, blog.url);
+  const pagePaths = new Set(catalog.rows.filter(row => row.content_type === 'page')
+    .map(row => { try { return new URL(row.url).pathname.toLowerCase(); } catch { return ''; } }));
+  const essential = [
+    { key: 'about', paths: ['/p/about.html','/p/about-us.html','/about'] },
+    { key: 'contact', paths: ['/p/contact.html','/p/contact-us.html','/contact'] },
+    { key: 'privacy', paths: ['/p/privacy-policy.html','/privacy-policy'] }
+  ].map(item => ({ item: item.key, present: item.paths.some(path => pagePaths.has(path)) }));
+  const adsenseEnabled = settingsResult.rows[0]?.adsense_monitoring_enabled !== false;
+  const report = {
+    generatedAt: new Date().toISOString(),
+    executionMode,
+    blog: { id: blog.id, name: blog.name, url: blog.url },
+    scope: 'read_only',
+    indexing: summarizeIndexing(inspections.rows),
+    content: { checked: onPage.checked, articles: onPage.articles, pages: onPage.pages, issueCount: onPage.issueCount },
+    adsenseReadiness: adsenseEnabled ? {
+      status: 'preliminary_review_only',
+      essentialPages: essential,
+      missingEssentialPages: essential.filter(item => !item.present).map(item => item.item),
+      note: 'Auditoria preliminar. Não consulta a Central de Políticas nem confirma aprovação do AdSense. A presença das páginas é verificada pelo catálogo sincronizado.'
+    } : { status: 'monitoring_disabled' },
+    protections: {
+      adsenseSafeMode: true,
+      publishedContentChanged: false,
+      adsOrPlacementChanged: false,
+      urlsOrRedirectsChanged: false,
+      automaticPublishingAllowed: false
+    },
+    nextSteps: [
+      'Atualizar o catálogo Blogger antes de interpretar a auditoria como completa.',
+      'Executar inspeção atualizada no Search Console para obter estados recentes.',
+      'Revisar manualmente avisos e políticas diretamente na conta AdSense.'
+    ]
+  };
+  const saved = await query(
+    'INSERT INTO indexing_recovery_runs(user_id,blog_id,report) VALUES($1,$2,$3::jsonb) RETURNING id,created_at',
+    [userId, blog.id, JSON.stringify(report)]
+  );
+  await query(
+    `INSERT INTO indexing_recovery_settings(user_id,blog_id,last_run_at)
+     VALUES($1,$2,now()) ON CONFLICT(user_id,blog_id) DO UPDATE SET last_run_at=now(),updated_at=now()`,
+    [userId, blog.id]
+  );
+  await audit(userId, 'indexing_recovery_read_only_run', {
+    blogId: String(blog.id), runId: saved.rows[0].id, checked: onPage.checked,
+    indexingInspections: inspections.rowCount, executionMode
+  });
+  return { runId: saved.rows[0].id, createdAt: saved.rows[0].created_at, report };
+}
+
 export function createIndexingRecoveryRouter({ currentUser, requireCsrf, query, audit }) {
   const router = express.Router();
 
@@ -34,6 +113,44 @@ export function createIndexingRecoveryRouter({ currentUser, requireCsrf, query, 
     if (!blog || !PILOT_HOSTS.has(hostOf(blog.url))) return null;
     return blog;
   }
+
+
+  router.post('/integrations/recovery/cron', async (req, res, next) => {
+    const expected = process.env.INDEXING_RECOVERY_CRON_TOKEN || '';
+    const authorization = String(req.get('authorization') || '');
+    const provided = authorization.startsWith('Bearer ') ? authorization.slice(7) : '';
+    if (!expected) return res.status(503).json({ error: 'recovery_scheduler_not_configured' });
+    if (!isRecoveryCronAuthorized(provided, expected)) return res.status(401).json({ error: 'unauthorized' });
+    if (recoveryCronRunning) return res.status(409).json({ error: 'recovery_scheduler_already_running' });
+
+    recoveryCronRunning = true;
+    try {
+      const due = await query(
+        `SELECT s.user_id,s.blog_id,s.interval_hours,b.name,b.url
+         FROM indexing_recovery_settings s
+         JOIN blogs b ON b.id=s.blog_id AND b.user_id=s.user_id
+         WHERE s.automatic_recovery_enabled=TRUE
+           AND (s.last_run_at IS NULL OR s.last_run_at <= now() - (s.interval_hours * interval '1 hour'))
+         ORDER BY s.last_run_at NULLS FIRST,s.user_id,s.blog_id
+         LIMIT 50`
+      );
+      const results = [];
+      for (const row of due.rows) {
+        const blog = { id: row.blog_id, name: row.name, url: row.url };
+        if (!PILOT_HOSTS.has(hostOf(blog.url))) continue;
+        try {
+          const result = await createReadOnlyReport({ query, audit, userId: row.user_id, blog, executionMode: 'scheduled' });
+          results.push({ blogId: String(row.blog_id), runId: result.runId, status: 'completed' });
+        } catch (error) {
+          console.error('[indexing-recovery-cron] run failed', JSON.stringify({ blogId: String(row.blog_id), error: error?.message || 'unknown' }));
+          results.push({ blogId: String(row.blog_id), status: 'failed' });
+        }
+      }
+      res.setHeader('Cache-Control', 'no-store');
+      return res.json({ ok: true, considered: due.rowCount, completed: results.filter(item => item.status === 'completed').length, failed: results.filter(item => item.status === 'failed').length, results });
+    } catch (error) { next(error); }
+    finally { recoveryCronRunning = false; }
+  });
 
   router.get('/integrations/recovery/settings', currentUser, async (req, res, next) => {
     try {
@@ -96,73 +213,9 @@ export function createIndexingRecoveryRouter({ currentUser, requireCsrf, query, 
       if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
       const blog = await ownedBlog(req.user.id, blogId);
       if (!blog) return res.status(404).json({ error: 'pilot_blog_not_found' });
-      const [catalog, inspections, settingsResult] = await Promise.all([
-        query(
-          `SELECT title,url,content_html,content_text,'article' AS content_type FROM posts
-           WHERE user_id=$1 AND blog_id=$2 AND availability_status='available'
-           UNION ALL
-           SELECT title,url,content_html,content_text,'page' AS content_type FROM pages
-           WHERE user_id=$1 AND blog_id=$2 AND availability_status='available'`,
-          [req.user.id, blogId]
-        ),
-        query(
-          `SELECT coverage_state,indexing_state,last_crawl_time,inspection_error
-           FROM search_console_inspections WHERE user_id=$1 AND blog_id=$2`,
-          [req.user.id, blogId]
-        ),
-        query(
-          'SELECT adsense_monitoring_enabled FROM indexing_recovery_settings WHERE user_id=$1 AND blog_id=$2',
-          [req.user.id, blogId]
-        )
-      ]);
-      const onPage = analyzeOnPageSeo(catalog.rows, blog.url);
-      const pagePaths = new Set(catalog.rows.filter(row => row.content_type === 'page')
-        .map(row => { try { return new URL(row.url).pathname.toLowerCase(); } catch { return ''; } }));
-      const essential = [
-        { key: 'about', paths: ['/p/about.html','/p/about-us.html','/about'] },
-        { key: 'contact', paths: ['/p/contact.html','/p/contact-us.html','/contact'] },
-        { key: 'privacy', paths: ['/p/privacy-policy.html','/privacy-policy'] }
-      ].map(item => ({ item: item.key, present: item.paths.some(path => pagePaths.has(path)) }));
-      const adsenseEnabled = settingsResult.rows[0]?.adsense_monitoring_enabled !== false;
-      const report = {
-        generatedAt: new Date().toISOString(),
-        blog: { id: blog.id, name: blog.name, url: blog.url },
-        scope: 'read_only',
-        indexing: summarizeIndexing(inspections.rows),
-        content: { checked: onPage.checked, articles: onPage.articles, pages: onPage.pages, issueCount: onPage.issueCount },
-        adsenseReadiness: adsenseEnabled ? {
-          status: 'preliminary_review_only',
-          essentialPages: essential,
-          missingEssentialPages: essential.filter(item => !item.present).map(item => item.item),
-          note: 'Auditoria preliminar. Não consulta a Central de Políticas nem confirma aprovação do AdSense. A presença das páginas é verificada pelo catálogo sincronizado.'
-        } : { status: 'monitoring_disabled' },
-        protections: {
-          adsenseSafeMode: true,
-          publishedContentChanged: false,
-          adsOrPlacementChanged: false,
-          urlsOrRedirectsChanged: false,
-          automaticPublishingAllowed: false
-        },
-        nextSteps: [
-          'Atualizar o catálogo Blogger antes de interpretar a auditoria como completa.',
-          'Executar inspeção atualizada no Search Console para obter estados recentes.',
-          'Revisar manualmente avisos e políticas diretamente na conta AdSense.'
-        ]
-      };
-      const saved = await query(
-        'INSERT INTO indexing_recovery_runs(user_id,blog_id,report) VALUES($1,$2,$3::jsonb) RETURNING id,created_at',
-        [req.user.id, blogId, JSON.stringify(report)]
-      );
-      await query(
-        `INSERT INTO indexing_recovery_settings(user_id,blog_id,last_run_at)
-         VALUES($1,$2,now()) ON CONFLICT(user_id,blog_id) DO UPDATE SET last_run_at=now(),updated_at=now()`,
-        [req.user.id, blogId]
-      );
-      await audit(req.user.id, 'indexing_recovery_read_only_run', {
-        blogId, runId: saved.rows[0].id, checked: onPage.checked, indexingInspections: inspections.rowCount
-      });
+      const result = await createReadOnlyReport({ query, audit, userId: req.user.id, blog, executionMode: 'manual' });
       res.setHeader('Cache-Control', 'no-store');
-      return res.json({ runId: saved.rows[0].id, createdAt: saved.rows[0].created_at, report });
+      return res.json(result);
     } catch (error) { next(error); }
   });
 
