@@ -49,7 +49,9 @@ export async function inspectRedirectChain(input, expectedHost, fetchImpl = glob
         signal: AbortSignal.timeout(timeoutMs),
         headers: { 'user-agent': 'BloggerSEO-RedirectDiagnostics/1.0' }
       });
-      if (response.status === 405 || response.status === 501) {
+      if (response.status === 405 || response.status === 501 || response.status === 204) {
+        // HEAD 204 does not prove that the page's GET response is empty or healthy.
+        // Verify with a minimal GET so the diagnostic reflects what crawlers/users fetch.
         response = await fetchImpl(current.href, {
           method: 'GET',
           redirect: 'manual',
