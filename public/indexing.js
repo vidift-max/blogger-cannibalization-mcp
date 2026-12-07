@@ -22,7 +22,7 @@
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
       const raw = String(data.error || '');
-      if (raw.includes('search_console_inspections') || raw.includes('does not exist')) throw new Error('search_console_schema_migration_pending');
+      if (raw.includes('search_console_inspections') || raw.includes('search_console_redirect_diagnostics') || raw.includes('does not exist')) throw new Error('search_console_schema_migration_pending');
       if (raw.includes('SERVICE_DISABLED') || raw.includes('has not been used in project')) throw new Error('search_console_api_disabled');
       throw new Error(data.error || 'Falha na comunicação com o servidor.');
     }
