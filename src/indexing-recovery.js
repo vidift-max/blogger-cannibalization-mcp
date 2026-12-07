@@ -2,6 +2,7 @@ import express from 'express';
 import { analyzeOnPageSeo } from './on-page-audit.js';
 import { safeEqual } from './security.js';
 import { buildRemediationPlan } from './indexing-remediation.js';
+import { buildSeoIntelligence } from './seo-intelligence.js';
 
 const PILOT_HOSTS = new Set(['statesidemoney.com', 'smarttravelfinance.com']);
 
@@ -54,6 +55,7 @@ async function createReadOnlyReport({ query, audit, userId, blog, executionMode 
   ]);
   const onPage = analyzeOnPageSeo(catalog.rows, blog.url);
   const remediationPlan = buildRemediationPlan({ onPageReport: onPage, inspections: inspections.rows });
+  const seoIntelligence = buildSeoIntelligence({ onPageReport: onPage, inspections: inspections.rows });
   const pagePaths = new Set(catalog.rows.filter(row => row.content_type === 'page')
     .map(row => { try { return new URL(row.url).pathname.toLowerCase(); } catch { return ''; } }));
   const essential = [
@@ -70,6 +72,7 @@ async function createReadOnlyReport({ query, audit, userId, blog, executionMode 
     indexing: summarizeIndexing(inspections.rows),
     content: { checked: onPage.checked, articles: onPage.articles, pages: onPage.pages, issueCount: onPage.issueCount },
     remediationPlan,
+    seoIntelligence,
     adsenseReadiness: adsenseEnabled ? {
       status: 'preliminary_review_only',
       essentialPages: essential,
