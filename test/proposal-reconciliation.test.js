@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   classifyProposalRemoteContent,
-  hashProposalHtml
+  hashProposalHtml,
+  proposalResolutionOutcome
 } from '../src/proposal-reconciliation.js';
 
 test('hashes identical HTML deterministically without returning source content', () => {
@@ -48,4 +49,23 @@ test('reports both matches when original and proposed HTML are identical', () =>
   assert.equal(result.classification, 'remote_matches_both');
   assert.equal(result.matchesPrevious, true);
   assert.equal(result.matchesProposed, true);
+});
+
+test('maps unambiguous applying reconciliations to applied or pending', () => {
+  assert.equal(proposalResolutionOutcome('applying', 'remote_matches_proposed'), 'applied');
+  assert.equal(proposalResolutionOutcome('applying', 'remote_matches_previous'), 'pending');
+});
+
+test('maps unambiguous restoring reconciliations to restored or applied', () => {
+  assert.equal(proposalResolutionOutcome('restoring', 'remote_matches_previous'), 'restored');
+  assert.equal(proposalResolutionOutcome('restoring', 'remote_matches_proposed'), 'applied');
+});
+
+test('refuses ambiguous or changed remote content classifications', () => {
+  for (const status of ['applying', 'restoring']) {
+    assert.equal(proposalResolutionOutcome(status, 'remote_matches_both'), null);
+    assert.equal(proposalResolutionOutcome(status, 'remote_differs_from_both'), null);
+  }
+  assert.equal(proposalResolutionOutcome('pending', 'remote_matches_proposed'), null);
+  assert.equal(proposalResolutionOutcome('restored', 'remote_matches_previous'), null);
 });
