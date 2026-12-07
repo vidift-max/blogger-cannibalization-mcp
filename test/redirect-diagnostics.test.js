@@ -110,3 +110,33 @@ test('follows a redirect discovered by GET after HEAD returns 204', async () => 
   assert.equal(result.classification, 'redirect_to_homepage');
   assert.equal(result.finalUrl, 'https://www.smarttravelfinance.com/');
 });
+
+import { isFreshNoRedirectVerification } from '../src/redirect-diagnostics.js';
+
+test('fresh HTTP no-redirect check supersedes an older Google redirect snapshot', () => {
+  assert.equal(isFreshNoRedirectVerification(
+    { inspected_at: '2026-12-07T05:00:00.000Z' },
+    { classification: 'no_redirect', checked_at: '2026-12-07T05:01:00.000Z' }
+  ), true);
+});
+
+test('older HTTP verification cannot supersede a newer Google inspection', () => {
+  assert.equal(isFreshNoRedirectVerification(
+    { inspected_at: '2026-12-07T05:02:00.000Z' },
+    { classification: 'no_redirect', checked_at: '2026-12-07T05:01:00.000Z' }
+  ), false);
+});
+
+test('a real current redirect is never downgraded to a historical warning', () => {
+  assert.equal(isFreshNoRedirectVerification(
+    { inspected_at: '2026-12-07T05:00:00.000Z' },
+    { classification: 'redirect_to_homepage', checked_at: '2026-12-07T05:01:00.000Z' }
+  ), false);
+});
+
+test('HTTPS normalization is accepted as a non-problematic current verification', () => {
+  assert.equal(isFreshNoRedirectVerification(
+    { inspected_at: '2026-12-07T05:00:00.000Z' },
+    { classification: 'https_normalization', checked_at: '2026-12-07T05:01:00.000Z' }
+  ), true);
+});

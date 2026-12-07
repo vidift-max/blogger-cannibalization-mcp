@@ -103,3 +103,16 @@ export async function inspectRedirectChain(input, expectedHost, fetchImpl = glob
 }
 
 export { normalizedHost };
+
+/**
+ * A live HTTP check can supersede an older Google redirect snapshot only when
+ * the HTTP check happened after the application's latest URL Inspection.
+ */
+export function isFreshNoRedirectVerification(inspection = {}, diagnostic = {}) {
+  const classification = String(diagnostic.classification || '').toLowerCase();
+  if (!['no_redirect', 'https_normalization'].includes(classification)) return false;
+  const checkedAt = Date.parse(diagnostic.checkedAt || diagnostic.checked_at || '');
+  const inspectedAt = Date.parse(inspection.inspectedAt || inspection.inspected_at || '');
+  return Number.isFinite(checkedAt) &&
+    (!Number.isFinite(inspectedAt) || checkedAt >= inspectedAt);
+}
