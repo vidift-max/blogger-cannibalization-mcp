@@ -10,7 +10,7 @@ test('remediation plan separates diagnostics from publication changes requiring 
     ] }] }
   });
   assert.equal(plan.summary.total, 2);
-  assert.equal(plan.summary.automaticDiagnostics, 1);
+  assert.equal(plan.summary.diagnosticOnly, 1);
   assert.equal(plan.summary.approvalRequired, 1);
   assert.equal(plan.mode, 'plan_only');
   assert.equal(plan.summary.noMutation, true);
