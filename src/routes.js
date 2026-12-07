@@ -1026,7 +1026,7 @@ router.put('/integrations/google/analytics/blogs/:blogId', currentUser, requireC
   }
 });
 
-router.use(createSearchConsoleRouter({ currentUser, requireCsrf, authForUser, query, audit }));
+router.use(createSearchConsoleRouter({ currentUser, requireCsrf, authForUser, query, audit, syncBlog: (userId, bloggerBlogId) => bloggerSync.syncBlog(userId, bloggerBlogId) }));
 
 router.get('/me', currentUser, (req, res) => {
   res.json({
