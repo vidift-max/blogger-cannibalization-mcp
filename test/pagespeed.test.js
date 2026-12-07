@@ -15,6 +15,7 @@ test('normalizes Lighthouse scores, metrics, opportunities and diagnostics', () 
       finalDisplayedUrl: 'https://smarttravelfinance.com/post',
       lighthouseVersion: '12.0',
       categories: { performance: { score: 0.81 }, seo: { score: 1 } },
+      loadingExperience: { overall_category: 'AVERAGE', metrics: { LARGEST_CONTENTFUL_PAINT_MS: { percentile: 2400, category: 'AVERAGE', distributions: [{ min: 0, max: 2500, proportion: 0.75 }] } } },
       audits: {
         'largest-contentful-paint': { title: 'Largest Contentful Paint', displayValue: '2.8 s', numericValue: 2800, score: 0.7 },
         'unused-css': { id: 'unused-css', title: 'Reduce unused CSS', score: 0.5, details: { type: 'opportunity', overallSavingsMs: 200, overallSavingsBytes: 1200 } },
@@ -24,6 +25,8 @@ test('normalizes Lighthouse scores, metrics, opportunities and diagnostics', () 
   }, 'mobile');
   assert.equal(report.categories.performance, 81);
   assert.equal(report.metrics['largest-contentful-paint'].numericValue, 2800);
+  assert.equal(report.fieldData.overallCategory, 'AVERAGE');
+  assert.equal(report.fieldData.metrics.LARGEST_CONTENTFUL_PAINT_MS.percentile, 2400);
   assert.equal(report.opportunities[0].id, 'unused-css');
   assert.equal(report.diagnostics[0].id, 'image-alt');
   assert.equal(report.strategy, 'mobile');
