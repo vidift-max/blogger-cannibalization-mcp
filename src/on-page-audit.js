@@ -1,21 +1,21 @@
 function plainText(value) {
   return String(value || '')
-    .replace(/<script\\b[\\s\\S]*?<\\/script>/gi, ' ')
-    .replace(/<style\\b[\\s\\S]*?<\\/style>/gi, ' ')
+    .replace(/<script\b[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style\b[\s\S]*?<\/style>/gi, ' ')
     .replace(/<[^>]*>/g, ' ')
     .replace(/&nbsp;|&#160;/gi, ' ')
     .replace(/&amp;/gi, '&')
     .replace(/&[a-z]+;/gi, ' ')
-    .replace(/\\s+/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim();
 }
 
 function wordCount(value) {
-  return (plainText(value).match(/[\\p{L}\\p{N}]+/gu) || []).length;
+  return (plainText(value).match(/[\p{L}\p{N}]+/gu) || []).length;
 }
 
 function normalizedTitle(value) {
-  return String(value || '').trim().toLowerCase().replace(/\\s+/g, ' ');
+  return String(value || '').trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
 function isUtilityPage(item, title) {
@@ -25,26 +25,26 @@ function isUtilityPage(item, title) {
 }
 
 function internalLinkCount(html, blogHost) {
-  const tags = String(html || '').match(/<a\\b[^>]*>/gi) || [];
+  const tags = String(html || '').match(/<a\b[^>]*>/gi) || [];
   let count = 0;
   for (const tag of tags) {
-    const match = tag.match(/(?:^|\\s)href\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))/i);
+    const match = tag.match(/(?:^|\s)href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
     const href = (match?.[1] ?? match?.[2] ?? match?.[3] ?? '').trim();
     if (!href || href.startsWith('#') || /^(mailto:|tel:|javascript:|data:)/i.test(href)) continue;
     try {
       const parsed = new URL(href, 'https://' + blogHost);
       if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') continue;
-      if (parsed.hostname.toLowerCase().replace(/^www\\./, '') === blogHost) count++;
+      if (parsed.hostname.toLowerCase().replace(/^www\./, '') === blogHost) count++;
     } catch {}
   }
   return count;
 }
 
 function imagesWithoutAlt(html) {
-  const images = String(html || '').match(/<img\\b[^>]*>/gi) || [];
+  const images = String(html || '').match(/<img\b[^>]*>/gi) || [];
   // alt="" is valid for decorative images. Only a missing alt attribute is measurable
   // without interpreting the image's purpose, so do not flag intentionally empty alt.
-  return images.filter(tag => !/(?:^|\\s)alt\\s*=/i.test(tag)).length;
+  return images.filter(tag => !/(?:^|\s)alt\s*=/i.test(tag)).length;
 }
 
 /**
@@ -53,7 +53,7 @@ function imagesWithoutAlt(html) {
  */
 export function analyzeOnPageSeo(items, blogUrl) {
   let blogHost = '';
-  try { blogHost = new URL(blogUrl).hostname.toLowerCase().replace(/^www\\./, ''); } catch {}
+  try { blogHost = new URL(blogUrl).hostname.toLowerCase().replace(/^www\./, ''); } catch {}
   const safeItems = Array.isArray(items) ? items : [];
   const titleGroups = new Map();
   for (const item of safeItems) {
