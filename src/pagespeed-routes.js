@@ -170,8 +170,9 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
       const owned = await query('SELECT id,blog_id FROM pagespeed_batches WHERE id=$1 AND user_id=$2', [req.params.id, req.user.id]);
       if (!owned.rowCount) return res.status(404).json({ error: 'pagespeed_batch_not_found' });
       if (!rateLimit(req.user.id)) return res.status(429).json({ error: 'pagespeed_rate_limited' });
+      await query(\`UPDATE pagespeed_batch_items SET status='pending',started_at=NULL WHERE batch_id=$1 AND user_id=$2 AND status='running' AND started_at < now() - interval '3 minutes'\`, [req.params.id, req.user.id]);
       const claim = await query(
-        `WITH candidate AS (
+        \`WITH candidate AS (
            SELECT id FROM pagespeed_batch_items
            WHERE batch_id=$1 AND user_id=$2 AND status='pending'
            ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 1
