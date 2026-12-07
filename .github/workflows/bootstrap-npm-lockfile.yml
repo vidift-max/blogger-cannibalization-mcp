@@ -1,9 +1,12 @@
 name: Bootstrap npm lockfile
 
 on:
-  push:
+  pull_request:
     branches:
-      - chore/reproducible-npm-lockfile
+      - feat/editorial-central-nine-blogs
+    paths:
+      - package.json
+      - .github/workflows/bootstrap-npm-lockfile.yml
 
 permissions:
   contents: write
@@ -14,6 +17,7 @@ concurrency:
 
 jobs:
   generate-lockfile:
+    if: github.event.pull_request.head.ref == 'chore/reproducible-npm-lockfile' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
