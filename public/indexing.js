@@ -490,6 +490,7 @@
     }catch(error){recoveryStatus.textContent=error.message;recoveryStatus.className='muted warn';}
     finally{button.disabled=false;}
   });
-\n  blogSelect.addEventListener('change',()=>{loadSaved().catch(displayError);loadLatestOnPageAudit().catch(displayError);loadRecoverySettings().catch(error=>{recoveryStatus.textContent=error.message;});});
+
+  blogSelect.addEventListener('change',()=>{loadSaved().catch(displayError);loadLatestOnPageAudit().catch(displayError);loadRecoverySettings().catch(error=>{recoveryStatus.textContent=error.message;});});
   Promise.all([loadStatus(),loadBlogs()]).then(()=>Promise.all([loadSaved(),loadLatestOnPageAudit(),loadRecoverySettings()])).catch(displayError);
 })();
