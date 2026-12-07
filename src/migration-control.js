@@ -63,7 +63,8 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
          EXISTS(SELECT 1 FROM schema_migrations WHERE filename='006_search_console_indexing.sql') AS search_console_indexing_ready,
          EXISTS(SELECT 1 FROM schema_migrations WHERE filename='007_search_console_inspection_errors.sql') AS search_console_inspection_errors_ready,
          EXISTS(SELECT 1 FROM schema_migrations WHERE filename='008_on_page_audit_runs.sql') AS on_page_audit_runs_ready,
-         EXISTS(SELECT 1 FROM schema_migrations WHERE filename='009_search_console_redirect_diagnostics.sql') AS search_console_redirect_diagnostics_ready`
+         EXISTS(SELECT 1 FROM schema_migrations WHERE filename='009_search_console_redirect_diagnostics.sql') AS search_console_redirect_diagnostics_ready,
+         EXISTS(SELECT 1 FROM schema_migrations WHERE filename='010_indexing_recovery.sql') AS indexing_recovery_ready`
     );
     const internalPageLabelsReady = migration.rows[0]?.internal_page_labels_ready === true;
     const ga4PageviewsReady = migration.rows[0]?.ga4_pageviews_ready === true;
@@ -71,6 +72,7 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
     const searchConsoleInspectionErrorsReady = migration.rows[0]?.search_console_inspection_errors_ready === true;
     const onPageAuditRunsReady = migration.rows[0]?.on_page_audit_runs_ready === true;
     const searchConsoleRedirectDiagnosticsReady = migration.rows[0]?.search_console_redirect_diagnostics_ready === true;
+    const indexingRecoveryReady = migration.rows[0]?.indexing_recovery_ready === true;
     return res.json({
       authorized: true,
       proposalLifecycleReady,
@@ -80,7 +82,7 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
       searchConsoleInspectionErrorsReady,
       onPageAuditRunsReady,
       searchConsoleRedirectDiagnosticsReady,
-      requiresAction: !proposalLifecycleReady || !internalPageLabelsReady || !ga4PageviewsReady || !searchConsoleIndexingReady || !searchConsoleInspectionErrorsReady || !onPageAuditRunsReady || !searchConsoleRedirectDiagnosticsReady
+      requiresAction: !proposalLifecycleReady || !internalPageLabelsReady || !ga4PageviewsReady || !searchConsoleIndexingReady || !searchConsoleInspectionErrorsReady || !onPageAuditRunsReady || !searchConsoleRedirectDiagnosticsReady || !indexingRecoveryReady
     });
   } catch (error) {
     next(error);

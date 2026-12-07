@@ -32,6 +32,7 @@ import { transitionProposalStatus } from './proposal-lifecycle.js';
 import { catalogPaginationClause } from './catalog-pagination.js';
 import { normalizeGa4Url, ga4PageviewKey, mapGa4PageviewRows } from './ga4-pageviews.js';
 import { SEARCH_CONSOLE_SCOPE, createSearchConsoleRouter } from './search-console.js';
+import { createIndexingRecoveryRouter } from './indexing-recovery.js';
 
 export const router = express.Router();
 
@@ -1028,6 +1029,7 @@ router.put('/integrations/google/analytics/blogs/:blogId', currentUser, requireC
 });
 
 router.use(createSearchConsoleRouter({ currentUser, requireCsrf, authForUser, query, audit, syncBlog: (userId, bloggerBlogId) => bloggerSync.syncBlog(userId, bloggerBlogId) }));
+router.use(createIndexingRecoveryRouter({ currentUser, requireCsrf, query, audit }));
 
 router.get('/me', currentUser, (req, res) => {
   res.json({
