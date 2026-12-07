@@ -38,7 +38,13 @@ jobs:
               severity: item.severity,
               direct: item.isDirect,
               range: item.range,
-              fixAvailable: item.fixAvailable
+              fixAvailable: item.fixAvailable,
+              advisories: (item.via || []).filter(v => typeof v === 'object').map(v => ({
+                title: v.title,
+                url: v.url,
+                range: v.range,
+                severity: v.severity
+              }))
             }));
           }
           NODE
