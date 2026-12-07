@@ -64,7 +64,9 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
          EXISTS(SELECT 1 FROM schema_migrations WHERE filename='007_search_console_inspection_errors.sql') AS search_console_inspection_errors_ready,
          EXISTS(SELECT 1 FROM schema_migrations WHERE filename='008_on_page_audit_runs.sql') AS on_page_audit_runs_ready,
          EXISTS(SELECT 1 FROM schema_migrations WHERE filename='009_search_console_redirect_diagnostics.sql') AS search_console_redirect_diagnostics_ready,
-         EXISTS(SELECT 1 FROM schema_migrations WHERE filename='010_indexing_recovery.sql') AS indexing_recovery_ready`
+         EXISTS(SELECT 1 FROM schema_migrations WHERE filename='010_indexing_recovery.sql') AS indexing_recovery_ready,
+         EXISTS(SELECT 1 FROM schema_migrations WHERE filename='011_indexing_remediation_actions.sql') AS indexing_remediation_actions_ready,
+         EXISTS(SELECT 1 FROM schema_migrations WHERE filename='012_pagespeed_reports.sql') AS pagespeed_reports_ready`
     );
     const internalPageLabelsReady = migration.rows[0]?.internal_page_labels_ready === true;
     const ga4PageviewsReady = migration.rows[0]?.ga4_pageviews_ready === true;
@@ -73,6 +75,8 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
     const onPageAuditRunsReady = migration.rows[0]?.on_page_audit_runs_ready === true;
     const searchConsoleRedirectDiagnosticsReady = migration.rows[0]?.search_console_redirect_diagnostics_ready === true;
     const indexingRecoveryReady = migration.rows[0]?.indexing_recovery_ready === true;
+    const indexingRemediationActionsReady = migration.rows[0]?.indexing_remediation_actions_ready === true;
+    const pagespeedReportsReady = migration.rows[0]?.pagespeed_reports_ready === true;
     return res.json({
       authorized: true,
       proposalLifecycleReady,
@@ -83,7 +87,9 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
       onPageAuditRunsReady,
       searchConsoleRedirectDiagnosticsReady,
       indexingRecoveryReady,
-      requiresAction: !proposalLifecycleReady || !internalPageLabelsReady || !ga4PageviewsReady || !searchConsoleIndexingReady || !searchConsoleInspectionErrorsReady || !onPageAuditRunsReady || !searchConsoleRedirectDiagnosticsReady || !indexingRecoveryReady
+      indexingRemediationActionsReady,
+      pagespeedReportsReady,
+      requiresAction: !proposalLifecycleReady || !internalPageLabelsReady || !ga4PageviewsReady || !searchConsoleIndexingReady || !searchConsoleInspectionErrorsReady || !onPageAuditRunsReady || !searchConsoleRedirectDiagnosticsReady || !indexingRecoveryReady || !indexingRemediationActionsReady || !pagespeedReportsReady
     });
   } catch (error) {
     next(error);

@@ -10,7 +10,13 @@
       });
       if (!response.ok) return;
       const data = await response.json();
-      if (!data.authorized || data.indexingRecoveryReady !== false) return;
+      if (!data.authorized) return;
+      const pending = [
+        ['010_indexing_recovery.sql', data.indexingRecoveryReady],
+        ['011_indexing_remediation_actions.sql', data.indexingRemediationActionsReady],
+        ['012_pagespeed_reports.sql', data.pagespeedReportsReady]
+      ].filter(([, ready]) => ready === false).map(([name]) => name);
+      if (!pending.length) return;
 
       let notice = document.getElementById('indexingRecoveryMigrationNotice');
       if (!notice) {
@@ -21,18 +27,18 @@
         notice.setAttribute('aria-live', 'polite');
         card.appendChild(notice);
       }
-      notice.textContent = 'A migração 010_indexing_recovery.sql ainda não foi aplicada. Ela cria somente tabelas internas para configurações e relatórios de monitoramento; não altera artigos, páginas, URLs ou anúncios.';
+      notice.textContent = 'Migrações internas pendentes: ' + pending.join(', ') + '. Elas criam estruturas de apoio para monitoramento, propostas de correção e histórico PageSpeed; não alteram artigos, páginas, tema, URLs ou anúncios.';
 
       let button = document.getElementById('applyIndexingRecoveryMigration');
       if (!button) {
         button = document.createElement('button');
         button.id = 'applyIndexingRecoveryMigration';
         button.type = 'button';
-        button.textContent = 'Aplicar migração 010 — monitoramento';
+        button.textContent = 'Aplicar migrações estruturais pendentes';
         notice.after(button);
       }
       button.onclick = async () => {
-        if (!window.confirm('Aplicar as migrações pendentes no banco Neon desta aplicação? A migração 010 cria apenas tabelas internas de monitoramento e relatórios. Nenhum conteúdo publicado, URL ou anúncio será alterado.')) return;
+        if (!window.confirm('Aplicar todas as migrações estruturais pendentes no banco desta aplicação? Isso pode incluir tabelas internas de monitoramento, propostas e histórico PageSpeed. O processo usa transações e registro de migrações; nenhum conteúdo publicado, tema, URL ou anúncio será alterado. Confirme que há um backup recente do banco antes de continuar.')) return;
         button.disabled = true;
         notice.textContent = 'Aplicando atualização estrutural segura…';
         try {
