@@ -363,10 +363,16 @@ export function createSearchConsoleRouter({ currentUser, requireCsrf, authForUse
       const blog = await ownedBlog(req.user.id, blogId);
       if (!blog) return res.status(404).json({ error: 'blog_not_found' });
       const result = await query(
-        `SELECT url,site_url,verdict,coverage_state,indexing_state,robots_txt_state,
-                page_fetch_state,google_canonical,user_canonical,last_crawl_time,inspection_error,inspected_at
-         FROM search_console_inspections WHERE user_id=$1 AND blog_id=$2
-         ORDER BY inspected_at DESC,url`,
+        `SELECT i.url,i.site_url,i.verdict,i.coverage_state,i.indexing_state,i.robots_txt_state,
+                i.page_fetch_state,i.google_canonical,i.user_canonical,i.last_crawl_time,
+                i.inspection_error,i.inspected_at,d.classification AS redirect_classification,
+                d.status_code AS redirect_status_code,d.final_url AS redirect_final_url,
+                d.chain AS redirect_chain,d.checked_at AS redirect_checked_at
+         FROM search_console_inspections i
+         LEFT JOIN search_console_redirect_diagnostics d
+           ON d.blog_id=i.blog_id AND d.url=i.url AND d.user_id=i.user_id
+         WHERE i.user_id=$1 AND i.blog_id=$2
+         ORDER BY i.inspected_at DESC,i.url`,
         [req.user.id, blogId]
       );
       res.setHeader('Cache-Control', 'no-store');
@@ -383,7 +389,7 @@ export function createSearchConsoleRouter({ currentUser, requireCsrf, authForUse
       const parsedBlog = parseBlog(blog);
       if (!parsedBlog) return res.status(400).json({ error: 'invalid_blog_url' });
       const stored = await query(
-        `SELECT url,coverage_state,page_fetch_state
+        `SELECT url,coverage_state,page_fetch_state,inspected_at
          FROM search_console_inspections
          WHERE user_id=$1 AND blog_id=$2
            AND (LOWER(COALESCE(coverage_state,'')) LIKE '%redirect%'
@@ -398,8 +404,23 @@ export function createSearchConsoleRouter({ currentUser, requireCsrf, authForUse
         const checked = await Promise.all(batch.map(async item => ({
           ...await inspectRedirectChain(item.url, parsedBlog.host),
           coverageState: item.coverage_state || '',
-          pageFetchState: item.page_fetch_state || ''
+          pageFetchState: item.page_fetch_state || '',
+          inspectedAt: item.inspected_at || null
         })));
+        for (const item of checked) {
+          await query(
+            `INSERT INTO search_console_redirect_diagnostics
+              (user_id,blog_id,url,classification,status_code,final_url,chain,checked_at)
+             VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,now())
+             ON CONFLICT(blog_id,url) DO UPDATE SET
+               user_id=EXCLUDED.user_id,classification=EXCLUDED.classification,
+               status_code=EXCLUDED.status_code,final_url=EXCLUDED.final_url,
+               chain=EXCLUDED.chain,checked_at=now()`,
+            [req.user.id,blogId,item.url,item.classification,
+              Number.isInteger(item.status) ? item.status : null,item.finalUrl,
+              JSON.stringify(item.chain || [])]
+          );
+        }
         results.push(...checked);
       }
       await audit(req.user.id, 'search_console_redirect_diagnostics_completed', {
