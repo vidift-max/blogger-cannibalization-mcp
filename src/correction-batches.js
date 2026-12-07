@@ -3,6 +3,7 @@ import express from 'express';
 import { pool, query } from './db.js';
 import { countChangedSections } from './diff-count.js';
 import { parsePositiveBigIntId } from './route-ids.js';
+import { createProposalBackupIntegrityFields, proposalBackupIntegritySchemaReady } from './proposal-backup-integrity.js';
 
 /*
  * ============================================================
@@ -516,6 +517,13 @@ export function createCorrectionBatchesRouter({
           });
         }
 
+        if (!await proposalBackupIntegritySchemaReady(query)) {
+          return res.status(503).json({
+            error: 'proposal_backup_integrity_migration_pending',
+            message: 'A proteção SHA-256 dos backups precisa estar habilitada antes de criar propostas pelo lote.'
+          });
+        }
+
         client = await pool.connect();
         await client.query('BEGIN');
 
@@ -646,6 +654,7 @@ export function createCorrectionBatchesRouter({
          * Cria o backup e a proposta.
          */
 
+        const integrity = createProposalBackupIntegrityFields(previousHtml, html);
         const proposalResult = await client.query(
           `
           INSERT INTO post_backups (
@@ -654,7 +663,11 @@ export function createCorrectionBatchesRouter({
             previous_html,
             proposed_html,
             change_count,
-            status
+            status,
+            previous_html_sha256,
+            proposed_html_sha256,
+            integrity_version,
+            integrity_recorded_at
           )
           VALUES (
             $1,
@@ -662,7 +675,11 @@ export function createCorrectionBatchesRouter({
             $3,
             $4,
             $5,
-            'pending'
+            'pending',
+            $6,
+            $7,
+            $8,
+            NOW()
           )
           RETURNING
             id,
@@ -676,7 +693,10 @@ export function createCorrectionBatchesRouter({
             item.post_id,
             previousHtml,
             html,
-            changeCount
+            changeCount,
+            integrity.previousHtmlSha256,
+            integrity.proposedHtmlSha256,
+            integrity.integrityVersion
           ]
         );
 

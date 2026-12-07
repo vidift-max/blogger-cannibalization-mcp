@@ -56,3 +56,11 @@ test('verifies database rows using PostgreSQL snake_case column names', () => {
   };
   assert.equal(verifyProposalBackupIntegrity(row).valid, true);
 });
+
+test('creates persisted integrity fields for correction-batch proposals', async () => {
+  const { createProposalBackupIntegrityFields } = await import('../src/proposal-backup-integrity.js');
+  const fields = createProposalBackupIntegrityFields(previousHtml, proposedHtml);
+  assert.equal(fields.previousHtmlSha256, hashBackupHtml(previousHtml));
+  assert.equal(fields.proposedHtmlSha256, hashBackupHtml(proposedHtml));
+  assert.equal(fields.integrityVersion, 1);
+});

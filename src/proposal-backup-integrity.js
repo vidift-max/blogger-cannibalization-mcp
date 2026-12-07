@@ -33,3 +33,11 @@ export async function proposalBackupIntegritySchemaReady(query) {
   );
   return result.rows[0]?.ready === true;
 }
+
+export function createProposalBackupIntegrityFields(previousHtml, proposedHtml) {
+  return {
+    previousHtmlSha256: hashBackupHtml(previousHtml),
+    proposedHtmlSha256: hashBackupHtml(proposedHtml),
+    integrityVersion: 1
+  };
+}
