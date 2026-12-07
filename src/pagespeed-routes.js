@@ -1,6 +1,7 @@
 import express from 'express';
 import { normalizePageSpeedUrl, requestPageSpeedReport } from './pagespeed.js';
 import { buildPageSpeedRemediationPlan } from './pagespeed-remediation.js';
+import { buildPageSpeedBatchItems } from './pagespeed-batches.js';
 
 const PILOT_HOSTS = new Set(['statesidemoney.com', 'smarttravelfinance.com']);
 const recentRuns = new Map();
@@ -119,9 +120,9 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
          UNION ALL SELECT url FROM pages WHERE user_id=$1 AND blog_id=$2 AND availability_status='available'`,
         [req.user.id, blogId]
       );
-      const urls = [...new Set(catalog.rows.map(row => normalizePageSpeedUrl(row.url)).filter(Boolean))];
-      if (!urls.length) return res.status(409).json({ error: 'pagespeed_catalog_empty' });
-      const items = urls.flatMap(url => [{ url, strategy: 'mobile' }, { url, strategy: 'desktop' }]);
+      const items = buildPageSpeedBatchItems(catalog.rows.map(row => row.url));
+      const urls = [...new Set(items.map(item => item.url))];
+      if (!items.length) return res.status(409).json({ error: 'pagespeed_catalog_empty' });
       const created = await query(
         `WITH new_batch AS (
            INSERT INTO pagespeed_batches(user_id,blog_id,total_items)
