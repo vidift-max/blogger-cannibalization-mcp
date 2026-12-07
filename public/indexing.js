@@ -419,6 +419,77 @@
     }catch(error){displayError(error);}
     finally{sitemapButton.disabled=false;}
   });
-  blogSelect.addEventListener('change',()=>{loadSaved().catch(displayError);loadLatestOnPageAudit().catch(displayError);});
-  Promise.all([loadStatus(),loadBlogs()]).then(()=>Promise.all([loadSaved(),loadLatestOnPageAudit()])).catch(displayError);
+
+  const recoveryStatus=document.getElementById('recoveryStatus');
+  const recoveryReport=document.getElementById('recoveryReport');
+  async function loadRecoverySettings(){
+    if(!blogSelect.value)return;
+    const data=await jsonFetch('/api/integrations/recovery/settings?blogId='+encodeURIComponent(blogSelect.value));
+    document.getElementById('automaticRecoveryToggle').checked=Boolean(data.settings.automatic_recovery_enabled);
+    document.getElementById('adsenseMonitoringToggle').checked=data.settings.adsense_monitoring_enabled!==false;
+    document.getElementById('adsenseSafeModeToggle').checked=true;
+    document.getElementById('recoveryInterval').value=String(data.settings.interval_hours||24);
+    recoveryStatus.textContent=data.scheduler?.configured
+      ? 'Agendamento ativo. Última execução: '+(data.settings.last_run_at||'ainda não executada')
+      : 'Configurações salvas. O agendamento em segundo plano ainda não está configurado; a execução manual já está disponível.';
+    recoveryStatus.className='muted warn';
+    await loadLatestRecovery();
+  }
+  async function loadLatestRecovery(){
+    if(!blogSelect.value)return;
+    const data=await jsonFetch('/api/integrations/recovery/latest?blogId='+encodeURIComponent(blogSelect.value));
+    recoveryReport.replaceChildren();
+    if(!data.run){recoveryReport.textContent='Nenhum relatório de recuperação foi gerado ainda.';return;}
+    renderRecoveryReport(data.run.report);
+  }
+  function renderRecoveryReport(report){
+    recoveryReport.replaceChildren();
+    const summary=document.createElement('p');
+    summary.textContent='Diagnóstico somente leitura · '+(report.content?.checked||0)+' conteúdos verificados · '+(report.indexing?.totalInspected||0)+' URLs com inspeções salvas no Search Console.';
+    recoveryReport.appendChild(summary);
+    if(report.adsenseReadiness?.essentialPages){
+      const p=document.createElement('p');
+      p.textContent='Páginas essenciais encontradas no catálogo: '+report.adsenseReadiness.essentialPages.filter(x=>x.present).length+'/'+report.adsenseReadiness.essentialPages.length+'. Esta verificação não representa aprovação do AdSense.';
+      recoveryReport.appendChild(p);
+    }
+    for(const [label,value] of Object.entries(report.indexing||{})){
+      const p=document.createElement('p');p.className='muted';p.textContent=label+': '+(value??'—');recoveryReport.appendChild(p);
+    }
+    const note=document.createElement('p');note.className='muted';note.textContent='Safe Mode ativo: nenhuma publicação, URL, redirecionamento ou configuração de anúncio foi alterada.';recoveryReport.appendChild(note);
+  }
+  document.getElementById('saveRecoverySettings').addEventListener('click',async()=>{
+    if(!blogSelect.value)return;
+    const button=document.getElementById('saveRecoverySettings');button.disabled=true;
+    try{
+      const data=await jsonFetch('/api/integrations/recovery/settings',{
+        method:'POST',headers:{'Content-Type':'application/json','x-csrf-token':csrfToken()},
+        body:JSON.stringify({
+          blogId:blogSelect.value,
+          automaticRecoveryEnabled:document.getElementById('automaticRecoveryToggle').checked,
+          adsenseMonitoringEnabled:document.getElementById('adsenseMonitoringToggle').checked,
+          intervalHours:Number(document.getElementById('recoveryInterval').value)
+        })
+      });
+      recoveryStatus.textContent='Configurações salvas. Safe Mode permanece permanentemente ativo. O agendamento real ainda depende da configuração do executor periódico.';
+      recoveryStatus.className='muted good';
+    }catch(error){recoveryStatus.textContent=error.message;recoveryStatus.className='muted warn';}
+    finally{button.disabled=false;}
+  });
+  document.getElementById('runRecoveryNow').addEventListener('click',async()=>{
+    if(!blogSelect.value)return;
+    const button=document.getElementById('runRecoveryNow');button.disabled=true;
+    recoveryStatus.textContent='Executando diagnóstico local de indexação e prontidão AdSense…';
+    try{
+      const data=await jsonFetch('/api/integrations/recovery/run',{
+        method:'POST',headers:{'Content-Type':'application/json','x-csrf-token':csrfToken()},
+        body:JSON.stringify({blogId:blogSelect.value})
+      });
+      renderRecoveryReport(data.report);
+      recoveryStatus.textContent='Diagnóstico concluído e salvo. Nenhuma alteração foi feita no Blogger ou no AdSense.';
+      recoveryStatus.className='muted good';
+    }catch(error){recoveryStatus.textContent=error.message;recoveryStatus.className='muted warn';}
+    finally{button.disabled=false;}
+  });
+\n  blogSelect.addEventListener('change',()=>{loadSaved().catch(displayError);loadLatestOnPageAudit().catch(displayError);loadRecoverySettings().catch(error=>{recoveryStatus.textContent=error.message;});});
+  Promise.all([loadStatus(),loadBlogs()]).then(()=>Promise.all([loadSaved(),loadLatestOnPageAudit(),loadRecoverySettings()])).catch(displayError);
 })();
