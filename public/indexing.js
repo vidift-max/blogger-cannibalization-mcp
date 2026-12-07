@@ -430,22 +430,22 @@
     document.getElementById('adsenseSafeModeToggle').checked=true;
     document.getElementById('recoveryInterval').value=String(data.settings.interval_hours||24);
     recoveryStatus.textContent=data.scheduler?.configured
-      ? 'Agendamento ativo. Última execução: '+(data.settings.last_run_at||'ainda não executada')
-      : 'Configurações salvas. O agendamento em segundo plano ainda não está configurado; a execução manual já está disponível.';
-    recoveryStatus.className='muted warn';
+      ? 'Monitoramento periódico ativo. Última execução: '+(data.settings.last_run_at||'ainda não executada')
+      : 'Configurações salvas. O agendamento ainda não está habilitado. Quando ativado, gera relatórios somente leitura com dados já sincronizados; não força indexação nem executa inspeções novas no Google.';
+    recoveryStatus.className=data.scheduler?.configured?'muted good':'muted warn';
     await loadLatestRecovery();
   }
   async function loadLatestRecovery(){
     if(!blogSelect.value)return;
     const data=await jsonFetch('/api/integrations/recovery/latest?blogId='+encodeURIComponent(blogSelect.value));
     recoveryReport.replaceChildren();
-    if(!data.run){recoveryReport.textContent='Nenhum relatório de recuperação foi gerado ainda.';return;}
+    if(!data.run){recoveryReport.textContent='Nenhum relatório de monitoramento foi gerado ainda.';return;}
     renderRecoveryReport(data.run.report);
   }
   function renderRecoveryReport(report){
     recoveryReport.replaceChildren();
     const summary=document.createElement('p');
-    summary.textContent='Diagnóstico somente leitura · '+(report.content?.checked||0)+' conteúdos verificados · '+(report.indexing?.totalInspected||0)+' URLs com inspeções salvas no Search Console.';
+    summary.textContent=(report.executionMode==='scheduled'?'Monitoramento automático':'Diagnóstico manual')+' · somente leitura · '+(report.content?.checked||0)+' conteúdos verificados · '+(report.indexing?.totalInspected||0)+' URLs com inspeções salvas no Search Console.';
     recoveryReport.appendChild(summary);
     if(report.adsenseReadiness?.essentialPages){
       const p=document.createElement('p');
@@ -470,8 +470,10 @@
           intervalHours:Number(document.getElementById('recoveryInterval').value)
         })
       });
-      recoveryStatus.textContent='Configurações salvas. Safe Mode permanece permanentemente ativo. O agendamento real ainda depende da configuração do executor periódico.';
-      recoveryStatus.className='muted good';
+      recoveryStatus.textContent=data.scheduler?.configured
+        ? 'Configurações salvas. Monitoramento periódico ativo; Safe Mode permanece permanentemente ativo.'
+        : 'Configurações salvas. Safe Mode permanece ativo. O monitoramento automático só iniciará depois que o executor e os segredos forem configurados no Render e no GitHub.';
+      recoveryStatus.className=data.scheduler?.configured?'muted good':'muted warn';
     }catch(error){recoveryStatus.textContent=error.message;recoveryStatus.className='muted warn';}
     finally{button.disabled=false;}
   });
