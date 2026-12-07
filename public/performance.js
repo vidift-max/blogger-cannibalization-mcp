@@ -117,6 +117,23 @@
       if (item) metrics.appendChild(metric(label, item.displayValue || item.numericValue, ''));
     }
     result.appendChild(metrics);
+    if (report.remediationPlan) {
+      const planHeading = document.createElement('h3');
+      planHeading.textContent = 'Plano inteligente de correções propostas';
+      result.appendChild(planHeading);
+      const summary = document.createElement('p');
+      summary.className = 'muted';
+      summary.textContent = report.remediationPlan.summary.total + ' propostas · ' + report.remediationPlan.summary.high + ' prioritárias · ' + report.remediationPlan.summary.approvalRequired + ' exigem aprovação. Nenhuma alteração foi executada.';
+      result.appendChild(summary);
+      for (const action of report.remediationPlan.actions) {
+        const box = document.createElement('article'); box.className = 'item';
+        const title = document.createElement('h3'); title.textContent = action.title + ' · ' + action.priority.toUpperCase();
+        const area = document.createElement('p'); area.className = 'muted'; area.textContent = action.area + ' · risco: ' + action.risk;
+        const detail = document.createElement('p'); detail.textContent = action.action;
+        const reason = document.createElement('p'); reason.className = 'muted'; reason.textContent = action.reason;
+        box.append(title, area, detail, reason); result.appendChild(box);
+      }
+    }
     for (const [title, items] of [['Oportunidades de melhoria',report.opportunities],['Diagnósticos',report.diagnostics]]) {
       const h = document.createElement('h3'); h.textContent = title; result.appendChild(h);
       if (!items.length) { const p=document.createElement('p');p.className='muted';p.textContent='Nenhum item relevante retornado nesta categoria.';result.appendChild(p);continue; }
