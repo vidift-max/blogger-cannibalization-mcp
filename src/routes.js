@@ -1344,7 +1344,7 @@ router.get('/catalog', currentUser, async (req, res, next) => {
 router.post('/audit/on-page', currentUser, requireCsrf, async (req, res, next) => {
   try {
     const blogId = String(req.body?.blogId || '');
-    if (!/^[1-9]\\d*$/.test(blogId)) {
+    if (!/^[1-9]\d*$/.test(blogId)) {
       return res.status(400).json({ error: 'valid_blog_id_required' });
     }
     const owned = await query(
