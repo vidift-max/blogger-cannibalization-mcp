@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Desempenho &amp; PageSpeed — Blogger SEO Intelligence</title>
+<link rel="stylesheet" href="/blogger-shell.css">
+<style>
+.card{background:#fff;border:1px solid #e7e9ec;border-radius:13px;padding:18px;margin:14px 0}
+.muted{color:#667085;font-size:13px;line-height:1.5}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+label{display:block;font-weight:600;margin:8px 0 5px}select,button{padding:10px;border:1px solid #d0d5dd;border-radius:8px;max-width:100%}
+select{width:100%}button{cursor:pointer}button:disabled{opacity:.55;cursor:wait}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.metric{border:1px solid #eaecf0;border-radius:10px;padding:12px}.metric strong{font-size:24px;display:block}
+.item{border:1px solid #eaecf0;border-radius:10px;padding:12px;margin:9px 0}.item h3{font-size:15px;margin:0 0 6px}
+.good{color:#027a48}.warn{color:#b54708}.bad{color:#b42318}
+@media(max-width:600px){.row button{flex:1 1 100%;min-height:44px}}
+</style>
+</head>
+<body><main class="wrap">
+<h1>Central de Desempenho &amp; PageSpeed</h1>
+<p class="muted">Diagnóstico técnico usando a API oficial Google PageSpeed Insights (Lighthouse). Começamos pelos dois blogs-piloto. A análise é somente leitura: nenhuma publicação, tema, anúncio, URL ou configuração será alterada.</p>
+<section class="card">
+<h2>Executar diagnóstico</h2>
+<label for="blogSelect">Blog</label><select id="blogSelect"><option value="">Carregando blogs…</option></select>
+<label for="urlSelect">Artigo ou página publicado</label><select id="urlSelect"><option value="">Selecione um blog</option></select>
+<div class="row"><button id="mobileRun" type="button">Analisar celular</button><button id="desktopRun" type="button">Analisar computador</button></div>
+<p id="status" class="muted" role="status" aria-live="polite">Carregando catálogo…</p>
+<p class="muted">Limite preventivo: até 2 análises por usuário por minuto. A API pode aplicar cotas próprias. Não é necessária chave para a primeira integração; se a cota pública ficar limitada, podemos configurar uma chave gratuita do Google Cloud sem habilitar faturamento.</p>
+</section>
+<section class="card">
+<h2>Resultado do diagnóstico</h2>
+<div id="result"><p class="muted">Selecione uma URL e execute a análise.</p></div>
+</section>
+<section class="card">
+<h2>Como as correções serão tratadas</h2>
+<p class="muted">Esta primeira entrega mede e organiza evidências. A próxima etapa transforma cada achado em uma proposta de correção, verifica compatibilidade com Blogger e AdSense, cria backup e prévia e só publica depois de aprovação. Não vamos remover anúncios, alterar scripts de monetização ou modificar o tema automaticamente para perseguir uma pontuação.</p>
+</section>
+<p><a href="/indexing.html">Voltar à Central de Indexação</a> · <a href="/settings.html">Configurações</a></p>
+</main>
+<script src="/performance.js" defer></script><script src="/blogger-shell.js" defer></script>
+</body></html>
