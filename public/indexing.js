@@ -87,11 +87,22 @@
     const issueError = item.error || item.inspection_error || '';
     const googleCanonical = item.googleCanonical || item.google_canonical || '';
     const userCanonical = item.userCanonical || item.user_canonical || '';
+    const redirectCheckedAt = Date.parse(item.redirect_checked_at || item.redirectCheckedAt || '');
+    const inspectedAt = Date.parse(item.inspected_at || item.inspectedAt || '');
+    const redirectCheckIsFresh = Number.isFinite(redirectCheckedAt) &&
+      (!Number.isFinite(inspectedAt) || redirectCheckedAt >= inspectedAt);
+    const liveRedirectClass = String(item.redirect_classification || item.redirectClassification || '').toLowerCase();
     const result = (label, priority, cause, action, mode='manual_review') => ({label,priority,cause,action,mode});
     if (issueError === 'invalid_catalog_url') return result('URL inválida no catálogo','CRÍTICA','O endereço armazenado no catálogo não é uma URL HTTP/HTTPS válida.','Revalidar a URL na sincronização Blogger e confirmar se o conteúdo ainda existe. Não publicar nem redirecionar automaticamente.');
     if (issueError === 'catalog_url_domain_mismatch') return result('URL de outro domínio','CRÍTICA','A URL do catálogo não pertence ao domínio deste blog.','Conferir a associação blog/artigo e executar nova sincronização do catálogo.');
     if (robots.includes('disallowed')) return result('Bloqueada por robots.txt','CRÍTICA','As regras robots.txt informadas pelo Google impedem o rastreamento.','Revisar as configurações de rastreadores e robots personalizados no Blogger antes de liberar qualquer caminho.');
-    if (fetch.includes('redirect_error') || coverage.includes('redirect')) return result('Erro de redirecionamento','ALTA','O Google encontrou um redirecionamento que não conseguiu processar corretamente.','Verificar URL de destino, cadeia de redirecionamentos e redirecionamentos personalizados do Blogger. Alterar somente após prévia.');
+    if ((fetch.includes('redirect_error') || coverage.includes('redirect')) &&
+        redirectCheckIsFresh && ['no_redirect','https_normalization'].includes(liveRedirectClass)) {
+      return result('Sinalização histórica do Google — sem redirecionamento atual','BAIXA',
+        'O Search Console ainda conserva o estado de um rastreamento anterior, mas a verificação HTTP mais recente não encontrou um redirecionamento problemático.',
+        'Não alterar a URL. Aguardar um novo rastreamento do Google e repetir a inspeção para atualizar o diagnóstico.','none');
+    }
+    if (fetch.includes('redirect_error') || coverage.includes('redirect')) return result('Erro de redirecionamento confirmado pelo Google','ALTA','O Search Console ainda informa redirecionamento e não existe verificação HTTP posterior que o descarte.','Comparar a data do último rastreamento do Google com a verificação HTTP atual. Se a URL já responder sem redirecionamento, aguardar novo rastreamento antes de alterar o Blogger.');
     if (fetch.includes('not_found') || fetch.includes('soft_404')) return result('Página não encontrada / soft 404','ALTA','O Google recebeu uma resposta de página inexistente ou conteúdo interpretado como inexistente.','Confirmar se a página foi removida, mudou de endereço ou está vazia. Só então preparar restauração ou redirecionamento com backup.');
     if (fetch.includes('server_error') || fetch.includes('access_denied')) return result('Falha de acesso','ALTA','O Google não conseguiu acessar a página por erro do servidor ou restrição de acesso.','Verificar disponibilidade pública, resposta HTTP e restrições de acesso; repetir a inspeção após corrigir a origem.');
     if (googleCanonical && userCanonical && googleCanonical !== userCanonical) return result('Canonical divergente','ALTA','O Google escolheu uma URL canônica diferente da declarada pela página.','Comparar as duas URLs, protocolo, host, barra final e conteúdo duplicado. Preparar correção do HTML somente após confirmar a URL principal.');
@@ -156,6 +167,9 @@
         googleCanonical || '—',
         d.action,
         (item.lastCrawlTime || item.last_crawl_time) ? new Date(item.lastCrawlTime || item.last_crawl_time).toLocaleString('pt-BR') : '—',
+        item.redirect_classification
+          ? ({no_redirect:'Sem redirecionamento',https_normalization:'Normalização HTTP → HTTPS',redirect_to_homepage:'Redireciona para a homepage',redirect_chain:'Cadeia de redirecionamentos',redirect_loop:'Loop de redirecionamento',http_error:'Erro HTTP',network_error:'Falha de rede'}[item.redirect_classification] || item.redirect_classification) + ' · ' + (item.redirect_status_code || '—') + (item.redirect_checked_at ? ' · ' + new Date(item.redirect_checked_at).toLocaleString('pt-BR') : '')
+          : 'Não verificado',
         (item.inspectedAt || item.inspected_at) ? new Date(item.inspectedAt || item.inspected_at).toLocaleString('pt-BR') : '—'
       ];
       values.forEach((value,index)=>{
