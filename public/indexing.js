@@ -457,7 +457,7 @@
     }
     if(report.remediationPlan){
       const plan=report.remediationPlan;
-      const p=document.createElement('p');p.textContent='Plano de recuperação: '+plan.summary.total+' ações identificadas · '+plan.summary.automaticDiagnostics+' diagnósticos automáticos · '+plan.summary.approvalRequired+' ações que exigem aprovação. Nenhuma alteração foi executada.';recoveryReport.appendChild(p);
+      const p=document.createElement('p');p.textContent='Plano de recuperação: '+plan.summary.total+' ações identificadas · '+plan.summary.diagnosticOnly+' diagnósticos somente leitura · '+plan.summary.approvalRequired+' ações que exigem aprovação. Nenhuma alteração foi executada.';recoveryReport.appendChild(p);
       for(const item of (plan.actions||[]).slice(0,12)){
         const row=document.createElement('p');row.className='muted';
         row.textContent=item.priority+' · '+item.diagnosis+' · '+item.mode+' · '+item.url;
