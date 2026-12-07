@@ -100,3 +100,20 @@ test('does not treat an empty remote value as a valid empty backup match', () =>
   assert.equal(proposalResolutionOutcome('applying', result.classification), null);
   assert.equal(proposalResolutionOutcome('restoring', result.classification), null);
 });
+
+
+test('proposal reconciliation refuses legacy or corrupted stored snapshots', async () => {
+  const { verifyProposalBackupIntegrity, hashBackupHtml } = await import('../src/proposal-backup-integrity.js');
+  const original = '<p>Original</p>';
+  const proposed = '<p>Corrected</p>';
+  const stored = {
+    previousHtml: original,
+    proposedHtml: proposed,
+    previousHtmlSha256: hashBackupHtml(original),
+    proposedHtmlSha256: hashBackupHtml(proposed),
+    integrityVersion: 1
+  };
+  assert.equal(verifyProposalBackupIntegrity(stored).valid, true);
+  assert.equal(verifyProposalBackupIntegrity({ ...stored, proposedHtml: '<p>Changed</p>' }).valid, false);
+  assert.equal(verifyProposalBackupIntegrity({ ...stored, integrityVersion: 0 }).reason, 'integrity_unverified');
+});

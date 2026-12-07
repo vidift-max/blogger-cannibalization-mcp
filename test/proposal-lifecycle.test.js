@@ -123,3 +123,15 @@ test('fails closed when Blogger content is unavailable or malformed', async () =
     assert.equal(result.remoteHash, null);
   }
 });
+
+
+test('approval and restore verify stored backup fingerprints before any Blogger write', async () => {
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync(new URL('../src/routes.js', import.meta.url), 'utf8');
+  const approve = source.slice(source.indexOf("'/proposals/:id/approve'"), source.indexOf("'/proposals/:id/restore'"));
+  const restore = source.slice(source.indexOf("'/proposals/:id/restore'"));
+  assert.ok(approve.indexOf('verifyProposalBackupIntegrity(row)') < approve.indexOf('updatePost('));
+  assert.ok(restore.indexOf('verifyProposalBackupIntegrity(row)') < restore.indexOf('updatePost('));
+  assert.match(approve, /proposal_backup_integrity_unverified/);
+  assert.match(restore, /proposal_backup_integrity_unverified/);
+});
