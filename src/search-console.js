@@ -336,6 +336,7 @@ export function createSearchConsoleRouter({ currentUser, requireCsrf, authForUse
       });
       res.setHeader('Cache-Control', 'no-store');
       return res.json({
+        inspectedAt: new Date().toISOString(),
         blog: { id: blog.id, name: blog.name, url: blog.url },
         siteUrl: matchedSite.siteUrl,
         offset,
