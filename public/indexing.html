@@ -42,6 +42,18 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 <p id="actionStatus" class="muted" role="status" aria-live="polite">Selecione um dos dois blogs para começar.</p>
 <p id="auditSummary" class="muted" aria-live="polite">O inventário completo de artigos e páginas será percorrido automaticamente.</p>
 </section>
+<section class="card" id="recoveryCard">
+<h2>Recuperação automática e proteção AdSense</h2>
+<p class="muted">O modo automático pode executar verificações locais e acompanhar resultados salvos. A execução agendada em segundo plano ainda será ativada numa etapa posterior. Nenhuma publicação, URL, redirecionamento ou anúncio será alterado automaticamente.</p>
+<label><input type="checkbox" id="automaticRecoveryToggle"> Ativar recuperação automática (diagnósticos e monitoramento)</label>
+<br><label><input type="checkbox" id="adsenseMonitoringToggle" checked> Monitorar prontidão para AdSense</label>
+<br><label><input type="checkbox" id="adsenseSafeModeToggle" checked disabled> AdSense Safe Mode — proteção permanente</label>
+<br><label for="recoveryInterval">Frequência pretendida</label>
+<select id="recoveryInterval"><option value="24">A cada 24 horas</option><option value="48">A cada 48 horas</option><option value="72">A cada 72 horas</option></select>
+<div class="row"><button type="button" id="saveRecoverySettings">Salvar configurações</button><button type="button" id="runRecoveryNow">Executar diagnóstico agora</button></div>
+<p id="recoveryStatus" class="muted" role="status" aria-live="polite">Carregando configurações…</p>
+<div id="recoveryReport" aria-live="polite"></div>
+</section>
 <section class="card">
 <h2>Resultados e correções necessárias</h2>
 <p class="muted">Atualize o catálogo de um único blog a partir do Blogger sem alterar publicações. Depois, inspecione todos os artigos e páginas em lotes automáticos de até 50 URLs.</p><p class="muted">As datas são diferentes: “Último rastreamento do Google” vem do Search Console; “Última consulta da aplicação” registra quando esta ferramenta consultou a URL. Consultar novamente não significa que o Google rastreou a página novamente.</p>
