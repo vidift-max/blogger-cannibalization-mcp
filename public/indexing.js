@@ -145,7 +145,10 @@
     if(!blogSelect.value)return;
     inspectButton.disabled=true;
     sitemapButton.disabled=true;
-    const batchSize=Number(document.getElementById('urlLimit').value)||50;
+    const selectedLimit=document.getElementById('urlLimit').value;
+    const totalMode=selectedLimit==='all';
+    // A chamada do Google é limitada a 50 URLs por lote; Total percorre todo o inventário em lotes de 50.
+    const batchSize=totalMode?50:(Number(selectedLimit)||50);
     const progressKey='search-console-audit-progress:'+blogSelect.value;
     let savedProgress=null;
     try { savedProgress=JSON.parse(localStorage.getItem(progressKey)||'null'); } catch {}
@@ -167,7 +170,7 @@
       }
       while(true){
         actionStatus.textContent = offset === 0
-          ? 'Inventariando artigos e páginas e iniciando o primeiro lote de até '+batchSize+' URLs. A consulta ao Google pode levar alguns instantes…'
+          ? (totalMode ? 'Auditoria TOTAL: inventariando todos os artigos e páginas. O sistema consultará tudo em lotes automáticos de até 50 URLs…' : 'Inventariando artigos e páginas e iniciando o primeiro lote de até '+batchSize+' URLs. A consulta ao Google pode levar alguns instantes…')
           : 'Consultando lote seguinte: '+(offset+1)+' a '+Math.min(offset+batchSize,total)+' de '+total+' URLs…';
         actionStatus.className='muted';
         const data=await jsonFetch('/api/integrations/search-console/inspect',{
@@ -175,14 +178,14 @@
           body:JSON.stringify({blogId:blogSelect.value,maxUrls:batchSize,offset})
         });
         total=data.total||0;articles=data.articles||0;pages=data.pages||0;siteUrl=data.siteUrl||siteUrl;
-        auditSummary.textContent='Inventário encontrado: '+articles+' artigos + '+pages+' páginas = '+total+' URLs. Consultando o Google em lotes de até '+batchSize+'.';
+        auditSummary.textContent='Inventário encontrado: '+articles+' artigos + '+pages+' páginas = '+total+' URLs. '+(totalMode?'Modo Total: percorrendo todo o inventário':'Consultando o inventário completo em lotes de até '+batchSize)+' URLs.';
         allResults.push(...(data.results||[]));
         inspected+=data.inspected||0;
         if(data.hasMore && data.nextOffset!==null) {
           localStorage.setItem(progressKey,JSON.stringify({offset:data.nextOffset,total,articles,pages,siteUrl}));
         }
         renderRows(allResults);
-        auditSummary.textContent='Inventário: '+articles+' artigos + '+pages+' páginas = '+total+' URLs. Progresso: '+inspected+' de '+total+'.';
+        auditSummary.textContent='Inventário: '+articles+' artigos + '+pages+' páginas = '+total+' URLs. '+(totalMode?'Modo Total · ':'')+'Progresso: '+inspected+' de '+total+'.';
         actionStatus.textContent='Lote concluído. '+inspected+' de '+total+' URLs processadas…';
         actionStatus.className='muted';
         if(!data.hasMore || data.nextOffset===null || !data.inspected) break;
