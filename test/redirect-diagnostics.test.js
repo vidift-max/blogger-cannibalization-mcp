@@ -101,7 +101,7 @@ test('follows a redirect discovered by GET after HEAD returns 204', async () => 
     'smarttravelfinance.com',
     async (url, options) => {
       methods.push(options.method);
-      if (options.method === 'HEAD') return response(204);
+      if (options.method === 'HEAD' && url.endsWith('/old-page')) return response(204);
       if (url.endsWith('/old-page')) return response(301, '/');
       return response(200);
     }
