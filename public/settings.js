@@ -56,7 +56,9 @@
           ? 'A atualização das tags internas das páginas está pendente. Ela altera somente a estrutura do banco, não as páginas publicadas.'
           : !data.ga4PageviewsReady
           ? 'A estrutura de associação GA4 e cache de visualizações está pendente. Ela altera somente o banco de dados, sem modificar artigos ou páginas publicados.'
-          : !data.searchConsoleIndexingReady\n            ? 'A estrutura da Central de Indexação está pendente. Ela cria somente o histórico de inspeções do Search Console, sem modificar artigos ou páginas publicados.'\n            : 'A estrutura de persistência dos erros de inspeção está pendente. Ela guarda os erros por URL no histórico, sem modificar artigos ou páginas publicados.';
+          : !data.searchConsoleIndexingReady
+            ? 'A estrutura da Central de Indexação está pendente. Ela cria somente o histórico de inspeções do Search Console, sem modificar artigos ou páginas publicados.'
+            : 'A estrutura de persistência dos erros de inspeção está pendente. Ela guarda os erros por URL no histórico, sem modificar artigos ou páginas publicados.';
       button.hidden = false;
       button.onclick = async () => {
         if (!window.confirm('Confirma aplicar as migrações pendentes de segurança no banco configurado para esta aplicação? Nenhum artigo será publicado ou modificado.')) return;
