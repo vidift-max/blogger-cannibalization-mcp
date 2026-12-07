@@ -148,7 +148,7 @@
     body.replaceChildren();
     if (!rows.length) {
       const tr=document.createElement('tr'),td=document.createElement('td');
-      td.colSpan=11;td.textContent='Nenhum resultado disponível.';tr.appendChild(td);body.appendChild(tr);renderRemediationPlan([]);return;
+      td.colSpan=12;td.textContent='Nenhum resultado disponível.';tr.appendChild(td);body.appendChild(tr);renderRemediationPlan([]);return;
     }
     for (const item of rows) {
       const tr=document.createElement('tr');
