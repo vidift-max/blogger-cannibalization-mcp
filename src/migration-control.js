@@ -61,12 +61,14 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
          EXISTS(SELECT 1 FROM schema_migrations WHERE filename='004_internal_page_labels.sql') AS internal_page_labels_ready,
          EXISTS(SELECT 1 FROM schema_migrations WHERE filename='005_ga4_pageviews.sql') AS ga4_pageviews_ready,
          EXISTS(SELECT 1 FROM schema_migrations WHERE filename='006_search_console_indexing.sql') AS search_console_indexing_ready,
-         EXISTS(SELECT 1 FROM schema_migrations WHERE filename='007_search_console_inspection_errors.sql') AS search_console_inspection_errors_ready`
+         EXISTS(SELECT 1 FROM schema_migrations WHERE filename='007_search_console_inspection_errors.sql') AS search_console_inspection_errors_ready,
+         EXISTS(SELECT 1 FROM schema_migrations WHERE filename='008_on_page_audit_runs.sql') AS on_page_audit_runs_ready`
     );
     const internalPageLabelsReady = migration.rows[0]?.internal_page_labels_ready === true;
     const ga4PageviewsReady = migration.rows[0]?.ga4_pageviews_ready === true;
     const searchConsoleIndexingReady = migration.rows[0]?.search_console_indexing_ready === true;
     const searchConsoleInspectionErrorsReady = migration.rows[0]?.search_console_inspection_errors_ready === true;
+    const onPageAuditRunsReady = migration.rows[0]?.on_page_audit_runs_ready === true;
     return res.json({
       authorized: true,
       proposalLifecycleReady,
@@ -74,7 +76,8 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
       ga4PageviewsReady,
       searchConsoleIndexingReady,
       searchConsoleInspectionErrorsReady,
-      requiresAction: !proposalLifecycleReady || !internalPageLabelsReady || !ga4PageviewsReady || !searchConsoleIndexingReady || !searchConsoleInspectionErrorsReady
+      onPageAuditRunsReady,
+      requiresAction: !proposalLifecycleReady || !internalPageLabelsReady || !ga4PageviewsReady || !searchConsoleIndexingReady || !searchConsoleInspectionErrorsReady || !onPageAuditRunsReady
     });
   } catch (error) {
     next(error);

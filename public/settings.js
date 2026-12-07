@@ -45,8 +45,8 @@
         button.hidden = true;
         return;
       }
-      if (data.proposalLifecycleReady && data.internalPageLabelsReady && data.ga4PageviewsReady && data.searchConsoleIndexingReady && data.searchConsoleInspectionErrorsReady) {
-        message.textContent = 'Estrutura atualizada. Propostas, dados internos e base de visualizações GA4 estão prontos.';
+      if (data.proposalLifecycleReady && data.internalPageLabelsReady && data.ga4PageviewsReady && data.searchConsoleIndexingReady && data.searchConsoleInspectionErrorsReady && data.onPageAuditRunsReady) {
+        message.textContent = 'Estrutura atualizada. Propostas, integrações e históricos de auditoria estão prontos.';
         button.hidden = true;
         return;
       }
@@ -58,7 +58,9 @@
           ? 'A estrutura de associação GA4 e cache de visualizações está pendente. Ela altera somente o banco de dados, sem modificar artigos ou páginas publicados.'
           : !data.searchConsoleIndexingReady
             ? 'A estrutura da Central de Indexação está pendente. Ela cria somente o histórico de inspeções do Search Console, sem modificar artigos ou páginas publicados.'
-            : 'A estrutura de persistência dos erros de inspeção está pendente. Ela guarda os erros por URL no histórico, sem modificar artigos ou páginas publicados.';
+            : !data.searchConsoleInspectionErrorsReady
+              ? 'A estrutura de persistência dos erros de inspeção está pendente. Ela guarda os erros por URL no histórico, sem modificar artigos ou páginas publicados.'
+              : 'A estrutura do histórico de auditoria SEO do conteúdo está pendente. Ela salva relatórios no banco sem modificar artigos ou páginas publicados.';
       button.hidden = false;
       button.onclick = async () => {
         if (!window.confirm('Confirma aplicar as migrações pendentes de segurança no banco configurado para esta aplicação? Nenhum artigo será publicado ou modificado.')) return;

@@ -179,31 +179,41 @@
       location.href=data.authorizationUrl;
     }catch(error){displayError(error);authorize.disabled=false;}
   });
+  function renderOnPageAuditReport(report, createdAt=null) {
+    const summary=document.getElementById('onPageAuditSummary');
+    const target=document.getElementById('onPageAuditResults');
+    target.replaceChildren();
+    if(!report){summary.textContent='A auditoria SEO do conteúdo ainda não foi executada para este blog.';return;}
+    summary.textContent='Verificados '+report.checked+' conteúdos: '+report.articles+' artigos e '+report.pages+' páginas. Foram encontrados '+report.issueCount+' alertas de revisão. '+(createdAt?'Última análise: '+new Date(createdAt).toLocaleString('pt-BR')+'. ':'')+'Nenhuma alteração foi aplicada.';
+    for(const item of report.results||[]){
+      if(!item.issues?.length)continue;
+      const card=document.createElement('article');card.className='remediation-item';
+      const title=document.createElement('h3');title.textContent=(item.contentType==='page'?'Página · ':'Artigo · ')+(item.title||'Sem título');card.appendChild(title);
+      if(item.url){const link=document.createElement('a');link.href=item.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent=item.url;card.appendChild(link);}
+      const count=document.createElement('p');count.className='muted';count.textContent=item.wordCount+' palavras · '+item.issueCount+' alertas';card.appendChild(count);
+      for(const issue of item.issues){
+        const p=document.createElement('p');p.textContent=issue.priority+' · '+issue.diagnosis+': '+issue.recommendation;card.appendChild(p);
+      }
+      target.appendChild(card);
+    }
+    if(!report.issueCount)target.textContent='Nenhum alerta foi encontrado pelas verificações locais desta etapa.';
+  }
+  async function loadLatestOnPageAudit() {
+    if(!blogSelect.value)return;
+    const data=await jsonFetch('/api/integrations/search-console/on-page-audit/latest?blogId='+encodeURIComponent(blogSelect.value));
+    renderOnPageAuditReport(data.run?.report || null,data.run?.created_at || null);
+  }
   if (onPageAuditButton) onPageAuditButton.addEventListener('click', async()=>{
     if(!blogSelect.value)return;
     onPageAuditButton.disabled=true;
     const summary=document.getElementById('onPageAuditSummary');
-    const target=document.getElementById('onPageAuditResults');
     summary.textContent='Analisando o conteúdo local de artigos e páginas deste blog…';
-    target.replaceChildren();
     try{
       const report=await jsonFetch('/api/integrations/search-console/on-page-audit',{
         method:'POST',headers:{'Content-Type':'application/json','x-csrf-token':csrfToken()},
         body:JSON.stringify({blogId:blogSelect.value})
       });
-      summary.textContent='Verificados '+report.checked+' conteúdos: '+report.articles+' artigos e '+report.pages+' páginas. Foram encontrados '+report.issueCount+' alertas de revisão. Nenhuma alteração foi aplicada.';
-      for(const item of report.results||[]){
-        if(!item.issues?.length)continue;
-        const card=document.createElement('article');card.className='remediation-item';
-        const title=document.createElement('h3');title.textContent=(item.contentType==='page'?'Página · ':'Artigo · ')+(item.title||'Sem título');card.appendChild(title);
-        if(item.url){const link=document.createElement('a');link.href=item.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent=item.url;card.appendChild(link);}
-        const count=document.createElement('p');count.className='muted';count.textContent=item.wordCount+' palavras · '+item.issueCount+' alertas';card.appendChild(count);
-        for(const issue of item.issues){
-          const p=document.createElement('p');p.textContent=issue.priority+' · '+issue.diagnosis+': '+issue.recommendation;card.appendChild(p);
-        }
-        target.appendChild(card);
-      }
-      if(!report.issueCount)target.textContent='Nenhum alerta foi encontrado pelas verificações locais desta etapa.';
+      renderOnPageAuditReport(report,report.createdAt);
     }catch(error){summary.textContent=error.message;}
     finally{onPageAuditButton.disabled=false;}
   });
@@ -314,6 +324,6 @@
     }catch(error){displayError(error);}
     finally{sitemapButton.disabled=false;}
   });
-  blogSelect.addEventListener('change',()=>loadSaved().catch(displayError));
-  Promise.all([loadStatus(),loadBlogs()]).then(()=>loadSaved()).catch(displayError);
+  blogSelect.addEventListener('change',()=>{loadSaved().catch(displayError);loadLatestOnPageAudit().catch(displayError);});
+  Promise.all([loadStatus(),loadBlogs()]).then(()=>Promise.all([loadSaved(),loadLatestOnPageAudit()])).catch(displayError);
 })();
