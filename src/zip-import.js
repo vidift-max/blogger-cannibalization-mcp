@@ -457,6 +457,10 @@ export function createZipImportRouter({
     currentUser,
     async (req, res, next) => {
       try {
+        const proposalId = String(req.params.id || '');
+        if (!/^[1-9]\d*$/.test(proposalId)) {
+          return res.status(400).json({ error: 'invalid_proposal_id' });
+        }
         const result = await query(
           `SELECT
              pb.id,
@@ -473,7 +477,7 @@ export function createZipImportRouter({
            WHERE pb.id=$1
              AND pb.user_id=$2
              AND p.user_id=$2`,
-          [req.params.id, req.user.id]
+          [proposalId, req.user.id]
         );
 
         if (!result.rowCount) {
