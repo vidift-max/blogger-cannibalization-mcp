@@ -2,7 +2,7 @@
   const status = document.getElementById('connectionStatus');
   const authorize = document.getElementById('authorizeButton');
   const blogSelect = document.getElementById('blogSelect');
-  const inspectButton = document.getElementById('inspectButton');
+  const inspectButton = document.getElementById('inspectButton');\n  const syncCatalogButton = document.getElementById('syncCatalogButton');
   const sitemapButton = document.getElementById('sitemapButton');
   const authorizeSitemapButton = document.getElementById('authorizeSitemapButton');
   const actionStatus = document.getElementById('actionStatus');
@@ -175,6 +175,27 @@
       const data=await jsonFetch('/api/integrations/search-console/authorize',{method:'POST',headers:{'x-csrf-token':csrfToken()}});
       location.href=data.authorizationUrl;
     }catch(error){displayError(error);authorize.disabled=false;}
+  });
+  if (syncCatalogButton) syncCatalogButton.addEventListener('click', async()=>{
+    if(!blogSelect.value)return;
+    if(!window.confirm('Atualizar o catálogo local deste blog lendo novamente seus artigos e páginas do Blogger? Isso não altera nenhuma publicação.'))return;
+    syncCatalogButton.disabled=true;
+    actionStatus.textContent='Atualizando o catálogo deste blog diretamente do Blogger…';
+    actionStatus.className='muted';
+    try{
+      const data=await jsonFetch('/api/integrations/search-console/resync-blog',{
+        method:'POST',headers:{'Content-Type':'application/json','x-csrf-token':csrfToken()},
+        body:JSON.stringify({blogId:blogSelect.value})
+      });
+      const result=data.result||{};
+      const details=Array.isArray(result.results)?result.results[0]:result;
+      const posts=details.posts_seen ?? result.posts_seen ?? 0;
+      const pages=details.pages_seen ?? result.pages_seen ?? 0;
+      actionStatus.textContent='Catálogo do blog atualizado. Artigos lidos: '+posts+' · páginas lidas: '+pages+'. Agora execute a auditoria novamente para verificar as URLs atualizadas.';
+      actionStatus.className='muted good';
+      auditSummary.textContent='Catálogo atualizado em modo somente leitura. Os resultados de inspeções anteriores permanecem salvos até a nova auditoria.';
+    }catch(error){displayError(error);}
+    finally{syncCatalogButton.disabled=false;}
   });
   inspectButton.addEventListener('click', async()=>{
     if(!blogSelect.value)return;
