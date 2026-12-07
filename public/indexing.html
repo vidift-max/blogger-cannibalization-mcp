@@ -12,7 +12,7 @@
 select,button{padding:10px;border:1px solid #d0d5dd;border-radius:8px}
 #blogSelect,#urlLimit{flex:1 1 100%;width:100%;min-width:0}
 button{cursor:pointer}button:disabled{opacity:.55;cursor:wait}
-table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:9px;border-bottom:1px solid #eaecf0;vertical-align:top}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:9px;border-bottom:1px solid #eaecf0;vertical-align:top}.remediation-item{border:1px solid #eaecf0;border-radius:10px;padding:12px;margin:10px 0}.remediation-item h3{font-size:14px;margin:0 0 8px}.remediation-item p{font-size:13px;line-height:1.5;margin:6px 0}
 .bad{color:#b42318}.good{color:#027a48}.warn{color:#b54708}
 .table-wrap{overflow:auto}
 @media(max-width:600px){.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}.row label{grid-column:1/-1}.row select:first-of-type{grid-column:1/-1;min-width:0}.row button{width:100%;min-height:42px}}</style>
@@ -42,7 +42,8 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 <section class="card">
 <h2>Resultados e correções necessárias</h2>
 <p class="muted">Todos os artigos e páginas publicados no catálogo sincronizado serão consultados em lotes automáticos de até 50 URLs. Os resultados são salvos para comparação entre auditorias.</p>
-<div class="table-wrap"><table><thead><tr><th>Tipo</th><th>URL</th><th>Diagnóstico</th><th>Estado de indexação</th><th>Robots / rastreamento</th><th>Canonical declarado</th><th>Canonical do Google</th><th>Último rastreamento</th></tr></thead><tbody id="resultsBody"><tr><td colspan="8">Nenhuma auditoria carregada.</td></tr></tbody></table></div>
+<div id="remediationSummary" aria-live="polite"><p class="muted">O plano de resolução será montado após a inspeção.</p></div>
+<div class="table-wrap"><table><thead><tr><th>Tipo</th><th>URL</th><th>Diagnóstico</th><th>Prioridade</th><th>Estado de indexação</th><th>Robots / rastreamento</th><th>Canonical declarado</th><th>Canonical do Google</th><th>Próxima ação recomendada</th><th>Último rastreamento</th></tr></thead><tbody id="resultsBody"><tr><td colspan="10">Nenhuma auditoria carregada.</td></tr></tbody></table></div>
 </section>
 <section class="card">
 <h2>Limites importantes</h2>

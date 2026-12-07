@@ -73,49 +73,82 @@
     try { return new URL(url).pathname.toLowerCase().includes('/p/') ? 'Página' : 'Artigo'; }
     catch { return 'Conteúdo'; }
   }
-  function diagnosis(item) {
+  function diagnose(item) {
     const coverage = String(item.coverageState || item.coverage_state || '').toLowerCase();
     const indexing = String(item.indexingState || item.indexing_state || '').toLowerCase();
     const robots = String(item.robotsTxtState || item.robots_txt_state || '').toLowerCase();
     const fetch = String(item.pageFetchState || item.page_fetch_state || '').toLowerCase();
     const verdict = String(item.verdict || '').toLowerCase();
-    const googleCanonical=item.googleCanonical || item.google_canonical || '';
-    const userCanonical=item.userCanonical || item.user_canonical || '';
-    if (googleCanonical && userCanonical && googleCanonical !== userCanonical) return 'Canonical divergente';
-    if (indexing.includes('unknown') || coverage.includes('unknown')) return 'Google não reconhece a URL';
-    if (indexing.includes('indexed') && !indexing.includes('not_indexed')) return 'Indexada';
-    if (coverage.includes('submitted and indexed') || coverage === 'indexed') return 'Indexada';
-    if (robots.includes('disallowed')) return 'Bloqueada por robots.txt';
-    if (fetch.includes('redirect_error') || coverage.includes('redirect')) return 'Erro de redirecionamento';
-    if (fetch.includes('not_found') || fetch.includes('soft_404') || fetch.includes('server_error') || fetch.includes('access_denied')) return 'Falha de acesso';
-    if (coverage.includes('crawled') && coverage.includes('not indexed')) return 'Rastreada, não indexada';
-    if (coverage.includes('discovered') && coverage.includes('not indexed')) return 'Descoberta, não indexada';
-    if (indexing.includes('not_indexed')) return 'Não indexada';
-    if (verdict.includes('fail')) return 'Requer atenção';
-    if (item.error === 'invalid_catalog_url') return 'URL inválida no catálogo';
-    if (item.error === 'catalog_url_domain_mismatch') return 'URL de outro domínio';
-    if (item.error) return 'Falha na consulta';
-    return 'Sem diagnóstico conclusivo';
+    const googleCanonical = item.googleCanonical || item.google_canonical || '';
+    const userCanonical = item.userCanonical || item.user_canonical || '';
+    const result = (label, priority, cause, action, mode='manual_review') => ({label,priority,cause,action,mode});
+    if (item.error === 'invalid_catalog_url') return result('URL inválida no catálogo','CRÍTICA','O endereço armazenado no catálogo não é uma URL HTTP/HTTPS válida.','Revalidar a URL na sincronização Blogger e confirmar se o conteúdo ainda existe. Não publicar nem redirecionar automaticamente.');
+    if (item.error === 'catalog_url_domain_mismatch') return result('URL de outro domínio','CRÍTICA','A URL do catálogo não pertence ao domínio deste blog.','Conferir a associação blog/artigo e executar nova sincronização do catálogo.');
+    if (robots.includes('disallowed')) return result('Bloqueada por robots.txt','CRÍTICA','As regras robots.txt informadas pelo Google impedem o rastreamento.','Revisar as configurações de rastreadores e robots personalizados no Blogger antes de liberar qualquer caminho.');
+    if (fetch.includes('redirect_error') || coverage.includes('redirect')) return result('Erro de redirecionamento','ALTA','O Google encontrou um redirecionamento que não conseguiu processar corretamente.','Verificar URL de destino, cadeia de redirecionamentos e redirecionamentos personalizados do Blogger. Alterar somente após prévia.');
+    if (fetch.includes('not_found') || fetch.includes('soft_404')) return result('Página não encontrada / soft 404','ALTA','O Google recebeu uma resposta de página inexistente ou conteúdo interpretado como inexistente.','Confirmar se a página foi removida, mudou de endereço ou está vazia. Só então preparar restauração ou redirecionamento com backup.');
+    if (fetch.includes('server_error') || fetch.includes('access_denied')) return result('Falha de acesso','ALTA','O Google não conseguiu acessar a página por erro do servidor ou restrição de acesso.','Verificar disponibilidade pública, resposta HTTP e restrições de acesso; repetir a inspeção após corrigir a origem.');
+    if (googleCanonical && userCanonical && googleCanonical !== userCanonical) return result('Canonical divergente','ALTA','O Google escolheu uma URL canônica diferente da declarada pela página.','Comparar as duas URLs, protocolo, host, barra final e conteúdo duplicado. Preparar correção do HTML somente após confirmar a URL principal.');
+    if (coverage.includes('crawled') && coverage.includes('not indexed')) return result('Rastreada, não indexada','MÉDIA','O Google rastreou a página, mas decidiu não incluí-la no índice neste momento.','Avaliar conteúdo útil/original, duplicidade, intenção de busca, links internos e canonical. Não há comando de API que force a indexação.');
+    if (coverage.includes('discovered') && coverage.includes('not indexed')) return result('Descoberta, não indexada','MÉDIA','O Google conhece a URL, mas ainda não confirmou o rastreamento.','Conferir sitemap e links internos relevantes; aguardar novo rastreamento e reinspecionar.');
+    if (indexing.includes('indexed') && !indexing.includes('not_indexed')) return result('Indexada','OK','O Search Console informa que a URL está indexada.','Nenhuma correção de indexação necessária. Monitorar alterações futuras.','none');
+    if (coverage.includes('submitted and indexed') || coverage === 'indexed') return result('Indexada','OK','O Search Console informa que a URL está indexada.','Nenhuma correção de indexação necessária. Monitorar alterações futuras.','none');
+    if (indexing.includes('unknown') || coverage.includes('unknown')) return result('Google não reconhece a URL','BAIXA','Não há informação suficiente para confirmar que o Google conhece a URL.','Confirmar publicação e URL, verificar presença no sitemap e criar links internos úteis. Repetir a inspeção depois.');
+    if (indexing.includes('not_indexed') || verdict.includes('fail')) return result('Não indexada / requer análise','MÉDIA','O resultado indica que a URL não está indexada, mas não identifica sozinho a causa raiz.','Abrir os detalhes da inspeção, conferir cobertura, rastreamento, canonical e conteúdo antes de escolher uma correção.');
+    if (item.error) return result('Falha na consulta','MÉDIA','A inspeção desta URL não foi concluída.','Verificar permissões, disponibilidade da API e limites de consulta; depois repetir somente as URLs que falharam.');
+    return result('Sem diagnóstico conclusivo','BAIXA','O retorno não contém dados suficientes para atribuir uma causa.','Repetir a inspeção e conferir o relatório de cobertura no Search Console.');
+  }
+  function diagnosis(item) { return diagnose(item).label; }
+  function renderRemediationPlan(rows) {
+    const target = document.getElementById('remediationSummary');
+    if (!target) return;
+    target.replaceChildren();
+    const groups = new Map();
+    for (const item of rows) {
+      const d = diagnose(item);
+      if (d.mode === 'none') continue;
+      const key = d.label;
+      const group = groups.get(key) || {...d,count:0,urls:[]};
+      group.count++;
+      if (item.url && group.urls.length < 3) group.urls.push(item.url);
+      groups.set(key,group);
+    }
+    if (!groups.size) {
+      const p=document.createElement('p');p.className='muted';p.textContent='Nenhum problema de indexação foi identificado nos resultados carregados.';target.appendChild(p);return;
+    }
+    const totals=[...groups.values()].reduce((a,g)=>{a.total+=g.count;if(g.priority==='CRÍTICA')a.critical+=g.count;if(g.priority==='ALTA')a.high+=g.count;if(g.priority==='MÉDIA')a.medium+=g.count;if(g.priority==='BAIXA')a.low+=g.count;return a;},{total:0,critical:0,high:0,medium:0,low:0});
+    const p=document.createElement('p');p.className='muted';p.textContent=totals.total+' URLs exigem análise: '+totals.critical+' críticas, '+totals.high+' altas e '+totals.medium+' médias e '+totals.low+' baixas. O sistema não aplica alterações no Blogger sem prévia e aprovação.';target.appendChild(p);
+    for (const g of [...groups.values()].sort((a,b)=>['CRÍTICA','ALTA','MÉDIA','BAIXA'].indexOf(a.priority)-['CRÍTICA','ALTA','MÉDIA','BAIXA'].indexOf(b.priority))) {
+      const card=document.createElement('article');card.className='remediation-item';
+      const h=document.createElement('h3');h.textContent=g.priority+' · '+g.label+' ('+g.count+')';card.appendChild(h);
+      const cause=document.createElement('p');cause.textContent='Causa provável: '+g.cause;card.appendChild(cause);
+      const action=document.createElement('p');action.textContent='Próxima ação: '+g.action;card.appendChild(action);
+      if(g.urls.length){const small=document.createElement('p');small.className='muted';small.textContent='Exemplos: '+g.urls.join(' · ');card.appendChild(small);}
+      target.appendChild(card);
+    }
   }
   function renderRows(rows) {
     body.replaceChildren();
     if (!rows.length) {
       const tr=document.createElement('tr'),td=document.createElement('td');
-      td.colSpan=8;td.textContent='Nenhum resultado disponível.';tr.appendChild(td);body.appendChild(tr);return;
+      td.colSpan=10;td.textContent='Nenhum resultado disponível.';tr.appendChild(td);body.appendChild(tr);renderRemediationPlan([]);return;
     }
     for (const item of rows) {
       const tr=document.createElement('tr');
       const url=item.url || '';
       const userCanonical=item.userCanonical || item.user_canonical || '';
       const googleCanonical=item.googleCanonical || item.google_canonical || '';
+      const d=diagnose(item);
       const values=[
         item.contentType || item.content_type || contentType(url),
         url,
-        diagnosis(item),
+        d.label,
+        d.priority,
         item.coverageState || item.coverage_state || item.indexingState || item.indexing_state || '—',
         [item.robotsTxtState || item.robots_txt_state,item.pageFetchState || item.page_fetch_state].filter(Boolean).join(' / ') || '—',
         userCanonical || '—',
         googleCanonical || '—',
+        d.action,
         (item.lastCrawlTime || item.last_crawl_time) ? new Date(item.lastCrawlTime || item.last_crawl_time).toLocaleString('pt-BR') : '—'
       ];
       values.forEach((value,index)=>{
@@ -127,6 +160,7 @@
       });
       body.appendChild(tr);
     }
+    renderRemediationPlan(rows);
   }
   async function loadSaved() {
     if (!blogSelect.value) return;
