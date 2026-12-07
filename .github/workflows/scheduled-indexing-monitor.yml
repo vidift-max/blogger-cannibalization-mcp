@@ -1,0 +1,51 @@
+name: Scheduled indexing monitor
+
+on:
+  schedule:
+    - cron: '15 9 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scheduled-indexing-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check scheduler secret
+        id: secret
+        env:
+          MONITOR_TOKEN: ${{ secrets.INDEXING_RECOVERY_CRON_TOKEN }}
+        run: |
+          if [ -z "$MONITOR_TOKEN" ]; then
+            echo "::notice::INDEXING_RECOVERY_CRON_TOKEN is not configured; monitor was not called."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run read-only indexing monitor
+        if: steps.secret.outputs.configured == 'true'
+        env:
+          MONITOR_TOKEN: ${{ secrets.INDEXING_RECOVERY_CRON_TOKEN }}
+        run: |
+          set +x
+          response_file="$(mktemp)"
+          status="$(curl --silent --show-error --output "$response_file" --write-out "%{http_code}" \
+            --max-time 240 --request POST \
+            --header "Authorization: Bearer $MONITOR_TOKEN" \
+            --header "Accept: application/json" \
+            "https://blogger-cannibalization-ai.onrender.com/api/integrations/recovery/cron")" || {
+              cat "$response_file"
+              exit 1
+            }
+          cat "$response_file"
+          if [ "$status" != "200" ]; then
+            echo "Monitor endpoint returned HTTP $status"
+            exit 1
+          fi
