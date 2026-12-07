@@ -1,7 +1,7 @@
 import { isIP } from 'node:net';
 
 function normalizedHost(host) {
-  return String(host || '').toLowerCase().replace(/^www\\./, '').replace(/\\.$/, '');
+  return String(host || '').toLowerCase().replace(/^www\./, '').replace(/\.$/, '');
 }
 
 function isUnsafeHost(host) {
@@ -16,7 +16,7 @@ function isHomepage(url) {
 }
 
 function sameContentPath(a, b) {
-  return a.pathname.replace(/\\/$/, '') === b.pathname.replace(/\\/$/, '') &&
+  return a.pathname.replace(/\/$/, '') === b.pathname.replace(/\/$/, '') &&
     a.search === b.search;
 }
 
