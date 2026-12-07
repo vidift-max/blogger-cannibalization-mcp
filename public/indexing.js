@@ -116,8 +116,8 @@
     if (!groups.size) {
       const p=document.createElement('p');p.className='muted';p.textContent='Nenhum problema de indexação foi identificado nos resultados carregados.';target.appendChild(p);return;
     }
-    const totals=[...groups.values()].reduce((a,g)=>{a.total+=g.count;if(g.priority==='CRÍTICA')a.critical+=g.count;if(g.priority==='ALTA')a.high+=g.count;if(g.priority==='MÉDIA')a.medium+=g.count;return a;},{total:0,critical:0,high:0,medium:0});
-    const p=document.createElement('p');p.className='muted';p.textContent=totals.total+' URLs exigem análise: '+totals.critical+' críticas, '+totals.high+' altas e '+totals.medium+' médias. O sistema não aplica alterações no Blogger sem prévia e aprovação.';target.appendChild(p);
+    const totals=[...groups.values()].reduce((a,g)=>{a.total+=g.count;if(g.priority==='CRÍTICA')a.critical+=g.count;if(g.priority==='ALTA')a.high+=g.count;if(g.priority==='MÉDIA')a.medium+=g.count;if(g.priority==='BAIXA')a.low+=g.count;return a;},{total:0,critical:0,high:0,medium:0,low:0});
+    const p=document.createElement('p');p.className='muted';p.textContent=totals.total+' URLs exigem análise: '+totals.critical+' críticas, '+totals.high+' altas e '+totals.medium+' médias e '+totals.low+' baixas. O sistema não aplica alterações no Blogger sem prévia e aprovação.';target.appendChild(p);
     for (const g of [...groups.values()].sort((a,b)=>['CRÍTICA','ALTA','MÉDIA','BAIXA'].indexOf(a.priority)-['CRÍTICA','ALTA','MÉDIA','BAIXA'].indexOf(b.priority))) {
       const card=document.createElement('article');card.className='remediation-item';
       const h=document.createElement('h3');h.textContent=g.priority+' · '+g.label+' ('+g.count+')';card.appendChild(h);
