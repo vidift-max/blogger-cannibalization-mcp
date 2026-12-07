@@ -49,14 +49,15 @@ export function normalizePageSpeedReport(payload, strategy = 'mobile') {
       score: score(typeof item.score === 'number' ? item.score : null)
     };
   }
-  const opportunities = Object.values(lighthouse.audits)
-    .filter(item => item?.details?.type === 'opportunity' && item.score !== null && item.score < 1)
-    .map(auditValue).filter(Boolean)
+  const entries = Object.entries(lighthouse.audits);
+  const opportunities = entries
+    .filter(([, item]) => item?.details?.type === 'opportunity' && item.score !== null && item.score < 1)
+    .map(([id, item]) => auditValue({ ...item, id: item.id || id })).filter(Boolean)
     .sort((a, b) => (b.savingsMs || 0) - (a.savingsMs || 0))
     .slice(0, 20);
-  const diagnostics = Object.values(lighthouse.audits)
-    .filter(item => item && item.score !== null && item.score < 0.9 && item.details?.type !== 'opportunity')
-    .map(auditValue).filter(Boolean).slice(0, 30);
+  const diagnostics = entries
+    .filter(([, item]) => item && item.score !== null && item.score < 0.9 && item.details?.type !== 'opportunity')
+    .map(([id, item]) => auditValue({ ...item, id: item.id || id })).filter(Boolean).slice(0, 30);
   return {
     requestedAt: new Date().toISOString(),
     strategy,
