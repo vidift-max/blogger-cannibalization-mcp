@@ -29,7 +29,7 @@
       search_console_scope_required:'Autorize o Search Console pelo botão acima.',
       search_console_property_missing:'Este domínio ainda não está cadastrado como propriedade no Search Console da conta conectada.',
       search_console_api_disabled:'A API Google Search Console ainda não está habilitada no projeto Google do aplicativo.',
-      search_console_schema_migration_pending:'A atualização estrutural 006 do banco Neon ainda não foi aplicada. Abra Configurações e aplique a atualização estrutural segura.',
+      search_console_schema_migration_pending:'A atualização estrutural necessária no banco Neon ainda não foi aplicada. Abra Configurações e aplique as migrações pendentes antes de continuar.',
       no_published_urls_for_blog:'Não foram encontradas URLs publicadas no catálogo sincronizado deste blog.'
     };
     actionStatus.textContent = map[error.message] || error.message;
