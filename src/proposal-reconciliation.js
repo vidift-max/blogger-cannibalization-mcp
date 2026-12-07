@@ -1,5 +1,6 @@
 import express from 'express';
 import { createHash } from 'node:crypto';
+import { parsePositiveBigIntId } from './route-ids.js';
 
 export function hashProposalHtml(value) {
   return createHash('sha256').update(String(value ?? ''), 'utf8').digest('hex');
@@ -80,10 +81,8 @@ export function createProposalReconciliationRouter({
 
   router.post('/proposals/:id/reconcile', currentUser, requireCsrf, async (req, res, next) => {
     try {
-      const id = String(req.params.id || '');
-      if (!/^[1-9]\d*$/.test(id)) {
-        return res.status(400).json({ error: 'invalid_proposal_id' });
-      }
+      const id = parsePositiveBigIntId(req.params.id);
+      if (!id) return res.status(400).json({ error: 'invalid_proposal_id' });
 
       const selected = await query(
         `SELECT pb.id, pb.status, pb.previous_html, pb.proposed_html,
@@ -159,10 +158,8 @@ export function createProposalReconciliationRouter({
   });
 
   router.post('/proposals/:id/resolve', currentUser, requireCsrf, async (req, res, next) => {
-    const id = String(req.params.id || '');
-    if (!/^[1-9]\d*$/.test(id)) {
-      return res.status(400).json({ error: 'invalid_proposal_id' });
-    }
+    const id = parsePositiveBigIntId(req.params.id);
+    if (!id) return res.status(400).json({ error: 'invalid_proposal_id' });
     const { confirmResolution, expectedStatus, expectedClassification, checkedAt } = req.body || {};
     if (confirmResolution !== true ||
         !['applying', 'restoring'].includes(expectedStatus) ||
