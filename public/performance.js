@@ -225,11 +225,14 @@
       if (error.message === 'pagespeed_rate_limited') {
         batchStatus.textContent = 'Limite preventivo: aguardando 35 segundos para continuar.';
         scheduleBatchStep(35000);
-      } else if (error.message === 'pagespeed_quota_exceeded') {
-        batchStatus.textContent = 'Cota do Google atingida. A fila foi preservada; tente retomar mais tarde.';
       } else {
-        batchStatus.textContent = 'A fila foi preservada. ' + error.message + ' Reabra a página ou tente novamente.';
-        batchStatus.className = 'muted warn';
+        try { await loadBatch(); } catch {}
+        if (error.message === 'pagespeed_quota_exceeded') {
+          batchStatus.textContent = 'Cota do Google atingida. A fila foi preservada; tente retomar mais tarde.';
+        } else {
+          batchStatus.textContent = 'A fila foi preservada. ' + error.message + ' Consulte as falhas ou tente novamente.';
+          batchStatus.className = 'muted warn';
+        }
       }
     } finally { batchBusy = false; }
   }
