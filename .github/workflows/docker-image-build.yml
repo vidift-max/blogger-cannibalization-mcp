@@ -1,0 +1,23 @@
+name: Docker Image Build
+
+on:
+  pull_request:
+    branches:
+      - feat/editorial-central-nine-blogs
+      - v2-saas-alpha
+  push:
+    branches:
+      - feat/editorial-central-nine-blogs
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  docker-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build production Docker image
+        run: docker build --pull --tag blogger-cannibalization-ai:ci .
