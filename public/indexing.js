@@ -3,7 +3,8 @@
   const authorize = document.getElementById('authorizeButton');
   const blogSelect = document.getElementById('blogSelect');
   const inspectButton = document.getElementById('inspectButton');
-  const syncCatalogButton = document.getElementById('syncCatalogButton');\n  const onPageAuditButton = document.getElementById('onPageAuditButton');
+  const syncCatalogButton = document.getElementById('syncCatalogButton');
+  const onPageAuditButton = document.getElementById('onPageAuditButton');
   const sitemapButton = document.getElementById('sitemapButton');
   const authorizeSitemapButton = document.getElementById('authorizeSitemapButton');
   const actionStatus = document.getElementById('actionStatus');
