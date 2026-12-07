@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 const ALLOWED_TRANSITIONS = new Set([
   'pending:applying',
   'applying:pending',
@@ -37,3 +39,13 @@ export async function transitionProposalStatus(db, {
 export const proposalTransitions = Object.freeze([
   ...ALLOWED_TRANSITIONS
 ]);
+
+/** Compare live Blogger HTML with the exact version protected by a proposal. */
+export function compareProposalRemoteHtml(remoteHtml, expectedHtml) {
+  if (typeof remoteHtml !== 'string' || typeof expectedHtml !== 'string') {
+    return { matches: false, reason: 'content_unavailable', remoteHash: null, expectedHash: null };
+  }
+  const remoteHash = createHash('sha256').update(remoteHtml, 'utf8').digest('hex');
+  const expectedHash = createHash('sha256').update(expectedHtml, 'utf8').digest('hex');
+  return { matches: remoteHash === expectedHash, reason: remoteHash === expectedHash ? null : 'content_mismatch', remoteHash, expectedHash };
+}

@@ -95,3 +95,31 @@ test('supports restoring an applied proposal only once', async () => {
   assert.equal(changed, false);
   assert.deepEqual(db.calls[0].params, ['restoring', 42, 7, 'applied']);
 });
+
+
+test('compares remote Blogger HTML with the protected proposal version using hashes', async () => {
+  const { compareProposalRemoteHtml } = await import('../src/proposal-lifecycle.js');
+  const match = compareProposalRemoteHtml('<p>Original</p>', '<p>Original</p>');
+  assert.equal(match.matches, true);
+  assert.equal(match.reason, null);
+  assert.match(match.remoteHash, /^[a-f0-9]{64}$/);
+  assert.equal(match.remoteHash, match.expectedHash);
+});
+
+test('fails closed when remote Blogger HTML differs from the protected proposal version', async () => {
+  const { compareProposalRemoteHtml } = await import('../src/proposal-lifecycle.js');
+  const mismatch = compareProposalRemoteHtml('<p>Edited elsewhere</p>', '<p>Original</p>');
+  assert.equal(mismatch.matches, false);
+  assert.equal(mismatch.reason, 'content_mismatch');
+  assert.notEqual(mismatch.remoteHash, mismatch.expectedHash);
+});
+
+test('fails closed when Blogger content is unavailable or malformed', async () => {
+  const { compareProposalRemoteHtml } = await import('../src/proposal-lifecycle.js');
+  for (const remote of [null, undefined, 42]) {
+    const result = compareProposalRemoteHtml(remote, '<p>Original</p>');
+    assert.equal(result.matches, false);
+    assert.equal(result.reason, 'content_unavailable');
+    assert.equal(result.remoteHash, null);
+  }
+});
