@@ -324,8 +324,20 @@ async function reconcileProposal(id, button) {
       'Hash remoto: ' + result.remoteHash + '\n' +
       'Hash original: ' + result.previousHash + '\n' +
       'Hash proposto: ' + result.proposedHash + '\n\n' +
-      'Resultado apenas informativo. O status não foi alterado. Repita a consulta após um intervalo para confirmar que o conteúdo permaneceu estável. A resolução exige revisão manual.';
+      'A consulta é somente de leitura. Se o conteúdo continuar igual, você poderá confirmar a reconciliação do status interno. Nenhum HTML será enviado ao Blogger.';
     output.classList.remove('hidden');
+    const resolvable = ['remote_matches_previous', 'remote_matches_proposed'].includes(result.classification);
+    if (resolvable) {
+      const resolveButton = document.createElement('button');
+      resolveButton.className = 'primary';
+      resolveButton.type = 'button';
+      resolveButton.textContent = 'Confirmar reconciliação do status';
+      resolveButton.addEventListener('click', () => resolveProposalState(
+        id, result.proposal.status, result.classification, result.checkedAt, resolveButton
+      ));
+      output.appendChild(document.createElement('br'));
+      output.appendChild(resolveButton);
+    }
   } catch (error) {
     output.textContent = error.message;
     output.className = 'status error';
@@ -333,6 +345,51 @@ async function reconcileProposal(id, button) {
   } finally {
     button.disabled = false;
     button.textContent = 'Verificar conteúdo no Blogger';
+  }
+}
+
+async function resolveProposalState(id, expectedStatus, expectedClassification, checkedAt, button) {
+  const token = csrfToken();
+  if (!token) {
+    $('reconciliationResult').textContent = 'Token de segurança não encontrado. Atualize a página e tente novamente.';
+    return;
+  }
+  const outcome = expectedStatus === 'applying'
+    ? (expectedClassification === 'remote_matches_proposed' ? 'concluída' : 'não aplicada')
+    : (expectedClassification === 'remote_matches_previous' ? 'restaurada' : 'mantida como aplicada');
+  if (!confirm(
+    'Confirma registrar a proposta como ' + outcome + '? O sistema fará uma nova leitura do Blogger e só atualizará o estado interno se o conteúdo ainda corresponder exatamente à verificação. Nenhum conteúdo será publicado, restaurado ou enviado ao Blogger.'
+  )) return;
+  button.disabled = true;
+  button.textContent = 'Validando e registrando...';
+  try {
+    const response = await fetch('/api/proposals/' + encodeURIComponent(id) + '/resolve', {
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: {
+        'content-type': 'application/json',
+        'x-csrf-token': token
+      },
+      body: JSON.stringify({
+        confirmResolution: true,
+        expectedStatus,
+        expectedClassification,
+        checkedAt
+      })
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.message || result.error || 'Não foi possível reconciliar o status.');
+    $('reconciliationResult').textContent =
+      'Status interno reconciliado: ' + result.previousStatus + ' → ' + result.status +
+      '. Nenhuma escrita foi feita no Blogger.';
+    await loadReconciliation();
+  } catch (error) {
+    $('reconciliationResult').textContent = error.message;
+    $('reconciliationResult').className = 'status error';
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Confirmar reconciliação do status';
   }
 }
 
