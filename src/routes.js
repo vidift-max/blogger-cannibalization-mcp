@@ -28,7 +28,7 @@ import { extractHeroImageUrl } from './hero-image.js';
 import { analyzeOnPageSeo } from './on-page-audit.js';
 import { countChangedSections } from './diff-count.js';
 import { createBloggerSyncService } from './blogger-sync.js';
-import { transitionProposalStatus } from './proposal-lifecycle.js';
+import { transitionProposalStatus, compareProposalRemoteHtml } from './proposal-lifecycle.js';
 import { parsePositiveBigIntId } from './route-ids.js';
 import { createProposalReconciliationRouter } from './proposal-reconciliation.js';
 import { catalogPaginationClause } from './catalog-pagination.js';
@@ -2379,11 +2379,10 @@ router.post(
       const auth = await authForUser(req.user.id);
       const live = await getPost(auth, row.blogger_blog_id, row.blogger_post_id);
 
-      if (
-        row.local_updated_at &&
-        live.updated &&
-        new Date(live.updated).getTime() !== new Date(row.local_updated_at).getTime()
-      ) {
+      const remoteComparison = compareProposalRemoteHtml(live?.content, row.previous_html);
+      const timestampChanged = row.local_updated_at && live?.updated &&
+        new Date(live.updated).getTime() !== new Date(row.local_updated_at).getTime();
+      if (!remoteComparison.matches || timestampChanged) {
         await transitionProposalStatus(pool, {
           id: row.id,
           userId: req.user.id,
@@ -2391,9 +2390,15 @@ router.post(
           nextStatus: 'pending'
         });
         claimed = false;
-        return res.status(409).json({
-          error: 'blogger_post_changed',
-          message: 'O artigo mudou no Blogger desde a última sincronização. Sincronize novamente antes de aprovar.'
+        await audit(req.user.id, 'proposal_apply_blocked_remote_mismatch', {
+          proposalId: String(row.id), postId: String(row.post_id),
+          reason: remoteComparison.reason || 'remote_updated_timestamp_changed',
+          remoteHash: remoteComparison.remoteHash,
+          expectedHash: remoteComparison.expectedHash
+        });
+        return res.status(remoteComparison.reason === 'content_unavailable' ? 502 : 409).json({
+          error: remoteComparison.reason === 'content_unavailable' ? 'blogger_content_unavailable' : 'blogger_content_changed',
+          message: 'O conteúdo atual no Blogger não corresponde exatamente à versão original salva nesta proposta. Nenhuma alteração foi enviada. Sincronize novamente e gere uma nova proposta.'
         });
       }
 
@@ -2508,11 +2513,10 @@ router.post(
 
       const auth = await authForUser(req.user.id);
       const live = await getPost(auth, row.blogger_blog_id, row.blogger_post_id);
-      if (
-        row.local_updated_at &&
-        live.updated &&
-        new Date(live.updated).getTime() !== new Date(row.local_updated_at).getTime()
-      ) {
+      const remoteComparison = compareProposalRemoteHtml(live?.content, row.proposed_html);
+      const timestampChanged = row.local_updated_at && live?.updated &&
+        new Date(live.updated).getTime() !== new Date(row.local_updated_at).getTime();
+      if (!remoteComparison.matches || timestampChanged) {
         await transitionProposalStatus(pool, {
           id: row.id,
           userId: req.user.id,
@@ -2520,9 +2524,15 @@ router.post(
           nextStatus: 'applied'
         });
         claimed = false;
-        return res.status(409).json({
-          error: 'blogger_post_changed',
-          message: 'O artigo mudou no Blogger desde a última sincronização. Sincronize novamente antes de restaurar.'
+        await audit(req.user.id, 'proposal_restore_blocked_remote_mismatch', {
+          proposalId: String(row.id), postId: String(row.post_id),
+          reason: remoteComparison.reason || 'remote_updated_timestamp_changed',
+          remoteHash: remoteComparison.remoteHash,
+          expectedHash: remoteComparison.expectedHash
+        });
+        return res.status(remoteComparison.reason === 'content_unavailable' ? 502 : 409).json({
+          error: remoteComparison.reason === 'content_unavailable' ? 'blogger_content_unavailable' : 'blogger_content_changed',
+          message: 'O conteúdo atual no Blogger não corresponde exatamente à versão corrigida salva nesta proposta. Nenhuma restauração foi enviada. Sincronize e revise o artigo antes de tentar novamente.'
         });
       }
 
