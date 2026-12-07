@@ -3,6 +3,7 @@
   const blogSelect = $('blogSelect'), filterSelect = $('filterSelect');
   let findings = [], selected = new Set(), blogs = [], overview = null;
   const priorityRank = {critical:0,high:1,medium:2,low:3};
+  const priorityValue = value => { const key=String(value||'low').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''); return ({critica:'critical',alta:'high',media:'medium',baixa:'low'})[key]||key; };
   const parseReport = value => {
     if (typeof value === 'string') { try { return JSON.parse(value); } catch { return {}; } }
     return value && typeof value === 'object' ? value : {};
@@ -43,7 +44,7 @@
     for(const page of onPage.results||[]) for(const issue of page.issues||[]) {
       addFinding(map,{
         url:page.url,code:issue.code,title:issue.diagnosis||issue.code,area:'SEO on-page',
-        priority:String(issue.priority||'BAIXA').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''),
+        priority:priorityValue(issue.priority||'BAIXA'),
         action:issue.recommendation,reason:issue.diagnosis,date:onPageRow?.created_at,
         source:'Auditoria SEO',contentType:page.contentType
       });
