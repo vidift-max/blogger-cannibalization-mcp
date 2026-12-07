@@ -50,7 +50,7 @@ export function normalizePageSpeedReport(payload, strategy = 'mobile') {
     };
   }
   const opportunities = Object.values(lighthouse.audits)
-    .filter(item => item && item.score !== null && item.score < 1 && item.details?.type !== 'opportunity' ? false : item?.details?.type === 'opportunity')
+    .filter(item => item?.details?.type === 'opportunity' && item.score !== null && item.score < 1)
     .map(auditValue).filter(Boolean)
     .sort((a, b) => (b.savingsMs || 0) - (a.savingsMs || 0))
     .slice(0, 20);
