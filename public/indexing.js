@@ -432,7 +432,7 @@
     recoveryStatus.textContent=data.scheduler?.configured
       ? 'Monitoramento periódico ativo. Última execução: '+(data.settings.last_run_at||'ainda não executada')
       : 'Configurações salvas. O agendamento ainda não está habilitado. Quando ativado, gera relatórios somente leitura com dados já sincronizados; não força indexação nem executa inspeções novas no Google.';
-    recoveryStatus.className='muted warn';
+    recoveryStatus.className=data.scheduler?.configured?'muted good':'muted warn';
     await loadLatestRecovery();
   }
   async function loadLatestRecovery(){
@@ -470,8 +470,10 @@
           intervalHours:Number(document.getElementById('recoveryInterval').value)
         })
       });
-      recoveryStatus.textContent='Configurações salvas. Safe Mode permanece permanentemente ativo. O monitoramento automático só iniciará depois que o executor e os segredos forem configurados no Render e no GitHub.';
-      recoveryStatus.className='muted good';
+      recoveryStatus.textContent=data.scheduler?.configured
+        ? 'Configurações salvas. Monitoramento periódico ativo; Safe Mode permanece permanentemente ativo.'
+        : 'Configurações salvas. Safe Mode permanece ativo. O monitoramento automático só iniciará depois que o executor e os segredos forem configurados no Render e no GitHub.';
+      recoveryStatus.className=data.scheduler?.configured?'muted good':'muted warn';
     }catch(error){recoveryStatus.textContent=error.message;recoveryStatus.className='muted warn';}
     finally{button.disabled=false;}
   });
