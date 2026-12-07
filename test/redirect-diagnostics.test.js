@@ -10,7 +10,7 @@ test('identifies a redirect that lands on the homepage', async () => {
   const result = await inspectRedirectChain(
     'https://www.smarttravelfinance.com/p/old-page.html',
     'smarttravelfinance.com',
-    async url => response(301, url.endsWith('/old-page.html') ? '/' : null)
+    async url => url.endsWith('/old-page.html') ? response(301, '/') : response(200)
   );
   assert.equal(result.classification, 'redirect_to_homepage');
   assert.equal(result.finalUrl, 'https://www.smarttravelfinance.com/');
@@ -20,7 +20,7 @@ test('identifies HTTPS normalization without treating it as a broken redirect', 
   const result = await inspectRedirectChain(
     'http://www.smarttravelfinance.com/2026/07/post.html',
     'smarttravelfinance.com',
-    async () => response(301, 'https://www.smarttravelfinance.com/2026/07/post.html')
+    async url => url.startsWith('http://') ? response(301, 'https://www.smarttravelfinance.com/2026/07/post.html') : response(200)
   );
   assert.equal(result.classification, 'https_normalization');
 });
