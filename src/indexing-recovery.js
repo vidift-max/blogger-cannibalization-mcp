@@ -152,6 +152,8 @@ export function createIndexingRecoveryRouter({ currentUser, requireCsrf, query, 
     finally { recoveryCronRunning = false; }
   });
 
+  const schedulerConfigured = Boolean(process.env.INDEXING_RECOVERY_CRON_TOKEN) && process.env.INDEXING_RECOVERY_SCHEDULER_ENABLED === 'true';
+
   router.get('/integrations/recovery/settings', currentUser, async (req, res, next) => {
     try {
       const blogId = String(req.query.blogId || '');
@@ -172,7 +174,7 @@ export function createIndexingRecoveryRouter({ currentUser, requireCsrf, query, 
         last_run_at: null
       };
       res.setHeader('Cache-Control', 'no-store');
-      return res.json({ blog, settings, scheduler: { configured: false, note: 'A execução agendada em segundo plano ainda não está ativada nesta versão.' } });
+      return res.json({ blog, settings, scheduler: { configured: schedulerConfigured, endpointConfigured: Boolean(process.env.INDEXING_RECOVERY_CRON_TOKEN), note: schedulerConfigured ? 'Monitoramento periódico habilitado. Os relatórios usam o catálogo sincronizado e inspeções já salvas; não solicitam indexação ao Google.' : 'O agendador só ficará ativo após configurar o segredo no Render e no GitHub Actions e habilitar INDEXING_RECOVERY_SCHEDULER_ENABLED.' } });
     } catch (error) { next(error); }
   });
 
@@ -203,7 +205,7 @@ export function createIndexingRecoveryRouter({ currentUser, requireCsrf, query, 
         blogId, automaticRecoveryEnabled, adsenseMonitoringEnabled, adsenseSafeMode: true, intervalHours: interval
       });
       res.setHeader('Cache-Control', 'no-store');
-      return res.json({ blog, settings: saved.rows[0], scheduler: { configured: false } });
+      return res.json({ blog, settings: saved.rows[0], scheduler: { configured: schedulerConfigured, endpointConfigured: Boolean(process.env.INDEXING_RECOVERY_CRON_TOKEN) } });
     } catch (error) { next(error); }
   });
 
