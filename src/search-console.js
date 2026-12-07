@@ -1,5 +1,6 @@
 import express from 'express';
 import { google } from 'googleapis';
+import { analyzeOnPageSeo } from './on-page-audit.js';
 
 export const SEARCH_CONSOLE_SCOPE = 'https://www.googleapis.com/auth/webmasters.readonly';
 export const SEARCH_CONSOLE_WRITE_SCOPE = 'https://www.googleapis.com/auth/webmasters';
@@ -118,6 +119,29 @@ export function createSearchConsoleRouter({ currentUser, requireCsrf, authForUse
       res.setHeader('Cache-Control', 'no-store');
       return res.json({ blogs: result.rows });
     } catch (error) { next(error); }
+  });
+
+  router.post('/integrations/search-console/on-page-audit', currentUser, requireCsrf, async (req, res, next) => {
+    try {
+      const blogId = String(req.body?.blogId || '');
+      if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
+      const blog = await ownedBlog(req.user.id, blogId);
+      if (!blog) return res.status(404).json({ error: 'blog_not_found' });
+      const catalog = await query(
+        `SELECT id,title,url,content_html,content_text,'article' AS content_type
+         FROM posts WHERE user_id=$1 AND blog_id=$2 AND availability_status='available'
+         UNION ALL
+         SELECT id,title,url,content_html,content_text,'page' AS content_type
+         FROM pages WHERE user_id=$1 AND blog_id=$2 AND availability_status='available'`,
+        [req.user.id,blogId]
+      );
+      const report = analyzeOnPageSeo(catalog.rows,blog.url);
+      await audit(req.user.id,'on_page_seo_audit_completed',{
+        blogId,checked:report.checked,articles:report.articles,pages:report.pages,issueCount:report.issueCount
+      });
+      res.setHeader('Cache-Control','no-store');
+      return res.json({blog:{id:blog.id,name:blog.name,url:blog.url},...report});
+    } catch(error){next(error);}
   });
 
   router.post('/integrations/search-console/resync-blog', currentUser, requireCsrf, async (req, res, next) => {
