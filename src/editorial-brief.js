@@ -24,11 +24,25 @@ function buildEditorialBrief({ corpus, query, sourceTitle = '', limit = 8 }) {
     .map(finding => ({
       score: finding.score,
       risk: finding.risk,
-      issue_type: finding.issue_type,
+      classification: finding.classification,
       recommendation: finding.recommendation,
-      same_intent: finding.same_intent,
+      intent_difference: Boolean(finding.intent_difference),
+      shared_terms: finding.shared_terms || [],
+      shared_phrases: finding.shared_phrases || [],
       topics: finding.shared_topics || [],
-      posts: finding.posts
+      different_topics: finding.different_topics || [],
+      posts: (finding.posts || []).map(post => {
+        const document = corpus.find(item => String(item.id) === String(post.id));
+        return {
+          id: String(post.id),
+          blog_id: document?.blog_id == null ? null : String(document.blog_id),
+          blog_name: document?.blog_name || '',
+          blog_url: document?.blog_url || '',
+          document_type: document?.document_type || 'article',
+          title: document?.title || post.title || '',
+          url: document?.url || post.url || ''
+        };
+      })
     }));
 
   const highRiskDocuments = [...new Set(

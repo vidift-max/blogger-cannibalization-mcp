@@ -39,13 +39,13 @@ test('monta briefing com corpus relevante e conflitos de intenção', () => {
 test('lista apenas documentos relevantes entre os IDs de alto risco', () => {
   const corpus = [
     {
-      id: 10,
-      title: 'Mortgage refinance options and rates',
+      id: 10, blog_id: 1, blog_name: 'Stateside Money', blog_url: 'https://statesidemoney.com',
+      title: 'Mortgage refinance options and rates', url: 'https://statesidemoney.com/mortgage-refinance',
       content_text: 'Compare mortgage refinance options and current rates.'
     },
     {
-      id: 11,
-      title: 'Mortgage refinance options and rates',
+      id: 11, blog_id: 2, blog_name: 'Smart Travel Finance', blog_url: 'https://smarttravelfinance.example',
+      title: 'Mortgage refinance options and rates', url: 'https://smarttravelfinance.example/mortgage-refinance',
       content_text: 'A detailed guide to mortgage refinance options and rates.'
     }
   ];
@@ -59,5 +59,11 @@ test('lista apenas documentos relevantes entre os IDs de alto risco', () => {
   assert.equal(result.relevant_documents.length, 1);
   assert.equal(result.relevant_documents[0].id, 10);
   assert.ok(result.cannibalization_findings.some(finding => finding.risk === 'HIGH'));
+  const conflict = result.cannibalization_findings.find(finding => finding.risk === 'HIGH');
+  assert.equal(conflict.classification, 'canibalizacao_provavel');
+  assert.equal(conflict.posts[0].blog_name, 'Stateside Money');
+  assert.match(conflict.posts[0].url, /^https:\/\//);
+  assert.equal(conflict.posts[1].blog_name, 'Smart Travel Finance');
+  assert.equal(typeof conflict.intent_difference, 'boolean');
   assert.deepEqual(result.high_risk_document_ids, ['10']);
 });
