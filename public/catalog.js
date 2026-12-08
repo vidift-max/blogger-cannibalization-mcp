@@ -320,7 +320,10 @@
     }
   }
 
-  $('runContentAudit').addEventListener('click', runContentAudit);
+  const runContentAuditButton = $('runContentAudit');
+  if (runContentAuditButton) {
+    runContentAuditButton.addEventListener('click', runContentAudit);
+  }
 
   $('blogSelect').addEventListener('change', () => { offset = 0; loadItems(); });
   $('searchButton').addEventListener('click', () => { offset = 0; loadItems(); });
