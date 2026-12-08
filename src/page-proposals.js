@@ -5,9 +5,14 @@ import { compareProposalRemoteHtml } from './proposal-lifecycle.js';
 import { parsePositiveBigIntId } from './route-ids.js';
 import { proposeArticleCorrections, inspectAutomaticCorrectionCandidates } from './automatic-correction-rules.js';
 import { validateLivePageIdentity } from './page-identity.js';
+import { validatePageContentIdentity } from './page-content-identity.js';
 
 export function createPageProposalsRouter({ pool, query, currentUser, requireCsrf, authForUser, getPage, updatePage, stripHtml, audit }) {
   const router = express.Router();
+  function validatePagePayload(catalogPage, livePage) {
+    const identity = validateLivePageIdentity(catalogPage, livePage);
+    return identity.matches ? validatePageContentIdentity(catalogPage, livePage) : identity;
+  }
   async function requirePageBackupSchema(res) {
     const ready = await query(
       "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE filename='015_page_proposal_backups.sql') AS ready"
@@ -71,11 +76,11 @@ export function createPageProposalsRouter({ pool, query, currentUser, requireCsr
         return res.status(409).json({error:'page_not_available',message:'Sincronize esta página antes de carregar o HTML.'});
       const auth=await authForUser(req.user.id);
       const live=await getPage(auth,catalog.blogger_blog_id,catalog.blogger_page_id);
-      const identity=validateLivePageIdentity(catalog,live);
+      const identity=validatePagePayload(catalog,live);
       if(!identity.matches) return res.status(409).json({
-        error:'page_identity_mismatch',
+        error:identity.reason==='page_content_looks_like_homepage'?'page_content_mismatch':'page_identity_mismatch',
         reason:identity.reason,
-        message:'A identidade da página retornada pelo Blogger não corresponde ao catálogo sincronizado. O HTML não foi carregado. Atualize a sincronização e tente novamente.'
+        message:identity.message||'A identidade da página retornada pelo Blogger não corresponde ao catálogo sincronizado. O HTML não foi carregado. Atualize a sincronização e tente novamente.'
       });
       res.setHeader('Cache-Control','no-store');
       return res.json({
@@ -146,7 +151,12 @@ export function createPageProposalsRouter({ pool, query, currentUser, requireCsr
       const page=pageResult.rows[0];
       const auth=await authForUser(req.user.id);
       const live=await getPage(auth,page.blogger_blog_id,page.blogger_page_id);
-      if(typeof live?.content!=='string') return res.status(502).json({error:'blogger_page_content_unavailable'});
+      const identity=validatePagePayload(page,live);
+      if(!identity.matches) return res.status(409).json({
+        error:identity.reason==='page_content_looks_like_homepage'?'page_content_mismatch':'page_identity_mismatch',
+        reason:identity.reason,
+        message:identity.message||'A identidade ou o conteúdo retornado pelo Blogger não corresponde à página selecionada. Nenhum backup ou proposta foi criado.'
+      });
       const comparison=compareProposalRemoteHtml(live.content,page.content_html||'');
       if(!comparison.matches) return res.status(409).json({error:'page_sync_stale',message:'A página publicada difere do catálogo sincronizado. Sincronize o blog antes de criar a proposta.'});
       const changeCount=countChangedSections(live.content,proposed);
@@ -173,7 +183,7 @@ export function createPageProposalsRouter({ pool, query, currentUser, requireCsr
       try{
         await client.query('BEGIN');
         const selected=await client.query(
-          `SELECT pb.*,p.blogger_page_id,p.updated_at AS local_updated_at,b.blogger_blog_id
+          `SELECT pb.*,p.blogger_page_id,p.title,p.url,p.updated_at AS local_updated_at,b.blogger_blog_id
            FROM page_backups pb JOIN pages p ON p.id=pb.page_id JOIN blogs b ON b.id=p.blog_id
            WHERE pb.id=$1 AND pb.user_id=$2 AND p.user_id=$2 AND b.user_id=$2
            FOR UPDATE OF pb,p`,[id,req.user.id]);
@@ -189,6 +199,13 @@ export function createPageProposalsRouter({ pool, query, currentUser, requireCsr
 
       const auth=await authForUser(req.user.id);
       const live=await getPage(auth,row.blogger_blog_id,row.blogger_page_id);
+      const payloadIdentity=validatePagePayload({
+        blogger_page_id:row.blogger_page_id,title:row.title,url:row.url
+      },live);
+      if(!payloadIdentity.matches){
+        await query(`UPDATE page_backups SET status='pending' WHERE id=$1 AND user_id=$2 AND status='applying'`,[id,req.user.id]);claimed=false;
+        return res.status(409).json({error:'page_content_mismatch',reason:payloadIdentity.reason,message:payloadIdentity.message||'A identidade ou o conteúdo da página mudou. Publicação bloqueada.'});
+      }
       const same=compareProposalRemoteHtml(live?.content,row.previous_html);
       const timestampChanged=row.local_updated_at&&live?.updated&&new Date(row.local_updated_at).getTime()!==new Date(live.updated).getTime();
       if(!same.matches||timestampChanged){
@@ -238,7 +255,7 @@ export function createPageProposalsRouter({ pool, query, currentUser, requireCsr
       const id=parsePositiveBigIntId(req.params.id);
       if(!id)return res.status(400).json({error:'invalid_proposal_id'});
       const selected=await query(
-        `SELECT pb.*,p.blogger_page_id,b.blogger_blog_id FROM page_backups pb
+        `SELECT pb.*,p.blogger_page_id,p.title,p.url,b.blogger_blog_id FROM page_backups pb
          JOIN pages p ON p.id=pb.page_id JOIN blogs b ON b.id=p.blog_id
          WHERE pb.id=$1 AND pb.user_id=$2 AND p.user_id=$2 AND b.user_id=$2`,[id,req.user.id]);
       if(!selected.rowCount)return res.status(404).json({error:'page_backup_not_found'});
@@ -251,6 +268,13 @@ export function createPageProposalsRouter({ pool, query, currentUser, requireCsr
       claimed=true;
       const auth=await authForUser(req.user.id);
       const live=await getPage(auth,row.blogger_blog_id,row.blogger_page_id);
+      const payloadIdentity=validatePagePayload({
+        blogger_page_id:row.blogger_page_id,title:row.title,url:row.url
+      },live);
+      if(!payloadIdentity.matches){
+        await query(`UPDATE page_backups SET status='applied' WHERE id=$1 AND user_id=$2 AND status='restoring'`,[id,req.user.id]);claimed=false;
+        return res.status(409).json({error:'page_content_mismatch',reason:payloadIdentity.reason,message:payloadIdentity.message||'A identidade ou o conteúdo da página mudou. Restauração bloqueada.'});
+      }
       if(!compareProposalRemoteHtml(live?.content,row.proposed_html).matches){
         await query(`UPDATE page_backups SET status='applied' WHERE id=$1 AND user_id=$2 AND status='restoring'`,[id,req.user.id]);claimed=false;
         return res.status(409).json({error:'blogger_page_changed',message:'A página mudou após a correção. Restauração bloqueada para não sobrescrever alterações novas.'});
