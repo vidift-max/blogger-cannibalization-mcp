@@ -2,8 +2,8 @@ function normalizePageUrl(value) {
   try {
     const url = new URL(String(value || ''));
     url.hash = '';
-    url.pathname = url.pathname.replace(/\\/+$/, '') || '/';
-    return url.toString().replace(/\\/$/, url.pathname === '/' ? '/' : '');
+    url.pathname = url.pathname.replace(/\/+$/, '') || '/';
+    return url.toString().replace(/\/$/, url.pathname === '/' ? '/' : '');
   } catch {
     return String(value || '').trim();
   }
