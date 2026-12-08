@@ -69,7 +69,8 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
          EXISTS(SELECT 1 FROM schema_migrations WHERE filename='012_pagespeed_reports.sql') AS pagespeed_reports_ready,
          EXISTS(SELECT 1 FROM schema_migrations WHERE filename='013_proposal_backup_integrity.sql') AS proposal_backup_integrity_ready,
          EXISTS(SELECT 1 FROM schema_migrations WHERE filename='014_pagespeed_batches.sql') AS pagespeed_batches_ready,
-         EXISTS(SELECT 1 FROM schema_migrations WHERE filename='015_page_proposal_backups.sql') AS page_proposal_backups_ready`
+         EXISTS(SELECT 1 FROM schema_migrations WHERE filename='015_page_proposal_backups.sql') AS page_proposal_backups_ready,
+         EXISTS(SELECT 1 FROM schema_migrations WHERE filename='016_catalog_schema_reconciliation.sql') AS catalog_schema_reconciliation_ready`
     );
     const internalPageLabelsReady = migration.rows[0]?.internal_page_labels_ready === true;
     const ga4PageviewsReady = migration.rows[0]?.ga4_pageviews_ready === true;
@@ -83,6 +84,7 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
     const proposalBackupIntegrityReady = migration.rows[0]?.proposal_backup_integrity_ready === true;
     const pagespeedBatchesReady = migration.rows[0]?.pagespeed_batches_ready === true;
     const pageProposalBackupsReady = migration.rows[0]?.page_proposal_backups_ready === true;
+    const catalogSchemaReconciliationReady = migration.rows[0]?.catalog_schema_reconciliation_ready === true;
     return res.json({
       authorized: true,
       proposalLifecycleReady,
@@ -98,7 +100,8 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
       proposalBackupIntegrityReady,
       pagespeedBatchesReady,
       pageProposalBackupsReady,
-      requiresAction: !proposalLifecycleReady || !internalPageLabelsReady || !ga4PageviewsReady || !searchConsoleIndexingReady || !searchConsoleInspectionErrorsReady || !onPageAuditRunsReady || !searchConsoleRedirectDiagnosticsReady || !indexingRecoveryReady || !indexingRemediationActionsReady || !pagespeedReportsReady || !proposalBackupIntegrityReady || !pagespeedBatchesReady || !pageProposalBackupsReady
+      catalogSchemaReconciliationReady,
+      requiresAction: !proposalLifecycleReady || !internalPageLabelsReady || !ga4PageviewsReady || !searchConsoleIndexingReady || !searchConsoleInspectionErrorsReady || !onPageAuditRunsReady || !searchConsoleRedirectDiagnosticsReady || !indexingRecoveryReady || !indexingRemediationActionsReady || !pagespeedReportsReady || !proposalBackupIntegrityReady || !pagespeedBatchesReady || !pageProposalBackupsReady || !catalogSchemaReconciliationReady
     });
   } catch (error) {
     next(error);
