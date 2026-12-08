@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="/blogger-shell.css">
   <style>
 
-    .item-title{display:flex;align-items:center;gap:10px;min-height:48px}
+    .editorial-create-link{display:inline-flex;align-items:center;border-radius:8px;background:#175cd3;color:#fff;padding:11px 15px;font-weight:600;text-decoration:none}\n    .item-title{display:flex;align-items:center;gap:10px;min-height:48px}
     .item-hero-thumbnail,.item-hero-placeholder{width:64px;height:48px;flex:0 0 64px;border-radius:7px;object-fit:cover;background:#f2f4f7;display:block}
     .catalog-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap}
     .catalog-actions{display:flex;gap:8px;flex-wrap:wrap}
@@ -39,7 +39,7 @@
 <main class="wrap">
   <div class="catalog-head">
     <div><h1>Páginas</h1><p class="muted">Consulte as páginas sincronizadas do Blogger, com suas imagens de capa e informações de desempenho.</p></div>
-    <div class="catalog-actions"><button id="syncCatalog" type="button">Sincronizar Blogger</button> <button id="refresh" type="button">Atualizar lista</button></div>
+    <div class="catalog-actions"><a class="editorial-create-link" href="/editorial-create.html">Criar conteúdo com Claude</a> <button id="syncCatalog" type="button">Sincronizar Blogger</button> <button id="refresh" type="button">Atualizar lista</button></div>
   </div>
   <section id="bloggerViews" class="card" aria-live="polite"><h2>Visualizações gerais do blog</h2><p class="muted">Carregando estatísticas oficiais do Blogger…</p></section>
   <section class="card">
