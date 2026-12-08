@@ -1352,7 +1352,7 @@ async function loadGa4PageviewsForPeriod(userId, blogId, type, {
         diagnostic,
         reasons,
         fieldViolations,
-        apiMessage: String(apiError.message || '').replace(/properties\\/\\d+/g, 'properties/[redacted]').slice(0, 240),
+        apiMessage: String(apiError.message || '').replace(/properties\/\d+/g, 'properties/[redacted]').slice(0, 240),
         code: typeof error?.code === 'string' ? error.code : null
       }));
       // A failed refresh must not erase or replace previously collected metrics.
