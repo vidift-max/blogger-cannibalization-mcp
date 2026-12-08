@@ -1166,7 +1166,7 @@ router.get('/sync/status', currentUser, async (req, res, next) => {
   }
 });
 
-async function loadGa4Pageviews(userId, blogId, type) {
+async function loadGa4Pageviews(userId, blogId, type, { force = false } = {}) {
   const table = type === 'articles' ? 'posts' : 'pages';
   const periodKey = 'last_28_days';
   let blog;
@@ -1180,7 +1180,10 @@ async function loadGa4Pageviews(userId, blogId, type) {
     if (error.code === '42703') return { available: false, counts: new Map() };
     throw error;
   }
-  if (!blog?.ga4_property_id) return { available: false, counts: new Map() };
+  if (!blog?.ga4_property_id) {
+    console.info('[ga4-pageviews-refresh]', JSON.stringify({ outcome: 'skipped', reason: 'property_not_mapped' }));
+    return { available: false, counts: new Map() };
+  }
 
   let cached = [];
   try {
@@ -1212,12 +1215,17 @@ async function loadGa4Pageviews(userId, blogId, type) {
   const cacheFresh = newest && cacheComplete &&
     Date.now() - new Date(newest).getTime() < 6 * 60 * 60 * 1000;
 
-  if (!cacheFresh) {
+  if (cacheFresh && !force) {
+    console.info('[ga4-pageviews-refresh]', JSON.stringify({ outcome: 'skipped', reason: 'cache_fresh' }));
+  }
+
+  if (force || !cacheFresh) {
     try {
       const scopeResult = await query('SELECT scopes FROM oauth_tokens WHERE user_id=$1', [userId]);
       const scopes = scopeResult.rows[0]?.scopes || [];
       if (!scopes.includes(ANALYTICS_READONLY_SCOPE) &&
           !scopes.includes('https://www.googleapis.com/auth/analytics')) {
+        console.info('[ga4-pageviews-refresh]', JSON.stringify({ outcome: 'skipped', reason: 'analytics_scope_missing' }));
         return {
           available: cached.length > 0,
           counts: new Map(cached.map(row => [
@@ -1256,6 +1264,7 @@ async function loadGa4Pageviews(userId, blogId, type) {
       if (offset < totalRows) throw new Error('GA4 report pagination was incomplete');
 
       const counts = mapGa4PageviewRows(reportRows);
+      console.info('[ga4-pageviews-refresh]', JSON.stringify({ outcome: 'success', reportRows: reportRows.length, contentUrls: expectedKeys.size }));
       const end = new Date();
       const start = new Date(end);
       start.setUTCDate(start.getUTCDate() - 27);
@@ -1432,7 +1441,9 @@ router.get('/catalog', currentUser, async (req, res, next) => {
        ${catalogPaginationClause(values.length)}`,
       [...values, limit, offset]
     );
-    const pageviews = await loadGa4Pageviews(req.user.id, blogId, type);
+    const pageviews = await loadGa4Pageviews(req.user.id, blogId, type, {
+      force: req.query.refreshGa4 === '1'
+    });
 
     res.setHeader('Cache-Control', 'no-store');
     res.json({
