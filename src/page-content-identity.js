@@ -16,19 +16,19 @@ export function validatePageContentIdentity(catalogPage, livePage) {
   const path = pagePath(catalogPage.url);
   const html = livePage.content;
   const normalizedText = html
-    .replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, ' ')
-    .replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi, ' ')
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
     .replace(/<[^>]+>/g, ' ')
     .replace(/&amp;/gi, '&')
     .replace(/&nbsp;/gi, ' ')
-    .replace(/\\s+/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim()
     .toLowerCase();
 
-  const hasHomeWrapper = /class\\s*=\\s*["'][^"']*\\bstf-home\\b/i.test(html);
-  const hasHomeTopbar = /class\\s*=\\s*["'][^"']*\\bstf-topbar\\b/i.test(html);
+  const hasHomeWrapper = /class\s*=\s*["'][^"']*\bstf-home\b/i.test(html);
+  const hasHomeTopbar = /class\s*=\s*["'][^"']*\bstf-topbar\b/i.test(html);
   const hasHomeHeadline = normalizedText.includes('smarter financial decisions start with better data.');
-  const isStaticPageUrl = /^\\/p\\//i.test(path);
+  const isStaticPageUrl = /^\/p\//i.test(path);
 
   if (isStaticPageUrl && hasHomeWrapper && hasHomeTopbar && hasHomeHeadline) {
     return {
