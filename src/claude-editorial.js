@@ -130,13 +130,20 @@ export function buildEditorialDraft(content) {
   const conclusion = value.conclusion
     ? `<section><h2>Conclusão</h2>${sanitizeEditorialHtml(value.conclusion)}</section>`
     : '';
+  let sources = [];
+  try { sources = normalizeEditorialSources(value.sources || []); } catch { throw new Error('invalid_editorial_sources'); }
+  const sourceList = sources.length
+    ? '<section><h2>Fontes</h2><ul>' + sources.map(source =>
+        '<li><a href="' + escapeHtml(source.url) + '" rel="nofollow noopener noreferrer">' +
+        escapeHtml(source.title) + '</a> — ' + escapeHtml(source.publisher) +
+        (source.published_at ? ' (' + escapeHtml(source.published_at) + ')' : '') + '</li>'
+      ).join('') + '</ul></section>'
+    : '';
   const renderedHtml = [
     `<article><header><h1>${escapeHtml(value.title)}</h1><p>${escapeHtml(value.excerpt)}</p></header>`,
     sections, faq ? `<section><h2>Perguntas frequentes</h2>${faq}</section>` : '',
-    conclusion, '</article>'
+    conclusion, sourceList, '</article>'
   ].join('\n');
-  let sources = [];
-  try { sources = normalizeEditorialSources(value.sources || []); } catch { throw new Error('invalid_editorial_sources'); }
   return {
     contentType: value.content_type,
     title: cleanText(value.title, 300),
