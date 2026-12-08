@@ -4,6 +4,7 @@ import { pool, query } from './db.js';
 import { countChangedSections } from './diff-count.js';
 import { parsePositiveBigIntId } from './route-ids.js';
 import { createProposalBackupIntegrityFields, proposalBackupIntegritySchemaReady } from './proposal-backup-integrity.js';
+import { proposeFigureCaptionAlt } from './automatic-correction-rules.js';
 
 /*
  * ============================================================
@@ -472,6 +473,54 @@ export function createCorrectionBatchesRouter({
       } catch (e) {
         next(e);
       }
+    }
+  );
+
+  /*
+   * Gera uma proposta determinística sem publicar.
+   * Só utiliza legenda explícita de <figure> para preencher alt ausente.
+   */
+  router.post(
+    '/correction-batches/:batchId/items/:itemId/generate',
+    currentUser,
+    requireCsrf,
+    async (req, res, next) => {
+      try {
+        const batchId = parsePositiveBigIntId(req.params.batchId);
+        const itemId = parsePositiveBigIntId(req.params.itemId);
+        if (!batchId) return res.status(400).json({ error: 'invalid_batch_id' });
+        if (!itemId) return res.status(400).json({ error: 'invalid_batch_item_id' });
+        const result = await query(
+          `SELECT cbi.id,cbi.original_html,cbi.proposal_id,cbi.status
+           FROM correction_batch_items cbi
+           JOIN correction_batches cb ON cb.id=cbi.batch_id
+           WHERE cbi.id=$1 AND cbi.batch_id=$2 AND cb.user_id=$3`,
+          [itemId, batchId, req.user.id]
+        );
+        if (!result.rowCount) return res.status(404).json({ error: 'batch_item_not_found' });
+        const item = result.rows[0];
+        if (item.proposal_id || item.status !== 'pending') {
+          return res.status(409).json({ error: 'item_not_eligible_for_generation', message: 'O item já possui proposta ou não está pendente.' });
+        }
+        const generated = proposeFigureCaptionAlt(item.original_html || '');
+        if (!generated.changed) {
+          return res.status(422).json({
+            error: 'no_safe_rule_match',
+            message: 'Nenhuma correção automática conservadora foi encontrada. Não alteramos o HTML.',
+            reason: generated.reason
+          });
+        }
+        res.setHeader('Cache-Control', 'no-store');
+        return res.json({
+          ok: true,
+          html: generated.html,
+          changes: generated.changes,
+          rule: generated.reason,
+          requiresReview: true,
+          published: false,
+          message: 'Correção sugerida a partir da legenda da figura. Será criada uma proposta com backup e prévia; nada será publicado automaticamente.'
+        });
+      } catch (error) { next(error); }
     }
   );
 
