@@ -359,7 +359,7 @@ function previewHtml(value){
   const limit = 12000;
   const excerpt = source.slice(0, limit);
   return escapeHtml(excerpt) + (source.length > limit
-    ? '\\n\\n[Prévia limitada a 12.000 caracteres. O arquivo completo continua preservado no backup.]'
+    ? '\n\n[Prévia limitada a 12.000 caracteres. O arquivo completo continua preservado no backup.]'
     : '');
 }
 
@@ -379,9 +379,9 @@ async function approveSelectedProposals(){
     title: check.dataset.approveTitle || `Proposta #${check.dataset.approveProposal}`
   }));
   if (!selected.length) return;
-  const list = selected.map((item,index) => `${index+1}. ${item.title}`).join('\\n');
+  const list = selected.map((item,index) => `${index+1}. ${item.title}`).join('\n');
   if (!window.confirm(
-    `ATENÇÃO: esta ação enviará alterações reais ao Blogger.\\n\\n${selected.length} artigo(s):\\n${list}\\n\\nCada proposta será validada novamente contra o HTML atual e o backup SHA-256. Se algum artigo tiver mudado desde o backup, sua publicação será bloqueada. Deseja continuar?`
+    `ATENÇÃO: esta ação enviará alterações reais ao Blogger.\n\n${selected.length} artigo(s):\n${list}\n\nCada proposta será validada novamente contra o HTML atual e o backup SHA-256. Se algum artigo tiver mudado desde o backup, sua publicação será bloqueada. Deseja continuar?`
   )) return;
 
   const button = document.getElementById('approveSelected');
@@ -404,7 +404,7 @@ async function approveSelectedProposals(){
   await openBatch(batchId);
   await loadBatches({preserveDetail:true});
   status.textContent = `${succeeded} publicação(ões) confirmada(s) no Blogger. ${failures.length} falha(s)/bloqueio(s).` +
-    (failures.length ? '\\n' + failures.join('\\n') : '');
+    (failures.length ? '\n' + failures.join('\n') : '');
   status.style.color = failures.length ? '#b42318' : '#287443';
   updateApprovalControls();
 }
