@@ -311,6 +311,11 @@ export function createCorrectionBatchesRouter({
 
             pb.status AS proposal_status,
             pb.change_count,
+            pb.previous_html,
+            pb.proposed_html,
+            pb.previous_html_sha256,
+            pb.proposed_html_sha256,
+            pb.integrity_version,
             pb.created_at AS proposal_created_at
 
           FROM correction_batch_items cbi
