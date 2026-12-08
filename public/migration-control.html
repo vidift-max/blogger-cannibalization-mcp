@@ -18,10 +18,10 @@
   <h1>Central Editorial</h1>
   <h2>Migração controlada do banco</h2>
   <p>Esta ação executa as migrations pendentes no PostgreSQL existente. Não publica, edita ou exclui artigos no Blogger.</p>
-  <p class="warning">Execute somente uma vez e aguarde a resposta. Não atualize a página durante a execução.</p>
+  <p class="warning">Antes de executar, confirme que existe um backup recente e íntegro do banco. Execute uma vez e aguarde a resposta; não atualize a página durante a execução.</p>
   <p id="session">Verificando sessão...</p>
   <p id="login" hidden>Para continuar, entre primeiro na Central Editorial: <a href="/api/auth/google">Entrar com Google</a>. Depois da autenticação, volte a esta página.</p>
-  <button id="run" disabled>Executar migrations 001 e 002</button>
+  <button id="run" disabled>Executar migrations pendentes</button>
   <pre id="result" aria-live="polite">Aguardando autenticação.</pre>
 </main>
 <script>
