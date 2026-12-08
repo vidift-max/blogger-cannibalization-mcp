@@ -1,10 +1,10 @@
 const ALLOWED_TAGS = new Set(['p','h2','h3','h4','ul','ol','li','strong','em','b','i','blockquote','a','table','thead','tbody','tr','th','td','br','hr']);
-const BLOCKED_TAG = /<\\/?([a-z][a-z0-9:-]*)\\b[^>]*>/gi;
-const DANGEROUS_ATTRIBUTE = /\\s(?:on[a-z]+|style|srcdoc|formaction|src)\\s*=/i;
-const UNSAFE_URL = /(?:href)\\s*=\\s*["']?\\s*(?:javascript:|data:|vbscript:)/i;
+const BLOCKED_TAG = /<\/?([a-z][a-z0-9:-]*)\b[^>]*>/gi;
+const DANGEROUS_ATTRIBUTE = /\s(?:on[a-z]+|style|srcdoc|formaction|src)\s*=/i;
+const UNSAFE_URL = /(?:href)\s*=\s*["']?\s*(?:javascript:|data:|vbscript:)/i;
 
 function cleanText(value, max = 4000) {
-  return String(value ?? '').replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F]/g, '').trim().slice(0, max);
+  return String(value ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim().slice(0, max);
 }
 
 export function normalizeEditorialSources(input = []) {
@@ -21,7 +21,7 @@ export function normalizeEditorialSources(input = []) {
     if (parsed.protocol !== 'https:' || parsed.username || parsed.password) throw new Error('unsafe_source_url_' + index);
     const publishedAt = item.published_at == null || item.published_at === ''
       ? null : cleanText(item.published_at, 30);
-    if (publishedAt && !/^\\d{4}-\\d{2}-\\d{2}$/.test(publishedAt)) throw new Error('invalid_source_date_' + index);
+    if (publishedAt && !/^\d{4}-\d{2}-\d{2}$/.test(publishedAt)) throw new Error('invalid_source_date_' + index);
     return { title, publisher, url: parsed.toString(), published_at: publishedAt };
   });
 }
@@ -78,7 +78,7 @@ export function buildClaudeEditorialPackage({ topic, contentType = 'article', ta
     'Use apenas HTML semântico nos campos body_html/answer_html/conclusion. Não inclua tags de documento, CSS, atributos de evento, scripts, iframes ou formulários.',
     'BRIEFING JSON:',
     JSON.stringify(editorialBrief, null, 2)
-  ].join('\\n\\n');
+  ].join('\n\n');
   return { ...editorialBrief, prompt_for_claude: prompt, copy_only_this_to_claude: true };
 }
 
