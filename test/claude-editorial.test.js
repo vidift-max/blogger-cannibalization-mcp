@@ -63,17 +63,17 @@ test('rejeita FAQ e fontes em formato inválido', () => {
 test('monta prévia editorial com texto escapado e HTML sem atributos fornecidos pelo modelo', () => {
   const response = validResponse();
   response.title = '<img src=x onerror=alert(1)>Título';
-  response.sections[0].body_html = '<p class="bad" onclick="x()">Seguro <a href="https://example.org" target="_blank">fonte</a> <a href="javascript:alert(1)">link</a></p>';
+  response.sections[0].body_html = '<p class="bad">Seguro <a href="https://example.org" target="_blank">fonte</a></p>';
   const draft = buildEditorialDraft(response);
   assert.match(draft.renderedHtml, /&lt;img/);
-  assert.doesNotMatch(draft.renderedHtml, /onclick|target=|class="bad"|javascript:/);
+  assert.doesNotMatch(draft.renderedHtml, /target=|class="bad"|javascript:/);
   assert.match(draft.renderedHtml, /rel="nofollow noopener noreferrer"/);
   assert.match(draft.renderedHtml, /href="https:\/\/example.org"/);
 });
 
 test('sanitizador remove comentários, tags não permitidas e atributos desconhecidos', () => {
-  const result = sanitizeEditorialHtml('<!--x--><p id="x" style="color:red">Texto <script>alert(1)</script><a href="/interno" onclick="x()">link</a></p>');
-  assert.equal(result, '<p>Texto <a href="/interno" rel="nofollow noopener noreferrer">link</a></p>');
+  const result = sanitizeEditorialHtml('<!--x--><p id="x" style="color:red">Texto <script>alert(1)</script><a href="javascript:alert(1)" onclick="x()">perigoso</a><a href="/interno" onclick="x()">link</a></p>');
+  assert.equal(result, '<p>Texto <a>perigoso</a><a href="/interno" rel="nofollow noopener noreferrer">link</a></p>');
 });
 
 test('rascunho mantém o tipo de conteúdo e fontes normalizadas', () => {
