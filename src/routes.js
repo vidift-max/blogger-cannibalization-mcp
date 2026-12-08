@@ -1306,8 +1306,9 @@ async function loadGa4PageviewsForPeriod(userId, blogId, type, {
       for (const item of contentResult.rows) {
         const normalized = normalizeGa4Url(item.url);
         if (!normalized) continue;
+        const pageviewKey = ga4PageviewKey(normalized.hostName, normalized.pagePath);
         // Only an explicit GA4 row is evidence of a pageview count,
-        // including an explicit zero. A missing row remains unknown. 
+        // including an explicit zero. A missing row remains unknown.
         if (!counts.has(pageviewKey)) {
           // Missing GA4 dimension rows are not evidence of zero views.
           await query(
@@ -1319,8 +1320,7 @@ async function loadGa4PageviewsForPeriod(userId, blogId, type, {
           continue;
         }
 
-        // GA4 omits zero-valued dimension rows. A zero is recorded only
-        // when this report contains the exact same hostname.
+        // Store only the exact count returned by GA4.
         await query(
           `INSERT INTO ga4_pageview_cache(
              user_id,blog_id,content_type,host_name,page_path,page_views,
