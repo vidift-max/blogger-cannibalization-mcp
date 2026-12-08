@@ -55,12 +55,12 @@
     const documentList = document.createElement('div');
     documentList.className = 'catalog-review-list';
     for (const entry of documents) {
-      const card = entry.createElement('article');
+      const card = window.document.createElement('article');
       card.className = 'catalog-review-item';
-      const title = entry.createElement('h3');
+      const title = window.document.createElement('h3');
       const href = safeCatalogUrl(entry.url);
       if (href) {
-        const link = entry.createElement('a');
+        const link = window.document.createElement('a');
         link.href = href; link.target = '_blank'; link.rel = 'noopener noreferrer';
         link.textContent = entry.title || 'Conteúdo sem título';
         title.appendChild(link);
