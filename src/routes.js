@@ -35,7 +35,7 @@ import { hashBackupHtml, verifyProposalBackupIntegrity, proposalBackupIntegrityS
 import { parsePositiveBigIntId } from './route-ids.js';
 import { createProposalReconciliationRouter } from './proposal-reconciliation.js';
 import { catalogPaginationClause } from './catalog-pagination.js';
-import { normalizeGa4Url, ga4PageviewKey, mapGa4PageviewRows, pageviewCountForUrlWithHostCoverage } from './ga4-pageviews.js';
+import { normalizeGa4Url, ga4PageviewKey, mapGa4PageviewRows } from './ga4-pageviews.js';
 import { normalizeBloggerPageViews } from './blogger-pageviews.js';
 import { SEARCH_CONSOLE_SCOPE, createSearchConsoleRouter } from './search-console.js';
 import { createIndexingRecoveryRouter } from './indexing-recovery.js';
@@ -1269,6 +1269,7 @@ async function loadGa4PageviewsForPeriod(userId, blogId, type, {
             dateRanges: [{ startDate, endDate: 'today' }],
             dimensions: [{ name: 'hostName' }, { name: 'pagePath' }],
             metrics: [{ name: 'screenPageViews' }],
+            keepEmptyRows: true,
             limit: String(limit),
             offset: String(offset)
           }
@@ -1283,21 +1284,15 @@ async function loadGa4PageviewsForPeriod(userId, blogId, type, {
       if (offset < totalRows) throw new Error('GA4 report pagination was incomplete');
 
       const counts = mapGa4PageviewRows(reportRows);
-      const reportedHosts = new Set(reportRows
-        .map(row => row.dimensionValues?.[0]?.value)
-        .filter(value => typeof value === 'string' && value.length > 0)
-        .map(value => value.toLowerCase()));
       const matchedContentUrls = [...expectedKeys].filter(key => counts.has(key)).length;
-      const zeroEligibleContentUrls = normalizedContentUrls.filter(item =>
-        reportedHosts.has(item.hostName) &&
-        !counts.has(ga4PageviewKey(item.hostName, item.pagePath))
+      const explicitZeroContentUrls = [...expectedKeys].filter(key =>
+        counts.has(key) && counts.get(key) === 0
       ).length;
       console.info('[ga4-pageviews-refresh]', JSON.stringify({
         outcome: 'success', blogId: String(blogId), contentType: type,
         reportRows: reportRows.length, contentUrls: expectedKeys.size,
-        reportedHosts: reportedHosts.size,
-        matchedContentUrls, zeroEligibleContentUrls,
-        unmatchedContentUrls: Math.max(0, expectedKeys.size - matchedContentUrls - zeroEligibleContentUrls)
+        matchedContentUrls, explicitZeroContentUrls,
+        unmatchedContentUrls: Math.max(0, expectedKeys.size - matchedContentUrls)
       }));
       const periodEnd = new Date().toISOString().slice(0, 10);
       const periodStart = periodKey === 'all_time'
@@ -1311,12 +1306,10 @@ async function loadGa4PageviewsForPeriod(userId, blogId, type, {
       for (const item of contentResult.rows) {
         const normalized = normalizeGa4Url(item.url);
         if (!normalized) continue;
-        // A missing dimension row is zero only when the exact hostname is
-        // represented elsewhere in this successful GA4 report.
-        const pageViews = pageviewCountForUrlWithHostCoverage(item.url, counts, reportedHosts);
-        if (pageViews === null) {
-          // No row for this host means the GA4 property/domain association is
-          // unverified; do not turn a host mismatch into a synthetic zero.
+        // Only an explicit GA4 row is evidence of a pageview count,
+        // including an explicit zero. A missing row remains unknown. 
+        if (!counts.has(pageviewKey)) {
+          // Missing GA4 dimension rows are not evidence of zero views.
           await query(
             `DELETE FROM ga4_pageview_cache
              WHERE user_id=$1 AND blog_id=$2 AND content_type=$3
@@ -1342,7 +1335,7 @@ async function loadGa4PageviewsForPeriod(userId, blogId, type, {
              period_end=EXCLUDED.period_end,
              fetched_at=now()`,
           [userId, blogId, type, normalized.hostName, normalized.pagePath,
-            pageViews, periodKey, periodStart, periodEnd]
+            counts.get(pageviewKey), periodKey, periodStart, periodEnd]
         );
       }
     } catch (error) {
