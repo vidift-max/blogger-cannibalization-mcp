@@ -1,7 +1,10 @@
 const RANGE_KEYS = new Map([
   ['7DAYS', 'sevenDays'],
+  ['SEVEN_DAYS', 'sevenDays'],
   ['30DAYS', 'thirtyDays'],
-  ['all', 'allTime']
+  ['THIRTY_DAYS', 'thirtyDays'],
+  ['all', 'allTime'],
+  ['ALL_TIME', 'allTime']
 ]);
 
 export function normalizeBloggerPageViews(resource = {}) {
