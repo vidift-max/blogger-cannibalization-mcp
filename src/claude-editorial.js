@@ -97,18 +97,23 @@ function escapeHtml(value) {
 // Rebuilds markup from an allow-list. All model-supplied attributes are discarded;
 // only safe HTTPS or root-relative links survive, with a fixed rel policy.
 export function sanitizeEditorialHtml(input) {
-  const source = String(input ?? '').replace(/<!--[\s\S]*?-->/g, '');
+  const source = String(input ?? '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<(script|style|iframe|object|embed|form|svg|math|template|noscript)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
+    .replace(/<(script|style|iframe|object|embed|form|svg|math|template|noscript)\b[^>]*>[\s\S]*$/gi, '');
   return source.replace(/<\/?([a-z][a-z0-9:-]*)\b([^>]*)>/gi, (whole, rawTag, rawAttributes) => {
     const tag = rawTag.toLowerCase();
     if (!ALLOWED_TAGS.has(tag)) return '';
     const closing = /^<\//.test(whole);
-    if (closing) return ['br','hr'].includes(tag) ? '' : `</${tag}>`;
-    if (tag === 'br' || tag === 'hr') return `<${tag}>`;
-    if (tag !== 'a') return `<${tag}>`;
+    if (closing) return ['br','hr'].includes(tag) ? '' : '</' + tag + '>';
+    if (tag === 'br' || tag === 'hr') return '<' + tag + '>';
+    if (tag !== 'a') return '<' + tag + '>';
     const hrefMatch = String(rawAttributes).match(/\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
     const href = hrefMatch ? (hrefMatch[1] ?? hrefMatch[2] ?? '').trim() : '';
     const safeHref = /^(https:\/\/|\/)(?!\/)/i.test(href) && !/[\u0000-\u0020\\]/.test(href) && !/[&<>]/.test(href);
-    return safeHref ? `<a href="${escapeHtml(href)}" rel="nofollow noopener noreferrer">` : '<a>';
+    return safeHref
+      ? '<a href="' + escapeHtml(href) + '" rel="nofollow noopener noreferrer">'
+      : '<a>';
   });
 }
 
