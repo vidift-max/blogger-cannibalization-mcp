@@ -148,7 +148,7 @@
     $('items').replaceChildren();
     const loading = document.createElement('tr');
     const cell = document.createElement('td');
-    cell.colSpan = 4;
+    cell.colSpan = 5;
     cell.textContent = 'Consultando catálogo…';
     loading.appendChild(cell);
     $('items').appendChild(loading);
@@ -215,6 +215,15 @@
             viewsCell.textContent = '—';
             viewsCell.title = 'Sem dados GA4 disponíveis para este conteúdo';
           }
+          const totalViewsCell = document.createElement('td');
+          const totalViews = item.ga4_page_views_all_time;
+          if (totalViews !== null && totalViews !== undefined && Number.isSafeInteger(Number(totalViews))) {
+            totalViewsCell.textContent = Number(totalViews).toLocaleString('pt-BR');
+            totalViewsCell.title = 'Visualizações totais desde o início da coleta disponível na propriedade GA4';
+          } else {
+            totalViewsCell.textContent = '—';
+            totalViewsCell.title = 'Total histórico indisponível para esta URL';
+          }
           const dateCell = document.createElement('td');
           dateCell.textContent = formatDate(item.updated_at);
           const statusCell = document.createElement('td');
@@ -222,7 +231,7 @@
           badge.className = 'badge' + (item.availability_status === 'missing' ? ' missing' : '');
           badge.textContent = item.availability_status === 'missing' ? 'Não encontrado na última sincronização' : 'Disponível';
           statusCell.appendChild(badge);
-          row.append(titleCell, viewsCell, dateCell, statusCell);
+          row.append(titleCell, viewsCell, totalViewsCell, dateCell, statusCell);
           $('items').appendChild(row);
         }
       }
@@ -230,7 +239,7 @@
         (result.total ? offset + 1 : 0) + '–' + (offset + result.items.length);
       $('previous').disabled = offset === 0;
       $('next').disabled = !result.hasMore;
-      message('Blog: ' + (result.blog.name || 'Selecionado') + ' · Catálogo sincronizado.' + (result.ga4_views_available ? ' Visualizações GA4: últimos 28 dias; consulta em ' + formatDate(result.ga4_views_fetched_at) + (result.ga4_views_stale ? ' (cache desatualizado).' : '.') : ' Visualizações GA4 ainda não disponíveis; confira a associação em Configurações.'));
+      message('Blog: ' + (result.blog.name || 'Selecionado') + ' · Catálogo sincronizado.' + (result.ga4_views_available ? ' Visualizações GA4: últimos 28 dias + total histórico; consulta em ' + formatDate(result.ga4_views_fetched_at) + (result.ga4_views_stale ? ' (cache desatualizado).' : '.') : ' Visualizações GA4 ainda não disponíveis; confira a associação em Configurações.'));
     } catch (error) {
       message(error.message, true);
       $('items').replaceChildren();
