@@ -229,7 +229,14 @@
           const statusCell = document.createElement('td');
           const badge = document.createElement('span');
           badge.className = 'badge' + (item.availability_status === 'missing' ? ' missing' : '');
-          badge.textContent = item.availability_status === 'missing' ? 'Não encontrado na última sincronização' : 'Disponível';
+          badge.textContent = item.availability_status === 'missing'
+            ? 'Não encontrado na última sincronização'
+            : item.ga4_url_available === false
+              ? 'URL ausente no Blogger'
+              : 'Disponível';
+          if (item.ga4_url_available === false) {
+            badge.title = 'O Blogger não forneceu uma URL para este registro; não é possível consultar visualizações individuais no GA4.';
+          }
           statusCell.appendChild(badge);
           row.append(titleCell, viewsCell, totalViewsCell, dateCell, statusCell);
           $('items').appendChild(row);
