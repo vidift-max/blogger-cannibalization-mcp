@@ -21,7 +21,9 @@ import {
   listPosts,
   listPages,
   getPost,
-  updatePost
+  updatePost,
+  getPage,
+  updatePage
 } from './blogger.js';
 import { analyzePosts, analyzeCrossBlogPosts } from './analysis.js';
 import { extractHeroImageUrl } from './hero-image.js';
@@ -37,6 +39,7 @@ import { normalizeGa4Url, ga4PageviewKey, mapGa4PageviewRows } from './ga4-pagev
 import { SEARCH_CONSOLE_SCOPE, createSearchConsoleRouter } from './search-console.js';
 import { createIndexingRecoveryRouter } from './indexing-recovery.js';
 import { createPageSpeedRouter } from './pagespeed-routes.js';
+import { createPageProposalsRouter } from './page-proposals.js';
 
 export const router = express.Router();
 
@@ -476,6 +479,10 @@ router.use(createZipImportRouter({
 router.use(createCorrectionBatchesRouter({
   currentUser,
   requireCsrf
+}));
+
+router.use(createPageProposalsRouter({
+  pool, query, currentUser, requireCsrf, authForUser, getPage, updatePage, stripHtml, audit
 }));
 
 
