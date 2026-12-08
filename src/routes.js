@@ -1330,11 +1330,18 @@ router.get('/integrations/blogger/pageviews', currentUser, async (req, res, next
     const auth = await authForUser(req.user.id);
     const blogger = google.blogger({ version: 'v3', auth });
     const bloggerBlogId = String(owned.rows[0].blogger_blog_id);
-    const responses = await Promise.all(['7DAYS', '30DAYS', 'all'].map(range =>
+    const responses = await Promise.allSettled(['7DAYS', '30DAYS', 'all'].map(range =>
       blogger.pageViews.get({ blogId: bloggerBlogId, range })
     ));
+    const successfulResponses = responses
+      .filter(item => item.status === 'fulfilled')
+      .map(item => item.value);
+    if (!successfulResponses.length) {
+      throw responses.find(item => item.status === 'rejected')?.reason ||
+        new Error('blogger_pageviews_unavailable');
+    }
     const counts = normalizeBloggerPageViews({
-      counts: responses.flatMap(item => item.data?.counts || [])
+      counts: successfulResponses.flatMap(item => item.data?.counts || [])
     });
 
     res.setHeader('Cache-Control', 'no-store');
