@@ -41,6 +41,7 @@ import { SEARCH_CONSOLE_SCOPE, createSearchConsoleRouter } from './search-consol
 import { createIndexingRecoveryRouter } from './indexing-recovery.js';
 import { createPageSpeedRouter } from './pagespeed-routes.js';
 import { createPageProposalsRouter } from './page-proposals.js';
+import { buildClaudeEditorialPackage, validateClaudeEditorialResponse } from './claude-editorial.js';
 
 export const router = express.Router();
 
@@ -1468,6 +1469,63 @@ router.get('/integrations/blogger/pageviews', currentUser, async (req, res, next
     }
     next(error);
   }
+});
+
+// Editorial handoff: builds a Claude-ready brief from the authenticated user's nine-blog corpus.
+router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, res, next) => {
+  try {
+    const topic = String(req.body?.topic || '').trim().slice(0, 500);
+    const contentType = String(req.body?.contentType || 'article');
+    const requestedBlogId = req.body?.blogId ? String(req.body.blogId) : '';
+    if (!topic) return res.status(400).json({ error: 'topic_required' });
+    if (!['article', 'page'].includes(contentType)) return res.status(400).json({ error: 'invalid_content_type' });
+
+    const blogsResult = await query(
+      'SELECT id,name,url FROM blogs WHERE user_id=$1 ORDER BY name',
+      [req.user.id]
+    );
+    if (!blogsResult.rowCount) return res.status(409).json({ error: 'no_connected_blogs' });
+    const blogs = blogsResult.rows;
+    const targetBlog = requestedBlogId
+      ? blogs.find(blog => String(blog.id) === requestedBlogId)
+      : null;
+    if (requestedBlogId && !targetBlog) return res.status(404).json({ error: 'blog_not_found' });
+
+    const corpusResult = await query(
+      `SELECT p.id::text AS id,p.blog_id::text AS blog_id,b.name AS blog_name,b.url AS blog_url,
+              p.title,p.url,p.content_html,p.updated_at,p.labels,'article'::text AS document_type
+       FROM posts p JOIN blogs b ON b.id=p.blog_id AND b.user_id=p.user_id
+       WHERE p.user_id=$1
+       UNION ALL
+       SELECT pg.id::text AS id,pg.blog_id::text AS blog_id,b.name AS blog_name,b.url AS blog_url,
+              pg.title,pg.url,pg.content_html,pg.updated_at,pg.labels,'page'::text AS document_type
+       FROM pages pg JOIN blogs b ON b.id=pg.blog_id AND b.user_id=pg.user_id
+       WHERE pg.user_id=$1
+       ORDER BY updated_at DESC NULLS LAST
+       LIMIT 5000`,
+      [req.user.id]
+    );
+    const corpus = corpusResult.rows.map(item => ({
+      ...item,
+      content_text: stripHtml(item.content_html || '').slice(0, 30000),
+      labels: Array.isArray(item.labels) ? item.labels : []
+    }));
+    const { buildEditorialBrief } = await import('./editorial-brief.js');
+    const brief = buildEditorialBrief({ corpus, query: topic, limit: 20 });
+    const pkg = buildClaudeEditorialPackage({ topic, contentType, targetBlog, blogs, brief });
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({
+      package: pkg,
+      catalog: { blogs: blogs.length, documents: corpus.length },
+      editorial_warning: 'O briefing depende do catálogo sincronizado. Confirme a sincronização dos nove blogs antes de decidir a pauta.'
+    });
+  } catch (error) { next(error); }
+});
+
+router.post('/editorial/validate-claude-response', currentUser, requireCsrf, async (req, res) => {
+  const result = validateClaudeEditorialResponse(req.body?.response);
+  res.setHeader('Cache-Control', 'no-store');
+  return res.status(result.valid ? 200 : 422).json(result);
 });
 
 router.get('/catalog', currentUser, async (req, res, next) => {
