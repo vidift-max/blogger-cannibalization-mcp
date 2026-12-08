@@ -1208,10 +1208,20 @@ async function loadGa4PageviewsForPeriod(userId, blogId, type, {
      WHERE user_id=$1 AND blog_id=$2 AND url IS NOT NULL AND url<>''`,
     [userId, blogId]
   );
-  const expectedKeys = new Set(contentResult.rows
+  const normalizedContentUrls = contentResult.rows
     .map(item => normalizeGa4Url(item.url))
-    .filter(Boolean)
+    .filter(Boolean);
+  const expectedKeys = new Set(normalizedContentUrls
     .map(item => ga4PageviewKey(item.hostName, item.pagePath)));
+  console.info('[ga4-content-inventory]', JSON.stringify({
+    blogId: String(blogId),
+    contentType: type,
+    contentRows: contentResult.rows.length,
+    rowsWithValidUrl: normalizedContentUrls.length,
+    uniqueUrls: expectedKeys.size,
+    duplicateUrlRows: Math.max(0, normalizedContentUrls.length - expectedKeys.size),
+    rowsWithoutValidUrl: Math.max(0, contentResult.rows.length - normalizedContentUrls.length)
+  }));
   const cachedKeys = new Set(cached.map(row => ga4PageviewKey(row.host_name, row.page_path)));
   const cacheComplete = [...expectedKeys].every(key => cachedKeys.has(key));
   const newest = cached.reduce((latest, row) =>
@@ -1328,11 +1338,21 @@ async function loadGa4PageviewsForPeriod(userId, blogId, type, {
       const reasons = Array.isArray(apiError.errors)
         ? apiError.errors.map(item => item?.reason).filter(value => typeof value === 'string').slice(0, 3)
         : [];
+      const fieldViolations = Array.isArray(apiError.details)
+        ? apiError.details.flatMap(detail => Array.isArray(detail?.fieldViolations)
+          ? detail.fieldViolations.map(item => ({
+              field: String(item?.field || '').slice(0, 100),
+              description: String(item?.description || '').slice(0, 180)
+            }))
+          : []).slice(0, 5)
+        : [];
       console.warn('[ga4-pageviews-refresh]', JSON.stringify({
         httpStatus: Number(error?.response?.status) || null,
         apiStatus: typeof apiError.status === 'string' ? apiError.status : null,
         diagnostic,
         reasons,
+        fieldViolations,
+        apiMessage: String(apiError.message || '').replace(/properties\/\d+/g, 'properties/[redacted]').slice(0, 240),
         code: typeof error?.code === 'string' ? error.code : null
       }));
       // A failed refresh must not erase or replace previously collected metrics.
@@ -1366,7 +1386,9 @@ async function loadGa4Pageviews(userId, blogId, type, { force = false } = {}) {
       periodLabel: 'Últimos 28 dias'
     }),
     loadGa4PageviewsForPeriod(userId, blogId, type, {
-      force, periodKey: 'all_time', startDate: '2005-01-01',
+      // GA4 reporting data begins with GA4-era collection; avoid querying
+      // dates before the platform existed, which can produce INVALID_ARGUMENT.
+      force, periodKey: 'all_time', startDate: '2020-01-01',
       periodLabel: 'Total histórico disponível'
     })
   ]);
