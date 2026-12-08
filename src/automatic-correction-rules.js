@@ -18,10 +18,8 @@ function escapeAttribute(value) {
 }
 
 /**
- * Deterministic, review-only HTML proposal.
- * A caption is used only when a figure contains exactly one image and one
- * non-empty figcaption. No image URL, editorial copy, or existing alt is changed.
- * The result is never published by this function.
+ * Uses a single explicit figure caption only when its association with one
+ * image is unambiguous. Existing alt attributes are never changed.
  */
 export function proposeFigureCaptionAlt(html) {
   if (typeof html !== 'string' || !html || html.length > 1000000) {
@@ -50,6 +48,79 @@ export function proposeFigureCaptionAlt(html) {
     reason: changes ? 'figure_caption_used_for_missing_alt' : 'no_unambiguous_figure_caption',
     changes,
     requiresReview: changes > 0,
+    published: false
+  };
+}
+
+/**
+ * Adds the explicit noopener token only to HTTP(S) links opening a new tab.
+ * It preserves all existing rel tokens and skips comments, scripts and styles.
+ * This is a technical hardening proposal, not a publication action.
+ */
+export function proposeExternalLinkNoopener(html) {
+  if (typeof html !== 'string' || !html || html.length > 1000000) {
+    return { changed: false, html, reason: 'invalid_html', changes: 0 };
+  }
+  let changes = 0;
+  let protectedIndex = 0;
+  const protectedBlocks = [];
+  const protectedPattern = /<!--[\s\S]*?-->|<script\b[^>]*>[\s\S]*?<\/script\s*>|<style\b[^>]*>[\s\S]*?<\/style\s*>/gi;
+  const masked = html.replace(protectedPattern, block => {
+    const token = '\u0000SAFE_BLOCK_' + protectedIndex++ + '\u0000';
+    protectedBlocks.push({ token, block });
+    return token;
+  });
+  const anchorPattern = /<a\b(?:"[^"]*"|'[^']*'|[^'">])*>/gi;
+  let proposed = masked.replace(anchorPattern, anchor => {
+    const target = anchor.match(/\btarget\s*=\s*(?:"_blank"|'_blank'|_blank(?=\s|\/?>))/i);
+    const href = anchor.match(/\bhref\s*=\s*(?:"https?:\/\/[^"]*"|'https?:\/\/[^']*'|https?:\/\/[^\s>]+)/i);
+    if (!target || !href) return anchor;
+    const rel = anchor.match(/\brel\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+    if (!rel) {
+      changes++;
+      return anchor.replace(/\s*\/?>(\s*)$/, match => {
+        const closing = /\/>\s*$/.test(match) ? '/>' : '>';
+        return ' rel="noopener"' + closing;
+      });
+    }
+    const value = rel[1] ?? rel[2] ?? rel[3] ?? '';
+    const tokens = value.split(/\s+/).filter(Boolean);
+    if (tokens.some(token => token.toLowerCase() === 'noopener')) return anchor;
+    const updated = [...tokens, 'noopener'].join(' ');
+    changes++;
+    return anchor.replace(rel[0], 'rel="' + escapeAttribute(updated) + '"');
+  });
+  for (const entry of protectedBlocks) {
+    proposed = proposed.replace(entry.token, entry.block);
+  }
+  return {
+    changed: changes > 0,
+    html: proposed,
+    reason: changes ? 'external_blank_links_hardened_with_noopener' : 'no_matching_external_blank_links',
+    changes,
+    requiresReview: changes > 0,
+    published: false
+  };
+}
+
+/**
+ * Combines deterministic article rules. Results are review-only and never
+ * publish content. Each rule is independently conservative and reversible.
+ */
+export function proposeArticleCorrections(html) {
+  const alt = proposeFigureCaptionAlt(html);
+  if (alt.reason === 'invalid_html') return alt;
+  const links = proposeExternalLinkNoopener(alt.html);
+  const rules = [];
+  if (alt.changed) rules.push(alt.reason);
+  if (links.changed) rules.push(links.reason);
+  return {
+    changed: rules.length > 0,
+    html: links.html,
+    reason: rules.length ? rules.join(',') : 'no_safe_rule_match',
+    changes: alt.changes + links.changes,
+    rules,
+    requiresReview: rules.length > 0,
     published: false
   };
 }

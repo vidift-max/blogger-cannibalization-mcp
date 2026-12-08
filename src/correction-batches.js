@@ -4,7 +4,7 @@ import { pool, query } from './db.js';
 import { countChangedSections } from './diff-count.js';
 import { parsePositiveBigIntId } from './route-ids.js';
 import { createProposalBackupIntegrityFields, proposalBackupIntegritySchemaReady } from './proposal-backup-integrity.js';
-import { proposeFigureCaptionAlt } from './automatic-correction-rules.js';
+import { proposeArticleCorrections } from './automatic-correction-rules.js';
 
 /*
  * ============================================================
@@ -502,7 +502,7 @@ export function createCorrectionBatchesRouter({
         if (item.proposal_id || item.status !== 'pending') {
           return res.status(409).json({ error: 'item_not_eligible_for_generation', message: 'O item já possui proposta ou não está pendente.' });
         }
-        const generated = proposeFigureCaptionAlt(item.original_html || '');
+        const generated = proposeArticleCorrections(item.original_html || '');
         if (!generated.changed) {
           return res.status(422).json({
             error: 'no_safe_rule_match',
@@ -516,9 +516,10 @@ export function createCorrectionBatchesRouter({
           html: generated.html,
           changes: generated.changes,
           rule: generated.reason,
+          rules: generated.rules || [],
           requiresReview: true,
           published: false,
-          message: 'Correção sugerida a partir da legenda da figura. Será criada uma proposta com backup e prévia; nada será publicado automaticamente.'
+          message: 'Correção(ões) técnica(s) sugerida(s) por regra determinística. Será criada uma proposta com backup e prévia; nada será publicado automaticamente.'
         });
       } catch (error) { next(error); }
     }
