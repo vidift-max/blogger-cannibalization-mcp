@@ -73,7 +73,7 @@ test('monta prévia editorial com texto escapado e HTML sem atributos fornecidos
 
 test('sanitizador remove comentários, tags não permitidas e atributos desconhecidos', () => {
   const result = sanitizeEditorialHtml('<!--x--><p id="x" style="color:red">Texto <script>alert(1)</script><a href="/interno" onclick="x()">link</a></p>');
-  assert.equal(result, '<p>Texto alert(1)<a href="/interno" rel="nofollow noopener noreferrer">link</a></p>');
+  assert.equal(result, '<p>Texto <a href="/interno" rel="nofollow noopener noreferrer">link</a></p>');
 });
 
 test('rascunho mantém o tipo de conteúdo e fontes normalizadas', () => {
@@ -84,4 +84,10 @@ test('rascunho mantém o tipo de conteúdo e fontes normalizadas', () => {
   assert.equal(draft.contentType, 'page');
   assert.equal(draft.sources.length, 1);
   assert.match(draft.renderedHtml, /<h1>Título<\/h1>/);
+});
+
+test('rejeita blocos editoriais excessivos antes de montar a prévia', () => {
+  const response = validResponse();
+  response.sections[0].body_html = '<p>' + 'x'.repeat(20001) + '</p>';
+  assert.equal(validateClaudeEditorialResponse(response).valid, false);
 });
