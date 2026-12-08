@@ -1311,10 +1311,8 @@ async function loadGa4PageviewsForPeriod(userId, blogId, type, {
       for (const item of contentResult.rows) {
         const normalized = normalizeGa4Url(item.url);
         if (!normalized) continue;
-        const pageviewKey = ga4PageviewKey(normalized.hostName, normalized.pagePath);
-
-        // A missing dimension row is not evidence of zero pageviews.
-        // Remove any previously cached synthetic zero for this exact URL.
+        // A missing dimension row is zero only when the exact hostname is
+        // represented elsewhere in this successful GA4 report.
         const pageViews = pageviewCountForUrlWithHostCoverage(item.url, counts, reportedHosts);
         if (pageViews === null) {
           // No row for this host means the GA4 property/domain association is
