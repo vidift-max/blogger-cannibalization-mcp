@@ -156,7 +156,9 @@
     finally { $('saveEditorialDraft').disabled = false; }
   });
   $('refreshEditorialDrafts').addEventListener('click', loadEditorialDrafts);
-\n  const requestedType = new URLSearchParams(window.location.search).get('type');
+
+  const requestedType = new URLSearchParams(window.location.search).get('type');
   if (['article', 'page'].includes(requestedType)) $('contentType').value = requestedType;
-  loadBlogs();\n  loadEditorialDrafts();
+  loadBlogs();
+  loadEditorialDrafts();
 })();
