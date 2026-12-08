@@ -6,6 +6,17 @@ import { parsePositiveBigIntId } from './route-ids.js';
 
 export function createPageProposalsRouter({ pool, query, currentUser, requireCsrf, authForUser, getPage, updatePage, stripHtml, audit }) {
   const router = express.Router();
+  async function requirePageBackupSchema(res) {
+    const ready = await query(
+      "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE filename='015_page_proposal_backups.sql') AS ready"
+    );
+    if (ready.rows[0]?.ready === true) return true;
+    res.status(503).json({
+      error: 'page_proposal_migration_pending',
+      message: 'A migration 015 de backups de páginas ainda precisa ser aplicada após conferir um backup recente do banco.'
+    });
+    return false;
+  }
 
   router.get('/page-catalog', currentUser, async (req,res,next) => {
     try {
@@ -24,6 +35,7 @@ export function createPageProposalsRouter({ pool, query, currentUser, requireCsr
 
   router.get('/page-proposals', currentUser, async (req,res,next) => {
     try {
+      if(!await requirePageBackupSchema(res)) return;
       const blogId = req.query.blogId ? parsePositiveBigIntId(req.query.blogId) : null;
       if (req.query.blogId && !blogId) return res.status(400).json({error:'invalid_blog_id'});
       const values=[req.user.id];
@@ -43,6 +55,7 @@ export function createPageProposalsRouter({ pool, query, currentUser, requireCsr
 
   router.post('/pages/:pageId/proposals', currentUser, requireCsrf, async(req,res,next)=>{
     try{
+      if(!await requirePageBackupSchema(res)) return;
       const pageId=parsePositiveBigIntId(req.params.pageId);
       const proposed=req.body?.html;
       if(!pageId) return res.status(400).json({error:'invalid_page_id'});
@@ -76,6 +89,7 @@ export function createPageProposalsRouter({ pool, query, currentUser, requireCsr
   router.post('/page-proposals/:id/approve', currentUser, requireCsrf, async(req,res,next)=>{
     let row=null, claimed=false, remoteWriteStarted=false;
     try{
+      if(!await requirePageBackupSchema(res)) return;
       const id=parsePositiveBigIntId(req.params.id);
       if(!id) return res.status(400).json({error:'invalid_proposal_id'});
       const client=await pool.connect();
@@ -143,6 +157,7 @@ export function createPageProposalsRouter({ pool, query, currentUser, requireCsr
   router.post('/page-proposals/:id/restore', currentUser, requireCsrf, async(req,res,next)=>{
     let row=null,claimed=false,writeStarted=false;
     try{
+      if(!await requirePageBackupSchema(res)) return;
       const id=parsePositiveBigIntId(req.params.id);
       if(!id)return res.status(400).json({error:'invalid_proposal_id'});
       const selected=await query(
