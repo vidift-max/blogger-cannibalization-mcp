@@ -33,10 +33,13 @@ test('syncAllBlogs reconciles every connected blog without deleting missing docu
       { blogger_blog_id: 'remote-1', name: 'Blog One', url: 'https://one.example' }
     ],
     listPosts: async () => [{
-      blogger_post_id: 'post-123', title: 'Article',
+      blogger_post_id: 'post-123', title: 'Article', status: 'LIVE',
       url: 'https://one.example/article', content_html: '<p>Text</p>',
       updated_at: '2026-11-30T12:00:00Z', published_at: '2026-11-29T12:00:00Z',
       labels: ['finance']
+    }, {
+      blogger_post_id: 'post-456', title: 'Draft without public URL', status: 'DRAFT',
+      url: '', content_html: '<p>Draft</p>', updated_at: '2026-12-01T12:00:00Z'
     }],
     listPages: async () => [{
       blogger_page_id: 'page-123', title: 'About',
@@ -50,7 +53,10 @@ test('syncAllBlogs reconciles every connected blog without deleting missing docu
   assert.equal(result.total_blogs, 1);
   assert.equal(result.successful_blogs, 1);
   assert.equal(result.failed_blogs, 0);
-  assert.equal(result.results[0].posts_seen, 1);
+  assert.equal(result.results[0].posts_seen, 2);
+  assert.equal(result.results[0].posts_with_url, 1);
+  assert.equal(result.results[0].posts_without_url, 1);
+  assert.deepEqual(result.results[0].post_statuses, { LIVE: 1, DRAFT: 1 });
   assert.equal(result.results[0].pages_seen, 1);
   assert.ok(seenSql.some(item => item.sql.includes('INSERT INTO posts')));
   assert.ok(seenSql.some(item => item.sql.includes('INSERT INTO pages')));

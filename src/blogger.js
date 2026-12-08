@@ -49,6 +49,7 @@ export async function listPosts(auth, blogId) {
         blogger_post_id: String(p.id),
         title: p.title || '',
         url: p.url || '',
+        status: p.status || null,
         content_html: p.content || '',
         updated_at: p.updated || null,
         published_at: p.published || null,

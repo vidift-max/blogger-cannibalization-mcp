@@ -229,13 +229,23 @@
           const statusCell = document.createElement('td');
           const badge = document.createElement('span');
           badge.className = 'badge' + (item.availability_status === 'missing' ? ' missing' : '');
-          badge.textContent = item.availability_status === 'missing' ? 'Não encontrado na última sincronização' : 'Disponível';
+          badge.textContent = item.availability_status === 'missing'
+            ? 'Não encontrado na última sincronização'
+            : item.ga4_url_available === false
+              ? 'URL ausente no Blogger'
+              : 'Disponível';
+          if (item.ga4_url_available === false) {
+            badge.title = 'O Blogger não forneceu uma URL para este registro; não é possível consultar visualizações individuais no GA4.';
+          }
           statusCell.appendChild(badge);
           row.append(titleCell, viewsCell, totalViewsCell, dateCell, statusCell);
           $('items').appendChild(row);
         }
       }
-      $('count').textContent = result.total + ' registro(s) · mostrando ' +
+      const urlCoverage = result.url_coverage || {};
+      $('count').textContent = result.total + ' registro(s) · ' +
+        Number(urlCoverage.with_url || 0) + ' com URL cadastrada · ' +
+        Number(urlCoverage.without_url || 0) + ' sem URL cadastrada · mostrando ' +
         (result.total ? offset + 1 : 0) + '–' + (offset + result.items.length);
       $('previous').disabled = offset === 0;
       $('next').disabled = !result.hasMore;
@@ -269,12 +279,21 @@
       if (!blog || blog.status !== 'success') {
         throw new Error(blog?.error || 'A sincronização não foi concluída.');
       }
-      message('Sincronização concluída: ' + blog.posts_seen + ' artigos e ' + blog.pages_seen +
-        ' páginas recebidos do Blogger. Atualizando a listagem e as métricas…');
+      message('Sincronização concluída. Atualizando a listagem e as métricas…');
       offset = 0;
       forceGa4Refresh = true;
       bloggerViewsCache.delete(blogId);
       await loadItems();
+      const postsWithUrl = Number(blog.posts_with_url ?? blog.posts_seen);
+      const postsWithoutUrl = Number(blog.posts_without_url ?? Math.max(0, Number(blog.posts_seen) - postsWithUrl));
+      const statusSummary = Object.entries(blog.post_statuses || {})
+        .map(([status, count]) => count + ' ' + status)
+        .join(', ');
+      message('Sincronização concluída: ' + blog.posts_seen + ' artigos (' +
+        postsWithUrl + ' com URL; ' + postsWithoutUrl + ' sem URL) e ' +
+        blog.pages_seen + ' páginas. ' +
+        (statusSummary ? 'Status Blogger: ' + statusSummary + '. ' : '') +
+        'Nenhum conteúdo publicado foi alterado.');
       if (type === 'pages' && blog.pages_seen === 0) {
         message('O Blogger retornou zero páginas para este blog. A listagem está atualizada; confirme se há páginas estáticas publicadas na conta Blogger.', true);
       }

@@ -35,7 +35,7 @@ import { hashBackupHtml, verifyProposalBackupIntegrity, proposalBackupIntegrityS
 import { parsePositiveBigIntId } from './route-ids.js';
 import { createProposalReconciliationRouter } from './proposal-reconciliation.js';
 import { catalogPaginationClause } from './catalog-pagination.js';
-import { normalizeGa4Url, ga4PageviewKey, mapGa4PageviewRows } from './ga4-pageviews.js';
+import { normalizeGa4Url, ga4PageviewKey, mapGa4PageviewRows, pageviewCountForUrlWithHostCoverage } from './ga4-pageviews.js';
 import { normalizeBloggerPageViews } from './blogger-pageviews.js';
 import { SEARCH_CONSOLE_SCOPE, createSearchConsoleRouter } from './search-console.js';
 import { createIndexingRecoveryRouter } from './indexing-recovery.js';
@@ -1203,11 +1203,15 @@ async function loadGa4PageviewsForPeriod(userId, blogId, type, {
     throw error;
   }
 
-  const contentResult = await query(
-    `SELECT url FROM ${table}
-     WHERE user_id=$1 AND blog_id=$2 AND url IS NOT NULL AND url<>''`,
-    [userId, blogId]
-  );
+  const [totalContentResult, contentResult] = await Promise.all([
+    query(`SELECT COUNT(*)::int AS total FROM ${table} WHERE user_id=$1 AND blog_id=$2`, [userId, blogId]),
+    query(
+      `SELECT url FROM ${table}
+       WHERE user_id=$1 AND blog_id=$2 AND url IS NOT NULL AND url<>''`,
+      [userId, blogId]
+    )
+  ]);
+  const totalContentRows = Number(totalContentResult.rows[0]?.total || 0);
   const normalizedContentUrls = contentResult.rows
     .map(item => normalizeGa4Url(item.url))
     .filter(Boolean);
@@ -1216,11 +1220,12 @@ async function loadGa4PageviewsForPeriod(userId, blogId, type, {
   console.info('[ga4-content-inventory]', JSON.stringify({
     blogId: String(blogId),
     contentType: type,
-    contentRows: contentResult.rows.length,
+    totalContentRows,
+    rowsWithStoredUrl: contentResult.rows.length,
     rowsWithValidUrl: normalizedContentUrls.length,
     uniqueUrls: expectedKeys.size,
     duplicateUrlRows: Math.max(0, normalizedContentUrls.length - expectedKeys.size),
-    rowsWithoutValidUrl: Math.max(0, contentResult.rows.length - normalizedContentUrls.length)
+    rowsWithoutValidUrl: Math.max(0, totalContentRows - normalizedContentUrls.length)
   }));
   const cachedKeys = new Set(cached.map(row => ga4PageviewKey(row.host_name, row.page_path)));
   const cacheComplete = [...expectedKeys].every(key => cachedKeys.has(key));
@@ -1278,15 +1283,25 @@ async function loadGa4PageviewsForPeriod(userId, blogId, type, {
       if (offset < totalRows) throw new Error('GA4 report pagination was incomplete');
 
       const counts = mapGa4PageviewRows(reportRows);
+      const reportedHosts = new Set(reportRows
+        .map(row => row.dimensionValues?.[0]?.value)
+        .filter(value => typeof value === 'string' && value.length > 0)
+        .map(value => value.toLowerCase()));
       const matchedContentUrls = [...expectedKeys].filter(key => counts.has(key)).length;
+      const zeroEligibleContentUrls = normalizedContentUrls.filter(item =>
+        reportedHosts.has(item.hostName) &&
+        !counts.has(ga4PageviewKey(item.hostName, item.pagePath))
+      ).length;
       console.info('[ga4-pageviews-refresh]', JSON.stringify({
         outcome: 'success', blogId: String(blogId), contentType: type,
         reportRows: reportRows.length, contentUrls: expectedKeys.size,
-        matchedContentUrls, unmatchedContentUrls: Math.max(0, expectedKeys.size - matchedContentUrls)
+        reportedHosts: reportedHosts.size,
+        matchedContentUrls, zeroEligibleContentUrls,
+        unmatchedContentUrls: Math.max(0, expectedKeys.size - matchedContentUrls - zeroEligibleContentUrls)
       }));
       const periodEnd = new Date().toISOString().slice(0, 10);
       const periodStart = periodKey === 'all_time'
-        ? '2005-01-01'
+        ? '2020-01-01'
         : (() => {
             const start = new Date();
             start.setUTCDate(start.getUTCDate() - 27);
@@ -1296,11 +1311,12 @@ async function loadGa4PageviewsForPeriod(userId, blogId, type, {
       for (const item of contentResult.rows) {
         const normalized = normalizeGa4Url(item.url);
         if (!normalized) continue;
-        const pageviewKey = ga4PageviewKey(normalized.hostName, normalized.pagePath);
-
-        // A missing dimension row is not evidence of zero pageviews.
-        // Remove any previously cached synthetic zero for this exact URL.
-        if (!counts.has(pageviewKey)) {
+        // A missing dimension row is zero only when the exact hostname is
+        // represented elsewhere in this successful GA4 report.
+        const pageViews = pageviewCountForUrlWithHostCoverage(item.url, counts, reportedHosts);
+        if (pageViews === null) {
+          // No row for this host means the GA4 property/domain association is
+          // unverified; do not turn a host mismatch into a synthetic zero.
           await query(
             `DELETE FROM ga4_pageview_cache
              WHERE user_id=$1 AND blog_id=$2 AND content_type=$3
@@ -1310,6 +1326,8 @@ async function loadGa4PageviewsForPeriod(userId, blogId, type, {
           continue;
         }
 
+        // GA4 omits zero-valued dimension rows. A zero is recorded only
+        // when this report contains the exact same hostname.
         await query(
           `INSERT INTO ga4_pageview_cache(
              user_id,blog_id,content_type,host_name,page_path,page_views,
@@ -1324,7 +1342,7 @@ async function loadGa4PageviewsForPeriod(userId, blogId, type, {
              period_end=EXCLUDED.period_end,
              fetched_at=now()`,
           [userId, blogId, type, normalized.hostName, normalized.pagePath,
-            counts.get(pageviewKey), periodKey, periodStart, periodEnd]
+            pageViews, periodKey, periodStart, periodEnd]
         );
       }
     } catch (error) {
@@ -1490,7 +1508,9 @@ router.get('/catalog', currentUser, async (req, res, next) => {
     }
 
     const count = await query(
-      `SELECT COUNT(*)::int AS total FROM ${table}
+      `SELECT COUNT(*)::int AS total,
+              COUNT(*) FILTER (WHERE url IS NOT NULL AND BTRIM(url)<>'')::int AS with_url
+       FROM ${table}
        WHERE user_id=$1 AND blog_id=$2${searchClause}`,
       values
     );
@@ -1532,12 +1552,17 @@ router.get('/catalog', currentUser, async (req, res, next) => {
           ga4_page_views_all_time: pageviews.allTime?.available && pageviewKey
             ? (pageviews.allTime.counts.get(pageviewKey) ?? null)
             : null,
+          ga4_url_available: Boolean(normalized),
           labels: Array.isArray(item.labels) ? item.labels : [],
           labels_available: true,
           labels_source: type === 'articles' ? 'blogger' : 'internal'
         };
       }),
       total: count.rows[0]?.total || 0,
+      url_coverage: {
+        with_url: Number(count.rows[0]?.with_url || 0),
+        without_url: Math.max(0, Number(count.rows[0]?.total || 0) - Number(count.rows[0]?.with_url || 0))
+      },
       limit,
       offset,
       hasMore: offset + rows.rowCount < Number(count.rows[0]?.total || 0)
