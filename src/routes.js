@@ -1284,7 +1284,23 @@ async function loadGa4Pageviews(userId, blogId, type) {
         );
       }
     } catch (error) {
-      console.warn('[ga4-pageviews-refresh]', error?.code || 'refresh_failed');
+      const apiError = error?.response?.data?.error || {};
+      const apiMessage = String(apiError.message || '').toLowerCase();
+      const diagnostic = /api.*(not been used|disabled)|service_disabled/.test(apiMessage)
+        ? 'analytics_data_api_disabled'
+        : /permission|access denied|insufficient/.test(apiMessage)
+          ? 'analytics_property_permission_denied'
+          : 'analytics_report_request_failed';
+      const reasons = Array.isArray(apiError.errors)
+        ? apiError.errors.map(item => item?.reason).filter(value => typeof value === 'string').slice(0, 3)
+        : [];
+      console.warn('[ga4-pageviews-refresh]', JSON.stringify({
+        httpStatus: Number(error?.response?.status) || null,
+        apiStatus: typeof apiError.status === 'string' ? apiError.status : null,
+        diagnostic,
+        reasons,
+        code: typeof error?.code === 'string' ? error.code : null
+      }));
       // A failed refresh must not erase or replace previously collected metrics.
     }
   }
