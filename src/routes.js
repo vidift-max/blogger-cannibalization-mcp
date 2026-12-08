@@ -1279,7 +1279,20 @@ async function loadGa4Pageviews(userId, blogId, type, { force = false } = {}) {
       for (const item of contentResult.rows) {
         const normalized = normalizeGa4Url(item.url);
         if (!normalized) continue;
-        const count = counts.get(ga4PageviewKey(normalized.hostName, normalized.pagePath)) ?? 0;
+        const pageviewKey = ga4PageviewKey(normalized.hostName, normalized.pagePath);
+
+        // A missing dimension row is not evidence of zero pageviews.
+        // Remove any previously cached synthetic zero for this exact URL.
+        if (!counts.has(pageviewKey)) {
+          await query(
+            `DELETE FROM ga4_pageview_cache
+             WHERE user_id=$1 AND blog_id=$2 AND content_type=$3
+               AND host_name=$4 AND page_path=$5 AND period_key=$6`,
+            [userId, blogId, type, normalized.hostName, normalized.pagePath, periodKey]
+          );
+          continue;
+        }
+
         await query(
           `INSERT INTO ga4_pageview_cache(
              user_id,blog_id,content_type,host_name,page_path,page_views,
@@ -1294,7 +1307,7 @@ async function loadGa4Pageviews(userId, blogId, type, { force = false } = {}) {
              period_end=EXCLUDED.period_end,
              fetched_at=now()`,
           [userId, blogId, type, normalized.hostName, normalized.pagePath,
-            count, periodKey, periodStart, periodEnd]
+            counts.get(pageviewKey), periodKey, periodStart, periodEnd]
         );
       }
     } catch (error) {
