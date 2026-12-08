@@ -78,9 +78,9 @@ export function createPageProposalsRouter({ pool, query, currentUser, requireCsr
       const live=await getPage(auth,catalog.blogger_blog_id,catalog.blogger_page_id);
       const identity=validatePagePayload(catalog,live);
       if(!identity.matches) return res.status(409).json({
-        error:'page_identity_mismatch',
+        error:identity.reason==='page_content_looks_like_homepage'?'page_content_mismatch':'page_identity_mismatch',
         reason:identity.reason,
-        message:'A identidade da página retornada pelo Blogger não corresponde ao catálogo sincronizado. O HTML não foi carregado. Atualize a sincronização e tente novamente.'
+        message:identity.message||'A identidade da página retornada pelo Blogger não corresponde ao catálogo sincronizado. O HTML não foi carregado. Atualize a sincronização e tente novamente.'
       });
       res.setHeader('Cache-Control','no-store');
       return res.json({
