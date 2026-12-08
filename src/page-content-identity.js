@@ -8,29 +8,30 @@ function pagePath(value) {
  * a misbound Blogger payload can still contain another page's HTML.
  * This guard intentionally detects only a strong, known HOME-page signature.
  */
+export function isStaticPageHomepagePayload(page, html) {
+  if (typeof html !== 'string') return false;
+  const path = pagePath(page?.url);
+  if (!/^\\/p\\//i.test(path)) return false;
+  const normalizedText = html
+    .replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, ' ')
+    .replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/\\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+  return /class\\s*=\\s*["'][^"']*\\bstf-home\\b/i.test(html)
+    && /class\\s*=\\s*["'][^"']*\\bstf-topbar\\b/i.test(html)
+    && normalizedText.includes('smarter financial decisions start with better data.');
+}
+
 export function validatePageContentIdentity(catalogPage, livePage) {
   if (!catalogPage || !livePage || typeof livePage.content !== 'string') {
     return { matches: false, reason: 'live_page_content_unavailable' };
   }
 
-  const path = pagePath(catalogPage.url);
-  const html = livePage.content;
-  const normalizedText = html
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .toLowerCase();
-
-  const hasHomeWrapper = /class\s*=\s*["'][^"']*\bstf-home\b/i.test(html);
-  const hasHomeTopbar = /class\s*=\s*["'][^"']*\bstf-topbar\b/i.test(html);
-  const hasHomeHeadline = normalizedText.includes('smarter financial decisions start with better data.');
-  const isStaticPageUrl = /^\/p\//i.test(path);
-
-  if (isStaticPageUrl && hasHomeWrapper && hasHomeTopbar && hasHomeHeadline) {
+  if (isStaticPageHomepagePayload(catalogPage, livePage.content)) {
     return {
       matches: false,
       reason: 'page_content_looks_like_homepage',
