@@ -157,7 +157,8 @@ export function buildEditorialDraft(content) {
     content: value
   };
 }
-\nexport function validateClaudeEditorialResponse(input) {
+
+export function validateClaudeEditorialResponse(input) {
   let value;
   try { value = typeof input === 'string' ? JSON.parse(input) : input; }
   catch { return { valid: false, errors: ['invalid_json'], content: null }; }
