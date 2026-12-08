@@ -126,7 +126,7 @@
     }
     try {
       let request = bloggerViewsRequests.get(blogId);
-      if (!request || force) {
+      if (!request) {
         request = api('/integrations/blogger/pageviews?blogId=' + encodeURIComponent(blogId));
         bloggerViewsRequests.set(blogId, request);
       }
