@@ -3,7 +3,7 @@ import { createProposalBackupIntegrityFields, verifyProposalBackupIntegrity } fr
 import { countChangedSections } from './diff-count.js';
 import { compareProposalRemoteHtml } from './proposal-lifecycle.js';
 import { parsePositiveBigIntId } from './route-ids.js';
-import { proposeArticleCorrections } from './automatic-correction-rules.js';
+import { proposeArticleCorrections, inspectAutomaticCorrectionCandidates } from './automatic-correction-rules.js';
 
 export function createPageProposalsRouter({ pool, query, currentUser, requireCsrf, authForUser, getPage, updatePage, stripHtml, audit }) {
   const router = express.Router();
@@ -70,8 +70,9 @@ export function createPageProposalsRouter({ pool, query, currentUser, requireCsr
       const generated=proposeArticleCorrections(result.rows[0].content_html||'');
       if(!generated.changed) return res.status(422).json({
         error:'no_safe_rule_match',
-        message:'Nenhuma correção automática conservadora foi encontrada. O HTML permaneceu inalterado.',
-        reason:generated.reason
+        message:'Nenhuma das regras automáticas conservadoras encontrou correspondência. O HTML permaneceu inalterado.',
+        reason:generated.reason,
+        diagnostics:inspectAutomaticCorrectionCandidates(result.rows[0].content_html||'').diagnostics
       });
       res.setHeader('Cache-Control','no-store');
       return res.json({

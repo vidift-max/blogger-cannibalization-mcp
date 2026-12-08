@@ -124,3 +124,45 @@ export function proposeArticleCorrections(html) {
     published: false
   };
 }
+
+/**
+ * Reports exactly which conservative rules matched. This is diagnostic only:
+ * it never changes HTML and deliberately does not infer missing alt text.
+ */
+export function inspectAutomaticCorrectionCandidates(html) {
+  if (typeof html !== 'string' || !html || html.length > 1000000) {
+    return {
+      valid: false,
+      diagnostics: [{
+        id: 'input',
+        status: 'blocked',
+        matches: 0,
+        message: 'HTML vazio, inválido ou maior que 1 MB; nenhuma regra foi executada.'
+      }]
+    };
+  }
+  const alt = proposeFigureCaptionAlt(html);
+  const links = proposeExternalLinkNoopener(alt.changed ? alt.html : html);
+  return {
+    valid: true,
+    diagnostics: [
+      {
+        id: 'figure_caption_alt',
+        status: alt.changed ? 'match' : 'no_match',
+        matches: alt.changes,
+        message: alt.changed
+          ? 'Legenda explícita associada a uma única imagem; pode gerar alt para revisão.'
+          : 'Nenhuma figura reuniu exatamente uma imagem, uma legenda textual válida e ausência total do atributo alt. Alt existente, inclusive vazio, foi preservado.'
+      },
+      {
+        id: 'external_blank_noopener',
+        status: links.changed ? 'match' : 'no_match',
+        matches: links.changes,
+        message: links.changed
+          ? 'Links HTTP(S) com target="_blank" sem noopener encontrados.'
+          : 'Nenhum link HTTP(S) com target="_blank" sem noopener foi encontrado fora de comentários, scripts e estilos.'
+      }
+    ],
+    totalMatches: alt.changes + links.changes
+  };
+}
