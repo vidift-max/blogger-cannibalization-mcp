@@ -1166,9 +1166,13 @@ router.get('/sync/status', currentUser, async (req, res, next) => {
   }
 });
 
-async function loadGa4Pageviews(userId, blogId, type, { force = false } = {}) {
+async function loadGa4PageviewsForPeriod(userId, blogId, type, {
+  force = false,
+  periodKey = 'last_28_days',
+  startDate = '28daysAgo',
+  periodLabel = 'Últimos 28 dias'
+} = {}) {
   const table = type === 'articles' ? 'posts' : 'pages';
-  const periodKey = 'last_28_days';
   let blog;
   try {
     const result = await query(
@@ -1232,7 +1236,7 @@ async function loadGa4Pageviews(userId, blogId, type, { force = false } = {}) {
             ga4PageviewKey(row.host_name, row.page_path), Number(row.page_views)
           ])),
           stale: cached.length > 0,
-          period: 'Últimos 28 dias',
+          period: periodLabel,
           fetchedAt: newest
         };
       }
@@ -1247,7 +1251,7 @@ async function loadGa4Pageviews(userId, blogId, type, { force = false } = {}) {
         const response = await analyticsData.properties.runReport({
           property: 'properties/' + blog.ga4_property_id,
           requestBody: {
-            dateRanges: [{ startDate: '28daysAgo', endDate: 'today' }],
+            dateRanges: [{ startDate, endDate: 'today' }],
             dimensions: [{ name: 'hostName' }, { name: 'pagePath' }],
             metrics: [{ name: 'screenPageViews' }],
             limit: String(limit),
@@ -1270,11 +1274,14 @@ async function loadGa4Pageviews(userId, blogId, type, { force = false } = {}) {
         reportRows: reportRows.length, contentUrls: expectedKeys.size,
         matchedContentUrls, unmatchedContentUrls: Math.max(0, expectedKeys.size - matchedContentUrls)
       }));
-      const end = new Date();
-      const start = new Date(end);
-      start.setUTCDate(start.getUTCDate() - 27);
-      const periodEnd = end.toISOString().slice(0, 10);
-      const periodStart = start.toISOString().slice(0, 10);
+      const periodEnd = new Date().toISOString().slice(0, 10);
+      const periodStart = periodKey === 'all_time'
+        ? '2005-01-01'
+        : (() => {
+            const start = new Date();
+            start.setUTCDate(start.getUTCDate() - 27);
+            return start.toISOString().slice(0, 10);
+          })();
 
       for (const item of contentResult.rows) {
         const normalized = normalizeGa4Url(item.url);
@@ -1345,10 +1352,25 @@ async function loadGa4Pageviews(userId, blogId, type, { force = false } = {}) {
     counts: new Map(finalCache.rows.map(row => [
       ga4PageviewKey(row.host_name, row.page_path), Number(row.page_views)
     ])),
-    period: 'Últimos 28 dias',
+    period: periodLabel,
     fetchedAt: finalNewest,
     stale: Boolean(finalNewest && Date.now() - new Date(finalNewest).getTime() >= 6 * 60 * 60 * 1000)
   };
+}
+
+
+async function loadGa4Pageviews(userId, blogId, type, { force = false } = {}) {
+  const [recent, allTime] = await Promise.all([
+    loadGa4PageviewsForPeriod(userId, blogId, type, {
+      force, periodKey: 'last_28_days', startDate: '28daysAgo',
+      periodLabel: 'Últimos 28 dias'
+    }),
+    loadGa4PageviewsForPeriod(userId, blogId, type, {
+      force, periodKey: 'all_time', startDate: '2005-01-01',
+      periodLabel: 'Total histórico disponível'
+    })
+  ]);
+  return { ...recent, allTime };
 }
 
 router.get('/integrations/blogger/pageviews', currentUser, async (req, res, next) => {
@@ -1471,6 +1493,9 @@ router.get('/catalog', currentUser, async (req, res, next) => {
       ga4_views_period: pageviews.period || null,
       ga4_views_fetched_at: pageviews.fetchedAt || null,
       ga4_views_stale: pageviews.stale === true,
+      ga4_all_time_available: pageviews.allTime?.available === true,
+      ga4_all_time_fetched_at: pageviews.allTime?.fetchedAt || null,
+      ga4_all_time_stale: pageviews.allTime?.stale === true,
       items: rows.rows.map(item => {
         const normalized = normalizeGa4Url(item.url);
         const pageviewKey = normalized
@@ -1481,6 +1506,9 @@ router.get('/catalog', currentUser, async (req, res, next) => {
           hero_image_url: extractHeroImageUrl(item.content_html),
           ga4_page_views: pageviews.available && pageviewKey
             ? (pageviews.counts.get(pageviewKey) ?? null)
+            : null,
+          ga4_page_views_all_time: pageviews.allTime?.available && pageviewKey
+            ? (pageviews.allTime.counts.get(pageviewKey) ?? null)
             : null,
           labels: Array.isArray(item.labels) ? item.labels : [],
           labels_available: true,
