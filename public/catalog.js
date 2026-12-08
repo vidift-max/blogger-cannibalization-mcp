@@ -279,12 +279,21 @@
       if (!blog || blog.status !== 'success') {
         throw new Error(blog?.error || 'A sincronização não foi concluída.');
       }
-      message('Sincronização concluída: ' + blog.posts_seen + ' artigos e ' + blog.pages_seen +
-        ' páginas recebidos do Blogger. Atualizando a listagem e as métricas…');
+      message('Sincronização concluída. Atualizando a listagem e as métricas…');
       offset = 0;
       forceGa4Refresh = true;
       bloggerViewsCache.delete(blogId);
       await loadItems();
+      const postsWithUrl = Number(blog.posts_with_url ?? blog.posts_seen);
+      const postsWithoutUrl = Number(blog.posts_without_url ?? Math.max(0, Number(blog.posts_seen) - postsWithUrl));
+      const statusSummary = Object.entries(blog.post_statuses || {})
+        .map(([status, count]) => count + ' ' + status)
+        .join(', ');
+      message('Sincronização concluída: ' + blog.posts_seen + ' artigos (' +
+        postsWithUrl + ' com URL; ' + postsWithoutUrl + ' sem URL) e ' +
+        blog.pages_seen + ' páginas. ' +
+        (statusSummary ? 'Status Blogger: ' + statusSummary + '. ' : '') +
+        'Nenhum conteúdo publicado foi alterado.');
       if (type === 'pages' && blog.pages_seen === 0) {
         message('O Blogger retornou zero páginas para este blog. A listagem está atualizada; confirme se há páginas estáticas publicadas na conta Blogger.', true);
       }
