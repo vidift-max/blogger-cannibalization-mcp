@@ -22,7 +22,12 @@
     .badge{display:inline-block;border-radius:20px;padding:5px 9px;font-size:12px;font-weight:700;background:#ecfdf3;color:#027a48}
     .badge.missing{background:#fff4ed;color:#b54708}
     .catalog-footer{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px}
+    .native-views-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0}
+    .native-views-metric{padding:14px;border:1px solid #eaecf0;border-radius:10px;background:#f9fafb;display:grid;gap:5px}
+    .native-views-metric strong{font-size:22px;color:#101828}
+    .native-views-metric span{font-size:12px;color:#667085}
     .muted{color:#667085;font-size:13px}
+    @media(max-width:480px){.native-views-grid{grid-template-columns:1fr}}
     .status{padding:12px;border-radius:9px;background:#eff8ff;color:#175cd3;margin:12px 0;white-space:pre-wrap}
     button{border:0;border-radius:8px;background:#175cd3;color:#fff;padding:11px 15px;font-weight:600}
     button:disabled{opacity:.5}
@@ -43,6 +48,7 @@
     <div id="auditSummary" aria-live="polite"></div>
     <div id="auditResults"></div>
   </section>
+  <section id="bloggerViews" class="card" aria-live="polite"><h2>Visualizações gerais do blog</h2><p class="muted">Carregando estatísticas oficiais do Blogger…</p></section>
   <section class="card">
     <div class="catalog-controls">
       <label>Blog<select id="blogSelect"><option value="">Carregando blogs…</option></select></label>
