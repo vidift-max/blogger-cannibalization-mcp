@@ -4,6 +4,8 @@
   const pageSize = 50;
   let offset = 0;
   let blogs = [];
+  const bloggerViewsCache = new Map();
+  const BLOGGER_VIEWS_CACHE_MS = 5 * 60 * 1000;
 
   function message(text, error = false) {
     $('message').textContent = text;
@@ -101,12 +103,28 @@
     panel.append(grid, status);
   }
 
-  async function loadBloggerPageviews(blogId) {
+  async function loadBloggerPageviews(blogId, { force = false } = {}) {
+    const cached = bloggerViewsCache.get(blogId);
+    if (!force && cached && Date.now() - cached.savedAt < BLOGGER_VIEWS_CACHE_MS) {
+      renderBloggerPageviews(cached.data);
+      return;
+    }
+    const panel = $('bloggerViews');
+    if (panel) {
+      panel.replaceChildren();
+      const heading = document.createElement('h2');
+      heading.textContent = 'Visualizações gerais do blog';
+      const status = document.createElement('p');
+      status.className = 'muted';
+      status.textContent = 'Consultando estatísticas do Blogger…';
+      panel.append(heading, status);
+    }
     try {
       const data = await api('/integrations/blogger/pageviews?blogId=' + encodeURIComponent(blogId));
-      renderBloggerPageviews(data);
+      bloggerViewsCache.set(blogId, { data, savedAt: Date.now() });
+      if ($('blogSelect').value === blogId) renderBloggerPageviews(data);
     } catch (error) {
-      renderBloggerPageviews(null, error);
+      if ($('blogSelect').value === blogId) renderBloggerPageviews(null, error);
     }
   }
 
@@ -130,7 +148,7 @@
         offset: String(offset)
       });
       const result = await api('/catalog?' + params.toString());
-      await loadBloggerPageviews(blogId);
+      void loadBloggerPageviews(blogId);
       $('items').replaceChildren();
       if (!result.items.length) {
         const row = document.createElement('tr');
