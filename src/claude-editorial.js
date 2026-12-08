@@ -171,16 +171,23 @@ export function buildEditorialDraft(content) {
       errors.push('invalid_section_' + index); continue;
     }
     if (section.id.length > 100 || section.heading.length > 300 || section.body_html.length > 20000) errors.push('oversized_section_' + index);
-    totalHtmlLength += section.body_html.length;\n    htmlFields.push(section.body_html);
+    totalHtmlLength += section.body_html.length;
+    htmlFields.push(section.body_html);
   }
   for (const [index, item] of (Array.isArray(value.faq) ? value.faq : []).entries()) {
     if (!item || typeof item.question !== 'string' || typeof item.answer_html !== 'string') errors.push('invalid_faq_' + index);
     else {
-      if (item.question.length > 500 || item.answer_html.length > 10000) errors.push('oversized_faq_' + index);\n      totalHtmlLength += item.answer_html.length;\n      htmlFields.push(item.answer_html);\n    }
+      if (item.question.length > 500 || item.answer_html.length > 10000) errors.push('oversized_faq_' + index);
+      totalHtmlLength += item.answer_html.length;
+      htmlFields.push(item.answer_html);
+    }
   }
   if (typeof value.conclusion === 'string') {
-    totalHtmlLength += value.conclusion.length;\n    if (value.conclusion.length > 20000) errors.push('oversized_conclusion');
-    htmlFields.push(value.conclusion);\n  }\n  if (totalHtmlLength > 300000) errors.push('editorial_html_too_large');
+    totalHtmlLength += value.conclusion.length;
+    if (value.conclusion.length > 20000) errors.push('oversized_conclusion');
+    htmlFields.push(value.conclusion);
+  }
+  if (totalHtmlLength > 300000) errors.push('editorial_html_too_large');
   if (htmlFields.some(html => containsBlockedMarkup(html) || DANGEROUS_ATTRIBUTE.test(html) || UNSAFE_URL.test(html))) errors.push('unsafe_html');
   if (value.sources !== undefined) {
     try { normalizeEditorialSources(value.sources); } catch { errors.push('invalid_sources'); }
