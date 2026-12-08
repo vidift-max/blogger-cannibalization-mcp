@@ -97,17 +97,17 @@ function escapeHtml(value) {
 // Rebuilds markup from an allow-list. All model-supplied attributes are discarded;
 // only safe HTTPS or root-relative links survive, with a fixed rel policy.
 export function sanitizeEditorialHtml(input) {
-  const source = String(input ?? '').replace(/<!--[\\s\\S]*?-->/g, '');
-  return source.replace(/<\\/?([a-z][a-z0-9:-]*)\\b([^>]*)>/gi, (whole, rawTag, rawAttributes) => {
+  const source = String(input ?? '').replace(/<!--[\s\S]*?-->/g, '');
+  return source.replace(/<\/?([a-z][a-z0-9:-]*)\b([^>]*)>/gi, (whole, rawTag, rawAttributes) => {
     const tag = rawTag.toLowerCase();
     if (!ALLOWED_TAGS.has(tag)) return '';
-    const closing = /^<\\//.test(whole);
+    const closing = /^<\//.test(whole);
     if (closing) return ['br','hr'].includes(tag) ? '' : `</${tag}>`;
     if (tag === 'br' || tag === 'hr') return `<${tag}>`;
     if (tag !== 'a') return `<${tag}>`;
-    const hrefMatch = String(rawAttributes).match(/\\bhref\\s*=\\s*(?:"([^"]*)"|'([^']*)')/i);
+    const hrefMatch = String(rawAttributes).match(/\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
     const href = hrefMatch ? (hrefMatch[1] ?? hrefMatch[2] ?? '').trim() : '';
-    const safeHref = /^(https:\\/\\/|\\/)(?!\\/)/i.test(href) && !/[\\u0000-\\u0020\\\\]/.test(href) && !/[&<>]/.test(href);
+    const safeHref = /^(https:\/\/|\/)(?!\/)/i.test(href) && !/[\u0000-\u0020\\]/.test(href) && !/[&<>]/.test(href);
     return safeHref ? `<a href="${escapeHtml(href)}" rel="nofollow noopener noreferrer">` : '<a>';
   });
 }
@@ -118,10 +118,10 @@ export function buildEditorialDraft(content) {
   const value = validation.content;
   const sections = value.sections.map(section =>
     `<section><h2>${escapeHtml(section.heading)}</h2>${sanitizeEditorialHtml(section.body_html)}</section>`
-  ).join('\\n');
+  ).join('\n');
   const faq = (value.faq || []).map(item =>
     `<section><h3>${escapeHtml(item.question)}</h3>${sanitizeEditorialHtml(item.answer_html)}</section>`
-  ).join('\\n');
+  ).join('\n');
   const conclusion = value.conclusion
     ? `<section><h2>Conclusão</h2>${sanitizeEditorialHtml(value.conclusion)}</section>`
     : '';
@@ -129,7 +129,7 @@ export function buildEditorialDraft(content) {
     `<article><header><h1>${escapeHtml(value.title)}</h1><p>${escapeHtml(value.excerpt)}</p></header>`,
     sections, faq ? `<section><h2>Perguntas frequentes</h2>${faq}</section>` : '',
     conclusion, '</article>'
-  ].join('\\n');
+  ].join('\n');
   let sources = [];
   try { sources = normalizeEditorialSources(value.sources || []); } catch { throw new Error('invalid_editorial_sources'); }
   return {
