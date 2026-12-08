@@ -316,7 +316,7 @@
   $('search').addEventListener('keydown', event => {
     if (event.key === 'Enter') { offset = 0; loadItems(); }
   });
-  $('refresh').addEventListener('click', () => { offset = 0; loadItems(); });
+  $('refresh').addEventListener('click', () => { offset = 0; bloggerViewsCache.delete($('blogSelect').value); loadItems(); });
   $('previous').addEventListener('click', () => { offset = Math.max(0, offset - pageSize); loadItems(); });
   $('next').addEventListener('click', () => { offset += pageSize; loadItems(); });
 
