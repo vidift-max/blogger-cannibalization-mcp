@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Criação editorial — Blogger SEO Intelligence</title>
+  <link rel="stylesheet" href="/blogger-shell.css">
+  <link rel="stylesheet" href="/editorial-create.css">
+</head>
+<body>
+<main class="wrap editorial-workspace">
+  <header class="editorial-head">
+    <div><p class="eyebrow">CENTRAL EDITORIAL</p><h1>Criação com Claude</h1>
+      <p class="muted">Pesquise a pauta no catálogo dos seus blogs, prepare o briefing e receba o texto estruturado.</p></div>
+    <a class="secondary-button" href="/articles.html">Voltar aos artigos</a>
+  </header>
+  <section class="card editorial-card">
+    <h2>1. Definir a pauta</h2>
+    <div class="editorial-form">
+      <label>Tipo de conteúdo<select id="contentType"><option value="article">Artigo</option><option value="page">Página</option></select></label>
+      <label>Blog de destino<select id="blogSelect"><option value="">Recomendação automática</option></select></label>
+      <label class="topic-field">Assunto ou pergunta<input id="topic" maxlength="500" placeholder="Ex.: Como comparar contas digitais sem tarifas" required></label>
+    </div>
+    <button id="generate" type="button">Analisar catálogo e gerar briefing</button>
+    <p id="packageStatus" class="status" role="status" aria-live="polite">A análise consulta o catálogo sincronizado; não altera nem publica conteúdo.</p>
+  </section>
+  <section id="briefPanel" class="card editorial-card" hidden>
+    <h2>2. Pacote para Claude</h2>
+    <p id="catalogSummary" class="muted"></p>
+    <div id="briefSummary" class="brief-summary"></div>
+    <label for="claudePrompt">Copie somente este briefing e envie ao Claude</label>
+    <textarea id="claudePrompt" rows="18" readonly></textarea>
+    <button id="copyPrompt" type="button">Copiar briefing para Claude</button>
+  </section>
+  <section class="card editorial-card">
+    <h2>3. Receber a resposta do Claude</h2>
+    <p class="muted">Depois que Claude devolver o JSON, cole a resposta completa aqui. A validação não publica nem salva no Blogger.</p>
+    <label for="claudeResponse">Resposta completa do Claude</label>
+    <textarea id="claudeResponse" rows="12" placeholder='Cole aqui o JSON produzido pelo Claude'></textarea>
+    <button id="validateResponse" type="button">Validar conteúdo recebido</button>
+    <p id="validationStatus" class="status" role="status" aria-live="polite">A validação verifica estrutura e bloqueia scripts, estilos e HTML perigoso.</p>
+    <pre id="validationPreview" class="validation-preview" hidden></pre>
+  </section>
+</main>
+<script src="/editorial-create.js" defer></script>
+<script src="/blogger-shell.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,68 @@
+# Fluxo editorial com Claude — artigos e páginas
+
+## Objetivo
+
+Separar pesquisa/decisão editorial, redação assistida pelo Claude e montagem técnica no Blogger SEO Intelligence. O Claude redige; a aplicação controla o catálogo, valida o retorno e monta a publicação. O tema do Blogger nunca é enviado ao Claude como material de edição.
+
+## Fluxo operacional
+
+1. **Escolher o assunto e o tipo de conteúdo**: artigo ou página. Registrar país/mercado, público, idioma, intenção de busca e objetivo.
+2. **Atualizar e consultar os nove blogs**: usar o catálogo sincronizado antes de pesquisar. Se algum blog falhar na sincronização ou o catálogo estiver desatualizado, interromper a decisão editorial.
+3. **Analisar cobertura existente**: localizar artigos e páginas semelhantes, identificar blog responsável, intenção de busca, ângulo, lacunas e risco de canibalização.
+4. **Pesquisar fontes externas**: para finanças/notícias, pesquisar somente depois da etapa 2 e 3. Priorizar fontes primárias (órgãos reguladores, bancos centrais, documentos oficiais, empresas e pesquisas originais); registrar URL, título, instituição e data. Separar fatos confirmados de estimativas/opiniões.
+5. **Escolher o destino**: recomendar um dos nove blogs e explicar por que ele é o melhor destino. Se a oportunidade for atualizar conteúdo existente, não propor nova URL sem justificar a diferenciação.
+6. **Gerar pacote para Claude**: entregar briefing, fatos, fontes, diferenciação, estrutura, entidades/termos relevantes, links internos candidatos e restrições. Não enviar credenciais, tokens, dados privados, CSS, JavaScript, tema completo ou código de infraestrutura.
+7. **Redação no Claude**: o usuário copia apenas o pacote editorial para uma conversa com Claude. Claude devolve conteúdo editorial estruturado, sem código de tema, CSS, JavaScript, scripts, iframes ou publicação.
+8. **Receber retorno na aplicação**: o usuário cola a resposta no campo de importação editorial (a ser implementado). A aplicação valida o contrato, mostra erros e converte o conteúdo em blocos.
+9. **Montar e revisar**: o Blogger SEO Intelligence aplica os blocos ao template/layout editorial selecionado, mantendo CSS/JS e componentes separados. Mostrar prévia mobile/desktop, SEO, fontes, links e comparação.
+10. **Aprovar**: salvar como rascunho ou enviar ao Blogger somente após aprovação explícita. Nunca publicar automaticamente.
+
+## O que copiar e onde
+
+- **Para Claude:** somente o pacote/briefing editorial gerado para aquele assunto. Não copiar o tema, CSS, JavaScript, tokens, credenciais nem arquivos internos.
+- **De Claude:** a resposta estruturada completa, sem adicionar código externo.
+- **Onde colocar a resposta:** no futuro campo "Receber conteúdo do Claude" da área de criação de Artigos ou Páginas. Até esse campo existir, não há um local de importação dedicado implementado; não colar o retorno em Tema, Configurações ou diretamente no Blogger. Guardar o texto para a etapa de integração.
+
+## Contrato editorial esperado
+
+A resposta deve conter:
+- `content_type`: `article` ou `page`
+- `title`
+- `meta_description`
+- `slug_suggestion` (sugestão, nunca alteração automática de URL)
+- `excerpt`
+- `sections`: lista ordenada de blocos com `id`, `heading` e `body_html`
+- `faq`: lista de perguntas e respostas, quando fizer sentido
+- `conclusion`
+- `sources`: fontes usadas com título, instituição, URL e data
+- `internal_link_suggestions`: URLs do catálogo, com texto-âncora e motivo
+- `editorial_notes`: limitações, fatos a confirmar e pontos que exigem revisão
+
+O corpo pode usar HTML semântico limitado (parágrafos, headings, listas, tabelas simples, citações e links). Não pode conter `html`, `head`, `body`, `style`, `script`, `iframe`, handlers `on*`, formulários ou CSS inline. A aplicação deve sanitizar e validar todo retorno antes de prévia ou gravação.
+
+## Regras para artigos e páginas
+
+### Artigos
+- Resolver uma intenção de busca específica.
+- Trazer informação útil e atualizada, não apenas reescrever uma notícia.
+- Explicar impactos práticos, condições, riscos, limitações e próximos passos quando aplicável.
+- Não inventar números, taxas, datas, citações, fontes ou declarações.
+- Distinguir informação geral de aconselhamento financeiro individual.
+- Indicar data de atualização quando o assunto for sensível ao tempo.
+
+### Páginas
+- Ter finalidade institucional/permanente clara.
+- Não usar estrutura de notícia nem competir com artigos.
+- Conteúdo legal (privacidade, termos, avisos) exige revisão apropriada e dados reais do site; não inventar entidade legal, endereço ou política de tratamento de dados.
+
+## Separação de responsabilidades
+
+- **Pesquisa/seleção:** GPT-6 e ferramentas de pesquisa, com consulta prévia ao catálogo.
+- **Redação:** Claude, usando somente o pacote editorial.
+- **Montagem/validação:** Blogger SEO Intelligence.
+- **Tema:** HTML, CSS, JavaScript e componentes ficam em áreas técnicas separadas; o Claude não os edita.
+- **Publicação:** Blogger SEO Intelligence, somente após prévia e aprovação do usuário.
+
+## Estado atual conhecido
+
+O repositório já possui seleção de contexto, briefing de canibalização e ferramentas MCP de consulta ao catálogo. Isso não significa que exista uma interface pronta de geração de prompt ou importação da resposta do Claude. A ponte MCP também não conecta automaticamente o ChatGPT ao serviço; sua configuração e teste são etapas separadas.
