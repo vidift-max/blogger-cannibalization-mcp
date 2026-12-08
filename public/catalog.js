@@ -135,6 +135,7 @@
   async function loadItems() {
     const blogId = $('blogSelect').value;
     if (!blogId) return;
+    void loadBloggerPageviews(blogId);
     $('items').replaceChildren();
     const loading = document.createElement('tr');
     const cell = document.createElement('td');
@@ -152,7 +153,6 @@
         offset: String(offset)
       });
       const result = await api('/catalog?' + params.toString());
-      void loadBloggerPageviews(blogId);
       $('items').replaceChildren();
       if (!result.items.length) {
         const row = document.createElement('tr');
