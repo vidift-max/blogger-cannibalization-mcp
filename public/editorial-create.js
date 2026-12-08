@@ -28,6 +28,96 @@
       }
     } catch { $('packageStatus').textContent = 'Não foi possível carregar os blogs. Atualize a página e tente novamente.'; }
   }
+  function safeCatalogUrl(value) {
+    try {
+      const url = new URL(String(value || ''), window.location.origin);
+      return url.protocol === 'https:' && !url.username && !url.password ? url.href : '';
+    } catch { return ''; }
+  }
+  function appendText(parent, tag, value, className = '') {
+    const node = document.createElement(tag);
+    node.textContent = String(value ?? '');
+    if (className) node.className = className;
+    parent.appendChild(node);
+    return node;
+  }
+  function renderEditorialReview(pkg) {
+    const root = $('catalogReview');
+    root.replaceChildren();
+    const documents = Array.isArray(pkg.related_documents) ? pkg.related_documents : [];
+    const findings = Array.isArray(pkg.cannibalization_findings) ? pkg.cannibalization_findings : [];
+    const relatedDetails = document.createElement('details');
+    relatedDetails.className = 'catalog-review-group';
+    const relatedSummary = document.createElement('summary');
+    relatedSummary.textContent = 'Revisar conteúdos relacionados (' + documents.length + ')';
+    relatedDetails.appendChild(relatedSummary);
+    if (!documents.length) appendText(relatedDetails, 'p', 'Nenhum conteúdo relacionado foi encontrado no catálogo.');
+    const documentList = document.createElement('div');
+    documentList.className = 'catalog-review-list';
+    for (const document of documents) {
+      const card = document.createElement('article');
+      card.className = 'catalog-review-item';
+      const title = document.createElement('h3');
+      const href = safeCatalogUrl(document.url);
+      if (href) {
+        const link = document.createElement('a');
+        link.href = href; link.target = '_blank'; link.rel = 'noopener noreferrer';
+        link.textContent = document.title || 'Conteúdo sem título';
+        title.appendChild(link);
+      } else title.textContent = document.title || 'Conteúdo sem título';
+      card.appendChild(title);
+      appendText(card, 'p', [document.blog_name, document.document_type === 'page' ? 'Página' : 'Artigo',
+        'Relevância no catálogo: ' + Number(document.similarity_score || 0).toFixed(2)].filter(Boolean).join(' · '), 'catalog-review-meta');
+      if (Array.isArray(document.matched_terms) && document.matched_terms.length)
+        appendText(card, 'p', 'Termos coincidentes: ' + document.matched_terms.join(', '), 'catalog-review-meta');
+      if (document.excerpt) appendText(card, 'p', document.excerpt, 'catalog-review-excerpt');
+      documentList.appendChild(card);
+    }
+    relatedDetails.appendChild(documentList);
+    root.appendChild(relatedDetails);
+
+    const conflictDetails = document.createElement('details');
+    conflictDetails.className = 'catalog-review-group conflict-review';
+    const conflictSummary = document.createElement('summary');
+    conflictSummary.textContent = 'Examinar alertas de possível canibalização (' + findings.length + ')';
+    conflictDetails.appendChild(conflictSummary);
+    if (!findings.length) appendText(conflictDetails, 'p', 'Nenhum par foi classificado como possível conflito pelo comparador textual.');
+    const conflictList = document.createElement('div');
+    conflictList.className = 'catalog-review-list';
+    const riskLabel = risk => risk === 'HIGH' ? 'Risco alto — investigar primeiro' : risk === 'MEDIUM' ? 'Risco médio — sobreposição possível' : 'Sem classificação de risco';
+    const typeLabel = type => type === 'canibalizacao_provavel' ? 'Possível canibalização' : type === 'possivel_conflito' ? 'Possível conflito temático' : 'Alerta';
+    for (const finding of findings) {
+      const card = document.createElement('article');
+      card.className = 'catalog-review-item conflict-item';
+      appendText(card, 'p', riskLabel(finding.risk) + ' · ' + typeLabel(finding.classification), 'catalog-review-risk');
+      appendText(card, 'p', 'Pontuação de similaridade textual: ' + Number(finding.score || 0).toFixed(3) +
+        ' · ' + (finding.intent_difference ? 'Os títulos indicam modificadores de intenção diferentes.' : 'O comparador não detectou modificadores de intenção diferentes.'),
+        'catalog-review-meta');
+      for (const post of (finding.posts || [])) {
+        const row = document.createElement('p');
+        row.className = 'conflict-document';
+        const href = safeCatalogUrl(post.url);
+        if (href) {
+          const link = document.createElement('a');
+          link.href = href; link.target = '_blank'; link.rel = 'noopener noreferrer';
+          link.textContent = post.title || 'Conteúdo sem título';
+          row.appendChild(link);
+        } else row.textContent = post.title || 'Conteúdo sem título';
+        row.appendChild(document.createTextNode(post.blog_name ? ' — ' + post.blog_name : ''));
+        card.appendChild(row);
+      }
+      if (Array.isArray(finding.shared_terms) && finding.shared_terms.length)
+        appendText(card, 'p', 'Termos compartilhados: ' + finding.shared_terms.join(', '), 'catalog-review-meta');
+      if (Array.isArray(finding.topics) && finding.topics.length)
+        appendText(card, 'p', 'Tópicos compartilhados: ' + finding.topics.join(', '), 'catalog-review-meta');
+      appendText(card, 'p', finding.recommendation || 'Compare a intenção de busca e os dados do Search Console antes de qualquer alteração.', 'catalog-review-recommendation');
+      conflictList.appendChild(card);
+    }
+    conflictDetails.appendChild(conflictList);
+    root.appendChild(conflictDetails);
+    appendText(root, 'p', 'Importante: relevância e similaridade textual não são visualizações, volume de busca nem prova definitiva de canibalização. Nenhum conteúdo existente será alterado.', 'catalog-review-note');
+  }
+
   $('generate').addEventListener('click', async () => {
     const topic = $('topic').value.trim();
     if (!topic) { $('packageStatus').textContent = 'Informe o assunto antes de continuar.'; return; }
@@ -64,6 +154,7 @@
       const sourceSummary = document.createElement('p');
       sourceSummary.textContent = 'Fontes externas: ' + (pkg.external_sources.length ? pkg.external_sources.map(source => source.publisher + ': ' + source.title).join(' | ') : 'nenhuma fonte fornecida; a redação deverá sinalizar fatos que exigem pesquisa');
       $('briefSummary').append(recommendation, related, conflicts, sync, sourceSummary);
+      renderEditorialReview(pkg);
       $('briefPanel').hidden = false;
       $('packageStatus').textContent = data.editorial_warning;
     } catch (error) {
