@@ -13,9 +13,10 @@ Separar pesquisa/decisão editorial, redação assistida pelo Claude e montagem 
 5. **Escolher o destino**: recomendar um dos nove blogs e explicar por que ele é o melhor destino. Se a oportunidade for atualizar conteúdo existente, não propor nova URL sem justificar a diferenciação.
 6. **Gerar pacote para Claude**: entregar briefing, fatos, fontes, diferenciação, estrutura, entidades/termos relevantes, links internos candidatos e restrições. Não enviar credenciais, tokens, dados privados, CSS, JavaScript, tema completo ou código de infraestrutura.
 7. **Redação no Claude**: o usuário copia apenas o pacote editorial para uma conversa com Claude. Claude devolve conteúdo editorial estruturado, sem código de tema, CSS, JavaScript, scripts, iframes ou publicação.
-8. **Receber retorno na aplicação**: o usuário cola a resposta no campo de importação editorial (a ser implementado). A aplicação valida o contrato, mostra erros e converte o conteúdo em blocos.
-9. **Montar e revisar**: o Blogger SEO Intelligence aplica os blocos ao template/layout editorial selecionado, mantendo CSS/JS e componentes separados. Mostrar prévia mobile/desktop, SEO, fontes, links e comparação.
-10. **Aprovar**: salvar como rascunho ou enviar ao Blogger somente após aprovação explícita. Nunca publicar automaticamente.
+8. **Receber retorno na aplicação**: o usuário cola o JSON completo na área de criação. A aplicação valida o contrato, limita tamanhos e bloqueia tags e atributos perigosos.
+9. **Montar e revisar**: a aplicação monta uma prévia isolada com HTML sanitizado, CSP restritiva e iframe sandbox. A prévia permite largura mobile e desktop; CSS/JS do tema permanecem separados.
+10. **Guardar**: somente após clicar em “Salvar rascunho privado”, o conteúdo é armazenado em `editorial_drafts` no banco da aplicação, associado ao blog escolhido. A biblioteca permite listar e reabrir rascunhos. Nenhuma chamada ao Blogger é feita nessa etapa.
+11. **Aprovar publicação**: integração futura deve criar um rascunho no Blogger ou publicar somente após confirmação explícita em uma etapa separada. Nunca publicar automaticamente.
 
 ## O que copiar e onde
 
@@ -38,7 +39,7 @@ A resposta deve conter:
 - `internal_link_suggestions`: URLs do catálogo, com texto-âncora e motivo
 - `editorial_notes`: limitações, fatos a confirmar e pontos que exigem revisão
 
-O corpo pode usar HTML semântico limitado (parágrafos, headings, listas, tabelas simples, citações e links). Não pode conter `html`, `head`, `body`, `style`, `script`, `iframe`, handlers `on*`, formulários ou CSS inline. A aplicação deve sanitizar e validar todo retorno antes de prévia ou gravação.
+O corpo pode usar HTML semântico limitado (parágrafos, headings, listas, tabelas simples, citações e links). Não pode conter `html`, `head`, `body`, `style`, `script`, `iframe`, handlers `on*`, formulários ou CSS inline. A aplicação valida o contrato, reconstrói o HTML com allow-list e descarta atributos fornecidos pelo modelo, exceto links HTTPS ou relativos seguros.
 
 ## Regras para artigos e páginas
 
