@@ -109,6 +109,10 @@ export function createPageProposalsRouter({ pool, query, currentUser, requireCsr
         error:'page_identity_mismatch',reason:identity.reason,
         message:'A identidade da página retornada pelo Blogger não corresponde ao catálogo sincronizado. Atualize a sincronização antes de gerar uma proposta.'
       });
+      if(!compareProposalRemoteHtml(live.content,catalog.content_html||'').matches) return res.status(409).json({
+        error:'page_sync_stale',
+        message:'O HTML publicado difere do catálogo sincronizado. A análise automática foi bloqueada para não examinar nem propor alterações sobre uma versão desatualizada. Sincronize o blog e tente novamente.'
+      });
       const sourceHtml=live.content;
       const generated=proposeArticleCorrections(sourceHtml);
       if(!generated.changed) return res.status(422).json({
