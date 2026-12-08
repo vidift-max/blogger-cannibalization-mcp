@@ -242,7 +242,10 @@
           $('items').appendChild(row);
         }
       }
-      $('count').textContent = result.total + ' registro(s) · mostrando ' +
+      const urlCoverage = result.url_coverage || {};
+      $('count').textContent = result.total + ' registro(s) · ' +
+        Number(urlCoverage.with_url || 0) + ' com URL cadastrada · ' +
+        Number(urlCoverage.without_url || 0) + ' sem URL cadastrada · mostrando ' +
         (result.total ? offset + 1 : 0) + '–' + (offset + result.items.length);
       $('previous').disabled = offset === 0;
       $('next').disabled = !result.hasMore;
