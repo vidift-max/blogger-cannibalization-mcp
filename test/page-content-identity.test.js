@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validatePageContentIdentity } from '../src/page-content-identity.js';
+import { validatePageContentIdentity, isStaticPageHomepagePayload } from '../src/page-content-identity.js';
 
 const page = {
   title: 'International Bank Comparison Tool',
@@ -35,4 +35,10 @@ test('does not treat the blog root as a static page', () => {
 
 test('fails closed when live HTML is unavailable', () => {
   assert.equal(validatePageContentIdentity(page, {}).reason, 'live_page_content_unavailable');
+});
+
+test('shared signature detector identifies the HOME payload only on static page URLs', () => {
+  assert.equal(isStaticPageHomepagePayload(page, homeHtml), true);
+  assert.equal(isStaticPageHomepagePayload({ url: 'https://www.smarttravelfinance.com/' }, homeHtml), false);
+  assert.equal(isStaticPageHomepagePayload(page, '<main><h1>Bank Comparison</h1></main>'), false);
 });

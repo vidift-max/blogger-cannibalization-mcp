@@ -73,7 +73,7 @@ export function createPageProposalsRouter({ pool, query, currentUser, requireCsr
       if(!result.rowCount) return res.status(404).json({error:'page_not_found'});
       const catalog=result.rows[0];
       if(catalog.availability_status!=='available')
-        return res.status(409).json({error:'page_not_available',message:'Sincronize esta página antes de carregar o HTML.'});
+        return res.status(409).json({error:catalog.availability_status==='content_mismatch'?'page_content_mismatch':'page_not_available',message:catalog.availability_status==='content_mismatch'?'A sincronização detectou HTML da página inicial associado a esta página estática. O conteúdo anterior do catálogo foi preservado e o editor permanece bloqueado.':'Sincronize esta página antes de carregar o HTML.'});
       const auth=await authForUser(req.user.id);
       const live=await getPage(auth,catalog.blogger_blog_id,catalog.blogger_page_id);
       const identity=validatePagePayload(catalog,live);
@@ -106,13 +106,14 @@ export function createPageProposalsRouter({ pool, query, currentUser, requireCsr
       if(!result.rowCount) return res.status(404).json({error:'page_not_found'});
       const catalog=result.rows[0];
       if(catalog.availability_status!=='available')
-        return res.status(409).json({error:'page_not_available',message:'Sincronize esta página antes de gerar uma proposta.'});
+        return res.status(409).json({error:catalog.availability_status==='content_mismatch'?'page_content_mismatch':'page_not_available',message:catalog.availability_status==='content_mismatch'?'A sincronização detectou HTML da página inicial associado a esta página estática. O conteúdo anterior do catálogo foi preservado e a geração automática foi bloqueada.':'Sincronize esta página antes de gerar uma proposta.'});
       const auth=await authForUser(req.user.id);
       const live=await getPage(auth,catalog.blogger_blog_id,catalog.blogger_page_id);
-      const identity=validateLivePageIdentity(catalog,live);
+      const identity=validatePagePayload(catalog,live);
       if(!identity.matches) return res.status(409).json({
-        error:'page_identity_mismatch',reason:identity.reason,
-        message:'A identidade da página retornada pelo Blogger não corresponde ao catálogo sincronizado. Atualize a sincronização antes de gerar uma proposta.'
+        error:identity.reason==='page_content_looks_like_homepage'?'page_content_mismatch':'page_identity_mismatch',
+        reason:identity.reason,
+        message:identity.message||'A identidade ou o conteúdo da página retornado pelo Blogger não corresponde ao catálogo sincronizado. Atualize a sincronização antes de gerar uma proposta.'
       });
       if(!compareProposalRemoteHtml(live.content,catalog.content_html||'').matches) return res.status(409).json({
         error:'page_sync_stale',
