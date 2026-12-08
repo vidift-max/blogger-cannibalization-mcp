@@ -35,7 +35,7 @@ import { hashBackupHtml, verifyProposalBackupIntegrity, proposalBackupIntegrityS
 import { parsePositiveBigIntId } from './route-ids.js';
 import { createProposalReconciliationRouter } from './proposal-reconciliation.js';
 import { catalogPaginationClause } from './catalog-pagination.js';
-import { normalizeGa4Url, ga4PageviewKey, mapGa4PageviewRows } from './ga4-pageviews.js';
+import { normalizeGa4Url, ga4PageviewKey, mapGa4PageviewRows, pageviewCountForUrlWithHostCoverage } from './ga4-pageviews.js';
 import { normalizeBloggerPageViews } from './blogger-pageviews.js';
 import { SEARCH_CONSOLE_SCOPE, createSearchConsoleRouter } from './search-console.js';
 import { createIndexingRecoveryRouter } from './indexing-recovery.js';
@@ -1315,9 +1315,8 @@ async function loadGa4PageviewsForPeriod(userId, blogId, type, {
 
         // A missing dimension row is not evidence of zero pageviews.
         // Remove any previously cached synthetic zero for this exact URL.
-        const hasReportedViews = counts.has(pageviewKey);
-        const hostWasReported = reportedHosts.has(normalized.hostName);
-        if (!hasReportedViews && !hostWasReported) {
+        const pageViews = pageviewCountForUrlWithHostCoverage(item.url, counts, reportedHosts);
+        if (pageViews === null) {
           // No row for this host means the GA4 property/domain association is
           // unverified; do not turn a host mismatch into a synthetic zero.
           await query(
@@ -1329,9 +1328,8 @@ async function loadGa4PageviewsForPeriod(userId, blogId, type, {
           continue;
         }
 
-        // GA4 omits zero-valued dimension rows. Once the same hostname is
-        // present in this report, an absent exact path is a valid zero.
-        const pageViews = hasReportedViews ? counts.get(pageviewKey) : 0;
+        // GA4 omits zero-valued dimension rows. A zero is recorded only
+        // when this report contains the exact same hostname.
         await query(
           `INSERT INTO ga4_pageview_cache(
              user_id,blog_id,content_type,host_name,page_path,page_views,
