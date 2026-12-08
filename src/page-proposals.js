@@ -97,14 +97,17 @@ export function createPageProposalsRouter({ pool, query, currentUser, requireCsr
         await audit(req.user.id,'page_proposal_verification_failed',{proposalId:String(id),pageId:String(row.page_id)});
         return res.status(502).json({error:'blogger_page_verification_failed',message:'O Blogger aceitou a solicitação, mas a leitura posterior não confirmou igualdade exata. A proposta foi marcada para verificação manual; não tente publicar novamente sem conferir a página.'});
       }
-      await query('BEGIN');
+      const finalizeClient=await pool.connect();
       try{
-        await query(`UPDATE pages SET content_html=$1,content_text=$2,updated_at=COALESCE($3,updated_at),content_hash=$4
+        await finalizeClient.query('BEGIN');
+        await finalizeClient.query(`UPDATE pages SET content_html=$1,content_text=$2,updated_at=COALESCE($3,updated_at),content_hash=$4
           WHERE id=$5 AND user_id=$6`,[row.proposed_html,stripHtml(row.proposed_html),verified.updated||null,integrity.proposedHash,row.page_id,req.user.id]);
-        await query(`UPDATE page_backups SET status='applied',applied_at=now() WHERE id=$1 AND user_id=$2 AND status='applying'`,[id,req.user.id]);
+        const finalized=await finalizeClient.query(`UPDATE page_backups SET status='applied',applied_at=now() WHERE id=$1 AND user_id=$2 AND status='applying' RETURNING id`,[id,req.user.id]);
+        if(!finalized.rowCount)throw new Error('page_proposal_state_transition_lost_after_remote_apply');
+        await finalizeClient.query('COMMIT');
         await audit(req.user.id,'page_proposal_applied',{proposalId:String(id),pageId:String(row.page_id)});
-        await query('COMMIT');
-      }catch(error){await query('ROLLBACK');throw error;}
+      }catch(error){await finalizeClient.query('ROLLBACK');throw error;}
+      finally{finalizeClient.release();}
       claimed=false;
       return res.json({ok:true,backupId:id,verified:true});
     }catch(error){
@@ -145,14 +148,17 @@ export function createPageProposalsRouter({ pool, query, currentUser, requireCsr
         await query(`UPDATE page_backups SET status='verification_failed' WHERE id=$1 AND user_id=$2 AND status='restoring'`,[id,req.user.id]);claimed=false;
         return res.status(502).json({error:'page_restore_verification_failed'});
       }
-      await query('BEGIN');
+      const finalizeClient=await pool.connect();
       try{
-        await query(`UPDATE pages SET content_html=$1,content_text=$2,updated_at=COALESCE($3,updated_at),content_hash=$4 WHERE id=$5 AND user_id=$6`,
+        await finalizeClient.query('BEGIN');
+        await finalizeClient.query(`UPDATE pages SET content_html=$1,content_text=$2,updated_at=COALESCE($3,updated_at),content_hash=$4 WHERE id=$5 AND user_id=$6`,
           [row.previous_html,stripHtml(row.previous_html),verified.updated||null,integrity.previousHash,row.page_id,req.user.id]);
-        await query(`UPDATE page_backups SET status='restored',restored_at=now() WHERE id=$1 AND user_id=$2 AND status='restoring'`,[id,req.user.id]);
+        const finalized=await finalizeClient.query(`UPDATE page_backups SET status='restored',restored_at=now() WHERE id=$1 AND user_id=$2 AND status='restoring' RETURNING id`,[id,req.user.id]);
+        if(!finalized.rowCount)throw new Error('page_restore_state_transition_lost');
+        await finalizeClient.query('COMMIT');
         await audit(req.user.id,'page_proposal_restored',{proposalId:String(id),pageId:String(row.page_id)});
-        await query('COMMIT');
-      }catch(error){await query('ROLLBACK');throw error;}
+      }catch(error){await finalizeClient.query('ROLLBACK');throw error;}
+      finally{finalizeClient.release();}
       claimed=false;return res.json({ok:true,restored:true,verified:true});
     }catch(error){
       if(claimed&&!writeStarted&&row?.id){try{await query(`UPDATE page_backups SET status='applied' WHERE id=$1 AND user_id=$2 AND status='restoring'`,[row.id,req.user.id]);}catch{}}
