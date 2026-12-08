@@ -25,49 +25,57 @@ export async function listBlogs(auth) {
   }));
 }
 
+export function mapBloggerPost(p, requestedStatus) {
+  return {
+    type: 'article',
+    blogger_post_id: String(p.id),
+    title: p.title || '',
+    url: p.url || '',
+    status: (p.status || requestedStatus || '').toUpperCase() || null,
+    content_html: p.content || '',
+    updated_at: p.updated || null,
+    published_at: p.published || null,
+    labels: p.labels || []
+  };
+}
+
 /*
- * LISTAR TODOS OS ARTIGOS
+ * LISTAR TODOS OS ARTIGOS: publicados, rascunhos e programados.
+ * A API só inclui o campo status em consultas com view=ADMIN.
  */
 export async function listPosts(auth, blogId) {
   const api = google.blogger({ version: 'v3', auth });
+  const byId = new Map();
 
-  let pageToken;
-  const all = [];
-  let pages = 0;
+  for (const status of ['live', 'draft', 'scheduled']) {
+    let pageToken;
+    let pages = 0;
 
-  do {
-    const r = await api.posts.list({
-      blogId,
-      fetchBodies: true,
-      maxResults: 500,
-      pageToken
-    });
-
-    for (const p of r.data.items || []) {
-      all.push({
-        type: 'article',
-        blogger_post_id: String(p.id),
-        title: p.title || '',
-        url: p.url || '',
-        status: p.status || null,
-        content_html: p.content || '',
-        updated_at: p.updated || null,
-        published_at: p.published || null,
-        labels: p.labels || []
+    do {
+      const r = await api.posts.list({
+        blogId,
+        status,
+        view: 'ADMIN',
+        fetchBodies: true,
+        maxResults: 500,
+        pageToken
       });
+
+      for (const p of r.data.items || []) {
+        const mapped = mapBloggerPost(p, status);
+        byId.set(mapped.blogger_post_id, mapped);
+      }
+
+      pageToken = r.data.nextPageToken;
+      pages++;
+    } while (pageToken && pages < 100);
+
+    if (pageToken) {
+      throw new Error('Limite de paginação dos artigos atingido.');
     }
-
-    pageToken = r.data.nextPageToken;
-    pages++;
-  } while (pageToken && pages < 100);
-
-  if (pageToken) {
-    throw new Error(
-      'Limite de paginação dos artigos atingido.'
-    );
   }
 
-  return all;
+  return [...byId.values()];
 }
 
 /*
