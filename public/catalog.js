@@ -240,6 +240,43 @@
   }
 
 
+  async function syncSelectedCatalog() {
+    const button = $('syncCatalog');
+    const blogId = $('blogSelect').value;
+    if (!blogId) {
+      message('Selecione um blog antes de sincronizar.', true);
+      return;
+    }
+    button.disabled = true;
+    $('refresh').disabled = true;
+    message('Sincronizando artigos e páginas diretamente do Blogger. Nenhum conteúdo publicado será alterado…');
+    try {
+      const result = await api('/blogs/' + encodeURIComponent(blogId) + '/sync', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({})
+      });
+      const blog = (result.results || []).find(item => String(item.blog_id) === String(blogId)) || (result.results || [])[0];
+      if (!blog || blog.status !== 'success') {
+        throw new Error(blog?.error || 'A sincronização não foi concluída.');
+      }
+      message('Sincronização concluída: ' + blog.posts_seen + ' artigos e ' + blog.pages_seen +
+        ' páginas recebidos do Blogger. Atualizando a listagem e as métricas…');
+      offset = 0;
+      forceGa4Refresh = true;
+      bloggerViewsCache.delete(blogId);
+      await loadItems();
+      if (type === 'pages' && blog.pages_seen === 0) {
+        message('O Blogger retornou zero páginas para este blog. A listagem está atualizada; confirme se há páginas estáticas publicadas na conta Blogger.', true);
+      }
+    } catch (error) {
+      message('Falha na sincronização: ' + error.message, true);
+    } finally {
+      button.disabled = false;
+      $('refresh').disabled = false;
+    }
+  }
+
   async function runContentAudit() {
     const button = $('runContentAudit');
     const status = $('auditStatus');
@@ -331,6 +368,8 @@
     if (event.key === 'Enter') { offset = 0; loadItems(); }
   });
   $('refresh').addEventListener('click', () => { offset = 0; forceGa4Refresh = true; bloggerViewsCache.delete($('blogSelect').value); loadItems(); });
+  const syncCatalogButton = $('syncCatalog');
+  if (syncCatalogButton) syncCatalogButton.addEventListener('click', syncSelectedCatalog);
   $('previous').addEventListener('click', () => { offset = Math.max(0, offset - pageSize); loadItems(); });
   $('next').addEventListener('click', () => { offset += pageSize; loadItems(); });
 
