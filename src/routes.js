@@ -36,6 +36,7 @@ import { parsePositiveBigIntId } from './route-ids.js';
 import { createProposalReconciliationRouter } from './proposal-reconciliation.js';
 import { catalogPaginationClause } from './catalog-pagination.js';
 import { normalizeGa4Url, ga4PageviewKey, mapGa4PageviewRows } from './ga4-pageviews.js';
+import { normalizeBloggerPageViews } from './blogger-pageviews.js';
 import { SEARCH_CONSOLE_SCOPE, createSearchConsoleRouter } from './search-console.js';
 import { createIndexingRecoveryRouter } from './indexing-recovery.js';
 import { createPageSpeedRouter } from './pagespeed-routes.js';
@@ -1306,6 +1307,49 @@ async function loadGa4Pageviews(userId, blogId, type) {
     stale: Boolean(finalNewest && Date.now() - new Date(finalNewest).getTime() >= 6 * 60 * 60 * 1000)
   };
 }
+
+router.get('/integrations/blogger/pageviews', currentUser, async (req, res, next) => {
+  try {
+    const blogId = String(req.query.blogId || '');
+    if (!/^[1-9]\\d*$/.test(blogId)) {
+      return res.status(400).json({ error: 'valid_blog_id_required' });
+    }
+
+    const owned = await query(
+      'SELECT id,name,url,blogger_blog_id FROM blogs WHERE id=$1 AND user_id=$2',
+      [blogId, req.user.id]
+    );
+    if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
+
+    const token = await query('SELECT scopes FROM oauth_tokens WHERE user_id=$1', [req.user.id]);
+    const scopes = token.rows[0]?.scopes || [];
+    if (!scopes.includes(BLOGGER_SCOPE)) {
+      return res.status(403).json({ error: 'blogger_pageviews_scope_required' });
+    }
+
+    const auth = await authForUser(req.user.id);
+    const blogger = google.blogger({ version: 'v3', auth });
+    const response = await blogger.pageViews.get({
+      blogId: String(owned.rows[0].blogger_blog_id),
+      range: ['7DAYS', '30DAYS', 'all']
+    });
+
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({
+      blog: { id: owned.rows[0].id, name: owned.rows[0].name, url: owned.rows[0].url },
+      source: 'Blogger API v3',
+      scopeGranted: true,
+      counts: normalizeBloggerPageViews(response.data),
+      fetchedAt: new Date().toISOString(),
+      note: 'Estatísticas do blog inteiro; a API oficial do Blogger não separa visualizações por artigo ou página.'
+    });
+  } catch (error) {
+    if (error?.code === 403 || error?.response?.status === 403) {
+      return res.status(403).json({ error: 'blogger_pageviews_forbidden' });
+    }
+    next(error);
+  }
+});
 
 router.get('/catalog', currentUser, async (req, res, next) => {
   try {
