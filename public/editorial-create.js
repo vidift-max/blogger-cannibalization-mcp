@@ -30,17 +30,27 @@
   $('generate').addEventListener('click', async () => {
     const topic = $('topic').value.trim();
     if (!topic) { $('packageStatus').textContent = 'Informe o assunto antes de continuar.'; return; }
+    let sources = [];
+    try {
+      const rawSources = $('researchSources').value.trim();
+      sources = rawSources ? JSON.parse(rawSources) : [];
+      if (!Array.isArray(sources)) throw new Error('O campo de fontes precisa conter uma lista JSON.');
+    } catch (error) {
+      $('packageStatus').textContent = 'Fontes em formato inválido: ' + error.message;
+      return;
+    }
     $('generate').disabled = true;
     $('packageStatus').textContent = 'Consultando artigos e páginas do catálogo…';
     $('briefPanel').hidden = true;
     try {
       const data = await api('/editorial/claude-package', {
         topic, contentType: $('contentType').value,
-        blogId: $('blogSelect').value || undefined
+        blogId: $('blogSelect').value || undefined,
+        sources
       });
       const pkg = data.package;
       $('claudePrompt').value = pkg.prompt_for_claude;
-      $('catalogSummary').textContent = data.catalog.documents + ' conteúdos analisados em ' + data.catalog.blogs + ' blogs conectados.';
+      $('catalogSummary').textContent = data.catalog.documents + ' conteúdos analisados em ' + data.catalog.blogs + ' blogs conectados. Fontes externas incluídas: ' + pkg.external_sources.length + '. Blogs que precisam de sincronização: ' + data.catalog.blogs_needing_sync + '.';
       $('briefSummary').replaceChildren();
       const recommendation = document.createElement('p');
       recommendation.textContent = 'Blog recomendado: ' + (pkg.recommended_blog?.name || 'selecione após revisar o briefing');
@@ -48,7 +58,11 @@
       related.textContent = 'Conteúdos relacionados encontrados: ' + pkg.related_documents.length;
       const conflicts = document.createElement('p');
       conflicts.textContent = 'Alertas de canibalização: ' + pkg.cannibalization_findings.length;
-      $('briefSummary').append(recommendation, related, conflicts);
+      const sync = document.createElement('p');
+      sync.textContent = 'Sincronização: ' + data.catalog.sync.map(blog => blog.name + ' — ' + (blog.fresh ? 'atualizado' : 'precisa sincronizar')).join(' | ');
+      const sources = document.createElement('p');
+      sources.textContent = 'Fontes externas: ' + (pkg.external_sources.length ? pkg.external_sources.map(source => source.publisher + ': ' + source.title).join(' | ') : 'nenhuma fonte fornecida; a redação deverá sinalizar fatos que exigem pesquisa');
+      $('briefSummary').append(recommendation, related, conflicts, sync, sources);
       $('briefPanel').hidden = false;
       $('packageStatus').textContent = data.editorial_warning;
     } catch (error) {
