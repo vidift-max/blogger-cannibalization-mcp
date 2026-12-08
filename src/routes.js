@@ -1545,7 +1545,18 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
 router.post('/editorial/validate-claude-response', currentUser, requireCsrf, async (req, res) => {
   const result = validateClaudeEditorialResponse(req.body?.response);
   res.setHeader('Cache-Control', 'no-store');
-  return res.status(result.valid ? 200 : 422).json(result);
+  if (!result.valid) return res.status(422).json(result);
+  const preview = buildEditorialDraft(result.content);
+  return res.json({
+    ...result,
+    preview: {
+      title: preview.title,
+      contentType: preview.contentType,
+      renderedHtml: preview.renderedHtml,
+      metaDescription: preview.metaDescription,
+      excerpt: preview.excerpt
+    }
+  });
 });
 
 // Private editorial drafts are stored in the application database only.
