@@ -1,7 +1,7 @@
 function decodeCaption(value) {
   return String(value || '')
-    .replace(/<script\\b[\\s\\S]*?<\\/script>/gi, ' ')
-    .replace(/<style\\b[\\s\\S]*?<\\/style>/gi, ' ')
+    .replace(/<script\b[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style\b[\s\S]*?<\/style>/gi, ' ')
     .replace(/<[^>]*>/g, ' ')
     .replace(/&nbsp;|&#160;/gi, ' ')
     .replace(/&amp;/gi, '&')
@@ -9,7 +9,7 @@ function decodeCaption(value) {
     .replace(/&#39;|&apos;/gi, "'")
     .replace(/&lt;/gi, '<')
     .replace(/&gt;/gi, '>')
-    .replace(/\\s+/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim();
 }
 
@@ -26,16 +26,16 @@ export function proposeFigureCaptionAlt(html) {
     return { changed: false, html, reason: 'invalid_html', changes: 0 };
   }
   let changes = 0;
-  const proposed = html.replace(/<figure\\b[^>]*>[\\s\\S]*?<\\/figure\\s*>/gi, figure => {
-    const images = figure.match(/<img\\b[^>]*>/gi) || [];
-    const captions = [...figure.matchAll(/<figcaption\\b[^>]*>([\\s\\S]*?)<\\/figcaption\\s*>/gi)];
+  const proposed = html.replace(/<figure\b[^>]*>[\s\S]*?<\/figure\s*>/gi, figure => {
+    const images = figure.match(/<img\b[^>]*>/gi) || [];
+    const captions = [...figure.matchAll(/<figcaption\b[^>]*>([\s\S]*?)<\/figcaption\s*>/gi)];
     if (images.length !== 1 || captions.length !== 1) return figure;
     const caption = decodeCaption(captions[0][1]);
     if (!caption || caption.length < 3 || caption.length > 180) return figure;
     const image = images[0];
-    if (/(?:^|\\s)alt\\s*=/i.test(image)) return figure;
-    const replacement = image.replace(/\\s*\\/?>(\\s*)$/, match => {
-      const closing = /\\/>\\s*$/.test(match) ? '/>' : '>';
+    if (/(?:^|\s)alt\s*=/i.test(image)) return figure;
+    const replacement = image.replace(/\s*\/?>(\s*)$/, match => {
+      const closing = /\/>\s*$/.test(match) ? '/>' : '>';
       return ' alt="' + escapeAttribute(caption) + '"' + closing;
     });
     if (replacement === image) return figure;
@@ -62,25 +62,25 @@ export function proposeExternalLinkNoopener(html) {
     return { changed: false, html, reason: 'invalid_html', changes: 0 };
   }
   let changes = 0;
-  const protectedBlock = /<!--[\\s\\S]*?-->|<script\\b[^>]*>[\\s\\S]*?<\\/script\\s*>|<style\\b[^>]*>[\\s\\S]*?<\\/style\\s*>/gi;
+  const protectedBlock = /<!--[\s\S]*?-->|<script\b[^>]*>[\s\S]*?<\/script\s*>|<style\b[^>]*>[\s\S]*?<\/style\s*>/gi;
   const parts = html.split(protectedBlock);
-  const anchorPattern = /<a\\b(?:"[^"]*"|'[^']*'|[^'">])*>/gi;
+  const anchorPattern = /<a\b(?:"[^"]*"|'[^']*'|[^'">])*>/gi;
   const proposed = parts.map((part, index) => {
     if (index % 2 === 1) return part;
     return part.replace(anchorPattern, anchor => {
-      const target = anchor.match(/\\btarget\\s*=\\s*(?:"_blank"|'_blank'|_blank(?=\\s|\\/?>))/i);
-      const href = anchor.match(/\\bhref\\s*=\\s*(?:"https?:\\/\\/[^"]*"|'https?:\\/\\/[^']*'|https?:\\/\\/[^\\s>]+)/i);
+      const target = anchor.match(/\btarget\s*=\s*(?:"_blank"|'_blank'|_blank(?=\s|\/?>))/i);
+      const href = anchor.match(/\bhref\s*=\s*(?:"https?:\/\/[^"]*"|'https?:\/\/[^']*'|https?:\/\/[^\s>]+)/i);
       if (!target || !href) return anchor;
-      const rel = anchor.match(/\\brel\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))/i);
+      const rel = anchor.match(/\brel\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
       if (!rel) {
         changes++;
-        return anchor.replace(/\\s*\\/?>(\\s*)$/, match => {
-          const closing = /\\/>\\s*$/.test(match) ? '/>' : '>';
+        return anchor.replace(/\s*\/?>(\s*)$/, match => {
+          const closing = /\/>\s*$/.test(match) ? '/>' : '>';
           return ' rel="noopener"' + closing;
         });
       }
       const value = rel[1] ?? rel[2] ?? rel[3] ?? '';
-      const tokens = value.split(/\\s+/).filter(Boolean);
+      const tokens = value.split(/\s+/).filter(Boolean);
       if (tokens.some(token => token.toLowerCase() === 'noopener')) return anchor;
       const updated = [...tokens, 'noopener'].join(' ');
       changes++;
