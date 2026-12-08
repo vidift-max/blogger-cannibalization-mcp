@@ -62,31 +62,37 @@ export function proposeExternalLinkNoopener(html) {
     return { changed: false, html, reason: 'invalid_html', changes: 0 };
   }
   let changes = 0;
-  const protectedBlock = /<!--[\s\S]*?-->|<script\b[^>]*>[\s\S]*?<\/script\s*>|<style\b[^>]*>[\s\S]*?<\/style\s*>/gi;
-  const parts = html.split(protectedBlock);
+  let protectedIndex = 0;
+  const protectedBlocks = [];
+  const protectedPattern = /<!--[\s\S]*?-->|<script\b[^>]*>[\s\S]*?<\/script\s*>|<style\b[^>]*>[\s\S]*?<\/style\s*>/gi;
+  const masked = html.replace(protectedPattern, block => {
+    const token = '\u0000SAFE_BLOCK_' + protectedIndex++ + '\u0000';
+    protectedBlocks.push({ token, block });
+    return token;
+  });
   const anchorPattern = /<a\b(?:"[^"]*"|'[^']*'|[^'">])*>/gi;
-  const proposed = parts.map((part, index) => {
-    if (index % 2 === 1) return part;
-    return part.replace(anchorPattern, anchor => {
-      const target = anchor.match(/\btarget\s*=\s*(?:"_blank"|'_blank'|_blank(?=\s|\/?>))/i);
-      const href = anchor.match(/\bhref\s*=\s*(?:"https?:\/\/[^"]*"|'https?:\/\/[^']*'|https?:\/\/[^\s>]+)/i);
-      if (!target || !href) return anchor;
-      const rel = anchor.match(/\brel\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
-      if (!rel) {
-        changes++;
-        return anchor.replace(/\s*\/?>(\s*)$/, match => {
-          const closing = /\/>\s*$/.test(match) ? '/>' : '>';
-          return ' rel="noopener"' + closing;
-        });
-      }
-      const value = rel[1] ?? rel[2] ?? rel[3] ?? '';
-      const tokens = value.split(/\s+/).filter(Boolean);
-      if (tokens.some(token => token.toLowerCase() === 'noopener')) return anchor;
-      const updated = [...tokens, 'noopener'].join(' ');
+  let proposed = masked.replace(anchorPattern, anchor => {
+    const target = anchor.match(/\btarget\s*=\s*(?:"_blank"|'_blank'|_blank(?=\s|\/?>))/i);
+    const href = anchor.match(/\bhref\s*=\s*(?:"https?:\/\/[^"]*"|'https?:\/\/[^']*'|https?:\/\/[^\s>]+)/i);
+    if (!target || !href) return anchor;
+    const rel = anchor.match(/\brel\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+    if (!rel) {
       changes++;
-      return anchor.replace(rel[0], 'rel="' + escapeAttribute(updated) + '"');
-    });
-  }).join('');
+      return anchor.replace(/\s*\/?>(\s*)$/, match => {
+        const closing = /\/>\s*$/.test(match) ? '/>' : '>';
+        return ' rel="noopener"' + closing;
+      });
+    }
+    const value = rel[1] ?? rel[2] ?? rel[3] ?? '';
+    const tokens = value.split(/\s+/).filter(Boolean);
+    if (tokens.some(token => token.toLowerCase() === 'noopener')) return anchor;
+    const updated = [...tokens, 'noopener'].join(' ');
+    changes++;
+    return anchor.replace(rel[0], 'rel="' + escapeAttribute(updated) + '"');
+  });
+  for (const entry of protectedBlocks) {
+    proposed = proposed.replace(entry.token, entry.block);
+  }
   return {
     changed: changes > 0,
     html: proposed,
