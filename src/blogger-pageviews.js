@@ -11,7 +11,7 @@ export function normalizeBloggerPageViews(resource = {}) {
     allTime: null
   };
 
-  for (const item of Array.isArray(resource.counts) ? resource.counts : []) {
+  for (const item of Array.isArray(resource?.counts) ? resource.counts : []) {
     const key = RANGE_KEYS.get(String(item?.timeRange || ''));
     if (!key) continue;
     const count = Number(item.count);
