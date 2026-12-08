@@ -4,6 +4,9 @@
   const pageSize = 50;
   let offset = 0;
   let blogs = [];
+  const bloggerViewsCache = new Map();
+  const bloggerViewsRequests = new Map();
+  const BLOGGER_VIEWS_CACHE_MS = 5 * 60 * 1000;
 
   function message(text, error = false) {
     $('message').textContent = text;
@@ -55,9 +58,92 @@
     await loadItems();
   }
 
+  function renderBloggerPageviews(data, error = null) {
+    const panel = $('bloggerViews');
+    if (!panel) return;
+    panel.replaceChildren();
+
+    const heading = document.createElement('h2');
+    heading.textContent = 'Visualizações gerais do blog';
+    panel.appendChild(heading);
+
+    const status = document.createElement('p');
+    status.className = 'muted';
+    if (error) {
+      const messages = {
+        blogger_pageviews_scope_required: 'A conexão Google ainda não registra a permissão Blogger necessária. A conexão atual foi preservada; será preciso reautorizar somente se esse erro persistir.',
+        blogger_pageviews_forbidden: 'O Google recusou a consulta. Confira se a conta conectada tem acesso a este blog.',
+        blogger_authorization_expired: 'A autorização Google expirou ou foi revogada. Reconecte a conta Google e tente novamente.',
+        blogger_rate_limited: 'O Blogger limitou temporariamente as consultas. Aguarde alguns minutos e atualize a lista.',
+        blogger_blog_id_missing: 'Este blog não possui um identificador Blogger válido associado no catálogo.'
+      };
+      status.textContent = messages[error.message] ||
+        'Não foi possível carregar as estatísticas nativas do Blogger: ' + error.message;
+      panel.appendChild(status);
+      return;
+    }
+
+    const counts = data.counts || {};
+    const grid = document.createElement('div');
+    grid.className = 'native-views-grid';
+    for (const [key, label] of [
+      ['sevenDays', 'Últimos 7 dias'],
+      ['thirtyDays', 'Últimos 30 dias'],
+      ['allTime', 'Total histórico']
+    ]) {
+      const card = document.createElement('div');
+      card.className = 'native-views-metric';
+      const value = document.createElement('strong');
+      const count = counts[key];
+      value.textContent = count === null || count === undefined
+        ? '—'
+        : Number(count).toLocaleString('pt-BR');
+      const caption = document.createElement('span');
+      caption.textContent = label;
+      card.append(value, caption);
+      grid.appendChild(card);
+    }
+    status.textContent = 'Fonte: Blogger API oficial · Blog inteiro · Atualizado em ' + formatDate(data.fetchedAt) +
+      '. Esses totais não representam visualizações individuais de cada artigo ou página.';
+    panel.append(grid, status);
+  }
+
+  async function loadBloggerPageviews(blogId, { force = false } = {}) {
+    const cached = bloggerViewsCache.get(blogId);
+    if (!force && cached && Date.now() - cached.savedAt < BLOGGER_VIEWS_CACHE_MS) {
+      renderBloggerPageviews(cached.data);
+      return;
+    }
+    const panel = $('bloggerViews');
+    if (panel) {
+      panel.replaceChildren();
+      const heading = document.createElement('h2');
+      heading.textContent = 'Visualizações gerais do blog';
+      const status = document.createElement('p');
+      status.className = 'muted';
+      status.textContent = 'Consultando estatísticas do Blogger…';
+      panel.append(heading, status);
+    }
+    try {
+      let request = bloggerViewsRequests.get(blogId);
+      if (!request) {
+        request = api('/integrations/blogger/pageviews?blogId=' + encodeURIComponent(blogId));
+        bloggerViewsRequests.set(blogId, request);
+      }
+      const data = await request;
+      bloggerViewsCache.set(blogId, { data, savedAt: Date.now() });
+      if ($('blogSelect').value === blogId) renderBloggerPageviews(data);
+    } catch (error) {
+      if ($('blogSelect').value === blogId) renderBloggerPageviews(null, error);
+    } finally {
+      if (bloggerViewsRequests.get(blogId)) bloggerViewsRequests.delete(blogId);
+    }
+  }
+
   async function loadItems() {
     const blogId = $('blogSelect').value;
     if (!blogId) return;
+    void loadBloggerPageviews(blogId);
     $('items').replaceChildren();
     const loading = document.createElement('tr');
     const cell = document.createElement('td');
@@ -238,7 +324,7 @@
   $('search').addEventListener('keydown', event => {
     if (event.key === 'Enter') { offset = 0; loadItems(); }
   });
-  $('refresh').addEventListener('click', () => { offset = 0; loadItems(); });
+  $('refresh').addEventListener('click', () => { offset = 0; bloggerViewsCache.delete($('blogSelect').value); loadItems(); });
   $('previous').addEventListener('click', () => { offset = Math.max(0, offset - pageSize); loadItems(); });
   $('next').addEventListener('click', () => { offset += pageSize; loadItems(); });
 
