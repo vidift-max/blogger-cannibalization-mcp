@@ -90,5 +90,7 @@
       $('validationStatus').textContent = 'Resposta inválida ou insegura: ' + error.message;
     }
   });
+  const requestedType = new URLSearchParams(window.location.search).get('type');
+  if (['article', 'page'].includes(requestedType)) $('contentType').value = requestedType;
   loadBlogs();
 })();
