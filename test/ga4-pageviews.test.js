@@ -4,8 +4,7 @@ import {
   normalizeGa4Url,
   ga4PageviewKey,
   mapGa4PageviewRows,
-  pageviewCountForUrl,
-  pageviewCountForUrlWithHostCoverage
+  pageviewCountForUrl
 } from '../src/ga4-pageviews.js';
 
 test('normalizes a Blogger URL to host and path without query or trailing slash', () => {
@@ -40,13 +39,12 @@ test('does not invent counts for missing rows or invalid metric values', () => {
 });
 
 
-test('classifies missing GA4 paths as zero only when the same host is present', () => {
+
+test('preserves explicit zero rows but does not infer zero for missing paths', () => {
   const counts = mapGa4PageviewRows([
-    { dimensionValues: [{ value: 'example.com' }, { value: '/visited.html' }], metricValues: [{ value: '12' }] }
+    { dimensionValues: [{ value: 'example.com' }, { value: '/zero.html' }], metricValues: [{ value: '0' }] }
   ]);
-  const hosts = new Set(['example.com']);
-  assert.equal(pageviewCountForUrlWithHostCoverage('https://example.com/visited.html', counts, hosts), 12);
-  assert.equal(pageviewCountForUrlWithHostCoverage('https://example.com/no-views.html', counts, hosts), 0);
-  assert.equal(pageviewCountForUrlWithHostCoverage('https://other.example/no-data.html', counts, hosts), null);
-  assert.equal(pageviewCountForUrlWithHostCoverage('', counts, hosts), null);
+  assert.equal(pageviewCountForUrl('https://example.com/zero.html', counts), 0);
+  assert.equal(pageviewCountForUrl('https://example.com/not-reported.html', counts), null);
+  assert.equal(pageviewCountForUrl('https://other.example/not-reported.html', counts), null);
 });
