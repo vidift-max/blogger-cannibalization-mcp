@@ -41,9 +41,12 @@ app.use('/api', (req, res, next) => {
   next();
 });
 app.use(express.static('public'));
-app.get('/healthz', async (_req, res) => {
-  try { await pool.query('SELECT 1'); res.json({ ok: true }); }
-  catch { res.status(503).json({ ok: false }); }
+// Render liveness check: this endpoint must not depend on external services.
+// Database availability is reported separately by /readyz.
+app.get('/healthz', (_req, res) => res.status(200).json({ ok: true }));
+app.get('/readyz', async (_req, res) => {
+  try { await pool.query('SELECT 1'); res.json({ ok: true, database: true }); }
+  catch { res.status(503).json({ ok: false, database: false }); }
 });
 app.get('/mcp/health', (_req, res) => {
   res.setHeader('Cache-Control', 'no-store');
