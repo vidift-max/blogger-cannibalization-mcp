@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildClaudeEditorialPackage, normalizeEditorialSources, validateClaudeEditorialResponse } from '../src/claude-editorial.js';
+import { buildEditorialDraft, buildClaudeEditorialPackage, normalizeEditorialSources, sanitizeEditorialHtml, validateClaudeEditorialResponse } from '../src/claude-editorial.js';
 
 const validResponse = () => ({
   content_type: 'article', title: 'Título', meta_description: 'Descrição',
@@ -57,5 +57,37 @@ test('rejeita FAQ e fontes em formato inválido', () => {
   assert.equal(validateClaudeEditorialResponse(response).valid, false);
   response.faq = [];
   response.sources = [{ title: 'Fonte', publisher: 'Org', url: 'http://inseguro.test' }];
+  assert.equal(validateClaudeEditorialResponse(response).valid, false);
+});
+
+test('monta prévia editorial com texto escapado e HTML sem atributos fornecidos pelo modelo', () => {
+  const response = validResponse();
+  response.title = '<img src=x onerror=alert(1)>Título';
+  response.sections[0].body_html = '<p class="bad">Seguro <a href="https://example.org" target="_blank">fonte</a></p>';
+  const draft = buildEditorialDraft(response);
+  assert.match(draft.renderedHtml, /&lt;img/);
+  assert.doesNotMatch(draft.renderedHtml, /target=|class="bad"|javascript:/);
+  assert.match(draft.renderedHtml, /rel="nofollow noopener noreferrer"/);
+  assert.match(draft.renderedHtml, /href="https:\/\/example.org"/);
+});
+
+test('sanitizador remove comentários, tags não permitidas e atributos desconhecidos', () => {
+  const result = sanitizeEditorialHtml('<!--x--><p id="x" style="color:red">Texto <script>alert(1)</script><a href="javascript:alert(1)" onclick="x()">perigoso</a><a href="/interno" onclick="x()">link</a></p>');
+  assert.equal(result, '<p>Texto <a>perigoso</a><a href="/interno" rel="nofollow noopener noreferrer">link</a></p>');
+});
+
+test('rascunho mantém o tipo de conteúdo e fontes normalizadas', () => {
+  const response = validResponse();
+  response.content_type = 'page';
+  response.sources = [{ title: 'Política oficial', publisher: 'Instituição', url: 'https://example.org/policy' }];
+  const draft = buildEditorialDraft(response);
+  assert.equal(draft.contentType, 'page');
+  assert.equal(draft.sources.length, 1);
+  assert.match(draft.renderedHtml, /<h1>Título<\/h1>/);
+});
+
+test('rejeita blocos editoriais excessivos antes de montar a prévia', () => {
+  const response = validResponse();
+  response.sections[0].body_html = '<p>' + 'x'.repeat(20001) + '</p>';
   assert.equal(validateClaudeEditorialResponse(response).valid, false);
 });

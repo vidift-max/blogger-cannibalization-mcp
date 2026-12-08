@@ -43,6 +43,22 @@
     <button id="validateResponse" type="button">Validar conteúdo recebido</button>
     <p id="validationStatus" class="status" role="status" aria-live="polite">A validação verifica estrutura e bloqueia scripts, estilos e HTML perigoso.</p>
     <pre id="validationPreview" class="validation-preview" hidden></pre>
+    <div id="previewPanel" class="preview-panel" hidden>
+      <div class="preview-toolbar">
+        <strong>Prévia do conteúdo montado</strong>
+        <div><button id="previewMobile" type="button" class="secondary-button">Mobile</button> <button id="previewDesktop" type="button" class="secondary-button">Desktop</button></div>
+      </div>
+      <iframe id="editorialPreview" title="Prévia segura do artigo ou página" sandbox="" referrerpolicy="no-referrer"></iframe>
+      <p class="muted">Prévia isolada: sem scripts, sem acesso à sessão e sem conexão com o Blogger.</p>
+      <button id="saveEditorialDraft" type="button">Salvar rascunho privado</button>
+      <p id="draftSaveStatus" class="status" role="status" aria-live="polite"></p>
+    </div>
+  </section>
+  <section class="card editorial-card">
+    <h2>4. Biblioteca de rascunhos privados</h2>
+    <p class="muted">Os rascunhos ficam salvos no banco do Blogger SEO Intelligence. Ainda não são enviados ao Blogger.</p>
+    <button id="refreshEditorialDrafts" type="button" class="secondary-button">Atualizar rascunhos</button>
+    <div id="editorialDraftList" class="draft-list" aria-live="polite"></div>
   </section>
 </main>
 <script src="/editorial-create.js" defer></script>
