@@ -48,3 +48,18 @@ test('handles missing resource data safely', () => {
     allTime: null
   });
 });
+
+
+test('normalizes the canonical response enum values returned by Blogger', () => {
+  assert.deepEqual(normalizeBloggerPageViews({
+    counts: [
+      { timeRange: 'SEVEN_DAYS', count: '23' },
+      { timeRange: 'THIRTY_DAYS', count: '104' },
+      { timeRange: 'ALL_TIME', count: '2310' }
+    ]
+  }), {
+    sevenDays: 23,
+    thirtyDays: 104,
+    allTime: 2310
+  });
+});
