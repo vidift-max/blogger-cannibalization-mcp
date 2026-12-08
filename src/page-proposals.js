@@ -7,6 +7,21 @@ import { parsePositiveBigIntId } from './route-ids.js';
 export function createPageProposalsRouter({ pool, query, currentUser, requireCsrf, authForUser, getPage, updatePage, stripHtml, audit }) {
   const router = express.Router();
 
+  router.get('/page-catalog', currentUser, async (req,res,next) => {
+    try {
+      const blogId=parsePositiveBigIntId(req.query.blogId);
+      if(!blogId)return res.status(400).json({error:'invalid_blog_id'});
+      const owned=await query('SELECT id FROM blogs WHERE id=$1 AND user_id=$2',[blogId,req.user.id]);
+      if(!owned.rowCount)return res.status(404).json({error:'blog_not_found'});
+      const result=await query(
+        `SELECT id,title,url,content_html,updated_at,availability_status
+         FROM pages WHERE user_id=$1 AND blog_id=$2
+         ORDER BY title,id LIMIT 500`,[req.user.id,blogId]);
+      res.setHeader('Cache-Control','no-store');
+      return res.json({pages:result.rows});
+    }catch(error){next(error);}
+  });
+
   router.get('/page-proposals', currentUser, async (req,res,next) => {
     try {
       const blogId = req.query.blogId ? parsePositiveBigIntId(req.query.blogId) : null;
