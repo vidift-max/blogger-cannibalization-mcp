@@ -3,6 +3,7 @@ import { createProposalBackupIntegrityFields, verifyProposalBackupIntegrity } fr
 import { countChangedSections } from './diff-count.js';
 import { compareProposalRemoteHtml } from './proposal-lifecycle.js';
 import { parsePositiveBigIntId } from './route-ids.js';
+import { proposeArticleCorrections } from './automatic-correction-rules.js';
 
 export function createPageProposalsRouter({ pool, query, currentUser, requireCsrf, authForUser, getPage, updatePage, stripHtml, audit }) {
   const router = express.Router();
@@ -51,6 +52,34 @@ export function createPageProposalsRouter({ pool, query, currentUser, requireCsr
       res.setHeader('Cache-Control','no-store');
       return res.json({proposals:result.rows});
     } catch(error){ next(error); }
+  });
+
+  // Geração local e somente de prévia: não cria backup nem escreve no Blogger.
+  router.post('/pages/:pageId/generate', currentUser, requireCsrf, async(req,res,next)=>{
+    try{
+      const pageId=parsePositiveBigIntId(req.params.pageId);
+      if(!pageId) return res.status(400).json({error:'invalid_page_id'});
+      const result=await query(
+        `SELECT p.id,p.content_html,p.availability_status
+         FROM pages p JOIN blogs b ON b.id=p.blog_id
+         WHERE p.id=$1 AND p.user_id=$2 AND b.user_id=$2`,
+        [pageId,req.user.id]);
+      if(!result.rowCount) return res.status(404).json({error:'page_not_found'});
+      if(result.rows[0].availability_status!=='available')
+        return res.status(409).json({error:'page_not_available',message:'Sincronize esta página antes de gerar uma proposta.'});
+      const generated=proposeArticleCorrections(result.rows[0].content_html||'');
+      if(!generated.changed) return res.status(422).json({
+        error:'no_safe_rule_match',
+        message:'Nenhuma correção automática conservadora foi encontrada. O HTML permaneceu inalterado.',
+        reason:generated.reason
+      });
+      res.setHeader('Cache-Control','no-store');
+      return res.json({
+        ok:true,html:generated.html,changes:generated.changes,
+        rules:generated.rules,requiresReview:true,published:false,
+        message:'Prévia gerada. Revise o HTML; nada foi salvo como proposta ou enviado ao Blogger.'
+      });
+    }catch(error){next(error);}
   });
 
   router.post('/pages/:pageId/proposals', currentUser, requireCsrf, async(req,res,next)=>{
