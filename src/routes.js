@@ -1508,7 +1508,9 @@ router.get('/catalog', currentUser, async (req, res, next) => {
     }
 
     const count = await query(
-      `SELECT COUNT(*)::int AS total FROM ${table}
+      `SELECT COUNT(*)::int AS total,
+              COUNT(*) FILTER (WHERE url IS NOT NULL AND BTRIM(url)<>'')::int AS with_url
+       FROM ${table}
        WHERE user_id=$1 AND blog_id=$2${searchClause}`,
       values
     );
@@ -1557,6 +1559,10 @@ router.get('/catalog', currentUser, async (req, res, next) => {
         };
       }),
       total: count.rows[0]?.total || 0,
+      url_coverage: {
+        with_url: Number(count.rows[0]?.with_url || 0),
+        without_url: Math.max(0, Number(count.rows[0]?.total || 0) - Number(count.rows[0]?.with_url || 0))
+      },
       limit,
       offset,
       hasMore: offset + rows.rowCount < Number(count.rows[0]?.total || 0)
