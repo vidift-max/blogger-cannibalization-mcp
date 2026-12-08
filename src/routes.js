@@ -1311,7 +1311,7 @@ async function loadGa4Pageviews(userId, blogId, type) {
 router.get('/integrations/blogger/pageviews', currentUser, async (req, res, next) => {
   try {
     const blogId = String(req.query.blogId || '');
-    if (!/^[1-9]\\d*$/.test(blogId)) {
+    if (!/^[1-9]\d*$/.test(blogId)) {
       return res.status(400).json({ error: 'valid_blog_id_required' });
     }
 
