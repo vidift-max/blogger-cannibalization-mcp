@@ -1320,9 +1320,12 @@ router.get('/integrations/blogger/pageviews', currentUser, async (req, res, next
       [blogId, req.user.id]
     );
     if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
+    if (!owned.rows[0].blogger_blog_id) {
+      return res.status(409).json({ error: 'blogger_blog_id_missing' });
+    }
 
     const token = await query('SELECT scopes FROM oauth_tokens WHERE user_id=$1', [req.user.id]);
-    const scopes = token.rows[0]?.scopes || [];
+    const scopes = Array.isArray(token.rows[0]?.scopes) ? token.rows[0].scopes : [];
     if (!scopes.includes(BLOGGER_SCOPE)) {
       return res.status(403).json({ error: 'blogger_pageviews_scope_required' });
     }
@@ -1348,14 +1351,22 @@ router.get('/integrations/blogger/pageviews', currentUser, async (req, res, next
     return res.json({
       blog: { id: owned.rows[0].id, name: owned.rows[0].name, url: owned.rows[0].url },
       source: 'Blogger API v3',
+      readOnly: true,
       scopeGranted: true,
       counts,
       fetchedAt: new Date().toISOString(),
       note: 'Estatísticas do blog inteiro; a API oficial do Blogger não separa visualizações por artigo ou página.'
     });
   } catch (error) {
-    if (error?.code === 403 || error?.response?.status === 403) {
+    const status = Number(error?.response?.status || error?.code);
+    if (status === 403) {
       return res.status(403).json({ error: 'blogger_pageviews_forbidden' });
+    }
+    if (status === 401) {
+      return res.status(401).json({ error: 'blogger_authorization_expired' });
+    }
+    if (status === 429) {
+      return res.status(503).json({ error: 'blogger_rate_limited' });
     }
     next(error);
   }
