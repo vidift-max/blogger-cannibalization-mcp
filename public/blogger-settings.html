@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Definições do Blogger — Blogger SEO Intelligence</title>
+<link rel="stylesheet" href="/blogger-shell.css">
+<style>
+*{box-sizing:border-box}.wrap{max-width:1120px;margin:auto;padding:18px;color:#202938;font-family:Arial,sans-serif}
+.card{background:#fff;border:1px solid #e6eaf0;border-radius:14px;padding:18px;margin:14px 0;box-shadow:0 2px 8px #1018280a}
+.muted{color:#667085;font-size:13px;line-height:1.55}.row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+select,button{font:inherit;border:1px solid #d0d5dd;border-radius:9px;padding:11px 13px;max-width:100%}
+select{width:100%;background:#fff}button{cursor:pointer;background:#2457d6;color:#fff;font-weight:700}
+button.secondary{background:#eef2f8;color:#26354d}.field{flex:1 1 280px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.setting{border:1px solid #e4e7ec;border-radius:12px;padding:14px;background:#fff}
+.setting h3{margin:0 0 7px;font-size:16px}.setting p{font-size:13px;line-height:1.5;color:#667085;margin:6px 0}
+.badge{display:inline-block;padding:4px 9px;border-radius:20px;font-size:11px;font-weight:700;background:#fff1cf;color:#805500}
+.badge.ok{background:#dcfae6;color:#067647}.badge.info{background:#eaf2ff;color:#175cd3}
+.stat{background:#f8fafc;border-radius:10px;padding:12px}.stat strong{display:block;font-size:20px}
+.notice{background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:13px;font-size:13px;line-height:1.55}
+a{color:#2457d6}.hidden{display:none}
+@media(max-width:620px){.wrap{padding:11px}.row button{width:100%}}
+</style>
+</head>
+<body>
+<main class="wrap">
+<header>
+<h1>Definições do Blogger</h1>
+<p class="muted">Inventário individual das configurações de cada blog, com diagnóstico, orientação e acesso ao painel oficial.</p>
+</header>
+<section class="card">
+<div class="row">
+<div class="field"><label for="blogSelect">Selecione o blog</label><select id="blogSelect"><option value="">Carregando blogs…</option></select></div>
+<button id="refresh" class="secondary" type="button">Atualizar informações</button>
+</div>
+<p id="status" class="muted" role="status" aria-live="polite">Carregando sua lista de blogs…</p>
+</section>
+<section class="card hidden" id="profileCard">
+<h2 id="blogName">Blog</h2>
+<p id="blogUrl" class="muted"></p>
+<div class="grid" id="facts"></div>
+<h3>Perfil editorial preliminar</h3>
+<p id="profileText" class="muted"></p>
+<p id="profileAdvice" class="muted"></p>
+<a id="openBlogger" href="https://www.blogger.com/" target="_blank" rel="noopener noreferrer">Abrir este blog no Blogger</a>
+</section>
+<section class="card">
+<h2>Configurações nativas do Blogger</h2>
+<p class="muted">Cada categoria mostra o que foi possível verificar pela integração e o que ainda precisa ser conferido no painel oficial.</p>
+<div class="grid" id="settingsGrid"></div>
+</section>
+<section class="notice">
+<strong>Precisão e segurança:</strong> a integração oficial do Blogger permite consultar dados básicos do blog e idioma/localidade, mas não expõe várias opções nativas como privacidade, autores, notificações, robots.txt, redirecionamentos, AdSense e feeds. Por isso, essas opções aparecerão como “Não verificadas pela API”, nunca como ligadas/desligadas por suposição. Esta tela é somente leitura: nenhuma configuração do Blogger será alterada.
+</section>
+<p><a href="/settings.html">← Voltar para Configurações</a></p>
+</main>
+<script src="/blogger-settings.js" defer></script><script src="/blogger-shell.js" defer></script>
+</body></html>
