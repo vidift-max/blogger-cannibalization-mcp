@@ -4,6 +4,7 @@
   const pageSize = 50;
   let offset = 0;
   let blogs = [];
+  let forceGa4Refresh = false;
   const bloggerViewsCache = new Map();
   const bloggerViewsRequests = new Map();
   const BLOGGER_VIEWS_CACHE_MS = 5 * 60 * 1000;
@@ -158,8 +159,10 @@
         type,
         q: $('search').value.trim(),
         limit: String(pageSize),
-        offset: String(offset)
+        offset: String(offset),
+        ...(forceGa4Refresh ? { refreshGa4: '1' } : {})
       });
+      forceGa4Refresh = false;
       const result = await api('/catalog?' + params.toString());
       $('items').replaceChildren();
       if (!result.items.length) {
@@ -324,7 +327,7 @@
   $('search').addEventListener('keydown', event => {
     if (event.key === 'Enter') { offset = 0; loadItems(); }
   });
-  $('refresh').addEventListener('click', () => { offset = 0; bloggerViewsCache.delete($('blogSelect').value); loadItems(); });
+  $('refresh').addEventListener('click', () => { offset = 0; forceGa4Refresh = true; bloggerViewsCache.delete($('blogSelect').value); loadItems(); });
   $('previous').addEventListener('click', () => { offset = Math.max(0, offset - pageSize); loadItems(); });
   $('next').addEventListener('click', () => { offset += pageSize; loadItems(); });
 
