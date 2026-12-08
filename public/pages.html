@@ -10,6 +10,7 @@
     .item-title{display:flex;align-items:center;gap:10px;min-height:48px}
     .item-hero-thumbnail,.item-hero-placeholder{width:64px;height:48px;flex:0 0 64px;border-radius:7px;object-fit:cover;background:#f2f4f7;display:block}
     .catalog-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap}
+    .catalog-actions{display:flex;gap:8px;flex-wrap:wrap}
     .catalog-controls{display:grid;grid-template-columns:minmax(180px,1fr) minmax(220px,2fr) auto;gap:10px;align-items:end}
     .catalog-controls label{display:grid;gap:6px;font-size:13px;font-weight:600;color:#475467}
     .catalog-controls input,.catalog-controls select{width:100%;min-width:0;padding:12px;border:1px solid #d0d5dd;border-radius:9px;background:#fff}
@@ -38,7 +39,7 @@
 <main class="wrap">
   <div class="catalog-head">
     <div><h1>Páginas</h1><p class="muted">Consulte as páginas sincronizadas do Blogger, com suas imagens de capa e informações de desempenho.</p></div>
-    <button id="refresh" type="button">Atualizar lista</button>
+    <div class="catalog-actions"><button id="syncCatalog" type="button">Sincronizar Blogger</button> <button id="refresh" type="button">Atualizar lista</button></div>
   </div>
   <section id="bloggerViews" class="card" aria-live="polite"><h2>Visualizações gerais do blog</h2><p class="muted">Carregando estatísticas oficiais do Blogger…</p></section>
   <section class="card">
