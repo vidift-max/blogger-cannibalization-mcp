@@ -21,6 +21,9 @@
       <label>Blog de destino<select id="blogSelect"><option value="">Recomendação automática</option></select></label>
       <label class="topic-field">Assunto ou pergunta<input id="topic" maxlength="500" placeholder="Ex.: Como comparar contas digitais sem tarifas" required></label>
     </div>
+    <label for="researchSources">Fontes pesquisadas pelo GPT-6 (JSON opcional)</label>
+    <textarea id="researchSources" rows="6" placeholder='[{"title":"Relatório oficial","publisher":"Instituição","url":"https://...","published_at":"2026-12-08"}]'></textarea>
+    <p class="muted">Pesquise o assunto primeiro e cole aqui as fontes confiáveis encontradas. Aceitamos até 20 fontes HTTPS; não invente referências.</p>
     <button id="generate" type="button">Analisar catálogo e gerar briefing</button>
     <p id="packageStatus" class="status" role="status" aria-live="polite">A análise consulta o catálogo sincronizado; não altera nem publica conteúdo.</p>
   </section>

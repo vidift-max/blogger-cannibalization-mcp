@@ -5,9 +5,10 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Artigos — Blogger SEO Intelligence</title>
   <link rel="stylesheet" href="/blogger-shell.css">
+  <link rel="stylesheet" href="/editorial-create.css">
   <style>
 
-    .editorial-create-link{display:inline-flex;align-items:center;border-radius:8px;background:#175cd3;color:#fff;padding:11px 15px;font-weight:600;text-decoration:none}\n    .item-title{display:flex;align-items:center;gap:10px;min-height:48px}
+    .item-title{display:flex;align-items:center;gap:10px;min-height:48px}
     .item-hero-thumbnail,.item-hero-placeholder{width:64px;height:48px;flex:0 0 64px;border-radius:7px;object-fit:cover;background:#f2f4f7;display:block}
     .catalog-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap}
     .catalog-actions{display:flex;gap:8px;flex-wrap:wrap}
@@ -39,7 +40,7 @@
 <main class="wrap">
   <div class="catalog-head">
     <div><h1>Artigos</h1><p class="muted">Consulte o conteúdo sincronizado do Blogger. Esta tela não publica nem modifica artigos.</p></div>
-    <div class="catalog-actions"><a class="editorial-create-link" href="/editorial-create.html">Criar conteúdo com Claude</a> <button id="syncCatalog" type="button">Sincronizar Blogger</button> <button id="refresh" type="button">Atualizar lista</button></div>
+    <div class="catalog-actions"><a class="editorial-create-link" href="/editorial-create.html?type=article">Criar conteúdo com Claude</a> <button id="syncCatalog" type="button">Sincronizar Blogger</button> <button id="refresh" type="button">Atualizar lista</button></div>
   </div>
   <section class="card" aria-labelledby="auditTitle">
     <h2 id="auditTitle">Auditoria SEO de conteúdo</h2>
