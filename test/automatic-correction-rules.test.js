@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { proposeFigureCaptionAlt } from '../src/automatic-correction-rules.js';
+import {
+  proposeFigureCaptionAlt,
+  proposeExternalLinkNoopener,
+  proposeArticleCorrections
+} from '../src/automatic-correction-rules.js';
 
 test('proposes alt from a single figure caption without publishing', () => {
   const html = '<figure><img src="chart.png"><figcaption>Monthly revenue by region</figcaption></figure>';
@@ -41,4 +45,44 @@ test('skips empty, missing, and overlong captions', () => {
 test('rejects invalid or oversized HTML', () => {
   assert.equal(proposeFigureCaptionAlt(null).reason, 'invalid_html');
   assert.equal(proposeFigureCaptionAlt('x'.repeat(1000001)).changed, false);
+});
+
+test('adds noopener to external HTTP links opening a new tab', () => {
+  const html = '<a href="https://example.com" target="_blank">Open</a>';
+  const result = proposeExternalLinkNoopener(html);
+  assert.equal(result.changed, true);
+  assert.equal(result.changes, 1);
+  assert.match(result.html, /target="_blank" rel="noopener"/);
+  assert.equal(result.published, false);
+});
+
+test('preserves existing rel tokens and avoids duplicate noopener', () => {
+  const html = '<a href="https://example.com" target="_blank" rel="nofollow sponsored">Open</a>';
+  const result = proposeExternalLinkNoopener(html);
+  assert.match(result.html, /rel="nofollow sponsored noopener"/);
+  assert.equal(proposeExternalLinkNoopener(result.html).changed, false);
+});
+
+test('does not alter internal, non-HTTP, or same-tab links', () => {
+  const html = '<a href="/about" target="_blank">Internal</a><a href="https://example.com">Same tab</a><a href="mailto:a@example.com" target="_blank">Mail</a>';
+  const result = proposeExternalLinkNoopener(html);
+  assert.equal(result.changed, false);
+  assert.equal(result.html, html);
+});
+
+test('does not alter links inside comments, scripts, or styles', () => {
+  const html = '<!-- <a href="https://example.com" target="_blank">x</a> --><script>const x = \'<a href="https://example.com" target="_blank">\';</script><style>.x{content:"<a href=https://example.com target=_blank>"}</style>';
+  const result = proposeExternalLinkNoopener(html);
+  assert.equal(result.changed, false);
+  assert.equal(result.html, html);
+});
+
+test('combined generator returns one review-only proposal for matching rules', () => {
+  const html = '<figure><img src="x"><figcaption>Monthly sales chart</figcaption></figure><a href="https://example.com" target="_blank">Source</a>';
+  const result = proposeArticleCorrections(html);
+  assert.equal(result.changed, true);
+  assert.equal(result.changes, 2);
+  assert.equal(result.rules.length, 2);
+  assert.equal(result.requiresReview, true);
+  assert.equal(result.published, false);
 });
