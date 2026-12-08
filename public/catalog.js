@@ -69,11 +69,15 @@
     const status = document.createElement('p');
     status.className = 'muted';
     if (error) {
-      status.textContent = error.message === 'blogger_pageviews_scope_required'
-        ? 'A conta Google precisa conceder a permissão de leitura das estatísticas do Blogger. A conexão atual foi preservada.'
-        : error.message === 'blogger_pageviews_forbidden'
-          ? 'O Google não liberou as estatísticas para esta conta. Confira se ela tem acesso ao blog selecionado.'
-          : 'Não foi possível carregar as estatísticas nativas do Blogger: ' + error.message;
+      const messages = {
+        blogger_pageviews_scope_required: 'A conexão Google ainda não registra a permissão Blogger necessária. A conexão atual foi preservada; será preciso reautorizar somente se esse erro persistir.',
+        blogger_pageviews_forbidden: 'O Google recusou a consulta. Confira se a conta conectada tem acesso a este blog.',
+        blogger_authorization_expired: 'A autorização Google expirou ou foi revogada. Reconecte a conta Google e tente novamente.',
+        blogger_rate_limited: 'O Blogger limitou temporariamente as consultas. Aguarde alguns minutos e atualize a lista.',
+        blogger_blog_id_missing: 'Este blog não possui um identificador Blogger válido associado no catálogo.'
+      };
+      status.textContent = messages[error.message] ||
+        'Não foi possível carregar as estatísticas nativas do Blogger: ' + error.message;
       panel.appendChild(status);
       return;
     }
