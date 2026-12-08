@@ -17,6 +17,7 @@
   function addFinding(map,item) {
     if(!item.url || !item.code) return;
     const key=item.url+'::'+item.code;
+    const safety=window.CorrectionClassifier.classifyCorrectionFinding(item);
     const old=map.get(key);
     if(old) {
       old.sources.add(item.source);
@@ -34,7 +35,7 @@
       priority:item.priority||'low',risk:item.risk||'unknown',action:item.action||'Investigar a causa e preparar uma correção revisável.',
       reason:item.reason||'O diagnóstico encontrou um sinal que precisa ser validado.',
       date:item.date||null,source:item.source||'diagnóstico',sources:new Set([item.source||'diagnóstico']),
-      evidence:[...(item.evidence||[])],automatic:false,savingsMs:item.savingsMs||null,savingsBytes:item.savingsBytes||null,
+      evidence:[...(item.evidence||[])],automatic:safety.automatic,classification:safety.classification,safetyLabel:safety.label,safetyReason:safety.reason,savingsMs:item.savingsMs||null,savingsBytes:item.savingsBytes||null,
       contentType:item.contentType||'conteúdo',freshness:item.freshness||null
     });
   }
@@ -118,7 +119,7 @@
     const performance=findings.filter(x=>x.code.startsWith('pagespeed:')).length;
     const repeated=[...new Set(findings.filter(x=>x.affectedCount>1).map(x=>x.code))].length;
     $('summary').replaceChildren();
-    [['Problemas encontrados',total],['Críticos e altos',high],['SEO e indexação',seo],['Desempenho',performance],['Causas repetidas',repeated],['Automáticos seguros',0]].forEach(([label,value])=>{
+    [['Problemas encontrados',total],['Críticos e altos',high],['SEO e indexação',seo],['Desempenho',performance],['Causas repetidas',repeated],['Automáticos seguros',findings.filter(x=>x.automatic).length]].forEach(([label,value])=>{
       const box=document.createElement('div');box.className='metric';const strong=document.createElement('strong');strong.textContent=value;const small=document.createElement('span');small.textContent=label;box.append(strong,small);$('summary').append(box);
     });
   }
@@ -136,12 +137,13 @@
       const title=document.createElement('h3');title.textContent=item.title;content.append(title);
       const priorityLabel=item.priority==='critical'?'Crítica':item.priority==='high'?'Alta':item.priority==='medium'?'Média':'Baixa';
       content.append(badge('Prioridade '+priorityLabel,item.priority==='critical'||item.priority==='high'?'high':item.priority==='low'?'low':''));
-      content.append(badge(item.automatic?'Automática segura':'Revisão/manual',item.automatic?'safe':''));
+      content.append(badge(item.safetyLabel||'Revisão/manual',item.automatic?'safe':item.classification==='blocked'?'high':''));
       content.append(badge(item.area));
       if(item.affectedCount>1)content.append(badge('Mesma causa em '+item.affectedCount+' URLs','high'));
       const url=document.createElement('p');url.className='muted';url.textContent=item.url+' · '+item.contentType+' · '+(item.date?new Date(item.date).toLocaleString('pt-BR'):'');content.append(url);
       const source=document.createElement('p');source.className='muted';source.textContent='Fontes: '+[...item.sources].join(' · ');content.append(source);
       const desc=document.createElement('p');desc.textContent=item.reason;content.append(desc);
+      const safetyNote=document.createElement('p');safetyNote.className='muted';safetyNote.textContent='Segurança: '+(item.safetyReason||'Revisão humana necessária.');content.append(safetyNote);
       const recommendation=document.createElement('p');recommendation.textContent='Próxima ação: '+item.action;content.append(recommendation);
       if(item.savingsMs||item.savingsBytes){const impact=document.createElement('p');impact.className='muted';impact.textContent='Economia estimada: '+(item.savingsMs?Math.round(item.savingsMs)+' ms ':'')+(item.savingsBytes?Math.round(item.savingsBytes/1024)+' KB':'');content.append(impact);}
       if(item.evidence.length){const evidence=document.createElement('p');evidence.className='muted';evidence.textContent='Evidências: '+item.evidence.slice(0,5).map(x=>typeof x==='string'?x:(x.detail||x.source||JSON.stringify(x))).join(' · ');content.append(evidence);}
