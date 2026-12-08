@@ -798,6 +798,36 @@ function downloadOriginal(item){
 
 /*
  * ============================================================
+ * GERAR PROPOSTA AUTOMÁTICA CONSERVADORA
+ * Cria backup e proposta pendente; nunca publica.
+ * ============================================================
+ */
+async function generateAndPropose(batchId, itemId, feedback, button) {
+  button.disabled = true;
+  try {
+    feedback.textContent = 'Analisando regras seguras e preparando proposta...';
+    feedback.style.color = '#687386';
+    const generated = await api(
+      `/correction-batches/${encodeURIComponent(batchId)}/items/${encodeURIComponent(itemId)}/generate`,
+      { method: 'POST', body: JSON.stringify({}) }
+    );
+    const saved = await api(
+      `/correction-batches/${encodeURIComponent(batchId)}/items/${encodeURIComponent(itemId)}/proposal`,
+      { method: 'POST', body: JSON.stringify({ html: generated.html }) }
+    );
+    feedback.textContent = saved.message || 'Proposta automática criada com backup. Revise a prévia antes de aprovar.';
+    feedback.style.color = '#287443';
+    await openBatch(batchId);
+    await loadBatches({ preserveDetail: true });
+  } catch (error) {
+    feedback.textContent = 'Nenhuma publicação foi feita: ' + error.message;
+    feedback.style.color = '#b42318';
+    button.disabled = false;
+  }
+}
+
+/*
+ * ============================================================
  * ENVIAR HTML CORRIGIDO
  *
  * Cria uma proposta pendente.
@@ -1095,6 +1125,15 @@ async function openBatch(batchId){
                 ⬇ Baixar HTML original
               </button>
 
+              ${!hasProposal && hasOriginal ? `
+                <button
+                  type="button"
+                  data-generate="${escapeHtml(item.id)}"
+                >
+                  ✨ Gerar proposta segura automaticamente
+                </button>
+              ` : ''}
+
             </div>
 
             ${
@@ -1172,6 +1211,17 @@ async function openBatch(batchId){
 
       });
 
+    });
+
+    /*
+     * Geração automática: apenas propõe correção; não publica.
+     */
+    container.querySelectorAll('[data-generate]').forEach(button => {
+      button.addEventListener('click', () => {
+        const itemId = button.dataset.generate;
+        const feedback = container.querySelector(`[data-feedback="${CSS.escape(itemId)}"]`);
+        if (feedback) generateAndPropose(batchId, itemId, feedback, button);
+      });
     });
 
     /*
