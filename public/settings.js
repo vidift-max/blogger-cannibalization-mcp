@@ -45,7 +45,7 @@
         button.hidden = true;
         return;
       }
-      if (data.proposalLifecycleReady && data.internalPageLabelsReady && data.ga4PageviewsReady && data.searchConsoleIndexingReady && data.searchConsoleInspectionErrorsReady && data.onPageAuditRunsReady && data.searchConsoleRedirectDiagnosticsReady && data.indexingRecoveryReady && data.indexingRemediationActionsReady && data.pagespeedReportsReady && data.proposalBackupIntegrityReady && data.pagespeedBatchesReady) {
+      if (data.proposalLifecycleReady && data.internalPageLabelsReady && data.ga4PageviewsReady && data.searchConsoleIndexingReady && data.searchConsoleInspectionErrorsReady && data.onPageAuditRunsReady && data.searchConsoleRedirectDiagnosticsReady && data.indexingRecoveryReady && data.indexingRemediationActionsReady && data.pagespeedReportsReady && data.proposalBackupIntegrityReady && data.pagespeedBatchesReady && data.pageProposalBackupsReady && data.catalogSchemaReconciliationReady) {
         message.textContent = 'Estrutura atualizada. Propostas, integrações e históricos de auditoria estão prontos.';
         button.hidden = true;
         return;
@@ -68,7 +68,11 @@
                     ? 'A proteção SHA-256 dos backups está pendente. Ela habilitará hashes para novas propostas; backups antigos permanecerão identificados como não verificados e não serão aprovados/restaurados automaticamente.'
                      : !data.pagespeedBatchesReady
                       ? 'A estrutura da fila persistente de auditorias PageSpeed está pendente. Ela cria somente o controle de lotes e o estado de retomada no banco.'
-                    : 'Há migrações estruturais pendentes: ' + [['010_indexing_recovery.sql', data.indexingRecoveryReady], ['011_indexing_remediation_actions.sql', data.indexingRemediationActionsReady], ['012_pagespeed_reports.sql', data.pagespeedReportsReady], ['013_proposal_backup_integrity.sql', data.proposalBackupIntegrityReady], ['014_pagespeed_batches.sql', data.pagespeedBatchesReady]].filter(([, ready]) => ready === false).map(([name]) => name).join(', ') + '. Elas criam tabelas internas de monitoramento, propostas e histórico PageSpeed, sem alterar artigos, páginas, tema, anúncios, URLs ou redirecionamentos.';
+                    : !data.pageProposalBackupsReady
+                      ? 'A estrutura de backups protegidos das páginas do Blogger está pendente. Nenhuma página publicada será alterada.'
+                    : !data.catalogSchemaReconciliationReady
+                      ? 'A correção da estrutura do catálogo está pendente. Ela restaura tabelas e colunas internas ausentes para carregar os blogs, sem alterar o conteúdo publicado.'
+                    : 'Há migrações estruturais pendentes: ' + [['010_indexing_recovery.sql', data.indexingRecoveryReady], ['011_indexing_remediation_actions.sql', data.indexingRemediationActionsReady], ['012_pagespeed_reports.sql', data.pagespeedReportsReady], ['013_proposal_backup_integrity.sql', data.proposalBackupIntegrityReady], ['014_pagespeed_batches.sql', data.pagespeedBatchesReady], ['015_page_proposal_backups.sql', data.pageProposalBackupsReady], ['016_catalog_schema_reconciliation.sql', data.catalogSchemaReconciliationReady]].filter(([, ready]) => ready === false).map(([name]) => name).join(', ') + '. Elas criam tabelas internas de monitoramento, propostas e histórico PageSpeed, sem alterar artigos, páginas, tema, anúncios, URLs ou redirecionamentos.';
       button.hidden = false;
       button.onclick = async () => {
         if (!window.confirm('Confirma aplicar as migrações estruturais pendentes no banco configurado para esta aplicação? Confirme que existe um backup recente. Nenhum artigo, página, tema, anúncio ou URL será publicado ou modificado.')) return;
