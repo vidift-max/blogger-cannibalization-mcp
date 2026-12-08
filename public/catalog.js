@@ -55,6 +55,61 @@
     await loadItems();
   }
 
+  function renderBloggerPageviews(data, error = null) {
+    const panel = $('bloggerViews');
+    if (!panel) return;
+    panel.replaceChildren();
+
+    const heading = document.createElement('h2');
+    heading.textContent = 'Visualizações gerais do blog';
+    panel.appendChild(heading);
+
+    const status = document.createElement('p');
+    status.className = 'muted';
+    if (error) {
+      status.textContent = error.message === 'blogger_pageviews_scope_required'
+        ? 'A conta Google precisa conceder a permissão de leitura das estatísticas do Blogger. A conexão atual foi preservada.'
+        : error.message === 'blogger_pageviews_forbidden'
+          ? 'O Google não liberou as estatísticas para esta conta. Confira se ela tem acesso ao blog selecionado.'
+          : 'Não foi possível carregar as estatísticas nativas do Blogger: ' + error.message;
+      panel.appendChild(status);
+      return;
+    }
+
+    const counts = data.counts || {};
+    const grid = document.createElement('div');
+    grid.className = 'native-views-grid';
+    for (const [key, label] of [
+      ['sevenDays', 'Últimos 7 dias'],
+      ['thirtyDays', 'Últimos 30 dias'],
+      ['allTime', 'Total histórico']
+    ]) {
+      const card = document.createElement('div');
+      card.className = 'native-views-metric';
+      const value = document.createElement('strong');
+      const count = counts[key];
+      value.textContent = count === null || count === undefined
+        ? '—'
+        : Number(count).toLocaleString('pt-BR');
+      const caption = document.createElement('span');
+      caption.textContent = label;
+      card.append(value, caption);
+      grid.appendChild(card);
+    }
+    status.textContent = 'Fonte: Blogger API oficial · Blog inteiro · Atualizado em ' + formatDate(data.fetchedAt) +
+      '. Esses totais não representam visualizações individuais de cada artigo ou página.';
+    panel.append(grid, status);
+  }
+
+  async function loadBloggerPageviews(blogId) {
+    try {
+      const data = await api('/integrations/blogger/pageviews?blogId=' + encodeURIComponent(blogId));
+      renderBloggerPageviews(data);
+    } catch (error) {
+      renderBloggerPageviews(null, error);
+    }
+  }
+
   async function loadItems() {
     const blogId = $('blogSelect').value;
     if (!blogId) return;
@@ -75,6 +130,7 @@
         offset: String(offset)
       });
       const result = await api('/catalog?' + params.toString());
+      await loadBloggerPageviews(blogId);
       $('items').replaceChildren();
       if (!result.items.length) {
         const row = document.createElement('tr');
