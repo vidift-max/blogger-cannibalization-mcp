@@ -103,3 +103,44 @@ test('sanitizeSyncError redacts bearer tokens and credential query parameters', 
   assert.ok(!message.includes('secret-value'));
   assert.ok(!message.includes('api-secret'));
 });
+
+test('sync preserves cached static-page HTML and marks mismatched HOME payload unavailable', async () => {
+  const statements = [];
+  const query = async (sql) => {
+    if (sql.includes('INSERT INTO blogs')) return { rows: [{ id: 41, blogger_blog_id: 'remote-1', name: 'Blog One', url: 'https://one.example' }] };
+    if (sql.includes('INSERT INTO sync_runs')) return { rows: [{ id: 91 }] };
+    return { rows: [] };
+  };
+  const pool = {
+    async connect() {
+      return {
+        async query(sql, params = []) { statements.push({ sql, params }); return { rows: [] }; },
+        release() {}
+      };
+    }
+  };
+  const homeHtml = '<div class="stf-home"><div class="stf-topbar"></div><h1>Smarter Financial Decisions Start With Better Data.</h1></div>';
+  const service = createBloggerSyncService({
+    pool, query, authForUser: async () => ({}),
+    listBlogs: async () => [{ blogger_blog_id: 'remote-1', name: 'Blog One', url: 'https://one.example' }],
+    listPosts: async () => [],
+    listPages: async () => [{
+      blogger_page_id: 'page-1', title: 'International Bank Comparison Tool',
+      url: 'https://one.example/p/international-bank-comparison-tool.html',
+      content_html: homeHtml, updated_at: '2026-12-08T00:00:00Z'
+    }],
+    stripHtml: value => value.replace(/<[^>]+>/g, ' ')
+  });
+  const result = await service.syncAllBlogs(7);
+  assert.equal(result.successful_blogs, 1);
+  const insert = statements.find(x => x.sql.includes('INSERT INTO pages'));
+  assert.ok(insert);
+  assert.equal(insert.params[5], '');
+  assert.equal(insert.params[6], '');
+  assert.equal(insert.params[9], 'content_mismatch');
+  assert.match(insert.sql, /availability_status=EXCLUDED\.availability_status/);
+  assert.match(insert.sql, /THEN pages\.content_html ELSE EXCLUDED\.content_html/);
+  const reconcile = statements.find(x => x.sql.includes('UPDATE pages SET last_seen_at'));
+  assert.ok(reconcile);
+  assert.match(reconcile.sql, /availability_status='content_mismatch'/);
+});
