@@ -61,9 +61,9 @@
       conflicts.textContent = 'Alertas de canibalização: ' + pkg.cannibalization_findings.length;
       const sync = document.createElement('p');
       sync.textContent = 'Sincronização: ' + data.catalog.sync.map(blog => blog.name + ' — ' + (blog.fresh ? 'atualizado' : 'precisa sincronizar')).join(' | ');
-      const sources = document.createElement('p');
-      sources.textContent = 'Fontes externas: ' + (pkg.external_sources.length ? pkg.external_sources.map(source => source.publisher + ': ' + source.title).join(' | ') : 'nenhuma fonte fornecida; a redação deverá sinalizar fatos que exigem pesquisa');
-      $('briefSummary').append(recommendation, related, conflicts, sync, sources);
+      const sourceSummary = document.createElement('p');
+      sourceSummary.textContent = 'Fontes externas: ' + (pkg.external_sources.length ? pkg.external_sources.map(source => source.publisher + ': ' + source.title).join(' | ') : 'nenhuma fonte fornecida; a redação deverá sinalizar fatos que exigem pesquisa');
+      $('briefSummary').append(recommendation, related, conflicts, sync, sourceSummary);
       $('briefPanel').hidden = false;
       $('packageStatus').textContent = data.editorial_warning;
     } catch (error) {
