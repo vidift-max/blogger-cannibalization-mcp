@@ -1563,6 +1563,65 @@ router.post('/pages/:pageId/labels', currentUser, requireCsrf, async (req, res, 
   }
 });
 
+// Read-only inventory of Blogger-native settings exposed by Blogger API v3.
+router.get('/integrations/blogger/settings', currentUser, async (req, res, next) => {
+  try {
+    const blogId = parsePositiveBigIntId(req.query.blogId);
+    if (!blogId) return res.status(400).json({ error: 'invalid_blog_id' });
+
+    const owned = await query(
+      'SELECT id,blogger_blog_id,name,url FROM blogs WHERE id=$1 AND user_id=$2',
+      [blogId, req.user.id]
+    );
+    if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
+
+    const auth = await authForUser(req.user.id);
+    const api = google.blogger({ version: 'v3', auth });
+    const response = await api.blogs.get({
+      blogId: owned.rows[0].blogger_blog_id
+    });
+    const blog = response.data || {};
+    const locale = blog.locale || {};
+
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({
+      blog: {
+        id: String(blog.id || owned.rows[0].blogger_blog_id),
+        localId: String(owned.rows[0].id),
+        name: String(blog.name || owned.rows[0].name || ''),
+        description: stripHtml(String(blog.description || '')).slice(0, 5000),
+        url: String(blog.url || owned.rows[0].url || ''),
+        published: blog.published || null,
+        updated: blog.updated || null,
+        postsCount: Number.isFinite(Number(blog.posts?.totalItems)) ? Number(blog.posts.totalItems) : null,
+        pagesCount: Number.isFinite(Number(blog.pages?.totalItems)) ? Number(blog.pages.totalItems) : null,
+        locale: {
+          language: String(locale.language || ''),
+          country: String(locale.country || ''),
+          variant: String(locale.variant || '')
+        }
+      },
+      source: 'Blogger API v3',
+      readOnly: true,
+      unsupportedNativeSettings: [
+        'privacy_visibility',
+        'custom_domain_and_https_redirect',
+        'permissions_and_authors',
+        'comments_and_email_notifications',
+        'timezone_and_date_formats',
+        'search_description_toggle',
+        'custom_404_and_redirects',
+        'robots_txt_and_robots_header_tags',
+        'ads_txt_and_adsense',
+        'feed_configuration'
+      ],
+      message: 'A API oficial expõe os dados básicos e o locale do blog, mas não fornece leitura/edição para várias opções nativas exibidas no painel Blogger. Essas opções serão apresentadas como não verificadas, nunca como ativadas ou desativadas por suposição.'
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.get('/blogs', currentUser, async (req, res, next) => {
   try {
     const auth = await authForUser(req.user.id);
