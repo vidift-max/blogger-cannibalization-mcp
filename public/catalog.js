@@ -5,6 +5,7 @@
   let offset = 0;
   let blogs = [];
   const bloggerViewsCache = new Map();
+  const bloggerViewsRequests = new Map();
   const BLOGGER_VIEWS_CACHE_MS = 5 * 60 * 1000;
 
   function message(text, error = false) {
@@ -124,11 +125,18 @@
       panel.append(heading, status);
     }
     try {
-      const data = await api('/integrations/blogger/pageviews?blogId=' + encodeURIComponent(blogId));
+      let request = bloggerViewsRequests.get(blogId);
+      if (!request || force) {
+        request = api('/integrations/blogger/pageviews?blogId=' + encodeURIComponent(blogId));
+        bloggerViewsRequests.set(blogId, request);
+      }
+      const data = await request;
       bloggerViewsCache.set(blogId, { data, savedAt: Date.now() });
       if ($('blogSelect').value === blogId) renderBloggerPageviews(data);
     } catch (error) {
       if ($('blogSelect').value === blogId) renderBloggerPageviews(null, error);
+    } finally {
+      if (bloggerViewsRequests.get(blogId)) bloggerViewsRequests.delete(blogId);
     }
   }
 
