@@ -75,6 +75,22 @@ export function createBloggerSyncService({
           listPosts(auth, blog.blogger_blog_id),
           listPages(auth, blog.blogger_blog_id)
         ]);
+        const postsWithUrl = posts.filter(post => typeof post.url === 'string' && post.url.trim()).length;
+        const postsWithoutUrl = Math.max(0, posts.length - postsWithUrl);
+        const postStatuses = posts.reduce((counts, post) => {
+          const status = typeof post.status === 'string' && post.status.trim()
+            ? post.status.trim().toUpperCase()
+            : 'UNKNOWN';
+          counts[status] = (counts[status] || 0) + 1;
+          return counts;
+        }, {});
+        console.info('[blogger-sync-inventory]', JSON.stringify({
+          blogId: String(blog.id),
+          postsSeen: posts.length,
+          postsWithUrl,
+          postsWithoutUrl,
+          postStatuses
+        }));
         const client = await pool.connect();
         try {
           await client.query('BEGIN');
@@ -182,7 +198,9 @@ export function createBloggerSyncService({
           );
           await client.query('COMMIT');
           results.push({ blog_id: blog.id, name: blog.name, status: 'success',
-            posts_seen: posts.length, pages_seen: pages.length,
+            posts_seen: posts.length, posts_with_url: postsWithUrl,
+            posts_without_url: postsWithoutUrl, post_statuses: postStatuses,
+            pages_seen: pages.length,
             content_mismatch_pages: contentMismatchPageIds.length });
         } catch (error) {
           await client.query('ROLLBACK');
