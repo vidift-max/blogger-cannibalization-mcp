@@ -1,10 +1,10 @@
 const ALLOWED_TAGS = new Set(['p','h2','h3','h4','ul','ol','li','strong','em','b','i','blockquote','a','table','thead','tbody','tr','th','td','br','hr']);
-const BLOCKED_TAG = /<(?!\\/?(?:p|h2|h3|h4|ul|ol|li|strong|em|b|i|blockquote|a|table|thead|tbody|tr|th|td|br|hr)\\b)[a-z][^>]*>/i;
-const DANGEROUS_ATTRIBUTE = /\\s(?:on[a-z]+|style|srcdoc)\\s*=/i;
-const UNSAFE_URL = /(?:href|src)\\s*=\\s*["']?\\s*(?:javascript:|data:|vbscript:)/i;
+const BLOCKED_TAG = /<(?!\/?(?:p|h2|h3|h4|ul|ol|li|strong|em|b|i|blockquote|a|table|thead|tbody|tr|th|td|br|hr)\b)[a-z][^>]*>/i;
+const DANGEROUS_ATTRIBUTE = /\s(?:on[a-z]+|style|srcdoc)\s*=/i;
+const UNSAFE_URL = /(?:href|src)\s*=\s*["']?\s*(?:javascript:|data:|vbscript:)/i;
 
 function cleanText(value, max = 4000) {
-  return String(value ?? '').replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F]/g, '').trim().slice(0, max);
+  return String(value ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim().slice(0, max);
 }
 
 export function buildClaudeEditorialPackage({ topic, contentType = 'article', targetBlog = null, blogs = [], brief, sources = [] }) {
@@ -44,7 +44,7 @@ export function buildClaudeEditorialPackage({ topic, contentType = 'article', ta
     'Use apenas HTML semântico nos campos body_html/answer_html/conclusion. Não inclua tags de documento, CSS, atributos de evento, scripts, iframes ou formulários.',
     'BRIEFING JSON:',
     JSON.stringify(editorialBrief, null, 2)
-  ].join('\\n\\n');
+  ].join('\n\n');
   return { ...editorialBrief, prompt_for_claude: prompt, copy_only_this_to_claude: true };
 }
 
