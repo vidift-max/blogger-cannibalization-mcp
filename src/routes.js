@@ -1089,6 +1089,33 @@ router.post(
 
 
 router.post(
+  '/blogs/:blogId/sync',
+  currentUser,
+  requireCsrf,
+  async (req, res, next) => {
+    try {
+      const blogId = parsePositiveBigIntId(req.params.blogId);
+      if (!blogId) return res.status(400).json({ error: 'invalid_blog_id' });
+      const owned = await query(
+        'SELECT blogger_blog_id FROM blogs WHERE id=$1 AND user_id=$2',
+        [blogId, req.user.id]
+      );
+      if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
+      const result = await bloggerSync.syncBlog(req.user.id, owned.rows[0].blogger_blog_id);
+      await audit(req.user.id, 'single_blog_synced', {
+        blogId: String(blogId),
+        successfulBlogs: result.successful_blogs,
+        failedBlogs: result.failed_blogs
+      });
+      res.setHeader('Cache-Control', 'no-store');
+      return res.json(result);
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.post(
   '/blogs/sync-all',
   currentUser,
   requireCsrf,
