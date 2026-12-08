@@ -4,6 +4,7 @@ import { countChangedSections } from './diff-count.js';
 import { compareProposalRemoteHtml } from './proposal-lifecycle.js';
 import { parsePositiveBigIntId } from './route-ids.js';
 import { proposeArticleCorrections, inspectAutomaticCorrectionCandidates } from './automatic-correction-rules.js';
+import { validateLivePageIdentity } from './page-identity.js';
 
 export function createPageProposalsRouter({ pool, query, currentUser, requireCsrf, authForUser, getPage, updatePage, stripHtml, audit }) {
   const router = express.Router();
@@ -54,29 +55,75 @@ export function createPageProposalsRouter({ pool, query, currentUser, requireCsr
     } catch(error){ next(error); }
   });
 
+  // Busca o HTML publicado diretamente no Blogger e confere a identidade antes de exibi-lo.
+  router.get('/pages/:pageId/original', currentUser, async(req,res,next)=>{
+    try{
+      const pageId=parsePositiveBigIntId(req.params.pageId);
+      if(!pageId) return res.status(400).json({error:'invalid_page_id'});
+      const result=await query(
+        `SELECT p.id,p.title,p.url,p.blogger_page_id,p.content_html,p.availability_status,b.blogger_blog_id
+         FROM pages p JOIN blogs b ON b.id=p.blog_id
+         WHERE p.id=$1 AND p.user_id=$2 AND b.user_id=$2`,
+        [pageId,req.user.id]);
+      if(!result.rowCount) return res.status(404).json({error:'page_not_found'});
+      const catalog=result.rows[0];
+      if(catalog.availability_status!=='available')
+        return res.status(409).json({error:'page_not_available',message:'Sincronize esta página antes de carregar o HTML.'});
+      const auth=await authForUser(req.user.id);
+      const live=await getPage(auth,catalog.blogger_blog_id,catalog.blogger_page_id);
+      const identity=validateLivePageIdentity(catalog,live);
+      if(!identity.matches) return res.status(409).json({
+        error:'page_identity_mismatch',
+        reason:identity.reason,
+        message:'A identidade da página retornada pelo Blogger não corresponde ao catálogo sincronizado. O HTML não foi carregado. Atualize a sincronização e tente novamente.'
+      });
+      res.setHeader('Cache-Control','no-store');
+      return res.json({
+        ok:true,
+        page:{id:String(catalog.id),title:live.title,url:live.url,updated:live.updated||null},
+        html:live.content,
+        cacheMatches:compareProposalRemoteHtml(live.content,catalog.content_html||'').matches,
+        message:'Identidade confirmada pelo ID, título e URL diretamente no Blogger.'
+      });
+    }catch(error){next(error);}
+  });
+
   // Geração local e somente de prévia: não cria backup nem escreve no Blogger.
   router.post('/pages/:pageId/generate', currentUser, requireCsrf, async(req,res,next)=>{
     try{
       const pageId=parsePositiveBigIntId(req.params.pageId);
       if(!pageId) return res.status(400).json({error:'invalid_page_id'});
       const result=await query(
-        `SELECT p.id,p.content_html,p.availability_status
+        `SELECT p.id,p.title,p.url,p.blogger_page_id,p.content_html,p.availability_status,b.blogger_blog_id
          FROM pages p JOIN blogs b ON b.id=p.blog_id
          WHERE p.id=$1 AND p.user_id=$2 AND b.user_id=$2`,
         [pageId,req.user.id]);
       if(!result.rowCount) return res.status(404).json({error:'page_not_found'});
-      if(result.rows[0].availability_status!=='available')
+      const catalog=result.rows[0];
+      if(catalog.availability_status!=='available')
         return res.status(409).json({error:'page_not_available',message:'Sincronize esta página antes de gerar uma proposta.'});
-      const generated=proposeArticleCorrections(result.rows[0].content_html||'');
+      const auth=await authForUser(req.user.id);
+      const live=await getPage(auth,catalog.blogger_blog_id,catalog.blogger_page_id);
+      const identity=validateLivePageIdentity(catalog,live);
+      if(!identity.matches) return res.status(409).json({
+        error:'page_identity_mismatch',reason:identity.reason,
+        message:'A identidade da página retornada pelo Blogger não corresponde ao catálogo sincronizado. Atualize a sincronização antes de gerar uma proposta.'
+      });
+      if(!compareProposalRemoteHtml(live.content,catalog.content_html||'').matches) return res.status(409).json({
+        error:'page_sync_stale',
+        message:'O HTML publicado difere do catálogo sincronizado. A análise automática foi bloqueada para não examinar nem propor alterações sobre uma versão desatualizada. Sincronize o blog e tente novamente.'
+      });
+      const sourceHtml=live.content;
+      const generated=proposeArticleCorrections(sourceHtml);
       if(!generated.changed) return res.status(422).json({
         error:'no_safe_rule_match',
         message:'Nenhuma das regras automáticas conservadoras encontrou correspondência. O HTML permaneceu inalterado.',
         reason:generated.reason,
-        diagnostics:inspectAutomaticCorrectionCandidates(result.rows[0].content_html||'').diagnostics
+        diagnostics:inspectAutomaticCorrectionCandidates(sourceHtml).diagnostics
       });
       res.setHeader('Cache-Control','no-store');
       return res.json({
-        ok:true,html:generated.html,changes:generated.changes,
+        ok:true,html:generated.html,changes:generated.changes,page:{id:String(catalog.id),title:live.title,url:live.url},
         rules:generated.rules,requiresReview:true,published:false,
         message:'Prévia gerada. Revise o HTML; nada foi salvo como proposta ou enviado ao Blogger.'
       });
