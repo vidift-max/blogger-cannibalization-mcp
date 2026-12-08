@@ -112,10 +112,12 @@ export function createBloggerSyncService({
           }
 
           const pageIds = [];
+          const contentMismatchPageIds = [];
           for (const page of pages) {
             pageIds.push(String(page.blogger_page_id));
             const html = page.content_html || '';
             const contentMismatch = isStaticPageHomepagePayload({ url: page.url }, html);
+            if (contentMismatch) contentMismatchPageIds.push(String(page.blogger_page_id));
             const safeHtml = contentMismatch ? '' : html;
             await client.query(
               `INSERT INTO pages(
@@ -180,7 +182,8 @@ export function createBloggerSyncService({
           );
           await client.query('COMMIT');
           results.push({ blog_id: blog.id, name: blog.name, status: 'success',
-            posts_seen: posts.length, pages_seen: pages.length });
+            posts_seen: posts.length, pages_seen: pages.length,
+            content_mismatch_pages: contentMismatchPageIds.length });
         } catch (error) {
           await client.query('ROLLBACK');
           throw error;
