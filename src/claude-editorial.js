@@ -87,7 +87,65 @@ function containsBlockedMarkup(html) {
   return tags.some(tag => !ALLOWED_TAGS.has(tag));
 }
 
-export function validateClaudeEditorialResponse(input) {
+
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, character => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[character]);
+}
+
+// Rebuilds markup from an allow-list. All model-supplied attributes are discarded;
+// only safe HTTPS or root-relative links survive, with a fixed rel policy.
+export function sanitizeEditorialHtml(input) {
+  const source = String(input ?? '').replace(/<!--[\\s\\S]*?-->/g, '');
+  return source.replace(/<\\/?([a-z][a-z0-9:-]*)\\b([^>]*)>/gi, (whole, rawTag, rawAttributes) => {
+    const tag = rawTag.toLowerCase();
+    if (!ALLOWED_TAGS.has(tag)) return '';
+    const closing = /^<\\//.test(whole);
+    if (closing) return ['br','hr'].includes(tag) ? '' : `</${tag}>`;
+    if (tag === 'br' || tag === 'hr') return `<${tag}>`;
+    if (tag !== 'a') return `<${tag}>`;
+    const hrefMatch = String(rawAttributes).match(/\\bhref\\s*=\\s*(?:"([^"]*)"|'([^']*)')/i);
+    const href = hrefMatch ? (hrefMatch[1] ?? hrefMatch[2] ?? '').trim() : '';
+    const safeHref = /^(https:\\/\\/|\\/)(?!\\/)/i.test(href) && !/[\\u0000-\\u0020\\\\]/.test(href) && !/[&<>]/.test(href);
+    return safeHref ? `<a href="${escapeHtml(href)}" rel="nofollow noopener noreferrer">` : '<a>';
+  });
+}
+
+export function buildEditorialDraft(content) {
+  const validation = validateClaudeEditorialResponse(content);
+  if (!validation.valid) throw new Error('invalid_editorial_content');
+  const value = validation.content;
+  const sections = value.sections.map(section =>
+    `<section><h2>${escapeHtml(section.heading)}</h2>${sanitizeEditorialHtml(section.body_html)}</section>`
+  ).join('\\n');
+  const faq = (value.faq || []).map(item =>
+    `<section><h3>${escapeHtml(item.question)}</h3>${sanitizeEditorialHtml(item.answer_html)}</section>`
+  ).join('\\n');
+  const conclusion = value.conclusion
+    ? `<section><h2>Conclusão</h2>${sanitizeEditorialHtml(value.conclusion)}</section>`
+    : '';
+  const renderedHtml = [
+    `<article><header><h1>${escapeHtml(value.title)}</h1><p>${escapeHtml(value.excerpt)}</p></header>`,
+    sections, faq ? `<section><h2>Perguntas frequentes</h2>${faq}</section>` : '',
+    conclusion, '</article>'
+  ].join('\\n');
+  let sources = [];
+  try { sources = normalizeEditorialSources(value.sources || []); } catch { throw new Error('invalid_editorial_sources'); }
+  return {
+    contentType: value.content_type,
+    title: cleanText(value.title, 300),
+    slugSuggestion: cleanText(value.slug_suggestion, 200),
+    metaDescription: cleanText(value.meta_description, 2000),
+    excerpt: cleanText(value.excerpt, 2000),
+    renderedHtml,
+    sources,
+    internalLinkSuggestions: Array.isArray(value.internal_link_suggestions) ? value.internal_link_suggestions.slice(0, 100) : [],
+    editorialNotes: Array.isArray(value.editorial_notes) ? value.editorial_notes.slice(0, 100) : [],
+    content: value
+  };
+}
+\nexport function validateClaudeEditorialResponse(input) {
   let value;
   try { value = typeof input === 'string' ? JSON.parse(input) : input; }
   catch { return { valid: false, errors: ['invalid_json'], content: null }; }
