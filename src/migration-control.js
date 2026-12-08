@@ -56,22 +56,44 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
     );
     const definition = result.rows[0]?.definition || '';
     const proposalLifecycleReady = definition.includes('applying') && definition.includes('restoring');
-    const migration = await pool.query(
-      `SELECT
-         EXISTS(SELECT 1 FROM schema_migrations WHERE filename='004_internal_page_labels.sql') AS internal_page_labels_ready,
-         EXISTS(SELECT 1 FROM schema_migrations WHERE filename='005_ga4_pageviews.sql') AS ga4_pageviews_ready,
-         EXISTS(SELECT 1 FROM schema_migrations WHERE filename='006_search_console_indexing.sql') AS search_console_indexing_ready,
-         EXISTS(SELECT 1 FROM schema_migrations WHERE filename='007_search_console_inspection_errors.sql') AS search_console_inspection_errors_ready,
-         EXISTS(SELECT 1 FROM schema_migrations WHERE filename='008_on_page_audit_runs.sql') AS on_page_audit_runs_ready,
-         EXISTS(SELECT 1 FROM schema_migrations WHERE filename='009_search_console_redirect_diagnostics.sql') AS search_console_redirect_diagnostics_ready,
-         EXISTS(SELECT 1 FROM schema_migrations WHERE filename='010_indexing_recovery.sql') AS indexing_recovery_ready,
-         EXISTS(SELECT 1 FROM schema_migrations WHERE filename='011_indexing_remediation_actions.sql') AS indexing_remediation_actions_ready,
-         EXISTS(SELECT 1 FROM schema_migrations WHERE filename='012_pagespeed_reports.sql') AS pagespeed_reports_ready,
-         EXISTS(SELECT 1 FROM schema_migrations WHERE filename='013_proposal_backup_integrity.sql') AS proposal_backup_integrity_ready,
-         EXISTS(SELECT 1 FROM schema_migrations WHERE filename='014_pagespeed_batches.sql') AS pagespeed_batches_ready,
-         EXISTS(SELECT 1 FROM schema_migrations WHERE filename='015_page_proposal_backups.sql') AS page_proposal_backups_ready,
-         EXISTS(SELECT 1 FROM schema_migrations WHERE filename='016_catalog_schema_reconciliation.sql') AS catalog_schema_reconciliation_ready`
+    // A legacy/restored Neon database may not yet have the migration ledger.
+    // Treat that state as pending instead of failing the status endpoint; the
+    // explicit POST /apply runner creates the ledger under its advisory lock.
+    const ledger = await pool.query(
+      `SELECT to_regclass('public.schema_migrations') IS NOT NULL AS ready`
     );
+    const migration = ledger.rows[0]?.ready
+      ? await pool.query(
+          `SELECT
+             EXISTS(SELECT 1 FROM schema_migrations WHERE filename='004_internal_page_labels.sql') AS internal_page_labels_ready,
+             EXISTS(SELECT 1 FROM schema_migrations WHERE filename='005_ga4_pageviews.sql') AS ga4_pageviews_ready,
+             EXISTS(SELECT 1 FROM schema_migrations WHERE filename='006_search_console_indexing.sql') AS search_console_indexing_ready,
+             EXISTS(SELECT 1 FROM schema_migrations WHERE filename='007_search_console_inspection_errors.sql') AS search_console_inspection_errors_ready,
+             EXISTS(SELECT 1 FROM schema_migrations WHERE filename='008_on_page_audit_runs.sql') AS on_page_audit_runs_ready,
+             EXISTS(SELECT 1 FROM schema_migrations WHERE filename='009_search_console_redirect_diagnostics.sql') AS search_console_redirect_diagnostics_ready,
+             EXISTS(SELECT 1 FROM schema_migrations WHERE filename='010_indexing_recovery.sql') AS indexing_recovery_ready,
+             EXISTS(SELECT 1 FROM schema_migrations WHERE filename='011_indexing_remediation_actions.sql') AS indexing_remediation_actions_ready,
+             EXISTS(SELECT 1 FROM schema_migrations WHERE filename='012_pagespeed_reports.sql') AS pagespeed_reports_ready,
+             EXISTS(SELECT 1 FROM schema_migrations WHERE filename='013_proposal_backup_integrity.sql') AS proposal_backup_integrity_ready,
+             EXISTS(SELECT 1 FROM schema_migrations WHERE filename='014_pagespeed_batches.sql') AS pagespeed_batches_ready,
+             EXISTS(SELECT 1 FROM schema_migrations WHERE filename='015_page_proposal_backups.sql') AS page_proposal_backups_ready,
+             EXISTS(SELECT 1 FROM schema_migrations WHERE filename='016_catalog_schema_reconciliation.sql') AS catalog_schema_reconciliation_ready`
+        )
+      : { rows: [{
+          internal_page_labels_ready: false,
+          ga4_pageviews_ready: false,
+          search_console_indexing_ready: false,
+          search_console_inspection_errors_ready: false,
+          on_page_audit_runs_ready: false,
+          search_console_redirect_diagnostics_ready: false,
+          indexing_recovery_ready: false,
+          indexing_remediation_actions_ready: false,
+          pagespeed_reports_ready: false,
+          proposal_backup_integrity_ready: false,
+          pagespeed_batches_ready: false,
+          page_proposal_backups_ready: false,
+          catalog_schema_reconciliation_ready: false
+        }] };
     const internalPageLabelsReady = migration.rows[0]?.internal_page_labels_ready === true;
     const ga4PageviewsReady = migration.rows[0]?.ga4_pageviews_ready === true;
     const searchConsoleIndexingReady = migration.rows[0]?.search_console_indexing_ready === true;
