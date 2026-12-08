@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { isStaticPageHomepagePayload } from './page-content-identity.js';
 
 /*
  * Full Blogger inventory scan with incremental database writes.
@@ -114,28 +115,32 @@ export function createBloggerSyncService({
           for (const page of pages) {
             pageIds.push(String(page.blogger_page_id));
             const html = page.content_html || '';
+            const contentMismatch = isStaticPageHomepagePayload({ url: page.url }, html);
+            const safeHtml = contentMismatch ? '' : html;
             await client.query(
               `INSERT INTO pages(
                  user_id, blog_id, blogger_page_id, title, url,
                  content_html, content_text, updated_at,
                  first_seen_at, last_seen_at, missing_at,
                  availability_status, content_hash
-               ) VALUES($1,$2,$3,$4,$5,$6,$7,$8,now(),now(),NULL,'available',$9)
+               ) VALUES($1,$2,$3,$4,$5,$6,$7,$8,now(),now(),NULL,$10,$9)
                ON CONFLICT(user_id, blog_id, blogger_page_id)
                DO UPDATE SET
                  title=EXCLUDED.title, url=EXCLUDED.url,
-                 content_html=EXCLUDED.content_html,
-                 content_text=EXCLUDED.content_text,
-                 updated_at=EXCLUDED.updated_at, last_seen_at=now(),
-                 missing_at=NULL, availability_status='available',
-                 content_hash=EXCLUDED.content_hash
+                 content_html=CASE WHEN EXCLUDED.availability_status='content_mismatch' THEN pages.content_html ELSE EXCLUDED.content_html END,
+                 content_text=CASE WHEN EXCLUDED.availability_status='content_mismatch' THEN pages.content_text ELSE EXCLUDED.content_text END,
+                 updated_at=CASE WHEN EXCLUDED.availability_status='content_mismatch' THEN pages.updated_at ELSE EXCLUDED.updated_at END,
+                 last_seen_at=now(), missing_at=NULL,
+                 availability_status=EXCLUDED.availability_status,
+                 content_hash=CASE WHEN EXCLUDED.availability_status='content_mismatch' THEN pages.content_hash ELSE EXCLUDED.content_hash END
                WHERE pages.content_hash IS DISTINCT FROM EXCLUDED.content_hash
                   OR pages.availability_status <> 'available'
                   OR pages.url IS DISTINCT FROM EXCLUDED.url
                   OR pages.title IS DISTINCT FROM EXCLUDED.title
                   OR pages.updated_at IS DISTINCT FROM EXCLUDED.updated_at`,
               [userId, blog.id, page.blogger_page_id, page.title || '',
-                page.url || '', html, stripHtml(html), toDate(page.updated_at), digest(html)]
+                page.url || '', safeHtml, stripHtml(safeHtml), toDate(page.updated_at), digest(safeHtml),
+                contentMismatch ? 'content_mismatch' : 'available']
             );
           }
 
@@ -145,7 +150,8 @@ export function createBloggerSyncService({
             [userId, blog.id, postIds]
           );
           await client.query(
-            `UPDATE pages SET last_seen_at=now(), missing_at=NULL, availability_status='available'
+            `UPDATE pages SET last_seen_at=now(), missing_at=NULL,
+               availability_status=CASE WHEN availability_status='content_mismatch' THEN availability_status ELSE 'available' END
              WHERE user_id=$1 AND blog_id=$2 AND blogger_page_id = ANY($3::text[])`,
             [userId, blog.id, pageIds]
           );
