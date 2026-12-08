@@ -128,6 +128,13 @@ export function createPageProposalsRouter({ pool, query, currentUser, requireCsr
     }catch(error){
       if(claimed&&!remoteWriteStarted&&row?.id){
         try{await query(`UPDATE page_backups SET status='pending' WHERE id=$1 AND user_id=$2 AND status='applying'`,[row.id,req.user.id]);}catch{}
+      } else if(claimed&&remoteWriteStarted&&row?.id){
+        // Once a remote write may have started, never return the proposal to pending automatically.
+        // Force a fresh manual read of the Blogger page before any retry.
+        try{
+          await query(`UPDATE page_backups SET status='verification_failed' WHERE id=$1 AND user_id=$2 AND status='applying'`,[row.id,req.user.id]);
+          await audit(req.user.id,'page_proposal_write_outcome_uncertain',{proposalId:String(row.id),pageId:String(row.page_id)});
+        }catch{}
       }
       next(error);
     }
@@ -177,6 +184,12 @@ export function createPageProposalsRouter({ pool, query, currentUser, requireCsr
       claimed=false;return res.json({ok:true,restored:true,verified:true});
     }catch(error){
       if(claimed&&!writeStarted&&row?.id){try{await query(`UPDATE page_backups SET status='applied' WHERE id=$1 AND user_id=$2 AND status='restoring'`,[row.id,req.user.id]);}catch{}}
+      else if(claimed&&writeStarted&&row?.id){
+        try{
+          await query(`UPDATE page_backups SET status='verification_failed' WHERE id=$1 AND user_id=$2 AND status='restoring'`,[row.id,req.user.id]);
+          await audit(req.user.id,'page_restore_write_outcome_uncertain',{proposalId:String(row.id),pageId:String(row.page_id)});
+        }catch{}
+      }
       next(error);
     }
   });
