@@ -1181,7 +1181,7 @@ async function loadGa4Pageviews(userId, blogId, type, { force = false } = {}) {
     throw error;
   }
   if (!blog?.ga4_property_id) {
-    console.info('[ga4-pageviews-refresh]', JSON.stringify({ outcome: 'skipped', reason: 'property_not_mapped' }));
+    console.info('[ga4-pageviews-refresh]', JSON.stringify({ outcome: 'skipped', reason: 'property_not_mapped', blogId: String(blogId), contentType: type }));
     return { available: false, counts: new Map() };
   }
 
@@ -1216,7 +1216,7 @@ async function loadGa4Pageviews(userId, blogId, type, { force = false } = {}) {
     Date.now() - new Date(newest).getTime() < 6 * 60 * 60 * 1000;
 
   if (cacheFresh && !force) {
-    console.info('[ga4-pageviews-refresh]', JSON.stringify({ outcome: 'skipped', reason: 'cache_fresh' }));
+    console.info('[ga4-pageviews-refresh]', JSON.stringify({ outcome: 'skipped', reason: 'cache_fresh', blogId: String(blogId), contentType: type, contentUrls: expectedKeys.size, cachedUrls: cachedKeys.size }));
   }
 
   if (force || !cacheFresh) {
@@ -1264,7 +1264,12 @@ async function loadGa4Pageviews(userId, blogId, type, { force = false } = {}) {
       if (offset < totalRows) throw new Error('GA4 report pagination was incomplete');
 
       const counts = mapGa4PageviewRows(reportRows);
-      console.info('[ga4-pageviews-refresh]', JSON.stringify({ outcome: 'success', reportRows: reportRows.length, contentUrls: expectedKeys.size }));
+      const matchedContentUrls = [...expectedKeys].filter(key => counts.has(key)).length;
+      console.info('[ga4-pageviews-refresh]', JSON.stringify({
+        outcome: 'success', blogId: String(blogId), contentType: type,
+        reportRows: reportRows.length, contentUrls: expectedKeys.size,
+        matchedContentUrls, unmatchedContentUrls: Math.max(0, expectedKeys.size - matchedContentUrls)
+      }));
       const end = new Date();
       const start = new Date(end);
       start.setUTCDate(start.getUTCDate() - 27);
