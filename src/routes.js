@@ -1329,9 +1329,12 @@ router.get('/integrations/blogger/pageviews', currentUser, async (req, res, next
 
     const auth = await authForUser(req.user.id);
     const blogger = google.blogger({ version: 'v3', auth });
-    const response = await blogger.pageViews.get({
-      blogId: String(owned.rows[0].blogger_blog_id),
-      range: ['7DAYS', '30DAYS', 'all']
+    const bloggerBlogId = String(owned.rows[0].blogger_blog_id);
+    const responses = await Promise.all(['7DAYS', '30DAYS', 'all'].map(range =>
+      blogger.pageViews.get({ blogId: bloggerBlogId, range })
+    ));
+    const counts = normalizeBloggerPageViews({
+      counts: responses.flatMap(item => item.data?.counts || [])
     });
 
     res.setHeader('Cache-Control', 'no-store');
@@ -1339,7 +1342,7 @@ router.get('/integrations/blogger/pageviews', currentUser, async (req, res, next
       blog: { id: owned.rows[0].id, name: owned.rows[0].name, url: owned.rows[0].url },
       source: 'Blogger API v3',
       scopeGranted: true,
-      counts: normalizeBloggerPageViews(response.data),
+      counts,
       fetchedAt: new Date().toISOString(),
       note: 'Estatísticas do blog inteiro; a API oficial do Blogger não separa visualizações por artigo ou página.'
     });
