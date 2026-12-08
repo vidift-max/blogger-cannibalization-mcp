@@ -2643,6 +2643,24 @@ router.post(
          WHERE id=$1 AND user_id=$2`,
         [row.id, req.user.id]
       );
+      // Synchronize any linked correction batch only after the Blogger update and proposal state are confirmed.
+      await client.query(
+        `WITH affected AS (
+           UPDATE correction_batch_items
+           SET status='published', updated_at=now()
+           WHERE proposal_id=$1
+           RETURNING batch_id
+         )
+         UPDATE correction_batches cb
+         SET total_items=(SELECT COUNT(*) FROM correction_batch_items WHERE batch_id=cb.id),
+             pending_items=(SELECT COUNT(*) FROM correction_batch_items WHERE batch_id=cb.id AND status='pending'),
+             approved_items=(SELECT COUNT(*) FROM correction_batch_items WHERE batch_id=cb.id AND status='approved'),
+             published_items=(SELECT COUNT(*) FROM correction_batch_items WHERE batch_id=cb.id AND status='published'),
+             rejected_items=(SELECT COUNT(*) FROM correction_batch_items WHERE batch_id=cb.id AND status='rejected'),
+             updated_at=now()
+         WHERE cb.id IN (SELECT batch_id FROM affected)`,
+        [row.id]
+      );
       await client.query(
         `INSERT INTO audit_events(user_id,event_type,details)
          VALUES($1,'proposal_applied',$2)`,

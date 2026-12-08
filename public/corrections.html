@@ -229,6 +229,12 @@ Organize as correções dos artigos em lotes separados e acompanhe o histórico.
 
   </div>
 
+  <div class="item-actions">
+    <button id="selectPending" class="secondary" type="button">Selecionar todas as propostas pendentes</button>
+    <button id="clearApproval" class="secondary" type="button">Limpar seleção</button>
+    <button id="approveSelected" type="button" disabled>Aprovar e publicar selecionadas no Blogger</button>
+    <p id="approvalMessage" class="muted" role="status"></p>
+  </div>
   <div id="detailItems"></div>
 
 </section>
@@ -247,6 +253,7 @@ const detailCard = document.getElementById('detailCard');
 
 let blogs = [];
 let currentBatchId = null;
+let selectedApprovalIds = new Set();
 
 /*
  * ============================================================
@@ -344,6 +351,76 @@ function escapeHtml(value){
 
   })[char]);
 
+}
+
+/* Prévia textual limitada para manter a tela leve no tablet. */
+function previewHtml(value){
+  const source = String(value ?? '');
+  const limit = 12000;
+  const excerpt = source.slice(0, limit);
+  return escapeHtml(excerpt) + (source.length > limit
+    ? '\n\n[Prévia limitada a 12.000 caracteres. O arquivo completo continua preservado no backup.]'
+    : '');
+}
+
+function updateApprovalControls(){
+  const button = document.getElementById('approveSelected');
+  const count = selectedApprovalIds.size;
+  button.disabled = count === 0;
+  button.textContent = count
+    ? `Aprovar e publicar ${count} selecionada(s) no Blogger`
+    : 'Aprovar e publicar selecionadas no Blogger';
+}
+
+async function approveSelectedProposals(){
+  const checks = [...document.querySelectorAll('[data-approve-proposal]:checked')];
+  const selected = checks.map(check => ({
+    id: check.dataset.approveProposal,
+    title: check.dataset.approveTitle || `Proposta #${check.dataset.approveProposal}`
+  }));
+  if (!selected.length) return;
+  const list = selected.map((item,index) => `${index+1}. ${item.title}`).join('\n');
+  if (!window.confirm(
+    `ATENÇÃO: esta ação enviará alterações reais ao Blogger.\n\n${selected.length} artigo(s):\n${list}\n\nCada proposta será validada novamente contra o HTML atual e o backup SHA-256. Se algum artigo tiver mudado desde o backup, sua publicação será bloqueada. Deseja continuar?`
+  )) return;
+
+  const button = document.getElementById('approveSelected');
+  const status = document.getElementById('approvalMessage');
+  button.disabled = true;
+  let succeeded = 0;
+  const failures = [];
+  for (let index=0; index<selected.length; index++){
+    const item = selected[index];
+    status.textContent = `Publicando no Blogger: ${index+1} de ${selected.length} — ${item.title}`;
+    try{
+      await api(`/proposals/${encodeURIComponent(item.id)}/approve`,{method:'POST',body:JSON.stringify({})});
+      succeeded++;
+      selectedApprovalIds.delete(item.id);
+    }catch(error){
+      failures.push(`${item.title}: ${error.message}`);
+    }
+  }
+  const batchId = currentBatchId;
+  await openBatch(batchId);
+  await loadBatches({preserveDetail:true});
+  status.textContent = `${succeeded} publicação(ões) confirmada(s) no Blogger. ${failures.length} falha(s)/bloqueio(s).` +
+    (failures.length ? '\n' + failures.join('\n') : '');
+  status.style.color = failures.length ? '#b42318' : '#287443';
+  updateApprovalControls();
+}
+
+function selectPendingProposals(){
+  document.querySelectorAll('[data-approve-proposal]:not(:disabled)').forEach(check => {
+    check.checked = true;
+    selectedApprovalIds.add(check.dataset.approveProposal);
+  });
+  updateApprovalControls();
+}
+
+function clearApprovalSelection(){
+  selectedApprovalIds.clear();
+  document.querySelectorAll('[data-approve-proposal]').forEach(check => { check.checked = false; });
+  updateApprovalControls();
 }
 
 /*
@@ -870,6 +947,9 @@ async function openBatch(batchId){
         : [];
 
     currentBatchId = batchId;
+    selectedApprovalIds.clear();
+    document.getElementById('approvalMessage').textContent = '';
+    updateApprovalControls();
 
     document.getElementById('detailTitle').textContent =
       batch.name || `Lote #${batch.id}`;
@@ -983,6 +1063,27 @@ async function openBatch(batchId){
                   </p>
                 `
             }
+
+            ${hasProposal && proposalStatus === 'pending' ? `
+              <label class="file-label">
+                <input type="checkbox"
+                  data-approve-proposal="${escapeHtml(item.proposal_id)}"
+                  data-approve-title="${escapeHtml(title)}"
+                  ${selectedApprovalIds.has(String(item.proposal_id)) ? 'checked' : ''}>
+                Selecionar esta proposta para publicação em lote
+              </label>
+            ` : ''}
+
+            ${hasProposal ? `
+              <details class="notice">
+                <summary>Prévia da correção — comparar HTML original e proposto</summary>
+                <p class="muted">A prévia mostra até 12.000 caracteres de cada versão. O backup integral e os hashes SHA-256 permanecem no servidor.</p>
+                <strong>HTML original</strong>
+                <pre style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto">${previewHtml(item.original_html)}</pre>
+                <strong>HTML proposto</strong>
+                <pre style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto">${previewHtml(item.proposed_html)}</pre>
+              </details>
+            ` : ''}
 
             <div class="item-actions">
 
@@ -1106,6 +1207,16 @@ async function openBatch(batchId){
 
     });
 
+    container.querySelectorAll('[data-approve-proposal]').forEach(check => {
+      check.addEventListener('change', () => {
+        const id = String(check.dataset.approveProposal);
+        if (check.checked) selectedApprovalIds.add(id);
+        else selectedApprovalIds.delete(id);
+        updateApprovalControls();
+      });
+    });
+    updateApprovalControls();
+
     detailCard.classList.remove('hidden');
 
     showMessage('');
@@ -1130,6 +1241,18 @@ async function openBatch(batchId){
 document
   .getElementById('createBatch')
   .addEventListener('click', createBatch);
+
+document
+  .getElementById('approveSelected')
+  .addEventListener('click', approveSelectedProposals);
+
+document
+  .getElementById('selectPending')
+  .addEventListener('click', selectPendingProposals);
+
+document
+  .getElementById('clearApproval')
+  .addEventListener('click', clearApprovalSelection);
 
 document
   .getElementById('refresh')
