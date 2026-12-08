@@ -54,23 +54,23 @@
     if (!documents.length) appendText(relatedDetails, 'p', 'Nenhum conteúdo relacionado foi encontrado no catálogo.');
     const documentList = document.createElement('div');
     documentList.className = 'catalog-review-list';
-    for (const document of documents) {
-      const card = document.createElement('article');
+    for (const entry of documents) {
+      const card = entry.createElement('article');
       card.className = 'catalog-review-item';
-      const title = document.createElement('h3');
-      const href = safeCatalogUrl(document.url);
+      const title = entry.createElement('h3');
+      const href = safeCatalogUrl(entry.url);
       if (href) {
-        const link = document.createElement('a');
+        const link = entry.createElement('a');
         link.href = href; link.target = '_blank'; link.rel = 'noopener noreferrer';
-        link.textContent = document.title || 'Conteúdo sem título';
+        link.textContent = entry.title || 'Conteúdo sem título';
         title.appendChild(link);
-      } else title.textContent = document.title || 'Conteúdo sem título';
+      } else title.textContent = entry.title || 'Conteúdo sem título';
       card.appendChild(title);
-      appendText(card, 'p', [document.blog_name, document.document_type === 'page' ? 'Página' : 'Artigo',
-        'Relevância no catálogo: ' + Number(document.similarity_score || 0).toFixed(2)].filter(Boolean).join(' · '), 'catalog-review-meta');
-      if (Array.isArray(document.matched_terms) && document.matched_terms.length)
-        appendText(card, 'p', 'Termos coincidentes: ' + document.matched_terms.join(', '), 'catalog-review-meta');
-      if (document.excerpt) appendText(card, 'p', document.excerpt, 'catalog-review-excerpt');
+      appendText(card, 'p', [entry.blog_name, entry.document_type === 'page' ? 'Página' : 'Artigo',
+        'Relevância no catálogo: ' + Number(entry.similarity_score || 0).toFixed(2)].filter(Boolean).join(' · '), 'catalog-review-meta');
+      if (Array.isArray(entry.matched_terms) && entry.matched_terms.length)
+        appendText(card, 'p', 'Termos coincidentes: ' + entry.matched_terms.join(', '), 'catalog-review-meta');
+      if (entry.excerpt) appendText(card, 'p', entry.excerpt, 'catalog-review-excerpt');
       documentList.appendChild(card);
     }
     relatedDetails.appendChild(documentList);
