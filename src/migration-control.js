@@ -79,7 +79,8 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
              EXISTS(SELECT 1 FROM schema_migrations WHERE filename='015_page_proposal_backups.sql') AS page_proposal_backups_ready,
              EXISTS(SELECT 1 FROM schema_migrations WHERE filename='016_catalog_schema_reconciliation.sql') AS catalog_schema_reconciliation_ready,
              EXISTS(SELECT 1 FROM schema_migrations WHERE filename='017_editorial_drafts.sql') AS editorial_drafts_ready,
-             EXISTS(SELECT 1 FROM schema_migrations WHERE filename='018_editorial_draft_assets.sql') AS editorial_draft_assets_ready`
+             EXISTS(SELECT 1 FROM schema_migrations WHERE filename='018_editorial_draft_assets.sql') AS editorial_draft_assets_ready,
+             EXISTS(SELECT 1 FROM schema_migrations WHERE filename='019_editorial_global_asset_library.sql') AS editorial_global_asset_library_ready`
         )
       : { rows: [{
           internal_page_labels_ready: false,
@@ -96,7 +97,8 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
           page_proposal_backups_ready: false,
           catalog_schema_reconciliation_ready: false,
           editorial_drafts_ready: false,
-          editorial_draft_assets_ready: false
+          editorial_draft_assets_ready: false,
+          editorial_global_asset_library_ready: false
         }] };
     const internalPageLabelsReady = migration.rows[0]?.internal_page_labels_ready === true;
     const ga4PageviewsReady = migration.rows[0]?.ga4_pageviews_ready === true;
@@ -113,6 +115,7 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
     const catalogSchemaReconciliationReady = migration.rows[0]?.catalog_schema_reconciliation_ready === true;
     const editorialDraftsReady = migration.rows[0]?.editorial_drafts_ready === true;
     const editorialDraftAssetsReady = migration.rows[0]?.editorial_draft_assets_ready === true;
+    const editorialGlobalAssetLibraryReady = migration.rows[0]?.editorial_global_asset_library_ready === true;
     return res.json({
       authorized: true,
       proposalLifecycleReady,
@@ -131,7 +134,8 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
       catalogSchemaReconciliationReady,
       editorialDraftsReady,
       editorialDraftAssetsReady,
-      requiresAction: !proposalLifecycleReady || !internalPageLabelsReady || !ga4PageviewsReady || !searchConsoleIndexingReady || !searchConsoleInspectionErrorsReady || !onPageAuditRunsReady || !searchConsoleRedirectDiagnosticsReady || !indexingRecoveryReady || !indexingRemediationActionsReady || !pagespeedReportsReady || !proposalBackupIntegrityReady || !pagespeedBatchesReady || !pageProposalBackupsReady || !catalogSchemaReconciliationReady || !editorialDraftsReady || !editorialDraftAssetsReady
+      editorialGlobalAssetLibraryReady,
+      requiresAction: !proposalLifecycleReady || !internalPageLabelsReady || !ga4PageviewsReady || !searchConsoleIndexingReady || !searchConsoleInspectionErrorsReady || !onPageAuditRunsReady || !searchConsoleRedirectDiagnosticsReady || !indexingRecoveryReady || !indexingRemediationActionsReady || !pagespeedReportsReady || !proposalBackupIntegrityReady || !pagespeedBatchesReady || !pageProposalBackupsReady || !catalogSchemaReconciliationReady || !editorialDraftsReady || !editorialDraftAssetsReady || !editorialGlobalAssetLibraryReady
     });
   } catch (error) {
     next(error);
