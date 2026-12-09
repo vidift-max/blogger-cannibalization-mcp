@@ -372,11 +372,45 @@
         ? await api('/editorial/drafts/' + encodeURIComponent(currentDraftId), payload, 'PUT')
         : await api('/editorial/drafts', payload);
       currentDraftId = String(data.draft.id);
+      $('exportEditorialDraft').disabled = false;
+      $('editorialExportPanel').hidden = true;
       $('draftSaveStatus').textContent = 'Rascunho #' + data.draft.id + ' salvo. Versão ' + (data.version || 1) + ' preservada. Os componentes padrão usam a biblioteca global compartilhada; nada foi enviado ao Blogger.';
       await loadEditorialDrafts();
       await loadEditorialDraftVersions(currentDraftId);
     } catch (error) { $('draftSaveStatus').textContent = error.message; }
     finally { $('saveEditorialDraft').disabled = false; }
+  });
+  $('exportEditorialDraft').addEventListener('click', async () => {
+    if (!currentDraftId) { $('editorialExportStatus').textContent = 'Salve o rascunho privado antes de preparar a exportação.'; return; }
+    const button = $('exportEditorialDraft');
+    button.disabled = true;
+    $('editorialExportStatus').textContent = 'Preparando os arquivos separados a partir das versões fixadas…';
+    try {
+      const response = await fetch('/api/editorial/drafts/' + encodeURIComponent(currentDraftId) + '/export', {
+        credentials: 'same-origin', cache: 'no-store'
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || data.error || 'Não foi possível preparar o pacote.');
+      $('exportHtml').value = data.bundle.html || '';
+      $('exportCss').value = data.bundle.css || '';
+      $('exportJs').value = data.bundle.js || '';
+      $('editorialExportPanel').hidden = false;
+      $('editorialExportStatus').textContent = 'Pacote pronto. Biblioteca global v' + (data.bundle.asset_library_version_no || 'não vinculada') + '. HTML, CSS e JavaScript permanecem separados; nenhum código foi executado e nada foi publicado.';
+    } catch (error) {
+      $('editorialExportStatus').textContent = error.message;
+    } finally { button.disabled = false; }
+  });
+  document.querySelectorAll('[data-copy-export]').forEach(button => {
+    button.addEventListener('click', async () => {
+      const field = $(button.dataset.copyExport);
+      try {
+        await navigator.clipboard.writeText(field.value);
+        $('editorialExportStatus').textContent = 'Conteúdo copiado. Cole-o somente no local indicado.';
+      } catch {
+        field.focus(); field.select();
+        $('editorialExportStatus').textContent = 'Selecione o conteúdo e use Copiar no menu do tablet.';
+      }
+    });
   });
   $('claudeResponse').addEventListener('input', () => { validatedContent = null; });
   $('refreshEditorialDrafts').addEventListener('click', loadEditorialDrafts);
