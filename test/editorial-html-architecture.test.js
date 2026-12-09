@@ -66,3 +66,16 @@ test('detects layout roles in compound class names used by real templates', () =
   assert.ok(roles.includes('faq_group'));
   assert.ok(roles.includes('card'));
 });
+
+
+test('records responsive column counts and safe width/span hints without storing source copy', () => {
+  const result = extractEditorialArchitecture({
+    html: '<main><div class="row content-grid"><div class="col-md-8 span-8"><p>Private</p></div><aside class="col-md-4 sidebar-right"></aside></div></main>'
+  });
+  const group = result.inventory.layout_plan.find(item => item.role === 'layout_group');
+  const primary = result.inventory.layout_plan.find(item => item.column_width_hint === 8);
+  assert.equal(group.layout_columns, 2);
+  assert.equal(primary.column_width_hint, 8);
+  assert.equal(primary.grid_span_hint, 8);
+  assert.doesNotMatch(JSON.stringify(result.inventory.layout_plan), /Private/);
+});
