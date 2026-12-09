@@ -135,3 +135,38 @@ test('rejeita componentes com URLs inseguras e dados incompletos', () => {
   response.components = [{ type: 'carousel', title: 'Links', items: [{ title: 'X', text: 'Y', href: 'javascript:alert(1)' }, { title: 'Z', text: 'W' }] }];
   assert.equal(validateClaudeEditorialResponse(response).valid, false);
 });
+
+test('calcula fórmulas financeiras nomeadas sem avaliar expressões fornecidas', () => {
+  const response = validResponse();
+  response.components = [
+    { type: 'calculator', title: 'Percentual', kind: 'percentage', inputs: { amount: 200, percentage: 10 } },
+    { type: 'calculator', title: 'Juros simples', kind: 'simple_interest', inputs: { principal: 1000, annual_rate: 5, years: 2 } },
+    { type: 'calculator', title: 'Juros compostos', kind: 'compound_interest', inputs: { principal: 1000, annual_rate: 12, periods_per_year: 12, years: 1 } },
+    { type: 'calculator', title: 'Parcela', kind: 'loan_payment', inputs: { principal: 1200, annual_rate: 0, months: 12 } }
+  ];
+  assert.equal(validateClaudeEditorialResponse(response).valid, true);
+  const html = buildEditorialDraft(response).renderedHtml;
+  assert.match(html, /data-editorial-component="calculator"/);
+  assert.match(html, /20/);
+  assert.match(html, /1,100/);
+  assert.match(html, /1,126/);
+  assert.match(html, /100/);
+});
+
+test('rejeita calculadoras fora dos limites e tipos de fórmula desconhecidos', () => {
+  const response = validResponse();
+  response.components = [{ type: 'calculator', title: 'Inválida', kind: 'arbitrary', inputs: { expression: 'process.exit()' } }];
+  assert.equal(validateClaudeEditorialResponse(response).valid, false);
+});
+
+test('gera JSON-LD Article ou WebPage e FAQPage sem injetar script no HTML', () => {
+  const response = validResponse();
+  response.faq = [{ question: 'Pergunta?', answer_html: '<p>Resposta segura.</p>' }];
+  const draft = buildEditorialDraft(response);
+  assert.equal(draft.structuredData['@graph'][0]['@type'], 'Article');
+  assert.equal(draft.structuredData['@graph'][1]['@type'], 'FAQPage');
+  assert.equal(draft.content.structured_data['@graph'].length, 2);
+  assert.doesNotMatch(draft.renderedHtml, /application\/ld\+json|<script/i);
+  response.content_type = 'page';
+  assert.equal(buildEditorialDraft(response).structuredData['@graph'][0]['@type'], 'WebPage');
+});
