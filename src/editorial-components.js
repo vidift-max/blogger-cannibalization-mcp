@@ -47,6 +47,8 @@ export function validateEditorialComponents(input) {
       component.kind = item.kind;
       component.inputs = item.inputs && typeof item.inputs === 'object' && !Array.isArray(item.inputs) ? item.inputs : {};
       const number = key => component.inputs[key];
+      const allowedInputs = { percentage: ['amount', 'percentage'], simple_interest: ['principal', 'annual_rate', 'years'], compound_interest: ['principal', 'annual_rate', 'periods_per_year', 'years'], loan_payment: ['principal', 'annual_rate', 'months'] };
+      if (allowedInputs[item.kind] && Object.keys(component.inputs).some(key => !allowedInputs[item.kind].includes(key))) errors.push('unexpected_calculator_input_' + index);
       const bounded = (key, min, max) => Number.isFinite(number(key)) && number(key) >= min && number(key) <= max;
       if (item.kind === 'percentage') {
         if (!bounded('amount', 0, 1e12) || !bounded('percentage', 0, 10000)) errors.push('invalid_calculator_' + index);
