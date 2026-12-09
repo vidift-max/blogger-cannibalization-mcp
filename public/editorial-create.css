@@ -40,3 +40,8 @@
 .architecture-preview pre{max-height:380px;overflow:auto;overflow-wrap:anywhere}
 #htmlArchitectureHistory{margin-top:12px;padding:10px;background:#f9fafb;border-radius:8px}
 @media(max-width:600px){.architecture-actions{display:grid;grid-template-columns:1fr}.architecture-actions button{width:100%}#htmlArchitectureLibrary textarea{min-height:180px}}
+
+/* Responsive preview viewport controls */
+.preview-toolbar>div{display:flex;gap:8px;flex-wrap:wrap}
+#editorialPreview{max-width:100%;box-sizing:border-box}
+@media(max-width:600px){.preview-toolbar>div{display:grid;grid-template-columns:1fr 1fr;width:100%}.preview-toolbar>div button{width:100%;padding:9px 8px;font-size:12px}}
