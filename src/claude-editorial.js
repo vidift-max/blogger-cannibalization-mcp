@@ -263,18 +263,14 @@ export function buildEditorialDraft(content, { architecture = null } = {}) {
     .sort((a, b) => (a.role === 'hero' ? -1 : 0) - (b.role === 'hero' ? -1 : 0));
   const openingHtml = openingImages.map((image, index) =>
     renderImage(image, index === 0 && image.role === 'hero')
-  ).join('
-');
+  ).join('\n');
   const sections = value.sections.map(section => {
     const sectionImages = images.filter(image => image.section_id === section.id);
-    return `<section><h2>${escapeHtml(section.heading)}</h2>${sanitizeEditorialHtml(section.body_html)}${sectionImages.map(image => renderImage(image, false)).join('
-')}</section>`;
-  }).join('
-');
+    return `<section><h2>${escapeHtml(section.heading)}</h2>${sanitizeEditorialHtml(section.body_html)}${sectionImages.map(image => renderImage(image, false)).join('\n')}</section>`;
+  });
   const faq = (value.faq || []).map(item =>
     `<section><h3>${escapeHtml(item.question)}</h3>${sanitizeEditorialHtml(item.answer_html)}</section>`
-  ).join('
-');
+  );
   const conclusion = value.conclusion
     ? `<section><h2>Conclusão</h2>${sanitizeEditorialHtml(value.conclusion)}</section>`
     : '';
@@ -295,7 +291,7 @@ export function buildEditorialDraft(content, { architecture = null } = {}) {
   ].filter(Boolean);
   const decoratedBlocks = editorialBlocks.map(block => applyEditorialArchitectureToHtml(block, architecture));
   const layoutHtml = renderEditorialLayout(decoratedBlocks, architecture);
-  const articleRoot = applyEditorialArchitectureToHtml('<article data-editorial-root>', architecture).replace(/>$/, '>');
+  const articleRoot = applyEditorialArchitectureToHtml('<article data-editorial-root>', architecture);
   const renderedHtml = articleRoot + layoutHtml + '</article>';
   return {
     contentType: value.content_type,
@@ -307,8 +303,6 @@ export function buildEditorialDraft(content, { architecture = null } = {}) {
     architectureVersion: architecture?.version_no ?? null,
     architectureLayoutPlan: architecture ? (architecture.inventory?.layout_plan || deriveEditorialLayoutPlan(architecture.structure || [])) : [],
     architectureRendererCapabilities: architecture ? ['nested_layout_wrappers', 'safe_classes_and_attributes', 'editorial_blocks_distributed_across_layout_slots'] : [],
-    architectureLayoutPlan: architecture ? (architecture.inventory?.layout_plan || deriveEditorialLayoutPlan(architecture.structure || [])) : [],
-    architectureRendererCapabilities: architecture ? ['semantic_element_classes_and_safe_attributes', 'compatible_outer_layout_wrappers'] : [],
     sources,
     internalLinkSuggestions: Array.isArray(value.internal_link_suggestions) ? value.internal_link_suggestions.slice(0, 100) : [],
     editorialNotes: Array.isArray(value.editorial_notes) ? value.editorial_notes.slice(0, 100) : [],
