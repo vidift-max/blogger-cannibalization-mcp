@@ -283,6 +283,8 @@
             const detail = await detailResponse.json().catch(() => ({}));
             if (!detailResponse.ok) throw new Error(detail.message || detail.error || 'Falha ao abrir rascunho.');
             currentDraftId = String(detail.draft.id);
+            $('exportEditorialDraft').disabled = false;
+            $('editorialExportPanel').hidden = true;
             preserveLegacyAssets = Boolean(detail.draft.custom_css || detail.draft.custom_js);
             $('contentType').value = detail.draft.content_type;
             $('blogSelect').value = detail.draft.blog_id;
@@ -336,6 +338,8 @@
             return;
           }
           currentDraftId = String(draftId);
+          $('exportEditorialDraft').disabled = false;
+          $('editorialExportPanel').hidden = true;
           preserveLegacyAssets = Boolean(snapshot.custom_css || snapshot.custom_js);
           $('contentType').value = snapshot.content_type || 'article';
           $('claudeResponse').value = JSON.stringify(snapshot.content_json, null, 2);
