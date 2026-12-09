@@ -18,3 +18,18 @@ CREATE TABLE IF NOT EXISTS editorial_draft_versions (
 
 CREATE INDEX IF NOT EXISTS editorial_draft_versions_user_idx
   ON editorial_draft_versions(user_id, draft_id, version_no DESC);
+
+-- Preserve a baseline revision for drafts that existed before this migration.
+INSERT INTO editorial_draft_versions(draft_id,user_id,version_no,snapshot)
+SELECT d.id,d.user_id,1,jsonb_build_object(
+  'content_type',d.content_type,'title',d.title,'slug_suggestion',d.slug_suggestion,
+  'meta_description',d.meta_description,'excerpt',d.excerpt,
+  'content_json',d.content_json,'rendered_html',d.rendered_html,
+  'custom_css',d.custom_css,'custom_js',d.custom_js,
+  'sources',d.sources,'internal_link_suggestions',d.internal_link_suggestions,
+  'editorial_notes',d.editorial_notes
+)
+FROM editorial_drafts d
+WHERE NOT EXISTS (
+  SELECT 1 FROM editorial_draft_versions v WHERE v.draft_id=d.id
+);
