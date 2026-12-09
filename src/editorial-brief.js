@@ -7,16 +7,12 @@ function buildEditorialBrief({ corpus, query, sourceTitle = '', limit = 8 }) {
   const analysisContext = selectEditorialContext(corpus, searchText,
     Math.max(12, Math.min(Number(limit) || 8, 20)));
 
-  const relevantIds = new Set(
-    analysisContext.filter(item => item.document_type === 'article').map(item => String(item.id))
-  );
-  const displayedArticleIds = new Set(
-    context.filter(item => item.document_type === 'article').map(item => String(item.id))
-  );
-  const relevantArticles = corpus.filter(item =>
-    (item.document_type || 'article') === 'article' && relevantIds.has(String(item.id))
-  );
-  const findings = analyzePosts(relevantArticles)
+  const relevantIds = new Set(analysisContext.map(item => String(item.id)));
+  const displayedDocumentIds = new Set(context.map(item => String(item.id)));
+  // Compare both articles and pages so repeated landing pages and cross-type
+  // overlaps are visible in the same editorial review.
+  const relevantDocuments = corpus.filter(item => relevantIds.has(String(item.id)));
+  const findings = analyzePosts(relevantDocuments)
     .filter(finding =>
       (finding.posts || []).some(post => relevantIds.has(String(post.id)))
     )
