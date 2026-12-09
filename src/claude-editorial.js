@@ -1,6 +1,6 @@
 import { validateEditorialComponents, renderEditorialComponents } from './editorial-components.js';
 import { renderResponsiveEditorialImage, normalizeEditorialImage } from './editorial-media.js';
-import { formatEditorialArchitectureOutline } from './editorial-html-architecture.js';
+import { formatEditorialArchitectureOutline, deriveEditorialLayoutPlan } from './editorial-html-architecture.js';
 
 const ALLOWED_TAGS = new Set(['p','h2','h3','h4','ul','ol','li','strong','em','b','i','blockquote','a','table','thead','tbody','tr','th','td','br','hr']);
 const BLOCKED_TAG = /<\/?([a-z][a-z0-9:-]*)\b[^>]*>/gi;
@@ -255,7 +255,7 @@ export function buildEditorialDraft(content, { architecture = null } = {}) {
     metaDescription: cleanText(value.meta_description, 2000),
     excerpt: cleanText(value.excerpt, 2000),
     renderedHtml,
-    architectureVersion: architecture?.version_no ?? null,
+    architectureVersion: architecture?.version_no ?? null,\n    architectureLayoutPlan: architecture ? (architecture.inventory?.layout_plan || deriveEditorialLayoutPlan(architecture.structure || [])) : [],\n    architectureRendererCapabilities: architecture ? ['semantic_element_classes_and_safe_attributes', 'compatible_outer_layout_wrappers'] : [],
     sources,
     internalLinkSuggestions: Array.isArray(value.internal_link_suggestions) ? value.internal_link_suggestions.slice(0, 100) : [],
     editorialNotes: Array.isArray(value.editorial_notes) ? value.editorial_notes.slice(0, 100) : [],
