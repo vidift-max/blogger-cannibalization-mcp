@@ -38,7 +38,7 @@ export function validateGlobalEditorialAssets(input = {}) {
   else if (/<\/?style\b|@import\b|expression\s*\(|javascript:|url\s*\(/i.test(css)) errors.push('unsafe_global_css');
   else if (css.trim() && !cssRulesAreScoped(css)) errors.push('global_css_must_be_scoped_to_editorial_root');
   if (js.length > MAX_JS_LENGTH) errors.push('global_js_too_large');
-  else if (/<\/?script\b|\beval\s*\(|\bnew\s+Function\b|\bimport\s*\(|\bimportScripts\s*\(|document\.cookie/i.test(js)) errors.push('unsafe_global_js');
+  else if (/<\\/?script\\b|\\beval\\s*\\(|\\bnew\\s+Function\\b|\\bimport\\s*\\(|\\bimportScripts\\s*\\(|document\\.cookie|\\bfetch\\s*\\(|\\bXMLHttpRequest\\b|\\bWebSocket\\b|\\bEventSource\\b|\\bsendBeacon\\b|\\blocalStorage\\b|\\bsessionStorage\\b|\\bindexedDB\\b/i.test(js)) errors.push('unsafe_global_js');
   if (input.design_tokens !== undefined && (!input.design_tokens || typeof input.design_tokens !== 'object' || Array.isArray(input.design_tokens))) errors.push('invalid_design_tokens');
   if (Object.keys(tokens).length > MAX_TOKENS) errors.push('too_many_design_tokens');
   if (Object.entries(tokens).some(([key, value]) => !/^[a-z][a-z0-9_-]{0,63}$/i.test(key) || !(typeof value === 'string' || typeof value === 'number') || String(value).length > 200 || !validDesignTokenValue(value))) errors.push('invalid_design_tokens');
