@@ -152,9 +152,9 @@ export function deriveEditorialLayoutPlan(structure, options = {}) {
       if (role) {
         const classes = (node.classes || []).slice(0, 8);
         const classText = classes.join(' ').toLowerCase();
-        const columnHints = [...classText.matchAll(/(?:^|\\s|[-_])col(?:-[a-z]+)?-(\\d{1,2})(?=$|\\s|[-_])/g)]
+        const columnHints = [...classText.matchAll(/(?:^|\s|[-_])col(?:-[a-z]+)?-(\d{1,2})(?=$|\s|[-_])/g)]
           .map(match => Math.min(12, Number(match[1]))).filter(value => value > 0);
-        const spanHints = [...classText.matchAll(/(?:^|\\s|[-_])(?:span|colspan)-?(\\d{1,2})(?=$|\\s|[-_])/g)]
+        const spanHints = [...classText.matchAll(/(?:^|\s|[-_])(?:span|colspan)-?(\d{1,2})(?=$|\s|[-_])/g)]
           .map(match => Math.min(12, Number(match[1]))).filter(value => value > 0);
         const directWrappers = (node.children || []).filter(child => child && ['div','section','aside','article'].includes(child.tag));
         plan.push({
