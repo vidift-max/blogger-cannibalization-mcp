@@ -19,3 +19,9 @@
 .html-source-panel{margin:14px 0;padding:12px;border:1px solid #d0d5dd;border-radius:9px}
 .html-source-panel summary{cursor:pointer;font-weight:700;color:#344054}
 .html-source-panel textarea{margin-top:12px;min-height:240px;background:#f9fafb}
+
+.version-history{display:grid;gap:10px;margin-top:16px;padding:14px;border:1px solid #d0d5dd;border-radius:10px;background:#f9fafb}
+.version-history h3{margin:0;color:#101828}
+.version-history-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px;border:1px solid #eaecf0;border-radius:8px;background:#fff}
+.version-history-item p{margin:0;font-size:13px;color:#475467}
+@media(max-width:600px){.version-history-item{align-items:flex-start;flex-direction:column}}
