@@ -14,6 +14,19 @@
       <p class="muted">Pesquise a pauta no catálogo dos seus blogs, prepare o briefing e receba o texto estruturado.</p></div>
     <a class="secondary-button" href="/articles.html">Voltar aos artigos</a>
   </header>
+  <section class="card editorial-card" id="globalAssetLibrary">
+    <h2>Biblioteca global de CSS e JavaScript</h2>
+    <p class="muted">Esta biblioteca é compartilhada por todos os nove blogs e por todos os artigos e páginas. O Claude cria ou atualiza esses dois arquivos uma única vez em uma tarefa técnica separada. Depois, salve aqui uma nova versão. Não gere nem cole CSS/JavaScript em cada artigo.</p>
+    <label for="globalCss">CSS global compartilhado</label>
+    <textarea id="globalCss" rows="8" spellcheck="false" placeholder="Cole aqui o CSS global aprovado pelo Claude"></textarea>
+    <label for="globalJs">JavaScript global compartilhado</label>
+    <textarea id="globalJs" rows="8" spellcheck="false" placeholder="Cole aqui o JavaScript global aprovado pelo Claude"></textarea>
+    <label for="globalDesignTokens">Tokens visuais por blog (JSON opcional)</label>
+    <textarea id="globalDesignTokens" rows="4" spellcheck="false" placeholder='{"accent":"#2457a6","radius":"12px"}'></textarea>
+    <button id="saveGlobalAssets" type="button">Salvar nova versão global</button>
+    <p id="globalAssetStatus" class="status" role="status" aria-live="polite">Carregando versão compartilhada…</p>
+    <div id="globalAssetHistory" class="draft-list" aria-live="polite"></div>
+  </section>
   <section class="card editorial-card">
     <h2>1. Definir a pauta</h2>
     <div class="editorial-form">
@@ -41,14 +54,14 @@
     <p class="muted">Depois que Claude devolver o JSON, cole a resposta completa aqui. A validação não publica nem salva no Blogger.</p>
     <label for="claudeResponse">Resposta completa do Claude</label>
     <textarea id="claudeResponse" rows="12" placeholder='Cole aqui o JSON produzido pelo Claude'></textarea>
-    <div class="asset-fields">
-      <h3>Arquivos técnicos separados do texto editorial</h3>
-      <p class="muted">O HTML gerado fica registrado com o conteúdo. CSS e JavaScript complementares são salvos separadamente neste rascunho. Esses códigos não são enviados ao Claude nem executados na prévia.</p>
-      <label for="customCss">CSS complementar (opcional)</label>
-      <textarea id="customCss" rows="8" spellcheck="false" placeholder="/* CSS específico deste artigo ou página */"></textarea>
-      <label for="customJs">JavaScript complementar (opcional)</label>
-      <textarea id="customJs" rows="8" spellcheck="false" placeholder="// Script armazenado como código inerte; não será executado na prévia"></textarea>
-    </div>
+    <details class="asset-fields">
+      <summary>Compatibilidade com arquivos técnicos de rascunhos antigos</summary>
+      <p class="muted">Artigos e páginas novos usam a biblioteca global acima. Estes campos antigos são mantidos apenas para abrir e preservar rascunhos anteriores; não gere CSS ou JavaScript por artigo.</p>
+      <label for="customCss">CSS legado deste rascunho</label>
+      <textarea id="customCss" rows="4" spellcheck="false"></textarea>
+      <label for="customJs">JavaScript legado deste rascunho</label>
+      <textarea id="customJs" rows="4" spellcheck="false"></textarea>
+    </details>
     <button id="validateResponse" type="button">Validar conteúdo recebido</button>
     <p id="validationStatus" class="status" role="status" aria-live="polite">A validação verifica estrutura e bloqueia scripts, estilos e HTML perigoso.</p>
     <pre id="validationPreview" class="validation-preview" hidden></pre>
