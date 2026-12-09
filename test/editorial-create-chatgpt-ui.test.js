@@ -48,3 +48,16 @@ test('global asset section prepares one Claude task for shared CSS and JavaScrip
   assert.match(script, /GLOBAL_JAVASCRIPT/);
   assert.match(script, /activeArchitectureSummary/);
 });
+
+
+test('private draft exposes a separate manual Blogger export for HTML, global CSS and global JS', async () => {
+  const html = await readFile(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
+  const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  for (const id of ['exportEditorialDraft', 'editorialExportPanel', 'exportHtml', 'exportCss', 'exportJs']) {
+    assert.match(html, new RegExp('id="' + id + '"'));
+  }
+  assert.match(script, /\/editorial\/drafts\/.*\/export/);
+  assert.match(script, /data-copy-export/);
+  assert.match(html, /instalar uma única vez no tema compartilhado/);
+  assert.match(html, /Nada é publicado automaticamente/);
+});
