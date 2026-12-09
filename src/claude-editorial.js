@@ -214,14 +214,20 @@ function renderEditorialLayout(blocks, architecture, articleOpening) {
   const hasArticleSlot = nodes => nodes.some(node => node.tag === '__article__' || hasArticleSlot(node.children));
   if (!hasArticleSlot(wrappers)) wrappers.unshift({ tag: '__article__', classes: [], attributes: {}, children: wrappers.splice(0) });
   const leaves = [];
+  const sidebarLeaves = [];
   const findLeaves = nodes => {
     for (const node of nodes) {
       const nested = node.children.filter(child => child && LAYOUT_WRAPPER_TAGS.has(child.tag));
       if (nested.length) findLeaves(nested);
-      else leaves.push(node);
+      else {
+        const classes = (node.classes || []).join(' ').toLowerCase();
+        const isSidebar = node.tag === 'aside' || /(?:^|[-_])(sidebar|aside)(?:$|[-_])/.test(classes);
+        (isSidebar ? sidebarLeaves : leaves).push(node);
+      }
     }
   };
   findLeaves(wrappers);
+  if (!leaves.length) leaves.push(...sidebarLeaves);
   const assignments = new Map(leaves.map(leaf => [leaf, []]));
   if (!leaves.length) return blocks.join('\n');
   let cursor = 0;
