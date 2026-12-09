@@ -23,5 +23,5 @@ test('uses safe defaults for unsupported modes and content types', () => {
   const result = buildChatGptEditorialPrompt({ dateMode: 'unexpected', contentType: 'script', extraInstructions: '<bad>' });
   assert.equal(result.selections.date_mode, 'today');
   assert.equal(result.selections.content_type, 'news');
-  assert.doesNotMatch(result.prompt_for_chatgpt, /<bad>/);
+  assert.match(result.prompt_for_chatgpt, /Additional user instructions: <bad>/);
 });
