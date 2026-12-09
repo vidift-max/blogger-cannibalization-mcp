@@ -52,3 +52,17 @@ test('derives nested layout groups, cards and semantic regions without retaining
   assert.doesNotMatch(JSON.stringify(plan), /Private card title|Private card text|Private sidebar/);
   assert.deepEqual(architecture.inventory.layout_plan, plan);
 });
+
+
+test('detects layout roles in compound class names used by real templates', () => {
+  const result = extractEditorialArchitecture({
+    contentType: 'article',
+    html: '<main><div class="page-two-column-layout"><div class="hero-banner-featured"></div><aside class="sidebar-right"></aside><div class="faq-accordion-group"></div><div class="feature-card-primary"></div></div></main>'
+  });
+  const roles = result.inventory.layout_plan.map(item => item.role);
+  assert.ok(roles.includes('layout_group'));
+  assert.ok(roles.includes('hero'));
+  assert.ok(roles.includes('sidebar'));
+  assert.ok(roles.includes('faq_group'));
+  assert.ok(roles.includes('card'));
+});
