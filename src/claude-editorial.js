@@ -132,7 +132,58 @@ export function sanitizeEditorialHtml(input) {
   });
 }
 
-export function buildEditorialDraft(content) {
+const ARCHITECTURE_TAGS = new Set(['article','main','header','footer','nav','section','aside','div','span','h1','h2','h3','h4','h5','h6','p','blockquote','figure','figcaption','picture','img','source','ul','ol','li','dl','dt','dd','table','caption','thead','tbody','tfoot','tr','th','td','a','strong','em','b','i','small','mark','time','code','pre','br','hr','details','summary','address']);
+
+function applyEditorialArchitectureToHtml(html, architecture) {
+  if (!architecture || !Array.isArray(architecture.structure)) return html;
+  const byTag = new Map();
+  let visited = 0;
+  const walk = (nodes, depth = 0) => {
+    if (!Array.isArray(nodes) || depth > 40) return;
+    for (const node of nodes) {
+      if (++visited > 3000) return;
+      if (!node || typeof node !== 'object' || !ARCHITECTURE_TAGS.has(node.tag)) continue;
+      const classes = Array.isArray(node.classes)
+        ? [...new Set(node.classes.filter(value => typeof value === 'string' && /^[a-zA-Z_][a-zA-Z0-9_-]{0,63}$/.test(value)))].slice(0, 24)
+        : [];
+      const attributes = {};
+      for (const [key, value] of Object.entries(node.attributes || {})) {
+        if (['role','data-component','data-layout','data-editorial-component','data-editorial-root'].includes(key)
+          && typeof value === 'string' && /^[a-zA-Z0-9 _-]{1,80}$/.test(value)) attributes[key] = value;
+      }
+      if (classes.length || Object.keys(attributes).length) {
+        if (!byTag.has(node.tag)) byTag.set(node.tag, []);
+        byTag.get(node.tag).push({ classes, attributes });
+      }
+      walk(node.children, depth + 1);
+    }
+  };
+  walk(architecture.structure);
+  const occurrence = new Map();
+  return String(html).replace(/<([a-z][a-z0-9:-]*)(\s[^<>]*?)?>/gi, (whole, rawTag, rawAttrs = '') => {
+    const tag = rawTag.toLowerCase();
+    const candidates = byTag.get(tag);
+    if (!candidates?.length) return whole;
+    const index = occurrence.get(tag) || 0;
+    occurrence.set(tag, index + 1);
+    const decoration = candidates[index];
+    if (!decoration) return whole;
+    let attrs = rawAttrs;
+    const classMatch = attrs.match(/\bclass\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+    if (decoration.classes.length) {
+      const existing = classMatch ? (classMatch[1] ?? classMatch[2] ?? '').split(/\s+/).filter(Boolean) : [];
+      const merged = [...new Set([...existing, ...decoration.classes])].join(' ');
+      if (classMatch) attrs = attrs.replace(classMatch[0], 'class="' + escapeHtml(merged) + '"');
+      else attrs += ' class="' + escapeHtml(merged) + '"';
+    }
+    for (const [key, value] of Object.entries(decoration.attributes)) {
+      if (!new RegExp('\\b' + key + '\\s*=', 'i').test(attrs)) attrs += ' ' + key + '="' + escapeHtml(value) + '"';
+    }
+    return '<' + tag + attrs + '>';
+  });
+}
+
+export function buildEditorialDraft(content, { architecture = null } = {}) {
   const validation = validateClaudeEditorialResponse(content);
   if (!validation.valid) throw new Error('invalid_editorial_content');
   const value = validation.content;
@@ -167,11 +218,12 @@ export function buildEditorialDraft(content) {
         (source.published_at ? ' (' + escapeHtml(source.published_at) + ')' : '') + '</li>'
       ).join('') + '</ul></section>'
     : '';
-  const renderedHtml = [
+  const baseRenderedHtml = [
     `<article data-editorial-root><header><h1>${escapeHtml(value.title)}</h1><p>${escapeHtml(value.excerpt)}</p></header>`,
     openingHtml, sections, componentsHtml, faq ? `<section><h2>Perguntas frequentes</h2>${faq}</section>` : '',
     conclusion, sourceList, '</article>'
   ].join('\n');
+  const renderedHtml = applyEditorialArchitectureToHtml(baseRenderedHtml, architecture);
   return {
     contentType: value.content_type,
     title: cleanText(value.title, 300),
@@ -179,6 +231,7 @@ export function buildEditorialDraft(content) {
     metaDescription: cleanText(value.meta_description, 2000),
     excerpt: cleanText(value.excerpt, 2000),
     renderedHtml,
+    architectureVersion: architecture?.version_no ?? null,
     sources,
     internalLinkSuggestions: Array.isArray(value.internal_link_suggestions) ? value.internal_link_suggestions.slice(0, 100) : [],
     editorialNotes: Array.isArray(value.editorial_notes) ? value.editorial_notes.slice(0, 100) : [],
