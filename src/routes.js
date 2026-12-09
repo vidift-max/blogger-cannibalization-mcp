@@ -3366,12 +3366,12 @@ router.get('/editorial/asset-library', currentUser, async (req, res, next) => {
 });
 
 router.post('/editorial/asset-library', currentUser, requireCsrf, async (req, res, next) => {
-  const schema = await query("SELECT to_regclass('public.editorial_asset_library_versions') IS NOT NULL AS ready");
-  if (!schema.rows[0]?.ready) return res.status(503).json({ error: 'editorial_asset_library_migration_pending' });
-  const validation = validateGlobalEditorialAssets(req.body || {});
-  if (!validation.valid) return res.status(422).json({ error: 'invalid_global_editorial_assets', details: validation.errors });
   let client;
   try {
+    const schema = await query("SELECT to_regclass('public.editorial_asset_library_versions') IS NOT NULL AS ready");
+    if (!schema.rows[0]?.ready) return res.status(503).json({ error: 'editorial_asset_library_migration_pending' });
+    const validation = validateGlobalEditorialAssets(req.body || {});
+    if (!validation.valid) return res.status(422).json({ error: 'invalid_global_editorial_assets', details: validation.errors });
     client = await pool.connect();
     await client.query('BEGIN');
     await client.query("SELECT pg_advisory_xact_lock(hashtext('editorial-asset-library'), hashtext($1))", [String(req.user.id)]);
