@@ -49,8 +49,9 @@ function buildEditorialBrief({ corpus, query, sourceTitle = '', limit = 8 }) {
   const highRiskDocuments = [...new Set(
     findings
       .filter(finding => finding.risk === 'HIGH')
-      .flatMap(finding => (finding.posts || []).map(post => String(post.id)))
-      .filter(id => displayedArticleIds.has(id))
+      .flatMap(finding => (finding.posts || []).map(post => documentKey(post)))
+      .filter(key => displayedDocumentIds.has(key))
+      .map(key => String(analysisDocumentMap.get(key)?.source_id ?? key))
   )];
 
   const occupiedTopics = [
