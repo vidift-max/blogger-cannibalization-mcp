@@ -25,3 +25,10 @@
 .version-history-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px;border:1px solid #eaecf0;border-radius:8px;background:#fff}
 .version-history-item p{margin:0;font-size:13px;color:#475467}
 @media(max-width:600px){.version-history-item{align-items:flex-start;flex-direction:column}}
+
+.editorial-research-options{margin-top:10px;padding:14px;border:1px solid #d0d5dd;border-radius:10px;background:#f9fafb}
+.editorial-research-options label{min-width:0}
+.editorial-research-options input,.editorial-research-options select{width:100%;min-width:0;box-sizing:border-box;padding:11px;border:1px solid #d0d5dd;border-radius:8px;font:inherit;background:#fff}
+#chatgptPromptPanel{border-left:4px solid #12b76a}
+#chatgptPrompt{min-height:360px}
+@media(max-width:600px){.editorial-research-options{padding:10px}#chatgptPrompt{min-height:420px}}
