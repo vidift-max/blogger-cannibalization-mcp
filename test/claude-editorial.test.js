@@ -352,3 +352,30 @@ test('keeps article sections out of sidebar placeholders', () => {
   assert.equal((html.match(/Primeira seção/g) || []).length, 1);
   assert.equal((html.match(/Segunda seção/g) || []).length, 1);
 });
+
+
+test('allocates more editorial blocks to hero slots while preserving all content exactly once', () => {
+  const response = validResponse();
+  response.sections = [
+    { id: 'one', heading: 'Seção um', body_html: '<p>Texto um.</p>' },
+    { id: 'two', heading: 'Seção dois', body_html: '<p>Texto dois.</p>' },
+    { id: 'three', heading: 'Seção três', body_html: '<p>Texto três.</p>' }
+  ];
+  const architecture = {
+    version_no: 14,
+    content_type: 'both',
+    structure: [{ tag: 'main', children: [
+      { tag: 'section', classes: ['hero-banner'], children: [{ tag: 'div', classes: ['hero-inner'], children: [] }] },
+      { tag: 'div', classes: ['content-card'], children: [] }
+    ] }]
+  };
+  const html = buildEditorialDraft(response, { architecture }).renderedHtml;
+  const hero = html.slice(html.indexOf('class="hero-banner"'), html.indexOf('</section>'));
+  const card = html.slice(html.indexOf('class="content-card"'));
+  assert.match(hero, /<header>/);
+  assert.match(hero, /Seção um/);
+  assert.match(card, /Seção três/);
+  for (const heading of ['Seção um','Seção dois','Seção três']) {
+    assert.equal((html.match(new RegExp(heading, 'g')) || []).length, 1);
+  }
+});
