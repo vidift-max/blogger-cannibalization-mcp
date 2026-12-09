@@ -213,7 +213,7 @@ test('aplica classes e atributos estruturais da arquitetura salva sem copiar tex
   };
   const draft = buildEditorialDraft(response, { architecture });
   assert.equal(draft.architectureVersion, 7);
-  assert.match(draft.renderedHtml, /^<article[^>]*><div class="page-shell">/);
+  assert.match(draft.renderedHtml, /^<div class="page-shell"><article[^>]*>/);
   assert.match(draft.renderedHtml, /<article[^>]*class="modelo-artigo"/);
   assert.match(draft.renderedHtml, /<header[^>]*class="cabecalho-modelo"/);
   assert.match(draft.renderedHtml, /<section[^>]*class="bloco-destaque"[^>]*role="region"[^>]*data-layout="feature"/);
