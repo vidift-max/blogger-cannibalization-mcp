@@ -28,6 +28,29 @@
     <div id="globalAssetHistory" class="draft-list" aria-live="polite"></div>
   </section>
   <section class="card editorial-card">
+  <section class="card editorial-card">
+  <section class="card editorial-card" id="htmlArchitectureLibrary">
+    <h2>Modelo de arquitetura HTML — reutilizar em artigos e páginas</h2>
+    <p class="muted">Cole abaixo um artigo ou uma página modelo completo. Vamos capturar somente a estrutura HTML, os componentes e as classes de layout. Os títulos, parágrafos, links, imagens, endereços e demais textos do exemplo não serão guardados. A arquitetura salva será compartilhada pelos blogs conectados.</p>
+    <label for="htmlArchitectureType">Onde reutilizar esta arquitetura</label>
+    <select id="htmlArchitectureType">
+      <option value="both">Artigos e páginas</option>
+      <option value="article">Somente artigos</option>
+      <option value="page">Somente páginas</option>
+    </select>
+    <label for="htmlArchitectureSource">Cole aqui seu artigo ou página modelo</label>
+    <textarea id="htmlArchitectureSource" rows="12" spellcheck="false" placeholder="Cole aqui o HTML completo do artigo ou da página que servirá como modelo estrutural."></textarea>
+    <div class="architecture-actions">
+      <button id="analyzeHtmlArchitecture" type="button" class="secondary-button">Examinar arquitetura</button>
+      <button id="saveHtmlArchitecture" type="button" disabled>Salvar arquitetura reutilizável</button>
+    </div>
+    <p id="htmlArchitectureStatus" class="status" role="status" aria-live="polite">Nenhum HTML de exemplo é salvo. Somente a estrutura extraída será armazenada após sua confirmação.</p>
+    <div id="htmlArchitecturePreview" class="architecture-preview" hidden>
+      <h3>O que será salvo</h3>
+      <pre id="htmlArchitectureInventory" class="validation-preview"></pre>
+    </div>
+    <div id="htmlArchitectureHistory" class="draft-list" aria-live="polite"></div>
+  </section>
     <h2>1. Definir a pauta</h2>
     <div class="editorial-form">
       <label>Tipo de conteúdo<select id="contentType"><option value="article">Artigo</option><option value="page">Página</option></select></label>
@@ -59,7 +82,6 @@
     <textarea id="claudePrompt" rows="18" readonly></textarea>
     <button id="copyPrompt" type="button">Copiar briefing para Claude</button>
   </section>
-  <section class="card editorial-card">
   <section id="chatgptPromptPanel" class="card editorial-card">
     <h2>3. Prompt para ChatGPT — pesquisa editorial</h2>
     <p class="muted">Copie este prompt e envie ao ChatGPT. Ele deverá consultar primeiro o Blogger Editorial Central MCP, examinar o catálogo atualizado de artigos e páginas e somente depois pesquisar notícias externas. Após sua escolha, ele devolverá um prompt final pronto para você usar no Claude.</p>
@@ -69,6 +91,7 @@
     <button id="copyChatGptPrompt" type="button" class="secondary-button">Copiar prompt para ChatGPT</button>
     <p id="chatgptPromptStatus" class="status" role="status" aria-live="polite">O prompt não chama APIs pagas. Você copia e envia manualmente ao ChatGPT.</p>
   </section>
+  <section class="card editorial-card">
     <h2>4. Receber a resposta do Claude</h2>
     <p class="muted">Depois que Claude devolver o JSON, cole a resposta completa aqui. A validação não publica nem salva no Blogger.</p>
     <label for="claudeResponse">Resposta completa do Claude</label>
