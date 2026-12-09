@@ -1,4 +1,4 @@
-const TYPES = new Set(['carousel', 'quiz', 'tabs', 'chips', 'disclosure']);
+const TYPES = new Set(['carousel', 'quiz', 'tabs', 'chips', 'disclosure', 'calculator']);
 const clean = (value, max = 1200) => String(value ?? '').replace(/[\x00-\x1f\x7f]/g, '').trim().slice(0, max);
 const escape = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[ch]);
 const safeHref = value => {
@@ -43,6 +43,25 @@ export function validateEditorialComponents(input) {
       component.summary = clean(item.summary || item.title, 300);
       component.text = clean(item.text, 5000);
       if (!component.summary || !component.text) errors.push('invalid_disclosure_' + index);
+    } else if (item.type === 'calculator') {
+      component.kind = item.kind;
+      component.inputs = item.inputs && typeof item.inputs === 'object' && !Array.isArray(item.inputs) ? item.inputs : {};
+      const number = key => component.inputs[key];
+      const bounded = (key, min, max) => Number.isFinite(number(key)) && number(key) >= min && number(key) <= max;
+      if (item.kind === 'percentage') {
+        if (!bounded('amount', 0, 1e12) || !bounded('percentage', 0, 10000)) errors.push('invalid_calculator_' + index);
+        else component.result = number('amount') * number('percentage') / 100;
+      } else if (item.kind === 'simple_interest') {
+        if (!bounded('principal', 0, 1e12) || !bounded('annual_rate', 0, 1000) || !bounded('years', 0, 100)) errors.push('invalid_calculator_' + index);
+        else { component.interest = number('principal') * number('annual_rate') / 100 * number('years'); component.result = number('principal') + component.interest; }
+      } else if (item.kind === 'compound_interest') {
+        if (!bounded('principal', 0, 1e12) || !bounded('annual_rate', 0, 1000) || !Number.isInteger(number('periods_per_year')) || number('periods_per_year') < 1 || number('periods_per_year') > 365 || !bounded('years', 0, 100)) errors.push('invalid_calculator_' + index);
+        else component.result = number('principal') * Math.pow(1 + number('annual_rate') / 100 / number('periods_per_year'), number('periods_per_year') * number('years'));
+      } else if (item.kind === 'loan_payment') {
+        if (!bounded('principal', 0, 1e12) || !bounded('annual_rate', 0, 1000) || !Number.isInteger(number('months')) || number('months') < 1 || number('months') > 600) errors.push('invalid_calculator_' + index);
+        else { const rate = number('annual_rate') / 1200; component.result = rate === 0 ? number('principal') / number('months') : number('principal') * rate / (1 - Math.pow(1 + rate, -number('months'))); }
+      } else errors.push('unsupported_calculator_kind_' + index);
+      if (Number.isFinite(component.result) && component.result > 1e15) errors.push('calculator_result_out_of_range_' + index);
     }
     components.push(component);
   });
@@ -58,6 +77,9 @@ export function renderEditorialComponents(input) {
     if (component.type === 'quiz') return '<section class="ed-component ed-quiz" data-editorial-component="quiz">' + heading + '<p>' + escape(component.question) + '</p><ol>' + component.options.map(option => '<li>' + escape(option) + '</li>').join('') + '</ol><details><summary>Ver resposta e explicação</summary><p><strong>Resposta:</strong> ' + escape(component.options[component.correct_index]) + '</p><p>' + escape(component.explanation) + '</p></details></section>';
     if (component.type === 'tabs') return '<section class="ed-component ed-tabs" data-editorial-component="tabs">' + heading + component.items.map((tab, index) => '<details' + (index === 0 ? ' open' : '') + '><summary>' + escape(tab.title) + '</summary><p>' + escape(tab.text) + '</p></details>').join('') + '</section>';
     if (component.type === 'chips') return '<section class="ed-component ed-chips" data-editorial-component="chips">' + heading + '<ul>' + component.items.map(item => '<li>' + escape(item) + '</li>').join('') + '</ul></section>';
-    return '<section class="ed-component ed-disclosure" data-editorial-component="disclosure"><details><summary>' + escape(component.summary) + '</summary><p>' + escape(component.text) + '</p></details></section>';
+    if (component.type === 'disclosure') return '<section class="ed-component ed-disclosure" data-editorial-component="disclosure"><details><summary>' + escape(component.summary) + '</summary><p>' + escape(component.text) + '</p></details></section>';
+    const labels = Object.entries(component.inputs).map(([key, value]) => '<dt>' + escape(key.replaceAll('_', ' ')) + '</dt><dd>' + escape(value) + '</dd>').join('');
+    const formatted = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(component.result);
+    return '<section class="ed-component ed-calculator" data-editorial-component="calculator"><h2>' + escape(component.title) + '</h2><p>Simulação calculada com os valores informados:</p><dl>' + labels + '</dl><p><strong>Resultado estimado: <output>' + escape(formatted) + '</output></strong></p><p>Resultado informativo; confira premissas, taxas e condições aplicáveis.</p></section>';
   }).join(String.fromCharCode(10));
 }
