@@ -172,8 +172,31 @@ export function buildEditorialDraft(content) {
     sources,
     internalLinkSuggestions: Array.isArray(value.internal_link_suggestions) ? value.internal_link_suggestions.slice(0, 100) : [],
     editorialNotes: Array.isArray(value.editorial_notes) ? value.editorial_notes.slice(0, 100) : [],
-    content: value
+    structuredData: buildEditorialStructuredData(value),
+    content: { ...value, structured_data: buildEditorialStructuredData(value) }
   };
+}
+
+export function buildEditorialStructuredData(value) {
+  const primary = {
+    '@context': 'https://schema.org',
+    '@type': value.content_type === 'page' ? 'WebPage' : 'Article',
+    headline: cleanText(value.title, 300),
+    description: cleanText(value.meta_description, 2000),
+    abstract: cleanText(value.excerpt, 2000)
+  };
+  const graph = [primary];
+  if (Array.isArray(value.faq) && value.faq.length) {
+    graph.push({
+      '@type': 'FAQPage',
+      mainEntity: value.faq.map(item => ({
+        '@type': 'Question',
+        name: cleanText(item.question, 500),
+        acceptedAnswer: { '@type': 'Answer', text: cleanText(String(item.answer_html || '').replace(/<[^>]*>/g, ' '), 2000) }
+      }))
+    });
+  }
+  return { '@context': 'https://schema.org', '@graph': graph };
 }
 
 export function validateClaudeEditorialResponse(input) {
