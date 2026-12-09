@@ -43,6 +43,7 @@ import { createPageSpeedRouter } from './pagespeed-routes.js';
 import { createPageProposalsRouter } from './page-proposals.js';
 import { buildClaudeEditorialPackage, buildEditorialDraft, normalizeEditorialSources, validateClaudeEditorialResponse } from './claude-editorial.js';
 import { assessEditorialCatalogReadiness } from './editorial-readiness.js';
+import { validateGlobalEditorialAssets } from './editorial-asset-library.js';
 
 export const router = express.Router();
 
@@ -3341,3 +3342,48 @@ router.post(
     }
   }
 );
+
+// Shared account-wide CSS/JavaScript library. Source remains inert; no execution or Blogger write occurs here.
+router.get('/editorial/asset-library', currentUser, async (req, res, next) => {
+  try {
+    const active = await query(
+      `SELECT id,version_no,css,js,design_tokens,created_at
+       FROM editorial_asset_library_versions
+       WHERE user_id=$1 AND is_active=TRUE LIMIT 1`,
+      [req.user.id]
+    );
+    const history = await query(
+      `SELECT id,version_no,is_active,created_at
+       FROM editorial_asset_library_versions WHERE user_id=$1
+       ORDER BY version_no DESC LIMIT 20`,
+      [req.user.id]
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ active: active.rows[0] || null, versions: history.rows, sharedAcrossConnectedBlogs: true, executionEnabled: false });
+  } catch (error) { next(error); }
+});
+
+router.post('/editorial/asset-library', currentUser, requireCsrf, async (req, res, next) => {
+  const validation = validateGlobalEditorialAssets(req.body || {});
+  if (!validation.valid) return res.status(422).json({ error: 'invalid_global_editorial_assets', details: validation.errors });
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('editorial-asset-library'), hashtext($1))", [String(req.user.id)]);
+    await client.query('UPDATE editorial_asset_library_versions SET is_active=FALSE WHERE user_id=$1 AND is_active=TRUE', [req.user.id]);
+    const saved = await client.query(
+      `INSERT INTO editorial_asset_library_versions(user_id,version_no,css,js,design_tokens,is_active)
+       SELECT $1,COALESCE(MAX(version_no),0)+1,$2,$3,$4::jsonb,TRUE
+       FROM editorial_asset_library_versions WHERE user_id=$1
+       RETURNING id,version_no,css,js,design_tokens,is_active,created_at`,
+      [req.user.id, validation.assets.css, validation.assets.js, JSON.stringify(validation.assets.design_tokens)]
+    );
+    await client.query('COMMIT');
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(201).json({ ok: true, active: saved.rows[0], sharedAcrossConnectedBlogs: true, executionEnabled: false, message: 'Nova versão global salva. A versão anterior foi preservada no histórico; os códigos permanecem inertes.' });
+  } catch (error) {
+    await client?.query('ROLLBACK').catch(() => {});
+    next(error);
+  } finally { client?.release(); }
+});
