@@ -162,7 +162,8 @@
       status.textContent = 'Selecione o prompt e use Copiar no menu do tablet.';
     }
   });
-\n  $('generate').addEventListener('click', async () => {
+
+  $('generate').addEventListener('click', async () => {
     currentDraftId = null;
     previewAssetLibraryVersionId = null;
     preserveLegacyAssets = false;
