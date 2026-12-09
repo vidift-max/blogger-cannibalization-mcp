@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+test('editorial creation screen presents Claude first and ChatGPT research second', async () => {
+  const html = await readFile(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
+  const claude = html.indexOf('id="claudePrompt"');
+  const chatgpt = html.indexOf('id="chatgptPrompt"');
+  assert.ok(claude >= 0 && chatgpt > claude);
+  for (const id of ['researchDateMode', 'researchDate', 'researchLanguage', 'researchCategory', 'researchContentType', 'researchMarket', 'generateChatGptPrompt']) {
+    assert.match(html, new RegExp('id="' + id + '"'));
+  }
+  assert.match(html, /PROMPT FINAL PARA CLAUDE|ChatGPT/);
+});
