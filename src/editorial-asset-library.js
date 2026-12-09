@@ -1,0 +1,22 @@
+const MAX_CSS_LENGTH = 100000;
+const MAX_JS_LENGTH = 100000;
+const MAX_TOKENS = 200;
+
+function cleanText(value, max) {
+  return String(value ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim().slice(0, max);
+}
+
+export function validateGlobalEditorialAssets(input = {}) {
+  const errors = [];
+  const css = typeof input.css === 'string' ? input.css : '';
+  const js = typeof input.js === 'string' ? input.js : '';
+  const tokens = input.design_tokens && typeof input.design_tokens === 'object' && !Array.isArray(input.design_tokens) ? input.design_tokens : {};
+  if (css.length > MAX_CSS_LENGTH) errors.push('global_css_too_large');
+  if (js.length > MAX_JS_LENGTH) errors.push('global_js_too_large');
+  if (Object.keys(tokens).length > MAX_TOKENS) errors.push('too_many_design_tokens');
+  // Stored as inert, versioned source. Never execute Claude-supplied JS or inject CSS into preview.
+  if (/<\/?style\b|@import\b|expression\s*\(|javascript:/i.test(css)) errors.push('unsafe_global_css');
+  if (/<\/?script\b|\beval\s*\(|\bnew\s+Function\b|\bimport\s*\(|\bimportScripts\s*\(|document\.cookie/i.test(js)) errors.push('unsafe_global_js');
+  if (Object.entries(tokens).some(([key, value]) => !/^[a-z][a-z0-9_-]{0,63}$/i.test(key) || !(typeof value === 'string' || typeof value === 'number') || String(value).length > 200)) errors.push('invalid_design_tokens');
+  return { valid: errors.length === 0, errors, assets: errors.length ? null : { css, js, design_tokens: Object.fromEntries(Object.entries(tokens).map(([key, value]) => [key, cleanText(value, 200)])) } };
+}
