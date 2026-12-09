@@ -1777,7 +1777,8 @@ router.put('/editorial/drafts/:id', currentUser, requireCsrf, async (req, res, n
     let architecture = null;
     if (owned.rows[0].html_architecture_version_id) {
       const pinnedArchitecture = await client.query('SELECT id,version_no,content_type,structure,inventory FROM editorial_html_architecture_versions WHERE id=$1 AND user_id=$2 AND content_type IN (\'both\',$3)', [owned.rows[0].html_architecture_version_id, req.user.id, validation.content.content_type]);
-      architecture = pinnedArchitecture.rows[0] || null;
+      if (!pinnedArchitecture.rowCount) { await client.query('ROLLBACK'); transactionOpen = false; return res.status(409).json({ error: 'pinned_html_architecture_scope_mismatch' }); }
+      architecture = pinnedArchitecture.rows[0];
     }
     draft = buildEditorialDraft(validation.content, { architecture });
     const updated = await client.query(
@@ -1798,6 +1799,7 @@ router.put('/editorial/drafts/:id', currentUser, requireCsrf, async (req, res, n
       meta_description:draft.metaDescription,excerpt:draft.excerpt,content_json:draft.content,
       rendered_html:draft.renderedHtml,custom_css:customCss,custom_js:customJs,
       asset_library_version_id:owned.rows[0].asset_library_version_id,
+      html_architecture_version_id:owned.rows[0].html_architecture_version_id,
       sources:draft.sources,internal_link_suggestions:draft.internalLinkSuggestions,
       editorial_notes:draft.editorialNotes
     };
