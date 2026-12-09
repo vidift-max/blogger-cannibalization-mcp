@@ -203,14 +203,17 @@ test('aplica classes e atributos estruturais da arquitetura salva sem copiar tex
     version_no: 7,
     content_type: 'both',
     structure: [
-      { tag: 'article', classes: ['modelo-artigo'], children: [
-        { tag: 'header', classes: ['cabecalho-modelo'], children: [] },
-        { tag: 'section', classes: ['bloco-destaque'], attributes: { role: 'region', 'data-layout': 'feature' }, children: [] }
+      { tag: 'div', classes: ['page-shell'], children: [
+        { tag: 'article', classes: ['modelo-artigo'], children: [
+          { tag: 'header', classes: ['cabecalho-modelo'], children: [] },
+          { tag: 'section', classes: ['bloco-destaque'], attributes: { role: 'region', 'data-layout': 'feature' }, children: [] }
+        ] }
       ] }
     ]
   };
   const draft = buildEditorialDraft(response, { architecture });
   assert.equal(draft.architectureVersion, 7);
+  assert.match(draft.renderedHtml, /^<div class="page-shell">/);
   assert.match(draft.renderedHtml, /<article[^>]*class="modelo-artigo"/);
   assert.match(draft.renderedHtml, /<header[^>]*class="cabecalho-modelo"/);
   assert.match(draft.renderedHtml, /<section[^>]*class="bloco-destaque"[^>]*role="region"[^>]*data-layout="feature"/);
