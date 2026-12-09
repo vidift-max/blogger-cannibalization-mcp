@@ -67,3 +67,25 @@ O corpo pode usar HTML semântico limitado (parágrafos, headings, listas, tabel
 ## Estado atual conhecido
 
 O repositório possui interface manual de briefing e retorno do Claude, validação de JSON, prévia segura, biblioteca de rascunhos privados e persistência versionada de HTML/CSS/JavaScript. A geração de briefing agora exige exatamente nove blogs conectados e sincronizados nos últimos sete dias; se o catálogo estiver incompleto ou desatualizado, a pauta é bloqueada até a sincronização. A ponte MCP não conecta automaticamente o ChatGPT ao serviço; sua configuração e teste continuam sendo etapas separadas.
+
+
+---
+
+# Fluxo editorial com Claude — artigos, páginas e biblioteca global
+
+## Regra principal
+
+O CSS global e o JavaScript global são uma biblioteca compartilhada, gerada ou atualizada em uma tarefa de engenharia separada e versionada. Eles não são gerados novamente para cada artigo ou página. Os campos `custom_css` e `custom_js` da migração 018 são legado por rascunho e não devem ser tratados como a biblioteca global.
+
+## Duas tarefas manuais distintas com Claude
+
+1. **Engenharia da biblioteca (ocasional):** copiar uma única vez o prompt `prompts/claude-global-editorial-library.md` e a especificação `docs/EDITORIAL_GLOBAL_ASSET_ARCHITECTURE.md` para Claude. A resposta deve ser revisada, testada e integrada ao repositório por uma alteração versionada. Não colar o código global em artigos.
+2. **Redação (cada artigo/página):** copiar somente o briefing gerado pelo Blogger SEO Intelligence. Claude devolve JSON editorial com texto, estrutura semântica, dados declarativos dos componentes e metadados de imagem quando solicitados. Não devolve CSS, JavaScript, scripts ou infraestrutura.
+
+## Imagens e componentes
+
+A aplicação é responsável por validar dados de imagem, gerar HTML responsivo e metadados de HEAD. O Claude pode sugerir metadados e texto alternativo, mas não deve escrever tags `<link rel=preload>`, escolher variantes não fornecidas ou inventar URLs. Motores de carrossel/quiz/abas/chips/calculadoras são globais; cards, perguntas, alternativas, valores, rótulos, imagens e textos são dados individuais.
+
+## Segurança e publicação
+
+A biblioteca é armazenada separadamente, validada e versionada. A prévia não executa JS editorial nem código livre. Atualizar a biblioteca não modifica retroativamente rascunhos ou conteúdo publicado. Salvar rascunho não chama Blogger. Publicar ou alterar conteúdo Blogger continua exigindo fluxo separado com prévia e confirmação explícita.
