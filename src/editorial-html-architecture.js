@@ -1,0 +1,121 @@
+import crypto from 'node:crypto';
+
+const MAX_HTML_LENGTH = 1_000_000;
+const MAX_NODES = 3000;
+const MAX_DEPTH = 40;
+const VOID_TAGS = new Set(['area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr']);
+const BLOCKED_CONTENT = new Set(['script','style','svg','math','iframe','object','embed','template','noscript','form']);
+const ALLOWED_TAGS = new Set([
+  'article','main','header','footer','nav','section','aside','div','span',
+  'h1','h2','h3','h4','h5','h6','p','blockquote','figure','figcaption',
+  'picture','img','source','ul','ol','li','dl','dt','dd',
+  'table','caption','thead','tbody','tfoot','tr','th','td',
+  'a','strong','em','b','i','small','mark','time','code','pre',
+  'br','hr','details','summary','address'
+]);
+const COMPONENT_CLASS = /(?:^|[-_])(card|grid|row|column|col|hero|banner|toc|table|faq|accordion|tabs?|tab|carousel|slider|chip|badge|callout|quote|author|meta|related|sidebar|container|wrapper|button|cta|image|gallery|media|review|rating|pros|cons|step|timeline|notice|alert|disclosure)(?:$|[-_])/i;
+
+function decodeEntities(value) {
+  return String(value).replace(/&(?:amp|lt|gt|quot|apos|nbsp);/gi, entity => ({
+    '&amp;':'&','&lt;':'<','&gt;':'>','&quot;':'"','&apos;':"'",'&nbsp;':' '
+  })[entity.toLowerCase()] || '');
+}
+
+function parseAttributes(source) {
+  const result = {};
+  const pattern = /([a-zA-Z_:][a-zA-Z0-9:._-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>\x60]+)))?/g;
+  let match;
+  while ((match = pattern.exec(source)) !== null) {
+    const name = match[1].toLowerCase();
+    const value = decodeEntities(match[2] ?? match[3] ?? match[4] ?? '');
+    if (name === 'class') {
+      const classes = [...new Set(value.split(/\s+/).filter(token => /^[a-zA-Z_][a-zA-Z0-9_-]{0,63}$/.test(token)))].slice(0, 24);
+      if (classes.length) result.classes = classes;
+    } else if (name === 'role' && /^[a-z-]{1,40}$/i.test(value)) {
+      result.role = value;
+    } else if (['colspan','rowspan'].includes(name) && /^\d{1,3}$/.test(value)) {
+      result[name] = Number(value);
+    } else if (name === 'scope' && ['row','col','rowgroup','colgroup'].includes(value)) {
+      result.scope = value;
+    } else if (name.startsWith('data-') && ['data-component','data-layout','data-editorial-component','data-editorial-root'].includes(name) && /^[a-zA-Z0-9 _-]{1,80}$/.test(value)) {
+      result[name] = value;
+    }
+  }
+  return result;
+}
+
+export function extractEditorialArchitecture(input = {}) {
+  const html = typeof input.html === 'string' ? input.html : '';
+  const contentType = ['article','page','both'].includes(input.contentType) ? input.contentType : 'both';
+  if (!html.trim()) throw new Error('html_template_required');
+  if (html.length > MAX_HTML_LENGTH) throw new Error('html_template_too_large');
+
+  const root = { tag: 'root', children: [] };
+  const stack = [root];
+  let nodeCount = 0;
+  let blockedTag = null;
+  const tokens = html.match(/<!--[\s\S]*?-->|<![^>]*>|<\/?[a-zA-Z][^>]*>|[^<]+|</g) || [];
+
+  for (const token of tokens) {
+    if (token.startsWith('<!--') || token.startsWith('<!')) continue;
+    const closing = /^<\//.test(token);
+    const tagMatch = token.match(/^<\/?\s*([a-zA-Z][a-zA-Z0-9:-]*)/);
+    if (!tagMatch) continue;
+    const tag = tagMatch[1].toLowerCase();
+
+    if (blockedTag) {
+      if (closing && tag === blockedTag) blockedTag = null;
+      continue;
+    }
+    if (!closing && BLOCKED_CONTENT.has(tag)) {
+      if (!VOID_TAGS.has(tag)) blockedTag = tag;
+      continue;
+    }
+    if (closing) {
+      for (let i = stack.length - 1; i > 0; i--) {
+        if (stack[i].tag === tag) { stack.length = i; break; }
+      }
+      continue;
+    }
+    if (!ALLOWED_TAGS.has(tag)) continue;
+    if (++nodeCount > MAX_NODES) throw new Error('html_template_too_many_elements');
+    if (stack.length > MAX_DEPTH) throw new Error('html_template_too_deep');
+
+    const attrSource = token.slice(tagMatch[0].length).replace(/\/?\s*>$/, '');
+    const attributes = parseAttributes(attrSource);
+    const node = { tag, ...(attributes.classes ? { classes: attributes.classes } : {}), ...(Object.keys(attributes).some(key => key !== 'classes') ? { attributes: Object.fromEntries(Object.entries(attributes).filter(([key]) => key !== 'classes')) } : {}), children: [] };
+    stack[stack.length - 1].children.push(node);
+    if (!VOID_TAGS.has(tag) && !/\/\s*>$/.test(token)) stack.push(node);
+  }
+
+  const components = new Set();
+  const tagCounts = {};
+  const headings = [];
+  const walk = (node, depth = 0) => {
+    if (node.tag === 'root') { node.children.forEach(child => walk(child, depth)); return; }
+    tagCounts[node.tag] = (tagCounts[node.tag] || 0) + 1;
+    if (/^h[1-6]$/.test(node.tag)) headings.push({ level: Number(node.tag[1]), depth });
+    for (const className of node.classes || []) if (COMPONENT_CLASS.test(className)) components.add(className);
+    for (const child of node.children || []) walk(child, depth + 1);
+  };
+  walk(root);
+  const structure = root.children;
+  const canonical = JSON.stringify(structure);
+  return {
+    content_type: contentType,
+    structure,
+    inventory: {
+      element_count: nodeCount,
+      tag_counts: tagCounts,
+      heading_hierarchy: headings,
+      detected_components: [...components].sort(),
+      has_navigation: Boolean(tagCounts.nav),
+      has_tables: Boolean(tagCounts.table),
+      has_images: Boolean(tagCounts.img),
+      has_faq_patterns: Boolean(components.size && [...components].some(name => /faq|accordion/i.test(name)))
+    },
+    structure_sha256: crypto.createHash('sha256').update(canonical).digest('hex'),
+    source_html_stored: false,
+    source_text_stored: false
+  };
+}
