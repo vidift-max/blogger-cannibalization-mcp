@@ -286,7 +286,7 @@ export function buildEditorialDraft(content, { architecture = null } = {}) {
 
   const editorialBlocks = [
     `<header><h1>${escapeHtml(value.title)}</h1><p>${escapeHtml(value.excerpt)}</p></header>`,
-    openingHtml, ...sections, componentsHtml, faq.length ? `<section><h2>Perguntas frequentes</h2>${faq.join('\\n')}</section>` : '',
+    openingHtml, ...sections, componentsHtml, faq.length ? `<section><h2>Perguntas frequentes</h2>${faq.join('\n')}</section>` : '',
     conclusion, sourceList
   ].filter(Boolean);
   const decoratedBlocks = editorialBlocks.map(block => applyEditorialArchitectureToHtml(block, architecture));
