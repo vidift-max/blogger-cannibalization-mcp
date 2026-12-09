@@ -36,3 +36,15 @@ test('isolated preview declares viewport and responsive overflow protections', a
   assert.match(script, /preview\.globalCss/);
   assert.doesNotMatch(script, /preview\.globalJs/);
 });
+
+
+test('global asset section prepares one Claude task for shared CSS and JavaScript', async () => {
+  const html = await readFile(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
+  const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  for (const id of ['prepareGlobalAssetsPrompt', 'globalAssetsClaudePrompt', 'copyGlobalAssetsPrompt', 'globalAssetsPromptStatus']) assert.match(html, new RegExp('id="' + id + '"'));
+  assert.match(script, /nove blogs conectados/);
+  assert.match(script, /não gere novamente CSS\/JS em cada conteúdo/);
+  assert.match(script, /GLOBAL_CSS/);
+  assert.match(script, /GLOBAL_JAVASCRIPT/);
+  assert.match(script, /activeArchitectureSummary/);
+});
