@@ -213,7 +213,7 @@ test('aplica classes e atributos estruturais da arquitetura salva sem copiar tex
   };
   const draft = buildEditorialDraft(response, { architecture });
   assert.equal(draft.architectureVersion, 7);
-  assert.match(draft.renderedHtml, /^<div class="page-shell">/);
+  assert.match(draft.renderedHtml, /^<article[^>]*><div class="page-shell">/);
   assert.match(draft.renderedHtml, /<article[^>]*class="modelo-artigo"/);
   assert.match(draft.renderedHtml, /<header[^>]*class="cabecalho-modelo"/);
   assert.match(draft.renderedHtml, /<section[^>]*class="bloco-destaque"[^>]*role="region"[^>]*data-layout="feature"/);
@@ -242,9 +242,9 @@ test('includes safe nested layout plan and honest renderer limits in Claude brie
     brief: { relevant_documents: [], cannibalization_findings: [], occupied_topics: [] }
   });
   assert.equal(pkg.architecture_reference.layout_plan.length, 3);
-  assert.ok(pkg.architecture_reference.renderer_limits.includes('does_not_rebuild_arbitrary_nested_dom'));
+  assert.ok(pkg.architecture_reference.renderer_limits.includes('does_not_recreate_non_container_template_elements_or_interactions'));
   assert.match(pkg.prompt_for_claude, /layout_plan/);
-  assert.match(pkg.prompt_for_claude, /não recriará contêineres DOM aninhados arbitrários/i);
+  assert.match(pkg.prompt_for_claude, /reconstrói contêineres aninhados div\/main\/section\/aside/i);
 });
 
 
@@ -261,5 +261,50 @@ test('returns the saved architecture layout plan with the draft for preview and 
   const draft = buildEditorialDraft(response, { architecture });
   assert.equal(draft.architectureVersion, 9);
   assert.deepEqual(draft.architectureLayoutPlan.map(item => item.role), ['main_content', 'layout_group', 'card', 'card']);
-  assert.ok(draft.architectureRendererCapabilities.includes('compatible_outer_layout_wrappers'));
+  assert.ok(draft.architectureRendererCapabilities.includes('nested_layout_wrappers'));
+});
+
+\ntest('rebuilds nested grid and card wrappers and distributes fresh sections without template copy', () => {
+  const response = validResponse();
+  response.sections = [
+    { id: 'one', heading: 'Introdução nova', body_html: '<p>Conteúdo novo um.</p>' },
+    { id: 'two', heading: 'Análise nova', body_html: '<p>Conteúdo novo dois.</p>' }
+  ];
+  const architecture = {
+    version_no: 10,
+    content_type: 'both',
+    structure: [{
+      tag: 'main', children: [{
+        tag: 'div', classes: ['content-grid'], children: [
+          { tag: 'div', classes: ['card-primary'], children: [{ tag: 'h2', children: [] }] },
+          { tag: 'div', classes: ['card-secondary'], children: [{ tag: 'p', children: [] }] }
+        ]
+      }]
+    }]
+  };
+  const draft = buildEditorialDraft(response, { architecture });
+  const html = draft.renderedHtml;
+  assert.match(html, /<main>/);
+  assert.match(html, /<div class="content-grid">/);
+  assert.match(html, /<div class="card-primary">[\s\S]*Introdução nova/);
+  assert.match(html, /<div class="card-secondary">[\s\S]*Análise nova/);
+  assert.equal((html.match(/Introdução nova/g) || []).length, 1);
+  assert.equal((html.match(/Análise nova/g) || []).length, 1);
+  assert.doesNotMatch(html, /original do modelo|texto privado/i);
+});
+
+test('does not emit unsafe attributes from nested architecture wrappers', () => {
+  const response = validResponse();
+  const architecture = {
+    version_no: 11,
+    content_type: 'both',
+    structure: [{ tag: 'div', classes: ['safe-shell'], attributes: {
+      role: 'region', onclick: 'alert(1)', style: 'color:red', 'data-layout': 'columns'
+    }, children: [{ tag: 'div', classes: ['safe-card'], attributes: { 'data-component': 'card', onmouseover: 'x' }, children: [] }] }]
+  };
+  const html = buildEditorialDraft(response, { architecture }).renderedHtml;
+  assert.match(html, /role="region"/);
+  assert.match(html, /data-layout="columns"/);
+  assert.match(html, /data-component="card"/);
+  assert.doesNotMatch(html, /onclick=|onmouseover=|style=/i);
 });
