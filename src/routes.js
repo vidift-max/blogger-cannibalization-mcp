@@ -1562,8 +1562,9 @@ async function requireEditorialDraftSchema(res) {
     to_regclass('public.editorial_drafts') IS NOT NULL AS ready,
     to_regclass('public.editorial_draft_versions') IS NOT NULL AS versions_ready,
     EXISTS(SELECT 1 FROM information_schema.columns
-      WHERE table_schema='public' AND table_name='editorial_drafts' AND column_name='custom_css') AS assets_ready`);
-  if (result.rows[0]?.ready === true && result.rows[0]?.versions_ready === true && result.rows[0]?.assets_ready === true) return true;
+      WHERE table_schema='public' AND table_name='editorial_drafts' AND column_name='custom_css') AS assets_ready,
+    EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='editorial_drafts' AND column_name='asset_library_version_id') AS library_ready`);
+  if (result.rows[0]?.ready === true && result.rows[0]?.versions_ready === true && result.rows[0]?.assets_ready === true && result.rows[0]?.library_ready === true) return true;
   res.status(503).json({
     error: 'editorial_drafts_migration_pending',
     message: 'A biblioteca de rascunhos ainda está sendo preparada. Nenhum conteúdo foi salvo.'
@@ -1597,22 +1598,27 @@ router.post('/editorial/drafts', currentUser, requireCsrf, async (req, res, next
       await client.query('ROLLBACK'); transactionOpen = false;
       return res.status(404).json({ error: 'blog_not_found' });
     }
+    const activeLibrary = await client.query('SELECT id,version_no FROM editorial_asset_library_versions WHERE user_id=$1 AND is_active=TRUE LIMIT 1', [req.user.id]);
+    const libraryVersionId = activeLibrary.rows[0]?.id || null;
+    const libraryVersionNo = activeLibrary.rows[0]?.version_no || null;
     const saved = await client.query(
       `INSERT INTO editorial_drafts(
          user_id,blog_id,content_type,title,slug_suggestion,meta_description,excerpt,
-         content_json,rendered_html,sources,internal_link_suggestions,editorial_notes,custom_css,custom_js
-       ) VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10::jsonb,$11::jsonb,$12::jsonb,$13,$14)
-       RETURNING id,blog_id,content_type,title,status,created_at,updated_at`,
+         content_json,rendered_html,sources,internal_link_suggestions,editorial_notes,custom_css,custom_js,asset_library_version_id
+       ) VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10::jsonb,$11::jsonb,$12::jsonb,$13,$14,$15)
+       RETURNING id,blog_id,content_type,title,status,asset_library_version_id,created_at,updated_at`,
       [req.user.id, blogId, draft.contentType, draft.title, draft.slugSuggestion,
        draft.metaDescription, draft.excerpt, JSON.stringify(draft.content), draft.renderedHtml,
        JSON.stringify(draft.sources), JSON.stringify(draft.internalLinkSuggestions),
-       JSON.stringify(draft.editorialNotes), customCss, customJs]
+       JSON.stringify(draft.editorialNotes), customCss, customJs, libraryVersionId]
     );
     const initialSnapshot = {
       content_type: draft.contentType, title: draft.title, slug_suggestion: draft.slugSuggestion,
       meta_description: draft.metaDescription, excerpt: draft.excerpt,
       content_json: draft.content, rendered_html: draft.renderedHtml,
-      custom_css: customCss, custom_js: customJs, sources: draft.sources,
+      custom_css: customCss, custom_js: customJs,
+      asset_library_version_id: libraryVersionId, asset_library_version_no: libraryVersionNo,
+      sources: draft.sources,
       internal_link_suggestions: draft.internalLinkSuggestions, editorial_notes: draft.editorialNotes
     };
     await client.query(
@@ -1658,7 +1664,7 @@ router.put('/editorial/drafts/:id', currentUser, requireCsrf, async (req, res, n
     await client.query('BEGIN');
     transactionOpen = true;
     const owned = await client.query(
-      "SELECT id FROM editorial_drafts WHERE id=$1 AND user_id=$2 AND status='draft' FOR UPDATE",
+      "SELECT id,asset_library_version_id FROM editorial_drafts WHERE id=$1 AND user_id=$2 AND status='draft' FOR UPDATE",
       [id, req.user.id]
     );
     if (!owned.rowCount) {
@@ -1682,6 +1688,7 @@ router.put('/editorial/drafts/:id', currentUser, requireCsrf, async (req, res, n
       content_type:draft.contentType,title:draft.title,slug_suggestion:draft.slugSuggestion,
       meta_description:draft.metaDescription,excerpt:draft.excerpt,content_json:draft.content,
       rendered_html:draft.renderedHtml,custom_css:customCss,custom_js:customJs,
+      asset_library_version_id:owned.rows[0].asset_library_version_id,
       sources:draft.sources,internal_link_suggestions:draft.internalLinkSuggestions,
       editorial_notes:draft.editorialNotes
     };
@@ -1755,7 +1762,7 @@ router.get('/editorial/drafts/:id', currentUser, async (req, res, next) => {
     const result = await query(
       `SELECT d.id,d.blog_id,b.name AS blog_name,b.url AS blog_url,d.content_type,d.title,
               d.slug_suggestion,d.meta_description,d.excerpt,d.content_json,d.rendered_html,
-              d.sources,d.internal_link_suggestions,d.editorial_notes,d.custom_css,d.custom_js,d.status,d.created_at,d.updated_at
+              d.sources,d.internal_link_suggestions,d.editorial_notes,d.custom_css,d.custom_js,d.asset_library_version_id,d.status,d.created_at,d.updated_at
        FROM editorial_drafts d JOIN blogs b ON b.id=d.blog_id AND b.user_id=d.user_id
        WHERE d.id=$1 AND d.user_id=$2`,
       [id, req.user.id]
