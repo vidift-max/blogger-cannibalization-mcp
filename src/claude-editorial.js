@@ -1,3 +1,4 @@
+import { validateEditorialComponents, renderEditorialComponents } from './editorial-components.js';
 import { renderResponsiveEditorialImage, normalizeEditorialImage } from './editorial-media.js';
 
 const ALLOWED_TAGS = new Set(['p','h2','h3','h4','ul','ol','li','strong','em','b','i','blockquote','a','table','thead','tbody','tr','th','td','br','hr']);
@@ -78,6 +79,7 @@ export function buildClaudeEditorialPackage({ topic, contentType = 'article', ta
     'Se não houver fontes externas, não invente referências; liste os fatos que precisam de pesquisa.',
     'Entregue somente JSON válido conforme o contrato: content_type, title, meta_description, slug_suggestion, excerpt, sections[{id,heading,body_html}], faq[{question,answer_html}], conclusion, sources[{title,publisher,url,published_at}], internal_link_suggestions[{url,anchor_text,reason}], editorial_notes[] e images[] opcional.',
     'Imagens devem ser declarativas em images[] com objetos {section_id,src,srcset:[{src,width}],sizes,alt,width,height,role,caption,title}. section_id deve corresponder ao id de uma seção; use null para imagem de abertura. role: hero, content, card ou decorative. Não escreva tags img/figure nem atributos HTML de imagem; não invente URLs, variantes ou dimensões. Se não houver dados verificados, omita images[].',
+    'Componentes opcionais em components[]: carousel {type,title,items:[{title,text,href?}]}; quiz {type,title,question,options:[...],correct_index,explanation}; tabs {type,title,items:[{title,text}]}; chips {type,title,items:[...]}; disclosure {type,summary,text}. Use apenas dados editoriais, sem HTML/CSS/JS. Até 30 componentes. Calculadoras interativas serão habilitadas apenas quando o motor matemático seguro estiver disponível.',
     'Use apenas HTML semântico nos campos body_html/answer_html/conclusion. Não inclua tags de documento, CSS, atributos de evento, scripts, iframes ou formulários.',
     'BRIEFING JSON:',
     JSON.stringify(editorialBrief, null, 2)
@@ -124,6 +126,7 @@ export function buildEditorialDraft(content) {
   const validation = validateClaudeEditorialResponse(content);
   if (!validation.valid) throw new Error('invalid_editorial_content');
   const value = validation.content;
+  const componentsHtml = renderEditorialComponents(value.components || []);
   const images = (Array.isArray(value.images) ? value.images : []).map(image => ({ ...image, section_id: image.section_id ?? null }));
   const renderImage = (image, aboveFold = false) => {
     const rendered = renderResponsiveEditorialImage(image, { aboveFold });
@@ -155,8 +158,8 @@ export function buildEditorialDraft(content) {
       ).join('') + '</ul></section>'
     : '';
   const renderedHtml = [
-    `<article><header><h1>${escapeHtml(value.title)}</h1><p>${escapeHtml(value.excerpt)}</p></header>`,
-    openingHtml, sections, faq ? `<section><h2>Perguntas frequentes</h2>${faq}</section>` : '',
+    `<article data-editorial-root><header><h1>${escapeHtml(value.title)}</h1><p>${escapeHtml(value.excerpt)}</p></header>`,
+    openingHtml, sections, componentsHtml, faq ? `<section><h2>Perguntas frequentes</h2>${faq}</section>` : '',
     conclusion, sourceList, '</article>'
   ].join('\n');
   return {
@@ -188,6 +191,8 @@ export function validateClaudeEditorialResponse(input) {
   if (value.faq !== undefined && !Array.isArray(value.faq)) errors.push('invalid_faq');
   if (Array.isArray(value.faq) && value.faq.length > 30) errors.push('too_many_faq_items');
   if (value.images !== undefined && !Array.isArray(value.images)) errors.push('invalid_images');
+  const componentValidation = validateEditorialComponents(value.components);
+  if (!componentValidation.valid) errors.push(...componentValidation.errors);
   if (Array.isArray(value.images) && value.images.length > 20) errors.push('too_many_images');
   const sectionIds = new Set((Array.isArray(value.sections) ? value.sections : []).map(section => section?.id).filter(id => typeof id === 'string'));
   let heroCount = 0;
