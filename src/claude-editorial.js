@@ -77,7 +77,7 @@ export function buildClaudeEditorialPackage({ topic, contentType = 'article', ta
     'Não trate a pontuação de similaridade como volume de busca, visualizações ou prova de desempenho.',
     'Se não houver fontes externas, não invente referências; liste os fatos que precisam de pesquisa.',
     'Entregue somente JSON válido conforme o contrato: content_type, title, meta_description, slug_suggestion, excerpt, sections[{id,heading,body_html}], faq[{question,answer_html}], conclusion, sources[{title,publisher,url,published_at}], internal_link_suggestions[{url,anchor_text,reason}], editorial_notes[] e images[] opcional.',
-    'Imagens devem ser declarativas em images[] com objetos {section_id,src,srcset:[{src,width}],sizes,alt,width,height,role,caption,title}. section_id deve corresponder ao id de uma seção; use null para imagem de abertura. role: hero, content, card ou decorative. Não escreva tags img/figure nem atributos HTML de imagem; não invente URLs, variantes ou dimensões. Se não houver dados verificados, omita images[].'
+    'Imagens devem ser declarativas em images[] com objetos {section_id,src,srcset:[{src,width}],sizes,alt,width,height,role,caption,title}. section_id deve corresponder ao id de uma seção; use null para imagem de abertura. role: hero, content, card ou decorative. Não escreva tags img/figure nem atributos HTML de imagem; não invente URLs, variantes ou dimensões. Se não houver dados verificados, omita images[].',
     'Use apenas HTML semântico nos campos body_html/answer_html/conclusion. Não inclua tags de documento, CSS, atributos de evento, scripts, iframes ou formulários.',
     'BRIEFING JSON:',
     JSON.stringify(editorialBrief, null, 2)
@@ -134,11 +134,11 @@ export function buildEditorialDraft(content) {
     .sort((a, b) => (a.role === 'hero' ? -1 : 0) - (b.role === 'hero' ? -1 : 0));
   const openingHtml = openingImages.map((image, index) =>
     renderImage(image, index === 0 && image.role === 'hero')
-  ).join('\\n');
+  ).join('\n');
   const sections = value.sections.map(section => {
     const sectionImages = images.filter(image => image.section_id === section.id);
-    return `<section><h2>${escapeHtml(section.heading)}</h2>${sanitizeEditorialHtml(section.body_html)}${sectionImages.map(image => renderImage(image, false)).join('\\n')}</section>`;
-  }).join('\\n');
+    return `<section><h2>${escapeHtml(section.heading)}</h2>${sanitizeEditorialHtml(section.body_html)}${sectionImages.map(image => renderImage(image, false)).join('\n')}</section>`;
+  }).join('\n');
   const faq = (value.faq || []).map(item =>
     `<section><h3>${escapeHtml(item.question)}</h3>${sanitizeEditorialHtml(item.answer_html)}</section>`
   ).join('\n');
