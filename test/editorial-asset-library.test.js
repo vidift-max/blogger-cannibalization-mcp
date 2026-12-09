@@ -33,7 +33,7 @@ test('limits asset sizes and design token shape', () => {
 test('accepts only bounded CSS design token values and scopes them to editorial root', async () => {
   const { renderEditorialDesignTokens } = await import('../src/editorial-asset-library.js');
   const css = renderEditorialDesignTokens({ accent: '#2457a6', radius: '12px', spacing: 1.5, font: 'system-ui' });
-  assert.match(css, /^\\[data-editorial-root\\]/);
+  assert.ok(css.startsWith('[data-editorial-root]'));
   assert.match(css, /--ed-accent:#2457a6/);
   assert.match(css, /--ed-radius:12px/);
   for (const value of ['red;body{display:none}', 'url(https://evil.test)', '12px!important', 'var(--external)']) {
