@@ -25,3 +25,22 @@ test('draft editor can load a previous snapshot without overwriting the stored v
   assert.match(ui, /nova versão, sem apagar as anteriores/);
   assert.match(html, /id="editorialVersionHistory"/);
 });
+
+test('saving draft content and immutable version snapshot share one transaction', () => {
+  const createStart = routes.indexOf("router.post('/editorial/drafts'");
+  const updateStart = routes.indexOf("router.put('/editorial/drafts/:id'", createStart);
+  const listStart = routes.indexOf("router.get('/editorial/drafts'", updateStart);
+  assert.ok(createStart >= 0 && updateStart > createStart && listStart > updateStart);
+  const createHandler = routes.slice(createStart, updateStart);
+  const updateHandler = routes.slice(updateStart, listStart);
+  for (const handler of [createHandler, updateHandler]) {
+    assert.match(handler, /pool\.connect\(\)/);
+    assert.match(handler, /client\.query\('BEGIN'\)/);
+    assert.match(handler, /client\.query\('COMMIT'\)/);
+    assert.match(handler, /client\.query\('ROLLBACK'\)/);
+    assert.match(handler, /editorial_draft_versions/);
+  }
+  assert.match(updateHandler, /FOR UPDATE/);
+  assert.match(updateHandler, /UPDATE editorial_drafts/);
+  assert.match(updateHandler, /INSERT INTO editorial_draft_versions/);
+});
