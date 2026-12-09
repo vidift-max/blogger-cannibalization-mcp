@@ -1581,9 +1581,18 @@ router.post('/editorial/validate-claude-response', currentUser, requireCsrf, asy
     const result = validateClaudeEditorialResponse(req.body?.response);
     res.setHeader('Cache-Control', 'no-store');
     if (!result.valid) return res.status(422).json(result);
-    const preview = buildEditorialDraft(result.content);
     const draftId = req.body?.draftId == null ? null : parsePositiveBigIntId(req.body.draftId);
     if (req.body?.draftId != null && !draftId) return res.status(400).json({ error: 'invalid_draft_id' });
+    let architecture = null;
+    if (draftId) {
+      const pinnedArchitecture = await query('SELECT a.id,a.version_no,a.content_type,a.structure,a.inventory FROM editorial_drafts d LEFT JOIN editorial_html_architecture_versions a ON a.id=d.html_architecture_version_id AND a.user_id=d.user_id WHERE d.id=$1 AND d.user_id=$2', [draftId, req.user.id]);
+      if (!pinnedArchitecture.rowCount) return res.status(404).json({ error: 'editorial_draft_not_found' });
+      architecture = pinnedArchitecture.rows[0]?.id ? pinnedArchitecture.rows[0] : null;
+    } else {
+      const activeArchitecture = await query('SELECT id,version_no,content_type,structure,inventory FROM editorial_html_architecture_versions WHERE user_id=$1 AND is_active=TRUE AND content_type IN (\'both\',$2) LIMIT 1', [req.user.id, result.content.content_type]);
+      architecture = activeArchitecture.rows[0] || null;
+    }
+    const preview = buildEditorialDraft(result.content, { architecture });
     let library = null;
     if (draftId) {
       const pinned = await query(
@@ -1618,7 +1627,9 @@ router.post('/editorial/validate-claude-response', currentUser, requireCsrf, asy
         globalCss: cssValidation.assets.css,
         designTokensCss: renderEditorialDesignTokens(library?.design_tokens || {}),
         assetLibraryVersionId: library?.id || null,
-        assetLibraryVersionNo: library?.version_no || null
+        assetLibraryVersionNo: library?.version_no || null,
+        htmlArchitectureVersionId: architecture?.id || null,
+        htmlArchitectureVersionNo: architecture?.version_no || null
       }
     });
   } catch (error) { next(error); }
@@ -1632,8 +1643,9 @@ async function requireEditorialDraftSchema(res) {
     to_regclass('public.editorial_draft_versions') IS NOT NULL AS versions_ready,
     EXISTS(SELECT 1 FROM information_schema.columns
       WHERE table_schema='public' AND table_name='editorial_drafts' AND column_name='custom_css') AS assets_ready,
-    EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='editorial_drafts' AND column_name='asset_library_version_id') AS library_ready`);
-  if (result.rows[0]?.ready === true && result.rows[0]?.versions_ready === true && result.rows[0]?.assets_ready === true && result.rows[0]?.library_ready === true) return true;
+    EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='editorial_drafts' AND column_name='asset_library_version_id') AS library_ready,
+    EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='editorial_drafts' AND column_name='html_architecture_version_id') AS architecture_ready`);
+  if (result.rows[0]?.ready === true && result.rows[0]?.versions_ready === true && result.rows[0]?.assets_ready === true && result.rows[0]?.library_ready === true && result.rows[0]?.architecture_ready === true) return true;
   res.status(503).json({
     error: 'editorial_drafts_migration_pending',
     message: 'A biblioteca de rascunhos ainda está sendo preparada. Nenhum conteúdo foi salvo.'
@@ -1650,7 +1662,7 @@ router.post('/editorial/drafts', currentUser, requireCsrf, async (req, res, next
     if (!blogId) return res.status(400).json({ error: 'valid_blog_id_required' });
     const validation = validateClaudeEditorialResponse(req.body?.content);
     if (!validation.valid) return res.status(422).json({ error: 'invalid_editorial_content', details: validation.errors });
-    const draft = buildEditorialDraft(validation.content);
+    let draft = null;
     const customCss = typeof req.body?.customCss === 'string' ? req.body.customCss : '';
     const customJs = typeof req.body?.customJs === 'string' ? req.body.customJs : '';
     if (customCss.length > 50000) return res.status(400).json({ error: 'editorial_css_too_large' });
@@ -1683,16 +1695,24 @@ router.post('/editorial/drafts', currentUser, requireCsrf, async (req, res, next
     }
     const libraryVersionId = selectedLibrary.rows[0]?.id || null;
     const libraryVersionNo = selectedLibrary.rows[0]?.version_no || null;
+    const requestedArchitectureVersionId = req.body?.htmlArchitectureVersionId == null ? null : parsePositiveBigIntId(req.body.htmlArchitectureVersionId);
+    if (req.body?.htmlArchitectureVersionId != null && !requestedArchitectureVersionId) { await client.query('ROLLBACK'); transactionOpen = false; return res.status(400).json({ error: 'invalid_html_architecture_version_id' }); }
+    const selectedArchitecture = requestedArchitectureVersionId ? await client.query('SELECT id,version_no,content_type,structure,inventory FROM editorial_html_architecture_versions WHERE user_id=$1 AND id=$2 AND content_type IN (\'both\',$3)', [req.user.id, requestedArchitectureVersionId, validation.content.content_type]) : { rows: [], rowCount: 0 };
+    if (requestedArchitectureVersionId && !selectedArchitecture.rowCount) { await client.query('ROLLBACK'); transactionOpen = false; return res.status(409).json({ error: 'html_architecture_version_not_available' }); }
+    const architecture = selectedArchitecture.rows[0] || null;
+    draft = buildEditorialDraft(validation.content, { architecture });
+    const architectureVersionId = architecture?.id || null;
+    const architectureVersionNo = architecture?.version_no || null;
     const saved = await client.query(
       `INSERT INTO editorial_drafts(
          user_id,blog_id,content_type,title,slug_suggestion,meta_description,excerpt,
-         content_json,rendered_html,sources,internal_link_suggestions,editorial_notes,custom_css,custom_js,asset_library_version_id
-       ) VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10::jsonb,$11::jsonb,$12::jsonb,$13,$14,$15)
-       RETURNING id,blog_id,content_type,title,status,asset_library_version_id,created_at,updated_at`,
+         content_json,rendered_html,sources,internal_link_suggestions,editorial_notes,custom_css,custom_js,asset_library_version_id,html_architecture_version_id
+       ) VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10::jsonb,$11::jsonb,$12::jsonb,$13,$14,$15,$16)
+       RETURNING id,blog_id,content_type,title,status,asset_library_version_id,html_architecture_version_id,created_at,updated_at`,
       [req.user.id, blogId, draft.contentType, draft.title, draft.slugSuggestion,
        draft.metaDescription, draft.excerpt, JSON.stringify(draft.content), draft.renderedHtml,
        JSON.stringify(draft.sources), JSON.stringify(draft.internalLinkSuggestions),
-       JSON.stringify(draft.editorialNotes), customCss, customJs, libraryVersionId]
+       JSON.stringify(draft.editorialNotes), customCss, customJs, libraryVersionId, architectureVersionId]
     );
     const initialSnapshot = {
       content_type: draft.contentType, title: draft.title, slug_suggestion: draft.slugSuggestion,
@@ -1700,6 +1720,7 @@ router.post('/editorial/drafts', currentUser, requireCsrf, async (req, res, next
       content_json: draft.content, rendered_html: draft.renderedHtml,
       custom_css: customCss, custom_js: customJs,
       asset_library_version_id: libraryVersionId, asset_library_version_no: libraryVersionNo,
+      html_architecture_version_id: architectureVersionId, html_architecture_version_no: architectureVersionNo,
       sources: draft.sources,
       internal_link_suggestions: draft.internalLinkSuggestions, editorial_notes: draft.editorialNotes
     };
@@ -1736,7 +1757,7 @@ router.put('/editorial/drafts/:id', currentUser, requireCsrf, async (req, res, n
     if (!id) return res.status(400).json({ error: 'invalid_draft_id' });
     const validation = validateClaudeEditorialResponse(req.body?.content);
     if (!validation.valid) return res.status(422).json({ error: 'invalid_editorial_content', details: validation.errors });
-    const draft = buildEditorialDraft(validation.content);
+    let draft = null;
     const customCss = typeof req.body?.customCss === 'string' ? req.body.customCss : '';
     const customJs = typeof req.body?.customJs === 'string' ? req.body.customJs : '';
     if (customCss.length > 50000) return res.status(400).json({ error: 'editorial_css_too_large' });
@@ -1746,13 +1767,19 @@ router.put('/editorial/drafts/:id', currentUser, requireCsrf, async (req, res, n
     await client.query('BEGIN');
     transactionOpen = true;
     const owned = await client.query(
-      "SELECT id,asset_library_version_id FROM editorial_drafts WHERE id=$1 AND user_id=$2 AND status='draft' FOR UPDATE",
+      "SELECT id,asset_library_version_id,html_architecture_version_id FROM editorial_drafts WHERE id=$1 AND user_id=$2 AND status='draft' FOR UPDATE",
       [id, req.user.id]
     );
     if (!owned.rowCount) {
       await client.query('ROLLBACK'); transactionOpen = false;
       return res.status(404).json({ error: 'editorial_draft_not_found' });
     }
+    let architecture = null;
+    if (owned.rows[0].html_architecture_version_id) {
+      const pinnedArchitecture = await client.query('SELECT id,version_no,content_type,structure,inventory FROM editorial_html_architecture_versions WHERE id=$1 AND user_id=$2 AND content_type IN (\'both\',$3)', [owned.rows[0].html_architecture_version_id, req.user.id, validation.content.content_type]);
+      architecture = pinnedArchitecture.rows[0] || null;
+    }
+    draft = buildEditorialDraft(validation.content, { architecture });
     const updated = await client.query(
       `UPDATE editorial_drafts SET
          content_type=$1,title=$2,slug_suggestion=$3,meta_description=$4,excerpt=$5,
@@ -1802,7 +1829,7 @@ router.get('/editorial/drafts', currentUser, async (req, res, next) => {
   try {
     if (!await requireEditorialDraftSchema(res)) return;
     const result = await query(
-      `SELECT d.id,d.blog_id,b.name AS blog_name,d.content_type,d.title,d.status,
+      `SELECT d.id,d.blog_id,b.name AS blog_name,d.content_type,d.title,d.status,d.html_architecture_version_id,
               d.created_at,d.updated_at
        FROM editorial_drafts d JOIN blogs b ON b.id=d.blog_id AND b.user_id=d.user_id
        WHERE d.user_id=$1 AND d.status='draft'
@@ -1844,7 +1871,7 @@ router.get('/editorial/drafts/:id', currentUser, async (req, res, next) => {
     const result = await query(
       `SELECT d.id,d.blog_id,b.name AS blog_name,b.url AS blog_url,d.content_type,d.title,
               d.slug_suggestion,d.meta_description,d.excerpt,d.content_json,d.rendered_html,
-              d.sources,d.internal_link_suggestions,d.editorial_notes,d.custom_css,d.custom_js,d.asset_library_version_id,d.status,d.created_at,d.updated_at
+              d.sources,d.internal_link_suggestions,d.editorial_notes,d.custom_css,d.custom_js,d.asset_library_version_id,d.html_architecture_version_id,d.status,d.created_at,d.updated_at
        FROM editorial_drafts d JOIN blogs b ON b.id=d.blog_id AND b.user_id=d.user_id
        WHERE d.id=$1 AND d.user_id=$2`,
       [id, req.user.id]
