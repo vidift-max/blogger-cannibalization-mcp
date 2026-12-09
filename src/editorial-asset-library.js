@@ -21,12 +21,12 @@ export function validateGlobalEditorialAssets(input = {}) {
   const js = typeof input.js === 'string' ? input.js : '';
   const tokens = input.design_tokens && typeof input.design_tokens === 'object' && !Array.isArray(input.design_tokens) ? input.design_tokens : {};
   if (css.length > MAX_CSS_LENGTH) errors.push('global_css_too_large');
-  if (js.length > MAX_JS_LENGTH) errors.push('global_js_too_large');
-  if (Object.keys(tokens).length > MAX_TOKENS) errors.push('too_many_design_tokens');
-  // Stored as inert, versioned source. Never execute Claude-supplied JS or inject CSS into preview.
-  if (/<\/?style\b|@import\b|expression\s*\(|javascript:|url\s*\(/i.test(css)) errors.push('unsafe_global_css');
+  else if (/<\/?style\b|@import\b|expression\s*\(|javascript:|url\s*\(/i.test(css)) errors.push('unsafe_global_css');
   else if (css.trim() && !cssRulesAreScoped(css)) errors.push('global_css_must_be_scoped_to_editorial_root');
-  if (/<\/?script\b|\beval\s*\(|\bnew\s+Function\b|\bimport\s*\(|\bimportScripts\s*\(|document\.cookie/i.test(js)) errors.push('unsafe_global_js');
+  if (js.length > MAX_JS_LENGTH) errors.push('global_js_too_large');
+  else if (/<\/?script\b|\beval\s*\(|\bnew\s+Function\b|\bimport\s*\(|\bimportScripts\s*\(|document\.cookie/i.test(js)) errors.push('unsafe_global_js');
+  if (input.design_tokens !== undefined && (!input.design_tokens || typeof input.design_tokens !== 'object' || Array.isArray(input.design_tokens))) errors.push('invalid_design_tokens');
+  if (Object.keys(tokens).length > MAX_TOKENS) errors.push('too_many_design_tokens');
   if (Object.entries(tokens).some(([key, value]) => !/^[a-z][a-z0-9_-]{0,63}$/i.test(key) || !(typeof value === 'string' || typeof value === 'number') || String(value).length > 200)) errors.push('invalid_design_tokens');
   return { valid: errors.length === 0, errors, assets: errors.length ? null : { css, js, design_tokens: Object.fromEntries(Object.entries(tokens).map(([key, value]) => [key, typeof value === 'number' ? value : cleanText(value, 200)])) } };
 }
