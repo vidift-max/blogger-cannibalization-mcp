@@ -32,7 +32,8 @@ test('migration action is located in settings and gated by server authorization'
   assert.ok(route.includes('pagespeedBatchesReady'));
   assert.ok(settingsScript.includes('data.pagespeedBatchesReady'));
   assert.ok(settingsScript.includes('014_pagespeed_batches.sql'));
-  assert.ok(settings.includes('hashes SHA-256'));
+  assert.ok(settings.includes('Backups antigos permanecem como não verificados'));
+  assert.ok(settings.includes('não calcula hashes retroativos'));
 });
 
 test('migration status endpoint does not disclose details to unauthorized users', () => {
