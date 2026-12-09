@@ -316,6 +316,42 @@
 
   const requestedType = new URLSearchParams(window.location.search).get('type');
   if (['article', 'page'].includes(requestedType)) $('contentType').value = requestedType;
+  async function loadGlobalAssetLibrary() {
+    const status = $('globalAssetStatus');
+    try {
+      const response = await fetch('/api/editorial/asset-library', { credentials: 'same-origin', cache: 'no-store' });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || data.error || 'Não foi possível carregar a biblioteca global.');
+      const active = data.active;
+      $('globalCss').value = active?.css || '';
+      $('globalJs').value = active?.js || '';
+      $('globalDesignTokens').value = JSON.stringify(active?.design_tokens || {}, null, 2);
+      status.textContent = active ? 'Versão global ativa: ' + active.version_no + '. Compartilhada pelos blogs conectados. Código armazenado sem execução na prévia.' : 'Ainda não existe uma versão global. Gere os arquivos uma única vez com Claude e cole-os aqui.';
+      const history = $('globalAssetHistory');
+      history.replaceChildren();
+      for (const version of data.versions || []) {
+        const row = document.createElement('p');
+        row.textContent = 'Versão ' + version.version_no + (version.is_active ? ' — ativa' : ' — histórica') + ' · ' + new Date(version.created_at).toLocaleString('pt-BR');
+        history.appendChild(row);
+      }
+    } catch (error) { status.textContent = error.message; }
+  }
+  $('saveGlobalAssets').addEventListener('click', async () => {
+    const status = $('globalAssetStatus');
+    let designTokens;
+    try { designTokens = JSON.parse($('globalDesignTokens').value || '{}'); }
+    catch { status.textContent = 'Tokens visuais em JSON inválido.'; return; }
+    $('saveGlobalAssets').disabled = true;
+    status.textContent = 'Salvando uma nova versão global…';
+    try {
+      const data = await api('/editorial/asset-library', { css: $('globalCss').value, js: $('globalJs').value, design_tokens: designTokens });
+      status.textContent = 'Versão global ' + data.active.version_no + ' salva. A versão anterior continua preservada no histórico.';
+      await loadGlobalAssetLibrary();
+    } catch (error) { status.textContent = error.message; }
+    finally { $('saveGlobalAssets').disabled = false; }
+  });
+
+  loadGlobalAssetLibrary();
   loadBlogs();
   loadEditorialDrafts();
 })();
