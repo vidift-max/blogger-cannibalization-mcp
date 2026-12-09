@@ -74,6 +74,9 @@ export function buildClaudeEditorialPackage({ topic, contentType = 'article', ta
       version: architecture.version_no,
       scope: architecture.content_type,
       inventory: architecture.inventory || {},
+      layout_plan: architecture.inventory?.layout_plan || deriveEditorialLayoutPlan(architecture.structure || []),
+      renderer_capabilities: ['nested_layout_wrappers', 'safe_classes_and_attributes', 'editorial_blocks_distributed_across_layout_slots'],
+      renderer_limits: ['does_not_recreate_non_container_template_elements_or_interactions', 'does_not_copy_template_text_or_assets'],
       structure_outline: formatEditorialArchitectureOutline(architecture.structure || [])
     } : null
   };
@@ -87,13 +90,15 @@ export function buildClaudeEditorialPackage({ topic, contentType = 'article', ta
     'Entregue somente JSON válido conforme o contrato: content_type, title, meta_description, slug_suggestion, excerpt, sections[{id,heading,body_html}], faq[{question,answer_html}], conclusion, sources[{title,publisher,url,published_at}], internal_link_suggestions[{url,anchor_text,reason}], editorial_notes[] e images[] opcional.',
     'Imagens devem ser declarativas em images[] com objetos {section_id,src,srcset:[{src,width}],sizes,alt,width,height,role,caption,title}. section_id deve corresponder ao id de uma seção; use null para imagem de abertura. role: hero, content, card ou decorative. Não escreva tags img/figure nem atributos HTML de imagem; não invente URLs, variantes ou dimensões. Se não houver dados verificados, omita images[].',
     'Componentes opcionais em components[]: carousel {type,title,items:[{title,text,href?}]}; quiz {type,title,question,options:[...],correct_index,explanation}; tabs {type,title,items:[{title,text}]}; chips {type,title,items:[...]}; disclosure {type,summary,text}. Use apenas dados editoriais, sem HTML/CSS/JS. Até 30 componentes. calculadoras usam somente fórmulas nomeadas e valores numéricos limitados: percentage {amount,percentage}; simple_interest {principal,annual_rate,years}; compound_interest {principal,annual_rate,periods_per_year,years}; loan_payment {principal,annual_rate,months}. Não envie expressões matemáticas, funções, chaves extras ou código.',
-    'ARQUITETURA E RESPONSIVIDADE: se architecture_reference não for null, siga o inventário e o outline estrutural fornecidos. Use também layout_plan para identificar a função e a ordem dos grupos (grade/colunas, cartões, hero, navegação, conteúdo e sidebar). Reaproveite a hierarquia, os tipos de seção e os nomes de classes/componentes como orientação semântica; substitua integralmente os textos do modelo por conteúdo novo. Não afirme que o renderizador recriará contêineres DOM aninhados arbitrários: ele aplica classes/atributos seguros aos elementos semânticos gerados e preserva apenas wrappers externos compatíveis. Quando a estrutura exigir cartões/colunas aninhados que o contrato JSON atual não represente, registre essa limitação em editorial_notes em vez de simular uma fidelidade inexistente. Nunca copie título, parágrafos, links, URLs de imagens ou dados editoriais do modelo. Se architecture_reference for null, use uma estrutura editorial semântica padrão. A resposta continua no contrato JSON e o renderizador aplicará os componentes suportados; não invente CSS ou JavaScript por artigo.',
+    'ARQUITETURA E RESPONSIVIDADE: se architecture_reference não for null, siga o inventário e o outline estrutural fornecidos. Use também layout_plan para identificar a função e a ordem dos grupos (grade/colunas, cartões, hero, navegação, conteúdo e sidebar). Reaproveite a hierarquia, os tipos de seção e os nomes de classes/componentes como orientação semântica; substitua integralmente os textos do modelo por conteúdo novo. O renderizador reconstrói contêineres aninhados div/main/section/aside detectados na arquitetura e distribui os blocos editoriais gerados entre os espaços estruturais. Ele não recria elementos não contêineres arbitrários nem comportamentos interativos do modelo. Quando a estrutura exigir cartões/colunas aninhados que o contrato JSON atual não represente, registre essa limitação em editorial_notes em vez de simular uma fidelidade inexistente. Nunca copie título, parágrafos, links, URLs de imagens ou dados editoriais do modelo. Se architecture_reference for null, use uma estrutura editorial semântica padrão. A resposta continua no contrato JSON e o renderizador aplicará os componentes suportados; não invente CSS ou JavaScript por artigo.',
     'RESPONSIVIDADE OBRIGATÓRIA: organize todo o conteúdo para desktop, tablet e smartphone. Textos devem quebrar corretamente; imagens devem manter proporção e usar srcset/sizes quando fornecidos; tabelas devem caber na tela ou receber apresentação adaptável; cartões e colunas devem empilhar em telas estreitas; menus e sumários devem permanecer acessíveis; botões devem ser utilizáveis por toque; não pode haver cortes, sobreposição nem rolagem horizontal da página. Use HTML semântico e hierarquia de títulos correta.',
     'CSS E JAVASCRIPT GLOBAIS: não gere, altere nem repita CSS ou JavaScript global em cada artigo/página. Reutilize a biblioteca global já aprovada e versionada. Se ela ainda não existir, informe essa dependência em editorial_notes, sem inventar ou incluir scripts/estilos no HTML editorial.',
     'Use apenas HTML semântico nos campos body_html/answer_html/conclusion. Não inclua tags de documento, CSS, atributos de evento, scripts, iframes ou formulários.',
     'BRIEFING JSON:',
     JSON.stringify(editorialBrief, null, 2)
-  ].join('\n\n');
+  ].join('
+
+');
   return { ...editorialBrief, prompt_for_claude: prompt, copy_only_this_to_claude: true };
 }
 
@@ -181,30 +186,66 @@ function applyEditorialArchitectureToHtml(html, architecture) {
     }
     return '<' + tag + attrs + '>';
   });
-  const findOuterPath = (nodes, path = [], depth = 0) => {
-    if (!Array.isArray(nodes) || depth > 40) return null;
+  return decoratedHtml;
+}
+
+
+const LAYOUT_WRAPPER_TAGS = new Set(['div','main','section','aside']);
+
+function renderEditorialLayout(blocks, architecture) {
+  const source = Array.isArray(architecture?.structure) ? architecture.structure : [];
+  const wrappers = [];
+  let visited = 0;
+  const collect = (nodes, output, depth = 0) => {
+    if (!Array.isArray(nodes) || depth > 40) return;
     for (const node of nodes) {
-      if (!node || typeof node !== 'object' || !ARCHITECTURE_TAGS.has(node.tag)) continue;
-      if (node.tag === 'article') return path;
-      if (node.tag === 'main') return [...path, node];
-      const found = findOuterPath(node.children, [...path, node], depth + 1);
-      if (found) return found;
+      if (++visited > 3000 || !node || typeof node !== 'object') break;
+      if (LAYOUT_WRAPPER_TAGS.has(node.tag)) {
+        const wrapper = { tag: node.tag, classes: node.classes || [], attributes: node.attributes || {}, children: [] };
+        output.push(wrapper);
+        collect(node.children, wrapper.children, depth + 1);
+      } else {
+        // The article element is represented by our generated root; inspect its descendants.
+        collect(node.children, output, depth + 1);
+      }
     }
-    return null;
   };
-  const outerPath = findOuterPath(architecture.structure) || [];
-  const wrappers = outerPath.filter(node => ['div','main','section','aside'].includes(node.tag)).slice(0, 8);
-  for (const node of wrappers.reverse()) {
-    const classes = Array.isArray(node.classes)
-      ? [...new Set(node.classes.filter(value => typeof value === 'string' && /^[a-zA-Z_][a-zA-Z0-9_-]{0,63}$/.test(value)))].slice(0, 24)
-      : [];
-    const attrs = Object.entries(node.attributes || {}).filter(([key,value]) =>
+  collect(source, wrappers);
+  const leaves = [];
+  const findLeaves = nodes => {
+    for (const node of nodes) {
+      const nested = node.children.filter(child => child && LAYOUT_WRAPPER_TAGS.has(child.tag));
+      if (nested.length) findLeaves(nested);
+      else leaves.push(node);
+    }
+  };
+  findLeaves(wrappers);
+  const assignments = new Map(leaves.map(leaf => [leaf, []]));
+  if (!leaves.length) return blocks.join('\n');
+  let cursor = 0;
+  for (let index = 0; index < leaves.length; index++) {
+    const remainingLeaves = leaves.length - index;
+    const remainingBlocks = blocks.length - cursor;
+    const take = index === leaves.length - 1 ? remainingBlocks : Math.ceil(remainingBlocks / remainingLeaves);
+    assignments.set(leaves[index], blocks.slice(cursor, cursor + take));
+    cursor += take;
+  }
+  const safeAttrs = node => {
+    const classes = [...new Set((Array.isArray(node.classes) ? node.classes : [])
+      .filter(value => typeof value === 'string' && /^[a-zA-Z_][a-zA-Z0-9_-]{0,63}$/.test(value)))].slice(0, 24);
+    const attrs = Object.entries(node.attributes || {}).filter(([key, value]) =>
       ['role','data-component','data-layout','data-editorial-component'].includes(key)
       && typeof value === 'string' && /^[a-zA-Z0-9 _-]{1,80}$/.test(value)
-    ).map(([key,value]) => ' ' + key + '="' + escapeHtml(value) + '"').join('');
-    decoratedHtml = '<' + node.tag + (classes.length ? ' class="' + escapeHtml(classes.join(' ')) + '"' : '') + attrs + '>' + decoratedHtml + '</' + node.tag + '>';
-  }
-  return decoratedHtml;
+    );
+    return (classes.length ? ' class="' + escapeHtml(classes.join(' ')) + '"' : '') +
+      attrs.map(([key, value]) => ' ' + key + '="' + escapeHtml(value) + '"').join('');
+  };
+  const renderNode = node => {
+    const nested = node.children.filter(child => child && LAYOUT_WRAPPER_TAGS.has(child.tag));
+    const inner = nested.length ? nested.map(renderNode).join('\n') : (assignments.get(node) || []).join('\n');
+    return '<' + node.tag + safeAttrs(node) + '>' + inner + '</' + node.tag + '>';
+  };
+  return wrappers.map(renderNode).join('\n');
 }
 
 export function buildEditorialDraft(content, { architecture = null } = {}) {
@@ -222,14 +263,18 @@ export function buildEditorialDraft(content, { architecture = null } = {}) {
     .sort((a, b) => (a.role === 'hero' ? -1 : 0) - (b.role === 'hero' ? -1 : 0));
   const openingHtml = openingImages.map((image, index) =>
     renderImage(image, index === 0 && image.role === 'hero')
-  ).join('\n');
+  ).join('
+');
   const sections = value.sections.map(section => {
     const sectionImages = images.filter(image => image.section_id === section.id);
-    return `<section><h2>${escapeHtml(section.heading)}</h2>${sanitizeEditorialHtml(section.body_html)}${sectionImages.map(image => renderImage(image, false)).join('\n')}</section>`;
-  }).join('\n');
+    return `<section><h2>${escapeHtml(section.heading)}</h2>${sanitizeEditorialHtml(section.body_html)}${sectionImages.map(image => renderImage(image, false)).join('
+')}</section>`;
+  }).join('
+');
   const faq = (value.faq || []).map(item =>
     `<section><h3>${escapeHtml(item.question)}</h3>${sanitizeEditorialHtml(item.answer_html)}</section>`
-  ).join('\n');
+  ).join('
+');
   const conclusion = value.conclusion
     ? `<section><h2>Conclusão</h2>${sanitizeEditorialHtml(value.conclusion)}</section>`
     : '';
@@ -242,12 +287,15 @@ export function buildEditorialDraft(content, { architecture = null } = {}) {
         (source.published_at ? ' (' + escapeHtml(source.published_at) + ')' : '') + '</li>'
       ).join('') + '</ul></section>'
     : '';
-  const baseRenderedHtml = [
-    `<article data-editorial-root><header><h1>${escapeHtml(value.title)}</h1><p>${escapeHtml(value.excerpt)}</p></header>`,
+
+  const editorialBlocks = [
+    `<header><h1>${escapeHtml(value.title)}</h1><p>${escapeHtml(value.excerpt)}</p></header>`,
     openingHtml, sections, componentsHtml, faq ? `<section><h2>Perguntas frequentes</h2>${faq}</section>` : '',
-    conclusion, sourceList, '</article>'
-  ].join('\n');
-  const renderedHtml = applyEditorialArchitectureToHtml(baseRenderedHtml, architecture);
+    conclusion, sourceList
+  ].filter(Boolean);
+  const decoratedBlocks = editorialBlocks.map(block => applyEditorialArchitectureToHtml(block, architecture));
+  const layoutHtml = renderEditorialLayout(decoratedBlocks, architecture);
+  const renderedHtml = '<article data-editorial-root>' + layoutHtml + '</article>';
   return {
     contentType: value.content_type,
     title: cleanText(value.title, 300),
@@ -255,7 +303,11 @@ export function buildEditorialDraft(content, { architecture = null } = {}) {
     metaDescription: cleanText(value.meta_description, 2000),
     excerpt: cleanText(value.excerpt, 2000),
     renderedHtml,
-    architectureVersion: architecture?.version_no ?? null,\n    architectureLayoutPlan: architecture ? (architecture.inventory?.layout_plan || deriveEditorialLayoutPlan(architecture.structure || [])) : [],\n    architectureRendererCapabilities: architecture ? ['semantic_element_classes_and_safe_attributes', 'compatible_outer_layout_wrappers'] : [],
+    architectureVersion: architecture?.version_no ?? null,
+    architectureLayoutPlan: architecture ? (architecture.inventory?.layout_plan || deriveEditorialLayoutPlan(architecture.structure || [])) : [],
+    architectureRendererCapabilities: architecture ? ['nested_layout_wrappers', 'safe_classes_and_attributes', 'editorial_blocks_distributed_across_layout_slots'] : [],
+    architectureLayoutPlan: architecture ? (architecture.inventory?.layout_plan || deriveEditorialLayoutPlan(architecture.structure || [])) : [],
+    architectureRendererCapabilities: architecture ? ['semantic_element_classes_and_safe_attributes', 'compatible_outer_layout_wrappers'] : [],
     sources,
     internalLinkSuggestions: Array.isArray(value.internal_link_suggestions) ? value.internal_link_suggestions.slice(0, 100) : [],
     editorialNotes: Array.isArray(value.editorial_notes) ? value.editorial_notes.slice(0, 100) : [],
