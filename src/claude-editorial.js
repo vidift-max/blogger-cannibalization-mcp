@@ -228,13 +228,27 @@ function renderEditorialLayout(blocks, architecture, articleOpening) {
   if (!leaves.length) leaves.push(...sidebarLeaves);
   const assignments = new Map(leaves.map(leaf => [leaf, []]));
   if (!leaves.length) return blocks.join('\n');
+  const slotWeight = node => {
+    const classes = (node.classes || []).join(' ').toLowerCase();
+    if (/(?:^|[-_])(hero|banner|masthead|featured)(?:$|[-_])/.test(classes)) return 2;
+    if (/(?:^|[-_])(card|tile|column|col)(?:$|[-_])/.test(classes)) return 1;
+    if (/(?:^|[-_])(primary|main|content|body)(?:$|[-_])/.test(classes)) return 2;
+    return 1;
+  };
+  const weights = leaves.map(slotWeight);
   let cursor = 0;
+  let remainingWeight = weights.reduce((sum, weight) => sum + weight, 0);
   for (let index = 0; index < leaves.length; index++) {
     const remainingLeaves = leaves.length - index;
     const remainingBlocks = blocks.length - cursor;
-    const take = index === leaves.length - 1 ? remainingBlocks : Math.ceil(remainingBlocks / remainingLeaves);
+    const weight = weights[index];
+    const proportional = remainingWeight > 0 ? Math.ceil(remainingBlocks * weight / remainingWeight) : 0;
+    const take = index === leaves.length - 1
+      ? remainingBlocks
+      : Math.min(remainingBlocks, Math.max(remainingBlocks >= remainingLeaves ? 1 : 0, proportional));
     assignments.set(leaves[index], blocks.slice(cursor, cursor + take));
     cursor += take;
+    remainingWeight -= weight;
   }
   const safeAttrs = node => {
     const classes = [...new Set((Array.isArray(node.classes) ? node.classes : [])
