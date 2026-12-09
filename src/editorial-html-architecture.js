@@ -4,7 +4,7 @@ const MAX_HTML_LENGTH = 1_000_000;
 const MAX_NODES = 3000;
 const MAX_DEPTH = 40;
 const VOID_TAGS = new Set(['area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr']);
-const BLOCKED_CONTENT = new Set(['script','style','svg','math','iframe','object','embed','template','noscript','form']);
+const BLOCKED_CONTENT = new Set(['script','style','svg','math','iframe','object','embed','template','noscript']);
 const ALLOWED_TAGS = new Set([
   'article','main','header','footer','nav','section','aside','div','span',
   'h1','h2','h3','h4','h5','h6','p','blockquote','figure','figcaption',
