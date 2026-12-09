@@ -59,7 +59,7 @@ export async function runEditorialSync(env, fetchImpl = fetch) {
     },
     body: "{}",
     redirect: "manual",
-    signal: AbortSignal.timeout(60_000)
+    signal: AbortSignal.timeout(12 * 60_000)
   });
 
   if (!response.ok) {
