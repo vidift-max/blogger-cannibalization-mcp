@@ -42,6 +42,7 @@ import { createIndexingRecoveryRouter } from './indexing-recovery.js';
 import { createPageSpeedRouter } from './pagespeed-routes.js';
 import { createPageProposalsRouter } from './page-proposals.js';
 import { buildClaudeEditorialPackage, buildEditorialDraft, normalizeEditorialSources, validateClaudeEditorialResponse } from './claude-editorial.js';
+import { assessEditorialCatalogReadiness } from './editorial-readiness.js';
 
 export const router = express.Router();
 
@@ -1494,20 +1495,16 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
     try { sources = normalizeEditorialSources(req.body?.sources ?? []); }
     catch (error) { return res.status(400).json({ error: error.message || 'invalid_sources' }); }
 
-    const now = Date.now();
-    const blogSync = blogs.map(blog => {
-      const syncedAt = blog.last_successful_sync_at ? new Date(blog.last_successful_sync_at).getTime() : 0;
-      const fresh = Number.isFinite(syncedAt) && syncedAt > 0 && now - syncedAt <= 7 * 24 * 60 * 60 * 1000;
-      return {
-        name: blog.name,
-        status: blog.sync_status || 'never',
-        last_successful_sync_at: blog.last_successful_sync_at || null,
-        posts: Number(blog.last_sync_posts_count || 0),
-        pages: Number(blog.last_sync_pages_count || 0),
-        fresh
-      };
-    });
-    const blogsNeedingSync = blogSync.filter(blog => !blog.fresh).length;
+    const readiness = assessEditorialCatalogReadiness(blogs);
+    if (!readiness.ready) {
+      return res.status(409).json({
+        error: 'editorial_catalog_not_ready',
+        message: readiness.connected_blogs !== readiness.expected_blogs
+          ? 'Conecte os nove blogs antes de preparar o briefing editorial.'
+          : 'O catálogo de um ou mais blogs está desatualizado. Sincronize os nove blogs antes de preparar o briefing.',
+        catalog: readiness
+      });
+    }
 
     const corpusResult = await query(
       `SELECT p.id::text AS id,p.blog_id::text AS blog_id,b.name AS blog_name,b.url AS blog_url,
@@ -1534,10 +1531,8 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
     res.setHeader('Cache-Control', 'no-store');
     return res.json({
       package: pkg,
-      catalog: { blogs: blogs.length, documents: corpus.length, blogs_needing_sync: blogsNeedingSync, sync: blogSync },
-      editorial_warning: blogsNeedingSync
-        ? `${blogsNeedingSync} blog(s) sem sincronização bem-sucedida nos últimos 7 dias. Sincronize os blogs antes de fechar a pauta.`
-        : 'Catálogo dos blogs conectado e sincronizado nos últimos 7 dias. Revise os conteúdos relacionados antes de enviar ao Claude.'
+      catalog: { blogs: blogs.length, documents: corpus.length, blogs_needing_sync: readiness.blogs_needing_sync, sync: readiness.sync },
+      editorial_warning: 'Os nove blogs estão sincronizados nos últimos 7 dias. Revise os conteúdos relacionados antes de enviar ao Claude.'
     });
   } catch (error) { next(error); }
 });
@@ -1562,8 +1557,12 @@ router.post('/editorial/validate-claude-response', currentUser, requireCsrf, asy
 // Private editorial drafts are stored in the application database only.
 // These endpoints never call Blogger and never publish content.
 async function requireEditorialDraftSchema(res) {
-  const result = await query("SELECT to_regclass('public.editorial_drafts') IS NOT NULL AS ready");
-  if (result.rows[0]?.ready === true) return true;
+  const result = await query(`SELECT
+    to_regclass('public.editorial_drafts') IS NOT NULL AS ready,
+    to_regclass('public.editorial_draft_versions') IS NOT NULL AS versions_ready,
+    EXISTS(SELECT 1 FROM information_schema.columns
+      WHERE table_schema='public' AND table_name='editorial_drafts' AND column_name='custom_css') AS assets_ready`);
+  if (result.rows[0]?.ready === true && result.rows[0]?.versions_ready === true && result.rows[0]?.assets_ready === true) return true;
   res.status(503).json({
     error: 'editorial_drafts_migration_pending',
     message: 'A biblioteca de rascunhos ainda está sendo preparada. Nenhum conteúdo foi salvo.'
@@ -1579,6 +1578,10 @@ router.post('/editorial/drafts', currentUser, requireCsrf, async (req, res, next
     const validation = validateClaudeEditorialResponse(req.body?.content);
     if (!validation.valid) return res.status(422).json({ error: 'invalid_editorial_content', details: validation.errors });
     const draft = buildEditorialDraft(validation.content);
+    const customCss = typeof req.body?.customCss === 'string' ? req.body.customCss : '';
+    const customJs = typeof req.body?.customJs === 'string' ? req.body.customJs : '';
+    if (customCss.length > 50000) return res.status(400).json({ error: 'editorial_css_too_large' });
+    if (customJs.length > 30000) return res.status(400).json({ error: 'editorial_js_too_large' });
     const selected = await query(
       'SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2',
       [blogId, req.user.id]
@@ -1587,23 +1590,85 @@ router.post('/editorial/drafts', currentUser, requireCsrf, async (req, res, next
     const saved = await query(
       `INSERT INTO editorial_drafts(
          user_id,blog_id,content_type,title,slug_suggestion,meta_description,excerpt,
-         content_json,rendered_html,sources,internal_link_suggestions,editorial_notes
-       ) VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10::jsonb,$11::jsonb,$12::jsonb)
+         content_json,rendered_html,sources,internal_link_suggestions,editorial_notes,custom_css,custom_js
+       ) VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10::jsonb,$11::jsonb,$12::jsonb,$13,$14)
        RETURNING id,blog_id,content_type,title,status,created_at,updated_at`,
       [req.user.id, blogId, draft.contentType, draft.title, draft.slugSuggestion,
        draft.metaDescription, draft.excerpt, JSON.stringify(draft.content), draft.renderedHtml,
        JSON.stringify(draft.sources), JSON.stringify(draft.internalLinkSuggestions),
-       JSON.stringify(draft.editorialNotes)]
+       JSON.stringify(draft.editorialNotes), customCss, customJs]
+    );
+    const initialSnapshot = {
+      content_type: draft.contentType, title: draft.title, slug_suggestion: draft.slugSuggestion,
+      meta_description: draft.metaDescription, excerpt: draft.excerpt,
+      content_json: draft.content, rendered_html: draft.renderedHtml,
+      custom_css: customCss, custom_js: customJs, sources: draft.sources,
+      internal_link_suggestions: draft.internalLinkSuggestions, editorial_notes: draft.editorialNotes
+    };
+    await query(
+      'INSERT INTO editorial_draft_versions(draft_id,user_id,version_no,snapshot) VALUES($1,$2,1,$3::jsonb)',
+      [saved.rows[0].id, req.user.id, JSON.stringify(initialSnapshot)]
     );
     await audit(req.user.id, 'editorial_draft_saved', {
       draftId: String(saved.rows[0].id), blogId: String(blogId),
-      contentType: draft.contentType, renderedLength: draft.renderedHtml.length
+      contentType: draft.contentType, renderedLength: draft.renderedHtml.length,
+      cssLength: customCss.length, jsLength: customJs.length, version: 1
     });
     res.setHeader('Cache-Control', 'no-store');
     return res.status(201).json({
       ok: true, draft: saved.rows[0], blog: selected.rows[0],
       message: 'Rascunho privado salvo no Blogger SEO Intelligence. Nada foi enviado ao Blogger.'
     });
+  } catch (error) { next(error); }
+});
+
+router.put('/editorial/drafts/:id', currentUser, requireCsrf, async (req, res, next) => {
+  try {
+    if (!await requireEditorialDraftSchema(res)) return;
+    const id = parsePositiveBigIntId(req.params.id);
+    if (!id) return res.status(400).json({ error: 'invalid_draft_id' });
+    const validation = validateClaudeEditorialResponse(req.body?.content);
+    if (!validation.valid) return res.status(422).json({ error: 'invalid_editorial_content', details: validation.errors });
+    const draft = buildEditorialDraft(validation.content);
+    const customCss = typeof req.body?.customCss === 'string' ? req.body.customCss : '';
+    const customJs = typeof req.body?.customJs === 'string' ? req.body.customJs : '';
+    if (customCss.length > 50000) return res.status(400).json({ error: 'editorial_css_too_large' });
+    if (customJs.length > 30000) return res.status(400).json({ error: 'editorial_js_too_large' });
+    const updated = await query(
+      `UPDATE editorial_drafts SET
+         content_type=$1,title=$2,slug_suggestion=$3,meta_description=$4,excerpt=$5,
+         content_json=$6::jsonb,rendered_html=$7,sources=$8::jsonb,
+         internal_link_suggestions=$9::jsonb,editorial_notes=$10::jsonb,
+         custom_css=$11,custom_js=$12,updated_at=now()
+       WHERE id=$13 AND user_id=$14 AND status='draft'
+       RETURNING id,blog_id,content_type,title,status,created_at,updated_at`,
+      [draft.contentType,draft.title,draft.slugSuggestion,draft.metaDescription,draft.excerpt,
+       JSON.stringify(draft.content),draft.renderedHtml,JSON.stringify(draft.sources),
+       JSON.stringify(draft.internalLinkSuggestions),JSON.stringify(draft.editorialNotes),
+       customCss,customJs,id,req.user.id]
+    );
+    if (!updated.rowCount) return res.status(404).json({ error: 'editorial_draft_not_found' });
+    const snapshot = {
+      content_type:draft.contentType,title:draft.title,slug_suggestion:draft.slugSuggestion,
+      meta_description:draft.metaDescription,excerpt:draft.excerpt,content_json:draft.content,
+      rendered_html:draft.renderedHtml,custom_css:customCss,custom_js:customJs,
+      sources:draft.sources,internal_link_suggestions:draft.internalLinkSuggestions,
+      editorial_notes:draft.editorialNotes
+    };
+    const version = await query(
+      `INSERT INTO editorial_draft_versions(draft_id,user_id,version_no,snapshot)
+       SELECT $1,$2,COALESCE(MAX(version_no),0)+1,$3::jsonb
+       FROM editorial_draft_versions WHERE draft_id=$1
+       RETURNING version_no`,
+      [id,req.user.id,JSON.stringify(snapshot)]
+    );
+    await audit(req.user.id,'editorial_draft_updated',{
+      draftId:String(id),version:version.rows[0].version_no,
+      cssLength:customCss.length,jsLength:customJs.length
+    });
+    res.setHeader('Cache-Control','no-store');
+    return res.json({ok:true,draft:updated.rows[0],version:version.rows[0].version_no,
+      message:'Rascunho atualizado e nova versão preservada. Nada foi enviado ao Blogger.'});
   } catch (error) { next(error); }
 });
 
@@ -1631,7 +1696,7 @@ router.get('/editorial/drafts/:id', currentUser, async (req, res, next) => {
     const result = await query(
       `SELECT d.id,d.blog_id,b.name AS blog_name,b.url AS blog_url,d.content_type,d.title,
               d.slug_suggestion,d.meta_description,d.excerpt,d.content_json,d.rendered_html,
-              d.sources,d.internal_link_suggestions,d.editorial_notes,d.status,d.created_at,d.updated_at
+              d.sources,d.internal_link_suggestions,d.editorial_notes,d.custom_css,d.custom_js,d.status,d.created_at,d.updated_at
        FROM editorial_drafts d JOIN blogs b ON b.id=d.blog_id AND b.user_id=d.user_id
        WHERE d.id=$1 AND d.user_id=$2`,
       [id, req.user.id]
