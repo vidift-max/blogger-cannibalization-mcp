@@ -1,11 +1,11 @@
 const TYPES = new Set(['carousel', 'quiz', 'tabs', 'chips', 'disclosure']);
-const clean = (value, max = 1200) => String(value ?? '').replace(/[\\u0000-\\u001f\\u007f]/g, '').trim().slice(0, max);
+const clean = (value, max = 1200) => String(value ?? '').replace(/[\x00-\x1f\x7f]/g, '').trim().slice(0, max);
 const escape = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[ch]);
 const safeHref = value => {
   const href = clean(value, 1500);
   if (!href) return '';
   try { const url = new URL(href); return url.protocol === 'https:' && !url.username && !url.password ? url.href : ''; }
-  catch { return href.startsWith('/') && !href.startsWith('//') && !/[\\u0000-\\u0020\\\\]/.test(href) ? href : ''; }
+  catch { return href.startsWith('/') && !href.startsWith('//') && !/[\x00-\x20\\]/.test(href) ? href : ''; }
 };
 
 export function validateEditorialComponents(input) {
@@ -59,5 +59,5 @@ export function renderEditorialComponents(input) {
     if (component.type === 'tabs') return '<section class="ed-component ed-tabs" data-editorial-component="tabs">' + heading + component.items.map((tab, index) => '<details' + (index === 0 ? ' open' : '') + '><summary>' + escape(tab.title) + '</summary><p>' + escape(tab.text) + '</p></details>').join('') + '</section>';
     if (component.type === 'chips') return '<section class="ed-component ed-chips" data-editorial-component="chips">' + heading + '<ul>' + component.items.map(item => '<li>' + escape(item) + '</li>').join('') + '</ul></section>';
     return '<section class="ed-component ed-disclosure" data-editorial-component="disclosure"><details><summary>' + escape(component.summary) + '</summary><p>' + escape(component.text) + '</p></details></section>';
-  }).join('\\n');
+  }).join(String.fromCharCode(10));
 }
