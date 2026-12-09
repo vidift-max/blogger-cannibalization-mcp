@@ -309,3 +309,24 @@ test('does not emit unsafe attributes from nested architecture wrappers', () => 
   assert.match(html, /data-component="card"/);
   assert.doesNotMatch(html, /onclick=|onmouseover=|style=/i);
 });
+
+
+test('omits unused placeholder cards when the model has more slots than editorial blocks', () => {
+  const response = validResponse();
+  response.sections = [{ id: 'only', heading: 'Única seção', body_html: '<p>Conteúdo.</p>' }];
+  response.conclusion = '';
+  const cards = Array.from({ length: 5 }, (_, index) => ({
+    tag: 'div', classes: ['card-slot-' + index], children: [{ tag: 'p', children: [] }]
+  }));
+  const architecture = {
+    version_no: 12,
+    content_type: 'both',
+    structure: [{ tag: 'main', children: [{ tag: 'div', classes: ['five-card-grid'], children: cards }] }]
+  };
+  const html = buildEditorialDraft(response, { architecture }).renderedHtml;
+  const emittedCards = [...html.matchAll(/class="card-slot-(\d)"/g)].map(match => Number(match[1]));
+  assert.ok(emittedCards.length > 0);
+  assert.ok(emittedCards.length < 5);
+  assert.doesNotMatch(html, /class="card-slot-[0-4]"><\/div>/);
+  assert.match(html, /Única seção/);
+});
