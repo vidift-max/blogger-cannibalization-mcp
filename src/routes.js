@@ -43,7 +43,7 @@ import { createPageSpeedRouter } from './pagespeed-routes.js';
 import { createPageProposalsRouter } from './page-proposals.js';
 import { buildClaudeEditorialPackage, buildEditorialDraft, normalizeEditorialSources, validateClaudeEditorialResponse } from './claude-editorial.js';
 import { assessEditorialCatalogReadiness } from './editorial-readiness.js';
-import { validateGlobalEditorialAssets } from './editorial-asset-library.js';
+import { validateGlobalEditorialAssets, renderEditorialDesignTokens } from './editorial-asset-library.js';
 
 export const router = express.Router();
 
