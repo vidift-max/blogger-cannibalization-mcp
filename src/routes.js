@@ -1538,22 +1538,51 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
   } catch (error) { next(error); }
 });
 
-router.post('/editorial/validate-claude-response', currentUser, requireCsrf, async (req, res) => {
-  const result = validateClaudeEditorialResponse(req.body?.response);
-  res.setHeader('Cache-Control', 'no-store');
-  if (!result.valid) return res.status(422).json(result);
-  const preview = buildEditorialDraft(result.content);
-  return res.json({
-    ...result,
-    preview: {
-      title: preview.title,
-      contentType: preview.contentType,
-      renderedHtml: preview.renderedHtml,
-      structuredData: preview.structuredData,
-      metaDescription: preview.metaDescription,
-      excerpt: preview.excerpt
+router.post('/editorial/validate-claude-response', currentUser, requireCsrf, async (req, res, next) => {
+  try {
+    const result = validateClaudeEditorialResponse(req.body?.response);
+    res.setHeader('Cache-Control', 'no-store');
+    if (!result.valid) return res.status(422).json(result);
+    const preview = buildEditorialDraft(result.content);
+    const draftId = req.body?.draftId == null ? null : parsePositiveBigIntId(req.body.draftId);
+    if (req.body?.draftId != null && !draftId) return res.status(400).json({ error: 'invalid_draft_id' });
+    let library = null;
+    if (draftId) {
+      const pinned = await query(
+        `SELECT a.id,a.version_no,a.css
+         FROM editorial_drafts d
+         LEFT JOIN editorial_asset_library_versions a
+           ON a.id=d.asset_library_version_id AND a.user_id=d.user_id
+         WHERE d.id=$1 AND d.user_id=$2`,
+        [draftId, req.user.id]
+      );
+      if (!pinned.rowCount) return res.status(404).json({ error: 'editorial_draft_not_found' });
+      library = pinned.rows[0];
+    } else {
+      const active = await query(
+        `SELECT id,version_no,css FROM editorial_asset_library_versions
+         WHERE user_id=$1 AND is_active=TRUE LIMIT 1`,
+        [req.user.id]
+      );
+      library = active.rows[0] || null;
     }
-  });
+    const cssValidation = validateGlobalEditorialAssets({ css: library?.css || '', js: '', design_tokens: {} });
+    if (!cssValidation.valid) return res.status(409).json({ error: 'pinned_global_css_invalid', details: cssValidation.errors });
+    return res.json({
+      ...result,
+      preview: {
+        title: preview.title,
+        contentType: preview.contentType,
+        renderedHtml: preview.renderedHtml,
+        structuredData: preview.structuredData,
+        metaDescription: preview.metaDescription,
+        excerpt: preview.excerpt,
+        globalCss: cssValidation.assets.css,
+        assetLibraryVersionId: library?.id || null,
+        assetLibraryVersionNo: library?.version_no || null
+      }
+    });
+  } catch (error) { next(error); }
 });
 
 // Private editorial drafts are stored in the application database only.
@@ -1599,9 +1628,22 @@ router.post('/editorial/drafts', currentUser, requireCsrf, async (req, res, next
       await client.query('ROLLBACK'); transactionOpen = false;
       return res.status(404).json({ error: 'blog_not_found' });
     }
-    const activeLibrary = await client.query('SELECT id,version_no FROM editorial_asset_library_versions WHERE user_id=$1 AND is_active=TRUE LIMIT 1', [req.user.id]);
-    const libraryVersionId = activeLibrary.rows[0]?.id || null;
-    const libraryVersionNo = activeLibrary.rows[0]?.version_no || null;
+    const requestedLibraryVersionId = req.body?.assetLibraryVersionId == null ? null : parsePositiveBigIntId(req.body.assetLibraryVersionId);
+    if (req.body?.assetLibraryVersionId != null && !requestedLibraryVersionId) {
+      await client.query('ROLLBACK'); transactionOpen = false;
+      return res.status(400).json({ error: 'invalid_asset_library_version_id' });
+    }
+    const selectedLibrary = requestedLibraryVersionId
+      ? await client.query('SELECT id,version_no FROM editorial_asset_library_versions WHERE user_id=$1 AND id=$2', [req.user.id, requestedLibraryVersionId])
+      : req.body?.assetLibraryVersionSelected === true
+        ? { rows: [], rowCount: 0 }
+        : await client.query('SELECT id,version_no FROM editorial_asset_library_versions WHERE user_id=$1 AND is_active=TRUE LIMIT 1', [req.user.id]);
+    if (requestedLibraryVersionId && !selectedLibrary.rowCount) {
+      await client.query('ROLLBACK'); transactionOpen = false;
+      return res.status(409).json({ error: 'asset_library_version_not_available' });
+    }
+    const libraryVersionId = selectedLibrary.rows[0]?.id || null;
+    const libraryVersionNo = selectedLibrary.rows[0]?.version_no || null;
     const saved = await client.query(
       `INSERT INTO editorial_drafts(
          user_id,blog_id,content_type,title,slug_suggestion,meta_description,excerpt,
