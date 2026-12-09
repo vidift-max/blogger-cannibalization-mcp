@@ -160,7 +160,7 @@ function applyEditorialArchitectureToHtml(html, architecture) {
   };
   walk(architecture.structure);
   const occurrence = new Map();
-  return String(html).replace(/<([a-z][a-z0-9:-]*)(\s[^<>]*?)?>/gi, (whole, rawTag, rawAttrs = '') => {
+  let decoratedHtml = String(html).replace(/<([a-z][a-z0-9:-]*)(\s[^<>]*?)?>/gi, (whole, rawTag, rawAttrs = '') => {
     const tag = rawTag.toLowerCase();
     const candidates = byTag.get(tag);
     if (!candidates?.length) return whole;
@@ -181,6 +181,30 @@ function applyEditorialArchitectureToHtml(html, architecture) {
     }
     return '<' + tag + attrs + '>';
   });
+  const findOuterPath = (nodes, path = [], depth = 0) => {
+    if (!Array.isArray(nodes) || depth > 40) return null;
+    for (const node of nodes) {
+      if (!node || typeof node !== 'object' || !ARCHITECTURE_TAGS.has(node.tag)) continue;
+      if (node.tag === 'article') return path;
+      if (node.tag === 'main') return [...path, node];
+      const found = findOuterPath(node.children, [...path, node], depth + 1);
+      if (found) return found;
+    }
+    return null;
+  };
+  const outerPath = findOuterPath(architecture.structure) || [];
+  const wrappers = outerPath.filter(node => ['div','main','section','aside'].includes(node.tag)).slice(0, 8);
+  for (const node of wrappers.reverse()) {
+    const classes = Array.isArray(node.classes)
+      ? [...new Set(node.classes.filter(value => typeof value === 'string' && /^[a-zA-Z_][a-zA-Z0-9_-]{0,63}$/.test(value)))].slice(0, 24)
+      : [];
+    const attrs = Object.entries(node.attributes || {}).filter(([key,value]) =>
+      ['role','data-component','data-layout','data-editorial-component'].includes(key)
+      && typeof value === 'string' && /^[a-zA-Z0-9 _-]{1,80}$/.test(value)
+    ).map(([key,value]) => ' ' + key + '="' + escapeHtml(value) + '"').join('');
+    decoratedHtml = '<' + node.tag + (classes.length ? ' class="' + escapeHtml(classes.join(' ')) + '"' : '') + attrs + '>' + decoratedHtml + '</' + node.tag + '>';
+  }
+  return decoratedHtml;
 }
 
 export function buildEditorialDraft(content, { architecture = null } = {}) {
