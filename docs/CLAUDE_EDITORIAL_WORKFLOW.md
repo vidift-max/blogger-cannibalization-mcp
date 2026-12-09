@@ -22,7 +22,7 @@ Separar pesquisa/decisão editorial, redação assistida pelo Claude e montagem 
 
 - **Para Claude:** somente o pacote/briefing editorial gerado para aquele assunto. Não copiar o tema, CSS, JavaScript, tokens, credenciais nem arquivos internos.
 - **De Claude:** a resposta estruturada completa, sem adicionar código externo.
-- **Onde colocar a resposta:** no futuro campo "Receber conteúdo do Claude" da área de criação de Artigos ou Páginas. Até esse campo existir, não há um local de importação dedicado implementado; não colar o retorno em Tema, Configurações ou diretamente no Blogger. Guardar o texto para a etapa de integração.
+- **Onde colocar a resposta:** na área “Receber a resposta do Claude” da página de criação editorial. Valide o JSON, revise a prévia e salve como rascunho privado. CSS e JavaScript complementares, quando necessários, são inseridos nos campos técnicos separados; não são enviados ao Claude nem executados na prévia.
 
 ## Contrato editorial esperado
 
@@ -66,4 +66,4 @@ O corpo pode usar HTML semântico limitado (parágrafos, headings, listas, tabel
 
 ## Estado atual conhecido
 
-O repositório já possui seleção de contexto, briefing de canibalização e ferramentas MCP de consulta ao catálogo. Isso não significa que exista uma interface pronta de geração de prompt ou importação da resposta do Claude. A ponte MCP também não conecta automaticamente o ChatGPT ao serviço; sua configuração e teste são etapas separadas.
+O repositório possui interface manual de briefing e retorno do Claude, validação de JSON, prévia segura, biblioteca de rascunhos privados e persistência versionada de HTML/CSS/JavaScript. A geração de briefing agora exige exatamente nove blogs conectados e sincronizados nos últimos sete dias; se o catálogo estiver incompleto ou desatualizado, a pauta é bloqueada até a sincronização. A ponte MCP não conecta automaticamente o ChatGPT ao serviço; sua configuração e teste continuam sendo etapas separadas.
