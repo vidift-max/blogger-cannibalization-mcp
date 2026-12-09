@@ -170,3 +170,9 @@ test('gera JSON-LD Article ou WebPage e FAQPage sem injetar script no HTML', () 
   response.content_type = 'page';
   assert.equal(buildEditorialDraft(response).structuredData['@graph'][0]['@type'], 'WebPage');
 });
+
+test('não aceita chaves extras que possam parecer expressões em calculadoras', () => {
+  const response = validResponse();
+  response.components = [{ type: 'calculator', title: 'Percentual', kind: 'percentage', inputs: { amount: 100, percentage: 10, expression: '1+1' } }];
+  assert.equal(validateClaudeEditorialResponse(response).valid, false);
+});
