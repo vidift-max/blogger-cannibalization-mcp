@@ -1,3 +1,5 @@
+import { renderResponsiveEditorialImage, normalizeEditorialImage } from './editorial-media.js';
+
 const ALLOWED_TAGS = new Set(['p','h2','h3','h4','ul','ol','li','strong','em','b','i','blockquote','a','table','thead','tbody','tr','th','td','br','hr']);
 const BLOCKED_TAG = /<\/?([a-z][a-z0-9:-]*)\b[^>]*>/gi;
 const DANGEROUS_ATTRIBUTE = /\s(?:on[a-z]+|style|srcdoc|formaction|src)\s*=/i;
@@ -74,7 +76,8 @@ export function buildClaudeEditorialPackage({ topic, contentType = 'article', ta
     'Analise os conteúdos relacionados e escolha um ângulo que não repita a intenção de busca já atendida. Se não houver diferenciação suficiente, recomende atualizar o conteúdo existente em vez de criar outra URL.',
     'Não trate a pontuação de similaridade como volume de busca, visualizações ou prova de desempenho.',
     'Se não houver fontes externas, não invente referências; liste os fatos que precisam de pesquisa.',
-    'Entregue somente JSON válido conforme o contrato: content_type, title, meta_description, slug_suggestion, excerpt, sections[{id,heading,body_html}], faq[{question,answer_html}], conclusion, sources[{title,publisher,url,published_at}], internal_link_suggestions[{url,anchor_text,reason}], editorial_notes[].',
+    'Entregue somente JSON válido conforme o contrato: content_type, title, meta_description, slug_suggestion, excerpt, sections[{id,heading,body_html}], faq[{question,answer_html}], conclusion, sources[{title,publisher,url,published_at}], internal_link_suggestions[{url,anchor_text,reason}], editorial_notes[] e images[] opcional.',
+    'Imagens devem ser declarativas em images[] com objetos {section_id,src,srcset:[{src,width}],sizes,alt,width,height,role,caption,title}. section_id deve corresponder ao id de uma seção; use null para imagem de abertura. role: hero, content, card ou decorative. Não escreva tags img/figure nem atributos HTML de imagem; não invente URLs, variantes ou dimensões. Se não houver dados verificados, omita images[].'
     'Use apenas HTML semântico nos campos body_html/answer_html/conclusion. Não inclua tags de documento, CSS, atributos de evento, scripts, iframes ou formulários.',
     'BRIEFING JSON:',
     JSON.stringify(editorialBrief, null, 2)
@@ -121,9 +124,21 @@ export function buildEditorialDraft(content) {
   const validation = validateClaudeEditorialResponse(content);
   if (!validation.valid) throw new Error('invalid_editorial_content');
   const value = validation.content;
-  const sections = value.sections.map(section =>
-    `<section><h2>${escapeHtml(section.heading)}</h2>${sanitizeEditorialHtml(section.body_html)}</section>`
-  ).join('\n');
+  const images = (Array.isArray(value.images) ? value.images : []).map(image => ({ ...image, section_id: image.section_id ?? null }));
+  const renderImage = (image, aboveFold = false) => {
+    const rendered = renderResponsiveEditorialImage(image, { aboveFold });
+    if (!rendered.valid) throw new Error('invalid_editorial_image');
+    return rendered.html;
+  };
+  const openingImages = images.filter(image => !image.section_id)
+    .sort((a, b) => (a.role === 'hero' ? -1 : 0) - (b.role === 'hero' ? -1 : 0));
+  const openingHtml = openingImages.map((image, index) =>
+    renderImage(image, index === 0 && image.role === 'hero')
+  ).join('\\n');
+  const sections = value.sections.map(section => {
+    const sectionImages = images.filter(image => image.section_id === section.id);
+    return `<section><h2>${escapeHtml(section.heading)}</h2>${sanitizeEditorialHtml(section.body_html)}${sectionImages.map(image => renderImage(image, false)).join('\\n')}</section>`;
+  }).join('\\n');
   const faq = (value.faq || []).map(item =>
     `<section><h3>${escapeHtml(item.question)}</h3>${sanitizeEditorialHtml(item.answer_html)}</section>`
   ).join('\n');
@@ -141,7 +156,7 @@ export function buildEditorialDraft(content) {
     : '';
   const renderedHtml = [
     `<article><header><h1>${escapeHtml(value.title)}</h1><p>${escapeHtml(value.excerpt)}</p></header>`,
-    sections, faq ? `<section><h2>Perguntas frequentes</h2>${faq}</section>` : '',
+    openingHtml, sections, faq ? `<section><h2>Perguntas frequentes</h2>${faq}</section>` : '',
     conclusion, sourceList, '</article>'
   ].join('\n');
   return {
@@ -172,6 +187,18 @@ export function validateClaudeEditorialResponse(input) {
   if (!Array.isArray(value.sections) || !value.sections.length || value.sections.length > 60) errors.push('sections_required_or_too_many');
   if (value.faq !== undefined && !Array.isArray(value.faq)) errors.push('invalid_faq');
   if (Array.isArray(value.faq) && value.faq.length > 30) errors.push('too_many_faq_items');
+  if (value.images !== undefined && !Array.isArray(value.images)) errors.push('invalid_images');
+  if (Array.isArray(value.images) && value.images.length > 20) errors.push('too_many_images');
+  const sectionIds = new Set((Array.isArray(value.sections) ? value.sections : []).map(section => section?.id).filter(id => typeof id === 'string'));
+  let heroCount = 0;
+  for (const [index, image] of (Array.isArray(value.images) ? value.images : []).entries()) {
+    if (!image || typeof image !== 'object' || Array.isArray(image)) { errors.push('invalid_image_' + index); continue; }
+    const normalized = normalizeEditorialImage(image);
+    if (!normalized.valid) errors.push(...normalized.errors.map(error => 'image_' + index + '_' + error));
+    if (image.section_id !== undefined && image.section_id !== null && (typeof image.section_id !== 'string' || !sectionIds.has(image.section_id))) errors.push('invalid_image_section_' + index);
+    if (image.role === 'hero') heroCount++;
+  }
+  if (heroCount > 1) errors.push('multiple_hero_images');
   const htmlFields = [];
   let totalHtmlLength = 0;
   for (const [index, section] of (Array.isArray(value.sections) ? value.sections : []).entries()) {
