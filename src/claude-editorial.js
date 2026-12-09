@@ -215,13 +215,18 @@ function renderEditorialLayout(blocks, architecture, articleOpening) {
   if (!hasArticleSlot(wrappers)) wrappers.unshift({ tag: '__article__', classes: [], attributes: {}, children: wrappers.splice(0) });
   const leaves = [];
   const sidebarLeaves = [];
-  const findLeaves = (nodes, insideSidebar = false) => {
+  const findLeaves = (nodes, insideSidebar = false, inheritedWeight = 1) => {
     for (const node of nodes) {
       const classes = (node.classes || []).join(' ').toLowerCase();
       const isSidebar = insideSidebar || node.tag === 'aside' || /(?:^|[-_])(sidebar|aside)(?:$|[-_])/.test(classes);
+      const ownWeight = /(?:^|[-_])(hero|banner|masthead|featured|primary|main|content|body)(?:$|[-_])/.test(classes) ? 2 : 1;
+      const effectiveWeight = Math.max(inheritedWeight, ownWeight);
       const nested = node.children.filter(child => child && LAYOUT_WRAPPER_TAGS.has(child.tag));
-      if (nested.length) findLeaves(nested, isSidebar);
-      else (isSidebar ? sidebarLeaves : leaves).push(node);
+      if (nested.length) findLeaves(nested, isSidebar, effectiveWeight);
+      else {
+        node.editorialSlotWeight = effectiveWeight;
+        (isSidebar ? sidebarLeaves : leaves).push(node);
+      }
     }
   };
   findLeaves(wrappers);
@@ -230,7 +235,7 @@ function renderEditorialLayout(blocks, architecture, articleOpening) {
   if (!leaves.length) return blocks.join('\n');
   const slotWeight = node => {
     const classes = (node.classes || []).join(' ').toLowerCase();
-    if (/(?:^|[-_])(hero|banner|masthead|featured)(?:$|[-_])/.test(classes)) return 2;
+    if (node.editorialSlotWeight === 2 || /(?:^|[-_])(hero|banner|masthead|featured)(?:$|[-_])/.test(classes)) return 2;
     if (/(?:^|[-_])(card|tile|column|col)(?:$|[-_])/.test(classes)) return 1;
     if (/(?:^|[-_])(primary|main|content|body)(?:$|[-_])/.test(classes)) return 2;
     return 1;
