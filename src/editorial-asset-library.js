@@ -6,6 +6,15 @@ function cleanText(value, max) {
   return String(value ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim().slice(0, max);
 }
 
+function cssRulesAreScoped(css) {
+  const source = css.replace(/\\/\\*[\\s\\S]*?\\*\\//g, '').trim();
+  if (/@(?!media\\b|supports\\b|container\\b)/i.test(source)) return false;
+  const selectors = [...source.matchAll(/(?:^|[{}])\\s*([^@{}][^{}]*)\\{/g)].map(match => match[1].trim());
+  return selectors.length > 0 && selectors.every(group =>
+    group.split(',').every(selector => /^\\[data-editorial-root\\](?:\\s|[.#:[>+~])/i.test(selector.trim()))
+  );
+}
+
 export function validateGlobalEditorialAssets(input = {}) {
   const errors = [];
   const css = typeof input.css === 'string' ? input.css : '';
