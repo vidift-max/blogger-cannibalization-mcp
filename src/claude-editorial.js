@@ -244,7 +244,9 @@ function renderEditorialLayout(blocks, architecture, articleOpening) {
   };
   const renderNode = node => {
     const nested = node.children.filter(child => child && LAYOUT_WRAPPER_TAGS.has(child.tag));
-    const inner = nested.length ? nested.map(renderNode).join('\n') : (assignments.get(node) || []).join('\n');
+    const renderedChildren = nested.map(renderNode).filter(Boolean);
+    const inner = nested.length ? renderedChildren.join('\n') : (assignments.get(node) || []).join('\n');
+    if (!inner && node.tag !== '__article__') return '';
     if (node.tag === '__article__') return articleOpening + inner + '</article>';
     return '<' + node.tag + safeAttrs(node) + '>' + inner + '</' + node.tag + '>';
   };
