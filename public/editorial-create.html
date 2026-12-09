@@ -26,6 +26,15 @@
     <button id="saveGlobalAssets" type="button">Salvar nova versão global</button>
     <p id="globalAssetStatus" class="status" role="status" aria-live="polite">Carregando versão compartilhada…</p>
     <div id="globalAssetHistory" class="draft-list" aria-live="polite"></div>
+    <details class="global-assets-prompt-panel">
+      <summary>Preparar a tarefa única de CSS e JavaScript para Claude</summary>
+      <p class="muted">Use esta tarefa uma vez para criar os arquivos globais. Depois, cole os dois resultados nos campos acima e salve uma versão. Não repita esta geração por artigo ou página.</p>
+      <button id="prepareGlobalAssetsPrompt" type="button" class="secondary-button">Preparar prompt técnico para Claude</button>
+      <label for="globalAssetsClaudePrompt">Prompt único para Claude</label>
+      <textarea id="globalAssetsClaudePrompt" rows="14" readonly placeholder="Toque em Preparar prompt técnico para Claude."></textarea>
+      <button id="copyGlobalAssetsPrompt" type="button" class="secondary-button">Copiar prompt para Claude</button>
+      <p id="globalAssetsPromptStatus" class="status" role="status" aria-live="polite">O prompt solicita somente CSS e JavaScript globais reutilizáveis para os nove blogs.</p>
+    </details>
   </section>
   <section class="card editorial-card" id="htmlArchitectureLibrary">
     <h2>Modelo de arquitetura HTML — reutilizar em artigos e páginas</h2>
