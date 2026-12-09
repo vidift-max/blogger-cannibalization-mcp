@@ -1,5 +1,6 @@
 import { validateEditorialComponents, renderEditorialComponents } from './editorial-components.js';
 import { renderResponsiveEditorialImage, normalizeEditorialImage } from './editorial-media.js';
+import { formatEditorialArchitectureOutline } from './editorial-html-architecture.js';
 
 const ALLOWED_TAGS = new Set(['p','h2','h3','h4','ul','ol','li','strong','em','b','i','blockquote','a','table','thead','tbody','tr','th','td','br','hr']);
 const BLOCKED_TAG = /<\/?([a-z][a-z0-9:-]*)\b[^>]*>/gi;
@@ -29,7 +30,7 @@ export function normalizeEditorialSources(input = []) {
   });
 }
 
-export function buildClaudeEditorialPackage({ topic, contentType = 'article', targetBlog = null, blogs = [], brief, sources = [] }) {
+export function buildClaudeEditorialPackage({ topic, contentType = 'article', targetBlog = null, blogs = [], brief, sources = [], architecture = null }) {
   const normalizedTopic = cleanText(topic, 500);
   if (!normalizedTopic) throw new Error('topic_required');
   if (!['article', 'page'].includes(contentType)) throw new Error('invalid_content_type');
@@ -68,7 +69,13 @@ export function buildClaudeEditorialPackage({ topic, contentType = 'article', ta
     })),
     cannibalization_findings: conflicts,
     occupied_topics: Array.isArray(brief?.occupied_topics) ? brief.occupied_topics : [],
-    external_sources: normalizedSources
+    external_sources: normalizedSources,
+    architecture_reference: architecture && ['both', contentType].includes(architecture.content_type) ? {
+      version: architecture.version_no,
+      scope: architecture.content_type,
+      inventory: architecture.inventory || {},
+      structure_outline: formatEditorialArchitectureOutline(architecture.structure || [])
+    } : null
   };
   const prompt = [
     '# Briefing editorial — escrever conteúdo para Blogger',
@@ -80,7 +87,7 @@ export function buildClaudeEditorialPackage({ topic, contentType = 'article', ta
     'Entregue somente JSON válido conforme o contrato: content_type, title, meta_description, slug_suggestion, excerpt, sections[{id,heading,body_html}], faq[{question,answer_html}], conclusion, sources[{title,publisher,url,published_at}], internal_link_suggestions[{url,anchor_text,reason}], editorial_notes[] e images[] opcional.',
     'Imagens devem ser declarativas em images[] com objetos {section_id,src,srcset:[{src,width}],sizes,alt,width,height,role,caption,title}. section_id deve corresponder ao id de uma seção; use null para imagem de abertura. role: hero, content, card ou decorative. Não escreva tags img/figure nem atributos HTML de imagem; não invente URLs, variantes ou dimensões. Se não houver dados verificados, omita images[].',
     'Componentes opcionais em components[]: carousel {type,title,items:[{title,text,href?}]}; quiz {type,title,question,options:[...],correct_index,explanation}; tabs {type,title,items:[{title,text}]}; chips {type,title,items:[...]}; disclosure {type,summary,text}. Use apenas dados editoriais, sem HTML/CSS/JS. Até 30 componentes. calculadoras usam somente fórmulas nomeadas e valores numéricos limitados: percentage {amount,percentage}; simple_interest {principal,annual_rate,years}; compound_interest {principal,annual_rate,periods_per_year,years}; loan_payment {principal,annual_rate,months}. Não envie expressões matemáticas, funções, chaves extras ou código.',
-    'ARQUITETURA E RESPONSIVIDADE: quando o briefing incluir uma arquitetura HTML modelo salva, reproduza somente sua estrutura e seus componentes — nunca copie seu texto editorial. Respeite cabeçalho, hierarquia H1-H4, introdução, sumário, seções, cartões, destaques, citações, listas, tabelas, imagens com legendas, FAQ, links internos/externos e rodapé quando existirem no modelo. Se o inventário de componentes indicar carrossel, abas, quiz, chips, acordeão ou calculadora, use somente os componentes declarados e os dados fornecidos. Não invente elementos ausentes do modelo.',
+    'ARQUITETURA E RESPONSIVIDADE: se architecture_reference não for null, siga o inventário e o outline estrutural fornecidos. Reaproveite a hierarquia, os tipos de seção e os nomes de classes/componentes como orientação semântica; substitua integralmente os textos do modelo por conteúdo novo. Nunca copie título, parágrafos, links, URLs de imagens ou dados editoriais do modelo. Se architecture_reference for null, use uma estrutura editorial semântica padrão. A resposta continua no contrato JSON e o renderizador aplicará os componentes suportados; não invente CSS ou JavaScript por artigo.',
     'RESPONSIVIDADE OBRIGATÓRIA: organize todo o conteúdo para desktop, tablet e smartphone. Textos devem quebrar corretamente; imagens devem manter proporção e usar srcset/sizes quando fornecidos; tabelas devem caber na tela ou receber apresentação adaptável; cartões e colunas devem empilhar em telas estreitas; menus e sumários devem permanecer acessíveis; botões devem ser utilizáveis por toque; não pode haver cortes, sobreposição nem rolagem horizontal da página. Use HTML semântico e hierarquia de títulos correta.',
     'CSS E JAVASCRIPT GLOBAIS: não gere, altere nem repita CSS ou JavaScript global em cada artigo/página. Reutilize a biblioteca global já aprovada e versionada. Se ela ainda não existir, informe essa dependência em editorial_notes, sem inventar ou incluir scripts/estilos no HTML editorial.',
     'Use apenas HTML semântico nos campos body_html/answer_html/conclusion. Não inclua tags de documento, CSS, atributos de evento, scripts, iframes ou formulários.',
