@@ -88,12 +88,14 @@ export function renderResponsiveEditorialImage(input, { aboveFold = false } = {}
   const attributes = [
     'src="' + escapeAttribute(image.src) + '"',
     'alt="' + escapeAttribute(image.alt) + '"',
+    'referrerpolicy="no-referrer"',
     'width="' + image.width + '"',
     'height="' + image.height + '"',
     'sizes="' + escapeAttribute(image.sizes) + '"',
     'decoding="async"',
     'loading="' + (image.role === 'hero' && aboveFold ? 'eager' : 'lazy') + '"'
   ];
+  if (image.title) attributes.push('title="' + escapeAttribute(image.title) + '"');
   if (image.role === 'hero' && aboveFold) attributes.push('fetchpriority="high"');
   if (image.srcset.length) {
     attributes.push('srcset="' + escapeAttribute(image.srcset.map(item => item.src + ' ' + item.width + 'w').join(', ')) + '"');

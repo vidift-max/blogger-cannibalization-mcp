@@ -71,6 +71,26 @@ test('monta prévia editorial com texto escapado e HTML sem atributos fornecidos
   assert.match(draft.renderedHtml, /href="https:\/\/example.org"/);
 });
 
+test('integra imagens responsivas declarativas no HTML final sem aceitar HTML arbitrário', () => {
+  const response = validResponse();
+  response.images = [{ section_id: null, src: 'https://images.example/hero-1200.jpg',
+    srcset: [{ src: 'https://images.example/hero-640.jpg', width: 640 }, { src: 'https://images.example/hero-1200.jpg', width: 1200 }],
+    sizes: '(max-width: 768px) 100vw, 768px', alt: 'Pessoa analisando um orçamento',
+    width: 1200, height: 800, role: 'hero', caption: 'Exemplo ilustrativo' }];
+  assert.equal(validateClaudeEditorialResponse(response).valid, true);
+  const draft = buildEditorialDraft(response);
+  assert.match(draft.renderedHtml, /srcset="https:\/\/images\.example\/hero-640\.jpg 640w, https:\/\/images\.example\/hero-1200\.jpg 1200w"/);
+  assert.match(draft.renderedHtml, /fetchpriority="high"/);
+  assert.match(draft.renderedHtml, /width="1200" height="800"/);
+  assert.match(draft.renderedHtml, /<figcaption>Exemplo ilustrativo<\/figcaption>/);
+});
+
+test('rejeita imagens com URL insegura ou dimensões ausentes', () => {
+  const response = validResponse();
+  response.images = [{ src: 'javascript:alert(1)', alt: 'Imagem', width: 400, height: 300, role: 'hero' }];
+  assert.equal(validateClaudeEditorialResponse(response).valid, false);
+});
+
 test('sanitizador remove comentários, tags não permitidas e atributos desconhecidos', () => {
   const result = sanitizeEditorialHtml('<!--x--><p id="x" style="color:red">Texto <script>alert(1)</script><a href="javascript:alert(1)" onclick="x()">perigoso</a><a href="/interno" onclick="x()">link</a></p>');
   assert.equal(result, '<p>Texto <a>perigoso</a><a href="/interno" rel="nofollow noopener noreferrer">link</a></p>');
