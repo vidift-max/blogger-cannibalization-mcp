@@ -1571,6 +1571,8 @@ async function requireEditorialDraftSchema(res) {
 }
 
 router.post('/editorial/drafts', currentUser, requireCsrf, async (req, res, next) => {
+  let client;
+  let transactionOpen = false;
   try {
     if (!await requireEditorialDraftSchema(res)) return;
     const blogId = parsePositiveBigIntId(req.body?.blogId);
@@ -1582,12 +1584,19 @@ router.post('/editorial/drafts', currentUser, requireCsrf, async (req, res, next
     const customJs = typeof req.body?.customJs === 'string' ? req.body.customJs : '';
     if (customCss.length > 50000) return res.status(400).json({ error: 'editorial_css_too_large' });
     if (customJs.length > 30000) return res.status(400).json({ error: 'editorial_js_too_large' });
-    const selected = await query(
-      'SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2',
+
+    client = await pool.connect();
+    await client.query('BEGIN');
+    transactionOpen = true;
+    const selected = await client.query(
+      'SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2 FOR SHARE',
       [blogId, req.user.id]
     );
-    if (!selected.rowCount) return res.status(404).json({ error: 'blog_not_found' });
-    const saved = await query(
+    if (!selected.rowCount) {
+      await client.query('ROLLBACK'); transactionOpen = false;
+      return res.status(404).json({ error: 'blog_not_found' });
+    }
+    const saved = await client.query(
       `INSERT INTO editorial_drafts(
          user_id,blog_id,content_type,title,slug_suggestion,meta_description,excerpt,
          content_json,rendered_html,sources,internal_link_suggestions,editorial_notes,custom_css,custom_js
@@ -1605,10 +1614,12 @@ router.post('/editorial/drafts', currentUser, requireCsrf, async (req, res, next
       custom_css: customCss, custom_js: customJs, sources: draft.sources,
       internal_link_suggestions: draft.internalLinkSuggestions, editorial_notes: draft.editorialNotes
     };
-    await query(
+    await client.query(
       'INSERT INTO editorial_draft_versions(draft_id,user_id,version_no,snapshot) VALUES($1,$2,1,$3::jsonb)',
       [saved.rows[0].id, req.user.id, JSON.stringify(initialSnapshot)]
     );
+    await client.query('COMMIT');
+    transactionOpen = false;
     await audit(req.user.id, 'editorial_draft_saved', {
       draftId: String(saved.rows[0].id), blogId: String(blogId),
       contentType: draft.contentType, renderedLength: draft.renderedHtml.length,
@@ -1616,13 +1627,20 @@ router.post('/editorial/drafts', currentUser, requireCsrf, async (req, res, next
     });
     res.setHeader('Cache-Control', 'no-store');
     return res.status(201).json({
-      ok: true, draft: saved.rows[0], blog: selected.rows[0],
+      ok: true, draft: saved.rows[0], blog: selected.rows[0], version: 1,
       message: 'Rascunho privado salvo no Blogger SEO Intelligence. Nada foi enviado ao Blogger.'
     });
-  } catch (error) { next(error); }
+  } catch (error) {
+    if (client && transactionOpen) await client.query('ROLLBACK').catch(() => {});
+    next(error);
+  } finally {
+    client?.release();
+  }
 });
 
 router.put('/editorial/drafts/:id', currentUser, requireCsrf, async (req, res, next) => {
+  let client;
+  let transactionOpen = false;
   try {
     if (!await requireEditorialDraftSchema(res)) return;
     const id = parsePositiveBigIntId(req.params.id);
@@ -1634,7 +1652,19 @@ router.put('/editorial/drafts/:id', currentUser, requireCsrf, async (req, res, n
     const customJs = typeof req.body?.customJs === 'string' ? req.body.customJs : '';
     if (customCss.length > 50000) return res.status(400).json({ error: 'editorial_css_too_large' });
     if (customJs.length > 30000) return res.status(400).json({ error: 'editorial_js_too_large' });
-    const updated = await query(
+
+    client = await pool.connect();
+    await client.query('BEGIN');
+    transactionOpen = true;
+    const owned = await client.query(
+      "SELECT id FROM editorial_drafts WHERE id=$1 AND user_id=$2 AND status='draft' FOR UPDATE",
+      [id, req.user.id]
+    );
+    if (!owned.rowCount) {
+      await client.query('ROLLBACK'); transactionOpen = false;
+      return res.status(404).json({ error: 'editorial_draft_not_found' });
+    }
+    const updated = await client.query(
       `UPDATE editorial_drafts SET
          content_type=$1,title=$2,slug_suggestion=$3,meta_description=$4,excerpt=$5,
          content_json=$6::jsonb,rendered_html=$7,sources=$8::jsonb,
@@ -1647,7 +1677,6 @@ router.put('/editorial/drafts/:id', currentUser, requireCsrf, async (req, res, n
        JSON.stringify(draft.internalLinkSuggestions),JSON.stringify(draft.editorialNotes),
        customCss,customJs,id,req.user.id]
     );
-    if (!updated.rowCount) return res.status(404).json({ error: 'editorial_draft_not_found' });
     const snapshot = {
       content_type:draft.contentType,title:draft.title,slug_suggestion:draft.slugSuggestion,
       meta_description:draft.metaDescription,excerpt:draft.excerpt,content_json:draft.content,
@@ -1655,13 +1684,15 @@ router.put('/editorial/drafts/:id', currentUser, requireCsrf, async (req, res, n
       sources:draft.sources,internal_link_suggestions:draft.internalLinkSuggestions,
       editorial_notes:draft.editorialNotes
     };
-    const version = await query(
+    const version = await client.query(
       `INSERT INTO editorial_draft_versions(draft_id,user_id,version_no,snapshot)
        SELECT $1,$2,COALESCE(MAX(version_no),0)+1,$3::jsonb
        FROM editorial_draft_versions WHERE draft_id=$1
        RETURNING version_no`,
       [id,req.user.id,JSON.stringify(snapshot)]
     );
+    await client.query('COMMIT');
+    transactionOpen = false;
     await audit(req.user.id,'editorial_draft_updated',{
       draftId:String(id),version:version.rows[0].version_no,
       cssLength:customCss.length,jsLength:customJs.length
@@ -1669,7 +1700,12 @@ router.put('/editorial/drafts/:id', currentUser, requireCsrf, async (req, res, n
     res.setHeader('Cache-Control','no-store');
     return res.json({ok:true,draft:updated.rows[0],version:version.rows[0].version_no,
       message:'Rascunho atualizado e nova versão preservada. Nada foi enviado ao Blogger.'});
-  } catch (error) { next(error); }
+  } catch (error) {
+    if (client && transactionOpen) await client.query('ROLLBACK').catch(() => {});
+    next(error);
+  } finally {
+    client?.release();
+  }
 });
 
 router.get('/editorial/drafts', currentUser, async (req, res, next) => {
