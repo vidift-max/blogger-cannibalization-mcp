@@ -15,3 +15,13 @@ test('editorial creation screen presents Claude first and ChatGPT research secon
   assert.match(html, /Salvar arquitetura reutilizável/);
   assert.match(html, /somente a estrutura HTML/);
 });
+
+
+test('editorial preview offers mobile tablet and desktop viewport controls', async () => {
+  const html = await readFile(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
+  const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  for (const id of ['previewMobile', 'previewTablet', 'previewDesktop']) assert.match(html, new RegExp('id="' + id + '"'));
+  assert.match(script, /setPreviewViewport\(390, 'previewMobile'\)/);
+  assert.match(script, /setPreviewViewport\(768, 'previewTablet'\)/);
+  assert.match(script, /setPreviewViewport\(null, 'previewDesktop'\)/);
+});
