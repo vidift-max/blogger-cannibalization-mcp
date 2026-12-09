@@ -121,7 +121,48 @@
     appendText(root, 'p', 'Importante: relevância e similaridade textual não são visualizações, volume de busca nem prova definitiva de canibalização. Nenhum conteúdo existente será alterado.', 'catalog-review-note');
   }
 
-  $('generate').addEventListener('click', async () => {
+
+  $('researchDateMode').addEventListener('change', () => {
+    $('specificDateWrap').hidden = $('researchDateMode').value !== 'specific';
+  });
+  $('generateChatGptPrompt').addEventListener('click', async () => {
+    const status = $('chatgptPromptStatus');
+    $('generateChatGptPrompt').disabled = true;
+    status.textContent = 'Preparando o prompt com suas escolhas…';
+    try {
+      const data = await api('/editorial/chatgpt-prompt', {
+        dateMode: $('researchDateMode').value,
+        date: $('researchDate').value,
+        language: $('researchLanguage').value,
+        category: $('researchCategory').value,
+        researchContentType: $('researchContentType').value,
+        market: $('researchMarket').value,
+        extraInstructions: $('researchExtra').value
+      });
+      $('chatgptPrompt').value = data.prompt_for_chatgpt;
+      status.textContent = 'Prompt pronto. Copie e envie ao ChatGPT. Ele deverá consultar o catálogo pelo MCP antes de pesquisar notícias externas.';
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      $('generateChatGptPrompt').disabled = false;
+    }
+  });
+  $('copyChatGptPrompt').addEventListener('click', async () => {
+    const status = $('chatgptPromptStatus');
+    if (!$('chatgptPrompt').value.trim()) {
+      status.textContent = 'Prepare o prompt antes de copiar.';
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText($('chatgptPrompt').value);
+      status.textContent = 'Prompt copiado. Cole-o no ChatGPT; depois da escolha da notícia, copie o bloco PROMPT FINAL PARA CLAUDE que ele devolver.';
+    } catch {
+      $('chatgptPrompt').focus();
+      $('chatgptPrompt').select();
+      status.textContent = 'Selecione o prompt e use Copiar no menu do tablet.';
+    }
+  });
+\n  $('generate').addEventListener('click', async () => {
     currentDraftId = null;
     previewAssetLibraryVersionId = null;
     preserveLegacyAssets = false;
