@@ -96,10 +96,7 @@ export function buildClaudeEditorialPackage({ topic, contentType = 'article', ta
     'Use apenas HTML semântico nos campos body_html/answer_html/conclusion. Não inclua tags de documento, CSS, atributos de evento, scripts, iframes ou formulários.',
     'BRIEFING JSON:',
     JSON.stringify(editorialBrief, null, 2)
-  ].join('
-
-');
-  return { ...editorialBrief, prompt_for_claude: prompt, copy_only_this_to_claude: true };
+  ].join('\n\n');  return { ...editorialBrief, prompt_for_claude: prompt, copy_only_this_to_claude: true };
 }
 
 function containsBlockedMarkup(html) {
