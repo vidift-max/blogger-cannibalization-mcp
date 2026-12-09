@@ -1635,7 +1635,9 @@ router.post('/editorial/drafts', currentUser, requireCsrf, async (req, res, next
     }
     const selectedLibrary = requestedLibraryVersionId
       ? await client.query('SELECT id,version_no FROM editorial_asset_library_versions WHERE user_id=$1 AND id=$2', [req.user.id, requestedLibraryVersionId])
-      : await client.query('SELECT id,version_no FROM editorial_asset_library_versions WHERE user_id=$1 AND is_active=TRUE LIMIT 1', [req.user.id]);
+      : req.body?.assetLibraryVersionSelected === true
+        ? { rows: [], rowCount: 0 }
+        : await client.query('SELECT id,version_no FROM editorial_asset_library_versions WHERE user_id=$1 AND is_active=TRUE LIMIT 1', [req.user.id]);
     if (requestedLibraryVersionId && !selectedLibrary.rowCount) {
       await client.query('ROLLBACK'); transactionOpen = false;
       return res.status(409).json({ error: 'asset_library_version_not_available' });
