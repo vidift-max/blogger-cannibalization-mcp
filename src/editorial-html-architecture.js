@@ -149,15 +149,27 @@ export function deriveEditorialLayoutPlan(structure, options = {}) {
       const nextPath = [...path, index];
       const role = roleFor(node);
       const childTags = (node.children || []).slice(0, 24).map(child => child?.tag).filter(tag => typeof tag === 'string');
-      if (role) plan.push({
-        path: nextPath,
-        depth,
-        tag: node.tag,
-        role,
-        classes: (node.classes || []).slice(0, 8),
-        child_count: (node.children || []).length,
-        direct_child_tags: childTags
-      });
+      if (role) {
+        const classes = (node.classes || []).slice(0, 8);
+        const classText = classes.join(' ').toLowerCase();
+        const columnHints = [...classText.matchAll(/(?:^|\\s|[-_])col(?:-[a-z]+)?-(\\d{1,2})(?=$|\\s|[-_])/g)]
+          .map(match => Math.min(12, Number(match[1]))).filter(value => value > 0);
+        const spanHints = [...classText.matchAll(/(?:^|\\s|[-_])(?:span|colspan)-?(\\d{1,2})(?=$|\\s|[-_])/g)]
+          .map(match => Math.min(12, Number(match[1]))).filter(value => value > 0);
+        const directWrappers = (node.children || []).filter(child => child && ['div','section','aside','article'].includes(child.tag));
+        plan.push({
+          path: nextPath,
+          depth,
+          tag: node.tag,
+          role,
+          classes,
+          child_count: (node.children || []).length,
+          direct_child_tags: childTags,
+          layout_columns: role === 'layout_group' ? directWrappers.length : null,
+          column_width_hint: columnHints.length ? Math.max(...columnHints) : null,
+          grid_span_hint: spanHints.length ? Math.max(...spanHints) : null
+        });
+      }
       visit(node.children, nextPath, depth + 1);
     });
   };
