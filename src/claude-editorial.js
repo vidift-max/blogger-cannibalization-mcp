@@ -190,9 +190,9 @@ function applyEditorialArchitectureToHtml(html, architecture) {
 }
 
 
-const LAYOUT_WRAPPER_TAGS = new Set(['div','main','section','aside']);
+const LAYOUT_WRAPPER_TAGS = new Set(['div','main','section','aside','__article__']);
 
-function renderEditorialLayout(blocks, architecture) {
+function renderEditorialLayout(blocks, architecture, articleOpening) {
   const source = Array.isArray(architecture?.structure) ? architecture.structure : [];
   const wrappers = [];
   let visited = 0;
@@ -200,17 +200,22 @@ function renderEditorialLayout(blocks, architecture) {
     if (!Array.isArray(nodes) || depth > 40) return;
     for (const node of nodes) {
       if (++visited > 3000 || !node || typeof node !== 'object') break;
-      if (LAYOUT_WRAPPER_TAGS.has(node.tag)) {
+      if (node.tag === 'article') {
+        const wrapper = { tag: '__article__', classes: [], attributes: {}, children: [] };
+        output.push(wrapper);
+        collect(node.children, wrapper.children, depth + 1);
+      } else if (LAYOUT_WRAPPER_TAGS.has(node.tag)) {
         const wrapper = { tag: node.tag, classes: node.classes || [], attributes: node.attributes || {}, children: [] };
         output.push(wrapper);
         collect(node.children, wrapper.children, depth + 1);
       } else {
-        // The article element is represented by our generated root; inspect its descendants.
         collect(node.children, output, depth + 1);
       }
     }
   };
   collect(source, wrappers);
+  const hasArticleSlot = nodes => nodes.some(node => node.tag === '__article__' || hasArticleSlot(node.children));
+  if (!hasArticleSlot(wrappers)) wrappers.unshift({ tag: '__article__', classes: [], attributes: {}, children: wrappers.splice(0) });
   const leaves = [];
   const findLeaves = nodes => {
     for (const node of nodes) {
@@ -243,6 +248,7 @@ function renderEditorialLayout(blocks, architecture) {
   const renderNode = node => {
     const nested = node.children.filter(child => child && LAYOUT_WRAPPER_TAGS.has(child.tag));
     const inner = nested.length ? nested.map(renderNode).join('\n') : (assignments.get(node) || []).join('\n');
+    if (node.tag === '__article__') return articleOpening + inner + '</article>';
     return '<' + node.tag + safeAttrs(node) + '>' + inner + '</' + node.tag + '>';
   };
   return wrappers.map(renderNode).join('\n');
@@ -292,7 +298,7 @@ export function buildEditorialDraft(content, { architecture = null } = {}) {
   const decoratedBlocks = editorialBlocks.map(block => applyEditorialArchitectureToHtml(block, architecture));
   const layoutHtml = renderEditorialLayout(decoratedBlocks, architecture);
   const articleRoot = applyEditorialArchitectureToHtml('<article data-editorial-root>', architecture);
-  const renderedHtml = articleRoot + layoutHtml + '</article>';
+  const renderedHtml = layoutHtml;
   return {
     contentType: value.content_type,
     title: cleanText(value.title, 300),
