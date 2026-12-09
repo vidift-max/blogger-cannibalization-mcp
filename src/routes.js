@@ -45,6 +45,7 @@ import { buildClaudeEditorialPackage, buildEditorialDraft, normalizeEditorialSou
 import { assessEditorialCatalogReadiness } from './editorial-readiness.js';
 import { validateGlobalEditorialAssets, renderEditorialDesignTokens } from './editorial-asset-library.js';
 import { buildChatGptEditorialPrompt } from './chatgpt-editorial.js';
+import { extractEditorialArchitecture } from './editorial-html-architecture.js';
 
 export const router = express.Router();
 
@@ -3417,6 +3418,69 @@ router.post(
     }
   }
 );
+
+
+const editorialArchitectureSchemaReady = async () => {
+  const result = await query("SELECT to_regclass('public.editorial_html_architecture_versions') IS NOT NULL AS ready");
+  return Boolean(result.rows[0]?.ready);
+};
+
+// Read the active structure and its version history; source HTML is never returned or stored.
+router.get('/editorial/html-architecture', currentUser, async (req, res, next) => {
+  try {
+    if (!await editorialArchitectureSchemaReady()) return res.status(503).json({ error: 'editorial_html_architecture_migration_pending' });
+    const [active, versions] = await Promise.all([
+      query(`SELECT id,version_no,content_type,structure,inventory,structure_sha256,created_at
+             FROM editorial_html_architecture_versions WHERE user_id=$1 AND is_active=TRUE LIMIT 1`, [req.user.id]),
+      query(`SELECT id,version_no,content_type,is_active,created_at
+             FROM editorial_html_architecture_versions WHERE user_id=$1
+             ORDER BY version_no DESC LIMIT 20`, [req.user.id])
+    ]);
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ active: active.rows[0] || null, versions: versions.rows, source_html_stored: false, sharedAcrossConnectedBlogs: true });
+  } catch (error) { next(error); }
+});
+
+router.post('/editorial/html-architecture/analyze', currentUser, requireCsrf, async (req, res, next) => {
+  try {
+    const result = extractEditorialArchitecture({ html: req.body?.html, contentType: req.body?.contentType });
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ architecture: result, message: 'Estrutura extraída em memória. O HTML original e os textos editoriais não foram armazenados.' });
+  } catch (error) {
+    const known = ['html_template_required','html_template_too_large','html_template_too_many_elements','html_template_too_deep'];
+    if (known.includes(error.message)) return res.status(400).json({ error: error.message });
+    next(error);
+  }
+});
+
+router.post('/editorial/html-architecture', currentUser, requireCsrf, async (req, res, next) => {
+  let client;
+  try {
+    if (!await editorialArchitectureSchemaReady()) return res.status(503).json({ error: 'editorial_html_architecture_migration_pending' });
+    // Re-extract on the server; never trust a structure sent by the browser.
+    const architecture = extractEditorialArchitecture({ html: req.body?.html, contentType: req.body?.contentType });
+    client = await pool.connect();
+    await client.query('BEGIN');
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('editorial-html-architecture'), hashtext($1))", [String(req.user.id)]);
+    await client.query('UPDATE editorial_html_architecture_versions SET is_active=FALSE WHERE user_id=$1 AND is_active=TRUE', [req.user.id]);
+    const saved = await client.query(
+      `INSERT INTO editorial_html_architecture_versions
+         (user_id,version_no,content_type,structure,inventory,structure_sha256,is_active)
+       SELECT $1,COALESCE(MAX(version_no),0)+1,$2,$3::jsonb,$4::jsonb,$5,TRUE
+       FROM editorial_html_architecture_versions WHERE user_id=$1
+       RETURNING id,version_no,content_type,structure,inventory,structure_sha256,is_active,created_at`,
+      [req.user.id, architecture.content_type, JSON.stringify(architecture.structure), JSON.stringify(architecture.inventory), architecture.structure_sha256]
+    );
+    await client.query('COMMIT');
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(201).json({ ok: true, active: saved.rows[0], source_html_stored: false, source_text_stored: false, message: 'Arquitetura salva em nova versão. O HTML original e os textos do modelo não foram armazenados.' });
+  } catch (error) {
+    await client?.query('ROLLBACK').catch(() => {});
+    const known = ['html_template_required','html_template_too_large','html_template_too_many_elements','html_template_too_deep'];
+    if (known.includes(error.message)) return res.status(400).json({ error: error.message });
+    next(error);
+  } finally { client?.release(); }
+});
 
 // Shared account-wide CSS/JavaScript library. Source remains inert; no execution or Blogger write occurs here.
 router.get('/editorial/asset-library', currentUser, async (req, res, next) => {
