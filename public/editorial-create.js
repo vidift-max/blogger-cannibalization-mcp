@@ -308,7 +308,7 @@
     $('saveEditorialDraft').disabled = true;
     $('draftSaveStatus').textContent = 'Salvando rascunho privado…';
     try {
-      const payload = { blogId, content: validatedContent, assetLibraryVersionId: previewAssetLibraryVersionId };
+      const payload = { blogId, content: validatedContent, assetLibraryVersionId: previewAssetLibraryVersionId, assetLibraryVersionSelected: true };
       // Legacy CSS/JS are sent only when editing an older draft that already had them.
       // New drafts use the shared, version-pinned global library exclusively.
       if (preserveLegacyAssets) {
