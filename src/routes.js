@@ -43,7 +43,7 @@ import { createPageSpeedRouter } from './pagespeed-routes.js';
 import { createPageProposalsRouter } from './page-proposals.js';
 import { buildClaudeEditorialPackage, buildEditorialDraft, normalizeEditorialSources, validateClaudeEditorialResponse } from './claude-editorial.js';
 import { assessEditorialCatalogReadiness } from './editorial-readiness.js';
-import { validateGlobalEditorialAssets } from './editorial-asset-library.js';
+import { validateGlobalEditorialAssets, renderEditorialDesignTokens } from './editorial-asset-library.js';
 
 export const router = express.Router();
 
@@ -1549,7 +1549,7 @@ router.post('/editorial/validate-claude-response', currentUser, requireCsrf, asy
     let library = null;
     if (draftId) {
       const pinned = await query(
-        `SELECT a.id,a.version_no,a.css
+        `SELECT a.id,a.version_no,a.css,a.design_tokens
          FROM editorial_drafts d
          LEFT JOIN editorial_asset_library_versions a
            ON a.id=d.asset_library_version_id AND a.user_id=d.user_id
@@ -1560,7 +1560,7 @@ router.post('/editorial/validate-claude-response', currentUser, requireCsrf, asy
       library = pinned.rows[0];
     } else {
       const active = await query(
-        `SELECT id,version_no,css FROM editorial_asset_library_versions
+        `SELECT id,version_no,css,design_tokens FROM editorial_asset_library_versions
          WHERE user_id=$1 AND is_active=TRUE LIMIT 1`,
         [req.user.id]
       );
@@ -1578,6 +1578,7 @@ router.post('/editorial/validate-claude-response', currentUser, requireCsrf, asy
         metaDescription: preview.metaDescription,
         excerpt: preview.excerpt,
         globalCss: cssValidation.assets.css,
+        designTokensCss: renderEditorialDesignTokens(library?.design_tokens || {}),
         assetLibraryVersionId: library?.id || null,
         assetLibraryVersionNo: library?.version_no || null
       }

@@ -6,6 +6,20 @@ function cleanText(value, max) {
   return String(value ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim().slice(0, max);
 }
 
+function validDesignTokenValue(value) {
+  if (typeof value === 'number') return Number.isFinite(value) && Math.abs(value) <= 100000;
+  const text = String(value ?? '').trim();
+  return /^(?:#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|[0-9]+(?:\\.[0-9]+)?(?:px|rem|em|%|vh|vw)?|[a-z][a-z0-9-]{0,30})$/i.test(text);
+}
+
+export function renderEditorialDesignTokens(tokens = {}) {
+  const validation = validateGlobalEditorialAssets({ design_tokens: tokens });
+  if (!validation.valid) throw new Error('invalid_editorial_design_tokens');
+  const declarations = Object.entries(validation.assets.design_tokens)
+    .map(([key, value]) => '--ed-' + key + ':' + String(value)).join(';');
+  return declarations ? '[data-editorial-root]{' + declarations + '}' : '';
+}
+
 function cssRulesAreScoped(css) {
   const source = css.replace(/\/\*[\s\S]*?\*\//g, '').trim();
   if (/@(?!media\b|supports\b|container\b)/i.test(source)) return false;
@@ -27,6 +41,6 @@ export function validateGlobalEditorialAssets(input = {}) {
   else if (/<\/?script\b|\beval\s*\(|\bnew\s+Function\b|\bimport\s*\(|\bimportScripts\s*\(|document\.cookie/i.test(js)) errors.push('unsafe_global_js');
   if (input.design_tokens !== undefined && (!input.design_tokens || typeof input.design_tokens !== 'object' || Array.isArray(input.design_tokens))) errors.push('invalid_design_tokens');
   if (Object.keys(tokens).length > MAX_TOKENS) errors.push('too_many_design_tokens');
-  if (Object.entries(tokens).some(([key, value]) => !/^[a-z][a-z0-9_-]{0,63}$/i.test(key) || !(typeof value === 'string' || typeof value === 'number') || String(value).length > 200)) errors.push('invalid_design_tokens');
+  if (Object.entries(tokens).some(([key, value]) => !/^[a-z][a-z0-9_-]{0,63}$/i.test(key) || !(typeof value === 'string' || typeof value === 'number') || String(value).length > 200 || !validDesignTokenValue(value))) errors.push('invalid_design_tokens');
   return { valid: errors.length === 0, errors, assets: errors.length ? null : { css, js, design_tokens: Object.fromEntries(Object.entries(tokens).map(([key, value]) => [key, typeof value === 'number' ? value : cleanText(value, 200)])) } };
 }
