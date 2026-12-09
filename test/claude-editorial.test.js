@@ -245,3 +245,19 @@ test('aplica classes e atributos estruturais da arquitetura salva sem copiar tex
   assert.match(pkg.prompt_for_claude, /layout_plan/);
   assert.match(pkg.prompt_for_claude, /não recriará contêineres DOM aninhados arbitrários/i);
 });
+
+\ntest('returns the saved architecture layout plan with the draft for preview and review', () => {
+  const response = validResponse();
+  const architecture = {
+    version_no: 9,
+    content_type: 'both',
+    structure: [{ tag: 'main', children: [{ tag: 'div', classes: ['cards-grid'], children: [
+      { tag: 'div', classes: ['feature-card'], children: [] },
+      { tag: 'div', classes: ['feature-card'], children: [] }
+    ] }] }]
+  };
+  const draft = buildEditorialDraft(response, { architecture });
+  assert.equal(draft.architectureVersion, 9);
+  assert.deepEqual(draft.architectureLayoutPlan.map(item => item.role), ['main_content', 'layout_group', 'card', 'card']);
+  assert.ok(draft.architectureRendererCapabilities.includes('compatible_outer_layout_wrappers'));
+});
