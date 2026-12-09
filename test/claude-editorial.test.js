@@ -176,3 +176,23 @@ test('não aceita chaves extras que possam parecer expressões em calculadoras',
   response.components = [{ type: 'calculator', title: 'Percentual', kind: 'percentage', inputs: { amount: 100, percentage: 10, expression: '1+1' } }];
   assert.equal(validateClaudeEditorialResponse(response).valid, false);
 });
+
+test('includes the saved structure-only architecture in Claude production prompt', () => {
+  const architecture = {
+    version_no: 3,
+    content_type: 'both',
+    inventory: { element_count: 8, detected_components: ['feature-card'], heading_hierarchy: [{ level: 1, depth: 2 }] },
+    structure: [{ tag: 'article', classes: ['post-layout'], children: [{ tag: 'section', classes: ['feature-card'], children: [{ tag: 'h2', children: [] }] }] }]
+  };
+  const pkg = buildClaudeEditorialPackage({
+    topic: 'A differentiated article topic',
+    contentType: 'article',
+    blogs: [],
+    brief: { relevant_documents: [], cannibalization_findings: [], occupied_topics: [] },
+    architecture
+  });
+  assert.equal(pkg.architecture_reference.version, 3);
+  assert.match(pkg.prompt_for_claude, /feature-card/);
+  assert.match(pkg.prompt_for_claude, /never copy/);
+  assert.doesNotMatch(pkg.prompt_for_claude, /private model text/i);
+});
