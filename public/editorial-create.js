@@ -234,6 +234,7 @@
             $('validationStatus').textContent = 'Rascunho carregado. Confira a prévia antes de salvar novas alterações.';
             $('previewPanel').hidden = true;
             $('validateResponse').click();
+            await loadEditorialDraftVersions(currentDraftId);
             window.scrollTo({ top: $('claudeResponse').getBoundingClientRect().top + window.scrollY - 20, behavior: 'smooth' });
           } catch (error) { $('draftSaveStatus').textContent = error.message; }
         });
@@ -241,6 +242,57 @@
       }
     } catch (error) { list.textContent = error.message; }
   }
+  async function loadEditorialDraftVersions(draftId) {
+    const root = $('editorialVersionHistory');
+    root.hidden = false;
+    root.replaceChildren();
+    const heading = document.createElement('h3');
+    heading.textContent = 'Histórico de versões';
+    root.appendChild(heading);
+    try {
+      const response = await fetch('/api/editorial/drafts/' + encodeURIComponent(draftId) + '/versions', {
+        credentials: 'same-origin', cache: 'no-store'
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || data.error || 'Não foi possível carregar o histórico.');
+      if (!data.versions?.length) {
+        appendText(root, 'p', 'Nenhuma versão encontrada para este rascunho.');
+        return;
+      }
+      for (const version of data.versions) {
+        const snapshot = version.snapshot || {};
+        const row = document.createElement('div');
+        row.className = 'version-history-item';
+        const details = document.createElement('p');
+        const date = version.created_at ? new Date(version.created_at).toLocaleString('pt-BR') : 'data indisponível';
+        details.textContent = 'Versão ' + version.version_no + ' · ' + date + ' · ' + (snapshot.title || 'Sem título');
+        const load = document.createElement('button');
+        load.type = 'button';
+        load.className = 'secondary-button';
+        load.textContent = 'Carregar esta versão';
+        load.addEventListener('click', () => {
+          if (!snapshot.content_json) {
+            $('draftSaveStatus').textContent = 'Esta versão não contém o conteúdo estruturado esperado.';
+            return;
+          }
+          currentDraftId = String(draftId);
+          $('contentType').value = snapshot.content_type || 'article';
+          $('claudeResponse').value = JSON.stringify(snapshot.content_json, null, 2);
+          $('customCss').value = snapshot.custom_css || '';
+          $('customJs').value = snapshot.custom_js || '';
+          $('htmlDocument').value = snapshot.rendered_html || '';
+          validatedContent = snapshot.content_json;
+          $('validateResponse').click();
+          $('draftSaveStatus').textContent = 'Versão ' + version.version_no + ' carregada. Ao salvar, ela será preservada como uma nova versão, sem apagar as anteriores.';
+        });
+        row.append(details, load);
+        root.appendChild(row);
+      }
+    } catch (error) {
+      appendText(root, 'p', error.message);
+    }
+  }
+
   $('saveEditorialDraft').addEventListener('click', async () => {
     if (!validatedContent) { $('draftSaveStatus').textContent = 'Valide a resposta do Claude antes de salvar.'; return; }
     const blogId = $('blogSelect').value;
@@ -255,6 +307,7 @@
       currentDraftId = String(data.draft.id);
       $('draftSaveStatus').textContent = 'Rascunho #' + data.draft.id + ' salvo. Versão ' + (data.version || 1) + ' preservada com HTML, CSS e JavaScript separados. Nada foi enviado ao Blogger.';
       await loadEditorialDrafts();
+      await loadEditorialDraftVersions(currentDraftId);
     } catch (error) { $('draftSaveStatus').textContent = error.message; }
     finally { $('saveEditorialDraft').disabled = false; }
   });
