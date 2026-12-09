@@ -395,6 +395,100 @@
       }
     } catch (error) { status.textContent = error.message; }
   }
+
+  let analyzedArchitectureReady = false;
+  function invalidateArchitectureAnalysis() {
+    analyzedArchitectureReady = false;
+    $('saveHtmlArchitecture').disabled = true;
+    $('htmlArchitecturePreview').hidden = true;
+  }
+  $('htmlArchitectureSource').addEventListener('input', invalidateArchitectureAnalysis);
+  $('htmlArchitectureType').addEventListener('change', invalidateArchitectureAnalysis);
+
+  $('analyzeHtmlArchitecture').addEventListener('click', async () => {
+    const status = $('htmlArchitectureStatus');
+    const html = $('htmlArchitectureSource').value;
+    $('analyzeHtmlArchitecture').disabled = true;
+    invalidateArchitectureAnalysis();
+    status.textContent = 'Examinando a estrutura em memória. O texto do exemplo não será armazenado…';
+    try {
+      const data = await api('/editorial/html-architecture/analyze', {
+        html, contentType: $('htmlArchitectureType').value
+      });
+      const architecture = data.architecture;
+      $('htmlArchitectureInventory').textContent = JSON.stringify({
+        content_type: architecture.content_type,
+        inventory: architecture.inventory,
+        structure_preview: architecture.structure.slice(0, 12),
+        structure_sha256: architecture.structure_sha256,
+        source_html_stored: false,
+        source_text_stored: false
+      }, null, 2);
+      $('htmlArchitecturePreview').hidden = false;
+      analyzedArchitectureReady = true;
+      $('saveHtmlArchitecture').disabled = false;
+      status.textContent = 'Estrutura examinada: ' + architecture.inventory.element_count + ' elementos e ' +
+        architecture.inventory.detected_components.length + ' classes de componentes reconhecidas. Nenhum texto editorial, link ou URL de imagem foi incluído no resultado.';
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      $('analyzeHtmlArchitecture').disabled = false;
+    }
+  });
+
+  $('saveHtmlArchitecture').addEventListener('click', async () => {
+    const status = $('htmlArchitectureStatus');
+    if (!analyzedArchitectureReady) {
+      status.textContent = 'Examine a arquitetura novamente antes de salvar.';
+      return;
+    }
+    $('saveHtmlArchitecture').disabled = true;
+    status.textContent = 'Salvando somente a arquitetura extraída em uma nova versão…';
+    try {
+      const data = await api('/editorial/html-architecture', {
+        html: $('htmlArchitectureSource').value,
+        contentType: $('htmlArchitectureType').value
+      });
+      analyzedArchitectureReady = false;
+      status.textContent = 'Arquitetura v' + data.active.version_no + ' salva e compartilhada. HTML original e textos editoriais não foram armazenados.';
+      await loadHtmlArchitecture();
+    } catch (error) {
+      status.textContent = error.message;
+      $('saveHtmlArchitecture').disabled = false;
+    }
+  });
+
+  async function loadHtmlArchitecture() {
+    const history = $('htmlArchitectureHistory');
+    try {
+      const response = await fetch('/api/editorial/html-architecture', {
+        credentials: 'same-origin', cache: 'no-store'
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || data.error || 'Não foi possível carregar a arquitetura salva.');
+      history.replaceChildren();
+      if (data.active) {
+        const active = document.createElement('p');
+        active.textContent = 'Arquitetura ativa v' + data.active.version_no + ' — ' +
+          (data.active.content_type === 'both' ? 'artigos e páginas' : data.active.content_type === 'page' ? 'páginas' : 'artigos') +
+          ' · ' + data.active.inventory.element_count + ' elementos. Compartilhada pelos blogs conectados.';
+        history.appendChild(active);
+      } else {
+        const empty = document.createElement('p');
+        empty.textContent = 'Nenhuma arquitetura modelo foi salva ainda.';
+        history.appendChild(empty);
+      }
+      for (const version of data.versions || []) {
+        const row = document.createElement('p');
+        row.textContent = 'Versão ' + version.version_no + (version.is_active ? ' — ativa' : ' — histórica') +
+          ' · ' + version.content_type + ' · ' + new Date(version.created_at).toLocaleString('pt-BR');
+        history.appendChild(row);
+      }
+    } catch (error) {
+      history.textContent = error.message;
+    }
+  }
+
   $('saveGlobalAssets').addEventListener('click', async () => {
     const status = $('globalAssetStatus');
     let designTokens;
