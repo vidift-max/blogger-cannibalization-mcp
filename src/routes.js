@@ -44,6 +44,7 @@ import { createPageProposalsRouter } from './page-proposals.js';
 import { buildClaudeEditorialPackage, buildEditorialDraft, normalizeEditorialSources, validateClaudeEditorialResponse } from './claude-editorial.js';
 import { assessEditorialCatalogReadiness } from './editorial-readiness.js';
 import { validateGlobalEditorialAssets, renderEditorialDesignTokens } from './editorial-asset-library.js';
+import { buildChatGptEditorialPrompt } from './chatgpt-editorial.js';
 
 export const router = express.Router();
 
@@ -1468,6 +1469,29 @@ router.get('/integrations/blogger/pageviews', currentUser, async (req, res, next
     }
     if (status === 429) {
       return res.status(503).json({ error: 'blogger_rate_limited' });
+    }
+    next(error);
+  }
+});
+
+
+// ChatGPT prepares the external-news research prompt; it does not call a paid API.
+router.post('/editorial/chatgpt-prompt', currentUser, requireCsrf, async (req, res, next) => {
+  try {
+    const result = buildChatGptEditorialPrompt({
+      dateMode: req.body?.dateMode,
+      date: req.body?.date,
+      language: req.body?.language,
+      category: req.body?.category,
+      contentType: req.body?.researchContentType,
+      market: req.body?.market,
+      extraInstructions: req.body?.extraInstructions
+    });
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json(result);
+  } catch (error) {
+    if (error.message === 'specific_date_required') {
+      return res.status(400).json({ error: 'specific_date_required', message: 'Escolha uma data válida para a pesquisa.' });
     }
     next(error);
   }
