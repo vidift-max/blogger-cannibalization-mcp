@@ -293,8 +293,8 @@ export function buildEditorialDraft(content, { architecture = null } = {}) {
     conclusion, sourceList
   ].filter(Boolean);
   const decoratedBlocks = editorialBlocks.map(block => applyEditorialArchitectureToHtml(block, architecture));
-  const layoutHtml = renderEditorialLayout(decoratedBlocks, architecture);
   const articleRoot = applyEditorialArchitectureToHtml('<article data-editorial-root>', architecture);
+  const layoutHtml = renderEditorialLayout(decoratedBlocks, architecture, articleRoot);
   const renderedHtml = layoutHtml;
   return {
     contentType: value.content_type,
