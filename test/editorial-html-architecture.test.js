@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { extractEditorialArchitecture } from '../src/editorial-html-architecture.js';
+import { extractEditorialArchitecture, formatEditorialArchitectureOutline } from '../src/editorial-html-architecture.js';
 
 test('extracts semantic structure and components without editorial text or source attributes', () => {
   const result = extractEditorialArchitecture({
@@ -28,4 +28,12 @@ test('supports page and shared architecture scopes and ignores executable or uns
   assert.equal(page.inventory.has_tables, true);
   const both = extractEditorialArchitecture({ contentType: 'both', html: '<article><h1>A</h1></article>' });
   assert.equal(both.content_type, 'both');
+});
+
+test('formats a compact structure-only outline for Claude without source copy', () => {
+  const architecture = extractEditorialArchitecture({ html: '<article class="post"><header><h1>Private title</h1></header><section class="feature-card"><p>Secret copy</p></section></article>' });
+  const outline = formatEditorialArchitectureOutline(architecture.structure);
+  assert.match(outline, /article\.post/);
+  assert.match(outline, /section\.feature-card/);
+  assert.doesNotMatch(outline, /Private title|Secret copy/);
 });
