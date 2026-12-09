@@ -40,3 +40,17 @@ test('accepts only bounded CSS design token values and scopes them to editorial 
     assert.equal(validateGlobalEditorialAssets({ design_tokens: { accent: value } }).valid, false, value);
   }
 });
+
+
+test('rejects network requests and persistent browser storage in global JavaScript', () => {
+  for (const js of [
+    'fetch("https://example.test")',
+    'new XMLHttpRequest()',
+    'new WebSocket("wss://example.test")',
+    'new EventSource("https://example.test/events")',
+    'navigator.sendBeacon("https://example.test", "x")',
+    'localStorage.setItem("x", "y")',
+    'sessionStorage.getItem("token")',
+    'indexedDB.open("db")'
+  ]) assert.equal(validateGlobalEditorialAssets({ js }).valid, false, js);
+});
