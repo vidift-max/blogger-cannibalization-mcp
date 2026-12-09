@@ -18,3 +18,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS editorial_asset_library_one_active_per_user
 
 CREATE INDEX IF NOT EXISTS editorial_asset_library_history_idx
   ON editorial_asset_library_versions(user_id, version_no DESC);
+
+ALTER TABLE editorial_drafts
+  ADD COLUMN IF NOT EXISTS asset_library_version_id BIGINT
+  REFERENCES editorial_asset_library_versions(id) ON DELETE SET NULL;
