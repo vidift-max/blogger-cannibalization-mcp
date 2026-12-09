@@ -32,3 +32,11 @@
 #chatgptPromptPanel{border-left:4px solid #12b76a}
 #chatgptPrompt{min-height:360px}
 @media(max-width:600px){.editorial-research-options{padding:10px}#chatgptPrompt{min-height:420px}}
+
+#htmlArchitectureLibrary select,#htmlArchitectureLibrary textarea{width:100%;box-sizing:border-box;margin:8px 0 14px;padding:12px;border:1px solid #d0d5dd;border-radius:9px;font:inherit;background:#fff}
+#htmlArchitectureLibrary textarea{font:12px/1.55 ui-monospace,monospace;min-height:220px;white-space:pre;tab-size:2}
+.architecture-actions{display:flex;gap:10px;flex-wrap:wrap}
+.architecture-preview{margin-top:14px;min-width:0}
+.architecture-preview pre{max-height:380px;overflow:auto;overflow-wrap:anywhere}
+#htmlArchitectureHistory{margin-top:12px;padding:10px;background:#f9fafb;border-radius:8px}
+@media(max-width:600px){.architecture-actions{display:grid;grid-template-columns:1fr}.architecture-actions button{width:100%}#htmlArchitectureLibrary textarea{min-height:180px}}
