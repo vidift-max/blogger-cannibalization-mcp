@@ -69,3 +69,13 @@ test('escapes caption and alt text instead of accepting markup', () => {
   assert.doesNotMatch(result.html, /<script>/);
   assert.match(result.html, /&lt;script&gt;/);
 });
+
+test('emite política de referrer restritiva e título escapado', () => {
+  const result = renderResponsiveEditorialImage({
+    src: 'https://images.example/content.jpg', alt: 'Imagem informativa',
+    width: 800, height: 600, role: 'content', title: 'Título "seguro"'
+  });
+  assert.equal(result.valid, true);
+  assert.match(result.html, /referrerpolicy="no-referrer"/);
+  assert.match(result.html, /title="Título &quot;seguro&quot;"/);
+});
