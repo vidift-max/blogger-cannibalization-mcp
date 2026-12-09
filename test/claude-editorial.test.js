@@ -330,3 +330,25 @@ test('omits unused placeholder cards when the model has more slots than editoria
   assert.doesNotMatch(html, /class="card-slot-[0-4]"><\/div>/);
   assert.match(html, /Única seção/);
 });
+
+
+test('keeps article sections out of sidebar placeholders', () => {
+  const response = validResponse();
+  response.sections = [
+    { id: 'one', heading: 'Primeira seção', body_html: '<p>Conteúdo principal.</p>' },
+    { id: 'two', heading: 'Segunda seção', body_html: '<p>Mais conteúdo principal.</p>' }
+  ];
+  const architecture = {
+    version_no: 13,
+    content_type: 'both',
+    structure: [{ tag: 'main', children: [{ tag: 'article', children: [
+      { tag: 'div', classes: ['main-content-column'], children: [{ tag: 'div', classes: ['content-card'], children: [] }] },
+      { tag: 'aside', classes: ['sidebar-right'], children: [{ tag: 'div', classes: ['sidebar-card'], children: [] }] }
+    ] }] }]
+  };
+  const html = buildEditorialDraft(response, { architecture }).renderedHtml;
+  assert.match(html, /class="content-card"[\s\S]*Primeira seção/);
+  assert.doesNotMatch(html, /sidebar-right|sidebar-card/);
+  assert.equal((html.match(/Primeira seção/g) || []).length, 1);
+  assert.equal((html.match(/Segunda seção/g) || []).length, 1);
+});
