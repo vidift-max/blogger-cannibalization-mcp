@@ -11,4 +11,7 @@ test('editorial creation screen presents Claude first and ChatGPT research secon
     assert.match(html, new RegExp('id="' + id + '"'));
   }
   assert.match(html, /PROMPT FINAL PARA CLAUDE|ChatGPT/);
+  assert.ok(html.indexOf('id="htmlArchitectureSource"') < html.indexOf('id="claudePrompt"'));
+  assert.match(html, /Salvar arquitetura reutilizável/);
+  assert.match(html, /somente a estrutura HTML/);
 });
