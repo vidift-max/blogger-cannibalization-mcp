@@ -185,11 +185,9 @@ export function formatEditorialArchitectureOutline(structure, options = {}) {
     if (lines.length >= maxLines) break;
     visit(node, 0);
   }
-  let outline = lines.join('
-');
+  let outline = lines.join('\n');
   if (lines.length >= maxLines || outline.length > maxChars) {
-    outline = outline.slice(0, maxChars) + '
-… estrutura resumida para economizar tokens';
+    outline = outline.slice(0, maxChars) + '\n… estrutura resumida para economizar tokens';
   }
   return outline;
 }
