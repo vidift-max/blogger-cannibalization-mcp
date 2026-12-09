@@ -219,3 +219,29 @@ test('aplica classes e atributos estruturais da arquitetura salva sem copiar tex
   assert.match(draft.renderedHtml, /<section[^>]*class="bloco-destaque"[^>]*role="region"[^>]*data-layout="feature"/);
   assert.doesNotMatch(draft.renderedHtml, /texto original do modelo/i);
 });
+
+\ntest('includes safe nested layout plan and honest renderer limits in Claude brief', () => {
+  const architecture = {
+    version_no: 4,
+    content_type: 'both',
+    inventory: {
+      element_count: 5,
+      detected_components: ['content-grid', 'feature-card'],
+      layout_plan: [
+        { path: [0], depth: 0, tag: 'main', role: 'main_content', classes: [], child_count: 1, direct_child_tags: ['div'] },
+        { path: [0, 0], depth: 1, tag: 'div', role: 'layout_group', classes: ['content-grid'], child_count: 2, direct_child_tags: ['div', 'div'] },
+        { path: [0, 0, 0], depth: 2, tag: 'div', role: 'card', classes: ['feature-card'], child_count: 1, direct_child_tags: ['h2'] }
+      ]
+    },
+    structure: [{ tag: 'main', children: [{ tag: 'div', classes: ['content-grid'], children: [] }] }]
+  };
+  const pkg = buildClaudeEditorialPackage({
+    topic: 'A useful topic',
+    architecture,
+    brief: { relevant_documents: [], cannibalization_findings: [], occupied_topics: [] }
+  });
+  assert.equal(pkg.architecture_reference.layout_plan.length, 3);
+  assert.ok(pkg.architecture_reference.renderer_limits.includes('does_not_rebuild_arbitrary_nested_dom'));
+  assert.match(pkg.prompt_for_claude, /layout_plan/);
+  assert.match(pkg.prompt_for_claude, /não recriará contêineres DOM aninhados arbitrários/i);
+});
