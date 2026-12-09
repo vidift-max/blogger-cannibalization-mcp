@@ -1549,6 +1549,7 @@ router.post('/editorial/validate-claude-response', currentUser, requireCsrf, asy
       title: preview.title,
       contentType: preview.contentType,
       renderedHtml: preview.renderedHtml,
+      structuredData: preview.structuredData,
       metaDescription: preview.metaDescription,
       excerpt: preview.excerpt
     }

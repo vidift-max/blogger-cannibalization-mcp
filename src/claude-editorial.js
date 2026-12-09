@@ -79,7 +79,7 @@ export function buildClaudeEditorialPackage({ topic, contentType = 'article', ta
     'Se não houver fontes externas, não invente referências; liste os fatos que precisam de pesquisa.',
     'Entregue somente JSON válido conforme o contrato: content_type, title, meta_description, slug_suggestion, excerpt, sections[{id,heading,body_html}], faq[{question,answer_html}], conclusion, sources[{title,publisher,url,published_at}], internal_link_suggestions[{url,anchor_text,reason}], editorial_notes[] e images[] opcional.',
     'Imagens devem ser declarativas em images[] com objetos {section_id,src,srcset:[{src,width}],sizes,alt,width,height,role,caption,title}. section_id deve corresponder ao id de uma seção; use null para imagem de abertura. role: hero, content, card ou decorative. Não escreva tags img/figure nem atributos HTML de imagem; não invente URLs, variantes ou dimensões. Se não houver dados verificados, omita images[].',
-    'Componentes opcionais em components[]: carousel {type,title,items:[{title,text,href?}]}; quiz {type,title,question,options:[...],correct_index,explanation}; tabs {type,title,items:[{title,text}]}; chips {type,title,items:[...]}; disclosure {type,summary,text}. Use apenas dados editoriais, sem HTML/CSS/JS. Até 30 componentes. Calculadoras interativas serão habilitadas apenas quando o motor matemático seguro estiver disponível.',
+    'Componentes opcionais em components[]: carousel {type,title,items:[{title,text,href?}]}; quiz {type,title,question,options:[...],correct_index,explanation}; tabs {type,title,items:[{title,text}]}; chips {type,title,items:[...]}; disclosure {type,summary,text}. Use apenas dados editoriais, sem HTML/CSS/JS. Até 30 componentes. calculadoras usam somente fórmulas nomeadas e valores numéricos limitados: percentage {amount,percentage}; simple_interest {principal,annual_rate,years}; compound_interest {principal,annual_rate,periods_per_year,years}; loan_payment {principal,annual_rate,months}. Não envie expressões matemáticas, funções, chaves extras ou código.',
     'Use apenas HTML semântico nos campos body_html/answer_html/conclusion. Não inclua tags de documento, CSS, atributos de evento, scripts, iframes ou formulários.',
     'BRIEFING JSON:',
     JSON.stringify(editorialBrief, null, 2)
@@ -172,8 +172,31 @@ export function buildEditorialDraft(content) {
     sources,
     internalLinkSuggestions: Array.isArray(value.internal_link_suggestions) ? value.internal_link_suggestions.slice(0, 100) : [],
     editorialNotes: Array.isArray(value.editorial_notes) ? value.editorial_notes.slice(0, 100) : [],
-    content: value
+    structuredData: buildEditorialStructuredData(value),
+    content: { ...value, structured_data: buildEditorialStructuredData(value) }
   };
+}
+
+export function buildEditorialStructuredData(value) {
+  const primary = {
+    '@context': 'https://schema.org',
+    '@type': value.content_type === 'page' ? 'WebPage' : 'Article',
+    headline: cleanText(value.title, 300),
+    description: cleanText(value.meta_description, 2000),
+    abstract: cleanText(value.excerpt, 2000)
+  };
+  const graph = [primary];
+  if (Array.isArray(value.faq) && value.faq.length) {
+    graph.push({
+      '@type': 'FAQPage',
+      mainEntity: value.faq.map(item => ({
+        '@type': 'Question',
+        name: cleanText(item.question, 500),
+        acceptedAnswer: { '@type': 'Answer', text: cleanText(String(item.answer_html || '').replace(/<[^>]*>/g, ' '), 2000) }
+      }))
+    });
+  }
+  return { '@context': 'https://schema.org', '@graph': graph };
 }
 
 export function validateClaudeEditorialResponse(input) {
