@@ -60,7 +60,16 @@
     <button id="copyPrompt" type="button">Copiar briefing para Claude</button>
   </section>
   <section class="card editorial-card">
-    <h2>3. Receber a resposta do Claude</h2>
+  <section id="chatgptPromptPanel" class="card editorial-card">
+    <h2>3. Prompt para ChatGPT — pesquisa editorial</h2>
+    <p class="muted">Copie este prompt e envie ao ChatGPT. Ele deverá consultar primeiro o Blogger Editorial Central MCP, examinar o catálogo atualizado de artigos e páginas e somente depois pesquisar notícias externas. Após sua escolha, ele devolverá um prompt final pronto para você usar no Claude.</p>
+    <button id="generateChatGptPrompt" type="button">Preparar prompt para ChatGPT</button>
+    <label for="chatgptPrompt">Prompt para ChatGPT</label>
+    <textarea id="chatgptPrompt" rows="20" readonly placeholder="Escolha data, idioma, categoria e mercado; depois toque em Preparar prompt para ChatGPT."></textarea>
+    <button id="copyChatGptPrompt" type="button" class="secondary-button">Copiar prompt para ChatGPT</button>
+    <p id="chatgptPromptStatus" class="status" role="status" aria-live="polite">O prompt não chama APIs pagas. Você copia e envia manualmente ao ChatGPT.</p>
+  </section>
+    <h2>4. Receber a resposta do Claude</h2>
     <p class="muted">Depois que Claude devolver o JSON, cole a resposta completa aqui. A validação não publica nem salva no Blogger.</p>
     <label for="claudeResponse">Resposta completa do Claude</label>
     <textarea id="claudeResponse" rows="12" placeholder='Cole aqui o JSON produzido pelo Claude'></textarea>
