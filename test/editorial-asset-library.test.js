@@ -12,10 +12,11 @@ test('accepts one shared CSS/JS library and safe design tokens', () => {
   assert.equal(result.assets.design_tokens.accent, '#2457a6');
 });
 
-test('rejects CSS imports, style tags and executable URLs', () => {
-  for (const css of ['@import url(https://evil.test/a.css);', '<style>body{color:red}</style>', 'a{background:url(javascript:alert(1))}']) {
+test('rejects CSS imports, global theme selectors, style tags and executable URLs', () => {
+  for (const css of ['@import url(https://evil.test/a.css);', '<style>body{color:red}</style>', 'body{color:red}', 'a{background:url(javascript:alert(1))}']) {
     assert.equal(validateGlobalEditorialAssets({ css }).valid, false, css);
   }
+  assert.equal(validateGlobalEditorialAssets({ css: '@media (max-width: 600px) { [data-editorial-root] .card { padding: .5rem; } }' }).valid, true);
 });
 
 test('rejects obvious dynamic JavaScript execution and script wrappers', () => {
