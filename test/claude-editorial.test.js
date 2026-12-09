@@ -343,12 +343,12 @@ test('keeps article sections out of sidebar placeholders', () => {
     content_type: 'both',
     structure: [{ tag: 'main', children: [{ tag: 'article', children: [
       { tag: 'div', classes: ['main-content-column'], children: [{ tag: 'div', classes: ['content-card'], children: [] }] },
-      { tag: 'aside', classes: ['sidebar-right'], children: [{ tag: 'div', classes: ['sidebar-card'], children: [] }] }
+      { tag: 'aside', classes: ['sidebar-right'], children: [{ tag: 'div', classes: ['generic-card'], children: [] }] }
     ] }] }]
   };
   const html = buildEditorialDraft(response, { architecture }).renderedHtml;
   assert.match(html, /class="content-card"[\s\S]*Primeira seção/);
-  assert.doesNotMatch(html, /sidebar-right|sidebar-card/);
+  assert.doesNotMatch(html, /sidebar-right|generic-card/);
   assert.equal((html.match(/Primeira seção/g) || []).length, 1);
   assert.equal((html.match(/Segunda seção/g) || []).length, 1);
 });
