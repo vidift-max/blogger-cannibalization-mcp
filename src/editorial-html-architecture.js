@@ -130,10 +130,10 @@ export function deriveEditorialLayoutPlan(structure, options = {}) {
     const tokens = classes.split(/[^a-z0-9_-]+/).filter(Boolean);
     if (tokens.some(token => /(?:^|[-_])(grid|row|columns?|cols?)(?:$|[-_])/.test(token))) return 'layout_group';
     if (tokens.some(token => /(?:^|[-_])(card|tile)(?:$|[-_])/.test(token))) return 'card';
-    if (tokens.some(token => /^(hero|banner|masthead)$/.test(token))) return 'hero';
-    if (tokens.some(token => /^(sidebar|aside)$/.test(token)) || node.tag === 'aside') return 'sidebar';
-    if (tokens.some(token => /^(toc|table-of-contents)$/.test(token))) return 'table_of_contents';
-    if (tokens.some(token => /^(faq|accordion)$/.test(token))) return 'faq_group';
+    if (tokens.some(token => /(?:^|[-_])(hero|banner|masthead)(?:$|[-_])/.test(token))) return 'hero';
+    if (tokens.some(token => /(?:^|[-_])(sidebar|aside)(?:$|[-_])/.test(token)) || node.tag === 'aside') return 'sidebar';
+    if (tokens.some(token => /(?:^|[-_])(toc|table-of-contents)(?:$|[-_])/.test(token))) return 'table_of_contents';
+    if (tokens.some(token => /(?:^|[-_])(faq|accordion)(?:$|[-_])/.test(token))) return 'faq_group';
     if (node.tag === 'nav') return 'navigation';
     if (node.tag === 'header') return 'header';
     if (node.tag === 'footer') return 'footer';
