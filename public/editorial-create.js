@@ -521,7 +521,7 @@
       architecture,
       'Componentes declarativos suportados: carousel, quiz, tabs, chips, disclosure e calculator. Aplique estilo/comportamento somente quando os atributos existentes forem suficientes.',
       'Formato da resposta: primeiro um bloco identificado como GLOBAL_CSS contendo apenas CSS; depois um bloco identificado como GLOBAL_JAVASCRIPT contendo apenas JavaScript. Ao final, liste brevemente como colar cada arquivo nos campos correspondentes da Biblioteca global. Não publique nem faça chamadas a serviços.'
-    ].join('\\n\\n');
+    ].join('\n\n');
   }
 
   $('prepareGlobalAssetsPrompt').addEventListener('click', () => {
