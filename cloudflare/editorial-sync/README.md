@@ -18,10 +18,10 @@ A rota de destino exige o Bearer token configurado como `MCP_EDITORIAL_TOKEN` no
 1. Conectar o repositório `vidift-max/blogger-cannibalization-mcp` em Workers Builds.
 2. Usar a branch `feat/editorial-central-nine-blogs` depois que esta alteração for integrada.
 3. Definir o Root directory como `cloudflare/editorial-sync`.
-4. Usar o comando de build/deploy `npm test && npx wrangler deploy`.
+4. Fazer o primeiro deploy de criação do Worker com `npm test && npx --yes wrangler deploy`.
 5. Em Settings → Variables and Secrets, adicionar o Secret `EDITORIAL_SYNC_TOKEN`, copiando o valor de `MCP_EDITORIAL_TOKEN` do serviço `blogger-cannibalization-ai` no Render. Não compartilhar esse valor.
 6. Manter `EDITORIAL_SYNC_URL` conforme o valor público já definido em `wrangler.toml`.
-7. Depois do deploy, abrir `/healthz`. O resultado esperado é HTTP 200 com `configured: true`.
+7. Abrir `/healthz`. O resultado esperado é HTTP 200 com `configured: true`. Sem o Secret, o Worker falha fechado e não envia a chamada; cadastre-o antes do próximo horário do Cron.
 
 ## Segurança e comportamento
 
@@ -29,6 +29,7 @@ A rota de destino exige o Bearer token configurado como `MCP_EDITORIAL_TOKEN` no
 - Não há rota pública para disparar sincronização manual.
 - O endpoint de saúde não revela URL nem segredo.
 - Redirecionamentos HTTP são bloqueados.
+- A chamada tem timeout de 12 minutos para permitir a inicialização do serviço Render Free e a sincronização dos blogs.
 - Falhas HTTP são registradas com status; o corpo da resposta não é armazenado nem exposto.
 - Não há repetição automática de chamadas, evitando sincronizações duplicadas.
 - A credencial é mantida apenas como Secret no Cloudflare.
