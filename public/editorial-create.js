@@ -246,16 +246,20 @@
     }
   });
 
-  $('previewMobile').addEventListener('click', () => {
-    $('editorialPreview').style.width = '390px';
-    $('editorialPreview').style.maxWidth = '100%';
-    $('editorialPreview').style.marginInline = 'auto';
-  });
-  $('previewDesktop').addEventListener('click', () => {
-    $('editorialPreview').style.width = '100%';
-    $('editorialPreview').style.maxWidth = '100%';
-    $('editorialPreview').style.marginInline = '0';
-  });
+  function setPreviewViewport(width, selected) {
+    const frame = $('editorialPreview');
+    frame.style.width = width ? width + 'px' : '100%';
+    frame.style.maxWidth = '100%';
+    frame.style.marginInline = width ? 'auto' : '0';
+    for (const id of ['previewMobile','previewTablet','previewDesktop']) {
+      const button = $(id);
+      const active = id === selected;
+      button.setAttribute('aria-pressed', String(active));
+    }
+  }
+  $('previewMobile').addEventListener('click', () => setPreviewViewport(390, 'previewMobile'));
+  $('previewTablet').addEventListener('click', () => setPreviewViewport(768, 'previewTablet'));
+  $('previewDesktop').addEventListener('click', () => setPreviewViewport(null, 'previewDesktop'));
   async function loadEditorialDrafts() {
     const list = $('editorialDraftList');
     list.textContent = 'Carregando rascunhos…';
