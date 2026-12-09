@@ -41,6 +41,14 @@
     <p class="muted">Depois que Claude devolver o JSON, cole a resposta completa aqui. A validação não publica nem salva no Blogger.</p>
     <label for="claudeResponse">Resposta completa do Claude</label>
     <textarea id="claudeResponse" rows="12" placeholder='Cole aqui o JSON produzido pelo Claude'></textarea>
+    <div class="asset-fields">
+      <h3>Arquivos técnicos separados do texto editorial</h3>
+      <p class="muted">O HTML gerado fica registrado com o conteúdo. CSS e JavaScript complementares são salvos separadamente neste rascunho. Esses códigos não são enviados ao Claude nem executados na prévia.</p>
+      <label for="customCss">CSS complementar (opcional)</label>
+      <textarea id="customCss" rows="8" spellcheck="false" placeholder="/* CSS específico deste artigo ou página */"></textarea>
+      <label for="customJs">JavaScript complementar (opcional)</label>
+      <textarea id="customJs" rows="8" spellcheck="false" placeholder="// Script armazenado como código inerte; não será executado na prévia"></textarea>
+    </div>
     <button id="validateResponse" type="button">Validar conteúdo recebido</button>
     <p id="validationStatus" class="status" role="status" aria-live="polite">A validação verifica estrutura e bloqueia scripts, estilos e HTML perigoso.</p>
     <pre id="validationPreview" class="validation-preview" hidden></pre>
@@ -50,6 +58,10 @@
         <div><button id="previewMobile" type="button" class="secondary-button">Mobile</button> <button id="previewDesktop" type="button" class="secondary-button">Desktop</button></div>
       </div>
       <iframe id="editorialPreview" title="Prévia segura do artigo ou página" sandbox="" referrerpolicy="no-referrer"></iframe>
+      <details class="html-source-panel">
+        <summary>Ver HTML gerado e salvo</summary>
+        <textarea id="htmlDocument" rows="14" readonly spellcheck="false" aria-label="HTML gerado do conteúdo"></textarea>
+      </details>
       <p class="muted">Prévia isolada: sem scripts, sem acesso à sessão e sem conexão com o Blogger.</p>
       <button id="saveEditorialDraft" type="button">Salvar rascunho privado</button>
       <p id="draftSaveStatus" class="status" role="status" aria-live="polite"></p>
