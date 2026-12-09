@@ -5,6 +5,7 @@
   let previewAssetLibraryVersionId = null;
   let previewHtmlArchitectureVersionId = null;
   let preserveLegacyAssets = false;
+  let activeArchitectureSummary = null;
   const csrf = () => {
     const match = document.cookie.match(/(?:^|; )csrf=([^;]*)/);
     return match ? decodeURIComponent(match[1]) : '';
@@ -474,6 +475,13 @@
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.message || data.error || 'Não foi possível carregar a arquitetura salva.');
       history.replaceChildren();
+      activeArchitectureSummary = data.active ? {
+        version: data.active.version_no,
+        scope: data.active.content_type,
+        element_count: data.active.inventory?.element_count || 0,
+        tag_counts: data.active.inventory?.tag_counts || {},
+        detected_components: data.active.inventory?.detected_components || []
+      } : null;
       if (data.active) {
         const active = document.createElement('p');
         active.textContent = 'Arquitetura ativa v' + data.active.version_no + ' — ' +
@@ -495,6 +503,43 @@
       history.textContent = error.message;
     }
   }
+
+  function buildGlobalAssetsClaudePrompt() {
+    const architecture = activeArchitectureSummary
+      ? JSON.stringify(activeArchitectureSummary, null, 2)
+      : 'Ainda não há arquitetura HTML salva. Projete estilos e comportamentos globais para os componentes semânticos descritos abaixo, sem inventar classes específicas de um único artigo.';
+    return [
+      '# Tarefa técnica única — biblioteca global CSS + JavaScript do Blogger SEO Intelligence',
+      'Crie dois arquivos complementares e reutilizáveis: um CSS global e um JavaScript global. Eles serão compartilhados pelos nove blogs conectados e por TODOS os artigos e páginas. Esta tarefa acontece uma única vez; não gere novamente CSS/JS em cada conteúdo.',
+      'O HTML de cada artigo/página é produzido separadamente pelo renderizador editorial. O conteúdo usa a raiz [data-editorial-root], tags semânticas, classes da arquitetura estrutural salva e componentes declarativos com atributos data-editorial-component.',
+      'CSS: todo seletor deve começar por [data-editorial-root] (inclusive dentro de @media). Não use seletores globais fora dessa raiz. Use layout fluido e responsivo para desktop, tablet e celular; grids/colunas devem empilhar em telas estreitas; imagens e tabelas não podem causar overflow; foco visível, contraste, tipografia legível e alvos de toque acessíveis.',
+      'JavaScript: implemente progressive enhancement somente para elementos existentes dentro de [data-editorial-root]. Use event delegation ou inicialização idempotente; não duplique listeners ao reexecutar; suporte teclado e toque; não use dependências externas, CDN, rede, fetch, cookies, armazenamento de credenciais, eval, Function, import dinâmico ou service worker. Não injete HTML arbitrário nem crie conteúdo editorial.',
+      'Compatibilidade esperada: componentes data-editorial-component carousel, quiz, tabs, chips, disclosure e calculator; imagens responsivas; tabelas; sumários; navegação e cartões. Se um componente não tiver marcação/atributos suficientes, não invente comportamento nem altere o HTML.',
+      'Restrições do validador da biblioteca: CSS até 100 KB, sem @import, url(), expression() ou javascript:, e regras limitadas a @media, @supports e @container; JS até 100 KB, sem tags script, eval, new Function, import(), importScripts() ou document.cookie. Entregue código puro, sem cercas Markdown dentro dos blocos.',
+      'Não inclua HTML de página, textos, títulos, links, URLs, CSS inline, nem código específico de um artigo. Não crie um novo CSS/JS por artigo.',
+      'Arquitetura e inventário ativos (referência estrutural, não conteúdo):',
+      architecture,
+      'Componentes declarativos suportados: carousel, quiz, tabs, chips, disclosure e calculator. Aplique estilo/comportamento somente quando os atributos existentes forem suficientes.',
+      'Formato da resposta: primeiro um bloco identificado como GLOBAL_CSS contendo apenas CSS; depois um bloco identificado como GLOBAL_JAVASCRIPT contendo apenas JavaScript. Ao final, liste brevemente como colar cada arquivo nos campos correspondentes da Biblioteca global. Não publique nem faça chamadas a serviços.'
+    ].join('\\n\\n');
+  }
+
+  $('prepareGlobalAssetsPrompt').addEventListener('click', () => {
+    $('globalAssetsClaudePrompt').value = buildGlobalAssetsClaudePrompt();
+    $('globalAssetsPromptStatus').textContent = 'Prompt técnico único preparado. Copie para Claude, peça os dois arquivos uma vez e cole os resultados nos campos globais acima.';
+  });
+  $('copyGlobalAssetsPrompt').addEventListener('click', async () => {
+    const value = $('globalAssetsClaudePrompt').value.trim();
+    if (!value) { $('globalAssetsPromptStatus').textContent = 'Prepare o prompt antes de copiar.'; return; }
+    try {
+      await navigator.clipboard.writeText(value);
+      $('globalAssetsPromptStatus').textContent = 'Prompt copiado. Envie ao Claude uma única vez; depois cole CSS e JavaScript nos campos globais.';
+    } catch {
+      $('globalAssetsClaudePrompt').focus();
+      $('globalAssetsClaudePrompt').select();
+      $('globalAssetsPromptStatus').textContent = 'Selecione o prompt e use Copiar no menu do tablet.';
+    }
+  });
 
   $('saveGlobalAssets').addEventListener('click', async () => {
     const status = $('globalAssetStatus');
