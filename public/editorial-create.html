@@ -127,7 +127,22 @@
       </details>
       <p class="muted">Prévia isolada: sem scripts, sem acesso à sessão e sem conexão com o Blogger.</p>
       <button id="saveEditorialDraft" type="button">Salvar rascunho privado</button>
+      <button id="exportEditorialDraft" type="button" class="secondary-button" disabled>Preparar pacote para Blogger</button>
       <p id="draftSaveStatus" class="status" role="status" aria-live="polite"></p>
+      <section id="editorialExportPanel" class="html-source-panel" hidden>
+        <h3>Pacote manual para Blogger</h3>
+        <p class="muted">Copie cada parte separadamente. HTML vai no conteúdo do artigo/página. CSS e JavaScript são arquivos globais para instalar uma única vez no tema compartilhado. Nada é publicado automaticamente.</p>
+        <label for="exportHtml">1. HTML do artigo ou página</label>
+        <textarea id="exportHtml" rows="12" readonly spellcheck="false"></textarea>
+        <button type="button" class="secondary-button" data-copy-export="exportHtml">Copiar HTML</button>
+        <label for="exportCss">2. CSS global (instalar uma única vez no tema)</label>
+        <textarea id="exportCss" rows="8" readonly spellcheck="false"></textarea>
+        <button type="button" class="secondary-button" data-copy-export="exportCss">Copiar CSS global</button>
+        <label for="exportJs">3. JavaScript global (instalar uma única vez no tema)</label>
+        <textarea id="exportJs" rows="8" readonly spellcheck="false"></textarea>
+        <button type="button" class="secondary-button" data-copy-export="exportJs">Copiar JavaScript global</button>
+        <p id="editorialExportStatus" class="status" role="status" aria-live="polite"></p>
+      </section>
     </div>
   </section>
   <section class="card editorial-card">
