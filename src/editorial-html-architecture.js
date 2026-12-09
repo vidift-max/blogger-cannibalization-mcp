@@ -108,7 +108,8 @@ export function extractEditorialArchitecture(input = {}) {
       element_count: nodeCount,
       tag_counts: tagCounts,
       heading_hierarchy: headings,
-      detected_components: [...components].sort(),\n      layout_plan: deriveEditorialLayoutPlan(structure),
+      detected_components: [...components].sort(),
+      layout_plan: deriveEditorialLayoutPlan(structure),
       has_navigation: Boolean(tagCounts.nav),
       has_tables: Boolean(tagCounts.table),
       has_images: Boolean(tagCounts.img),
@@ -184,9 +185,11 @@ export function formatEditorialArchitectureOutline(structure, options = {}) {
     if (lines.length >= maxLines) break;
     visit(node, 0);
   }
-  let outline = lines.join('\n');
+  let outline = lines.join('
+');
   if (lines.length >= maxLines || outline.length > maxChars) {
-    outline = outline.slice(0, maxChars) + '\n… estrutura resumida para economizar tokens';
+    outline = outline.slice(0, maxChars) + '
+… estrutura resumida para economizar tokens';
   }
   return outline;
 }
