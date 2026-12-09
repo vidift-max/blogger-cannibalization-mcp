@@ -2,6 +2,7 @@
   const $ = id => document.getElementById(id);
   let validatedContent = null;
   let currentDraftId = null;
+  let preserveLegacyAssets = false;
   const csrf = () => {
     const match = document.cookie.match(/(?:^|; )csrf=([^;]*)/);
     return match ? decodeURIComponent(match[1]) : '';
@@ -121,6 +122,9 @@
 
   $('generate').addEventListener('click', async () => {
     currentDraftId = null;
+    preserveLegacyAssets = false;
+    $('customCss').value = '';
+    $('customJs').value = '';
     const topic = $('topic').value.trim();
     if (!topic) { $('packageStatus').textContent = 'Informe o assunto antes de continuar.'; return; }
     let sources = [];
@@ -224,6 +228,7 @@
             const detail = await detailResponse.json().catch(() => ({}));
             if (!detailResponse.ok) throw new Error(detail.message || detail.error || 'Falha ao abrir rascunho.');
             currentDraftId = String(detail.draft.id);
+            preserveLegacyAssets = Boolean(detail.draft.custom_css || detail.draft.custom_js);
             $('contentType').value = detail.draft.content_type;
             $('blogSelect').value = detail.draft.blog_id;
             $('claudeResponse').value = JSON.stringify(detail.draft.content_json, null, 2);
@@ -276,6 +281,7 @@
             return;
           }
           currentDraftId = String(draftId);
+          preserveLegacyAssets = Boolean(snapshot.custom_css || snapshot.custom_js);
           $('contentType').value = snapshot.content_type || 'article';
           $('claudeResponse').value = JSON.stringify(snapshot.content_json, null, 2);
           $('customCss').value = snapshot.custom_css || '';
@@ -300,12 +306,18 @@
     $('saveEditorialDraft').disabled = true;
     $('draftSaveStatus').textContent = 'Salvando rascunho privado…';
     try {
-      const payload = { blogId, content: validatedContent, customCss: $('customCss').value, customJs: $('customJs').value };
+      const payload = { blogId, content: validatedContent };
+      // Legacy CSS/JS are sent only when editing an older draft that already had them.
+      // New drafts use the shared, version-pinned global library exclusively.
+      if (preserveLegacyAssets) {
+        payload.customCss = $('customCss').value;
+        payload.customJs = $('customJs').value;
+      }
       const data = currentDraftId
         ? await api('/editorial/drafts/' + encodeURIComponent(currentDraftId), payload, 'PUT')
         : await api('/editorial/drafts', payload);
       currentDraftId = String(data.draft.id);
-      $('draftSaveStatus').textContent = 'Rascunho #' + data.draft.id + ' salvo. Versão ' + (data.version || 1) + ' preservada com HTML, CSS e JavaScript separados. Nada foi enviado ao Blogger.';
+      $('draftSaveStatus').textContent = 'Rascunho #' + data.draft.id + ' salvo. Versão ' + (data.version || 1) + ' preservada. Os componentes padrão usam a biblioteca global compartilhada; nada foi enviado ao Blogger.';
       await loadEditorialDrafts();
       await loadEditorialDraftVersions(currentDraftId);
     } catch (error) { $('draftSaveStatus').textContent = error.message; }
