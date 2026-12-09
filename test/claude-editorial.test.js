@@ -193,6 +193,6 @@ test('includes the saved structure-only architecture in Claude production prompt
   });
   assert.equal(pkg.architecture_reference.version, 3);
   assert.match(pkg.prompt_for_claude, /feature-card/);
-  assert.match(pkg.prompt_for_claude, /never copy/);
+  assert.match(pkg.prompt_for_claude, /Nunca copie/);
   assert.doesNotMatch(pkg.prompt_for_claude, /private model text/i);
 });
