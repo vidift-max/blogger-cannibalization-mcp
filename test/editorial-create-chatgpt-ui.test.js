@@ -25,3 +25,14 @@ test('editorial preview offers mobile tablet and desktop viewport controls', asy
   assert.match(script, /setPreviewViewport\(768, 'previewTablet'\)/);
   assert.match(script, /setPreviewViewport\(null, 'previewDesktop'\)/);
 });
+
+
+test('isolated preview declares viewport and responsive overflow protections', async () => {
+  const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  assert.match(script, /name="viewport" content="width=device-width,initial-scale=1"/);
+  assert.match(script, /overflow-x:hidden/);
+  assert.match(script, /max-width:100%;height:auto/);
+  assert.match(script, /@media\(max-width:640px\)/);
+  assert.match(script, /preview\.globalCss/);
+  assert.doesNotMatch(script, /preview\.globalJs/);
+});
