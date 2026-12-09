@@ -45,8 +45,8 @@
         button.hidden = true;
         return;
       }
-      if (data.proposalLifecycleReady && data.internalPageLabelsReady && data.ga4PageviewsReady && data.searchConsoleIndexingReady && data.searchConsoleInspectionErrorsReady && data.onPageAuditRunsReady && data.searchConsoleRedirectDiagnosticsReady && data.indexingRecoveryReady && data.indexingRemediationActionsReady && data.pagespeedReportsReady && data.proposalBackupIntegrityReady && data.pagespeedBatchesReady && data.pageProposalBackupsReady && data.catalogSchemaReconciliationReady && data.editorialDraftsReady) {
-        message.textContent = 'Estrutura atualizada. Propostas, integrações e históricos de auditoria estão prontos.';
+      if (data.proposalLifecycleReady && data.internalPageLabelsReady && data.ga4PageviewsReady && data.searchConsoleIndexingReady && data.searchConsoleInspectionErrorsReady && data.onPageAuditRunsReady && data.searchConsoleRedirectDiagnosticsReady && data.indexingRecoveryReady && data.indexingRemediationActionsReady && data.pagespeedReportsReady && data.proposalBackupIntegrityReady && data.pagespeedBatchesReady && data.pageProposalBackupsReady && data.catalogSchemaReconciliationReady && data.editorialDraftsReady && data.editorialDraftAssetsReady) {
+        message.textContent = 'Estrutura atualizada. Biblioteca editorial, HTML, CSS, JavaScript e histórico de versões estão prontos.';
         button.hidden = true;
         return;
       }
@@ -74,7 +74,9 @@
                       ? 'A correção da estrutura do catálogo está pendente. Ela restaura tabelas e colunas internas ausentes para carregar os blogs, sem alterar o conteúdo publicado.'
                     : !data.editorialDraftsReady
                       ? 'A estrutura da biblioteca de rascunhos editoriais está pendente (migração 017). Ela cria somente a tabela privada de rascunhos; não altera artigos, páginas ou qualquer conteúdo publicado no Blogger.'
-                    : 'Há migrações estruturais pendentes: ' + [['010_indexing_recovery.sql', data.indexingRecoveryReady], ['011_indexing_remediation_actions.sql', data.indexingRemediationActionsReady], ['012_pagespeed_reports.sql', data.pagespeedReportsReady], ['013_proposal_backup_integrity.sql', data.proposalBackupIntegrityReady], ['014_pagespeed_batches.sql', data.pagespeedBatchesReady], ['015_page_proposal_backups.sql', data.pageProposalBackupsReady], ['016_catalog_schema_reconciliation.sql', data.catalogSchemaReconciliationReady], ['017_editorial_drafts.sql', data.editorialDraftsReady]].filter(([, ready]) => ready === false).map(([name]) => name).join(', ') + '. Elas criam estruturas internas no banco, sem alterar artigos, páginas, tema, anúncios, URLs ou redirecionamentos.';
+                    : !data.editorialDraftAssetsReady
+                      ? 'A estrutura para guardar HTML, CSS e JavaScript separados e o histórico de versões está pendente (migração 018). Ela altera somente o banco de dados; não modifica nem publica conteúdo no Blogger.'
+                    : 'Há migrações estruturais pendentes: ' + [['010_indexing_recovery.sql', data.indexingRecoveryReady], ['011_indexing_remediation_actions.sql', data.indexingRemediationActionsReady], ['012_pagespeed_reports.sql', data.pagespeedReportsReady], ['013_proposal_backup_integrity.sql', data.proposalBackupIntegrityReady], ['014_pagespeed_batches.sql', data.pagespeedBatchesReady], ['015_page_proposal_backups.sql', data.pageProposalBackupsReady], ['016_catalog_schema_reconciliation.sql', data.catalogSchemaReconciliationReady], ['017_editorial_drafts.sql', data.editorialDraftsReady], ['018_editorial_draft_assets.sql', data.editorialDraftAssetsReady]].filter(([, ready]) => ready === false).map(([name]) => name).join(', ') + '. Elas criam estruturas internas no banco, sem alterar artigos, páginas, tema, anúncios, URLs ou redirecionamentos.';
       button.hidden = false;
       button.onclick = async () => {
         if (!window.confirm('Confirma aplicar as migrações estruturais pendentes no banco configurado para esta aplicação? Confirme que existe um backup recente. Nenhum artigo, página, tema, anúncio ou URL será publicado ou modificado.')) return;
