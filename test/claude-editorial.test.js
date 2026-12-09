@@ -220,7 +220,8 @@ test('aplica classes e atributos estruturais da arquitetura salva sem copiar tex
   assert.doesNotMatch(draft.renderedHtml, /texto original do modelo/i);
 });
 
-\ntest('includes safe nested layout plan and honest renderer limits in Claude brief', () => {
+
+test('includes safe nested layout plan and honest renderer limits in Claude brief', () => {
   const architecture = {
     version_no: 4,
     content_type: 'both',
@@ -246,7 +247,8 @@ test('aplica classes e atributos estruturais da arquitetura salva sem copiar tex
   assert.match(pkg.prompt_for_claude, /não recriará contêineres DOM aninhados arbitrários/i);
 });
 
-\ntest('returns the saved architecture layout plan with the draft for preview and review', () => {
+
+test('returns the saved architecture layout plan with the draft for preview and review', () => {
   const response = validResponse();
   const architecture = {
     version_no: 9,
