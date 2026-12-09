@@ -264,7 +264,8 @@ test('returns the saved architecture layout plan with the draft for preview and 
   assert.ok(draft.architectureRendererCapabilities.includes('nested_layout_wrappers'));
 });
 
-\ntest('rebuilds nested grid and card wrappers and distributes fresh sections without template copy', () => {
+
+test('rebuilds nested grid and card wrappers and distributes fresh sections without template copy', () => {
   const response = validResponse();
   response.sections = [
     { id: 'one', heading: 'Introdução nova', body_html: '<p>Conteúdo novo um.</p>' },
