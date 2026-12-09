@@ -108,7 +108,7 @@ export function extractEditorialArchitecture(input = {}) {
       element_count: nodeCount,
       tag_counts: tagCounts,
       heading_hierarchy: headings,
-      detected_components: [...components].sort(),
+      detected_components: [...components].sort(),\n      layout_plan: deriveEditorialLayoutPlan(structure),
       has_navigation: Boolean(tagCounts.nav),
       has_tables: Boolean(tagCounts.table),
       has_images: Boolean(tagCounts.img),
@@ -118,6 +118,50 @@ export function extractEditorialArchitecture(input = {}) {
     source_html_stored: false,
     source_text_stored: false
   };
+}
+
+export function deriveEditorialLayoutPlan(structure, options = {}) {
+  const maxNodes = Math.min(120, Math.max(10, Number(options.maxNodes) || 80));
+  const plan = [];
+  let visited = 0;
+  const roleFor = (node) => {
+    const classes = (node.classes || []).join(' ').toLowerCase();
+    const tokens = classes.split(/[^a-z0-9_-]+/).filter(Boolean);
+    if (tokens.some(token => /^(grid|row|columns?|cols?|layout-grid)$/.test(token))) return 'layout_group';
+    if (tokens.some(token => /^(card|tile|feature-card|post-card)$/.test(token))) return 'card';
+    if (tokens.some(token => /^(hero|banner|masthead)$/.test(token))) return 'hero';
+    if (tokens.some(token => /^(sidebar|aside)$/.test(token)) || node.tag === 'aside') return 'sidebar';
+    if (tokens.some(token => /^(toc|table-of-contents)$/.test(token))) return 'table_of_contents';
+    if (tokens.some(token => /^(faq|accordion)$/.test(token))) return 'faq_group';
+    if (node.tag === 'nav') return 'navigation';
+    if (node.tag === 'header') return 'header';
+    if (node.tag === 'footer') return 'footer';
+    if (node.tag === 'main') return 'main_content';
+    if (node.tag === 'article') return 'article';
+    if (node.tag === 'section') return 'content_section';
+    return null;
+  };
+  const visit = (nodes, path = [], depth = 0) => {
+    if (!Array.isArray(nodes) || depth > 40 || plan.length >= maxNodes) return;
+    nodes.forEach((node, index) => {
+      if (plan.length >= maxNodes || ++visited > 3000 || !node || typeof node !== 'object') return;
+      const nextPath = [...path, index];
+      const role = roleFor(node);
+      const childTags = (node.children || []).slice(0, 24).map(child => child?.tag).filter(tag => typeof tag === 'string');
+      if (role) plan.push({
+        path: nextPath,
+        depth,
+        tag: node.tag,
+        role,
+        classes: (node.classes || []).slice(0, 8),
+        child_count: (node.children || []).length,
+        direct_child_tags: childTags
+      });
+      visit(node.children, nextPath, depth + 1);
+    });
+  };
+  visit(Array.isArray(structure) ? structure : []);
+  return plan;
 }
 
 export function formatEditorialArchitectureOutline(structure, options = {}) {
