@@ -111,3 +111,27 @@ test('rejeita blocos editoriais excessivos antes de montar a prévia', () => {
   response.sections[0].body_html = '<p>' + 'x'.repeat(20001) + '</p>';
   assert.equal(validateClaudeEditorialResponse(response).valid, false);
 });
+
+test('renderiza componentes declarativos acessíveis sem scripts nem HTML arbitrário', () => {
+  const response = validResponse();
+  response.components = [
+    { type: 'carousel', title: 'Opções', items: [{ title: 'A', text: 'Texto A', href: 'https://example.org/a' }, { title: 'B', text: 'Texto B' }] },
+    { type: 'quiz', title: 'Teste', question: 'Pergunta?', options: ['Sim', 'Não'], correct_index: 0, explanation: 'Explicação segura.' },
+    { type: 'tabs', title: 'Detalhes', items: [{ title: 'Um', text: 'Conteúdo um' }, { title: 'Dois', text: 'Conteúdo dois' }] },
+    { type: 'chips', title: 'Temas', items: ['Taxas', 'Poupança'] },
+    { type: 'disclosure', summary: 'Mais informações', text: 'Conteúdo adicional.' }
+  ];
+  assert.equal(validateClaudeEditorialResponse(response).valid, true);
+  const draft = buildEditorialDraft(response);
+  assert.match(draft.renderedHtml, /data-editorial-root/);
+  assert.match(draft.renderedHtml, /data-editorial-component="carousel"/);
+  assert.match(draft.renderedHtml, /data-editorial-component="quiz"/);
+  assert.match(draft.renderedHtml, /<details/);
+  assert.doesNotMatch(draft.renderedHtml, /<script|onclick=/i);
+});
+
+test('rejeita componentes com URLs inseguras e dados incompletos', () => {
+  const response = validResponse();
+  response.components = [{ type: 'carousel', title: 'Links', items: [{ title: 'X', text: 'Y', href: 'javascript:alert(1)' }, { title: 'Z', text: 'W' }] }];
+  assert.equal(validateClaudeEditorialResponse(response).valid, false);
+});
