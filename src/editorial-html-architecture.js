@@ -119,3 +119,30 @@ export function extractEditorialArchitecture(input = {}) {
     source_text_stored: false
   };
 }
+
+export function formatEditorialArchitectureOutline(structure, options = {}) {
+  const maxLines = Math.min(160, Math.max(20, Number(options.maxLines) || 100));
+  const maxChars = Math.min(8000, Math.max(1000, Number(options.maxChars) || 6000));
+  const lines = [];
+  const visit = (node, depth) => {
+    if (lines.length >= maxLines) return;
+    const classes = (node.classes || []).slice(0, 8).map(value => '.' + value).join('');
+    const attrs = Object.entries(node.attributes || {})
+      .filter(([key]) => ['role','data-component','data-layout','data-editorial-component'].includes(key))
+      .map(([key,value]) => '[' + key + '=' + JSON.stringify(value) + ']').join('');
+    lines.push('  '.repeat(Math.min(depth, 8)) + '<' + node.tag + classes + attrs + '>');
+    for (const child of node.children || []) {
+      if (lines.length >= maxLines) break;
+      visit(child, depth + 1);
+    }
+  };
+  for (const node of Array.isArray(structure) ? structure : []) {
+    if (lines.length >= maxLines) break;
+    visit(node, 0);
+  }
+  let outline = lines.join('\n');
+  if (lines.length >= maxLines || outline.length > maxChars) {
+    outline = outline.slice(0, maxChars) + '\n… estrutura resumida para economizar tokens';
+  }
+  return outline;
+}
