@@ -127,8 +127,8 @@ export function deriveEditorialLayoutPlan(structure, options = {}) {
   const roleFor = (node) => {
     const classes = (node.classes || []).join(' ').toLowerCase();
     const tokens = classes.split(/[^a-z0-9_-]+/).filter(Boolean);
-    if (tokens.some(token => /^(grid|row|columns?|cols?|layout-grid)$/.test(token))) return 'layout_group';
-    if (tokens.some(token => /^(card|tile|feature-card|post-card)$/.test(token))) return 'card';
+    if (tokens.some(token => /(?:^|[-_])(grid|row|columns?|cols?)(?:$|[-_])/.test(token))) return 'layout_group';
+    if (tokens.some(token => /(?:^|[-_])(card|tile)(?:$|[-_])/.test(token))) return 'card';
     if (tokens.some(token => /^(hero|banner|masthead)$/.test(token))) return 'hero';
     if (tokens.some(token => /^(sidebar|aside)$/.test(token)) || node.tag === 'aside') return 'sidebar';
     if (tokens.some(token => /^(toc|table-of-contents)$/.test(token))) return 'table_of_contents';
