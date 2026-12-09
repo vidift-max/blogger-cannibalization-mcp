@@ -3346,6 +3346,8 @@ router.post(
 // Shared account-wide CSS/JavaScript library. Source remains inert; no execution or Blogger write occurs here.
 router.get('/editorial/asset-library', currentUser, async (req, res, next) => {
   try {
+    const schema = await query("SELECT to_regclass('public.editorial_asset_library_versions') IS NOT NULL AS ready");
+    if (!schema.rows[0]?.ready) return res.status(503).json({ error: 'editorial_asset_library_migration_pending' });
     const active = await query(
       `SELECT id,version_no,css,js,design_tokens,created_at
        FROM editorial_asset_library_versions
@@ -3364,6 +3366,8 @@ router.get('/editorial/asset-library', currentUser, async (req, res, next) => {
 });
 
 router.post('/editorial/asset-library', currentUser, requireCsrf, async (req, res, next) => {
+  const schema = await query("SELECT to_regclass('public.editorial_asset_library_versions') IS NOT NULL AS ready");
+  if (!schema.rows[0]?.ready) return res.status(503).json({ error: 'editorial_asset_library_migration_pending' });
   const validation = validateGlobalEditorialAssets(req.body || {});
   if (!validation.valid) return res.status(422).json({ error: 'invalid_global_editorial_assets', details: validation.errors });
   let client;
