@@ -54,3 +54,31 @@ test('rejects network requests and persistent browser storage in global JavaScri
     'indexedDB.open("db")'
   ]) assert.equal(validateGlobalEditorialAssets({ js }).valid, false, js);
 });
+
+
+test('builds a manual Blogger handoff with HTML, shared CSS and JS kept separate', async () => {
+  const { buildEditorialExportBundle } = await import('../src/editorial-asset-library.js');
+  const bundle = buildEditorialExportBundle({
+    draft: { content_type: 'article', title: 'Artigo', slug_suggestion: 'artigo', rendered_html: '<article>Conteúdo</article>' },
+    assets: { id: '7', version_no: 3, css: '[data-editorial-root] .card { padding: 1rem; }',
+      js: 'document.querySelectorAll("[data-editorial-root]").forEach(root => root.dataset.ready = "true");',
+      design_tokens: { accent: '#2457a6' } }
+  });
+  assert.equal(bundle.html, '<article>Conteúdo</article>');
+  assert.match(bundle.css, /--ed-accent:#2457a6/);
+  assert.match(bundle.css, /\.card/);
+  assert.match(bundle.js, /dataset\.ready/);
+  assert.equal(bundle.asset_library_version_no, 3);
+  assert.equal(bundle.installation.published, false);
+  assert.doesNotMatch(bundle.html, /<style|<script/);
+});
+
+test('refuses unsafe pinned or legacy assets before creating an export bundle', async () => {
+  const { buildEditorialExportBundle } = await import('../src/editorial-asset-library.js');
+  const draft = { rendered_html: '<p>Safe</p>', custom_js: 'fetch("https://example.test")' };
+  assert.throws(() => buildEditorialExportBundle({ draft }), /invalid_legacy_draft_assets/);
+  assert.throws(() => buildEditorialExportBundle({
+    draft: { rendered_html: '<p>Safe</p>' },
+    assets: { js: 'localStorage.setItem("x","y")' }
+  }), /invalid_pinned_global_assets/);
+});
