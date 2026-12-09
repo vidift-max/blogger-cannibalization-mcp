@@ -1,0 +1,29 @@
+name: Cloudflare Editorial Sync Worker Tests
+
+on:
+  pull_request:
+    branches:
+      - feat/editorial-central-nine-blogs
+    paths:
+      - "cloudflare/editorial-sync/**"
+      - ".github/workflows/cloudflare-editorial-sync-tests.yml"
+  push:
+    branches:
+      - feat/cloudflare-editorial-catalog-sync
+    paths:
+      - "cloudflare/editorial-sync/**"
+      - ".github/workflows/cloudflare-editorial-sync-tests.yml"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run Worker tests
+        working-directory: cloudflare/editorial-sync
+        run: npm test
