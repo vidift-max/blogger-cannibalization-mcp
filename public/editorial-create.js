@@ -505,6 +505,7 @@
   });
 
   loadGlobalAssetLibrary();
+  loadHtmlArchitecture();
   loadBlogs();
   loadEditorialDrafts();
 })();
