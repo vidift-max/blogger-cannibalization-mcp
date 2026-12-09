@@ -1688,6 +1688,28 @@ router.get('/editorial/drafts', currentUser, async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+router.get('/editorial/drafts/:id/versions', currentUser, async (req, res, next) => {
+  try {
+    if (!await requireEditorialDraftSchema(res)) return;
+    const id = parsePositiveBigIntId(req.params.id);
+    if (!id) return res.status(400).json({ error: 'invalid_draft_id' });
+    const result = await query(
+      `SELECT v.version_no,v.created_at,v.snapshot
+       FROM editorial_draft_versions v
+       JOIN editorial_drafts d ON d.id=v.draft_id AND d.user_id=v.user_id
+       WHERE v.draft_id=$1 AND v.user_id=$2
+       ORDER BY v.version_no DESC LIMIT 50`,
+      [id, req.user.id]
+    );
+    if (!result.rowCount) {
+      const owned = await query('SELECT id FROM editorial_drafts WHERE id=$1 AND user_id=$2', [id, req.user.id]);
+      if (!owned.rowCount) return res.status(404).json({ error: 'editorial_draft_not_found' });
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ versions: result.rows });
+  } catch (error) { next(error); }
+});
+
 router.get('/editorial/drafts/:id', currentUser, async (req, res, next) => {
   try {
     if (!await requireEditorialDraftSchema(res)) return;
