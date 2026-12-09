@@ -37,3 +37,17 @@ test('formats a compact structure-only outline for Claude without source copy', 
   assert.match(outline, /section\.feature-card/);
   assert.doesNotMatch(outline, /Private title|Secret copy/);
 });
+
+\ntest('derives nested layout groups, cards and semantic regions without retaining source copy', async () => {
+  const { deriveEditorialLayoutPlan } = await import('../src/editorial-html-architecture.js');
+  const architecture = extractEditorialArchitecture({
+    html: '<main class="site-main"><div class="content-grid"><div class="feature-card"><h2>Private card title</h2></div><div class="feature-card"><p>Private card text</p></div></div><aside class="sidebar"><p>Private sidebar</p></aside></main>'
+  });
+  const plan = deriveEditorialLayoutPlan(architecture.structure);
+  assert.deepEqual(plan.map(item => item.role), ['main_content', 'layout_group', 'card', 'card', 'sidebar']);
+  assert.equal(plan[1].direct_child_tags[0], 'div');
+  assert.equal(plan[1].child_count, 2);
+  assert.ok(plan[2].path.length > plan[1].path.length);
+  assert.doesNotMatch(JSON.stringify(plan), /Private card title|Private card text|Private sidebar/);
+  assert.deepEqual(architecture.inventory.layout_plan, plan);
+});
