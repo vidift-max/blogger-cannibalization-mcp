@@ -43,7 +43,7 @@ import { createPageSpeedRouter } from './pagespeed-routes.js';
 import { createPageProposalsRouter } from './page-proposals.js';
 import { buildClaudeEditorialPackage, buildEditorialDraft, normalizeEditorialSources, validateClaudeEditorialResponse } from './claude-editorial.js';
 import { assessEditorialCatalogReadiness } from './editorial-readiness.js';
-import { validateGlobalEditorialAssets, renderEditorialDesignTokens } from './editorial-asset-library.js';
+import { validateGlobalEditorialAssets, renderEditorialDesignTokens, buildEditorialExportBundle } from './editorial-asset-library.js';
 import { buildChatGptEditorialPrompt } from './chatgpt-editorial.js';
 import { extractEditorialArchitecture } from './editorial-html-architecture.js';
 
@@ -1882,6 +1882,44 @@ router.get('/editorial/drafts/:id', currentUser, async (req, res, next) => {
     res.setHeader('Cache-Control', 'no-store');
     return res.json({ draft: result.rows[0] });
   } catch (error) { next(error); }
+});
+
+// Read-only manual export bundle. It never calls Blogger or publishes content.
+router.get('/editorial/drafts/:id/export', currentUser, async (req, res, next) => {
+  try {
+    if (!await requireEditorialDraftSchema(res)) return;
+    const id = parsePositiveBigIntId(req.params.id);
+    if (!id) return res.status(400).json({ error: 'invalid_draft_id' });
+    const result = await query(
+      `SELECT d.id,d.content_type,d.title,d.slug_suggestion,d.rendered_html,
+              d.custom_css,d.custom_js,d.asset_library_version_id
+       FROM editorial_drafts d
+       WHERE d.id=$1 AND d.user_id=$2`,
+      [id, req.user.id]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: 'editorial_draft_not_found' });
+    const draft = result.rows[0];
+    let assets = null;
+    if (draft.asset_library_version_id) {
+      const pinned = await query(
+        `SELECT id,version_no,css,js,design_tokens
+         FROM editorial_asset_library_versions
+         WHERE id=$1 AND user_id=$2`,
+        [draft.asset_library_version_id, req.user.id]
+      );
+      if (!pinned.rowCount) return res.status(409).json({ error: 'pinned_asset_library_version_unavailable' });
+      assets = pinned.rows[0];
+    }
+    const bundle = buildEditorialExportBundle({ draft, assets });
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ ok: true, bundle });
+  } catch (error) {
+    if (String(error.message || '').startsWith('invalid_pinned_global_assets:') ||
+        String(error.message || '').startsWith('invalid_legacy_draft_assets:')) {
+      return res.status(409).json({ error: 'editorial_export_assets_invalid', message: error.message });
+    }
+    next(error);
+  }
 });
 
 router.get('/catalog', currentUser, async (req, res, next) => {
