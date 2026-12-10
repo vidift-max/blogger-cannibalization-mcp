@@ -2494,7 +2494,7 @@ router.put('/blogs/active', currentUser, requireCsrf, async (req, res, next) => 
   const client = await pool.connect();
   try {
     const blogId = String(req.body?.blogId || '');
-    if (!/^[1-9]\\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
+    if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
     await client.query('BEGIN');
     const owned = await client.query(
       'SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2 FOR UPDATE',
