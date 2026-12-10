@@ -2534,7 +2534,11 @@ router.post('/editorial/mcp/credentials', currentUser, requireCsrf, async (req, 
     const entitlement = await client.query(
       `SELECT p.max_mcp_credentials
        FROM user_subscriptions s JOIN plans p ON p.plan_key=s.plan_key AND p.active=TRUE
-       WHERE s.user_id=$1 AND (s.status='active' OR (s.status='trialing' AND (s.current_period_end IS NULL OR s.current_period_end>now())))
+       WHERE s.user_id=$1 AND (
+         s.status='active'
+         OR (s.status='trialing' AND (s.current_period_end IS NULL OR s.current_period_end>now()))
+         OR (s.status IN ('past_due','canceled') AND s.current_period_end>now())
+       )
        LIMIT 1`,
       [req.user.id]
     );
