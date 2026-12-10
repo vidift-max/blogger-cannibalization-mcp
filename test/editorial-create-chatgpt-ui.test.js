@@ -13,6 +13,10 @@ test('editorial creation screen presents Claude first and ChatGPT research secon
   assert.match(html, /PROMPT FINAL PARA CLAUDE|ChatGPT/);
   assert.match(html, /Monitoramento automático do feed/);
   assert.match(html, /Selecione o Blogger de destino/);
+  assert.match(html, /researchCategorySuggestions/);
+  assert.match(html, /value="Finance"/);
+  assert.match(html, /value="Games"/);
+  assert.match(html, /value="Other news"/);
   assert.doesNotMatch(html, /Recomendação automática/);
   assert.match(html, /id="feedMonitorStatus"/);
   assert.match(html, /id="enableFeedMonitor"/);
