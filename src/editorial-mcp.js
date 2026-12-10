@@ -18,12 +18,14 @@ import { refreshBloggerCatalog } from './routes.js';
 
 const MAX_RESULTS = 20;
 
-async function loadCorpus(userId) {
+async function loadCorpus(userId, selectedBlogId = null) {
   const blogsResult = await dbQuery(
     `SELECT id, blogger_blog_id, name, url, synced_at, sync_status,
             last_successful_sync_at, last_sync_error
-     FROM blogs WHERE user_id=$1 AND is_active=TRUE ORDER BY name ASC`,
-    [userId]
+     FROM blogs WHERE user_id=$1
+       AND ($2::bigint IS NULL OR id=$2)
+     ORDER BY name ASC`,
+    [userId, selectedBlogId]
   );
   const blogs = blogsResult.rows;
   const ids = blogs.map(blog => blog.id);
@@ -113,11 +115,25 @@ async function assertBloggerSyncSchemaReady() {
 }
 
 async function refreshAndLoadCorpus(userId) {
-  // The editorial gate refreshes Blogger immediately before making a decision.
-  // If Blogger cannot be reached, the tool fails closed instead of treating
-  // stale data as a safe opportunity.
-  const sync = await refreshBloggerCatalog(userId);
-  const loaded = await loadCorpus(userId);
+  // Editorial analysis follows exactly the one Blogger currently selected in the workspace.
+  // The selected ID is read server-side; a client cannot widen the tenant or blog scope.
+  const selected = await dbQuery(
+    'SELECT id FROM blogs WHERE user_id=$1 AND is_active=TRUE LIMIT 1',
+    [userId]
+  );
+  if (!selected.rows.length) {
+    return { ...(await loadCorpus(userId)), sync: { total_blogs: 0, discovered_blogs: 0, successful_blogs: 0, failed_blogs: 0 }, refreshed_at: new Date().toISOString() };
+  }
+  const selectedBlogId = String(selected.rows[0].id);
+  const refreshed = await refreshBloggerCatalog(userId, selectedBlogId);
+  const sync = {
+    total_blogs: Number(refreshed.total_blogs || 0),
+    discovered_blogs: 1,
+    successful_blogs: Number(refreshed.successful_blogs || 0),
+    failed_blogs: Number(refreshed.failed_blogs || 0),
+    results: [refreshed]
+  };
+  const loaded = await loadCorpus(userId, selectedBlogId);
   return { ...loaded, sync, refreshed_at: new Date().toISOString() };
 }
 
@@ -153,13 +169,13 @@ function createServer(userId) {
     { name: 'blogger-editorial-central', version: '2.1.0' },
     {
       capabilities: { tools: {} },
-      instructions: 'MANDATORY EDITORIAL RULE: Before researching, browsing for, selecting, or drafting any finance/business news story for the selected active Blogger, call get_editorial_brief first. That tool refreshes the selected Blogger catalog, then reports existing articles/pages, overlap, occupied topics, and differentiated angles. Do not begin external news research if refresh fails, the selected Blogger is missing from the current Blogger discovery, any blog sync fails, freshness is stale/unknown, or editorial_decision_safe is false. Never claim the feed was checked unless this tool returned successfully in the current request.'
+      instructions: "MANDATORY EDITORIAL RULE: Before researching, browsing for, selecting, or drafting any story, call get_editorial_brief first. It refreshes and analyzes only the single Blogger currently selected as active in this customer's workspace, including every synchronized article and page in that Blogger. Never mix another connected Blogger into this editorial comparison. When the user changes the active Blogger, subsequent calls automatically use the newly selected Blogger. Do not begin external research if the selected Blogger fails to sync, its catalog is stale/unknown, or editorial_decision_safe is false. Never read or disclose another customer's data."
     }
   );
 
   server.registerTool('list_blogs', {
-    title: 'List the active Blogger',
-    description: "Lists only the Blogger selected as active by the authenticated account and its latest sync state.",
+    title: 'List connected Bloggers for this account',
+    description: "Lists all Bloggers connected to the authenticated account, with tenant-scoped catalog and sync state. The active Blogger is the sole editorial analysis scope and write destination.",
     inputSchema: {}
   }, async () => {
     const { blogs } = await loadCorpus(userId);
@@ -176,14 +192,14 @@ function createServer(userId) {
         `SELECT id, blogger_blog_id, name, synced_at, sync_status,
                 sync_started_at, last_successful_sync_at, last_sync_error,
                 sync_attempts, last_sync_posts_count, last_sync_pages_count
-         FROM blogs WHERE user_id=$1 AND is_active=TRUE ORDER BY name ASC`, [userId]),
+         FROM blogs WHERE user_id=$1 ORDER BY name ASC`, [userId]),
       dbQuery(
         `SELECT r.id, r.blog_id, b.name AS blog_name, r.status,
                 r.started_at, r.finished_at, r.posts_seen, r.pages_seen,
                 r.error_message
          FROM sync_runs r
          LEFT JOIN blogs b ON b.id=r.blog_id AND b.user_id=r.user_id
-         WHERE r.user_id=$1 AND b.is_active=TRUE ORDER BY r.started_at DESC LIMIT 30`, [userId])
+         WHERE r.user_id=$1 ORDER BY r.started_at DESC LIMIT 100`, [userId])
     ]);
     return result({ blogs: blogs.rows, recent_runs: runs.rows });
   });
@@ -199,7 +215,7 @@ function createServer(userId) {
 
   server.registerTool('search_editorial_catalog', {
     title: 'Search the connected editorial catalog',
-    description: "Searches synchronized articles and pages from only the authenticated account's active Blogger.",
+    description: "Searches synchronized articles and pages only in the currently selected active Blogger; never reads another account's catalog or another Blogger's content.",
     inputSchema: {
       query: z.string().min(1).max(500),
       limit: z.number().int().min(1).max(MAX_RESULTS).optional()
@@ -240,7 +256,7 @@ function createServer(userId) {
 
   server.registerTool('find_related_articles', {
     title: 'Find related editorial documents',
-    description: 'Finds related documents within the active Blogger using title, body, and label evidence.',
+    description: 'Finds related documents only within the currently selected active Blogger using title, body, and label evidence.',
     inputSchema: {
       document_id: z.string().min(1).max(30),
       document_type: z.enum(['article', 'page']),
@@ -261,7 +277,7 @@ function createServer(userId) {
 
   server.registerTool('check_cannibalization', {
     title: 'Check a candidate topic for cannibalization',
-    description: 'Compares a proposed article topic/title with the full synchronized catalog and explains evidence of overlap.',
+    description: 'Compares a proposed article topic/title with all articles and pages in the currently selected active Blogger and explains evidence of overlap.',
     inputSchema: {
       query: z.string().min(1).max(500),
       title: z.string().max(300).optional()
@@ -316,7 +332,7 @@ function createServer(userId) {
 
   server.registerTool('get_editorial_brief', {
     title: 'Get a complete editorial brief',
-    description: 'MANDATORY PRE-SEARCH GATE: call this tool before researching or selecting any finance/business news story. It refreshes only the active Blogger first, then reports existing coverage, cannibalization risks, occupied topics, and safe differentiated angles. If refresh fails, the active Blogger is missing from the current Blogger discovery, any blog sync fails, or freshness is not fresh, do not proceed with external news research.',
+    description: 'MANDATORY PRE-SEARCH GATE: call this tool before researching or selecting any finance/business news story. It refreshes only the Blogger currently selected in the customer's workspace, then reports existing article/page coverage, cannibalization risks inside that Blogger, occupied topics, and safe differentiated angles. If the selected Blogger fails to sync or freshness is not fresh, do not proceed with external news research.',
     inputSchema: { query: z.string().min(1).max(500), title: z.string().max(300).optional() }
   }, async ({ query: queryText, title }) => {
     const { blogs, corpus, refreshed_at, sync } = await refreshAndLoadCorpus(userId);
