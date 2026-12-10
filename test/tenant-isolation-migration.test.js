@@ -49,3 +49,28 @@ test('correction batch item creation writes the authenticated owner ID', async (
   assert.match(route, /INSERT INTO correction_batch_items\s*\([\s\S]*?original_html,\s*user_id\s*\)/);
   assert.match(route, /post\.content_html \|\| '',\s*req\.user\.id/);
 });
+
+const mcpCredentialMigration = await readFile(
+  new URL('../db/migrations/023_editorial_mcp_credentials.sql', import.meta.url),
+  'utf8'
+);
+const plansMigration = await readFile(
+  new URL('../db/migrations/024_plans_subscriptions_usage.sql', import.meta.url),
+  'utf8'
+);
+
+test('MCP credentials are per-user, hashed, expiring, and revocable', () => {
+  assert.match(mcpCredentialMigration, /user_id BIGINT NOT NULL REFERENCES app_users/);
+  assert.match(mcpCredentialMigration, /token_hash CHAR\(64\) NOT NULL UNIQUE/);
+  assert.match(mcpCredentialMigration, /expires_at TIMESTAMPTZ NOT NULL/);
+  assert.match(mcpCredentialMigration, /revoked_at TIMESTAMPTZ/);
+  assert.doesNotMatch(mcpCredentialMigration, /token_value TEXT|plaintext_token/i);
+});
+
+test('plan entitlements are data-driven and subscription events are idempotent', () => {
+  assert.match(plansMigration, /max_blogs INTEGER NOT NULL/);
+  assert.match(plansMigration, /max_mcp_credentials INTEGER NOT NULL/);
+  assert.match(plansMigration, /UNIQUE\(provider,provider_event_id\)/);
+  assert.match(plansMigration, /UNIQUE\(user_id,metric,period_start\)/);
+  assert.doesNotMatch(plansMigration, /stripe|paddle|paypal/i);
+});
