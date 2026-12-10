@@ -46,7 +46,7 @@ test('manual catalog mode embeds a tenant-owned snapshot and does not require MC
     outputType: 'article',
     catalogContext: {
       snapshot_at: '2026-12-10T12:00:00.000Z',
-      total_blogs: 2,
+      total_blogs: 1,
       total_documents: 149,
       blogs: [{ name: 'Stateside Money', url: 'https://statesidemoney.com', related_documents: 3 }],
       relevant_documents: [{ blog_name: 'Stateside Money', type: 'article', title: 'Existing credit guide', url: 'https://statesidemoney.com/existing', excerpt: 'Existing topic excerpt.' }],
