@@ -1227,7 +1227,7 @@ router.get('/sync/status', currentUser, async (req, res, next) => {
                 r.started_at, r.finished_at, r.posts_seen,
                 r.pages_seen, r.error_message
          FROM sync_runs r
-         LEFT JOIN blogs b ON b.id=r.blog_id AND b.user_id=r.user_id
+         INNER JOIN blogs b ON b.id=r.blog_id AND b.user_id=r.user_id AND b.is_active=TRUE
          WHERE r.user_id=$1
          ORDER BY r.started_at DESC LIMIT 30`,
         [req.user.id]
