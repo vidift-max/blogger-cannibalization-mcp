@@ -2487,8 +2487,18 @@ router.get('/billing/entitlement', currentUser, async (req, res, next) => {
        WHERE user_id=$1 AND period_start=date_trunc('month',now())::date`,
       [req.user.id]
     );
+    const drafts = await query(
+      `SELECT COUNT(*)::int AS total FROM editorial_drafts
+       WHERE user_id=$1 AND created_at>=date_trunc('month',now())`,
+      [req.user.id]
+    );
     res.setHeader('Cache-Control', 'no-store');
-    return res.json({ subscription: result.rows[0], monthlyUsage: usage.rows, paymentProviderConnected: false });
+    return res.json({
+      subscription: result.rows[0],
+      monthlyUsage: usage.rows,
+      monthlyDrafts: Number(drafts.rows[0]?.total || 0),
+      paymentProviderConnected: false
+    });
   } catch (error) { next(error); }
 });
 
