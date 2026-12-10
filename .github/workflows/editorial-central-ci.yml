@@ -8,6 +8,7 @@ on:
     branches:
       - feat/editorial-central-nine-blogs
       - v2-saas-alpha
+      - feat/chatgpt-editorial-template-architecture
 
 jobs:
   test:
