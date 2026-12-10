@@ -104,6 +104,9 @@ test('Claude package endpoint enforces completed feed monitoring for all connect
   assert.match(handler, /editorial_feed_monitoring_not_ready/);
   assert.match(handler, /monitoringReady/);
   assert.match(handler, /readiness\.expected_blogs/);
+  assert.match(handler, /WHERE b\\.user_id=\\$1\\s+ORDER BY b\\.id/);
+  assert.match(handler, /p\\.blog_id IN \\(SELECT id FROM blogs WHERE user_id=\\$1\\)/);
+  assert.match(handler, /pg\\.blog_id IN \\(SELECT id FROM blogs WHERE user_id=\\$1\\)/);
   assert.match(handler, /feed_monitoring_enabled/);
   assert.match(handler, /feed_monitoring_disabled/);
   assert.match(handler, /feed_monitoring_check/);
