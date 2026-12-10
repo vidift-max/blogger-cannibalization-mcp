@@ -15,9 +15,9 @@ Source: PR #164, kept open and Draft.
 | CSS/JS library | Versions are scoped by `user_id`. | Application-level isolation |
 | HTML architecture | Versions are scoped by `user_id`. | Application-level isolation |
 | Relational integrity | Several foreign keys reference only numeric IDs and do not enforce same-owner relationships. | Critical database gap |
-| MCP | One environment token and one fixed user ID authenticate all editorial MCP requests. | Not multi-tenant |
-| MCP catalog size | Exactly nine blogs are hard-coded in `syncMatchesCatalog`. | Not plan-aware |
-| Billing | No billing/subscription implementation was found in the inspected PR files. A complete repository-wide billing audit is still required. | Not verified |
+| MCP | Legacy environment token remains only as a compatibility fallback; new requests resolve the tenant from an individual hashed credential. | Per-customer credential flow implemented; legacy fallback remains |
+| MCP catalog size | Editorial readiness now uses the authenticated account's connected blog count; a plan can pass an explicit expected count. | Tenant-sized; plan enforcement added to Blogger discovery |
+| Billing | Plan entitlements and subscription/usage tables are now defined; no payment-provider checkout or verified webhook is implemented. | Entitlement foundation only; charging not ready |
 | Public read-only feed | A shared environment token and fixed account ID are used. | Must be redesigned before multi-tenant customer use |
 
 ## Implemented on this branch
@@ -25,7 +25,7 @@ Source: PR #164, kept open and Draft.
 - Migration `022_tenant_isolation_constraints.sql` adds composite owner-scoped foreign keys for blogs, posts, pages, backups, analysis, correction batches, PageSpeed batches, drafts, asset versions, HTML architecture versions, and draft history.
 - `correction_batch_items` receives an owner ID derived from its parent batch. The migration fails closed if the batch, post, or proposal relationships are orphaned or cross-tenant.
 - Constraints are validated after creation. No content is deleted or reassigned between users.
-- Static migration regression tests were added.
+- Static migration regression tests were added.\n- Migration `023_editorial_mcp_credentials.sql` adds per-user bearer credentials with SHA-256 hashes, expiry, revocation, and last-used tracking.\n- Authenticated users can create/list/revoke their own MCP credentials; plaintext is shown once.\n- MCP requests and the read-only feed resolve `user_id` from the validated credential. The old environment token remains only as a temporary compatibility path for the existing owner.\n- Migration `024_plans_subscriptions_usage.sql` seeds entitlement tiers, subscription state, billing-customer references, event idempotency, and monthly usage counters without hard-coding prices or a payment vendor.\n- New Google sign-ins receive a Free trial entitlement; existing accounts with nine or more blogs are preserved on the Founder tier. Blogger discovery and MCP credential creation now enforce account plan limits.
 
 ## Important rollout requirements
 
