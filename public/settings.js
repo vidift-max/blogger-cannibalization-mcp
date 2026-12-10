@@ -8,8 +8,8 @@
       if (!response.ok) throw new Error('health_unavailable');
       const data = await response.json();
       status.textContent = data.configured
-        ? 'Servidor MCP configurado e online. Falta confirmar o cadastro e a autorização da conexão no ChatGPT.'
-        : 'Servidor MCP online, mas ainda não configurado. A conexão com o GPT-6 permanece inativa.';
+        ? 'Servidor MCP online. A autenticação individual por token está habilitada; crie uma credencial abaixo para conectar esta conta.'
+        : 'Servidor MCP indisponível para autenticação individual.';
       status.style.color = data.configured ? '#027a48' : '#b54708';
     } catch {
       status.textContent = 'Não foi possível verificar o servidor MCP.';
@@ -29,6 +29,130 @@
     }
   }
 
+  function csrfToken() {
+    const cookie = document.cookie.split('; ').find(item => item.startsWith('csrf='));
+    return cookie ? decodeURIComponent(cookie.slice(5)) : '';
+  }
+
+  async function loadMcpCredentials() {
+    const message = document.getElementById('mcpCredentialStatus');
+    const list = document.getElementById('mcpCredentialList');
+    if (!message || !list) return;
+    try {
+      const response = await fetch('/api/editorial/mcp/credentials', {
+        credentials: 'same-origin', cache: 'no-store'
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        message.textContent = response.status === 503
+          ? 'A estrutura de credenciais individuais ainda depende das migrações 022–024.'
+          : response.status === 401 ? 'Entre na aplicação para administrar seus tokens.' :
+            'Não foi possível carregar as credenciais.';
+        return;
+      }
+      list.replaceChildren();
+      for (const credential of data.credentials || []) {
+        const row = document.createElement('div');
+        row.className = 'credential-row';
+        const details = document.createElement('span');
+        const expires = credential.expires_at ? new Date(credential.expires_at).toLocaleDateString('pt-BR') : 'sem validade';
+        details.textContent = credential.name + ' — expira em ' + expires +
+          (credential.revoked_at ? ' — revogado' : '');
+        row.appendChild(details);
+        if (!credential.revoked_at) {
+          const revoke = document.createElement('button');
+          revoke.type = 'button';
+          revoke.textContent = 'Revogar';
+          revoke.addEventListener('click', async () => {
+            if (!window.confirm('Revogar este token? A conexão que o utiliza deixará de funcionar imediatamente.')) return;
+            const csrf = csrfToken();
+            if (!csrf) { message.textContent = 'Sessão expirada. Atualize a página e entre novamente.'; return; }
+            revoke.disabled = true;
+            const result = await fetch('/api/editorial/mcp/credentials/' + encodeURIComponent(credential.id), {
+              method: 'DELETE', credentials: 'same-origin', headers: { 'x-csrf-token': csrf }
+            });
+            if (!result.ok) {
+              message.textContent = 'Não foi possível revogar o token.';
+              revoke.disabled = false;
+              return;
+            }
+            message.textContent = 'Token revogado.';
+            await loadMcpCredentials();
+          });
+          row.appendChild(revoke);
+        }
+        list.appendChild(row);
+      }
+      message.textContent = (data.credentials || []).length
+        ? 'Credenciais desta conta. O token completo nunca é exibido novamente.'
+        : 'Nenhum token individual criado para esta conta.';
+    } catch {
+      message.textContent = 'Não foi possível consultar as credenciais MCP.';
+    }
+  }
+
+  async function createMcpCredential() {
+    const button = document.getElementById('createMcpCredential');
+    const message = document.getElementById('mcpCredentialStatus');
+    const name = document.getElementById('mcpCredentialName');
+    const expiry = document.getElementById('mcpCredentialExpiry');
+    const output = document.getElementById('mcpNewToken');
+    const outputPanel = document.getElementById('mcpNewTokenPanel');
+    if (!button || !message || !name || !expiry || !output || !outputPanel) return;
+    const csrf = csrfToken();
+    if (!csrf) { message.textContent = 'Sessão expirada. Atualize a página e entre novamente.'; return; }
+    button.disabled = true;
+    message.textContent = 'Criando credencial individual…';
+    output.value = '';
+    outputPanel.hidden = true;
+    try {
+      const response = await fetch('/api/editorial/mcp/credentials', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrf },
+        body: JSON.stringify({ name: name.value, expiresInDays: Number(expiry.value) })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'credential_creation_failed');
+      output.value = data.token || '';
+      outputPanel.hidden = false;
+      message.textContent = 'Token criado. Copie e guarde agora; por segurança, ele não poderá ser exibido novamente.';
+      await loadMcpCredentials();
+    } catch (error) {
+      message.textContent = error.message === 'editorial_mcp_credential_limit_reached'
+        ? 'Você atingiu o limite de credenciais do seu plano. Revogue uma credencial antiga ou altere o plano.'
+        : error.message === 'subscription_not_active'
+          ? 'Seu plano não está ativo para criar novas credenciais.'
+          : 'Não foi possível criar o token. Verifique a sessão, as migrações e o limite do plano.';
+    } finally { button.disabled = false; }
+  }
+
+  async function loadPlanEntitlement() {
+    const target = document.getElementById('planEntitlement');
+    if (!target) return;
+    try {
+      const response = await fetch('/api/billing/entitlement', {
+        credentials: 'same-origin', cache: 'no-store'
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        target.textContent = response.status === 403
+          ? 'Plano sem acesso ativo. Seus dados permanecem armazenados; novas operações estão bloqueadas.'
+          : 'Não foi possível consultar o plano desta conta.';
+        return;
+      }
+      const plan = data.subscription;
+      const usage = Object.fromEntries((data.monthlyUsage || []).map(item => [item.metric, Number(item.quantity)]));
+      target.textContent = 'Plano ' + plan.display_name + ' (' + plan.status + '). ' +
+        'Blogs: até ' + plan.max_blogs + '. Credenciais MCP: até ' + plan.max_mcp_credentials + '. ' +
+        'Solicitações MCP neste mês: ' + (usage.mcp_requests || 0) + '/' + plan.max_monthly_mcp_requests + '. ' +
+        'PageSpeed: ' + (usage.pagespeed_runs || 0) + '/' + plan.max_monthly_pagespeed_runs + '. ' +
+        'Rascunhos: ' + (data.monthlyDrafts || 0) + '/' + plan.max_monthly_drafts + '. ' +
+        (data.paymentProviderConnected ? 'Cobrança conectada.' : 'Cobrança automática ainda não conectada.');
+    } catch {
+      target.textContent = 'Não foi possível consultar os limites do plano.';
+    }
+  }
+
   async function loadMigrationStatus() {
     const message = document.getElementById('migrationStatus');
     const button = document.getElementById('applyMigration');
@@ -45,7 +169,7 @@
         button.hidden = true;
         return;
       }
-      if (data.proposalLifecycleReady && data.internalPageLabelsReady && data.ga4PageviewsReady && data.searchConsoleIndexingReady && data.searchConsoleInspectionErrorsReady && data.onPageAuditRunsReady && data.searchConsoleRedirectDiagnosticsReady && data.indexingRecoveryReady && data.indexingRemediationActionsReady && data.pagespeedReportsReady && data.proposalBackupIntegrityReady && data.pagespeedBatchesReady && data.pageProposalBackupsReady && data.catalogSchemaReconciliationReady && data.editorialDraftsReady && data.editorialDraftAssetsReady && data.editorialGlobalAssetLibraryReady) {
+      if (data.proposalLifecycleReady && data.internalPageLabelsReady && data.ga4PageviewsReady && data.searchConsoleIndexingReady && data.searchConsoleInspectionErrorsReady && data.onPageAuditRunsReady && data.searchConsoleRedirectDiagnosticsReady && data.indexingRecoveryReady && data.indexingRemediationActionsReady && data.pagespeedReportsReady && data.proposalBackupIntegrityReady && data.pagespeedBatchesReady && data.pageProposalBackupsReady && data.catalogSchemaReconciliationReady && data.editorialDraftsReady && data.editorialDraftAssetsReady && data.editorialGlobalAssetLibraryReady && data.editorialHtmlArchitectureReady && data.editorialDraftArchitecturePinReady && data.tenantIsolationConstraintsReady && data.editorialMcpCredentialsReady && data.plansSubscriptionsUsageReady) {
         message.textContent = 'Estrutura atualizada. Biblioteca editorial, HTML, CSS, JavaScript e histórico de versões estão prontos.';
         button.hidden = true;
         return;
@@ -77,8 +201,18 @@
                     : !data.editorialDraftAssetsReady
                       ? 'A estrutura para guardar HTML, CSS e JavaScript separados e o histórico de versões está pendente (migração 018). Ela altera somente o banco de dados; não modifica nem publica conteúdo no Blogger.'
                     : !data.editorialGlobalAssetLibraryReady
-                      ? 'A biblioteca global compartilhada de CSS e JavaScript está pendente (migração 019). Ela cria somente o armazenamento versionado da biblioteca e a referência da versão usada por cada rascunho; não altera artigos, páginas ou temas publicados.'
-                    : 'Há migrações estruturais pendentes: ' + [['010_indexing_recovery.sql', data.indexingRecoveryReady], ['011_indexing_remediation_actions.sql', data.indexingRemediationActionsReady], ['012_pagespeed_reports.sql', data.pagespeedReportsReady], ['013_proposal_backup_integrity.sql', data.proposalBackupIntegrityReady], ['014_pagespeed_batches.sql', data.pagespeedBatchesReady], ['015_page_proposal_backups.sql', data.pageProposalBackupsReady], ['016_catalog_schema_reconciliation.sql', data.catalogSchemaReconciliationReady], ['017_editorial_drafts.sql', data.editorialDraftsReady], ['018_editorial_draft_assets.sql', data.editorialDraftAssetsReady], ['019_editorial_global_asset_library.sql', data.editorialGlobalAssetLibraryReady]].filter(([, ready]) => ready === false).map(([name]) => name).join(', ') + '. Elas criam estruturas internas no banco, sem alterar artigos, páginas, tema, anúncios, URLs ou redirecionamentos.';
+                      ? 'A biblioteca de CSS e JavaScript por cliente está pendente (migração 019). Os recursos serão compartilhados dentro da conta do cliente, nunca entre clientes.'
+                    : !data.editorialHtmlArchitectureReady
+                      ? 'A arquitetura HTML editorial está pendente (migração 020).'
+                    : !data.editorialDraftArchitecturePinReady
+                      ? 'A associação da arquitetura HTML aos rascunhos está pendente (migração 021).'
+                    : !data.tenantIsolationConstraintsReady
+                      ? 'As restrições de isolamento entre clientes estão pendentes (migração 022). Faça backup e revise a integridade antes de aplicar.'
+                    : !data.editorialMcpCredentialsReady
+                      ? 'As credenciais MCP individuais estão pendentes (migração 023).'
+                    : !data.plansSubscriptionsUsageReady
+                      ? 'Os planos, assinaturas e limites de consumo estão pendentes (migração 024).'
+                    : 'Há migrações estruturais pendentes: ' + [['010_indexing_recovery.sql', data.indexingRecoveryReady], ['011_indexing_remediation_actions.sql', data.indexingRemediationActionsReady], ['012_pagespeed_reports.sql', data.pagespeedReportsReady], ['013_proposal_backup_integrity.sql', data.proposalBackupIntegrityReady], ['014_pagespeed_batches.sql', data.pagespeedBatchesReady], ['015_page_proposal_backups.sql', data.pageProposalBackupsReady], ['016_catalog_schema_reconciliation.sql', data.catalogSchemaReconciliationReady], ['017_editorial_drafts.sql', data.editorialDraftsReady], ['018_editorial_draft_assets.sql', data.editorialDraftAssetsReady], ['019_editorial_global_asset_library.sql', data.editorialGlobalAssetLibraryReady], ['020_editorial_html_architecture.sql', data.editorialHtmlArchitectureReady], ['021_editorial_draft_architecture_pin.sql', data.editorialDraftArchitecturePinReady], ['022_tenant_isolation_constraints.sql', data.tenantIsolationConstraintsReady], ['023_editorial_mcp_credentials.sql', data.editorialMcpCredentialsReady], ['024_plans_subscriptions_usage.sql', data.plansSubscriptionsUsageReady]].filter(([, ready]) => ready === false).map(([name]) => name).join(', ') + '. Elas criam estruturas internas no banco, sem alterar artigos, páginas, tema, anúncios, URLs ou redirecionamentos.';
       button.hidden = false;
       button.onclick = async () => {
         if (!window.confirm('Confirma aplicar as migrações estruturais pendentes no banco configurado para esta aplicação? Confirme que existe um backup recente. Nenhum artigo, página, tema, anúncio ou URL será publicado ou modificado.')) return;
@@ -330,6 +464,23 @@
   }
 
   if (status && owner) loadMcpStatus();
+  loadMcpCredentials();
+  loadPlanEntitlement();
+  const createMcpButton = document.getElementById('createMcpCredential');
+  if (createMcpButton) createMcpButton.addEventListener('click', createMcpCredential);
+  const copyMcpToken = document.getElementById('copyMcpToken');
+  if (copyMcpToken) copyMcpToken.addEventListener('click', async () => {
+    const token = document.getElementById('mcpNewToken');
+    const message = document.getElementById('mcpCredentialStatus');
+    if (!token || !token.value) return;
+    try {
+      await navigator.clipboard.writeText(token.value);
+      if (message) message.textContent = 'Token copiado. Guarde-o em local seguro.';
+    } catch {
+      token.focus(); token.select();
+      if (message) message.textContent = 'Selecione e copie o token manualmente.';
+    }
+  });
   loadMigrationStatus();
   loadGoogleScopeStatus();
 })();
