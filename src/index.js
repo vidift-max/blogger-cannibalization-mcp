@@ -6,7 +6,8 @@ import { inspectEncryptedSecret } from './oauth-diagnostics.js';
 import { router } from './routes.js';
 import { handleEditorialMcp, handleReadOnlyEditorialFeed, getEditorialMcpConfig } from './editorial-mcp.js';
 import { refreshBloggerCatalog } from './routes.js';
-import { authorizeEditorialMcpRequest, editorialMcpUserId } from './editorial-mcp-auth.js';
+import { authorizeEditorialMcpRequest, authorizeEditorialSyncRequest, editorialMcpUserId } from './editorial-mcp-auth.js';
+import { runEditorialSyncBatch } from './editorial-sync-scheduler.js';
 import { migrationControlRouter } from './migration-control.js';
 import { dataExportRouter, closeLegacyExportPool } from './data-export.js';
 
@@ -79,22 +80,25 @@ app.use('/internal/editorial-sync', (req, res, next) => {
   next();
 });
 app.post('/internal/editorial-sync', async (req, res) => {
-  if (!authorizeEditorialMcpRequest(req)) {
+  if (!authorizeEditorialSyncRequest(req)) {
     res.setHeader('WWW-Authenticate', 'Bearer');
     return res.status(401).json({ error: 'unauthorized' });
   }
-  const userId = editorialMcpUserId();
-  if (!userId) return res.status(503).json({ error: 'editorial_sync_not_configured' });
+  const rateKey = `editorial-sync:${req.ip}:${Math.floor(Date.now() / 60000)}`;
+  const attempts = (buckets.get(rateKey) || 0) + 1;
+  buckets.set(rateKey, attempts);
+  if (attempts > 5) return res.status(429).json({ error: 'editorial_sync_rate_limit_exceeded' });
   try {
-    const result = await refreshBloggerCatalog(userId);
+    const result = await runEditorialSyncBatch({
+      query: (sql, params) => pool.query(sql, params),
+      refresh: refreshBloggerCatalog,
+      batchSize: Number(process.env.EDITORIAL_SYNC_BATCH_SIZE || 5)
+    });
     res.setHeader('Cache-Control', 'no-store');
-    if (result.error) {
-      return res.status(result.error === 'subscription_not_active' ? 403 : 409).json({ error: result.error });
-    }
     return res.json(result);
   } catch (error) {
     console.error('[scheduled-editorial-sync]', error?.message || 'sync_failed');
-    res.status(500).json({ error: 'editorial_sync_failed' });
+    return res.status(500).json({ error: 'editorial_sync_failed' });
   }
 });
 
