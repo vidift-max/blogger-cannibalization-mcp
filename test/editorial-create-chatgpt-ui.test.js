@@ -151,6 +151,26 @@ test('ChatGPT research prompt resolves Blogger identity from the authenticated a
   assert.ok(!handler.includes('blogName: req.body'));
 });
 
+
+test('changing the selected Blogger clears prompts, research context and preview state', async () => {
+  const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  const start = script.indexOf("$('blogSelect').addEventListener('change'");
+  const end = script.indexOf("$('enableFeedMonitor').addEventListener", start);
+  const handler = script.slice(start, end);
+  for (const expression of [
+    /\$\('chatgptPrompt'\)\.value = ''/,
+    /\$\('chatgptResearchResult'\)\.value = ''/,
+    /\$\('claudePrompt'\)\.value = ''/,
+    /\$\('claudeResponse'\)\.value = ''/,
+    /\$\('briefPanel'\)\.hidden = true/,
+    /validatedContent = null/,
+    /currentDraftId = null/,
+    /\$\('previewPanel'\)\.hidden = true/,
+    /refreshFeedMonitor\(\)/
+  ]) assert.match(handler, expression);
+  assert.match(handler, /prevent cross-blog reuse/);
+});
+
 test('sends the pasted ChatGPT result into the Claude package refresh action', async () => {
   const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
   assert.match(script, /const researchContext = \$\('chatgptResearchResult'\)\?\.value \|\| ''/);
