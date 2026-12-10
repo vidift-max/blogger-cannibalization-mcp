@@ -88,6 +88,24 @@ export function extractEditorialArchitecture(input = {}) {
     if (!VOID_TAGS.has(tag) && !/\/\s*>$/.test(token)) stack.push(node);
   }
 
+  // Detect implementation requirements as booleans only. Never retain script, style,
+  // preload URLs, image URLs, inline code, or source text from the supplied template.
+  const scriptBlocks = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script\\s*>/gi)];
+  const scriptAttributes = scriptBlocks.map(match => match[1] || '').join(' ');
+  const scriptBodies = scriptBlocks.map(match => match[2] || '').join(' ');
+  const markupAndStyles = html;
+  const hasImagePreload = /<link\\b(?=[^>]*\\brel\\s*=\\s*["']?preload)(?=[^>]*\\bas\\s*=\\s*["']?image)[^>]*>/i.test(html)
+    || /<link\\b(?=[^>]*\\bas\\s*=\\s*["']?image)(?=[^>]*\\brel\\s*=\\s*["']?preload)[^>]*>/i.test(html);
+  const hasCarousel = /(?:carousel|swiper|splide|slick-slider|glide__)/i.test(markupAndStyles)
+    || /(?:carousel|swiper|splide|slick|glide)/i.test(scriptAttributes + ' ' + scriptBodies);
+  const hasQuiz = /(?:quiz|question-card|answer-option|quiz-container)/i.test(markupAndStyles)
+    || /(?:quiz|question|correctAnswer|score|submitAnswer)/i.test(scriptAttributes + ' ' + scriptBodies);
+  const hasInteractiveScripts = scriptBlocks.length > 0;
+  const hasResponsiveCss = /@media\\s*\\(/i.test(html)
+    || /(?:\\b(?:col|grid|flex|responsive|mobile|tablet|desktop)[-_])/i.test(html)
+    || /(?:display\\s*:\\s*(?:grid|flex)|grid-template-columns)/i.test(html);
+  const hasHeroImage = /<img\\b[^>]*(?:fetchpriority\\s*=\\s*["']?high|class\\s*=\\s*["'][^"']*(?:hero|featured|main-image))/i.test(html)
+    || /(?:hero|featured)[-_]?(?:image|img)/i.test(html);
   const components = new Set();
   const tagCounts = {};
   const headings = [];
@@ -113,7 +131,15 @@ export function extractEditorialArchitecture(input = {}) {
       has_navigation: Boolean(tagCounts.nav),
       has_tables: Boolean(tagCounts.table),
       has_images: Boolean(tagCounts.img),
-      has_faq_patterns: Boolean(components.size && [...components].some(name => /faq|accordion/i.test(name)))
+      has_faq_patterns: Boolean(components.size && [...components].some(name => /faq|accordion/i.test(name))),
+      has_hero_image: hasHeroImage,
+      has_image_preload: hasImagePreload,
+      has_carousel: hasCarousel,
+      has_quiz: hasQuiz,
+      has_interactive_scripts: hasInteractiveScripts,
+      has_responsive_rules: hasResponsiveCss,
+      source_code_stored: false,
+      source_urls_stored: false
     },
     structure_sha256: crypto.createHash('sha256').update(canonical).digest('hex'),
     source_html_stored: false,
