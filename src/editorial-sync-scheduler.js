@@ -45,7 +45,8 @@ export async function runEditorialSyncBatch({
     batch_size: limit,
     processed_users: results.length,
     successful_users: results.filter(item => item.status === 'success').length,
-    failed_users: results.filter(item => item.status === 'error' || item.status === 'partial').length,\n    partial_users: results.filter(item => item.status === 'partial').length,
+    failed_users: results.filter(item => item.status === 'error' || item.status === 'partial').length,
+    partial_users: results.filter(item => item.status === 'partial').length,
     results
   };
 }
