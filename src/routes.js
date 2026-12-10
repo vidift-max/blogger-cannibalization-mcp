@@ -51,6 +51,22 @@ export const router = express.Router();
 
 const SESSION_MS = 14 * 24 * 60 * 60 * 1000;
 
+async function userHasActiveSubscription(userId) {
+  const result = await query(
+    `SELECT 1 FROM user_subscriptions s
+     JOIN plans p ON p.plan_key=s.plan_key AND p.active=TRUE
+     WHERE s.user_id=$1
+       AND (
+         s.status='active'
+         OR (s.status='trialing' AND (s.current_period_end IS NULL OR s.current_period_end>now()))
+         OR (s.status IN ('past_due','canceled') AND s.current_period_end>now())
+       )
+     LIMIT 1`,
+    [userId]
+  );
+  return Boolean(result.rowCount);
+}
+
 function createOAuthState() {
   const issuedAt = Date.now().toString();
   const nonce = randomToken();
@@ -1131,6 +1147,7 @@ router.post(
       );
       if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
       const result = await bloggerSync.syncBlog(req.user.id, owned.rows[0].blogger_blog_id);
+      if (result.error) return res.status(result.error === 'subscription_not_active' ? 403 : 409).json({ error: result.error });
       const feedChecks = await runEnabledFeedChecks(req.user.id, blogId);
       await audit(req.user.id, 'single_blog_synced', {
         blogId: String(blogId),
@@ -1152,6 +1169,7 @@ router.post(
   async (req, res, next) => {
     try {
       const result = await bloggerSync.syncAllBlogs(req.user.id);
+      if (result.error) return res.status(result.error === 'subscription_not_active' ? 403 : 409).json({ error: result.error });
       const feedChecks = await runEnabledFeedChecks(req.user.id);
       await audit(req.user.id, 'all_blogs_synced', {
         totalBlogs: result.total_blogs,
@@ -2603,6 +2621,9 @@ router.post('/blogs/:blogId/feed-monitor', currentUser, requireCsrf, async (req,
     }
     const enabled = req.body?.enabled;
     if (typeof enabled !== 'boolean') return res.status(400).json({ error: 'enabled_boolean_required' });
+    if (enabled && !await userHasActiveSubscription(req.user.id)) {
+      return res.status(403).json({ error: 'subscription_not_active' });
+    }
     const owned = await query(
       'SELECT id FROM blogs WHERE id=$1 AND user_id=$2',
       [req.params.blogId, req.user.id]
