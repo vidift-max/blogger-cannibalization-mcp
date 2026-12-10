@@ -174,7 +174,7 @@ function createServer() {
     { name: 'blogger-editorial-central', version: '2.1.0' },
     {
       capabilities: { tools: {} },
-      instructions: 'MANDATORY EDITORIAL RULE: Before researching, browsing for, selecting, or drafting any story, call get_editorial_brief with the internal blog_id explicitly selected by the user. That tool refreshes and analyzes only that Blogger’s articles and pages. Do not begin external research if the selected blog is missing, its refresh fails, its catalog is stale/unknown, or editorial_decision_safe is false. Never substitute the nine-blog corpus for the selected blog's corpus. Never claim the feed was checked unless this tool returned successfully in the current request.'
+      instructions: 'MANDATORY EDITORIAL RULE: Before researching, browsing for, selecting, or drafting any story, call get_editorial_brief with the internal blog_id explicitly selected by the user. That tool refreshes and analyzes only that Blogger’s articles and pages. Do not begin external research if the selected blog is missing, its refresh fails, its catalog is stale/unknown, or editorial_decision_safe is false. Never substitute the nine-blog corpus for the selected blog’s corpus. Never claim the feed was checked unless this tool returned successfully in the current request.'
     }
   );
 
