@@ -10,13 +10,13 @@
 <body>
 <main class="wrap editorial-workspace">
   <header class="editorial-head">
-    <div><p class="eyebrow">CENTRAL EDITORIAL</p><h1>Criação com Claude</h1>
+    <div><p class="eyebrow">CENTRAL EDITORIAL</p><h1>Criação de artigos e páginas</h1>
       <p class="muted">Pesquise a pauta no catálogo dos seus blogs, prepare o briefing e receba o texto estruturado.</p></div>
     <a class="secondary-button" href="/articles.html">Voltar aos artigos</a>
   </header>
   <section class="card editorial-card" id="globalAssetLibrary">
     <h2>Biblioteca global de CSS e JavaScript</h2>
-    <p class="muted">Esta biblioteca é compartilhada por todos os nove blogs e por todos os artigos e páginas. O Claude cria ou atualiza esses dois arquivos uma única vez em uma tarefa técnica separada. Depois, salve aqui uma nova versão. Não gere nem cole CSS/JavaScript em cada artigo.</p>
+    <p class="muted">Esta biblioteca é particular da sua conta e pode ser reutilizada em todos os blogs conectados a ela, em artigos e páginas. O Claude cria ou atualiza esses dois arquivos uma única vez em uma tarefa técnica separada. Depois, salve aqui uma nova versão. Não gere nem cole CSS/JavaScript em cada artigo.</p>
     <label for="globalCss">CSS global compartilhado</label>
     <textarea id="globalCss" rows="8" spellcheck="false" placeholder="Cole aqui o CSS global aprovado pelo Claude"></textarea>
     <label for="globalJs">JavaScript global compartilhado</label>
@@ -33,12 +33,12 @@
       <label for="globalAssetsClaudePrompt">Prompt único para Claude</label>
       <textarea id="globalAssetsClaudePrompt" rows="14" readonly placeholder="Toque em Preparar prompt técnico para Claude."></textarea>
       <button id="copyGlobalAssetsPrompt" type="button" class="secondary-button">Copiar prompt para Claude</button>
-      <p id="globalAssetsPromptStatus" class="status" role="status" aria-live="polite">O prompt solicita somente CSS e JavaScript globais reutilizáveis para os nove blogs.</p>
+      <p id="globalAssetsPromptStatus" class="status" role="status" aria-live="polite">O prompt solicita CSS e JavaScript globais reutilizáveis para os blogs conectados à sua conta.</p>
     </details>
   </section>
   <section class="card editorial-card" id="htmlArchitectureLibrary">
     <h2>Modelo de arquitetura HTML — reutilizar em artigos e páginas</h2>
-    <p class="muted">Cole abaixo um artigo ou uma página modelo completo. Vamos capturar somente a estrutura HTML, os componentes e as classes de layout. Os títulos, parágrafos, links, imagens, endereços e demais textos do exemplo não serão guardados. A arquitetura salva será compartilhada pelos blogs conectados.</p>
+    <p class="muted">Cole abaixo um artigo ou uma página modelo completo. Vamos capturar somente a estrutura HTML, os componentes e as classes de layout. Os títulos, parágrafos, links, imagens, endereços e demais textos do exemplo não serão guardados. Depois, a própria plataforma distribuirá automaticamente os novos títulos, subtítulos, parágrafos e componentes nos espaços corretos dessa arquitetura. Claude não precisa receber o HTML, o CSS ou o JavaScript do modelo. A arquitetura salva ficará disponível somente na sua conta e poderá ser reutilizada nos blogs conectados a ela.</p>
     <label for="htmlArchitectureType">Onde reutilizar esta arquitetura</label>
     <select id="htmlArchitectureType">
       <option value="both">Artigos e páginas</option>
@@ -60,55 +60,71 @@
   </section>
   <section class="card editorial-card">
     <h2>1. Definir a pauta</h2>
+    <p class="muted">Escolha o tipo de conteúdo e o Blogger ativo que receberá o novo artigo ou página. A análise de canibalização continuará abrangendo todos os blogs da sua conta, independentemente do destino selecionado.</p>
     <div class="editorial-form">
       <label>Tipo de conteúdo<select id="contentType"><option value="article">Artigo</option><option value="page">Página</option></select></label>
       <label>Blog de destino<select id="blogSelect"><option value="">Recomendação automática</option></select></label>
       <label class="topic-field">Assunto ou pergunta<input id="topic" maxlength="500" placeholder="Ex.: Como comparar contas digitais sem tarifas" required></label>
     </div>
-    <h3>Preparar pesquisa externa para o ChatGPT</h3>
+    <h3>Preparar pesquisa editorial para o ChatGPT</h3>
+    <label>Como o ChatGPT acessará seu catálogo
+      <select id="catalogAccessMode">
+        <option value="manual">Pacote manual do catálogo — compatível com qualquer plano</option>
+        <option value="mcp">Conexão MCP individual — requer plano e acesso compatíveis</option>
+      </select>
+    </label>
+    <p class="muted">O MCP personalizado é configurado pela web, não pelo aplicativo móvel. O acesso depende do plano: Pro oferece conexão de leitura/busca; Business, Enterprise e Edu oferecem suporte MCP mais amplo. Free, Go e Plus não devem presumir que podem conectar um servidor personalizado. Se não tiver acesso, escolha o pacote manual: a plataforma valida a sincronização de todos os blogs e inclui um recorte do catálogo e os alertas no próprio prompt. O ChatGPT não deve afirmar que consultou o MCP nesse modo.</p>
     <div class="editorial-form editorial-research-options">
-      <label>Data da notícia<select id="researchDateMode"><option value="today">Hoje</option><option value="yesterday">Ontem</option><option value="specific">Data específica</option></select></label>
+      <label>Data de referência da pesquisa<select id="researchDateMode"><option value="today">Hoje</option><option value="yesterday">Ontem</option><option value="specific">Data específica</option></select></label>
       <label id="specificDateWrap" hidden>Data específica<input id="researchDate" type="date"></label>
       <label>Idioma do conteúdo<input id="researchLanguage" maxlength="60" value="English" placeholder="English, Português, Español…"></label>
-      <label>Categoria da notícia<input id="researchCategory" maxlength="100" value="Finance" placeholder="Finanças, notícias, jogos, tecnologia…"></label>
-      <label>Tipo de conteúdo<select id="researchContentType"><option value="news">Notícia</option><option value="analysis">Análise</option><option value="report">Reportagem</option><option value="guide">Guia</option><option value="explainer">Explicação</option><option value="review">Avaliação</option></select></label>
+      <label>Categoria editorial<input id="researchCategory" maxlength="100" value="Finance" placeholder="Finanças, notícias, jogos, tecnologia…"></label>
+      <label>Tipo de pauta<select id="researchContentType"><option value="news">Notícia</option><option value="analysis">Análise</option><option value="report">Reportagem</option><option value="guide">Guia</option><option value="explainer">Explicação</option><option value="review">Avaliação</option></select></label>
       <label>País ou mercado<input id="researchMarket" maxlength="100" value="United States" placeholder="Estados Unidos, Brasil…"></label>
       <label class="topic-field">Instruções adicionais (opcional)<input id="researchExtra" maxlength="1200" placeholder="Ex.: priorizar fontes oficiais e impacto para consumidores"></label>
     </div>
     <label for="researchSources">Fontes externas verificadas (JSON opcional)</label>
     <textarea id="researchSources" rows="6" placeholder='[{"title":"Relatório oficial","publisher":"Instituição","url":"https://...","published_at":"2026-12-08"}]'></textarea>
     <p class="muted">Use este campo somente para acrescentar fontes que já foram verificadas. A pesquisa principal será preparada no prompt para ChatGPT abaixo. Aceitamos até 20 fontes HTTPS.</p>
-    <button id="generate" type="button">Analisar catálogo e gerar briefing</button>
+    <button id="generate" type="button">Gerar diagnóstico complementar (opcional)</button>
     <p id="packageStatus" class="status" role="status" aria-live="polite">A análise consulta o catálogo sincronizado; não altera nem publica conteúdo.</p>
   </section>
   <section id="briefPanel" class="card editorial-card" hidden>
-    <h2>2. Pacote para Claude</h2>
+    <h2>Diagnóstico complementar do catálogo — opção alternativa</h2>
     <p id="catalogSummary" class="muted"></p>
     <div id="briefSummary" class="brief-summary"></div>
     <section id="catalogReview" class="catalog-review" aria-label="Revisão de conteúdos relacionados e alertas"></section>
-    <label for="claudePrompt">Copie somente este briefing e envie ao Claude</label>
+    <label for="claudePrompt">Briefing direto para Claude (opção alternativa que pula a etapa de pesquisa estratégica no ChatGPT)</label>
     <textarea id="claudePrompt" rows="18" readonly></textarea>
     <button id="copyPrompt" type="button">Copiar briefing para Claude</button>
   </section>
   <section id="chatgptPromptPanel" class="card editorial-card">
-    <h2>3. Prompt para ChatGPT — pesquisa editorial</h2>
-    <p class="muted">Copie este prompt e envie ao ChatGPT. Ele deverá consultar primeiro o Blogger Editorial Central MCP, examinar o catálogo atualizado de artigos e páginas e somente depois pesquisar notícias externas. Após sua escolha, ele devolverá um prompt final pronto para você usar no Claude.</p>
+    <h2>2. Prompt para ChatGPT — primeira etapa</h2>
+    <p class="muted">Copie este prompt e envie ao ChatGPT. Para usar o modo MCP, abra <a href="/settings.html#mcpConnection">Configurações → Conexão individual com ChatGPT (MCP editorial)</a>, crie um token e configure no ChatGPT o endpoint e o token exibidos pela plataforma. O token é mostrado uma única vez: guarde-o com segurança e nunca o cole no prompt. A credencial identifica somente a sua conta. Se seu plano não permitir MCP personalizado, selecione Pacote manual do catálogo acima. Depois da escolha da pauta, o ChatGPT entrega o bloco PROMPT FINAL PARA CLAUDE.</p>
     <aside id="feedMonitorReminder" class="notice" role="status" aria-live="polite">
       <strong>Antes de copiar o prompt: ative o Monitoramento automático do feed.</strong>
-      <p>Isso permite analisar os artigos e páginas dos seus blogs antes de escolher e pesquisar uma notícia externa, reduzindo o risco de pauta repetida e canibalização. Selecione um blog para conferir o estado e ativar o monitoramento.</p>
-      <p id="feedMonitorStatus" class="status">Selecione um blog para verificar o monitoramento.</p>
-      <button id="enableFeedMonitor" type="button" class="secondary-button" disabled>Ativar monitoramento do feed</button>
+      <p>O monitoramento automático acompanha somente o Blogger atualmente carregado na área de trabalho. O ChatGPT analisa todos os artigos e páginas desse Blogger, sem misturar o catálogo dos outros blogs conectados à conta.</p>
+      <p id="feedMonitorStatus" class="status">Verificando o monitoramento de todos os blogs conectados…</p>
+      <button id="enableFeedMonitor" type="button" class="secondary-button" disabled>Ativar monitoramento deste Blogger</button>
       <a href="/blogs.html">Abrir gerenciamento dos blogs</a>
     </aside>
     <button id="generateChatGptPrompt" type="button">Preparar prompt para ChatGPT</button>
     <label for="chatgptPrompt">Prompt para ChatGPT</label>
     <textarea id="chatgptPrompt" rows="20" readonly placeholder="Escolha data, idioma, categoria e mercado; depois toque em Preparar prompt para ChatGPT."></textarea>
     <button id="copyChatGptPrompt" type="button" class="secondary-button">Copiar prompt para ChatGPT</button>
-    <p id="chatgptPromptStatus" class="status" role="status" aria-live="polite">O prompt não chama APIs pagas. Você copia e envia manualmente ao ChatGPT.</p>
+    <p id="chatgptPromptStatus" class="status" role="status" aria-live="polite">Escolha o modo de acesso ao catálogo, prepare o prompt e envie-o manualmente ao ChatGPT. Nenhum token secreto é incluído nele.</p>
+  </section>
+  <section class="card editorial-card" id="chatgptClaudeHandoff">
+    <h2>3. Colar o prompt final recebido do ChatGPT</h2>
+    <p class="muted">Depois de o ChatGPT analisar o catálogo (pelo MCP ou pelo pacote manual) e pesquisar fontes atuais, escolha a pauta e copie o bloco completo <strong>PROMPT FINAL PARA CLAUDE</strong>. Cole-o aqui. A plataforma não envia nada automaticamente ao Claude.</p>
+    <label for="chatgptFinalClaudePrompt">PROMPT FINAL PARA CLAUDE</label>
+    <textarea id="chatgptFinalClaudePrompt" rows="14" spellcheck="false" placeholder="Cole aqui o bloco PROMPT FINAL PARA CLAUDE que o ChatGPT preparou."></textarea>
+    <button id="copyChatgptFinalClaudePrompt" type="button" class="secondary-button">Copiar prompt para Claude</button>
+    <p id="chatgptClaudeHandoffStatus" class="status" role="status" aria-live="polite">Aguarde o ChatGPT concluir a análise do catálogo e a pesquisa antes de colar o prompt.</p>
   </section>
   <section class="card editorial-card">
     <h2>4. Receber a resposta do Claude</h2>
-    <p class="muted">Depois que Claude devolver o JSON, cole a resposta completa aqui. A validação não publica nem salva no Blogger.</p>
+    <p class="muted">Depois de enviar o prompt acima ao Claude, cole a resposta JSON completa aqui. A validação não publica nem salva no Blogger.</p>
     <label for="claudeResponse">Resposta completa do Claude</label>
     <textarea id="claudeResponse" rows="12" placeholder='Cole aqui o JSON produzido pelo Claude'></textarea>
     <details class="asset-fields">
