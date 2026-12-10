@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runEditorialSyncBatch } from '../src/editorial-sync-scheduler.js';
 
-test('scheduled sync processes connected tenant blogs in a bounded batch', async () => {
+test('scheduled sync processes only each tenant's selected active Blogger in a bounded batch', async () => {
   let captured;
   const refreshed = [];
   const result = await runEditorialSyncBatch({
@@ -30,7 +30,7 @@ test('scheduled sync processes connected tenant blogs in a bounded batch', async
   assert.equal(result.results[1].error, 'sync_failed');
 });
 
-test('scheduled sync clamps batch size to ten and handles no eligible customer blogs', async () => {
+test('scheduled sync clamps batch size to ten and handles no eligible selected active blogs', async () => {
   let params;
   const result = await runEditorialSyncBatch({
     batchSize: 1000,
@@ -59,4 +59,15 @@ test('scheduled sync marks partial catalog results as incomplete', async () => {
   assert.equal(result.partial_users, 1);
   assert.equal(result.ok, false);
   assert.equal(result.results[0].status, 'partial');
+});
+
+test('scheduled sync does not refresh inactive connected blogs', async () => {
+  let capturedSql = '';
+  let refreshCalls = 0;
+  await runEditorialSyncBatch({
+    query: async sql => { capturedSql = sql; return { rows: [] }; },
+    refresh: async () => { refreshCalls++; return {}; }
+  });
+  assert.match(capturedSql, /b\\.is_active=TRUE/);
+  assert.equal(refreshCalls, 0);
 });
