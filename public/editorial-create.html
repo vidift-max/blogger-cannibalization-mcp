@@ -89,6 +89,10 @@
     <label for="claudePrompt">Copie somente este briefing e envie ao Claude</label>
     <textarea id="claudePrompt" rows="18" readonly></textarea>
     <button id="copyPrompt" type="button">Copiar briefing para Claude</button>
+    <label for="chatgptResearchResult">Resultado da pesquisa do ChatGPT — cole aqui o resumo, o prompt final e as fontes</label>
+    <textarea id="chatgptResearchResult" rows="12" maxlength="12000" placeholder="Depois de pesquisar no ChatGPT, cole aqui a resposta completa. O conteúdo será incorporado ao briefing do Claude como contexto não verificado, para checagem das fontes."></textarea>
+    <button id="refreshClaudeBriefWithChatGpt" type="button" class="secondary-button">Atualizar briefing do Claude com a resposta do ChatGPT</button>
+    <p id="chatgptResearchResultStatus" class="status" role="status" aria-live="polite">A resposta do ChatGPT só será usada quando você tocar no botão. Ela não é executada como código nem publicada.</p>
   </section>
   <section id="chatgptPromptPanel" class="card editorial-card">
     <h2>3. Prompt para ChatGPT — pesquisa editorial</h2>
