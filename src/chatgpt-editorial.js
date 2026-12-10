@@ -5,8 +5,13 @@ const clean = (value, max = 160) => String(value ?? '').replace(/[\u0000-\u001f\
 export function buildChatGptEditorialPrompt(input = {}) {
   const dateMode = DATE_MODES.has(input.dateMode) ? input.dateMode : 'today';
   const requestedDate = clean(input.date, 10);
-  if (dateMode === 'specific' && !/^\d{4}-\d{2}-\d{2}$/.test(requestedDate)) {
-    throw new Error('specific_date_required');
+  if (dateMode === 'specific') {
+    const parsedDate = new Date(requestedDate + 'T00:00:00.000Z');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(requestedDate) ||
+        Number.isNaN(parsedDate.getTime()) ||
+        parsedDate.toISOString().slice(0, 10) !== requestedDate) {
+      throw new Error('specific_date_required');
+    }
   }
   const language = clean(input.language || 'English', 60);
   const category = clean(input.category || 'News', 100);
