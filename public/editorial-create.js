@@ -232,7 +232,31 @@
       if (!await refreshFeedMonitor()) throw new Error('Ative o monitoramento do feed em todos os blogs conectados antes de usar a recomendação automática.');
       status.textContent = 'Preparando o prompt com suas escolhas…';
       const selectedBlog = knownBlogs.find(blog => String(blog.id) === String($('blogSelect').value));
+      const accessMode = $('catalogAccessMode').value;
+      let catalogContext = null;
+      if (accessMode === 'manual') {
+        if (!$('topic').value.trim()) throw new Error('Informe o assunto para preparar o pacote manual do catálogo.');
+        status.textContent = 'Atualizando e analisando o catálogo de todos os blogs para montar o pacote manual…';
+        const contextData = await api('/editorial/claude-package', {
+          topic: $('topic').value,
+          contentType: $('contentType').value,
+          blogId: $('blogSelect').value || undefined,
+          sources: []
+        });
+        const pkg = contextData.package || {};
+        catalogContext = {
+          snapshot_at: new Date().toISOString(),
+          total_blogs: contextData.catalog?.blogs || 0,
+          total_documents: contextData.catalog?.documents || 0,
+          blogs: pkg.blog_coverage || [],
+          relevant_documents: pkg.related_documents || [],
+          cannibalization_findings: pkg.cannibalization_findings || [],
+          occupied_topics: pkg.occupied_topics || []
+        };
+      }
       const data = await api('/editorial/chatgpt-prompt', {
+        accessMode,
+        catalogContext,
         topic: $('topic').value,
         targetBlog: selectedBlog?.name || '',
         targetBlogUrl: selectedBlog?.url || '',
