@@ -51,7 +51,12 @@
       const states = await Promise.all(targets.map(async blog => ({
         blog, state: await readFeedMonitor(blog.id)
       })));
-      const disabled = states.filter(item => !item.state.enabled);
+      const disabled = states.filter(item => {
+        const changedAt = Date.parse(item.state.lastChangedAt || '');
+        const checkedAt = Date.parse(item.state.lastCheck?.created_at || '');
+        return !item.state.enabled || !Number.isFinite(changedAt) ||
+          !Number.isFinite(checkedAt) || checkedAt < changedAt;
+      });
       feedMonitorReady = disabled.length === 0;
       if (feedMonitorReady) {
         status.textContent = selectedBlogId
@@ -61,7 +66,7 @@
         button.disabled = true;
         generateButton.disabled = false;
       } else {
-        status.textContent = disabled.length + ' de ' + targets.length + ' blogs estão sem monitoramento. Ative antes de preparar ou copiar o prompt.'
+        status.textContent = disabled.length + ' de ' + targets.length + ' blogs estão sem monitoramento ou sem verificação inicial concluída. Ative e conclua a análise antes de preparar ou copiar o prompt.'
           + (selectedBlogId ? '' : ' A recomendação automática exige todos os blogs ativos.');
         button.textContent = selectedBlogId ? 'Ativar monitoramento deste blog' : 'Ativar monitoramento em todos os blogs';
         button.disabled = false;
