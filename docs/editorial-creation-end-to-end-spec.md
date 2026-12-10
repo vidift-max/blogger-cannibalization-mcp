@@ -14,7 +14,7 @@ Transformar um HTML completo de artigo ou página fornecido pelo usuário em uma
 4. Copiar o prompt ChatGPT, pesquisar manualmente e colar o resultado na caixa de pesquisa.
 5. Atualizar o prompt Claude com catálogo, pesquisa fornecida, arquitetura e biblioteca global.
 6. Copiar o prompt Claude, executar manualmente no Claude e colar a resposta completa na caixa de resultado do Claude.
-7. Enviar/selecionar a imagem Hero (.png, .webp ou .jpg/.jpeg) a partir do computador ou tablet; após validação e armazenamento, o sistema gera e devolve automaticamente o link HTTPS permanente, sem pedir URL ao usuário.
+7. Criar a imagem Hero em uma conversa com o ChatGPT, usando referências visuais da Internet/Google como inspiração para produzir uma arte original; salvar no tablet/computador e carregar o arquivo (.png, .webp ou .jpg/.jpeg) na aplicação. Após validação e armazenamento, a aplicação gera automaticamente o link HTTPS permanente, sem pedir URL ao usuário.
 8. Selecionar automaticamente imagens e links para carrossel a partir do catálogo do Blogger selecionado, com revisão manual.
 9. Examinar, montar e validar o HTML final; apresentar prévia responsiva.
 10. Salvar como rascunho privado. Nunca publicar automaticamente.
@@ -42,11 +42,13 @@ Não persistir HTML original, textos editoriais, títulos, parágrafos, links, U
 
 A análise deve ser offline, sem executar scripts, carregar recursos remotos, seguir links ou fazer requisições para URLs contidas no HTML. Limitar bytes, nós, profundidade, atributos, quantidade de componentes e tempo. Tratar o HTML como entrada não confiável.
 
-## A.1 Arquitetura específica do Hero e URL automática
+## A.1 Hero integrado à arquitetura completa e URL automática
 
-O Hero é um slot de mídia próprio, não um campo de URL livre. Ao analisar o HTML modelo, extrair sua posição na hierarquia, wrapper, proporção, largura, comportamento em breakpoints, recorte/foco, `object-fit`, estrutura `figure/picture/img/source`, legenda estrutural, atributos ALT como requisito, dimensões reservadas e política de carregamento. Guardar somente a configuração estrutural normalizada; não reter URL, arquivo, ALT original ou texto da imagem de referência.
+O Hero NÃO forma uma arquitetura separada. Ele é identificado como um componente/slot dentro da mesma arquitetura completa extraída do modelo: HTML e hierarquia, regras CSS e responsivas, componentes e comportamentos/dependências JavaScript. A captura registra a posição e as regras visuais do Hero para que a imagem dinâmica seja inserida no lugar correto, mantendo a arquitetura reutilizável e a biblioteca global CSS/JS. Não guardar URL, arquivo, ALT original ou texto da imagem de referência.
 
-Na criação do rascunho, o usuário escolhe um arquivo PNG, WebP ou JPG/JPEG no tablet/computador. O servidor detecta o MIME real, valida e decodifica o arquivo e faz o upload para o armazenamento persistente. Só depois de confirmar upload e registro no banco, gera automaticamente o link HTTPS público estável no domínio de mídia do serviço. O usuário não precisa fornecer URL.
+A imagem é criada pelo usuário em uma conversa com o ChatGPT. Ele pode enviar imagens encontradas na Internet/Google como referências de composição, estilo, cores ou enquadramento; o ChatGPT deve criar uma arte original, não copiar literalmente uma imagem protegida. O usuário salva o resultado no tablet/computador e depois carrega o arquivo PNG, WebP ou JPG/JPEG no editor. A aplicação não cria a arte nem promete baixar imagens do Google: recebe o arquivo escolhido, valida e armazena.
+
+O servidor detecta o MIME real, valida e decodifica o arquivo e faz o upload para o armazenamento persistente. Só depois de confirmar upload e registro no banco, gera automaticamente o link HTTPS público estável no domínio de mídia do serviço. O usuário não precisa fornecer URL.
 
 O caminho do objeto e a extensão canônica devem refletir o formato real detectado (JPEG → .jpg; PNG → .png; WebP → .webp), nunca o nome original confiado ao navegador. O sistema persiste o assetId, URL gerada, MIME, dimensões, bytes, checksum, ALT, user_id e blog_id. O renderizador injeta esse asset no slot Hero capturado, aplicando a arquitetura responsiva, dimensões, ALT, `srcset/sizes` somente para variantes efetivamente existentes e prioridade de carregamento apenas quando apropriado. Claude pode sugerir texto ALT, mas não inventar nem substituir o link do asset.
 
