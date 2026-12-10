@@ -5,6 +5,7 @@ import {
   editorialMcpUserId,
   authorizeEditorialMcpRequest,
   authenticateEditorialMcpRequest,
+  authorizeEditorialSyncRequest,
   isEditorialMcpOriginAllowed,
   isEditorialMcpMethodAllowed,
   syncFreshness,
@@ -87,4 +88,15 @@ test('MCP retains the legacy environment credential only as a migration fallback
   }, async () => ({ rowCount: 0, rows: [] }), env);
   assert.equal(auth.userId, 42);
   assert.equal(auth.legacy, true);
+});
+
+test('internal editorial scheduler uses a dedicated service token without a fixed user ID', () => {
+  const req = { headers: { authorization: 'Bearer scheduler-service-secret' } };
+  assert.equal(authorizeEditorialSyncRequest(req, { EDITORIAL_SYNC_SERVICE_TOKEN: 'scheduler-service-secret' }), true);
+  assert.equal(authorizeEditorialSyncRequest(req, { EDITORIAL_SYNC_SERVICE_TOKEN: 'different-secret' }), false);
+});
+
+test('internal editorial scheduler temporarily accepts the legacy Render token', () => {
+  const req = { headers: { authorization: 'Bearer legacy-service-secret' } };
+  assert.equal(authorizeEditorialSyncRequest(req, { MCP_EDITORIAL_TOKEN: 'legacy-service-secret' }), true);
 });
