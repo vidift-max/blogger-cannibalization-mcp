@@ -1662,7 +1662,7 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
          FROM editorial_html_architecture_versions
          WHERE user_id=$1 AND is_active=TRUE
            AND content_type IN ('both',$2)
-         LIMIT 1`,
+         ORDER BY (content_type=$2) DESC,version_no DESC LIMIT 1`,
         [req.user.id, contentType]
       );
       architecture = activeArchitecture.rows[0] || null;
@@ -3643,7 +3643,7 @@ router.post('/editorial/html-architecture', currentUser, requireCsrf, async (req
     client = await pool.connect();
     await client.query('BEGIN');
     await client.query("SELECT pg_advisory_xact_lock(hashtext('editorial-html-architecture'), hashtext($1))", [String(req.user.id)]);
-    await client.query('UPDATE editorial_html_architecture_versions SET is_active=FALSE WHERE user_id=$1 AND is_active=TRUE', [req.user.id]);
+    await client.query('UPDATE editorial_html_architecture_versions SET is_active=FALSE WHERE user_id=$1 AND content_type=$2 AND is_active=TRUE', [req.user.id, architecture.content_type]);
     const saved = await client.query(
       `INSERT INTO editorial_html_architecture_versions
          (user_id,version_no,content_type,structure,inventory,structure_sha256,is_active)
