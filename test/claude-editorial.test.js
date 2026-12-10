@@ -177,7 +177,7 @@ test('não aceita chaves extras que possam parecer expressões em calculadoras',
   assert.equal(validateClaudeEditorialResponse(response).valid, false);
 });
 
-test('includes the saved structure-only architecture in Claude production prompt', () => {
+test('keeps the saved HTML architecture private to the platform, outside the Claude production prompt', () => {
   const architecture = {
     version_no: 3,
     content_type: 'both',
@@ -244,8 +244,8 @@ test('includes safe nested layout plan and honest renderer limits in Claude brie
   });
   assert.equal(Object.hasOwn(pkg, 'architecture_reference'), false);
   assert.match(pkg.prompt_for_claude, /não precisa conhecer nem receber o HTML modelo/i);
-  assert.ok(pkg.architecture_reference.renderer_limits.includes('does_not_recreate_non_container_template_elements_or_interactions'));
-  assert.match(pkg.prompt_for_claude, /layout_plan/);
+  assert.doesNotMatch(pkg.prompt_for_claude, /layout_plan|structure_outline|architecture_reference/);
+  assert.match(pkg.prompt_for_claude, /a plataforma já guarda a arquitetura/i);
   assert.match(pkg.prompt_for_claude, /reconstrói contêineres aninhados div\/main\/section\/aside/i);
 });
 
