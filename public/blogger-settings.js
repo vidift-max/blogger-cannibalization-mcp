@@ -92,12 +92,17 @@
  async function load(){
   $('status').textContent='Consultando a conta Blogger…';
   try{
-   const data=await request('/api/blogs');blogs=Array.isArray(data)?data:(data.blogs||data.items||[]);
+   const data=await request('/api/blogs');
+   const connected=Array.isArray(data)?data:(data.blogs||data.items||[]);
+   blogs=data.activeBlogId
+    ? connected.filter(blog=>String(blog.id)===String(data.activeBlogId))
+    : [];
    select.replaceChildren();
    blogs.forEach(blog=>{const option=document.createElement('option');option.value=blog.id;option.textContent=(blog.name||'Blog')+' — '+(blog.url||'');select.append(option);});
-   if(!blogs.length){$('status').textContent='Nenhum blog foi encontrado.';return;}
+   if(!blogs.length){$('status').textContent=connected.length?'Selecione o Blogger ativo na tela Criação Editorial antes de configurar este blog.':'Nenhum blog foi encontrado.';return;}
    const requested=new URLSearchParams(location.search).get('blogId');
-   if(requested&&blogs.some(blog=>String(blog.id)===requested))select.value=requested;
+   select.value=String(data.activeBlogId);
+   if(requested&&requested!==String(data.activeBlogId))$('status').textContent='A seleção foi ajustada para o Blogger ativo salvo na sua conta.';
    await loadSelected();
   }catch(error){$('status').textContent=error.message;}
  }
