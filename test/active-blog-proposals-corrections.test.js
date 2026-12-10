@@ -4,6 +4,8 @@ import { readFile } from 'node:fs/promises';
 
 const pageProposals = await readFile(new URL('../src/page-proposals.js', import.meta.url), 'utf8');
 const correctionBatches = await readFile(new URL('../src/correction-batches.js', import.meta.url), 'utf8');
+const catalogUi = await readFile(new URL('../public/catalog.js', import.meta.url), 'utf8');
+const bloggerSettingsUi = await readFile(new URL('../public/blogger-settings.js', import.meta.url), 'utf8');
 
 test('page proposal history is limited to the explicitly active Blogger', () => {
   const start = pageProposals.indexOf("router.get('/page-proposals'");
@@ -31,4 +33,11 @@ test('correction batch read and write routes reject batches from inactive Blogge
     correctionBatches.indexOf("'/correction-batches/:batchId/items/:itemId'") + 2500
   );
   assert.match(itemDelete, /b\.is_active=TRUE/);
+});
+
+test('catalog and Blogger settings screens restore only the persisted active Blogger', () => {
+  assert.match(catalogUi, /connectedBlogs\.filter\(blog => String\(blog\.id\) === String\(data\.activeBlogId\)\)/);
+  assert.match(catalogUi, /select\.value = String\(data\.activeBlogId\)/);
+  assert.match(bloggerSettingsUi, /connected\.filter\(blog=>String\(blog\.id\)===String\(data\.activeBlogId\)/);
+  assert.match(bloggerSettingsUi, /select\.value=String\(data\.activeBlogId\)/);
 });
