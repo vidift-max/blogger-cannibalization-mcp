@@ -1549,6 +1549,64 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
       });
     }
 
+    // Enforce the feed-monitoring gate on the server, not only in the browser UI.
+    // Every connected blog must be enabled and have a completed analysis after activation.
+    const monitorResult = await query(
+      `SELECT b.id,b.name,
+              setting.created_at AS enabled_at,
+              checked.created_at AS checked_at,
+              checked.details AS check_details
+       FROM blogs b
+       LEFT JOIN LATERAL (
+         SELECT event_type,created_at
+         FROM audit_events
+         WHERE user_id=b.user_id AND details->>'blogId'=b.id::text
+           AND event_type IN ('feed_monitoring_enabled','feed_monitoring_disabled')
+         ORDER BY created_at DESC,id DESC LIMIT 1
+       ) setting ON TRUE
+       LEFT JOIN LATERAL (
+         SELECT created_at,details
+         FROM audit_events
+         WHERE user_id=b.user_id AND details->>'blogId'=b.id::text
+           AND event_type='feed_monitoring_check'
+         ORDER BY created_at DESC,id DESC LIMIT 1
+       ) checked ON TRUE
+       WHERE b.user_id=$1
+       ORDER BY b.id`,
+      [req.user.id]
+    );
+    const monitoredBlogs = monitorResult.rows;
+    const monitoringReady = monitoredBlogs.length === readiness.expected_blogs &&
+      monitoredBlogs.every(blog => {
+        if (!blog.enabled_at || !blog.checked_at ||
+            new Date(blog.checked_at).getTime() < new Date(blog.enabled_at).getTime()) return false;
+        const details = blog.check_details || {};
+        const articles = Number(details.articles);
+        const pages = Number(details.pages);
+        const total = Number(details.totalDocuments);
+        return Number.isInteger(articles) && articles >= 0 &&
+          Number.isInteger(pages) && pages >= 0 &&
+          Number.isInteger(total) && total === articles + pages;
+      });
+    if (!monitoringReady) {
+      const pending = monitoredBlogs.filter(blog => {
+        if (!blog.enabled_at || !blog.checked_at ||
+            new Date(blog.checked_at).getTime() < new Date(blog.enabled_at).getTime()) return true;
+        const details = blog.check_details || {};
+        const articles = Number(details.articles);
+        const pages = Number(details.pages);
+        const total = Number(details.totalDocuments);
+        return !Number.isInteger(articles) || articles < 0 ||
+          !Number.isInteger(pages) || pages < 0 ||
+          !Number.isInteger(total) || total !== articles + pages;
+      }).map(blog => ({ id: String(blog.id), name: blog.name }));
+      return res.status(409).json({
+        error: 'editorial_feed_monitoring_not_ready',
+        message: 'Ative o Monitoramento automático do feed e conclua a análise inicial nos nove blogs antes de preparar o pacote para Claude.',
+        monitoring: { expected_blogs: readiness.expected_blogs, monitored_blogs: monitoredBlogs.length, blogs_pending: pending }
+      });
+    }
+
     const corpusResult = await query(
       `SELECT p.id::text AS id,p.blog_id::text AS blog_id,b.name AS blog_name,b.url AS blog_url,
               p.title,p.url,p.content_html,p.updated_at,p.labels,'article'::text AS document_type
