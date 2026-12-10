@@ -272,6 +272,27 @@
     }
   });
 
+  $('copyChatgptFinalClaudePrompt').addEventListener('click', async () => {
+    const value = $('chatgptFinalClaudePrompt').value.trim();
+    const status = $('chatgptClaudeHandoffStatus');
+    if (!value) {
+      status.textContent = 'Cole primeiro o bloco PROMPT FINAL PARA CLAUDE recebido do ChatGPT.';
+      return;
+    }
+    if (!/PROMPT FINAL PARA CLAUDE/i.test(value)) {
+      status.textContent = 'Confira o conteúdo: não encontrei o título PROMPT FINAL PARA CLAUDE. Cole o bloco completo gerado pelo ChatGPT.';
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(value);
+      status.textContent = 'Prompt copiado. Agora abra o Claude e cole-o manualmente. A arquitetura HTML e os arquivos globais continuam sob responsabilidade da plataforma.';
+    } catch {
+      $('chatgptFinalClaudePrompt').focus();
+      $('chatgptFinalClaudePrompt').select();
+      status.textContent = 'Selecione o texto e use Copiar no menu do tablet.';
+    }
+  });
+
   $('generate').addEventListener('click', async () => {
     currentDraftId = null;
     previewAssetLibraryVersionId = null;
