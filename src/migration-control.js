@@ -85,7 +85,8 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
              EXISTS(SELECT 1 FROM schema_migrations WHERE filename='021_editorial_draft_architecture_pin.sql') AS editorial_draft_architecture_pin_ready,
              EXISTS(SELECT 1 FROM schema_migrations WHERE filename='022_tenant_isolation_constraints.sql') AS tenant_isolation_constraints_ready,
              EXISTS(SELECT 1 FROM schema_migrations WHERE filename='023_editorial_mcp_credentials.sql') AS editorial_mcp_credentials_ready,
-             EXISTS(SELECT 1 FROM schema_migrations WHERE filename='024_plans_subscriptions_usage.sql') AS plans_subscriptions_usage_ready`
+             EXISTS(SELECT 1 FROM schema_migrations WHERE filename='024_plans_subscriptions_usage.sql') AS plans_subscriptions_usage_ready,
+             EXISTS(SELECT 1 FROM schema_migrations WHERE filename='025_active_blogger_selection.sql') AS active_blogger_selection_ready`
         )
       : { rows: [{
           internal_page_labels_ready: false,
@@ -108,7 +109,8 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
           editorial_draft_architecture_pin_ready: false,
           tenant_isolation_constraints_ready: false,
           editorial_mcp_credentials_ready: false,
-          plans_subscriptions_usage_ready: false
+          plans_subscriptions_usage_ready: false,
+          active_blogger_selection_ready: false
         }] };
     const internalPageLabelsReady = migration.rows[0]?.internal_page_labels_ready === true;
     const ga4PageviewsReady = migration.rows[0]?.ga4_pageviews_ready === true;
@@ -131,6 +133,7 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
     const tenantIsolationConstraintsReady = migration.rows[0]?.tenant_isolation_constraints_ready === true;
     const editorialMcpCredentialsReady = migration.rows[0]?.editorial_mcp_credentials_ready === true;
     const plansSubscriptionsUsageReady = migration.rows[0]?.plans_subscriptions_usage_ready === true;
+    const activeBloggerSelectionReady = migration.rows[0]?.active_blogger_selection_ready === true;
     return res.json({
       authorized: true,
       proposalLifecycleReady,
@@ -155,6 +158,7 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
       tenantIsolationConstraintsReady,
       editorialMcpCredentialsReady,
       plansSubscriptionsUsageReady,
+      activeBloggerSelectionReady,
       requiresAction: !proposalLifecycleReady || !internalPageLabelsReady || !ga4PageviewsReady || !searchConsoleIndexingReady || !searchConsoleInspectionErrorsReady || !onPageAuditRunsReady || !searchConsoleRedirectDiagnosticsReady || !indexingRecoveryReady || !indexingRemediationActionsReady || !pagespeedReportsReady || !proposalBackupIntegrityReady || !pagespeedBatchesReady || !pageProposalBackupsReady || !catalogSchemaReconciliationReady || !editorialDraftsReady || !editorialDraftAssetsReady || !editorialGlobalAssetLibraryReady || !editorialHtmlArchitectureReady || !editorialDraftArchitecturePinReady || !tenantIsolationConstraintsReady || !editorialMcpCredentialsReady || !plansSubscriptionsUsageReady
     });
   } catch (error) {
