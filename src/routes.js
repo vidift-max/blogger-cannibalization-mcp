@@ -1569,6 +1569,9 @@ router.post('/editorial/chatgpt-prompt', currentUser, requireCsrf, async (req, r
     if (error.message === 'specific_date_required') {
       return res.status(400).json({ error: 'specific_date_required', message: 'Escolha uma data válida para a pesquisa.' });
     }
+    if (['catalog_context_required', 'catalog_context_too_large'].includes(error.message)) {
+      return res.status(400).json({ error: error.message, message: error.message === 'catalog_context_too_large' ? 'O pacote manual do catálogo ficou muito grande. Reduza o escopo do assunto e tente novamente.' : 'Gere novamente o pacote manual do catálogo antes de preparar o prompt.' });
+    }
     next(error);
   }
 });
