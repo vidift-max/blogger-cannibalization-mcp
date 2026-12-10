@@ -25,7 +25,7 @@ export function editorialMcpUserId(env = process.env) {
 
 export function authorizeEditorialMcpRequest(req, env = process.env) {
   if (!isEditorialMcpConfigured(env)) return false;
-  const match = /^Bearer ([^\s]+)$/i.exec(String(req.headers.authorization || ''));
+  const match = /^Bearer ([^\s]+)$/i.exec(String(req.headers?.authorization || ''));
   if (!match) return false;
   return safeEqual(sha256(match[1]), sha256(env.MCP_EDITORIAL_TOKEN.trim()));
 }
