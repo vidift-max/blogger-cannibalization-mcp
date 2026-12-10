@@ -97,3 +97,27 @@ The follow-up review closed additional same-customer cross-blog paths:
 Regression tests were added for these paths. The latest completed CI run before this follow-up passed 309 tests (306 passed, 3 skipped); the follow-up commits are undergoing their own CI runs and must be revalidated before merge.
 
 Cloudflare Workers Builds reported one PR preview build as Failed / Not deployed. The failure details are available only in the authenticated Cloudflare dashboard build log; the GitHub status does not expose the underlying build error. No Worker deployment was made. Treat this as an unresolved preview-build issue, not as evidence of a production Worker change.
+
+
+## Route-level audit pass — 2026-12-10
+
+A further review of legacy routes and nested feature routers found and closed these active-Blogger scope gaps:
+
+- Legacy single-post proposal creation now requires the post's parent Blogger to be active.
+- Legacy proposal history and proposal-count recalculation now join through the owning post and active Blogger. Historical records remain stored; inactive-blog records are excluded from active operations.
+- The legacy page-label mutation now updates only pages belonging to the active Blogger.
+- PageSpeed batch detail/latest queries now join the batch's owning Blogger and require it to be active.
+- PageSpeed batch-step processing and retry-failed operations now verify that the parent batch belongs to the active Blogger before processing it.
+- Added regression coverage in `test/active-blog-legacy-proposals.test.js` and `test/active-blog-pagespeed-batches.test.js`.
+
+The remaining query scan in `src/routes.js` found owner-scoped statements that are guarded by an active-blog check in the enclosing route, plus intentional per-blog catalog/cache queries using the already-validated internal blog ID. Search Console and indexing-recovery routes use an `ownedBlog` helper that requires `is_active=TRUE`; PageSpeed batch operations were separately reviewed and narrowed as described above. Full data export remains intentionally owner-scoped across all of the customer's blogs to preserve complete history.
+
+CI on head `7cd844461cf8a81239968ce2a1f6f552603550aa`:
+
+- `npm run check`: passed.
+- `npm test`: 323 tests, 320 passed, 3 skipped, 0 failed.
+- Tenant PostgreSQL integration: 1 passed, 0 failed; migration 025 and tenant/active-blog constraints were exercised in disposable PostgreSQL.
+- Legacy PostgreSQL restore integration: both restore and proposal-lifecycle integration tests passed.
+- No production database migration, Render/Cloudflare deployment, Blogger write, or publication was performed.
+
+These checks do not resolve the separate Cloudflare PR preview build failure. That preview remains unverified and not deployed.
