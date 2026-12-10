@@ -1553,6 +1553,8 @@ router.post('/editorial/chatgpt-prompt', currentUser, requireCsrf, async (req, r
       targetBlog: req.body?.targetBlog,
       targetBlogUrl: req.body?.targetBlogUrl,
       outputType: req.body?.outputType,
+      accessMode: req.body?.accessMode,
+      catalogContext: req.body?.catalogContext,
       dateMode: req.body?.dateMode,
       date: req.body?.date,
       language: req.body?.language,
