@@ -9,7 +9,7 @@ import {
   isEditorialMcpConfigured,
   isEditorialMcpMethodAllowed,
   isEditorialMcpOriginAllowed,
-  authorizeEditorialMcpRequest,
+  authenticateEditorialMcpRequest,
   editorialMcpUserId,
   syncFreshness,
   editorialUseWarning
@@ -148,7 +148,7 @@ function getDocument(corpus, type, id) {
   );
 }
 
-function createServer() {
+function createServer(userId) {
   const server = new McpServer(
     { name: 'blogger-editorial-central', version: '2.1.0' },
     {
@@ -162,7 +162,7 @@ function createServer() {
     description: 'Lists all Blogger blogs owned by the authenticated editorial account and their latest sync state.',
     inputSchema: {}
   }, async () => {
-    const userId = editorialMcpUserId();
+    const userId = userId;
     const { blogs } = await loadCorpus(userId);
     return result({ total: blogs.length, blogs });
   });
@@ -172,7 +172,7 @@ function createServer() {
     description: 'Returns per-blog synchronization timestamps, failures, and recent sync attempts.',
     inputSchema: {}
   }, async () => {
-    const userId = editorialMcpUserId();
+    const userId = userId;
     const [blogs, runs] = await Promise.all([
       dbQuery(
         `SELECT id, blogger_blog_id, name, synced_at, sync_status,
@@ -195,7 +195,7 @@ function createServer() {
     description: 'Synchronizes one selected blog, or all connected blogs when blog_id is omitted. Preserves historical records for missing Blogger documents.',
     inputSchema: { blog_id: z.string().min(1).max(200).optional() }
   }, async ({ blog_id }) => {
-    const userId = editorialMcpUserId();
+    const userId = userId;
     const refreshed = await refreshBloggerCatalog(userId, blog_id || null);
     return result(refreshed);
   });
@@ -208,7 +208,7 @@ function createServer() {
       limit: z.number().int().min(1).max(MAX_RESULTS).optional()
     }
   }, async ({ query: text, limit }) => {
-    const userId = editorialMcpUserId();
+    const userId = userId;
     const { blogs, corpus, refreshed_at } = await refreshAndLoadCorpus(userId);
     const matches = selectEditorialContext(corpus, text, limit || 12);
     return result({
@@ -232,7 +232,7 @@ function createServer() {
       document_type: z.enum(['article', 'page'])
     }
   }, async ({ document_id, document_type }) => {
-    const userId = editorialMcpUserId();
+    const userId = userId;
     const { blogs, corpus, refreshed_at } = await refreshAndLoadCorpus(userId);
     const item = getDocument(corpus, document_type, document_id);
     if (!item) return result({ error: 'document_not_found' });
@@ -252,7 +252,7 @@ function createServer() {
       limit: z.number().int().min(1).max(MAX_RESULTS).optional()
     }
   }, async ({ document_id, document_type, limit }) => {
-    const userId = editorialMcpUserId();
+    const userId = userId;
     const { blogs, corpus, refreshed_at } = await refreshAndLoadCorpus(userId);
     const source = getDocument(corpus, document_type, document_id);
     if (!source) return result({ error: 'document_not_found' });
@@ -273,7 +273,7 @@ function createServer() {
       title: z.string().max(300).optional()
     }
   }, async ({ query: queryText, title }) => {
-    const userId = editorialMcpUserId();
+    const userId = userId;
     const { blogs, corpus, refreshed_at, sync } = await refreshAndLoadCorpus(userId);
     const brief = buildEditorialBrief({ corpus, query: queryText, sourceTitle: title || '', limit: 12 });
     const freshness = corpusFreshness(blogs);
@@ -298,7 +298,7 @@ function createServer() {
       source_title: z.string().max(300).optional()
     }
   }, async ({ topic, source_title }) => {
-    const userId = editorialMcpUserId();
+    const userId = userId;
     const { blogs, corpus, refreshed_at, sync } = await refreshAndLoadCorpus(userId);
     const brief = buildEditorialBrief({ corpus, query: topic, sourceTitle: source_title || '', limit: 12 });
     const highRisk = brief.cannibalization_findings.some(item => item.risk === 'HIGH');
@@ -327,7 +327,7 @@ function createServer() {
     description: 'MANDATORY PRE-SEARCH GATE: call this tool before researching or selecting any finance/business news story. It refreshes all connected Blogger blogs first, then reports existing coverage, cannibalization risks, occupied topics, and safe differentiated angles. If refresh fails, any connected blog is missing from the current Blogger discovery, any blog sync fails, or freshness is not fresh, do not proceed with external news research.',
     inputSchema: { query: z.string().min(1).max(500), title: z.string().max(300).optional() }
   }, async ({ query: queryText, title }) => {
-    const userId = editorialMcpUserId();
+    const userId = userId;
     const { blogs, corpus, refreshed_at, sync } = await refreshAndLoadCorpus(userId);
     const freshness = corpusFreshness(blogs);
     return result({
@@ -362,11 +362,15 @@ export async function handleEditorialMcp(req, res) {
     res.status(403).json({ error: 'origin_not_allowed' });
     return;
   }
-  if (!isEditorialMcpConfigured()) {
-    res.status(503).json({ error: 'editorial_mcp_not_configured' });
+  let authentication;
+  try {
+    authentication = await authenticateEditorialMcpRequest(req, dbQuery);
+  } catch (error) {
+    console.error('[editorial-mcp-auth]', error?.code || 'credential_lookup_failed');
+    res.status(503).json({ error: 'editorial_mcp_auth_unavailable' });
     return;
   }
-  if (!authorizeEditorialMcpRequest(req)) {
+  if (!authentication?.userId) {
     res.setHeader('WWW-Authenticate', 'Bearer');
     res.status(401).json({ error: 'unauthorized' });
     return;
@@ -378,7 +382,7 @@ export async function handleEditorialMcp(req, res) {
   });
   res.on('close', () => transport.close());
   try {
-    await createServer().connect(transport);
+    await createServer(authentication.userId).connect(transport);
     await transport.handleRequest(req, res, req.body);
   } catch (error) {
     console.error('[editorial-mcp]', error?.message || 'request_failed');
