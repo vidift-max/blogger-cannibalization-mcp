@@ -1761,6 +1761,32 @@ router.post('/editorial/drafts', currentUser, requireCsrf, async (req, res, next
       await client.query('ROLLBACK'); transactionOpen = false;
       return res.status(404).json({ error: 'blog_not_found' });
     }
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('editorial-draft-quota'), hashtext($1))", [String(req.user.id)]);
+    const entitlement = await client.query(
+      `SELECT p.max_monthly_drafts
+       FROM user_subscriptions s JOIN plans p ON p.plan_key=s.plan_key AND p.active=TRUE
+       WHERE s.user_id=$1
+         AND (
+           s.status IN ('active','trialing')
+           OR (s.status IN ('past_due','canceled') AND s.current_period_end>now())
+         )
+       LIMIT 1`,
+      [req.user.id]
+    );
+    if (!entitlement.rowCount) {
+      await client.query('ROLLBACK'); transactionOpen = false;
+      return res.status(403).json({ error: 'subscription_not_active' });
+    }
+    const monthlyDrafts = await client.query(
+      `SELECT COUNT(*)::int AS total FROM editorial_drafts
+       WHERE user_id=$1 AND created_at>=date_trunc('month',now())`,
+      [req.user.id]
+    );
+    const draftLimit = Number(entitlement.rows[0].max_monthly_drafts);
+    if (Number(monthlyDrafts.rows[0]?.total || 0) >= draftLimit) {
+      await client.query('ROLLBACK'); transactionOpen = false;
+      return res.status(429).json({ error: 'monthly_draft_quota_exceeded', limit: draftLimit });
+    }
     const requestedLibraryVersionId = req.body?.assetLibraryVersionId == null ? null : parsePositiveBigIntId(req.body.assetLibraryVersionId);
     if (req.body?.assetLibraryVersionId != null && !requestedLibraryVersionId) {
       await client.query('ROLLBACK'); transactionOpen = false;
