@@ -11,7 +11,7 @@ test('editorial creation screen presents Claude first and ChatGPT research secon
     assert.match(html, new RegExp('id="' + id + '"'));
   }
   assert.match(html, /PROMPT FINAL PARA CLAUDE|ChatGPT/);
-  assert.match(html, /Antes de copiar o prompt: ative o Monitoramento automático do feed/);
+  assert.match(html, /Monitoramento automático do feed/);
   assert.match(html, /id="feedMonitorStatus"/);
   assert.match(html, /id="enableFeedMonitor"/);
   assert.ok(html.indexOf('id="htmlArchitectureSource"') < html.indexOf('id="claudePrompt"'));
@@ -72,7 +72,7 @@ test('ChatGPT prompt flow checks and can enable automatic feed monitoring before
   assert.match(script, /'\/feed-monitor'/);
   assert.match(script, /enabled: true/);
   assert.match(script, /Monitoramento automático ATIVADO/);
-  assert.match(script, /confirme que o Monitoramento automático do feed está ativado/);
+  assert.match(script, /Blogger selecionado/);
 });
 
 
@@ -96,7 +96,7 @@ test('Claude package gate treats a latest disabled monitoring event as not enabl
   assert.match(handler, /event_type IN \('feed_monitoring_enabled','feed_monitoring_disabled'\)/);
 });
 
-test('Claude package endpoint enforces completed feed monitoring for all nine blogs server-side', async () => {
+test('Claude package endpoint enforces completed feed monitoring only for selected Blogger', async () => {
   const routes = await readFile(new URL('../src/routes.js', import.meta.url), 'utf8');
   const start = routes.indexOf("router.post('/editorial/claude-package'");
   const end = routes.indexOf("router.post('/editorial/validate-claude-response'", start);
@@ -104,6 +104,10 @@ test('Claude package endpoint enforces completed feed monitoring for all nine bl
   assert.match(handler, /editorial_feed_monitoring_not_ready/);
   assert.match(handler, /monitoringReady/);
   assert.match(handler, /readiness\.expected_blogs/);
+  assert.match(handler, /expectedBlogs: 1/);
+  assert.match(handler, /b\.id=\$2/);
+  assert.match(handler, /p\.blog_id=\$2/);
+  assert.match(handler, /pg\.blog_id=\$2/);
   assert.match(handler, /feed_monitoring_enabled/);
   assert.match(handler, /feed_monitoring_disabled/);
   assert.match(handler, /feed_monitoring_check/);
