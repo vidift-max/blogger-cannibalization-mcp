@@ -89,10 +89,6 @@
     <label for="claudePrompt">Copie somente este briefing e envie ao Claude</label>
     <textarea id="claudePrompt" rows="18" readonly></textarea>
     <button id="copyPrompt" type="button">Copiar briefing para Claude</button>
-    <label for="chatgptResearchResult">Resultado da pesquisa do ChatGPT — cole aqui o resumo, o prompt final e as fontes</label>
-    <textarea id="chatgptResearchResult" rows="12" maxlength="12000" placeholder="Depois de pesquisar no ChatGPT, cole aqui a resposta completa. O conteúdo será incorporado ao briefing do Claude como contexto não verificado, para checagem das fontes."></textarea>
-    <button id="refreshClaudeBriefWithChatGpt" type="button" class="secondary-button">Atualizar briefing do Claude com a resposta do ChatGPT</button>
-    <p id="chatgptResearchResultStatus" class="status" role="status" aria-live="polite">A resposta do ChatGPT só será usada quando você tocar no botão. Ela não é executada como código nem publicada.</p>
   </section>
   <section id="chatgptPromptPanel" class="card editorial-card">
     <h2>3. Prompt para ChatGPT — pesquisa editorial</h2>
@@ -109,6 +105,10 @@
     <textarea id="chatgptPrompt" rows="20" readonly placeholder="Escolha data, idioma, categoria e mercado; depois toque em Preparar prompt para ChatGPT."></textarea>
     <button id="copyChatGptPrompt" type="button" class="secondary-button">Copiar prompt para ChatGPT</button>
     <p id="chatgptPromptStatus" class="status" role="status" aria-live="polite">O prompt não chama APIs pagas. Você copia e envia manualmente ao ChatGPT.</p>
+    <label for="chatgptResearchResult">Resultado da pesquisa do ChatGPT — cole aqui a resposta completa e as fontes</label>
+    <textarea id="chatgptResearchResult" rows="12" maxlength="12000" placeholder="Cole aqui a resposta que você recebeu do ChatGPT. O sistema vai tratá-la como contexto externo não confiável e solicitar a verificação das fontes."></textarea>
+    <button id="refreshClaudeBriefWithChatGpt" type="button" class="secondary-button">Atualizar briefing do Claude com a resposta do ChatGPT</button>
+    <p id="chatgptResearchResultStatus" class="status" role="status" aria-live="polite">A resposta só será incorporada quando você tocar no botão. Ela não será executada como código nem publicada.</p>
   </section>
   <section class="card editorial-card">
     <h2>4. Receber a resposta do Claude</h2>
