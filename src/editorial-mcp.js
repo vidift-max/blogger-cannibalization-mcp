@@ -167,7 +167,7 @@ function createServer(userId) {
     { name: 'blogger-editorial-central', version: '2.1.0' },
     {
       capabilities: { tools: {} },
-      instructions: 'MANDATORY EDITORIAL RULE: Before researching, browsing for, selecting, or drafting any finance/business news story for the selected active Blogger, call get_editorial_brief first. That tool refreshes the selected Blogger catalog, then reports existing articles/pages, overlap, occupied topics, and differentiated angles. Do not begin external news research if refresh fails, the selected Blogger is missing from the current Blogger discovery, any blog sync fails, freshness is stale/unknown, or editorial_decision_safe is false. Never claim the feed was checked unless this tool returned successfully in the current request.'
+      instructions: 'MANDATORY EDITORIAL RULE: Before researching, browsing for, selecting, or drafting any story, call get_editorial_brief first. That tool refreshes every Blogger connected to the authenticated customer account and compares articles and pages across all those blogs. The active Blogger is only the default destination for a new draft or write; it does not restrict editorial research. Do not begin external research if any connected blog fails to sync, any catalog is stale/unknown, or editorial_decision_safe is false. Never read or disclose another customer's data.'
     }
   );
 
@@ -330,7 +330,7 @@ function createServer(userId) {
 
   server.registerTool('get_editorial_brief', {
     title: 'Get a complete editorial brief',
-    description: 'MANDATORY PRE-SEARCH GATE: call this tool before researching or selecting any finance/business news story. It refreshes only the active Blogger first, then reports existing coverage, cannibalization risks, occupied topics, and safe differentiated angles. If refresh fails, the active Blogger is missing from the current Blogger discovery, any blog sync fails, or freshness is not fresh, do not proceed with external news research.',
+    description: 'MANDATORY PRE-SEARCH GATE: call this tool before researching or selecting any finance/business news story. It refreshes every Blogger connected to the authenticated customer account, then reports existing coverage, cross-blog cannibalization risks, occupied topics, and safe differentiated angles. The active Blogger is only the default creation destination. If any connected blog fails to sync or freshness is not fresh, do not proceed with external news research.',
     inputSchema: { query: z.string().min(1).max(500), title: z.string().max(300).optional() }
   }, async ({ query: queryText, title }) => {
     const { blogs, corpus, refreshed_at, sync } = await refreshAndLoadCorpus(userId);
