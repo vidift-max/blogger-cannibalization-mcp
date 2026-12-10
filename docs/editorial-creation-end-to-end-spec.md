@@ -147,3 +147,14 @@ Ao tocar no +, abrir um pequeno menu de ações reais:
 - “Nova página” → abrir a criação editorial com tipo page.
 
 As duas ações devem encaminhar ao fluxo editorial completo descrito acima, sem criar ou publicar imediatamente. O usuário ainda escolhe explicitamente o Blogger de destino e conclui os passos de pesquisa, Claude, Hero, carrossel, prévia e salvamento privado. O menu deve fechar ao selecionar uma ação ou tocar fora. Não pode ocultar controles, bloquear o menu lateral ou ficar atrás de modais. O botão é parte do shell compartilhado, não uma implementação visual isolada em uma única tela.
+
+## Regra de posicionamento de CSS e JavaScript (obrigatória)
+
+- O padrão de montagem/exportação mantém o HTML do conteúdo primeiro e os recursos técnicos globais no final: CSS global no final do pacote HTML e JavaScript global depois do CSS, também no final. Nunca inserir CSS ou JavaScript no início por padrão.
+- A interface oferece uma preferência explícita para a posição do CSS, apresentada como opções mutuamente exclusivas (radio/caixa de seleção única): `Início do HTML`, `Embaixo do Hero` e `Final do HTML`. A opção inicial e o fallback são `Final do HTML`.
+- A preferência é persistida no rascunho e na versão exportada; deve ser validada no servidor, não apenas no navegador. Rascunhos antigos sem preferência usam `Final do HTML`.
+- JavaScript permanece no final do HTML, após o CSS, por padrão e não recebe seletor de posição nesta etapa. Scripts globais devem manter carregamento deferido/idempotente e não podem ser movidos para antes da marcação que utilizam.
+- A opção `Embaixo do Hero` só é aplicável quando o slot Hero existe e está identificado na arquitetura. Se não houver Hero, desabilitar essa opção e explicar o motivo; nunca deslocar o CSS silenciosamente para outro local.
+- A opção `Início do HTML` só pode ser aplicada ao ponto de inserção definido pelo renderizador, sem quebrar a ordem do documento nem duplicar estilos. A montagem deve manter uma única inclusão da biblioteca global.
+- A posição escolhida não altera a arquitetura capturada, não copia CSS/JS bruto do HTML modelo e não permite código inline arbitrário vindo do Claude. A prévia continua sem executar JavaScript.
+- Testes obrigatórios: padrão final; seleção das três posições; ausência de Hero; persistência após recarregar/editar rascunho; exportação consistente; CSS/JS sem duplicação; JavaScript sempre no final; regressão de responsividade e prévia segura.
