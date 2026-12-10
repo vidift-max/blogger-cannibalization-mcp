@@ -269,7 +269,7 @@ function oauthStateFailureReason(state) {
 
 const cookieOptions = {
   httpOnly: true,
-  secure: process.env.COOKIE_SECURE === 'true',
+  secure: process.env.NODE_ENV === 'production' || process.env.COOKIE_SECURE === 'true',
   sameSite: 'lax',
   path: '/'
 };
