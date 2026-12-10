@@ -33,4 +33,6 @@ test('uses safe defaults for unsupported modes and content types', () => {
   assert.match(result.prompt_for_chatgpt, /Additional user instructions: <bad>/);
 });
 
-test('requires a selected Blogger for research prompts', () => {\n  assert.throws(() => buildChatGptEditorialPrompt({}), /blog_selection_required/);\n});\n
+test('requires a selected Blogger for research prompts', () => {
+  assert.throws(() => buildChatGptEditorialPrompt({}), /blog_selection_required/);
+});
