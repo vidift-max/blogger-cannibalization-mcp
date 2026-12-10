@@ -1548,6 +1548,7 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
     const contentType = String(req.body?.contentType || 'article');
     const requestedBlogId = req.body?.blogId ? String(req.body.blogId) : '';
     if (!topic) return res.status(400).json({ error: 'topic_required' });
+    if (typeof req.body?.researchContext === 'string' && req.body.researchContext.length > 12000) return res.status(400).json({ error: 'research_context_too_large', message: 'O resultado do ChatGPT deve ter no máximo 12.000 caracteres.' });
     if (!['article', 'page'].includes(contentType)) return res.status(400).json({ error: 'invalid_content_type' });
     if (!/^[1-9]\d*$/.test(requestedBlogId)) return res.status(400).json({ error: 'blog_selection_required', message: 'Selecione o Blogger de destino antes de preparar o briefing.' });
 
@@ -1665,7 +1666,7 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
       );
       architecture = activeArchitecture.rows[0] || null;
     }
-    const pkg = buildClaudeEditorialPackage({ topic, contentType, targetBlog, blogs: [targetBlog], brief, sources, architecture });
+    const pkg = buildClaudeEditorialPackage({ topic, contentType, targetBlog, blogs: [targetBlog], brief, sources, architecture, researchContext: req.body?.researchContext });
     res.setHeader('Cache-Control', 'no-store');
     return res.json({
       package: pkg,
