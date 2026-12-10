@@ -405,7 +405,7 @@ async function runEnabledFeedChecks(userId, onlyBlogId = null) {
        ORDER BY created_at DESC, id DESC
        LIMIT 1
      ) setting ON setting.event_type='feed_monitoring_enabled'
-     WHERE b.user_id=$1 AND ($2::bigint IS NULL OR b.id=$2)
+     WHERE b.user_id=$1 AND b.is_active=TRUE AND ($2::bigint IS NULL OR b.id=$2)
      ORDER BY b.id`,
     [userId, onlyBlogId]
   );
@@ -468,10 +468,24 @@ const bloggerSync = createBloggerSyncService({
 });
 
 export async function refreshBloggerCatalog(userId, bloggerBlogId = null) {
-  const result = bloggerBlogId
-    ? await bloggerSync.syncBlog(userId, bloggerBlogId)
-    : await bloggerSync.syncAllBlogs(userId);
-  if (!result.error && Number(result.failed_blogs || 0) === 0) await runEnabledFeedChecks(userId, null);
+  let selectedBlogId = bloggerBlogId;
+  if (!selectedBlogId) {
+    const active = await query(
+      'SELECT id FROM blogs WHERE user_id=$1 AND is_active=TRUE LIMIT 1',
+      [userId]
+    );
+    if (!active.rowCount) return { error: 'active_blog_not_selected', total_blogs: 0, successful_blogs: 0, failed_blogs: 0 };
+    selectedBlogId = String(active.rows[0].id);
+  }
+  const ownedActive = await query(
+    'SELECT id FROM blogs WHERE user_id=$1 AND id=$2 AND is_active=TRUE',
+    [userId, selectedBlogId]
+  );
+  if (!ownedActive.rowCount) return { error: 'active_blog_not_selected_or_not_owned', total_blogs: 0, successful_blogs: 0, failed_blogs: 0 };
+  const result = await bloggerSync.syncBlog(userId, selectedBlogId);
+  if (!result.error && Number(result.failed_blogs || 0) === 0) {
+    await runEnabledFeedChecks(userId, selectedBlogId);
+  }
   return result;
 }
 
