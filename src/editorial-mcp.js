@@ -17,7 +17,6 @@ import {
 import { refreshBloggerCatalog } from './routes.js';
 
 const MAX_RESULTS = 20;
-const EXPECTED_EDITORIAL_BLOGS = 9;
 
 async function loadCorpus(userId) {
   const blogsResult = await dbQuery(
@@ -131,7 +130,7 @@ function corpusFreshness(blogs) {
 }
 
 export function syncMatchesCatalog(sync, blogs) {
-  const expected = EXPECTED_EDITORIAL_BLOGS;
+  const expected = Array.isArray(blogs) ? blogs.length : 0;
   return Array.isArray(blogs) && blogs.length === expected
     && Number(sync?.discovered_blogs) === expected
     && Number(sync?.total_blogs) === expected
@@ -202,7 +201,7 @@ function createServer() {
   });
 
   server.registerTool('search_editorial_catalog', {
-    title: 'Search the nine-blog editorial catalog',
+    title: 'Search the connected editorial catalog',
     description: 'Searches the synchronized articles and pages across every blog belonging to the authenticated editorial account.',
     inputSchema: {
       query: z.string().min(1).max(500),
