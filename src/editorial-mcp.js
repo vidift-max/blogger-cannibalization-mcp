@@ -169,7 +169,7 @@ function createServer(userId) {
     { name: 'blogger-editorial-central', version: '2.1.0' },
     {
       capabilities: { tools: {} },
-      instructions: "MANDATORY EDITORIAL RULE: Before researching, browsing for, selecting, or drafting any story, call get_editorial_brief first. It refreshes and analyzes only the single Blogger currently selected as active in this customer's workspace, including every synchronized article and page in that Blogger. Never mix another connected Blogger into this editorial comparison. When the user changes the active Blogger, subsequent calls automatically use the newly selected Blogger. Do not begin external research if the selected Blogger fails to sync, its catalog is stale/unknown, or editorial_decision_safe is false. Never read or disclose another customer's data."
+      instructions: "MANDATORY EDITORIAL RULE: Before researching, browsing for, selecting, or drafting any story, call get_editorial_brief first. It refreshes and analyzes only the single Blogger currently selected as active in this customer workspace, including every synchronized article and page in that Blogger. Never mix another connected Blogger into this editorial comparison. When the user changes the active Blogger, subsequent calls automatically use the newly selected Blogger. Do not begin external research if the selected Blogger fails to sync, its catalog is stale/unknown, or editorial_decision_safe is false. Never read or disclose another customer's data."
     }
   );
 
@@ -332,7 +332,7 @@ function createServer(userId) {
 
   server.registerTool('get_editorial_brief', {
     title: 'Get a complete editorial brief',
-    description: 'MANDATORY PRE-SEARCH GATE: call this tool before researching or selecting any finance/business news story. It refreshes only the Blogger currently selected in the customer's workspace, then reports existing article/page coverage, cannibalization risks inside that Blogger, occupied topics, and safe differentiated angles. If the selected Blogger fails to sync or freshness is not fresh, do not proceed with external news research.',
+    description: 'MANDATORY PRE-SEARCH GATE: call this tool before researching or selecting any finance/business news story. It refreshes only the Blogger currently selected in the customer workspace, then reports existing article/page coverage, cannibalization risks inside that Blogger, occupied topics, and safe differentiated angles. If the selected Blogger fails to sync or freshness is not fresh, do not proceed with external news research.',
     inputSchema: { query: z.string().min(1).max(500), title: z.string().max(300).optional() }
   }, async ({ query: queryText, title }) => {
     const { blogs, corpus, refreshed_at, sync } = await refreshAndLoadCorpus(userId);
