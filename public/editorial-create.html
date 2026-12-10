@@ -93,6 +93,13 @@
   <section id="chatgptPromptPanel" class="card editorial-card">
     <h2>3. Prompt para ChatGPT — pesquisa editorial</h2>
     <p class="muted">Copie este prompt e envie ao ChatGPT. Ele deverá consultar primeiro o Blogger Editorial Central MCP, examinar o catálogo atualizado de artigos e páginas e somente depois pesquisar notícias externas. Após sua escolha, ele devolverá um prompt final pronto para você usar no Claude.</p>
+    <aside id="feedMonitorReminder" class="notice" role="status" aria-live="polite">
+      <strong>Antes de copiar o prompt: ative o Monitoramento automático do feed.</strong>
+      <p>Isso permite analisar os artigos e páginas dos seus blogs antes de escolher e pesquisar uma notícia externa, reduzindo o risco de pauta repetida e canibalização. Selecione um blog para conferir o estado e ativar o monitoramento.</p>
+      <p id="feedMonitorStatus" class="status">Selecione um blog para verificar o monitoramento.</p>
+      <button id="enableFeedMonitor" type="button" class="secondary-button" disabled>Ativar monitoramento do feed</button>
+      <a href="/blogs.html">Abrir gerenciamento dos blogs</a>
+    </aside>
     <button id="generateChatGptPrompt" type="button">Preparar prompt para ChatGPT</button>
     <label for="chatgptPrompt">Prompt para ChatGPT</label>
     <textarea id="chatgptPrompt" rows="20" readonly placeholder="Escolha data, idioma, categoria e mercado; depois toque em Preparar prompt para ChatGPT."></textarea>
