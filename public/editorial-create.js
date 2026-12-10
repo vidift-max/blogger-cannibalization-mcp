@@ -78,7 +78,31 @@
       return false;
     }
   }
-  $('blogSelect').addEventListener('change', refreshFeedMonitor);
+  $('blogSelect').addEventListener('change', () => {
+    // A prompt, research response or preview belongs to exactly one selected Blogger.
+    // Clear dependent state before checking the newly selected blog to prevent cross-blog reuse.
+    feedMonitorReady = false;
+    $('chatgptPrompt').value = '';
+    $('chatgptResearchResult').value = '';
+    $('claudePrompt').value = '';
+    $('claudeResponse').value = '';
+    $('briefPanel').hidden = true;
+    $('catalogSummary').textContent = '';
+    $('briefSummary').replaceChildren();
+    $('catalogReview').replaceChildren();
+    $('chatgptPromptStatus').textContent = 'Blogger alterado. Gere um novo prompt de pesquisa para o blog selecionado.';
+    $('chatgptResearchResultStatus').textContent = 'A resposta anterior foi limpa porque pertencia ao Blogger anterior.';
+    $('packageStatus').textContent = 'Blogger alterado. Gere novamente o briefing para analisar somente o catálogo selecionado.';
+    validatedContent = null;
+    currentDraftId = null;
+    previewAssetLibraryVersionId = null;
+    previewHtmlArchitectureVersionId = null;
+    $('previewPanel').hidden = true;
+    $('editorialPreview').srcdoc = '';
+    $('htmlDocument').value = '';
+    $('validationPreview').hidden = true;
+    refreshFeedMonitor();
+  });
   $('enableFeedMonitor').addEventListener('click', async () => {
     const selectedBlogId = $('blogSelect').value;
     const targets = knownBlogs.filter(blog => String(blog.id) === String(selectedBlogId));
