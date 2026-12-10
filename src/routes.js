@@ -2687,7 +2687,7 @@ router.get('/blogs/:blogId/feed-monitor', currentUser, async (req, res, next) =>
       return res.status(400).json({ error: 'invalid_blog_id' });
     }
     const owned = await query(
-      'SELECT id,name FROM blogs WHERE id=$1 AND user_id=$2 AND is_active=TRUE',
+      'SELECT id,name FROM blogs WHERE id=$1 AND user_id=$2',
       [req.params.blogId, req.user.id]
     );
     if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
