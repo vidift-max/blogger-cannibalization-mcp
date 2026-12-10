@@ -84,7 +84,7 @@ test('feed monitoring covers synchronized Blogger articles and pages on enable a
   assert.match(routes, /document_type \+ ':' \+ String\(item\.id\)/);
   assert.match(routes, /const findings = analyzePosts\(analysisDocuments\)/);
   assert.match(routes, /const feedChecks = Number\(result\.failed_blogs \|\| 0\) === 0 \? await runEnabledFeedChecks\(req\.user\.id, blogId\)/);
-  assert.match(routes, /const feedChecks = Number\(result\.failed_blogs \|\| 0\) === 0 \? await runEnabledFeedChecks\(req\.user\.id\)/);
+  assert.match(routes, /const feedChecks = Number\(result\.failed_blogs \|\| 0\) === 0\s*\? await runEnabledFeedChecks\(req\.user\.id, activeBlogId\)/);
 });
 
 test('Claude package gate treats a latest disabled monitoring event as not enabled', async () => {
@@ -96,14 +96,14 @@ test('Claude package gate treats a latest disabled monitoring event as not enabl
   assert.match(handler, /event_type IN \('feed_monitoring_enabled','feed_monitoring_disabled'\)/);
 });
 
-test('Claude package endpoint enforces completed feed monitoring for all nine blogs server-side', async () => {
+test('Claude package endpoint enforces completed feed monitoring for the selected active Blogger server-side', async () => {
   const routes = await readFile(new URL('../src/routes.js', import.meta.url), 'utf8');
   const start = routes.indexOf("router.post('/editorial/claude-package'");
   const end = routes.indexOf("router.post('/editorial/validate-claude-response'", start);
   const handler = routes.slice(start, end);
   assert.match(handler, /editorial_feed_monitoring_not_ready/);
   assert.match(handler, /monitoringReady/);
-  assert.match(handler, /readiness\.expected_blogs/);
+  assert.match(handler, /readiness\.expected_blogs/);\n  assert.match(handler, /WHERE b\.user_id=\$1 AND b\.is_active=TRUE/);
   assert.match(handler, /feed_monitoring_enabled/);
   assert.match(handler, /feed_monitoring_disabled/);
   assert.match(handler, /feed_monitoring_check/);
@@ -119,7 +119,7 @@ test('ChatGPT prompt generation and copying are blocked until feed monitoring is
   assert.match(script, /item\.state\.lastCheck\?\.created_at/);
   assert.match(script, /checkedAt < changedAt/);
   assert.match(script, /knownBlogs/);
-  assert.match(script, /recomendação automática exige todos os blogs ativos/i);
+  assert.match(script, /recomendação automática exige monitoramento do Blogger selecionado/i);
   assert.match(script, /if \(!await refreshFeedMonitor\(\)\) throw new Error/);
   assert.match(script, /Cópia bloqueada: ative o monitoramento/);
   assert.match(script, /\$\('generateChatGptPrompt'\)\.disabled = !feedMonitorReady/);
