@@ -58,3 +58,26 @@ Latest validated head: `150427d0fac7968d1645b8e18cd6d2be44013575`.
 - Editorial Central CI and Legacy PostgreSQL Restore Integration: passed.
 
 These tests validate disposable CI databases only. Production Neon has not been migrated, and the Render service/Cloudflare Worker have not been deployed from this branch.
+
+
+## Active Blogger selection and persistent feed monitoring
+
+Implementation prepared in migration `025_active_blogger_selection.sql`:
+
+- `blogs.is_active` stores the customer's selected Blogger.
+- A partial unique index permits at most one active Blogger per customer.
+- Existing customers with exactly one connected blog are selected automatically. Customers with multiple connected blogs are left unselected and must choose; no arbitrary blog is selected.
+- The selected blog is changed through authenticated, CSRF-protected `PUT /api/blogs/active`; ownership is checked in the same transaction.
+- `GET /api/blogs` returns the saved active blog ID and does not import post/page content while discovering account blog metadata.
+- `POST /api/blogs/active/sync` synchronizes only the selected Blogger after the user changes selection.
+- Feed-monitoring checks and toggle operations are restricted to the active Blogger. Existing monitoring history and catalog data for other blogs are preserved.
+- The scheduled sync query selects only active blogs and passes the internal blog row ID to the tenant-scoped refresh path.
+- MCP catalog tools and the editorial briefing corpus are restricted to the active Blogger. The previous nine-blog readiness gate is replaced by the selected catalog's readiness.
+
+Important boundaries:
+
+- The migration is committed to this Draft PR only. It has NOT been applied to Neon production.
+- No Render or Cloudflare deployment has been performed.
+- No Blogger content has been modified or published.
+- Feed checks are currently the application's local editorial analysis triggered after sync. MCP makes the active catalog available to ChatGPT when the user invokes the connected MCP workflow; this does not mean the OpenAI API runs unattended or incur automatic token charges. A future unattended ChatGPT analysis service would require a separately approved API integration and cost controls.
+- A broad audit is still required to make every legacy dashboard/API route and every page in the UI consistently honor the active Blogger. This implementation covers selection, scheduled sync, feed monitoring, MCP, and editorial briefing paths, not yet every legacy operation.
