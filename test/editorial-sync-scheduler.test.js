@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runEditorialSyncBatch } from '../src/editorial-sync-scheduler.js';
 
-test('scheduled sync processes only each tenant's selected active Blogger in a bounded batch', async () => {
+test("scheduled sync processes only each tenant's selected active Blogger in a bounded batch", async () => {
   let captured;
   const refreshed = [];
   const result = await runEditorialSyncBatch({
