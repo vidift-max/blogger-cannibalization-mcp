@@ -612,8 +612,21 @@
       $('htmlArchitecturePreview').hidden = false;
       analyzedArchitectureReady = true;
       $('saveHtmlArchitecture').disabled = false;
+      const featureLabels = [
+        ['has_hero_image', 'imagem principal'],
+        ['has_image_preload', 'preload da imagem principal'],
+        ['has_carousel', 'carrossel'],
+        ['has_quiz', 'quiz'],
+        ['has_interactive_scripts', 'scripts interativos'],
+        ['has_responsive_rules', 'regras responsivas']
+      ];
+      const detectedFeatures = featureLabels
+        .filter(([key]) => architecture.inventory[key] === true)
+        .map(([, label]) => label);
       status.textContent = 'Estrutura examinada: ' + architecture.inventory.element_count + ' elementos e ' +
-        architecture.inventory.detected_components.length + ' classes de componentes reconhecidas. Nenhum texto editorial, link ou URL de imagem foi incluído no resultado.';
+        architecture.inventory.detected_components.length + ' classes de componentes reconhecidas. ' +
+        (detectedFeatures.length ? 'Recursos identificados: ' + detectedFeatures.join(', ') + '. ' : 'Nenhum recurso opcional foi identificado. ') +
+        'Nenhum texto editorial, código, link ou URL do modelo foi armazenado.';
     } catch (error) {
       status.textContent = error.message;
     } finally {
