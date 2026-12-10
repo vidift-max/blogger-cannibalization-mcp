@@ -17,6 +17,7 @@ import {
 import { refreshBloggerCatalog } from './routes.js';
 
 const MAX_RESULTS = 20;
+const EXPECTED_EDITORIAL_BLOGS = 9;
 
 async function loadCorpus(userId) {
   const blogsResult = await dbQuery(
@@ -130,8 +131,9 @@ function corpusFreshness(blogs) {
 }
 
 export function syncMatchesCatalog(sync, blogs) {
-  const expected = blogs.length;
-  return Number(sync?.discovered_blogs) === expected
+  const expected = EXPECTED_EDITORIAL_BLOGS;
+  return Array.isArray(blogs) && blogs.length === expected
+    && Number(sync?.discovered_blogs) === expected
     && Number(sync?.total_blogs) === expected
     && Number(sync?.successful_blogs) === expected
     && Number(sync?.failed_blogs || 0) === 0;
