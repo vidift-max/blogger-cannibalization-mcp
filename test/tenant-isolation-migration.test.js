@@ -6,6 +6,10 @@ const migration = await readFile(
   new URL('../db/migrations/022_tenant_isolation_constraints.sql', import.meta.url),
   'utf8'
 );
+const activeBloggerMigration = await readFile(
+  new URL('../db/migrations/025_active_blogger_selection.sql', import.meta.url),
+  'utf8'
+);
 
 test('tenant isolation migration adds owner-scoped composite foreign keys', () => {
   for (const constraint of [
@@ -81,4 +85,12 @@ test('plan entitlements are data-driven and subscription events are idempotent',
   assert.match(plansMigration, /UNIQUE\(provider,provider_event_id\)/);
   assert.match(plansMigration, /UNIQUE\(user_id,metric,period_start\)/);
   assert.doesNotMatch(plansMigration, /stripe|paddle|paypal/i);
+});
+
+test('active Blogger migration defaults to no selection and permits only one active blog per user', () => {
+  assert.match(activeBloggerMigration, /ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT FALSE/);
+  assert.match(activeBloggerMigration, /CREATE UNIQUE INDEX IF NOT EXISTS blogs_one_active_per_user_idx/);
+  assert.match(activeBloggerMigration, /ON blogs\(user_id\)\s+WHERE is_active = TRUE/);
+  assert.doesNotMatch(activeBloggerMigration, /\bDELETE\s+FROM\b/i);
+  assert.doesNotMatch(activeBloggerMigration, /SET is_active\s*=\s*TRUE/i);
 });
