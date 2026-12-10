@@ -90,7 +90,7 @@ export function buildChatGptEditorialPrompt(input = {}) {
     'DESTINATION CONTENT TYPE: ' + outputType + '. Produce the corresponding article or page, not the other format.',
     topic ? 'TOPIC TO INVESTIGATE: ' + topic : 'If the user has not supplied a topic, propose differentiated story opportunities based on the selected category and market.',
     targetBlog ? 'DESTINATION BLOG: ' + targetBlog + (targetBlogUrl ? ' (' + targetBlogUrl + ')' : '') + '. This is the active destination only; analyze the entire same-account catalog.' : 'Use the authenticated account active Blogger only as the default destination; analyze every connected Blogger in that account.',
-    accessMode === 'manual' ? 'CATALOG SNAPSHOT — customer-owned, read-only context supplied by the application:\\n' + JSON.stringify(catalogContext, null, 2) : 'MCP ACCESS: use only the connected credential belonging to this customer; never ask the user to paste a secret token into this prompt.',
+    accessMode === 'manual' ? 'CATALOG SNAPSHOT — customer-owned, read-only context supplied by the application:\n' + JSON.stringify(catalogContext, null, 2) : 'MCP ACCESS: use only the connected credential belonging to this customer; never ask the user to paste a secret token into this prompt.',
     dateInstruction,
     extra ? 'Additional user instructions: ' + extra : ''
   ].filter(Boolean).join('\n\n');
