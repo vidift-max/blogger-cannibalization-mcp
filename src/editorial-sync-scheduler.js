@@ -29,7 +29,7 @@ export async function runEditorialSyncBatch({
       const result = await refresh(userId);
       results.push({
         user_id: userId,
-        status: result?.error ? 'error' : 'success',
+        status: result?.error ? 'error' : Number(result?.failed_blogs || 0) > 0 ? 'partial' : 'success',
         error: result?.error || null,
         total_blogs: Number(result?.total_blogs || 0),
         successful_blogs: Number(result?.successful_blogs || 0),
@@ -45,7 +45,7 @@ export async function runEditorialSyncBatch({
     batch_size: limit,
     processed_users: results.length,
     successful_users: results.filter(item => item.status === 'success').length,
-    failed_users: results.filter(item => item.status === 'error').length,
+    failed_users: results.filter(item => item.status === 'error' || item.status === 'partial').length,\n    partial_users: results.filter(item => item.status === 'partial').length,
     results
   };
 }
