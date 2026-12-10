@@ -40,3 +40,12 @@ test('tenant constraints are validated after creation and migration never delete
   assert.match(migration, /VALIDATE CONSTRAINT/);
   assert.doesNotMatch(migration, /\bDELETE\s+FROM\b/i);
 });
+
+test('correction batch item creation writes the authenticated owner ID', async () => {
+  const route = await readFile(
+    new URL('../src/correction-batches.js', import.meta.url),
+    'utf8'
+  );
+  assert.match(route, /INSERT INTO correction_batch_items\s*\([\s\S]*?original_html,\s*user_id\s*\)/);
+  assert.match(route, /post\.content_html \|\| '',\s*req\.user\.id/);
+});
