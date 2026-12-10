@@ -100,3 +100,12 @@ test("scheduled handler invokes the configured endpoint", async () => {
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test('Wrangler previews use a deliberately invalid sync URL and cannot call production', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const config = await readFile(new URL('../wrangler.toml', import.meta.url), 'utf8');
+  assert.match(config, /\[previews\.vars\]/);
+  assert.match(config, /EDITORIAL_SYNC_URL = "https:\/\/preview\.invalid\/internal\/editorial-sync"/);
+  assert.doesNotMatch(config, /\[previews\.vars\][\s\S]*?EDITORIAL_SYNC_TOKEN/);
+});
