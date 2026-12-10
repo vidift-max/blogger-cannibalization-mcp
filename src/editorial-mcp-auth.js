@@ -79,3 +79,13 @@ export function editorialUseWarning(status) {
   if (status === 'stale') return 'Editorial corpus is stale. Refresh the Blogger catalog before relying on this result.';
   return 'Editorial corpus freshness is unknown. Refresh the Blogger catalog before relying on this result.';
 }
+
+export function authorizeEditorialSyncRequest(req, env = process.env) {
+  const token = typeof env.EDITORIAL_SYNC_SERVICE_TOKEN === 'string' && env.EDITORIAL_SYNC_SERVICE_TOKEN.trim()
+    ? env.EDITORIAL_SYNC_SERVICE_TOKEN.trim()
+    : typeof env.MCP_EDITORIAL_TOKEN === 'string' ? env.MCP_EDITORIAL_TOKEN.trim() : '';
+  if (!token) return false;
+  const match = /^Bearer ([^\s]+)$/i.exec(String(req.headers?.authorization || ''));
+  if (!match) return false;
+  return safeEqual(sha256(match[1]), sha256(token));
+}
