@@ -153,13 +153,13 @@ function createServer(userId) {
     { name: 'blogger-editorial-central', version: '2.1.0' },
     {
       capabilities: { tools: {} },
-      instructions: 'MANDATORY EDITORIAL RULE: Before researching, browsing for, selecting, or drafting any finance/business news story for the connected Blogger blogs, call get_editorial_brief first. That tool refreshes the connected Blogger catalog, then reports existing articles/pages, overlap, occupied topics, and differentiated angles. Do not begin external news research if refresh fails, any connected blog is missing from the current Blogger discovery, any blog sync fails, freshness is stale/unknown, or editorial_decision_safe is false. Never claim the feed was checked unless this tool returned successfully in the current request.'
+      instructions: 'MANDATORY EDITORIAL RULE: Before researching, browsing for, selecting, or drafting any finance/business news story for the selected active Blogger, call get_editorial_brief first. That tool refreshes the selected Blogger catalog, then reports existing articles/pages, overlap, occupied topics, and differentiated angles. Do not begin external news research if refresh fails, the selected Blogger is missing from the current Blogger discovery, any blog sync fails, freshness is stale/unknown, or editorial_decision_safe is false. Never claim the feed was checked unless this tool returned successfully in the current request.'
     }
   );
 
   server.registerTool('list_blogs', {
-    title: 'List connected Blogger blogs',
-    description: 'Lists all Blogger blogs owned by the authenticated editorial account and their latest sync state.',
+    title: 'List the active Blogger',
+    description: 'Lists only the Blogger selected as active by the authenticated account and its latest sync state.',
     inputSchema: {}
   }, async () => {
     const userId = userId;
@@ -192,7 +192,7 @@ function createServer(userId) {
 
   server.registerTool('refresh_blog', {
     title: 'Refresh a Blogger blog',
-    description: 'Synchronizes one selected blog, or all connected blogs when blog_id is omitted. Preserves historical records for missing Blogger documents.',
+    description: 'Synchronizes only the authenticated account's active Blogger. A supplied blog_id must identify that same active blog. Preserves historical records for missing Blogger documents.',
     inputSchema: { blog_id: z.string().min(1).max(200).optional() }
   }, async ({ blog_id }) => {
     const userId = userId;
@@ -202,7 +202,7 @@ function createServer(userId) {
 
   server.registerTool('search_editorial_catalog', {
     title: 'Search the connected editorial catalog',
-    description: 'Searches the synchronized articles and pages across every blog belonging to the authenticated editorial account.',
+    description: 'Searches synchronized articles and pages from only the authenticated account's active Blogger.',
     inputSchema: {
       query: z.string().min(1).max(500),
       limit: z.number().int().min(1).max(MAX_RESULTS).optional()
@@ -245,7 +245,7 @@ function createServer(userId) {
 
   server.registerTool('find_related_articles', {
     title: 'Find related editorial documents',
-    description: 'Finds related documents across all connected blogs using title, body, and label evidence.',
+    description: 'Finds related documents within the active Blogger using title, body, and label evidence.',
     inputSchema: {
       document_id: z.string().min(1).max(30),
       document_type: z.enum(['article', 'page']),
@@ -324,7 +324,7 @@ function createServer(userId) {
 
   server.registerTool('get_editorial_brief', {
     title: 'Get a complete editorial brief',
-    description: 'MANDATORY PRE-SEARCH GATE: call this tool before researching or selecting any finance/business news story. It refreshes all connected Blogger blogs first, then reports existing coverage, cannibalization risks, occupied topics, and safe differentiated angles. If refresh fails, any connected blog is missing from the current Blogger discovery, any blog sync fails, or freshness is not fresh, do not proceed with external news research.',
+    description: 'MANDATORY PRE-SEARCH GATE: call this tool before researching or selecting any finance/business news story. It refreshes only the active Blogger first, then reports existing coverage, cannibalization risks, occupied topics, and safe differentiated angles. If refresh fails, the active Blogger is missing from the current Blogger discovery, any blog sync fails, or freshness is not fresh, do not proceed with external news research.',
     inputSchema: { query: z.string().min(1).max(500), title: z.string().max(300).optional() }
   }, async ({ query: queryText, title }) => {
     const userId = userId;
