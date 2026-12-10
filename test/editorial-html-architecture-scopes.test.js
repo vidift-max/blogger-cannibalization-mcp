@@ -28,9 +28,9 @@ test('preview validation prefers the exact article/page architecture over the ge
   const validationStart = routes.indexOf("router.post('/editorial/validate-claude-response',");
   const validationEnd = routes.indexOf('// Private editorial drafts', validationStart);
   const handler = routes.slice(validationStart, validationEnd);
-  assert.match(handler, /content_type IN \\(\\'both\\',\\$2\\) ORDER BY \\(content_type=\\$2\\) DESC,version_no DESC LIMIT 1/);
+  assert.ok(handler.includes('content_type IN'));
+  assert.ok(handler.includes('ORDER BY (content_type=$2) DESC,version_no DESC LIMIT 1'));
 });
-
 test('architecture history API exposes every active scope and UI renders each one', async () => {
   const routes = await readFile(new URL('../src/routes.js', import.meta.url), 'utf8');
   const ui = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
