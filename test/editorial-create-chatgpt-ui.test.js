@@ -12,6 +12,8 @@ test('editorial creation screen presents Claude first and ChatGPT research secon
   }
   assert.match(html, /PROMPT FINAL PARA CLAUDE|ChatGPT/);
   assert.match(html, /Monitoramento automático do feed/);
+  assert.match(html, /Selecione o Blogger de destino/);
+  assert.doesNotMatch(html, /Recomendação automática/);
   assert.match(html, /id="feedMonitorStatus"/);
   assert.match(html, /id="enableFeedMonitor"/);
   assert.ok(html.indexOf('id="htmlArchitectureSource"') < html.indexOf('id="claudePrompt"'));
