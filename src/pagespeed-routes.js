@@ -58,7 +58,9 @@ function publicBatch(row) {
 const BATCH_SELECT = `SELECT b.*,
   (SELECT count(*) FROM pagespeed_batch_items i WHERE i.batch_id=b.id AND i.status='pending') AS pending_items,
   (SELECT count(*) FROM pagespeed_batch_items i WHERE i.batch_id=b.id AND i.status='running') AS running_items
-  FROM pagespeed_batches b WHERE b.id=$1 AND b.user_id=$2`;
+  FROM pagespeed_batches b
+  JOIN blogs blog ON blog.id=b.blog_id AND blog.user_id=b.user_id AND blog.is_active=TRUE
+  WHERE b.id=$1 AND b.user_id=$2`;
 
 export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }) {
   const router = express.Router();
@@ -193,7 +195,9 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
     let claimed;
     try {
       if (!/^[1-9]\d*$/.test(String(req.params.id))) return res.status(400).json({ error: 'invalid_batch_id' });
-      const owned = await query('SELECT id,blog_id FROM pagespeed_batches WHERE id=$1 AND user_id=$2', [req.params.id, req.user.id]);
+      const owned = await query(`SELECT pb.id,pb.blog_id FROM pagespeed_batches pb
+        JOIN blogs b ON b.id=pb.blog_id AND b.user_id=pb.user_id AND b.is_active=TRUE
+        WHERE pb.id=$1 AND pb.user_id=$2`, [req.params.id, req.user.id]);
       if (!owned.rowCount) return res.status(404).json({ error: 'pagespeed_batch_not_found' });
       if (!rateLimit(req.user.id)) return res.status(429).json({ error: 'pagespeed_rate_limited' });
       await query(`UPDATE pagespeed_batch_items SET status='pending',started_at=NULL WHERE batch_id=$1 AND user_id=$2 AND status='running' AND started_at < now() - interval '3 minutes'`, [req.params.id, req.user.id]);
