@@ -66,7 +66,7 @@ Implementation prepared in migration `025_active_blogger_selection.sql`:
 
 - `blogs.is_active` stores the customer's selected Blogger.
 - A partial unique index permits at most one active Blogger per customer.
-- Existing customers with exactly one connected blog are selected automatically. Customers with multiple connected blogs are left unselected and must choose; no arbitrary blog is selected.
+- Every customer, including accounts with only one connected blog, must explicitly choose; the migration never auto-selects a blog.
 - The selected blog is changed through authenticated, CSRF-protected `PUT /api/blogs/active`; ownership is checked in the same transaction.
 - `GET /api/blogs` returns the saved active blog ID and does not import post/page content while discovering account blog metadata.
 - `POST /api/blogs/active/sync` synchronizes only the selected Blogger after the user changes selection.
