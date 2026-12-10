@@ -1685,7 +1685,7 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
     return res.json({
       package: pkg,
       catalog: { blogs: blogs.length, documents: corpus.length, blogs_needing_sync: readiness.blogs_needing_sync, sync: readiness.sync },
-      editorial_warning: 'Todos os blogs conectados estão sincronizados nos últimos 7 dias. Revise os conteúdos relacionados antes de enviar ao Claude.'
+      editorial_warning: 'O Blogger ativo está sincronizado. Revise os conteúdos relacionados antes de enviar ao Claude.'
     });
   } catch (error) { next(error); }
 });
@@ -2743,7 +2743,7 @@ router.get(
       const owned = await query(
         `SELECT blogger_blog_id, name, url
          FROM blogs
-         WHERE id=$1 AND user_id=$2`,
+         WHERE id=$1 AND user_id=$2 AND is_active=TRUE`,
         [
           req.params.blogId,
           req.user.id
@@ -2801,7 +2801,7 @@ router.post(
       const owned = await query(
         `SELECT id,blogger_blog_id
          FROM blogs
-         WHERE id=$1 AND user_id=$2`,
+         WHERE id=$1 AND user_id=$2 AND is_active=TRUE`,
         [
           req.params.blogId,
           req.user.id
@@ -2910,7 +2910,7 @@ router.post(
     try {
       const blogsResult = await query(
         `SELECT id, name, url, sync_status, synced_at
-         FROM blogs WHERE user_id=$1 ORDER BY id`,
+         FROM blogs WHERE user_id=$1 AND is_active=TRUE ORDER BY id`,
         [req.user.id]
       );
       if (!blogsResult.rowCount) {
@@ -2920,7 +2920,7 @@ router.post(
       if (incomplete.length) {
         return res.status(409).json({
           error: 'catalog_sync_incomplete',
-          message: 'A comparação cruzada exige que todos os blogs estejam sincronizados com sucesso.',
+          message: 'A análise desta tela considera somente o Blogger ativo.',
           blogs: incomplete.map(blog => ({ id: blog.id, name: blog.name, sync_status: blog.sync_status }))
         });
       }
@@ -2929,7 +2929,7 @@ router.post(
                 p.title, p.url, p.content_html, p.content_text
          FROM posts p
          JOIN blogs b ON b.id=p.blog_id AND b.user_id=p.user_id
-         WHERE p.user_id=$1 AND p.availability_status='available'
+         WHERE p.user_id=$1 AND b.is_active=TRUE AND p.availability_status='available'
          ORDER BY p.blog_id, p.id LIMIT 2001`,
         [req.user.id]
       );
