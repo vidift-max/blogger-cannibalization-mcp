@@ -18,3 +18,12 @@ test('legacy sync-all endpoint requires and synchronizes only the active Blogger
   assert.doesNotMatch(route, /refreshBloggerCatalog\(req\.user\.id\s*\)/);
   assert.doesNotMatch(route, /runEnabledFeedChecks\(req\.user\.id\s*\)/);
 });
+
+test('sync status history contains only runs from the active Blogger', () => {
+  const start = routes.indexOf("router.get('/sync/status'");
+  const end = routes.indexOf("\n});", start);
+  assert.notEqual(start, -1);
+  const route = routes.slice(start, end);
+  assert.match(route, /INNER JOIN blogs b ON b\.id=r\.blog_id AND b\.user_id=r\.user_id AND b\.is_active=TRUE/);
+  assert.doesNotMatch(route, /LEFT JOIN blogs b ON b\.id=r\.blog_id/);
+});
