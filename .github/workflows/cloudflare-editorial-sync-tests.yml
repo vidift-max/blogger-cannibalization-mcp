@@ -12,6 +12,7 @@ on:
     branches:
       - feat/cloudflare-editorial-catalog-sync
       - security/tenant-isolation-hardening
+      - feat/editorial-floating-create-buttons
     paths:
       - "cloudflare/editorial-sync/**"
       - ".github/workflows/cloudflare-editorial-sync-tests.yml"
