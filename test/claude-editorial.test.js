@@ -193,8 +193,7 @@ test('keeps the saved HTML architecture private to the platform, outside the Cla
   });
   assert.equal(Object.hasOwn(pkg, 'architecture_reference'), false);
   assert.match(pkg.prompt_for_claude, /a plataforma já guarda a arquitetura/i);
-  assert.match(pkg.prompt_for_claude, /feature-card/);
-  assert.match(pkg.prompt_for_claude, /Nunca copie/);
+  assert.doesNotMatch(pkg.prompt_for_claude, /feature-card|Private headline|HTML modelo/);
   assert.doesNotMatch(pkg.prompt_for_claude, /private model text/i);
 });
 
@@ -222,7 +221,7 @@ test('aplica classes e atributos estruturais da arquitetura salva sem copiar tex
 });
 
 
-test('includes safe nested layout plan and honest renderer limits in Claude brief', () => {
+test('keeps layout plan and renderer limits internal to the platform', () => {
   const architecture = {
     version_no: 4,
     content_type: 'both',
@@ -246,7 +245,7 @@ test('includes safe nested layout plan and honest renderer limits in Claude brie
   assert.match(pkg.prompt_for_claude, /não precisa conhecer nem receber o HTML modelo/i);
   assert.doesNotMatch(pkg.prompt_for_claude, /layout_plan|structure_outline|architecture_reference/);
   assert.match(pkg.prompt_for_claude, /a plataforma já guarda a arquitetura/i);
-  assert.match(pkg.prompt_for_claude, /reconstrói contêineres aninhados div\/main\/section\/aside/i);
+  assert.doesNotMatch(pkg.prompt_for_claude, /reconstrói contêineres|renderer_limits|layout_plan/);
 });
 
 
