@@ -25,6 +25,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS editorial_asset_versions_id_user_uidx
   ON editorial_asset_library_versions(id,user_id);
 CREATE UNIQUE INDEX IF NOT EXISTS editorial_architecture_versions_id_user_uidx
   ON editorial_html_architecture_versions(id,user_id);
+CREATE UNIQUE INDEX IF NOT EXISTS pagespeed_reports_id_user_uidx
+  ON pagespeed_reports(id,user_id);
+
 
 -- correction_batch_items historically had no owner column. Derive it only
 -- from its parent batch, then reject any item whose post/proposal belongs elsewhere.
@@ -62,6 +65,35 @@ ALTER TABLE correction_batch_items
 
 DO $$
 BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='pagespeed_reports_blog_owner_fk' AND conrelid='pagespeed_reports'::regclass) THEN
+    ALTER TABLE pagespeed_reports ADD CONSTRAINT pagespeed_reports_blog_owner_fk
+      FOREIGN KEY(blog_id,user_id) REFERENCES blogs(id,user_id) ON DELETE CASCADE NOT VALID;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='search_console_inspections_blog_owner_fk' AND conrelid='search_console_inspections'::regclass) THEN
+    ALTER TABLE search_console_inspections ADD CONSTRAINT search_console_inspections_blog_owner_fk
+      FOREIGN KEY(blog_id,user_id) REFERENCES blogs(id,user_id) ON DELETE CASCADE NOT VALID;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='search_console_redirects_blog_owner_fk' AND conrelid='search_console_redirect_diagnostics'::regclass) THEN
+    ALTER TABLE search_console_redirect_diagnostics ADD CONSTRAINT search_console_redirects_blog_owner_fk
+      FOREIGN KEY(blog_id,user_id) REFERENCES blogs(id,user_id) ON DELETE CASCADE NOT VALID;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='on_page_audit_runs_blog_owner_fk' AND conrelid='on_page_audit_runs'::regclass) THEN
+    ALTER TABLE on_page_audit_runs ADD CONSTRAINT on_page_audit_runs_blog_owner_fk
+      FOREIGN KEY(blog_id,user_id) REFERENCES blogs(id,user_id) ON DELETE CASCADE NOT VALID;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='indexing_recovery_settings_blog_owner_fk' AND conrelid='indexing_recovery_settings'::regclass) THEN
+    ALTER TABLE indexing_recovery_settings ADD CONSTRAINT indexing_recovery_settings_blog_owner_fk
+      FOREIGN KEY(blog_id,user_id) REFERENCES blogs(id,user_id) ON DELETE CASCADE NOT VALID;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='sync_runs_blog_owner_fk' AND conrelid='sync_runs'::regclass) THEN
+    ALTER TABLE sync_runs ADD CONSTRAINT sync_runs_blog_owner_fk
+      FOREIGN KEY(blog_id,user_id) REFERENCES blogs(id,user_id) ON DELETE SET NULL (blog_id) NOT VALID;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='pagespeed_items_report_owner_fk' AND conrelid='pagespeed_batch_items'::regclass) THEN
+    ALTER TABLE pagespeed_batch_items ADD CONSTRAINT pagespeed_items_report_owner_fk
+      FOREIGN KEY(report_id,user_id) REFERENCES pagespeed_reports(id,user_id)
+      ON DELETE SET NULL (report_id) NOT VALID;
+  END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='posts_blog_owner_fk' AND conrelid='posts'::regclass) THEN
     ALTER TABLE posts ADD CONSTRAINT posts_blog_owner_fk
       FOREIGN KEY(blog_id,user_id) REFERENCES blogs(id,user_id) ON DELETE CASCADE NOT VALID;
@@ -127,6 +159,13 @@ BEGIN
   END IF;
 END $$;
 
+ALTER TABLE pagespeed_reports VALIDATE CONSTRAINT pagespeed_reports_blog_owner_fk;
+ALTER TABLE search_console_inspections VALIDATE CONSTRAINT search_console_inspections_blog_owner_fk;
+ALTER TABLE search_console_redirect_diagnostics VALIDATE CONSTRAINT search_console_redirects_blog_owner_fk;
+ALTER TABLE on_page_audit_runs VALIDATE CONSTRAINT on_page_audit_runs_blog_owner_fk;
+ALTER TABLE indexing_recovery_settings VALIDATE CONSTRAINT indexing_recovery_settings_blog_owner_fk;
+ALTER TABLE sync_runs VALIDATE CONSTRAINT sync_runs_blog_owner_fk;
+ALTER TABLE pagespeed_batch_items VALIDATE CONSTRAINT pagespeed_items_report_owner_fk;
 ALTER TABLE posts VALIDATE CONSTRAINT posts_blog_owner_fk;
 ALTER TABLE pages VALIDATE CONSTRAINT pages_blog_owner_fk;
 ALTER TABLE analysis_runs VALIDATE CONSTRAINT analysis_runs_blog_owner_fk;
