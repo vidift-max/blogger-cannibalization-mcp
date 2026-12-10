@@ -38,3 +38,14 @@ test('legacy analyze and per-Blogger download routes reject inactive Bloggers', 
   assert.match(analyzeRoute, /WHERE id=\$1 AND user_id=\$2 AND is_active=TRUE/);
   assert.match(downloadRoute, /WHERE id=\$1 AND user_id=\$2 AND is_active=TRUE/);
 });
+
+
+test('active Blogger selection serializes concurrent switches for the same tenant', () => {
+  const start = routes.indexOf("router.put('/blogs/active'");
+  const end = routes.indexOf("\\n});", start);
+  assert.notEqual(start, -1);
+  const route = routes.slice(start, end);
+  assert.match(route, /BEGIN/);
+  assert.match(route, /pg_advisory_xact_lock\(hashtext\('active-blog-selection'\), hashtext\(\$1\)\)/);
+  assert.ok(route.indexOf('pg_advisory_xact_lock') < route.indexOf('SELECT id,name,url FROM blogs'));
+});
