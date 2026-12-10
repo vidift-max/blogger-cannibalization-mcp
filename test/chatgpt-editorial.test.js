@@ -26,6 +26,17 @@ test('requires a valid date for specific-date mode', () => {
   assert.throws(() => buildChatGptEditorialPrompt({ blogId: '12', blogName: 'Smart Travel Finance', dateMode: 'specific', date: '09/12/2026' }), /specific_date_required/);
 });
 
+test('rejects impossible calendar dates in specific-date mode', () => {
+  assert.throws(() => buildChatGptEditorialPrompt({
+    blogId: '12', blogName: 'Smart Travel Finance',
+    dateMode: 'specific', date: '2026-02-31'
+  }), /specific_date_required/);
+  assert.throws(() => buildChatGptEditorialPrompt({
+    blogId: '12', blogName: 'Smart Travel Finance',
+    dateMode: 'specific', date: '2026-13-01'
+  }), /specific_date_required/);
+});
+
 test('uses safe defaults for unsupported modes and content types', () => {
   const result = buildChatGptEditorialPrompt({ blogId: '12', blogName: 'Smart Travel Finance', dateMode: 'unexpected', contentType: 'script', extraInstructions: '<bad>' });
   assert.equal(result.selections.date_mode, 'today');
