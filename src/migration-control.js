@@ -159,7 +159,7 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
       editorialMcpCredentialsReady,
       plansSubscriptionsUsageReady,
       activeBloggerSelectionReady,
-      requiresAction: !proposalLifecycleReady || !internalPageLabelsReady || !ga4PageviewsReady || !searchConsoleIndexingReady || !searchConsoleInspectionErrorsReady || !onPageAuditRunsReady || !searchConsoleRedirectDiagnosticsReady || !indexingRecoveryReady || !indexingRemediationActionsReady || !pagespeedReportsReady || !proposalBackupIntegrityReady || !pagespeedBatchesReady || !pageProposalBackupsReady || !catalogSchemaReconciliationReady || !editorialDraftsReady || !editorialDraftAssetsReady || !editorialGlobalAssetLibraryReady || !editorialHtmlArchitectureReady || !editorialDraftArchitecturePinReady || !tenantIsolationConstraintsReady || !editorialMcpCredentialsReady || !plansSubscriptionsUsageReady
+      requiresAction: !proposalLifecycleReady || !internalPageLabelsReady || !ga4PageviewsReady || !searchConsoleIndexingReady || !searchConsoleInspectionErrorsReady || !onPageAuditRunsReady || !searchConsoleRedirectDiagnosticsReady || !indexingRecoveryReady || !indexingRemediationActionsReady || !pagespeedReportsReady || !proposalBackupIntegrityReady || !pagespeedBatchesReady || !pageProposalBackupsReady || !catalogSchemaReconciliationReady || !editorialDraftsReady || !editorialDraftAssetsReady || !editorialGlobalAssetLibraryReady || !editorialHtmlArchitectureReady || !editorialDraftArchitecturePinReady || !tenantIsolationConstraintsReady || !editorialMcpCredentialsReady || !plansSubscriptionsUsageReady || !activeBloggerSelectionReady
     });
   } catch (error) {
     next(error);
