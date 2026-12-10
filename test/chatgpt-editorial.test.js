@@ -6,9 +6,12 @@ test('builds a ChatGPT prompt with editorial choices and mandatory MCP gate', ()
   const result = buildChatGptEditorialPrompt({
     blogId: '12', blogName: 'Smart Travel Finance', blogUrl: 'https://smarttravelfinance.com',
     dateMode: 'specific', date: '2026-12-09', language: 'English',
-    category: 'Finance', contentType: 'analysis', market: 'United States'
+    category: 'Finance', contentType: 'analysis', market: 'United States', topic: 'Compare no-fee checking accounts'
   });
   assert.equal(result.selections.specific_date, '2026-12-09');
+  assert.equal(result.selections.topic_or_question, 'Compare no-fee checking accounts');
+  assert.match(result.prompt_for_chatgpt, /Research focus: use the user topic\/question/);
+  assert.match(result.prompt_for_chatgpt, /Compare no-fee checking accounts/);
   assert.match(result.prompt_for_chatgpt, /get_editorial_brief/);
   assert.match(result.prompt_for_chatgpt, /articles AND pages/);
   assert.equal(result.selections.selected_blogger.id, '12');
