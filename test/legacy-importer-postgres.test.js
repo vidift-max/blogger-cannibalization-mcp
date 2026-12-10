@@ -186,9 +186,9 @@ test('restores all eight tables and sequences in an ephemeral PostgreSQL databas
     // Apply the remaining application migrations to the restored PostgreSQL
     // database, including tenant constraints and SaaS entitlement tables.
     process.env.DATABASE_URL = DATABASE_URL;
-    const database = await import('../src/db.js');
-    migrationPool = database.pool;
-    const migrationResult = await database.migrate();
+    const dbModule = await import('../src/db.js');
+    migrationPool = dbModule.pool;
+    const migrationResult = await dbModule.migrate();
     assert.ok(migrationResult.applied.includes('022_tenant_isolation_constraints.sql'));
     assert.ok(migrationResult.applied.includes('023_editorial_mcp_credentials.sql'));
     assert.ok(migrationResult.applied.includes('024_plans_subscriptions_usage.sql'));
