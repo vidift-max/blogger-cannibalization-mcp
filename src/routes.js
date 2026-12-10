@@ -1570,7 +1570,7 @@ router.post('/editorial/chatgpt-prompt', currentUser, requireCsrf, async (req, r
   }
 });
 
-// Editorial handoff: builds a Claude-ready brief from the authenticated user's nine-blog corpus.
+// Editorial handoff: builds a Claude-ready editorial brief from all blogs owned by the authenticated user.
 router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, res, next) => {
   try {
     const topic = String(req.body?.topic || '').trim().slice(0, 500);
@@ -1686,20 +1686,7 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
     }));
     const { buildEditorialBrief } = await import('./editorial-brief.js');
     const brief = buildEditorialBrief({ corpus, query: topic, limit: 20 });
-    let architecture = null;
-    const architectureSchema = await query("SELECT to_regclass('public.editorial_html_architecture_versions') IS NOT NULL AS ready");
-    if (architectureSchema.rows[0]?.ready) {
-      const activeArchitecture = await query(
-        `SELECT version_no,content_type,structure,inventory
-         FROM editorial_html_architecture_versions
-         WHERE user_id=$1 AND is_active=TRUE
-           AND content_type IN ('both',$2)
-         LIMIT 1`,
-        [req.user.id, contentType]
-      );
-      architecture = activeArchitecture.rows[0] || null;
-    }
-    const pkg = buildClaudeEditorialPackage({ topic, contentType, targetBlog, blogs, brief, sources, architecture });
+    const pkg = buildClaudeEditorialPackage({ topic, contentType, targetBlog, blogs, brief, sources });
     res.setHeader('Cache-Control', 'no-store');
     return res.json({
       package: pkg,
