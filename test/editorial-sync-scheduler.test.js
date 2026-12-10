@@ -55,5 +55,6 @@ test('scheduled sync marks partial catalog results as incomplete', async () => {
   assert.equal(result.successful_users, 0);
   assert.equal(result.failed_users, 1);
   assert.equal(result.partial_users, 1);
+  assert.equal(result.ok, false);
   assert.equal(result.results[0].status, 'partial');
 });
