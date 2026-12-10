@@ -45,8 +45,8 @@ async function createReadOnlyReport({ query, audit, userId, blog, executionMode 
       [userId, blog.id]
     ),
     query(
-      `SELECT url,coverage_state,indexing_state,robots_txt_state,page_fetch_state,
-              google_canonical,user_canonical,last_crawl_time,inspection_error
+      `SELECT i.url,i.coverage_state,i.indexing_state,i.robots_txt_state,i.page_fetch_state,
+              i.google_canonical,i.user_canonical,i.last_crawl_time,i.inspection_error
        FROM search_console_inspections i
        JOIN blogs b ON b.id=i.blog_id AND b.user_id=i.user_id AND b.is_active=TRUE
        WHERE i.user_id=$1 AND i.blog_id=$2`,
