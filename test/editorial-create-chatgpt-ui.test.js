@@ -152,3 +152,14 @@ test('ChatGPT prompt request includes the topic and the selected active destinat
   assert.match(promptBuilder, /DESTINATION BLOG/);
   assert.doesNotMatch(promptBuilder, /access_token|refresh_token|client_secret|MCP_TOKEN/i);
 });
+
+
+test('feed monitoring can be enabled for inactive blogs owned by the same user, never for another tenant', async () => {
+  const routes = await readFile(new URL('../src/routes.js', import.meta.url), 'utf8');
+  const start = routes.indexOf("router.post('/blogs/:blogId/feed-monitor'");
+  const end = routes.indexOf('/*\n * ============================================================\n * FEED COMPLETO', start);
+  const handler = routes.slice(start, end);
+  assert.match(handler, /SELECT id FROM blogs WHERE id=\$1 AND user_id=\$2/);
+  assert.doesNotMatch(handler, /SELECT id FROM blogs WHERE id=\$1 AND user_id=\$2 AND is_active=TRUE/);
+  assert.match(handler, /runEnabledFeedChecks\(req\.user\.id, req\.params\.blogId\)/);
+});
