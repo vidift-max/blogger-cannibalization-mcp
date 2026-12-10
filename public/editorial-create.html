@@ -10,13 +10,13 @@
 <body>
 <main class="wrap editorial-workspace">
   <header class="editorial-head">
-    <div><p class="eyebrow">CENTRAL EDITORIAL</p><h1>Criação com Claude</h1>
+    <div><p class="eyebrow">CENTRAL EDITORIAL</p><h1>Criação de artigos e páginas</h1>
       <p class="muted">Pesquise a pauta no catálogo dos seus blogs, prepare o briefing e receba o texto estruturado.</p></div>
     <a class="secondary-button" href="/articles.html">Voltar aos artigos</a>
   </header>
   <section class="card editorial-card" id="globalAssetLibrary">
     <h2>Biblioteca global de CSS e JavaScript</h2>
-    <p class="muted">Esta biblioteca é compartilhada por todos os nove blogs e por todos os artigos e páginas. O Claude cria ou atualiza esses dois arquivos uma única vez em uma tarefa técnica separada. Depois, salve aqui uma nova versão. Não gere nem cole CSS/JavaScript em cada artigo.</p>
+    <p class="muted">Esta biblioteca é particular da sua conta e pode ser reutilizada em todos os blogs conectados a ela, em artigos e páginas. O Claude cria ou atualiza esses dois arquivos uma única vez em uma tarefa técnica separada. Depois, salve aqui uma nova versão. Não gere nem cole CSS/JavaScript em cada artigo.</p>
     <label for="globalCss">CSS global compartilhado</label>
     <textarea id="globalCss" rows="8" spellcheck="false" placeholder="Cole aqui o CSS global aprovado pelo Claude"></textarea>
     <label for="globalJs">JavaScript global compartilhado</label>
@@ -33,12 +33,12 @@
       <label for="globalAssetsClaudePrompt">Prompt único para Claude</label>
       <textarea id="globalAssetsClaudePrompt" rows="14" readonly placeholder="Toque em Preparar prompt técnico para Claude."></textarea>
       <button id="copyGlobalAssetsPrompt" type="button" class="secondary-button">Copiar prompt para Claude</button>
-      <p id="globalAssetsPromptStatus" class="status" role="status" aria-live="polite">O prompt solicita somente CSS e JavaScript globais reutilizáveis para os nove blogs.</p>
+      <p id="globalAssetsPromptStatus" class="status" role="status" aria-live="polite">O prompt solicita CSS e JavaScript globais reutilizáveis para os blogs conectados à sua conta.</p>
     </details>
   </section>
   <section class="card editorial-card" id="htmlArchitectureLibrary">
     <h2>Modelo de arquitetura HTML — reutilizar em artigos e páginas</h2>
-    <p class="muted">Cole abaixo um artigo ou uma página modelo completo. Vamos capturar somente a estrutura HTML, os componentes e as classes de layout. Os títulos, parágrafos, links, imagens, endereços e demais textos do exemplo não serão guardados. A arquitetura salva será compartilhada pelos blogs conectados.</p>
+    <p class="muted">Cole abaixo um artigo ou uma página modelo completo. Vamos capturar somente a estrutura HTML, os componentes e as classes de layout. Os títulos, parágrafos, links, imagens, endereços e demais textos do exemplo não serão guardados. A arquitetura salva ficará disponível somente na sua conta e poderá ser reutilizada nos blogs conectados a ela.</p>
     <label for="htmlArchitectureType">Onde reutilizar esta arquitetura</label>
     <select id="htmlArchitectureType">
       <option value="both">Artigos e páginas</option>
@@ -95,16 +95,16 @@
     <p class="muted">Copie este prompt e envie ao ChatGPT. Ele deverá consultar primeiro o Blogger Editorial Central MCP, examinar o catálogo atualizado de artigos e páginas e somente depois pesquisar notícias externas. Após sua escolha, ele devolverá um prompt final pronto para você usar no Claude.</p>
     <aside id="feedMonitorReminder" class="notice" role="status" aria-live="polite">
       <strong>Antes de copiar o prompt: ative o Monitoramento automático do feed.</strong>
-      <p>Isso permite analisar os artigos e páginas dos seus blogs antes de escolher e pesquisar uma notícia externa, reduzindo o risco de pauta repetida e canibalização. Selecione um blog para conferir o estado e ativar o monitoramento.</p>
-      <p id="feedMonitorStatus" class="status">Selecione um blog para verificar o monitoramento.</p>
-      <button id="enableFeedMonitor" type="button" class="secondary-button" disabled>Ativar monitoramento do feed</button>
+      <p>O monitoramento automático verifica os artigos e páginas de todos os blogs conectados à sua conta. A análise do ChatGPT usa esse catálogo completo; o Blogger ativo define somente onde o novo conteúdo será criado.</p>
+      <p id="feedMonitorStatus" class="status">Verificando o monitoramento de todos os blogs conectados…</p>
+      <button id="enableFeedMonitor" type="button" class="secondary-button" disabled>Ativar monitoramento de todos os blogs</button>
       <a href="/blogs.html">Abrir gerenciamento dos blogs</a>
     </aside>
     <button id="generateChatGptPrompt" type="button">Preparar prompt para ChatGPT</button>
     <label for="chatgptPrompt">Prompt para ChatGPT</label>
     <textarea id="chatgptPrompt" rows="20" readonly placeholder="Escolha data, idioma, categoria e mercado; depois toque em Preparar prompt para ChatGPT."></textarea>
     <button id="copyChatGptPrompt" type="button" class="secondary-button">Copiar prompt para ChatGPT</button>
-    <p id="chatgptPromptStatus" class="status" role="status" aria-live="polite">O prompt não chama APIs pagas. Você copia e envia manualmente ao ChatGPT.</p>
+    <p id="chatgptPromptStatus" class="status" role="status" aria-live="polite">Conecte seu MCP individual ao ChatGPT uma vez. Depois, copie e envie este prompt manualmente. Nenhum token secreto é incluído nele.</p>
   </section>
   <section class="card editorial-card">
     <h2>4. Receber a resposta do Claude</h2>
