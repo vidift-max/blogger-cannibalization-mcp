@@ -27,3 +27,14 @@ test('sync status history contains only runs from the active Blogger', () => {
   assert.match(route, /INNER JOIN blogs b ON b\.id=r\.blog_id AND b\.user_id=r\.user_id AND b\.is_active=TRUE/);
   assert.doesNotMatch(route, /LEFT JOIN blogs b ON b\.id=r\.blog_id/);
 });
+
+test('legacy analyze and per-Blogger download routes reject inactive Bloggers', () => {
+  const analyzeStart = routes.indexOf("'/blogs/:blogId/analyze'");
+  const downloadStart = routes.indexOf("'/blogs/:blogId/download-all'");
+  assert.notEqual(analyzeStart, -1);
+  assert.notEqual(downloadStart, -1);
+  const analyzeRoute = routes.slice(analyzeStart, downloadStart);
+  const downloadRoute = routes.slice(downloadStart, downloadStart + 1800);
+  assert.match(analyzeRoute, /WHERE id=\$1 AND user_id=\$2 AND is_active=TRUE/);
+  assert.match(downloadRoute, /WHERE id=\$1 AND user_id=\$2 AND is_active=TRUE/);
+});
