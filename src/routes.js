@@ -455,7 +455,7 @@ export async function refreshBloggerCatalog(userId, bloggerBlogId = null) {
   const result = bloggerBlogId
     ? await bloggerSync.syncBlog(userId, bloggerBlogId)
     : await bloggerSync.syncAllBlogs(userId);
-  await runEnabledFeedChecks(userId, null);
+  await runEnabledFeedChecks(userId, bloggerBlogId || null);
   return result;
 }
 
@@ -1503,13 +1503,19 @@ router.post('/editorial/chatgpt-prompt', currentUser, requireCsrf, async (req, r
       category: req.body?.category,
       contentType: req.body?.researchContentType,
       market: req.body?.market,
-      extraInstructions: req.body?.extraInstructions
+      extraInstructions: req.body?.extraInstructions,
+      blogId: req.body?.blogId,
+      blogName: req.body?.blogName,
+      blogUrl: req.body?.blogUrl
     });
     res.setHeader('Cache-Control', 'no-store');
     return res.json(result);
   } catch (error) {
     if (error.message === 'specific_date_required') {
       return res.status(400).json({ error: 'specific_date_required', message: 'Escolha uma data válida para a pesquisa.' });
+    }
+    if (error.message === 'blog_selection_required') {
+      return res.status(400).json({ error: 'blog_selection_required', message: 'Selecione o Blogger de destino antes de preparar o prompt.' });
     }
     next(error);
   }
@@ -1523,7 +1529,7 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
     const requestedBlogId = req.body?.blogId ? String(req.body.blogId) : '';
     if (!topic) return res.status(400).json({ error: 'topic_required' });
     if (!['article', 'page'].includes(contentType)) return res.status(400).json({ error: 'invalid_content_type' });
-    if (!/^[1-9]\\d*$/.test(requestedBlogId)) return res.status(400).json({ error: 'blog_selection_required', message: 'Selecione o Blogger de destino antes de preparar o briefing.' });
+    if (!/^[1-9]\d*$/.test(requestedBlogId)) return res.status(400).json({ error: 'blog_selection_required', message: 'Selecione o Blogger de destino antes de preparar o briefing.' });
 
     const blogsResult = await query(
       'SELECT id,name,url,sync_status,last_successful_sync_at,last_sync_posts_count,last_sync_pages_count FROM blogs WHERE user_id=$1 ORDER BY name',
