@@ -103,7 +103,8 @@ test('Claude package endpoint enforces completed feed monitoring for the selecte
   const handler = routes.slice(start, end);
   assert.match(handler, /editorial_feed_monitoring_not_ready/);
   assert.match(handler, /monitoringReady/);
-  assert.match(handler, /readiness\.expected_blogs/);\n  assert.match(handler, /WHERE b\.user_id=\$1 AND b\.is_active=TRUE/);
+  assert.match(handler, /readiness\.expected_blogs/);
+  assert.match(handler, /WHERE b\.user_id=\$1 AND b\.is_active=TRUE/);
   assert.match(handler, /feed_monitoring_enabled/);
   assert.match(handler, /feed_monitoring_disabled/);
   assert.match(handler, /feed_monitoring_check/);
