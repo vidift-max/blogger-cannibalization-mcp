@@ -21,3 +21,21 @@ test('the general architecture remains a fallback when no exact article or page 
   assert.ok(routes.includes('content_type IN'));
   assert.ok(routes.includes('ORDER BY (content_type=$2) DESC,version_no DESC LIMIT 1'));
 });
+
+
+test('preview validation prefers the exact article/page architecture over the general fallback', async () => {
+  const routes = await readFile(new URL('../src/routes.js', import.meta.url), 'utf8');
+  const validationStart = routes.indexOf("router.post('/editorial/validate-claude-response',");
+  const validationEnd = routes.indexOf('// Private editorial drafts', validationStart);
+  const handler = routes.slice(validationStart, validationEnd);
+  assert.match(handler, /content_type IN \\(\\'both\\',\\$2\\) ORDER BY \\(content_type=\\$2\\) DESC,version_no DESC LIMIT 1/);
+});
+
+test('architecture history API exposes every active scope and UI renders each one', async () => {
+  const routes = await readFile(new URL('../src/routes.js', import.meta.url), 'utf8');
+  const ui = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  assert.match(routes, /active_by_scope: Object\.fromEntries\(active\.rows\.map/);
+  assert.match(routes, /ORDER BY CASE content_type WHEN 'article' THEN 1 WHEN 'page' THEN 2 ELSE 3 END/);
+  assert.match(ui, /Object\.values\(data\.active_by_scope/);
+  assert.match(ui, /for \(const item of activeArchitectures\)/);
+});
