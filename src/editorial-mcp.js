@@ -352,6 +352,33 @@ function createServer(userId) {
   return server;
 }
 
+async function reserveMonthlyMcpRequest(queryFn, userId) {
+  const entitlement = await queryFn(
+    `SELECT p.max_monthly_mcp_requests
+     FROM user_subscriptions s JOIN plans p ON p.plan_key=s.plan_key AND p.active=TRUE
+     WHERE s.user_id=$1
+       AND (
+         s.status IN ('active','trialing')
+         OR (s.status IN ('past_due','canceled') AND s.current_period_end>now())
+       )
+     LIMIT 1`,
+    [userId]
+  );
+  if (!entitlement.rowCount) throw new Error('subscription_not_active');
+  const limit = Number(entitlement.rows[0].max_monthly_mcp_requests);
+  const reserved = await queryFn(
+    `INSERT INTO usage_records(user_id,metric,period_start,quantity)
+     VALUES($1,'mcp_requests',date_trunc('month',now())::date,1)
+     ON CONFLICT(user_id,metric,period_start)
+     DO UPDATE SET quantity=usage_records.quantity+1,updated_at=now()
+     WHERE usage_records.quantity+1 <= $2
+     RETURNING quantity`,
+    [userId, limit]
+  );
+  if (!reserved.rowCount) throw new Error('monthly_mcp_quota_exceeded');
+  return { used: Number(reserved.rows[0].quantity), limit };
+}
+
 export async function handleEditorialMcp(req, res, queryFn = dbQuery) {
   if (!isEditorialMcpMethodAllowed(req.method)) {
     res.setHeader('Allow', 'POST');
@@ -374,6 +401,15 @@ export async function handleEditorialMcp(req, res, queryFn = dbQuery) {
     res.setHeader('WWW-Authenticate', 'Bearer');
     res.status(401).json({ error: 'unauthorized' });
     return;
+  }
+
+  try {
+    await reserveMonthlyMcpRequest(queryFn, authentication.userId);
+  } catch (error) {
+    if (error.message === 'subscription_not_active') return res.status(403).json({ error: 'subscription_not_active' });
+    if (error.message === 'monthly_mcp_quota_exceeded') return res.status(429).json({ error: 'monthly_mcp_quota_exceeded' });
+    console.error('[editorial-mcp-entitlement]', error?.code || 'entitlement_check_failed');
+    return res.status(503).json({ error: 'editorial_mcp_entitlement_unavailable' });
   }
 
   const transport = new StreamableHTTPServerTransport({
