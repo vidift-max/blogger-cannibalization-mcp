@@ -12,6 +12,15 @@ Este contrato orienta a implementação na branch de desenvolvimento. Não decla
 - Na montagem, o renderizador injeta a imagem carregada no slot Hero da arquitetura salva e produz o HTML responsivo correspondente. Deve definir width/height para reservar espaço, `alt` obrigatório, `srcset/sizes` quando houver variantes reais, e prioridade alta/eager/fetchpriority apenas para o Hero acima da dobra. Não inventar variantes que não foram geradas.
 - Se a arquitetura modelo não tiver Hero identificável, oferecer um componente Hero padrão responsivo e registrá-lo como slot explícito, sem modificar silenciosamente a arquitetura salva.
 
+### Segundo slot de imagem no meio do conteúdo
+- Além do campo de upload Hero, a interface terá uma segunda caixa independente, identificada como **Imagem do meio do conteúdo**, para carregar a segunda imagem prevista no modelo.
+- A extração da arquitetura completa deve identificar a segunda posição visual de imagem relevante no fluxo do artigo/página (após o Hero), sua seção/wrapper, proporção, largura, alinhamento, recorte, comportamento responsivo, legenda estrutural e política de carregamento. Esse slot permanece integrado ao mesmo HTML/CSS/JavaScript e à mesma versão de arquitetura; não cria uma arquitetura paralela.
+- A segunda caixa recebe seu próprio arquivo PNG, WebP ou JPG/JPEG, ALT e estado de upload. O backend valida e armazena o arquivo independentemente do Hero e gera uma URL HTTPS permanente própria após confirmar armazenamento e persistência.
+- O registro do rascunho deve manter referências separadas, por exemplo `heroAssetId` e `inlineImageAssetId`, sempre vinculadas ao mesmo usuário e Blogger selecionado. A URL do Hero nunca pode ser confundida com a URL da imagem do meio.
+- O renderizador injeta cada asset no slot correspondente da arquitetura capturada. A imagem do meio não deve ser movida para o Hero nem para outro ponto. Aplicar dimensões, ALT e responsividade; usar carregamento lazy para imagem abaixo da dobra quando apropriado.
+- A interface permite substituir/remover cada imagem sem alterar a outra nem perder o restante do formulário. Se a arquitetura não tiver uma segunda posição identificável, mostrar o segundo campo como opcional e oferecer inserção explícita de um slot padrão revisável; não inserir silenciosamente.
+- Quotas e limites de upload devem considerar a soma dos dois arquivos e continuar sujeitos aos limites por usuário e globais.
+
 ### Criação da imagem no ChatGPT e carregamento na aplicação
 - A imagem Hero é criada pelo usuário em uma conversa com o ChatGPT, fora do editor do Blogger SEO Intelligence. O usuário pode fornecer referências visuais encontradas na Internet/Google para orientar composição, paleta, enquadramento, estilo e assunto; o pedido deve resultar em uma imagem original, sem copiar literalmente imagens protegidas.
 - Depois de gerar a imagem no ChatGPT, o usuário salva o arquivo no tablet/computador e faz o upload no campo Hero da aplicação.
@@ -37,6 +46,7 @@ Este contrato orienta a implementação na branch de desenvolvimento. Não decla
 ### Rotas planejadas
 - `GET /api/editorial/media/status`: autenticado; retorna somente disponibilidade, limites e formatos aceitos. Não expõe conta, bucket, access key, secret, endpoint de assinatura ou detalhes internos.
 - `POST /api/editorial/media/hero`: autenticado + CSRF; recebe multipart com um único arquivo e campos `blogId` e `alt`.
+- A segunda imagem usa a mesma validação/armazenamento seguro em uma operação identificada como slot `inline` (ou endpoint equivalente), sem compartilhar assetId ou URL com o Hero.
 - A rota deve confirmar que `blogId` pertence a `req.user.id` antes de consumir o upload ou criar qualquer objeto.
 - O upload deve ser limitado no parser multipart (5 MiB no máximo), com limite de uma parte de arquivo, limite de campos e rejeição de campos inesperados.
 - Validar extensão apenas como informação auxiliar; decidir o MIME pelo conteúdo real. Aceitar somente JPEG, PNG e WebP. Rejeitar SVG, GIF, HTML, arquivos poliglotas conhecidos e formatos não reconhecidos.
@@ -59,7 +69,8 @@ Este contrato orienta a implementação na branch de desenvolvimento. Não decla
 - Abaixo do seletor, deixar explícito que PNG, WebP e JPG/JPEG são aceitos e que o sistema gera automaticamente o link HTTPS permanente após upload validado; o usuário não precisa colar URL.
 - Exibir o link permanente gerado depois da confirmação do servidor, com ação para copiar e prévia usando exatamente esse link.
 - Seletor nativo de arquivo compatível com Android/tablet e desktop; aceitar câmera/galeria/arquivos quando o navegador oferecer.
-- Mostrar nome, prévia, progresso, erro real, ALT editável e dimensões após validação.
+- Mostrar em cada caixa nome, prévia, progresso, erro real, ALT editável, dimensões e link permanente após confirmação do servidor.
+- Manter duas caixas distintas: **Imagem Hero** e **Imagem do meio do conteúdo**; cada uma com ações independentes de carregar, substituir, remover e copiar link.
 - Permitir substituir/remover antes de salvar o rascunho.
 - Desabilitar seleção quando status indisponível ou quota atingida.
 - Não limpar o restante do formulário se o upload falhar.
