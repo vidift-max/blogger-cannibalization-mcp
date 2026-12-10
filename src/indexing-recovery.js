@@ -132,21 +132,32 @@ export function createIndexingRecoveryRouter({ currentUser, requireCsrf, query, 
 
     recoveryCronRunning = true;
     try {
+      // Atomically claim due settings rows. Concurrent scheduler instances may
+      // select the same candidate, but only one can advance last_run_at past
+      // the due predicate and receive it from RETURNING.
       const due = await query(
-        `SELECT s.user_id,s.blog_id,s.interval_hours,b.name,b.url
-         FROM indexing_recovery_settings s
-         JOIN blogs b ON b.id=s.blog_id AND b.user_id=s.user_id AND b.is_active=TRUE
-         JOIN user_subscriptions sub ON sub.user_id=s.user_id
-         JOIN plans p ON p.plan_key=sub.plan_key AND p.active=TRUE
-         WHERE s.automatic_recovery_enabled=TRUE
-           AND (
-             sub.status='active'
-             OR (sub.status='trialing' AND (sub.current_period_end IS NULL OR sub.current_period_end>now()))
-             OR (sub.status IN ('past_due','canceled') AND sub.current_period_end>now())
-           )
-           AND (s.last_run_at IS NULL OR s.last_run_at <= now() - (s.interval_hours * interval '1 hour'))
-         ORDER BY s.last_run_at NULLS FIRST,s.user_id,s.blog_id
-         LIMIT 50`
+        `WITH due AS MATERIALIZED (
+           SELECT s.user_id,s.blog_id,s.interval_hours,b.name,b.url
+           FROM indexing_recovery_settings s
+           JOIN blogs b ON b.id=s.blog_id AND b.user_id=s.user_id AND b.is_active=TRUE
+           JOIN user_subscriptions sub ON sub.user_id=s.user_id
+           JOIN plans p ON p.plan_key=sub.plan_key AND p.active=TRUE
+           WHERE s.automatic_recovery_enabled=TRUE
+             AND (
+               sub.status='active'
+               OR (sub.status='trialing' AND (sub.current_period_end IS NULL OR sub.current_period_end>now()))
+               OR (sub.status IN ('past_due','canceled') AND sub.current_period_end>now())
+             )
+             AND (s.last_run_at IS NULL OR s.last_run_at <= now() - (s.interval_hours * interval '1 hour'))
+           ORDER BY s.last_run_at NULLS FIRST,s.user_id,s.blog_id
+           LIMIT 50
+         )
+         UPDATE indexing_recovery_settings s
+         SET last_run_at=now(),updated_at=now()
+         FROM due d
+         WHERE s.user_id=d.user_id AND s.blog_id=d.blog_id
+           AND (s.last_run_at IS NULL OR s.last_run_at <= now() - (d.interval_hours * interval '1 hour'))
+         RETURNING d.user_id,d.blog_id,d.interval_hours,d.name,d.url`
       );
       const results = [];
       for (const row of due.rows) {
