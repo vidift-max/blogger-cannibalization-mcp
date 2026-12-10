@@ -2,7 +2,24 @@
 
 Este contrato orienta a implementação na branch de desenvolvimento. Não declara endpoints ou armazenamento como existentes.
 
-## 1. Hero: fluxo e API planejados
+## 1. Hero: arquitetura visual e fluxo de mídia
+
+### Arquitetura do slot Hero (obrigatória)
+- A captura do HTML modelo deve identificar e salvar a arquitetura do Hero como um componente/slot próprio, separado do conteúdo editorial: posição na hierarquia, wrapper, proporção/aspect ratio, largura máxima, comportamento responsivo, alinhamento/foco da imagem, `object-fit`, regras de recorte, cantos/bordas, legenda quando estruturalmente prevista, prioridade de carregamento e relação com título/intro.
+- Capturar a estrutura semântica necessária (`figure`, `picture`, `img`, `source` e atributos estruturais permitidos) e os padrões de responsividade (`srcset`, `sizes`, breakpoints) como configuração abstrata. Não guardar a URL, o nome, o texto alternativo ou o binário da imagem que existia no HTML modelo.
+- O Hero deve ter slot de dados próprio no contrato do Claude/renderizador: assetId, URL pública persistente, ALT, largura, altura, MIME e metadados responsivos. O Claude não deve inventar a URL nem substituir o asset escolhido pelo usuário.
+- Na montagem, o renderizador injeta a imagem carregada no slot Hero da arquitetura salva e produz o HTML responsivo correspondente. Deve definir width/height para reservar espaço, `alt` obrigatório, `srcset/sizes` quando houver variantes reais, e prioridade alta/eager/fetchpriority apenas para o Hero acima da dobra. Não inventar variantes que não foram geradas.
+- Se a arquitetura modelo não tiver Hero identificável, oferecer um componente Hero padrão responsivo e registrá-lo como slot explícito, sem modificar silenciosamente a arquitetura salva.
+
+### Geração automática do link permanente (regra obrigatória)
+- O usuário pode selecionar um arquivo `.png`, `.webp` ou `.jpg` (incluindo JPEG com extensão `.jpeg`, se suportado pelo seletor). A extensão original não determina confiança: o servidor detecta o formato real pelo conteúdo, valida e decodifica a imagem.
+- Depois de validar e concluir o upload persistente no armazenamento configurado, o backend gera automaticamente uma URL pública HTTPS estável usando o domínio customizado configurado e uma chave de objeto aleatória/única. A URL é criada para qualquer um dos formatos aceitos; o usuário não precisa fornecer, montar ou copiar link manualmente.
+- A chave/URL usa extensão canônica coerente com o MIME efetivamente detectado (por exemplo, `.jpg` para JPEG, `.png` para PNG e `.webp` para WebP), não a extensão declarada pelo navegador. Se a extensão não corresponder ao conteúdo, rejeitar ou normalizar de forma segura; nunca confiar no nome original.
+- O link só é devolvido e persistido depois que o objeto foi gravado e confirmado e o registro do asset foi salvo. Em falha de upload/DB, não devolver URL utilizável nem indicar sucesso.
+- A URL permanente deve ser guardada junto ao asset e associada ao usuário e ao Blogger selecionado. Ao salvar o rascunho, o servidor resolve o assetId e usa a URL registrada; não aceita uma URL livre enviada pelo browser ou pelo Claude.
+- A URL final será do domínio HTTPS de mídia configurado para o SaaS, não do domínio de cada Blogger e não de `r2.dev`. O endereço público definitivo depende da configuração futura do domínio customizado Cloudflare.
+
+## 1.1 Rotas e persistência planejadas
 
 ### Estado de configuração
 - O backend consulta a configuração R2 exclusivamente por variáveis de ambiente.
@@ -32,6 +49,8 @@ Este contrato orienta a implementação na branch de desenvolvimento. Não decla
 - A prévia deve usar a URL HTTPS persistida. A URL temporária local serve somente para pré-visualização antes do upload e nunca deve ser salva.
 
 ## 2. Interface Hero
+- Abaixo do seletor, deixar explícito que PNG, WebP e JPG/JPEG são aceitos e que o sistema gera automaticamente o link HTTPS permanente após upload validado; o usuário não precisa colar URL.
+- Exibir o link permanente gerado depois da confirmação do servidor, com ação para copiar e prévia usando exatamente esse link.
 - Seletor nativo de arquivo compatível com Android/tablet e desktop; aceitar câmera/galeria/arquivos quando o navegador oferecer.
 - Mostrar nome, prévia, progresso, erro real, ALT editável e dimensões após validação.
 - Permitir substituir/remover antes de salvar o rascunho.
