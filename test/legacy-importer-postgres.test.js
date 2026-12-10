@@ -161,6 +161,7 @@ test('restores all eight tables and sequences in an ephemeral PostgreSQL databas
 }, async () => {
   const client = new Client({ connectionString: DATABASE_URL });
   const directory = await mkdtemp(join(tmpdir(), 'legacy-restore-e2e-'));
+  let migrationPool;
   try {
     await client.connect();
     await applyMigrations(client);
@@ -181,7 +182,66 @@ test('restores all eight tables and sequences in an ephemeral PostgreSQL databas
     }
     const nextId = await client.query("SELECT nextval('public.app_users_id_seq')::text AS next_id");
     assert.equal(nextId.rows[0].next_id, '2');
+
+    // Apply the remaining application migrations to the restored PostgreSQL
+    // database, including tenant constraints and SaaS entitlement tables.
+    process.env.DATABASE_URL = DATABASE_URL;
+    const database = await import('../src/db.js');
+    migrationPool = database.pool;
+    const migrationResult = await database.migrate();
+    assert.ok(migrationResult.applied.includes('022_tenant_isolation_constraints.sql'));
+    assert.ok(migrationResult.applied.includes('023_editorial_mcp_credentials.sql'));
+    assert.ok(migrationResult.applied.includes('024_plans_subscriptions_usage.sql'));
+
+    const secondUser = (await client.query(
+      'INSERT INTO app_users(google_sub,email) VALUES($1,$2) RETURNING id',
+      ['tenant-isolation-user', 'tenant-isolation@example.invalid']
+    )).rows[0].id;
+    const secondBlog = (await client.query(
+      'INSERT INTO blogs(user_id,blogger_blog_id,name,url) VALUES($1,$2,$3,$4) RETURNING id',
+      [secondUser, 'tenant-isolation-blog', 'Second Tenant', 'https://second-tenant.example/']
+    )).rows[0].id;
+    const secondPost = (await client.query(
+      'INSERT INTO posts(user_id,blog_id,blogger_post_id,title) VALUES($1,$2,$3,$4) RETURNING id',
+      [secondUser, secondBlog, 'tenant-isolation-post', 'Second Tenant Post']
+    )).rows[0].id;
+
+    await assert.rejects(
+      client.query(
+        'INSERT INTO posts(user_id,blog_id,blogger_post_id,title) VALUES(1,$1,$2,$3)',
+        [secondBlog, 'cross-tenant-post', 'Must be rejected']
+      ),
+      error => error.constraint === 'posts_blog_owner_fk'
+    );
+    await assert.rejects(
+      client.query(
+        'INSERT INTO post_backups(user_id,post_id,previous_html,proposed_html) VALUES($1,1,$2,$3)',
+        [secondUser, '<p>Original</p>', '<p>Cross tenant</p>']
+      ),
+      error => error.constraint === 'post_backups_post_owner_fk'
+    );
+    await assert.rejects(
+      client.query(
+        `INSERT INTO editorial_drafts(user_id,blog_id,content_type,title,content_json,rendered_html)
+         VALUES(1,$1,'article','Cross tenant','{}'::jsonb,'<p>Draft</p>')`,
+        [secondBlog]
+      ),
+      error => error.constraint === 'editorial_drafts_blog_owner_fk'
+    );
+    await assert.rejects(
+      client.query(
+        `INSERT INTO correction_batch_items(batch_id,post_id,user_id,status)
+         VALUES(1,$1,1,'pending')`,
+        [secondPost]
+      ),
+      error => error.constraint === 'correction_items_post_owner_fk'
+    );
+    const founderOrFree = await client.query(
+      'SELECT plan_key FROM user_subscriptions WHERE user_id=1'
+    );
+    assert.equal(founderOrFree.rows[0].plan_key, 'free');
   } finally {
+    await migrationPool?.end().catch(() => {});
     await client.end().catch(() => {});
     await rm(directory, { recursive: true, force: true });
   }
