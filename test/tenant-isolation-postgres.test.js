@@ -16,7 +16,8 @@ test('PostgreSQL applies tenant migrations and rejects cross-owner relationships
        WHERE filename IN (
          '022_tenant_isolation_constraints.sql',
          '023_editorial_mcp_credentials.sql',
-         '024_plans_subscriptions_usage.sql'
+         '024_plans_subscriptions_usage.sql',
+         '025_active_blogger_selection.sql'
        ) ORDER BY filename`
     );
     assert.equal(migrations.rowCount, 4);
