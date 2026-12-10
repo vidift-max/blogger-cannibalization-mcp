@@ -178,14 +178,14 @@ function createServer(userId) {
         `SELECT id, blogger_blog_id, name, synced_at, sync_status,
                 sync_started_at, last_successful_sync_at, last_sync_error,
                 sync_attempts, last_sync_posts_count, last_sync_pages_count
-         FROM blogs WHERE user_id=$1 ORDER BY name ASC`, [userId]),
+         FROM blogs WHERE user_id=$1 AND is_active=TRUE ORDER BY name ASC`, [userId]),
       dbQuery(
         `SELECT r.id, r.blog_id, b.name AS blog_name, r.status,
                 r.started_at, r.finished_at, r.posts_seen, r.pages_seen,
                 r.error_message
          FROM sync_runs r
          LEFT JOIN blogs b ON b.id=r.blog_id AND b.user_id=r.user_id
-         WHERE r.user_id=$1 ORDER BY r.started_at DESC LIMIT 30`, [userId])
+         WHERE r.user_id=$1 AND b.is_active=TRUE ORDER BY r.started_at DESC LIMIT 30`, [userId])
     ]);
     return result({ blogs: blogs.rows, recent_runs: runs.rows });
   });
