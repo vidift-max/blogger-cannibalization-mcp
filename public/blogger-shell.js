@@ -45,7 +45,7 @@
     shell.append(fabWrap);
     const fab=fabWrap.querySelector('.bc-fab');
     const fabMenu=fabWrap.querySelector('.bc-fab-menu');
-    const closeFab=()=>{fabMenu.hidden=true;fab.setAttribute('aria-expanded','false');};
+    const closeFab=()=>{fabMenu.hidden=true;fab.setAttribute('aria-expanded','false');fab.setAttribute('aria-label','Criar conteúdo');};
     fab.addEventListener('click',()=>{
       const opening=fabMenu.hidden;
       fabMenu.hidden=!opening;
