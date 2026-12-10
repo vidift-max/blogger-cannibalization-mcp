@@ -1690,7 +1690,7 @@ router.post('/editorial/validate-claude-response', currentUser, requireCsrf, asy
       if (!pinnedArchitecture.rowCount) return res.status(404).json({ error: 'editorial_draft_not_found' });
       architecture = pinnedArchitecture.rows[0]?.id ? pinnedArchitecture.rows[0] : null;
     } else {
-      const activeArchitecture = await query('SELECT id,version_no,content_type,structure,inventory FROM editorial_html_architecture_versions WHERE user_id=$1 AND is_active=TRUE AND content_type IN (\'both\',$2) LIMIT 1', [req.user.id, result.content.content_type]);
+      const activeArchitecture = await query('SELECT id,version_no,content_type,structure,inventory FROM editorial_html_architecture_versions WHERE user_id=$1 AND is_active=TRUE AND content_type IN (\'both\',$2) ORDER BY (content_type=$2) DESC,version_no DESC LIMIT 1', [req.user.id, result.content.content_type]);
       architecture = activeArchitecture.rows[0] || null;
     }
     const preview = buildEditorialDraft(result.content, { architecture });
@@ -3612,13 +3612,14 @@ router.get('/editorial/html-architecture', currentUser, async (req, res, next) =
     if (!await editorialArchitectureSchemaReady()) return res.status(503).json({ error: 'editorial_html_architecture_migration_pending' });
     const [active, versions] = await Promise.all([
       query(`SELECT id,version_no,content_type,structure,inventory,structure_sha256,created_at
-             FROM editorial_html_architecture_versions WHERE user_id=$1 AND is_active=TRUE LIMIT 1`, [req.user.id]),
+             FROM editorial_html_architecture_versions WHERE user_id=$1 AND is_active=TRUE
+             ORDER BY CASE content_type WHEN 'article' THEN 1 WHEN 'page' THEN 2 ELSE 3 END`, [req.user.id]),
       query(`SELECT id,version_no,content_type,is_active,created_at
              FROM editorial_html_architecture_versions WHERE user_id=$1
              ORDER BY version_no DESC LIMIT 20`, [req.user.id])
     ]);
     res.setHeader('Cache-Control', 'no-store');
-    return res.json({ active: active.rows[0] || null, versions: versions.rows, source_html_stored: false, sharedAcrossConnectedBlogs: true });
+    return res.json({ active: active.rows[0] || null, active_by_scope: Object.fromEntries(active.rows.map(row => [row.content_type, row])), versions: versions.rows, source_html_stored: false, sharedAcrossConnectedBlogs: true });
   } catch (error) { next(error); }
 });
 
