@@ -27,7 +27,7 @@ Este documento separa funcionalidades existentes de requisitos ainda pendentes. 
 
 ## Pendente — não afirmar como concluído
 
-- Upload real da imagem Hero pelo tablet/computador. A arquitetura proposta de R2 Standard no Free, com domínio customizado e limites para evitar exceder a franquia, está documentada em editorial-media-storage-architecture.md; ainda não há integração nem bucket configurado.
+- Upload real da imagem Hero pelo tablet/computador. A arquitetura R2 Standard no Free está documentada e existe um adaptador opcional com validação de configuração, assinatura SigV4 e testes; ainda não há rota de upload, integração com a interface, bucket/domínio configurados nem armazenamento ativado.
 - Armazenamento persistente, URL HTTPS estável, validação de formato/conteúdo/dimensões, limites por conta e associação segura ao slot Hero.
 - Inserção e revisão de ALT, dimensões e regras responsivas da Hero na prévia e no rascunho.
 - Busca de candidatos do carrossel exclusivamente no catálogo do Blogger selecionado.
