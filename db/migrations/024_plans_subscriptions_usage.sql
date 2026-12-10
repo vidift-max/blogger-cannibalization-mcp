@@ -5,19 +5,20 @@ CREATE TABLE IF NOT EXISTS plans (
   display_name TEXT NOT NULL,
   max_blogs INTEGER NOT NULL CHECK (max_blogs > 0),
   max_mcp_credentials INTEGER NOT NULL CHECK (max_mcp_credentials > 0),
+  max_monthly_mcp_requests INTEGER NOT NULL CHECK (max_monthly_mcp_requests >= 0),
   max_monthly_pagespeed_runs INTEGER NOT NULL CHECK (max_monthly_pagespeed_runs >= 0),
   max_monthly_drafts INTEGER NOT NULL CHECK (max_monthly_drafts >= 0),
   active BOOLEAN NOT NULL DEFAULT TRUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-INSERT INTO plans(plan_key,display_name,max_blogs,max_mcp_credentials,max_monthly_pagespeed_runs,max_monthly_drafts)
+INSERT INTO plans(plan_key,display_name,max_blogs,max_mcp_credentials,max_monthly_mcp_requests,max_monthly_pagespeed_runs,max_monthly_drafts)
 VALUES
- ('free','Free',1,1,10,20),
- ('starter','Starter',3,2,100,100),
- ('pro','Pro',9,5,500,500),
- ('agency','Agency',25,10,2000,2000),
- ('founder','Founder',9,5,500,500)
+ ('free','Free',1,1,500,10,20),
+ ('starter','Starter',3,2,2000,100,100),
+ ('pro','Pro',9,5,10000,500,500),
+ ('agency','Agency',25,10,50000,2000,2000),
+ ('founder','Founder',9,5,10000,500,500)
 ON CONFLICT(plan_key) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS user_subscriptions (
