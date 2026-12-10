@@ -11,6 +11,9 @@ test('editorial creation screen presents Claude first and ChatGPT research secon
     assert.match(html, new RegExp('id="' + id + '"'));
   }
   assert.match(html, /PROMPT FINAL PARA CLAUDE|ChatGPT/);
+  assert.match(html, /Antes de copiar o prompt: ative o Monitoramento automático do feed/);
+  assert.match(html, /id="feedMonitorStatus"/);
+  assert.match(html, /id="enableFeedMonitor"/);
   assert.ok(html.indexOf('id="htmlArchitectureSource"') < html.indexOf('id="claudePrompt"'));
   assert.match(html, /Salvar arquitetura reutilizável/);
   assert.match(html, /somente a estrutura HTML/);
@@ -60,4 +63,13 @@ test('private draft exposes a separate manual Blogger export for HTML, global CS
   assert.match(script, /data-copy-export/);
   assert.match(html, /instalar uma única vez no tema compartilhado/);
   assert.match(html, /Nada é publicado automaticamente/);
+});
+
+test('ChatGPT prompt flow checks and can enable automatic feed monitoring before research', async () => {
+  const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  assert.match(script, /refreshFeedMonitor/);
+  assert.match(script, /\/api\/blogs\/.*\/feed-monitor/);
+  assert.match(script, /enabled: true/);
+  assert.match(script, /Monitoramento automático ATIVADO/);
+  assert.match(script, /confirme que o Monitoramento automático do feed está ativado/);
 });
