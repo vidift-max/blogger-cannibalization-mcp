@@ -1,4 +1,4 @@
-const PILOT_HOSTS = new Set(['statesidemoney.com', 'smarttravelfinance.com']);
+import { isIP } from 'node:net';
 
 export function normalizePageSpeedUrl(value) {
   try {
