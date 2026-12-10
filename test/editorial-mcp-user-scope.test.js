@@ -9,7 +9,7 @@ test('MCP editorial analysis refreshes and reads only the authenticated tenant a
   assert.match(source, /refreshBloggerCatalog\(userId, selectedBlogId\)/);
   assert.match(source, /loadCorpus\(userId, selectedBlogId\)/);
   assert.match(source, /AND \(\$2::bigint IS NULL OR id=\$2\)/);
-  assert.match(source, /currently selected in this customer's workspace/);
+  assert.match(source, /currently selected in this customer workspace/);
   assert.doesNotMatch(source, /refreshBloggerCatalog\(userId, String\(blog\.id\), \{ allowInactive: true \}\)/);
   assert.doesNotMatch(source, /refreshes every Blogger connected to the authenticated customer account/);
 });
