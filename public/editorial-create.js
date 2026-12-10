@@ -38,37 +38,29 @@
     feedMonitorReady = false;
     button.disabled = true;
     generateButton.disabled = true;
-    if (!knownBlogs.length) {
-      status.textContent = 'Nenhum Blogger conectado. Conecte sua conta Google para continuar.';
+    const selectedBlog = knownBlogs.find(blog => String(blog.id) === String(selectedBlogId));
+    if (!selectedBlog) {
+      status.textContent = knownBlogs.length
+        ? 'Escolha o Blogger que está carregado na área de trabalho.'
+        : 'Nenhum Blogger conectado. Conecte sua conta Google para continuar.';
+      button.textContent = 'Escolha o Blogger';
       return false;
     }
-    if (!selectedBlogId) {
-      status.textContent = 'Escolha o Blogger ativo que receberá a criação. O monitoramento editorial verificará todos os blogs conectados.';
-      button.textContent = 'Escolha o Blogger ativo';
-      return false;
-    }
-    status.textContent = 'Verificando o monitoramento de todos os blogs conectados…';
+    status.textContent = 'Verificando o feed de ' + (selectedBlog.name || selectedBlog.url) + '…';
     try {
-      const targets = knownBlogs;
-      if (!targets.length) throw new Error('O blog selecionado não foi encontrado.');
-      const states = await Promise.all(targets.map(async blog => ({
-        blog, state: await readFeedMonitor(blog.id)
-      })));
-      const disabled = states.filter(item => {
-        const changedAt = Date.parse(item.state.lastChangedAt || '');
-        const checkedAt = Date.parse(item.state.lastCheck?.created_at || '');
-        return !item.state.enabled || !Number.isFinite(changedAt) ||
-          !Number.isFinite(checkedAt) || checkedAt < changedAt;
-      });
-      feedMonitorReady = disabled.length === 0;
+      const state = await readFeedMonitor(selectedBlog.id);
+      const changedAt = Date.parse(state.lastChangedAt || '');
+      const checkedAt = Date.parse(state.lastCheck?.created_at || '');
+      feedMonitorReady = Boolean(state.enabled && Number.isFinite(changedAt) &&
+        Number.isFinite(checkedAt) && checkedAt >= changedAt);
       if (feedMonitorReady) {
-        status.textContent = 'Monitoramento automático ATIVADO em todos os blogs conectados. A análise editorial compara artigos e páginas da sua conta inteira.';
+        status.textContent = 'Monitoramento automático ATIVADO para ' + (selectedBlog.name || selectedBlog.url) + '. O ChatGPT analisará todos os artigos e páginas somente deste Blogger.';
         button.textContent = 'Monitoramento já está ativado';
         button.disabled = true;
         generateButton.disabled = false;
       } else {
-        status.textContent = disabled.length + ' de ' + targets.length + ' blogs conectados estão sem monitoramento ou sem verificação inicial concluída. Ative e conclua a análise de todos antes de preparar ou copiar o prompt.';
-        button.textContent = 'Ativar monitoramento de todos os blogs';
+        status.textContent = 'O feed de ' + (selectedBlog.name || selectedBlog.url) + ' ainda não está monitorado ou precisa da verificação inicial.';
+        button.textContent = 'Ativar monitoramento deste Blogger';
         button.disabled = false;
       }
       return feedMonitorReady;
@@ -98,12 +90,13 @@
   });
   $('enableFeedMonitor').addEventListener('click', async () => {
     const selectedBlogId = $('blogSelect').value;
-    const targets = knownBlogs;
+    const selectedBlog = knownBlogs.find(blog => String(blog.id) === String(selectedBlogId));
+    const targets = selectedBlog ? [selectedBlog] : [];
     const button = $('enableFeedMonitor');
     const status = $('feedMonitorStatus');
     if (!targets.length) return;
     button.disabled = true;
-    status.textContent = 'Ativando o monitoramento de todos os blogs e executando as verificações iniciais…';
+    status.textContent = 'Ativando o monitoramento do Blogger selecionado e executando a verificação inicial…';
     try {
       for (const blog of targets) {
         await api('/blogs/' + encodeURIComponent(blog.id) + '/feed-monitor', { enabled: true });
@@ -229,14 +222,14 @@
     $('generateChatGptPrompt').disabled = true;
     status.textContent = 'Confirmando o monitoramento antes de preparar o prompt…';
     try {
-      if (!await refreshFeedMonitor()) throw new Error('Ative o monitoramento do feed em todos os blogs conectados antes de usar a recomendação automática.');
+      if (!await refreshFeedMonitor()) throw new Error('Ative o monitoramento do feed do Blogger atualmente selecionado antes de usar a recomendação automática.');
       status.textContent = 'Preparando o prompt com suas escolhas…';
       const selectedBlog = knownBlogs.find(blog => String(blog.id) === String($('blogSelect').value));
       const accessMode = $('catalogAccessMode').value;
       let catalogContext = null;
       if (accessMode === 'manual') {
         if (!$('topic').value.trim()) throw new Error('Informe o assunto para preparar o pacote manual do catálogo.');
-        status.textContent = 'Atualizando e analisando o catálogo de todos os blogs para montar o pacote manual…';
+        status.textContent = 'Atualizando e analisando o catálogo do Blogger selecionado para montar o pacote manual…';
         const contextData = await api('/editorial/claude-package', {
           topic: $('topic').value,
           contentType: $('contentType').value,
@@ -286,7 +279,7 @@
       return;
     }
     if (!await refreshFeedMonitor()) {
-      status.textContent = 'Cópia bloqueada: ative o monitoramento em todos os blogs conectados para usar a recomendação automática.';
+      status.textContent = 'Cópia bloqueada: ative o monitoramento do Blogger selecionado para usar a recomendação automática.';
       return;
     }
     try {
