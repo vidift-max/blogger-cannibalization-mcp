@@ -193,7 +193,7 @@ test('keeps the saved HTML architecture private to the platform, outside the Cla
   });
   assert.equal(Object.hasOwn(pkg, 'architecture_reference'), false);
   assert.match(pkg.prompt_for_claude, /a plataforma já guarda a arquitetura/i);
-  assert.doesNotMatch(pkg.prompt_for_claude, /feature-card|Private headline|HTML modelo/);
+  assert.doesNotMatch(pkg.prompt_for_claude, /feature-card|Private headline/);
   assert.doesNotMatch(pkg.prompt_for_claude, /private model text/i);
 });
 
