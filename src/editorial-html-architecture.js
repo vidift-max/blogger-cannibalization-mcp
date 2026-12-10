@@ -91,8 +91,11 @@ export function extractEditorialArchitecture(input = {}) {
   // Detect implementation requirements as booleans only. Never retain script, style,
   // preload URLs, image URLs, inline code, or source text from the supplied template.
   const scriptBlocks = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
-  const scriptAttributes = scriptBlocks.map(match => match[1] || '').join(' ');
-  const scriptBodies = scriptBlocks.map(match => match[2] || '').join(' ');
+  const executableScriptBlocks = scriptBlocks.filter(match =>
+    !/\btype\s*=\s*["'](?:application\/ld\+json|application\/json|importmap)["']/i.test(match[1] || '')
+  );
+  const scriptAttributes = executableScriptBlocks.map(match => match[1] || '').join(' ');
+  const scriptBodies = executableScriptBlocks.map(match => match[2] || '').join(' ');
   const markupAndStyles = html;
   const hasImagePreload = /<link\b(?=[^>]*\brel\s*=\s*["']?preload)(?=[^>]*\bas\s*=\s*["']?image)[^>]*>/i.test(html)
     || /<link\b(?=[^>]*\bas\s*=\s*["']?image)(?=[^>]*\brel\s*=\s*["']?preload)[^>]*>/i.test(html);
@@ -100,7 +103,7 @@ export function extractEditorialArchitecture(input = {}) {
     || /(?:carousel|swiper|splide|slick|glide)/i.test(scriptAttributes + ' ' + scriptBodies);
   const hasQuiz = /(?:quiz|question-card|answer-option|quiz-container)/i.test(markupAndStyles)
     || /(?:quiz|question|correctAnswer|score|submitAnswer)/i.test(scriptAttributes + ' ' + scriptBodies);
-  const hasInteractiveScripts = scriptBlocks.length > 0;
+  const hasInteractiveScripts = executableScriptBlocks.length > 0;
   const hasResponsiveCss = /@media\s*\(/i.test(html)
     || /(?:\b(?:col|grid|flex|responsive|mobile|tablet|desktop)[-_])/i.test(html)
     || /(?:display\s*:\s*(?:grid|flex)|grid-template-columns)/i.test(html);
