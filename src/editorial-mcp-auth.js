@@ -25,9 +25,41 @@ export function editorialMcpUserId(env = process.env) {
 
 export function authorizeEditorialMcpRequest(req, env = process.env) {
   if (!isEditorialMcpConfigured(env)) return false;
-  const match = /^Bearer ([^\s]+)$/i.exec(String(req.headers.authorization || ''));
+  const match = /^Bearer ([^\\s]+)$/i.exec(String(req.headers.authorization || ''));
   if (!match) return false;
   return safeEqual(sha256(match[1]), sha256(env.MCP_EDITORIAL_TOKEN.trim()));
+}
+
+// Resolve the tenant exclusively from a hashed, server-stored credential.
+// The environment credential remains a temporary single-account fallback.
+export async function authenticateEditorialMcpRequest(req, dbQuery, env = process.env) {
+  const match = /^Bearer ([^\\s]+)$/i.exec(String(req.headers.authorization || ''));
+  if (!match) return null;
+  const tokenHash = sha256(match[1]);
+  if (typeof dbQuery === 'function') {
+    try {
+      const found = await dbQuery(
+        `SELECT id,user_id FROM editorial_mcp_credentials
+         WHERE token_hash=$1 AND revoked_at IS NULL AND expires_at>now()
+         LIMIT 1`,
+        [tokenHash]
+      );
+      if (found.rowCount) {
+        await dbQuery(
+          'UPDATE editorial_mcp_credentials SET last_used_at=now() WHERE id=$1',
+          [found.rows[0].id]
+        );
+        return { userId: Number(found.rows[0].user_id), credentialId: found.rows[0].id, legacy: false };
+      }
+    } catch (error) {
+      if (error?.code !== '42P01') throw error;
+    }
+  }
+  if (isEditorialMcpConfigured(env) &&
+      safeEqual(tokenHash, sha256(env.MCP_EDITORIAL_TOKEN.trim()))) {
+    return { userId: editorialMcpUserId(env), credentialId: null, legacy: true };
+  }
+  return null;
 }
 
 export function syncAgeSeconds(syncedAt, now = Date.now()) {
