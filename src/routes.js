@@ -778,6 +778,13 @@ router.get('/oauth/google/callback', async (req, res, next) => {
 
       const uid = u.rows[0].id;
 
+      await client.query(
+        `INSERT INTO user_subscriptions(user_id,plan_key,status)
+         VALUES($1,'free','trialing')
+         ON CONFLICT(user_id) DO NOTHING`,
+        [uid]
+      );
+
       const prior = await client.query(
         'SELECT encrypted_refresh_token FROM oauth_tokens WHERE user_id=$1',
         [uid]
@@ -2363,42 +2370,59 @@ router.get('/integrations/blogger/settings', currentUser, async (req, res, next)
 
 router.get('/blogs', currentUser, async (req, res, next) => {
   try {
+    const entitlement = await query(
+      `SELECT p.plan_key,p.display_name,p.max_blogs,s.status,s.current_period_end
+       FROM user_subscriptions s
+       JOIN plans p ON p.plan_key=s.plan_key AND p.active=TRUE
+       WHERE s.user_id=$1
+         AND (
+           s.status IN ('active','trialing')
+           OR (s.status IN ('past_due','canceled') AND s.current_period_end>now())
+         )
+       LIMIT 1`,
+      [req.user.id]
+    );
+    if (!entitlement.rowCount) return res.status(403).json({ error: 'subscription_not_active' });
+    const plan = entitlement.rows[0];
     const auth = await authForUser(req.user.id);
-    const blogs = await listBlogs(auth);
+    const discovered = await listBlogs(auth);
+    const existing = await query('SELECT blogger_blog_id FROM blogs WHERE user_id=$1', [req.user.id]);
+    const existingIds = new Set(existing.rows.map(row => String(row.blogger_blog_id)));
+    let remaining = Math.max(0, Number(plan.max_blogs) - existingIds.size);
+    let skippedNewBlogs = 0;
     const saved = [];
 
-    for (const b of blogs) {
-      const r = await query(
-        `INSERT INTO blogs(
-          user_id,
-          blogger_blog_id,
-          name,
-          url
-        )
-        VALUES($1,$2,$3,$4)
-        ON CONFLICT(user_id,blogger_blog_id)
-        DO UPDATE SET
-          name=EXCLUDED.name,
-          url=EXCLUDED.url
-        RETURNING id,blogger_blog_id,name,url`,
-        [
-          req.user.id,
-          b.blogger_blog_id,
-          b.name,
-          b.url
-        ]
+    for (const blog of discovered) {
+      const blogKey = String(blog.blogger_blog_id);
+      const alreadyConnected = existingIds.has(blogKey);
+      if (!alreadyConnected && remaining <= 0) {
+        skippedNewBlogs++;
+        continue;
+      }
+      const result = await query(
+        `INSERT INTO blogs(user_id,blogger_blog_id,name,url)
+         VALUES($1,$2,$3,$4)
+         ON CONFLICT(user_id,blogger_blog_id)
+         DO UPDATE SET name=EXCLUDED.name,url=EXCLUDED.url
+         RETURNING id,blogger_blog_id,name,url`,
+        [req.user.id, blog.blogger_blog_id, blog.name, blog.url]
       );
-
-      saved.push(r.rows[0]);
+      saved.push(result.rows[0]);
+      if (!alreadyConnected) {
+        existingIds.add(blogKey);
+        remaining--;
+      }
     }
 
-    res.json({ blogs: saved });
-  } catch (e) {
-    next(e);
-  }
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({
+      blogs: saved,
+      plan: { key: plan.plan_key, name: plan.display_name, maxBlogs: Number(plan.max_blogs), status: plan.status },
+      skippedNewBlogs,
+      limitReached: skippedNewBlogs > 0
+    });
+  } catch (error) { next(error); }
 });
-
-
 
 // Per-customer editorial MCP credentials. Plaintext is returned once and never stored.
 router.get('/editorial/mcp/credentials', currentUser, async (req, res, next) => {
@@ -2429,14 +2453,26 @@ router.post('/editorial/mcp/credentials', currentUser, requireCsrf, async (req, 
     client = await pool.connect();
     await client.query('BEGIN');
     await client.query("SELECT pg_advisory_xact_lock(hashtext('editorial-mcp-credentials'), hashtext($1))", [String(req.user.id)]);
+    const entitlement = await client.query(
+      `SELECT p.max_mcp_credentials
+       FROM user_subscriptions s JOIN plans p ON p.plan_key=s.plan_key AND p.active=TRUE
+       WHERE s.user_id=$1 AND s.status IN ('active','trialing')
+       LIMIT 1`,
+      [req.user.id]
+    );
+    if (!entitlement.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({ error: 'subscription_not_active' });
+    }
+    const limit = Number(entitlement.rows[0].max_mcp_credentials);
     const active = await client.query(
       `SELECT COUNT(*)::int AS total FROM editorial_mcp_credentials
        WHERE user_id=$1 AND revoked_at IS NULL AND expires_at>now()`,
       [req.user.id]
     );
-    if (Number(active.rows[0]?.total || 0) >= 5) {
+    if (Number(active.rows[0]?.total || 0) >= limit) {
       await client.query('ROLLBACK');
-      return res.status(409).json({ error: 'editorial_mcp_credential_limit_reached', limit: 5 });
+      return res.status(409).json({ error: 'editorial_mcp_credential_limit_reached', limit });
     }
     const saved = await client.query(
       `INSERT INTO editorial_mcp_credentials(user_id,name,token_hash,scopes,expires_at)
