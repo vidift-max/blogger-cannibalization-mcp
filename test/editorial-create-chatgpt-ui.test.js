@@ -140,9 +140,9 @@ test('ChatGPT research prompt resolves Blogger identity from the authenticated a
   const start = routes.indexOf("router.post('/editorial/chatgpt-prompt'");
   const end = routes.indexOf("// Editorial handoff:", start);
   const handler = routes.slice(start, end);
-  assert.match(handler, /SELECT id,name,url FROM blogs WHERE user_id=\\$1 AND id=\\$2/);
-  assert.match(handler, /if \\(!selectedBlog\\.rowCount\\)/);
-  assert.match(handler, /blogName: blog\\.name/);
-  assert.match(handler, /blogUrl: blog\\.url/);
-  assert.doesNotMatch(handler, /blogName: req\\.body/);
+  assert.match(handler, /SELECT id,name,url FROM blogs WHERE user_id=\$1 AND id=\$2/);
+  assert.match(handler, /if \(!selectedBlog\.rowCount\)/);
+  assert.match(handler, /blogName: blog\.name/);
+  assert.match(handler, /blogUrl: blog\.url/);
+  assert.doesNotMatch(handler, /blogName: req\.body/);
 });
