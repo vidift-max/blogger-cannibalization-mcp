@@ -68,7 +68,7 @@ test('manual catalog mode rejects a missing or oversized snapshot', () => {
     catalogContext: {
       total_blogs: 1,
       blogs: [{ name: 'Blog', url: 'https://example.com' }],
-      relevant_documents: [{ title: 'x'.repeat(40000) }]
+      relevant_documents: Array.from({ length: 40 }, () => ({ title: 'x'.repeat(300), url: 'https://example.com/' + 'x'.repeat(900), excerpt: 'y'.repeat(500) }))
     }
   }), /catalog_context_too_large/);
 });
