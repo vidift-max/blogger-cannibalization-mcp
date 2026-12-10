@@ -46,3 +46,14 @@ test('scheduled sync rejects missing dependencies', async () => {
     /editorial_sync_scheduler_dependencies_required/
   );
 });
+
+test('scheduled sync marks partial catalog results as incomplete', async () => {
+  const result = await runEditorialSyncBatch({
+    query: async () => ({ rows: [{ user_id: 39 }] }),
+    refresh: async () => ({ total_blogs: 3, successful_blogs: 2, failed_blogs: 1 })
+  });
+  assert.equal(result.successful_users, 0);
+  assert.equal(result.failed_users, 1);
+  assert.equal(result.partial_users, 1);
+  assert.equal(result.results[0].status, 'partial');
+});
