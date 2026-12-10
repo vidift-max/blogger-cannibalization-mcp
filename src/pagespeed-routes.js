@@ -318,7 +318,7 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
 
   router.post('/integrations/pagespeed/batches/:id/retry-failed', currentUser, requireCsrf, async (req, res, next) => {
     try {
-      if (!/^[1-9]\\d*$/.test(String(req.params.id || ''))) {
+      if (!/^[1-9]\d*$/.test(String(req.params.id || ''))) {
         return res.status(400).json({ error: 'invalid_batch_id' });
       }
       const owned = await query(
