@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runEditorialSyncBatch } from '../src/editorial-sync-scheduler.js';
 
-test('scheduled sync processes only active tenant accounts in a bounded batch', async () => {
+test('scheduled sync processes connected tenant blogs in a bounded batch', async () => {
   let captured;
   const refreshed = [];
   const result = await runEditorialSyncBatch({
@@ -29,7 +29,7 @@ test('scheduled sync processes only active tenant accounts in a bounded batch', 
   assert.equal(result.results[1].error, 'sync_failed');
 });
 
-test('scheduled sync clamps batch size to ten and handles no active customers', async () => {
+test('scheduled sync clamps batch size to ten and handles no eligible customer blogs', async () => {
   let params;
   const result = await runEditorialSyncBatch({
     batchSize: 1000,
