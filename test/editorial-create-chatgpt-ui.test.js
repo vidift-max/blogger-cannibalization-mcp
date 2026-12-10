@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-test('editorial creation screen presents Claude first and ChatGPT research second', async () => {
+test('editorial creation screen presents the ChatGPT research workflow and Claude handoff', async () => {
   const html = await readFile(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
   const claude = html.indexOf('id="claudePrompt"');
   const chatgpt = html.indexOf('id="chatgptPrompt"');
-  assert.ok(claude >= 0 && chatgpt > claude);
+  assert.ok(claude >= 0 && chatgpt > claude); // Claude response panel remains after the ChatGPT prompt in the handoff sequence.
   for (const id of ['researchDateMode', 'researchDate', 'researchLanguage', 'researchCategory', 'researchContentType', 'researchMarket', 'generateChatGptPrompt']) {
     assert.match(html, new RegExp('id="' + id + '"'));
   }
@@ -45,7 +45,7 @@ test('global asset section prepares one Claude task for shared CSS and JavaScrip
   const html = await readFile(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
   const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
   for (const id of ['prepareGlobalAssetsPrompt', 'globalAssetsClaudePrompt', 'copyGlobalAssetsPrompt', 'globalAssetsPromptStatus']) assert.match(html, new RegExp('id="' + id + '"'));
-  assert.match(script, /nove blogs conectados/);
+  assert.match(script, /todos os blogs conectados/);
   assert.match(script, /não gere novamente CSS\/JS em cada conteúdo/);
   assert.match(script, /GLOBAL_CSS/);
   assert.match(script, /GLOBAL_JAVASCRIPT/);
@@ -96,7 +96,7 @@ test('Claude package gate treats a latest disabled monitoring event as not enabl
   assert.match(handler, /event_type IN \('feed_monitoring_enabled','feed_monitoring_disabled'\)/);
 });
 
-test('Claude package endpoint enforces completed feed monitoring for the selected active Blogger server-side', async () => {
+test('Claude package endpoint enforces completed feed monitoring for all connected tenant Bloggers server-side', async () => {
   const routes = await readFile(new URL('../src/routes.js', import.meta.url), 'utf8');
   const start = routes.indexOf("router.post('/editorial/claude-package'");
   const end = routes.indexOf("router.post('/editorial/validate-claude-response'", start);
@@ -120,7 +120,7 @@ test('ChatGPT prompt generation and copying are blocked until feed monitoring is
   assert.match(script, /item\.state\.lastCheck\?\.created_at/);
   assert.match(script, /checkedAt < changedAt/);
   assert.match(script, /knownBlogs/);
-  assert.match(script, /recomendação automática exige monitoramento do Blogger selecionado/i);
+  assert.match(script, /recomendação automática exige monitoramento de todos os blogs conectados/i);
   assert.match(script, /if \(!await refreshFeedMonitor\(\)\) throw new Error/);
   assert.match(script, /Cópia bloqueada: ative o monitoramento/);
   assert.match(script, /\$\('generateChatGptPrompt'\)\.disabled = !feedMonitorReady/);
