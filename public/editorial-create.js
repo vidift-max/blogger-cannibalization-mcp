@@ -260,7 +260,7 @@
     }
   });
 
-  $('generate').addEventListener('click', async () => {
+  async function generateClaudePackage() {
     currentDraftId = null;
     previewAssetLibraryVersionId = null;
     preserveLegacyAssets = false;
@@ -277,20 +277,22 @@
       $('packageStatus').textContent = 'Fontes em formato inválido: ' + error.message;
       return;
     }
-    $('generate').disabled = true;
-    $('packageStatus').textContent = 'Consultando artigos e páginas do catálogo…';
+    const buttons = [$('generate'), $('refreshClaudeBriefWithChatGpt')];
+    buttons.forEach(button => { if (button) button.disabled = true; });
+    $('packageStatus').textContent = 'Consultando artigos e páginas somente do Blogger selecionado…';
     $('briefPanel').hidden = true;
     try {
       const selectedBlogId = $('blogSelect').value;
       if (!selectedBlogId) throw new Error('Selecione o Blogger de destino antes de preparar o pacote.');
+      const researchContext = $('chatgptResearchResult')?.value || '';
       const data = await api('/editorial/claude-package', {
         topic, contentType: $('contentType').value,
         blogId: selectedBlogId,
-        sources
+        sources, researchContext
       });
       const pkg = data.package;
       $('claudePrompt').value = pkg.prompt_for_claude;
-      $('catalogSummary').textContent = data.catalog.documents + ' conteúdos analisados somente em ' + data.catalog.selected_blog.name + '. Fontes externas incluídas: ' + pkg.external_sources.length + '. Blogs que precisam de sincronização: ' + data.catalog.blogs_needing_sync + '.';
+      $('catalogSummary').textContent = data.catalog.documents + ' conteúdos analisados somente em ' + data.catalog.selected_blog.name + '. Fontes externas verificadas: ' + pkg.external_sources.length + '. Contexto do ChatGPT: ' + (pkg.chatgpt_research_context ? 'incluído para verificação' : 'não fornecido') + '.';
       $('briefSummary').replaceChildren();
       const recommendation = document.createElement('p');
       recommendation.textContent = 'Blogger de destino: ' + (pkg.recommended_blog?.name || 'Blogger selecionado');
@@ -301,15 +303,18 @@
       const sync = document.createElement('p');
       sync.textContent = 'Sincronização do Blogger selecionado: ' + data.catalog.sync.map(blog => blog.name + ' — ' + (blog.fresh ? 'atualizado' : 'precisa sincronizar')).join(' | ');
       const sourceSummary = document.createElement('p');
-      sourceSummary.textContent = 'Fontes externas: ' + (pkg.external_sources.length ? pkg.external_sources.map(source => source.publisher + ': ' + source.title).join(' | ') : 'nenhuma fonte fornecida; a redação deverá sinalizar fatos que exigem pesquisa');
+      sourceSummary.textContent = 'Fontes externas: ' + (pkg.external_sources.length ? pkg.external_sources.map(source => source.publisher + ': ' + source.title).join(' | ') : 'nenhuma fonte HTTPS estruturada fornecida; Claude deverá sinalizar fatos que exigem pesquisa');
       $('briefSummary').append(recommendation, related, conflicts, sync, sourceSummary);
       renderEditorialReview(pkg);
       $('briefPanel').hidden = false;
       $('packageStatus').textContent = data.editorial_warning;
+      if ($('chatgptResearchResultStatus')) $('chatgptResearchResultStatus').textContent = researchContext ? 'Resposta do ChatGPT incorporada ao briefing. Confirme as fontes e alegações antes de usar.' : 'Nenhuma resposta do ChatGPT foi fornecida; o briefing usa o catálogo e as fontes estruturadas.';
     } catch (error) {
       $('packageStatus').textContent = error.message;
-    } finally { $('generate').disabled = false; }
-  });
+    } finally { buttons.forEach(button => { if (button) button.disabled = false; }); }
+  }
+  $('generate').addEventListener('click', generateClaudePackage);
+  $('refreshClaudeBriefWithChatGpt').addEventListener('click', generateClaudePackage);
   $('copyPrompt').addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText($('claudePrompt').value);
