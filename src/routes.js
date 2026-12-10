@@ -1156,7 +1156,7 @@ router.post(
       const blogId = parsePositiveBigIntId(req.params.blogId);
       if (!blogId) return res.status(400).json({ error: 'invalid_blog_id' });
       const owned = await query(
-        'SELECT blogger_blog_id FROM blogs WHERE id=$1 AND user_id=$2',
+        'SELECT blogger_blog_id FROM blogs WHERE id=$1 AND user_id=$2 AND is_active=TRUE',
         [blogId, req.user.id]
       );
       if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
