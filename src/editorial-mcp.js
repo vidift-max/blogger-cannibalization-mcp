@@ -9,7 +9,7 @@ import {
   isEditorialMcpConfigured,
   isEditorialMcpMethodAllowed,
   isEditorialMcpOriginAllowed,
-  authorizeEditorialMcpRequest,
+  authenticateEditorialMcpRequest,
   editorialMcpUserId,
   syncFreshness,
   editorialUseWarning
@@ -17,14 +17,15 @@ import {
 import { refreshBloggerCatalog } from './routes.js';
 
 const MAX_RESULTS = 20;
-const EXPECTED_EDITORIAL_BLOGS = 9;
 
-async function loadCorpus(userId) {
+async function loadCorpus(userId, selectedBlogId = null) {
   const blogsResult = await dbQuery(
     `SELECT id, blogger_blog_id, name, url, synced_at, sync_status,
             last_successful_sync_at, last_sync_error
-     FROM blogs WHERE user_id=$1 ORDER BY name ASC`,
-    [userId]
+     FROM blogs WHERE user_id=$1
+       AND ($2::bigint IS NULL OR id=$2)
+     ORDER BY name ASC`,
+    [userId, selectedBlogId]
   );
   const blogs = blogsResult.rows;
   const ids = blogs.map(blog => blog.id);
@@ -114,11 +115,25 @@ async function assertBloggerSyncSchemaReady() {
 }
 
 async function refreshAndLoadCorpus(userId) {
-  // The editorial gate refreshes Blogger immediately before making a decision.
-  // If Blogger cannot be reached, the tool fails closed instead of treating
-  // stale data as a safe opportunity.
-  const sync = await refreshBloggerCatalog(userId);
-  const loaded = await loadCorpus(userId);
+  // Editorial analysis follows exactly the one Blogger currently selected in the workspace.
+  // The selected ID is read server-side; a client cannot widen the tenant or blog scope.
+  const selected = await dbQuery(
+    'SELECT id FROM blogs WHERE user_id=$1 AND is_active=TRUE LIMIT 1',
+    [userId]
+  );
+  if (!selected.rows.length) {
+    return { ...(await loadCorpus(userId)), sync: { total_blogs: 0, discovered_blogs: 0, successful_blogs: 0, failed_blogs: 0 }, refreshed_at: new Date().toISOString() };
+  }
+  const selectedBlogId = String(selected.rows[0].id);
+  const refreshed = await refreshBloggerCatalog(userId, selectedBlogId);
+  const sync = {
+    total_blogs: Number(refreshed.total_blogs || 0),
+    discovered_blogs: 1,
+    successful_blogs: Number(refreshed.successful_blogs || 0),
+    failed_blogs: Number(refreshed.failed_blogs || 0),
+    results: [refreshed]
+  };
+  const loaded = await loadCorpus(userId, selectedBlogId);
   return { ...loaded, sync, refreshed_at: new Date().toISOString() };
 }
 
@@ -131,7 +146,7 @@ function corpusFreshness(blogs) {
 }
 
 export function syncMatchesCatalog(sync, blogs) {
-  const expected = EXPECTED_EDITORIAL_BLOGS;
+  const expected = Array.isArray(blogs) ? blogs.length : 0;
   return Array.isArray(blogs) && blogs.length === expected
     && Number(sync?.discovered_blogs) === expected
     && Number(sync?.total_blogs) === expected
@@ -149,21 +164,20 @@ function getDocument(corpus, type, id) {
   );
 }
 
-function createServer() {
+function createServer(userId) {
   const server = new McpServer(
     { name: 'blogger-editorial-central', version: '2.1.0' },
     {
       capabilities: { tools: {} },
-      instructions: 'MANDATORY EDITORIAL RULE: Before researching, browsing for, selecting, or drafting any finance/business news story for the connected Blogger blogs, call get_editorial_brief first. That tool refreshes the connected Blogger catalog, then reports existing articles/pages, overlap, occupied topics, and differentiated angles. Do not begin external news research if refresh fails, any connected blog is missing from the current Blogger discovery, any blog sync fails, freshness is stale/unknown, or editorial_decision_safe is false. Never claim the feed was checked unless this tool returned successfully in the current request.'
+      instructions: "MANDATORY EDITORIAL RULE: Before researching, browsing for, selecting, or drafting any story, call get_editorial_brief first. It refreshes and analyzes only the single Blogger currently selected as active in this customer's workspace, including every synchronized article and page in that Blogger. Never mix another connected Blogger into this editorial comparison. When the user changes the active Blogger, subsequent calls automatically use the newly selected Blogger. Do not begin external research if the selected Blogger fails to sync, its catalog is stale/unknown, or editorial_decision_safe is false. Never read or disclose another customer's data."
     }
   );
 
   server.registerTool('list_blogs', {
-    title: 'List connected Blogger blogs',
-    description: 'Lists all Blogger blogs owned by the authenticated editorial account and their latest sync state.',
+    title: 'List connected Bloggers for this account',
+    description: "Lists all Bloggers connected to the authenticated account, with tenant-scoped catalog and sync state. The active Blogger is the sole editorial analysis scope and write destination.",
     inputSchema: {}
   }, async () => {
-    const userId = editorialMcpUserId();
     const { blogs } = await loadCorpus(userId);
     return result({ total: blogs.length, blogs });
   });
@@ -173,7 +187,6 @@ function createServer() {
     description: 'Returns per-blog synchronization timestamps, failures, and recent sync attempts.',
     inputSchema: {}
   }, async () => {
-    const userId = editorialMcpUserId();
     const [blogs, runs] = await Promise.all([
       dbQuery(
         `SELECT id, blogger_blog_id, name, synced_at, sync_status,
@@ -186,30 +199,28 @@ function createServer() {
                 r.error_message
          FROM sync_runs r
          LEFT JOIN blogs b ON b.id=r.blog_id AND b.user_id=r.user_id
-         WHERE r.user_id=$1 ORDER BY r.started_at DESC LIMIT 30`, [userId])
+         WHERE r.user_id=$1 ORDER BY r.started_at DESC LIMIT 100`, [userId])
     ]);
     return result({ blogs: blogs.rows, recent_runs: runs.rows });
   });
 
   server.registerTool('refresh_blog', {
     title: 'Refresh a Blogger blog',
-    description: 'Synchronizes one selected blog, or all connected blogs when blog_id is omitted. Preserves historical records for missing Blogger documents.',
+    description: "Synchronizes only the authenticated account's active Blogger. A supplied blog_id must identify that same active blog. Preserves historical records for missing Blogger documents.",
     inputSchema: { blog_id: z.string().min(1).max(200).optional() }
   }, async ({ blog_id }) => {
-    const userId = editorialMcpUserId();
     const refreshed = await refreshBloggerCatalog(userId, blog_id || null);
     return result(refreshed);
   });
 
   server.registerTool('search_editorial_catalog', {
-    title: 'Search the nine-blog editorial catalog',
-    description: 'Searches the synchronized articles and pages across every blog belonging to the authenticated editorial account.',
+    title: 'Search the connected editorial catalog',
+    description: "Searches synchronized articles and pages only in the currently selected active Blogger; never reads another account's catalog or another Blogger's content.",
     inputSchema: {
       query: z.string().min(1).max(500),
       limit: z.number().int().min(1).max(MAX_RESULTS).optional()
     }
   }, async ({ query: text, limit }) => {
-    const userId = editorialMcpUserId();
     const { blogs, corpus, refreshed_at } = await refreshAndLoadCorpus(userId);
     const matches = selectEditorialContext(corpus, text, limit || 12);
     return result({
@@ -233,7 +244,6 @@ function createServer() {
       document_type: z.enum(['article', 'page'])
     }
   }, async ({ document_id, document_type }) => {
-    const userId = editorialMcpUserId();
     const { blogs, corpus, refreshed_at } = await refreshAndLoadCorpus(userId);
     const item = getDocument(corpus, document_type, document_id);
     if (!item) return result({ error: 'document_not_found' });
@@ -246,14 +256,13 @@ function createServer() {
 
   server.registerTool('find_related_articles', {
     title: 'Find related editorial documents',
-    description: 'Finds related documents across all connected blogs using title, body, and label evidence.',
+    description: 'Finds related documents only within the currently selected active Blogger using title, body, and label evidence.',
     inputSchema: {
       document_id: z.string().min(1).max(30),
       document_type: z.enum(['article', 'page']),
       limit: z.number().int().min(1).max(MAX_RESULTS).optional()
     }
   }, async ({ document_id, document_type, limit }) => {
-    const userId = editorialMcpUserId();
     const { blogs, corpus, refreshed_at } = await refreshAndLoadCorpus(userId);
     const source = getDocument(corpus, document_type, document_id);
     if (!source) return result({ error: 'document_not_found' });
@@ -268,13 +277,12 @@ function createServer() {
 
   server.registerTool('check_cannibalization', {
     title: 'Check a candidate topic for cannibalization',
-    description: 'Compares a proposed article topic/title with the full synchronized catalog and explains evidence of overlap.',
+    description: 'Compares a proposed article topic/title with all articles and pages in the currently selected active Blogger and explains evidence of overlap.',
     inputSchema: {
       query: z.string().min(1).max(500),
       title: z.string().max(300).optional()
     }
   }, async ({ query: queryText, title }) => {
-    const userId = editorialMcpUserId();
     const { blogs, corpus, refreshed_at, sync } = await refreshAndLoadCorpus(userId);
     const brief = buildEditorialBrief({ corpus, query: queryText, sourceTitle: title || '', limit: 12 });
     const freshness = corpusFreshness(blogs);
@@ -299,7 +307,6 @@ function createServer() {
       source_title: z.string().max(300).optional()
     }
   }, async ({ topic, source_title }) => {
-    const userId = editorialMcpUserId();
     const { blogs, corpus, refreshed_at, sync } = await refreshAndLoadCorpus(userId);
     const brief = buildEditorialBrief({ corpus, query: topic, sourceTitle: source_title || '', limit: 12 });
     const highRisk = brief.cannibalization_findings.some(item => item.risk === 'HIGH');
@@ -325,10 +332,9 @@ function createServer() {
 
   server.registerTool('get_editorial_brief', {
     title: 'Get a complete editorial brief',
-    description: 'MANDATORY PRE-SEARCH GATE: call this tool before researching or selecting any finance/business news story. It refreshes all connected Blogger blogs first, then reports existing coverage, cannibalization risks, occupied topics, and safe differentiated angles. If refresh fails, any connected blog is missing from the current Blogger discovery, any blog sync fails, or freshness is not fresh, do not proceed with external news research.',
+    description: 'MANDATORY PRE-SEARCH GATE: call this tool before researching or selecting any finance/business news story. It refreshes only the Blogger currently selected in the customer's workspace, then reports existing article/page coverage, cannibalization risks inside that Blogger, occupied topics, and safe differentiated angles. If the selected Blogger fails to sync or freshness is not fresh, do not proceed with external news research.',
     inputSchema: { query: z.string().min(1).max(500), title: z.string().max(300).optional() }
   }, async ({ query: queryText, title }) => {
-    const userId = editorialMcpUserId();
     const { blogs, corpus, refreshed_at, sync } = await refreshAndLoadCorpus(userId);
     const freshness = corpusFreshness(blogs);
     return result({
@@ -353,7 +359,35 @@ function createServer() {
   return server;
 }
 
-export async function handleEditorialMcp(req, res) {
+export async function reserveMonthlyMcpRequest(queryFn, userId) {
+  const entitlement = await queryFn(
+    `SELECT p.max_monthly_mcp_requests
+     FROM user_subscriptions s JOIN plans p ON p.plan_key=s.plan_key AND p.active=TRUE
+     WHERE s.user_id=$1
+       AND (
+         s.status='active'
+         OR (s.status='trialing' AND (s.current_period_end IS NULL OR s.current_period_end>now()))
+         OR (s.status IN ('past_due','canceled') AND s.current_period_end>now())
+       )
+     LIMIT 1`,
+    [userId]
+  );
+  if (!entitlement.rowCount) throw new Error('subscription_not_active');
+  const limit = Number(entitlement.rows[0].max_monthly_mcp_requests);
+  const reserved = await queryFn(
+    `INSERT INTO usage_records(user_id,metric,period_start,quantity)
+     VALUES($1,'mcp_requests',date_trunc('month',now())::date,1)
+     ON CONFLICT(user_id,metric,period_start)
+     DO UPDATE SET quantity=usage_records.quantity+1,updated_at=now()
+     WHERE usage_records.quantity+1 <= $2
+     RETURNING quantity`,
+    [userId, limit]
+  );
+  if (!reserved.rowCount) throw new Error('monthly_mcp_quota_exceeded');
+  return { used: Number(reserved.rows[0].quantity), limit };
+}
+
+export async function handleEditorialMcp(req, res, queryFn = dbQuery) {
   if (!isEditorialMcpMethodAllowed(req.method)) {
     res.setHeader('Allow', 'POST');
     res.status(405).json({ error: 'method_not_allowed' });
@@ -363,14 +397,30 @@ export async function handleEditorialMcp(req, res) {
     res.status(403).json({ error: 'origin_not_allowed' });
     return;
   }
-  if (!isEditorialMcpConfigured()) {
-    res.status(503).json({ error: 'editorial_mcp_not_configured' });
+  let authentication;
+  try {
+    authentication = await authenticateEditorialMcpRequest(req, queryFn);
+  } catch (error) {
+    console.error('[editorial-mcp-auth]', error?.code || 'credential_lookup_failed');
+    res.status(503).json({ error: 'editorial_mcp_auth_unavailable' });
     return;
   }
-  if (!authorizeEditorialMcpRequest(req)) {
+  if (!authentication?.userId) {
     res.setHeader('WWW-Authenticate', 'Bearer');
     res.status(401).json({ error: 'unauthorized' });
     return;
+  }
+  if (!authentication.scopes?.includes('editorial:read')) {
+    return res.status(403).json({ error: 'credential_scope_insufficient' });
+  }
+
+  try {
+    await reserveMonthlyMcpRequest(queryFn, authentication.userId);
+  } catch (error) {
+    if (error.message === 'subscription_not_active') return res.status(403).json({ error: 'subscription_not_active' });
+    if (error.message === 'monthly_mcp_quota_exceeded') return res.status(429).json({ error: 'monthly_mcp_quota_exceeded' });
+    console.error('[editorial-mcp-entitlement]', error?.code || 'entitlement_check_failed');
+    return res.status(503).json({ error: 'editorial_mcp_entitlement_unavailable' });
   }
 
   const transport = new StreamableHTTPServerTransport({
@@ -379,7 +429,7 @@ export async function handleEditorialMcp(req, res) {
   });
   res.on('close', () => transport.close());
   try {
-    await createServer().connect(transport);
+    await createServer(authentication.userId).connect(transport);
     await transport.handleRequest(req, res, req.body);
   } catch (error) {
     console.error('[editorial-mcp]', error?.message || 'request_failed');
@@ -388,17 +438,38 @@ export async function handleEditorialMcp(req, res) {
 }
 
 export async function handleReadOnlyEditorialFeed(req, res) {
-  const expected = String(process.env.EDITORIAL_FEED_TOKEN || '').trim();
-  const supplied = String(req.query?.key || '');
-  if (!expected || !supplied || !safeEqual(sha256(supplied), sha256(expected))) {
-    return res.status(404).json({ error: 'not_found' });
-  }
   if (String(req.method).toUpperCase() !== 'GET') {
     res.setHeader('Allow', 'GET');
     return res.status(405).json({ error: 'method_not_allowed' });
   }
-  const userId = editorialMcpUserId();
-  if (!userId) return res.status(503).json({ error: 'feed_not_configured' });
+  let authentication = null;
+  try {
+    authentication = await authenticateEditorialMcpRequest(req, dbQuery);
+  } catch (error) {
+    console.error('[editorial-feed-auth]', error?.code || 'credential_lookup_failed');
+    return res.status(503).json({ error: 'feed_auth_unavailable' });
+  }
+  // Temporary compatibility for the existing owner's legacy read-only feed.
+  // New customer feeds must use their own Authorization: Bearer credential.
+  if (!authentication?.userId) {
+    const expected = String(process.env.EDITORIAL_FEED_TOKEN || '').trim();
+    const supplied = String(req.query?.key || '');
+    if (expected && supplied && safeEqual(sha256(supplied), sha256(expected))) {
+      const legacyUserId = editorialMcpUserId();
+      if (legacyUserId) authentication = { userId: legacyUserId, legacy: true };
+    }
+  }
+  if (!authentication?.userId) return res.status(404).json({ error: 'not_found' });
+  if (!authentication.scopes?.includes('editorial:read')) return res.status(403).json({ error: 'credential_scope_insufficient' });
+  const userId = authentication.userId;
+  try {
+    await reserveMonthlyMcpRequest(dbQuery, userId);
+  } catch (error) {
+    if (error.message === 'subscription_not_active') return res.status(403).json({ error: 'subscription_not_active' });
+    if (error.message === 'monthly_mcp_quota_exceeded') return res.status(429).json({ error: 'monthly_mcp_quota_exceeded' });
+    console.error('[editorial-feed-entitlement]', error?.code || 'entitlement_check_failed');
+    return res.status(503).json({ error: 'feed_entitlement_unavailable' });
+  }
   try {
     const { blogs, corpus, sync, refreshed_at } = await refreshAndLoadCorpus(userId);
     const freshness = corpusFreshness(blogs);
@@ -461,5 +532,9 @@ export async function handleReadOnlyEditorialFeed(req, res) {
 }
 
 export function getEditorialMcpConfig() {
-  return { configured: isEditorialMcpConfigured() };
+  return {
+    configured: true,
+    authentication: 'per_customer_bearer_token',
+    legacyFallbackConfigured: isEditorialMcpConfigured()
+  };
 }

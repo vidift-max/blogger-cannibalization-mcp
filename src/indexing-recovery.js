@@ -35,21 +35,27 @@ let recoveryCronRunning = false;
 async function createReadOnlyReport({ query, audit, userId, blog, executionMode = 'manual' }) {
   const [catalog, inspections, settingsResult] = await Promise.all([
     query(
-      `SELECT title,url,content_html,content_text,'article' AS content_type FROM posts
-       WHERE user_id=$1 AND blog_id=$2 AND availability_status='available'
+      `SELECT p.title,p.url,p.content_html,p.content_text,'article' AS content_type
+       FROM posts p JOIN blogs b ON b.id=p.blog_id AND b.user_id=p.user_id AND b.is_active=TRUE
+       WHERE p.user_id=$1 AND p.blog_id=$2 AND p.availability_status='available'
        UNION ALL
-       SELECT title,url,content_html,content_text,'page' AS content_type FROM pages
-       WHERE user_id=$1 AND blog_id=$2 AND availability_status='available'`,
+       SELECT pg.title,pg.url,pg.content_html,pg.content_text,'page' AS content_type
+       FROM pages pg JOIN blogs b ON b.id=pg.blog_id AND b.user_id=pg.user_id AND b.is_active=TRUE
+       WHERE pg.user_id=$1 AND pg.blog_id=$2 AND pg.availability_status='available'`,
       [userId, blog.id]
     ),
     query(
-      `SELECT url,coverage_state,indexing_state,robots_txt_state,page_fetch_state,
-              google_canonical,user_canonical,last_crawl_time,inspection_error
-       FROM search_console_inspections WHERE user_id=$1 AND blog_id=$2`,
+      `SELECT i.url,i.coverage_state,i.indexing_state,i.robots_txt_state,i.page_fetch_state,
+              i.google_canonical,i.user_canonical,i.last_crawl_time,i.inspection_error
+       FROM search_console_inspections i
+       JOIN blogs b ON b.id=i.blog_id AND b.user_id=i.user_id AND b.is_active=TRUE
+       WHERE i.user_id=$1 AND i.blog_id=$2`,
       [userId, blog.id]
     ),
     query(
-      'SELECT adsense_monitoring_enabled FROM indexing_recovery_settings WHERE user_id=$1 AND blog_id=$2',
+      `SELECT s.adsense_monitoring_enabled FROM indexing_recovery_settings s
+       JOIN blogs b ON b.id=s.blog_id AND b.user_id=s.user_id AND b.is_active=TRUE
+       WHERE s.user_id=$1 AND s.blog_id=$2`,
       [userId, blog.id]
     )
   ]);
@@ -93,12 +99,19 @@ async function createReadOnlyReport({ query, audit, userId, blog, executionMode 
     ]
   };
   const saved = await query(
-    'INSERT INTO indexing_recovery_runs(user_id,blog_id,report) VALUES($1,$2,$3::jsonb) RETURNING id,created_at',
+    `INSERT INTO indexing_recovery_runs(user_id,blog_id,report)
+     SELECT $1,$2,$3::jsonb
+     WHERE EXISTS (SELECT 1 FROM blogs WHERE id=$2 AND user_id=$1 AND is_active=TRUE)
+     RETURNING id,created_at`,
     [userId, blog.id, JSON.stringify(report)]
   );
+  if (!saved.rowCount) throw new Error('active_blogger_changed_during_recovery');
   await query(
-    `INSERT INTO indexing_recovery_settings(user_id,blog_id,last_run_at)
-     VALUES($1,$2,now()) ON CONFLICT(user_id,blog_id) DO UPDATE SET last_run_at=now(),updated_at=now()`,
+    `UPDATE indexing_recovery_settings s
+     SET last_run_at=now(),updated_at=now()
+     FROM blogs b
+     WHERE s.user_id=$1 AND s.blog_id=$2
+       AND b.id=s.blog_id AND b.user_id=s.user_id AND b.is_active=TRUE`,
     [userId, blog.id]
   );
   await audit(userId, 'indexing_recovery_read_only_run', {
@@ -113,7 +126,7 @@ export function createIndexingRecoveryRouter({ currentUser, requireCsrf, query, 
 
   async function ownedBlog(userId, blogId) {
     const result = await query(
-      'SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2',
+      'SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2 AND is_active=TRUE',
       [blogId, userId]
     );
     const blog = result.rows[0];
@@ -132,14 +145,32 @@ export function createIndexingRecoveryRouter({ currentUser, requireCsrf, query, 
 
     recoveryCronRunning = true;
     try {
+      // Atomically claim due settings rows. Concurrent scheduler instances may
+      // select the same candidate, but only one can advance last_run_at past
+      // the due predicate and receive it from RETURNING.
       const due = await query(
-        `SELECT s.user_id,s.blog_id,s.interval_hours,b.name,b.url
-         FROM indexing_recovery_settings s
-         JOIN blogs b ON b.id=s.blog_id AND b.user_id=s.user_id
-         WHERE s.automatic_recovery_enabled=TRUE
-           AND (s.last_run_at IS NULL OR s.last_run_at <= now() - (s.interval_hours * interval '1 hour'))
-         ORDER BY s.last_run_at NULLS FIRST,s.user_id,s.blog_id
-         LIMIT 50`
+        `WITH due AS MATERIALIZED (
+           SELECT s.user_id,s.blog_id,s.interval_hours,b.name,b.url
+           FROM indexing_recovery_settings s
+           JOIN blogs b ON b.id=s.blog_id AND b.user_id=s.user_id AND b.is_active=TRUE
+           JOIN user_subscriptions sub ON sub.user_id=s.user_id
+           JOIN plans p ON p.plan_key=sub.plan_key AND p.active=TRUE
+           WHERE s.automatic_recovery_enabled=TRUE
+             AND (
+               sub.status='active'
+               OR (sub.status='trialing' AND (sub.current_period_end IS NULL OR sub.current_period_end>now()))
+               OR (sub.status IN ('past_due','canceled') AND sub.current_period_end>now())
+             )
+             AND (s.last_run_at IS NULL OR s.last_run_at <= now() - (s.interval_hours * interval '1 hour'))
+           ORDER BY s.last_run_at NULLS FIRST,s.user_id,s.blog_id
+           LIMIT 50
+         )
+         UPDATE indexing_recovery_settings s
+         SET last_run_at=now(),updated_at=now()
+         FROM due d
+         WHERE s.user_id=d.user_id AND s.blog_id=d.blog_id
+           AND (s.last_run_at IS NULL OR s.last_run_at <= now() - (d.interval_hours * interval '1 hour'))
+         RETURNING d.user_id,d.blog_id,d.interval_hours,d.name,d.url`
       );
       const results = [];
       for (const row of due.rows) {

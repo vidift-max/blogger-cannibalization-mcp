@@ -1,10 +1,9 @@
 const MAX_CATALOG_AGE_MS = 7 * 24 * 60 * 60 * 1000;
-const EXPECTED_BLOG_COUNT = 9;
 
 export function assessEditorialCatalogReadiness(blogs, {
   now = Date.now(),
   maxAgeMs = MAX_CATALOG_AGE_MS,
-  expectedBlogs = EXPECTED_BLOG_COUNT
+  expectedBlogs = null
 } = {}) {
   const items = Array.isArray(blogs) ? blogs : [];
   const sync = items.map(blog => {
@@ -24,14 +23,15 @@ export function assessEditorialCatalogReadiness(blogs, {
   });
   const blogsNeedingSync = sync.filter(blog => !blog.fresh).length;
   const connectedBlogs = items.length;
-  const ready = connectedBlogs === expectedBlogs && blogsNeedingSync === 0;
+  const expectedCount = Number.isInteger(expectedBlogs) && expectedBlogs >= 0 ? expectedBlogs : connectedBlogs;
+  const ready = connectedBlogs > 0 && connectedBlogs === expectedCount && blogsNeedingSync === 0;
   let reason = null;
-  if (connectedBlogs !== expectedBlogs) reason = 'expected_blog_count_mismatch';
+  if (connectedBlogs !== expectedCount) reason = 'expected_blog_count_mismatch';
   else if (blogsNeedingSync > 0) reason = 'catalog_sync_stale';
   return {
     ready,
     reason,
-    expected_blogs: expectedBlogs,
+    expected_blogs: expectedCount,
     connected_blogs: connectedBlogs,
     blogs_needing_sync: blogsNeedingSync,
     sync

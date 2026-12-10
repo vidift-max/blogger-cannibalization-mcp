@@ -80,7 +80,13 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
              EXISTS(SELECT 1 FROM schema_migrations WHERE filename='016_catalog_schema_reconciliation.sql') AS catalog_schema_reconciliation_ready,
              EXISTS(SELECT 1 FROM schema_migrations WHERE filename='017_editorial_drafts.sql') AS editorial_drafts_ready,
              EXISTS(SELECT 1 FROM schema_migrations WHERE filename='018_editorial_draft_assets.sql') AS editorial_draft_assets_ready,
-             EXISTS(SELECT 1 FROM schema_migrations WHERE filename='019_editorial_global_asset_library.sql') AS editorial_global_asset_library_ready`
+             EXISTS(SELECT 1 FROM schema_migrations WHERE filename='019_editorial_global_asset_library.sql') AS editorial_global_asset_library_ready,
+             EXISTS(SELECT 1 FROM schema_migrations WHERE filename='020_editorial_html_architecture.sql') AS editorial_html_architecture_ready,
+             EXISTS(SELECT 1 FROM schema_migrations WHERE filename='021_editorial_draft_architecture_pin.sql') AS editorial_draft_architecture_pin_ready,
+             EXISTS(SELECT 1 FROM schema_migrations WHERE filename='022_tenant_isolation_constraints.sql') AS tenant_isolation_constraints_ready,
+             EXISTS(SELECT 1 FROM schema_migrations WHERE filename='023_editorial_mcp_credentials.sql') AS editorial_mcp_credentials_ready,
+             EXISTS(SELECT 1 FROM schema_migrations WHERE filename='024_plans_subscriptions_usage.sql') AS plans_subscriptions_usage_ready,
+             EXISTS(SELECT 1 FROM schema_migrations WHERE filename='025_active_blogger_selection.sql') AS active_blogger_selection_ready`
         )
       : { rows: [{
           internal_page_labels_ready: false,
@@ -98,7 +104,13 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
           catalog_schema_reconciliation_ready: false,
           editorial_drafts_ready: false,
           editorial_draft_assets_ready: false,
-          editorial_global_asset_library_ready: false
+          editorial_global_asset_library_ready: false,
+          editorial_html_architecture_ready: false,
+          editorial_draft_architecture_pin_ready: false,
+          tenant_isolation_constraints_ready: false,
+          editorial_mcp_credentials_ready: false,
+          plans_subscriptions_usage_ready: false,
+          active_blogger_selection_ready: false
         }] };
     const internalPageLabelsReady = migration.rows[0]?.internal_page_labels_ready === true;
     const ga4PageviewsReady = migration.rows[0]?.ga4_pageviews_ready === true;
@@ -116,6 +128,12 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
     const editorialDraftsReady = migration.rows[0]?.editorial_drafts_ready === true;
     const editorialDraftAssetsReady = migration.rows[0]?.editorial_draft_assets_ready === true;
     const editorialGlobalAssetLibraryReady = migration.rows[0]?.editorial_global_asset_library_ready === true;
+    const editorialHtmlArchitectureReady = migration.rows[0]?.editorial_html_architecture_ready === true;
+    const editorialDraftArchitecturePinReady = migration.rows[0]?.editorial_draft_architecture_pin_ready === true;
+    const tenantIsolationConstraintsReady = migration.rows[0]?.tenant_isolation_constraints_ready === true;
+    const editorialMcpCredentialsReady = migration.rows[0]?.editorial_mcp_credentials_ready === true;
+    const plansSubscriptionsUsageReady = migration.rows[0]?.plans_subscriptions_usage_ready === true;
+    const activeBloggerSelectionReady = migration.rows[0]?.active_blogger_selection_ready === true;
     return res.json({
       authorized: true,
       proposalLifecycleReady,
@@ -135,7 +153,13 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
       editorialDraftsReady,
       editorialDraftAssetsReady,
       editorialGlobalAssetLibraryReady,
-      requiresAction: !proposalLifecycleReady || !internalPageLabelsReady || !ga4PageviewsReady || !searchConsoleIndexingReady || !searchConsoleInspectionErrorsReady || !onPageAuditRunsReady || !searchConsoleRedirectDiagnosticsReady || !indexingRecoveryReady || !indexingRemediationActionsReady || !pagespeedReportsReady || !proposalBackupIntegrityReady || !pagespeedBatchesReady || !pageProposalBackupsReady || !catalogSchemaReconciliationReady || !editorialDraftsReady || !editorialDraftAssetsReady || !editorialGlobalAssetLibraryReady
+      editorialHtmlArchitectureReady,
+      editorialDraftArchitecturePinReady,
+      tenantIsolationConstraintsReady,
+      editorialMcpCredentialsReady,
+      plansSubscriptionsUsageReady,
+      activeBloggerSelectionReady,
+      requiresAction: !proposalLifecycleReady || !internalPageLabelsReady || !ga4PageviewsReady || !searchConsoleIndexingReady || !searchConsoleInspectionErrorsReady || !onPageAuditRunsReady || !searchConsoleRedirectDiagnosticsReady || !indexingRecoveryReady || !indexingRemediationActionsReady || !pagespeedReportsReady || !proposalBackupIntegrityReady || !pagespeedBatchesReady || !pageProposalBackupsReady || !catalogSchemaReconciliationReady || !editorialDraftsReady || !editorialDraftAssetsReady || !editorialGlobalAssetLibraryReady || !editorialHtmlArchitectureReady || !editorialDraftArchitecturePinReady || !tenantIsolationConstraintsReady || !editorialMcpCredentialsReady || !plansSubscriptionsUsageReady || !activeBloggerSelectionReady
     });
   } catch (error) {
     next(error);

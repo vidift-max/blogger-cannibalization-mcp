@@ -2,10 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizePageSpeedUrl, normalizePageSpeedReport } from '../src/pagespeed.js';
 
-test('PageSpeed only accepts HTTPS URLs on the two pilot domains', () => {
+test('PageSpeed accepts HTTPS public URLs for customer-owned catalog checks', () => {
   assert.equal(normalizePageSpeedUrl('https://www.smarttravelfinance.com/post'), 'https://www.smarttravelfinance.com/post');
   assert.equal(normalizePageSpeedUrl('http://smarttravelfinance.com/post'), null);
-  assert.equal(normalizePageSpeedUrl('https://example.com/'), null);
+  assert.equal(normalizePageSpeedUrl('https://example.com/'), 'https://example.com/');
+  assert.equal(normalizePageSpeedUrl('https://localhost/'), null);
+  assert.equal(normalizePageSpeedUrl('https://127.0.0.1/'), null);
+  assert.equal(normalizePageSpeedUrl('https://user:pass@example.com/'), null);
   assert.equal(normalizePageSpeedUrl('file:///etc/passwd'), null);
 });
 

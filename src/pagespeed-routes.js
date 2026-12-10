@@ -3,12 +3,11 @@ import { normalizePageSpeedUrl, requestPageSpeedReport } from './pagespeed.js';
 import { buildPageSpeedRemediationPlan } from './pagespeed-remediation.js';
 import { buildPageSpeedBatchItems, normalizePageSpeedHost } from './pagespeed-batches.js';
 
-const PILOT_HOSTS = new Set(['statesidemoney.com', 'smarttravelfinance.com']);
 const recentRuns = new Map();
 
 function hostOf(value) { return normalizePageSpeedHost(value); }
 function allowedBlog(blog) {
-  return Boolean(blog && PILOT_HOSTS.has(hostOf(blog.url)));
+  return Boolean(blog && normalizePageSpeedUrl(blog.url) && hostOf(blog.url));
 }
 function rateLimit(userId) {
   const now = Date.now();
@@ -19,6 +18,33 @@ function rateLimit(userId) {
   recentRuns.set(String(userId), recent);
   if (recentRuns.size > 5000) recentRuns.clear();
   return true;
+}
+async function reserveMonthlyPageSpeedRun(query, userId) {
+  const entitlement = await query(
+    `SELECT p.max_monthly_pagespeed_runs
+     FROM user_subscriptions s JOIN plans p ON p.plan_key=s.plan_key AND p.active=TRUE
+     WHERE s.user_id=$1
+       AND (
+         s.status='active'
+         OR (s.status='trialing' AND (s.current_period_end IS NULL OR s.current_period_end>now()))
+         OR (s.status IN ('past_due','canceled') AND s.current_period_end>now())
+       )
+     LIMIT 1`,
+    [userId]
+  );
+  if (!entitlement.rowCount) throw new Error('subscription_not_active');
+  const limit = Number(entitlement.rows[0].max_monthly_pagespeed_runs);
+  const reserved = await query(
+    `INSERT INTO usage_records(user_id,metric,period_start,quantity)
+     VALUES($1,'pagespeed_runs',date_trunc('month',now())::date,1)
+     ON CONFLICT(user_id,metric,period_start)
+     DO UPDATE SET quantity=usage_records.quantity+1,updated_at=now()
+     WHERE usage_records.quantity+1 <= $2
+     RETURNING quantity`,
+    [userId, limit]
+  );
+  if (!reserved.rowCount) throw new Error('pagespeed_quota_exceeded');
+  return { used: Number(reserved.rows[0].quantity), limit };
 }
 function publicBatch(row) {
   return {
@@ -32,7 +58,9 @@ function publicBatch(row) {
 const BATCH_SELECT = `SELECT b.*,
   (SELECT count(*) FROM pagespeed_batch_items i WHERE i.batch_id=b.id AND i.status='pending') AS pending_items,
   (SELECT count(*) FROM pagespeed_batch_items i WHERE i.batch_id=b.id AND i.status='running') AS running_items
-  FROM pagespeed_batches b WHERE b.id=$1 AND b.user_id=$2`;
+  FROM pagespeed_batches b
+  JOIN blogs blog ON blog.id=b.blog_id AND blog.user_id=b.user_id AND blog.is_active=TRUE
+  WHERE b.id=$1 AND b.user_id=$2`;
 
 export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }) {
   const router = express.Router();
@@ -40,7 +68,7 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
   router.get('/integrations/pagespeed/blogs', currentUser, async (req, res, next) => {
     try {
       const result = await query(
-        `SELECT b.id,b.name,b.url FROM blogs b WHERE b.user_id=$1 ORDER BY b.name`,
+        `SELECT b.id,b.name,b.url FROM blogs b WHERE b.user_id=$1 AND b.is_active=TRUE ORDER BY b.name`,
         [req.user.id]
       );
       const blogs = result.rows.filter(allowedBlog);
@@ -74,7 +102,7 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
       if (!/^[1-9]\d*$/.test(blogId) || !url || !['mobile', 'desktop'].includes(strategy)) {
         return res.status(400).json({ error: 'pagespeed_invalid_request' });
       }
-      const blogResult = await query('SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2', [blogId, req.user.id]);
+      const blogResult = await query('SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2 AND is_active=TRUE', [blogId, req.user.id]);
       const blog = blogResult.rows[0];
       if (!allowedBlog(blog)) return res.status(404).json({ error: 'pilot_blog_not_found' });
       const catalog = await query(
@@ -85,6 +113,7 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
       const catalogUrls = new Set(catalog.rows.map(row => normalizePageSpeedUrl(row.url)).filter(Boolean));
       if (!catalogUrls.has(url)) return res.status(404).json({ error: 'pagespeed_url_not_in_catalog' });
       if (!rateLimit(req.user.id)) return res.status(429).json({ error: 'pagespeed_rate_limited' });
+      const usage = await reserveMonthlyPageSpeedRun(query, req.user.id);
       const report = await requestPageSpeedReport(url, strategy, { apiKey: process.env.GOOGLE_PAGESPEED_API_KEY || '' });
       report.remediationPlan = buildPageSpeedRemediationPlan(report);
       const saved = await query(
@@ -94,10 +123,11 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
       );
       await audit(req.user.id, 'pagespeed_read_only_audit', { blogId, reportId: saved.rows[0].id, strategy, url });
       res.setHeader('Cache-Control', 'no-store');
-      return res.json({ id: saved.rows[0].id, createdAt: saved.rows[0].created_at, url, strategy, report });
+      return res.json({ id: saved.rows[0].id, createdAt: saved.rows[0].created_at, url, strategy, report, monthlyUsage: usage });
     } catch (error) {
       if (error.code === '42P01') return res.status(503).json({ error: 'pagespeed_schema_migration_pending' });
       if (error.message === 'pagespeed_quota_exceeded') return res.status(429).json({ error: error.message });
+      if (error.message === 'subscription_not_active') return res.status(403).json({ error: error.message });
       if (['pagespeed_request_rejected','pagespeed_timeout','pagespeed_upstream_failed'].includes(error.message)) return res.status(502).json({ error: error.message });
       if (error.message === 'pagespeed_url_not_allowed') return res.status(400).json({ error: error.message });
       return next(error);
@@ -109,7 +139,7 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
     try {
       const blogId = String(req.body?.blogId || '');
       if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'pagespeed_invalid_request' });
-      const blogResult = await query('SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2', [blogId, req.user.id]);
+      const blogResult = await query('SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2 AND is_active=TRUE', [blogId, req.user.id]);
       const blog = blogResult.rows[0];
       if (!allowedBlog(blog)) return res.status(404).json({ error: 'pilot_blog_not_found' });
       const catalog = await query(
@@ -165,7 +195,9 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
     let claimed;
     try {
       if (!/^[1-9]\d*$/.test(String(req.params.id))) return res.status(400).json({ error: 'invalid_batch_id' });
-      const owned = await query('SELECT id,blog_id FROM pagespeed_batches WHERE id=$1 AND user_id=$2', [req.params.id, req.user.id]);
+      const owned = await query(`SELECT pb.id,pb.blog_id FROM pagespeed_batches pb
+        JOIN blogs b ON b.id=pb.blog_id AND b.user_id=pb.user_id AND b.is_active=TRUE
+        WHERE pb.id=$1 AND pb.user_id=$2`, [req.params.id, req.user.id]);
       if (!owned.rowCount) return res.status(404).json({ error: 'pagespeed_batch_not_found' });
       if (!rateLimit(req.user.id)) return res.status(429).json({ error: 'pagespeed_rate_limited' });
       await query(`UPDATE pagespeed_batch_items SET status='pending',started_at=NULL WHERE batch_id=$1 AND user_id=$2 AND status='running' AND started_at < now() - interval '3 minutes'`, [req.params.id, req.user.id]);
@@ -203,6 +235,7 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
         const latest = await query(BATCH_SELECT, [req.params.id, req.user.id]);
         return res.json({ batch: publicBatch(latest.rows[0]), idle: true });
       }
+      await reserveMonthlyPageSpeedRun(query, req.user.id);
       await query(`UPDATE pagespeed_batches SET status='running',updated_at=now(),finished_at=NULL WHERE id=$1 AND user_id=$2`, [req.params.id, req.user.id]);
       const report = await requestPageSpeedReport(claimed.url, claimed.strategy, { apiKey: process.env.GOOGLE_PAGESPEED_API_KEY || '' });
       report.remediationPlan = buildPageSpeedRemediationPlan(report);
@@ -239,7 +272,7 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
       return res.json({ batch: publicBatch(latest.rows[0]), processed: { url: claimed.url, strategy: claimed.strategy } });
     } catch (error) {
       if (claimed?.id) {
-        const quota = error.message === 'pagespeed_quota_exceeded';
+        const quota = ['pagespeed_quota_exceeded','subscription_not_active'].includes(error.message);
         await query(
           `UPDATE pagespeed_batch_items SET status=$1,error_code=$2,
            finished_at=CASE WHEN $1='failed' THEN now() ELSE NULL END
@@ -275,6 +308,7 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
       }
       if (error.code === '42P01') return res.status(503).json({ error: 'pagespeed_batch_schema_pending' });
       if (error.message === 'pagespeed_quota_exceeded') return res.status(429).json({ error: error.message });
+      if (error.message === 'subscription_not_active') return res.status(403).json({ error: error.message });
       if (['pagespeed_request_rejected','pagespeed_timeout','pagespeed_upstream_failed'].includes(error.message)) {
         return res.status(502).json({ error: error.message });
       }
@@ -284,6 +318,16 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
 
   router.post('/integrations/pagespeed/batches/:id/retry-failed', currentUser, requireCsrf, async (req, res, next) => {
     try {
+      if (!/^[1-9]\d*$/.test(String(req.params.id || ''))) {
+        return res.status(400).json({ error: 'invalid_batch_id' });
+      }
+      const owned = await query(
+        `SELECT pb.id FROM pagespeed_batches pb
+         JOIN blogs b ON b.id=pb.blog_id AND b.user_id=pb.user_id AND b.is_active=TRUE
+         WHERE pb.id=$1 AND pb.user_id=$2`,
+        [req.params.id, req.user.id]
+      );
+      if (!owned.rowCount) return res.status(404).json({ error: 'pagespeed_batch_not_found' });
       const retried = await query(
         `UPDATE pagespeed_batch_items SET status='pending',error_code=NULL,finished_at=NULL
          WHERE batch_id=$1 AND user_id=$2 AND status='failed' RETURNING id`,
@@ -307,7 +351,7 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
     try {
       const blogId = String(req.query.blogId || '');
       if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
-      const owned = await query('SELECT id,url FROM blogs WHERE id=$1 AND user_id=$2', [blogId, req.user.id]);
+      const owned = await query('SELECT id,url FROM blogs WHERE id=$1 AND user_id=$2 AND is_active=TRUE', [blogId, req.user.id]);
       if (!allowedBlog(owned.rows[0])) return res.status(404).json({ error: 'pilot_blog_not_found' });
       const saved = await query(
         `SELECT id,url,strategy,report,created_at FROM pagespeed_reports

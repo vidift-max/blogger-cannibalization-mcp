@@ -25,9 +25,37 @@ export function editorialMcpUserId(env = process.env) {
 
 export function authorizeEditorialMcpRequest(req, env = process.env) {
   if (!isEditorialMcpConfigured(env)) return false;
-  const match = /^Bearer ([^\s]+)$/i.exec(String(req.headers.authorization || ''));
+  const match = /^Bearer ([^\s]+)$/i.exec(String(req.headers?.authorization || ''));
   if (!match) return false;
   return safeEqual(sha256(match[1]), sha256(env.MCP_EDITORIAL_TOKEN.trim()));
+}
+
+// Resolve the tenant exclusively from a hashed, server-stored credential.
+// The environment credential remains a temporary single-account fallback.
+export async function authenticateEditorialMcpRequest(req, dbQuery, env = process.env) {
+  const match = /^Bearer ([^\s]+)$/i.exec(String(req.headers?.authorization || ''));
+  if (!match) return null;
+  const tokenHash = sha256(match[1]);
+  if (typeof dbQuery === 'function') {
+    try {
+      const found = await dbQuery(
+        `UPDATE editorial_mcp_credentials SET last_used_at=now()
+         WHERE token_hash=$1 AND revoked_at IS NULL AND expires_at>now()
+         RETURNING id,user_id,scopes`,
+        [tokenHash]
+      );
+      if (found.rowCount) {
+        return { userId: Number(found.rows[0].user_id), credentialId: found.rows[0].id, scopes: Array.isArray(found.rows[0].scopes) ? found.rows[0].scopes : [], legacy: false };
+      }
+    } catch (error) {
+      if (error?.code !== '42P01') throw error;
+    }
+  }
+  if (isEditorialMcpConfigured(env) &&
+      safeEqual(tokenHash, sha256(env.MCP_EDITORIAL_TOKEN.trim()))) {
+    return { userId: editorialMcpUserId(env), credentialId: null, scopes: ['editorial:read'], legacy: true };
+  }
+  return null;
 }
 
 export function syncAgeSeconds(syncedAt, now = Date.now()) {
@@ -50,4 +78,16 @@ export function editorialUseWarning(status) {
   if (status === 'fresh') return null;
   if (status === 'stale') return 'Editorial corpus is stale. Refresh the Blogger catalog before relying on this result.';
   return 'Editorial corpus freshness is unknown. Refresh the Blogger catalog before relying on this result.';
+}
+
+export function authorizeEditorialSyncRequest(req, env = process.env) {
+  const acceptedTokens = [
+    env.EDITORIAL_SYNC_SERVICE_TOKEN,
+    env.MCP_EDITORIAL_TOKEN
+  ].filter(value => typeof value === 'string' && value.trim()).map(value => value.trim());
+  if (!acceptedTokens.length) return false;
+  const match = /^Bearer ([^\s]+)$/i.exec(String(req.headers?.authorization || ''));
+  if (!match) return false;
+  const suppliedHash = sha256(match[1]);
+  return acceptedTokens.some(token => safeEqual(suppliedHash, sha256(token)));
 }

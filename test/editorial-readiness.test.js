@@ -28,8 +28,14 @@ test('bloqueia briefing quando qualquer blog está sem sincronização recente',
   assert.equal(result.blogs_needing_sync, 1);
 });
 
-test('bloqueia briefing quando não existem exatamente nove blogs conectados', () => {
+test('não impõe globalmente nove blogs a cada cliente', () => {
   const result = assessEditorialCatalogReadiness(freshBlogs.slice(0, 8), { now });
+  assert.equal(result.ready, true);
+  assert.equal(result.connected_blogs, 8);
+});
+
+test('permite aplicar um limite explícito do plano quando informado', () => {
+  const result = assessEditorialCatalogReadiness(freshBlogs.slice(0, 8), { now, expectedBlogs: 9 });
   assert.equal(result.ready, false);
   assert.equal(result.reason, 'expected_blog_count_mismatch');
 });

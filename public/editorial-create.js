@@ -38,37 +38,29 @@
     feedMonitorReady = false;
     button.disabled = true;
     generateButton.disabled = true;
-    if (!knownBlogs.length) {
-      status.textContent = 'Nenhum blog foi carregado. Não é possível liberar a pesquisa.';
+    const selectedBlog = knownBlogs.find(blog => String(blog.id) === String(selectedBlogId));
+    if (!selectedBlog) {
+      status.textContent = knownBlogs.length
+        ? 'Escolha o Blogger que está carregado na área de trabalho.'
+        : 'Nenhum Blogger conectado. Conecte sua conta Google para continuar.';
+      button.textContent = 'Escolha o Blogger';
       return false;
     }
-    status.textContent = 'Verificando o monitoramento dos blogs…';
+    status.textContent = 'Verificando o feed de ' + (selectedBlog.name || selectedBlog.url) + '…';
     try {
-      const targets = selectedBlogId
-        ? knownBlogs.filter(blog => String(blog.id) === String(selectedBlogId))
-        : knownBlogs;
-      if (!targets.length) throw new Error('O blog selecionado não foi encontrado.');
-      const states = await Promise.all(targets.map(async blog => ({
-        blog, state: await readFeedMonitor(blog.id)
-      })));
-      const disabled = states.filter(item => {
-        const changedAt = Date.parse(item.state.lastChangedAt || '');
-        const checkedAt = Date.parse(item.state.lastCheck?.created_at || '');
-        return !item.state.enabled || !Number.isFinite(changedAt) ||
-          !Number.isFinite(checkedAt) || checkedAt < changedAt;
-      });
-      feedMonitorReady = disabled.length === 0;
+      const state = await readFeedMonitor(selectedBlog.id);
+      const changedAt = Date.parse(state.lastChangedAt || '');
+      const checkedAt = Date.parse(state.lastCheck?.created_at || '');
+      feedMonitorReady = Boolean(state.enabled && Number.isFinite(changedAt) &&
+        Number.isFinite(checkedAt) && checkedAt >= changedAt);
       if (feedMonitorReady) {
-        status.textContent = selectedBlogId
-          ? 'Monitoramento automático ATIVADO para o blog selecionado. A análise automática cobre artigos e páginas sincronizados.'
-          : 'Monitoramento automático ATIVADO nos ' + targets.length + ' blogs. A recomendação automática pode consultar todo o catálogo.';
+        status.textContent = 'Monitoramento automático ATIVADO para ' + (selectedBlog.name || selectedBlog.url) + '. O ChatGPT analisará todos os artigos e páginas somente deste Blogger.';
         button.textContent = 'Monitoramento já está ativado';
         button.disabled = true;
         generateButton.disabled = false;
       } else {
-        status.textContent = disabled.length + ' de ' + targets.length + ' blogs estão sem monitoramento ou sem verificação inicial concluída. Ative e conclua a análise antes de preparar ou copiar o prompt.'
-          + (selectedBlogId ? '' : ' A recomendação automática exige todos os blogs ativos.');
-        button.textContent = selectedBlogId ? 'Ativar monitoramento deste blog' : 'Ativar monitoramento em todos os blogs';
+        status.textContent = 'O feed de ' + (selectedBlog.name || selectedBlog.url) + ' ainda não está monitorado ou precisa da verificação inicial.';
+        button.textContent = 'Ativar monitoramento deste Blogger';
         button.disabled = false;
       }
       return feedMonitorReady;
@@ -77,17 +69,34 @@
       return false;
     }
   }
-  $('blogSelect').addEventListener('change', refreshFeedMonitor);
+  $('blogSelect').addEventListener('change', async () => {
+    const blogId = $('blogSelect').value;
+    if (!blogId) {
+      await refreshFeedMonitor();
+      return;
+    }
+    $('feedMonitorStatus').textContent = 'Salvando Blogger ativo…';
+    try {
+      await api('/blogs/active', { blogId }, 'PUT');
+      $('feedMonitorStatus').textContent = 'Blogger salvo. Sincronizando somente este Blogger…';
+      const syncResult = await api('/blogs/active/sync', {});
+      const sync = syncResult.sync || {};
+      if (sync.error) throw new Error(sync.error);
+      await refreshFeedMonitor();
+    } catch (error) {
+      $('feedMonitorStatus').textContent = error.message + ' A seleção anterior foi preservada.';
+      await loadBlogs();
+    }
+  });
   $('enableFeedMonitor').addEventListener('click', async () => {
     const selectedBlogId = $('blogSelect').value;
-    const targets = selectedBlogId
-      ? knownBlogs.filter(blog => String(blog.id) === String(selectedBlogId))
-      : knownBlogs;
+    const selectedBlog = knownBlogs.find(blog => String(blog.id) === String(selectedBlogId));
+    const targets = selectedBlog ? [selectedBlog] : [];
     const button = $('enableFeedMonitor');
     const status = $('feedMonitorStatus');
     if (!targets.length) return;
     button.disabled = true;
-    status.textContent = 'Ativando monitoramento e executando a verificação inicial…';
+    status.textContent = 'Ativando o monitoramento do Blogger selecionado e executando a verificação inicial…';
     try {
       for (const blog of targets) {
         await api('/blogs/' + encodeURIComponent(blog.id) + '/feed-monitor', { enabled: true });
@@ -110,6 +119,7 @@
         option.textContent = blog.name || blog.url || 'Blog ' + blog.id;
         select.appendChild(option);
       }
+      select.value = data.activeBlogId ? String(data.activeBlogId) : '';
     } catch { $('packageStatus').textContent = 'Não foi possível carregar os blogs. Atualize a página e tente novamente.'; }
     await refreshFeedMonitor();
   }
@@ -212,9 +222,38 @@
     $('generateChatGptPrompt').disabled = true;
     status.textContent = 'Confirmando o monitoramento antes de preparar o prompt…';
     try {
-      if (!await refreshFeedMonitor()) throw new Error('Ative o monitoramento do feed para o blog selecionado ou para todos os blogs quando usar recomendação automática.');
+      if (!await refreshFeedMonitor()) throw new Error('Ative o monitoramento do feed do Blogger atualmente selecionado antes de usar a recomendação automática.');
       status.textContent = 'Preparando o prompt com suas escolhas…';
+      const selectedBlog = knownBlogs.find(blog => String(blog.id) === String($('blogSelect').value));
+      const accessMode = $('catalogAccessMode').value;
+      let catalogContext = null;
+      if (accessMode === 'manual') {
+        if (!$('topic').value.trim()) throw new Error('Informe o assunto para preparar o pacote manual do catálogo.');
+        status.textContent = 'Atualizando e analisando o catálogo do Blogger selecionado para montar o pacote manual…';
+        const contextData = await api('/editorial/claude-package', {
+          topic: $('topic').value,
+          contentType: $('contentType').value,
+          blogId: $('blogSelect').value || undefined,
+          sources: []
+        });
+        const pkg = contextData.package || {};
+        catalogContext = {
+          snapshot_at: new Date().toISOString(),
+          total_blogs: contextData.catalog?.blogs || 0,
+          total_documents: contextData.catalog?.documents || 0,
+          blogs: pkg.blog_coverage || [],
+          relevant_documents: pkg.related_documents || [],
+          cannibalization_findings: pkg.cannibalization_findings || [],
+          occupied_topics: pkg.occupied_topics || []
+        };
+      }
       const data = await api('/editorial/chatgpt-prompt', {
+        accessMode,
+        catalogContext,
+        topic: $('topic').value,
+        targetBlog: selectedBlog?.name || '',
+        targetBlogUrl: selectedBlog?.url || '',
+        outputType: $('contentType').value,
         dateMode: $('researchDateMode').value,
         date: $('researchDate').value,
         language: $('researchLanguage').value,
@@ -224,7 +263,9 @@
         extraInstructions: $('researchExtra').value
       });
       $('chatgptPrompt').value = data.prompt_for_chatgpt;
-      status.textContent = 'Prompt pronto. Confirme que o Monitoramento automático do feed está ativado. Depois, copie e envie ao ChatGPT; ele deverá consultar o catálogo pelo MCP antes de pesquisar notícias externas.';
+      status.textContent = accessMode === 'manual'
+        ? 'Prompt pronto com o pacote atualizado do catálogo da sua conta. Copie e envie ao ChatGPT; ele deve analisar o snapshot antes de pesquisar fontes externas e informar a data da captura.'
+        : 'Prompt pronto. Copie e envie ao ChatGPT conectado ao seu MCP individual; ele deverá consultar todos os blogs da sua conta antes de pesquisar notícias externas.';
     } catch (error) {
       status.textContent = error.message;
     } finally {
@@ -238,7 +279,7 @@
       return;
     }
     if (!await refreshFeedMonitor()) {
-      status.textContent = 'Cópia bloqueada: ative o monitoramento do blog selecionado ou de todos os blogs para recomendação automática.';
+      status.textContent = 'Cópia bloqueada: ative o monitoramento do Blogger selecionado para usar a recomendação automática.';
       return;
     }
     try {
@@ -248,6 +289,27 @@
       $('chatgptPrompt').focus();
       $('chatgptPrompt').select();
       status.textContent = 'Selecione o prompt e use Copiar no menu do tablet.';
+    }
+  });
+
+  $('copyChatgptFinalClaudePrompt').addEventListener('click', async () => {
+    const value = $('chatgptFinalClaudePrompt').value.trim();
+    const status = $('chatgptClaudeHandoffStatus');
+    if (!value) {
+      status.textContent = 'Cole primeiro o bloco PROMPT FINAL PARA CLAUDE recebido do ChatGPT.';
+      return;
+    }
+    if (!/PROMPT FINAL PARA CLAUDE/i.test(value)) {
+      status.textContent = 'Confira o conteúdo: não encontrei o título PROMPT FINAL PARA CLAUDE. Cole o bloco completo gerado pelo ChatGPT.';
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(value);
+      status.textContent = 'Prompt copiado. Agora abra o Claude e cole-o manualmente. A arquitetura HTML e os arquivos globais continuam sob responsabilidade da plataforma.';
+    } catch {
+      $('chatgptFinalClaudePrompt').focus();
+      $('chatgptFinalClaudePrompt').select();
+      status.textContent = 'Selecione o texto e use Copiar no menu do tablet.';
     }
   });
 
@@ -634,7 +696,7 @@
       : 'Ainda não há arquitetura HTML salva. Projete estilos e comportamentos globais para os componentes semânticos descritos abaixo, sem inventar classes específicas de um único artigo.';
     return [
       '# Tarefa técnica única — biblioteca global CSS + JavaScript do Blogger SEO Intelligence',
-      'Crie dois arquivos complementares e reutilizáveis: um CSS global e um JavaScript global. Eles serão compartilhados pelos nove blogs conectados e por TODOS os artigos e páginas. Esta tarefa acontece uma única vez; não gere novamente CSS/JS em cada conteúdo.',
+      'Crie dois arquivos complementares e reutilizáveis: um CSS global e um JavaScript global. Eles serão particulares desta conta e reutilizados em todos os blogs conectados a ela e em TODOS os artigos e páginas. Esta tarefa acontece uma única vez; não gere novamente CSS/JS em cada conteúdo.',
       'O HTML de cada artigo/página é produzido separadamente pelo renderizador editorial. O conteúdo usa a raiz [data-editorial-root], tags semânticas, classes da arquitetura estrutural salva e componentes declarativos com atributos data-editorial-component.',
       'CSS: todo seletor deve começar por [data-editorial-root] (inclusive dentro de @media). Não use seletores globais fora dessa raiz. Use layout fluido e responsivo para desktop, tablet e celular; grids/colunas devem empilhar em telas estreitas; imagens e tabelas não podem causar overflow; foco visível, contraste, tipografia legível e alvos de toque acessíveis.',
       'JavaScript: implemente progressive enhancement somente para elementos existentes dentro de [data-editorial-root]. Use event delegation ou inicialização idempotente; não duplique listeners ao reexecutar; suporte teclado e toque; não use dependências externas, CDN, rede, fetch, cookies, armazenamento de credenciais, eval, Function, import dinâmico ou service worker. Não injete HTML arbitrário nem crie conteúdo editorial.',

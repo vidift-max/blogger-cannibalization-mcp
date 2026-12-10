@@ -43,7 +43,10 @@
 
   async function loadBlogs() {
     const data = await api('/blogs');
-    blogs = Array.isArray(data.blogs) ? data.blogs : [];
+    const connectedBlogs = Array.isArray(data.blogs) ? data.blogs : [];
+    blogs = data.activeBlogId
+      ? connectedBlogs.filter(blog => String(blog.id) === String(data.activeBlogId))
+      : [];
     const select = $('blogSelect');
     select.replaceChildren();
     for (const blog of blogs) {
@@ -53,9 +56,12 @@
       select.appendChild(option);
     }
     if (!blogs.length) {
-      message('Nenhum blog conectado foi encontrado. Conecte sua conta Google e tente novamente.', true);
+      message(connectedBlogs.length
+        ? 'Escolha primeiro o Blogger ativo na tela Criação Editorial. A seleção ficará salva para as próximas visitas.'
+        : 'Nenhum blog conectado foi encontrado. Conecte sua conta Google e tente novamente.', true);
       return;
     }
+    select.value = String(data.activeBlogId);
     await loadItems();
   }
 

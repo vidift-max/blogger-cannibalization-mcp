@@ -4,6 +4,8 @@ import {
   isEditorialMcpConfigured,
   editorialMcpUserId,
   authorizeEditorialMcpRequest,
+  authenticateEditorialMcpRequest,
+  authorizeEditorialSyncRequest,
   isEditorialMcpOriginAllowed,
   isEditorialMcpMethodAllowed,
   syncFreshness,
@@ -48,4 +50,53 @@ test('MCP freshness warns when the catalog is stale or unknown', () => {
   assert.equal(syncFreshness(null, now, 60).status, 'unknown');
   assert.match(editorialUseWarning('stale'), /stale/i);
   assert.match(editorialUseWarning('unknown'), /unknown/i);
+});
+
+test('MCP resolves the tenant from the stored token hash, not caller input', async () => {
+  const calls = [];
+  const lookup = async (sql, params) => {
+    calls.push({ sql, params });
+    if (sql.includes('UPDATE editorial_mcp_credentials')) {
+      return { rowCount: 1, rows: [{ id: 7, user_id: '84', scopes: ['editorial:read'] }] };
+    }
+    return { rowCount: 1, rows: [] };
+  };
+  const auth = await authenticateEditorialMcpRequest({
+    headers: { authorization: 'Bearer customer-secret-token' },
+    body: { user_id: 999 }
+  }, lookup, {});
+  assert.equal(auth.userId, 84);
+  assert.equal(auth.credentialId, 7);
+  assert.equal(auth.legacy, false);
+  assert.deepEqual(auth.scopes, ['editorial:read']);
+  assert.match(calls[0].sql, /revoked_at IS NULL AND expires_at>now\(\)/);
+  assert.notEqual(calls[0].params[0], 'customer-secret-token');
+  assert.equal(calls.length, 1);
+});
+
+test('MCP rejects revoked, expired, and unknown customer tokens', async () => {
+  const lookup = async () => ({ rowCount: 0, rows: [] });
+  const auth = await authenticateEditorialMcpRequest({
+    headers: { authorization: 'Bearer revoked-token' }
+  }, lookup, {});
+  assert.equal(auth, null);
+});
+
+test('MCP retains the legacy environment credential only as a migration fallback', async () => {
+  const auth = await authenticateEditorialMcpRequest({
+    headers: { authorization: 'Bearer test-editorial-token' }
+  }, async () => ({ rowCount: 0, rows: [] }), env);
+  assert.equal(auth.userId, 42);
+  assert.equal(auth.legacy, true);
+});
+
+test('internal editorial scheduler uses a dedicated service token without a fixed user ID', () => {
+  const req = { headers: { authorization: 'Bearer scheduler-service-secret' } };
+  assert.equal(authorizeEditorialSyncRequest(req, { EDITORIAL_SYNC_SERVICE_TOKEN: 'scheduler-service-secret' }), true);
+  assert.equal(authorizeEditorialSyncRequest(req, { EDITORIAL_SYNC_SERVICE_TOKEN: 'different-secret' }), false);
+});
+
+test('internal editorial scheduler temporarily accepts the legacy Render token', () => {
+  const req = { headers: { authorization: 'Bearer legacy-service-secret' } };
+  assert.equal(authorizeEditorialSyncRequest(req, { MCP_EDITORIAL_TOKEN: 'legacy-service-secret' }), true);
 });

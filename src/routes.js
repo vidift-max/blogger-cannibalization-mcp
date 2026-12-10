@@ -51,6 +51,22 @@ export const router = express.Router();
 
 const SESSION_MS = 14 * 24 * 60 * 60 * 1000;
 
+async function userHasActiveSubscription(userId) {
+  const result = await query(
+    `SELECT 1 FROM user_subscriptions s
+     JOIN plans p ON p.plan_key=s.plan_key AND p.active=TRUE
+     WHERE s.user_id=$1
+       AND (
+         s.status='active'
+         OR (s.status='trialing' AND (s.current_period_end IS NULL OR s.current_period_end>now()))
+         OR (s.status IN ('past_due','canceled') AND s.current_period_end>now())
+       )
+     LIMIT 1`,
+    [userId]
+  );
+  return Boolean(result.rowCount);
+}
+
 function createOAuthState() {
   const issuedAt = Date.now().toString();
   const nonce = randomToken();
@@ -269,7 +285,7 @@ function oauthStateFailureReason(state) {
 
 const cookieOptions = {
   httpOnly: true,
-  secure: process.env.COOKIE_SECURE === 'true',
+  secure: process.env.NODE_ENV === 'production' || process.env.COOKIE_SECURE === 'true',
   sameSite: 'lax',
   path: '/'
 };
@@ -451,11 +467,25 @@ const bloggerSync = createBloggerSyncService({
   stripHtml
 });
 
-export async function refreshBloggerCatalog(userId, bloggerBlogId = null) {
-  const result = bloggerBlogId
-    ? await bloggerSync.syncBlog(userId, bloggerBlogId)
-    : await bloggerSync.syncAllBlogs(userId);
-  await runEnabledFeedChecks(userId, null);
+export async function refreshBloggerCatalog(userId, bloggerBlogId = null, { allowInactive = false } = {}) {
+  let selectedBlogId = bloggerBlogId;
+  if (!selectedBlogId) {
+    const active = await query(
+      'SELECT id FROM blogs WHERE user_id=$1 AND is_active=TRUE LIMIT 1',
+      [userId]
+    );
+    if (!active.rowCount) return { error: 'active_blog_not_selected', total_blogs: 0, successful_blogs: 0, failed_blogs: 0 };
+    selectedBlogId = String(active.rows[0].id);
+  }
+  const ownedActive = await query(
+    `SELECT id,blogger_blog_id FROM blogs WHERE user_id=$1 AND id=$2${allowInactive ? '' : ' AND is_active=TRUE'}`,
+    [userId, selectedBlogId]
+  );
+  if (!ownedActive.rowCount) return { error: 'active_blog_not_selected_or_not_owned', total_blogs: 0, successful_blogs: 0, failed_blogs: 0 };
+  const result = await bloggerSync.syncBlog(userId, ownedActive.rows[0].blogger_blog_id, { allowInactive });
+  if (!result.error && Number(result.failed_blogs || 0) === 0) {
+    await runEnabledFeedChecks(userId, ownedActive.rows[0].id);
+  }
   return result;
 }
 
@@ -778,6 +808,13 @@ router.get('/oauth/google/callback', async (req, res, next) => {
 
       const uid = u.rows[0].id;
 
+      await client.query(
+        `INSERT INTO user_subscriptions(user_id,plan_key,status,current_period_start,current_period_end)
+         VALUES($1,'free','trialing',now(),now()+interval '14 days')
+         ON CONFLICT(user_id) DO NOTHING`,
+        [uid]
+      );
+
       const prior = await client.query(
         'SELECT encrypted_refresh_token FROM oauth_tokens WHERE user_id=$1',
         [uid]
@@ -1017,7 +1054,7 @@ router.get('/integrations/google/analytics/properties', currentUser, async (req,
 router.get('/integrations/google/analytics/blogs', currentUser, async (req, res, next) => {
   try {
     const result = await query(
-      'SELECT id,name,url,ga4_property_id FROM blogs WHERE user_id=$1 ORDER BY name',
+      'SELECT id,name,url,ga4_property_id FROM blogs WHERE user_id=$1 AND is_active=TRUE ORDER BY name',
       [req.user.id]
     );
     res.setHeader('Cache-Control', 'no-store');
@@ -1040,7 +1077,7 @@ router.put('/integrations/google/analytics/blogs/:blogId', currentUser, requireC
         (propertyId !== null && !/^\d{5,}$/.test(propertyId))) {
       return res.status(400).json({ error: 'invalid_blog_or_property_id' });
     }
-    const owned = await query('SELECT id FROM blogs WHERE id=$1 AND user_id=$2', [blogId, req.user.id]);
+    const owned = await query('SELECT id FROM blogs WHERE id=$1 AND user_id=$2 AND is_active=TRUE', [blogId, req.user.id]);
     if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
 
     if (propertyId) {
@@ -1119,12 +1156,13 @@ router.post(
       const blogId = parsePositiveBigIntId(req.params.blogId);
       if (!blogId) return res.status(400).json({ error: 'invalid_blog_id' });
       const owned = await query(
-        'SELECT blogger_blog_id FROM blogs WHERE id=$1 AND user_id=$2',
+        'SELECT blogger_blog_id FROM blogs WHERE id=$1 AND user_id=$2 AND is_active=TRUE',
         [blogId, req.user.id]
       );
       if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
       const result = await bloggerSync.syncBlog(req.user.id, owned.rows[0].blogger_blog_id);
-      const feedChecks = await runEnabledFeedChecks(req.user.id, blogId);
+      if (result.error) return res.status(result.error === 'subscription_not_active' ? 403 : 409).json({ error: result.error });
+      const feedChecks = Number(result.failed_blogs || 0) === 0 ? await runEnabledFeedChecks(req.user.id, blogId) : { skipped: true, reason: 'partial_catalog_sync' };
       await audit(req.user.id, 'single_blog_synced', {
         blogId: String(blogId),
         successfulBlogs: result.successful_blogs,
@@ -1144,15 +1182,29 @@ router.post(
   requireCsrf,
   async (req, res, next) => {
     try {
-      const result = await bloggerSync.syncAllBlogs(req.user.id);
-      const feedChecks = await runEnabledFeedChecks(req.user.id);
-      await audit(req.user.id, 'all_blogs_synced', {
+      // Keep the legacy endpoint name for existing clients, but never sync every
+      // connected Blogger: only the customer's explicitly selected active blog.
+      const active = await query(
+        'SELECT id FROM blogs WHERE user_id=$1 AND is_active=TRUE LIMIT 1',
+        [req.user.id]
+      );
+      if (!active.rowCount) {
+        return res.status(409).json({ error: 'active_blog_not_selected' });
+      }
+      const activeBlogId = String(active.rows[0].id);
+      const result = await refreshBloggerCatalog(req.user.id, activeBlogId);
+      if (result.error) return res.status(result.error === 'subscription_not_active' ? 403 : 409).json({ error: result.error });
+      const feedChecks = Number(result.failed_blogs || 0) === 0
+        ? await runEnabledFeedChecks(req.user.id, activeBlogId)
+        : { skipped: true, reason: 'partial_catalog_sync' };
+      await audit(req.user.id, 'active_blog_synced', {
+        blogId: activeBlogId,
         totalBlogs: result.total_blogs,
         successfulBlogs: result.successful_blogs,
         failedBlogs: result.failed_blogs
       });
       res.setHeader('Cache-Control', 'no-store');
-      res.json({ ...result, feedChecks });
+      return res.json({ ...result, activeBlogId, feedChecks });
     } catch (e) {
       next(e);
     }
@@ -1167,7 +1219,7 @@ router.get('/sync/status', currentUser, async (req, res, next) => {
                 sync_status, sync_started_at, last_successful_sync_at,
                 last_sync_error, sync_attempts,
                 last_sync_posts_count, last_sync_pages_count
-         FROM blogs WHERE user_id=$1 ORDER BY name ASC`,
+         FROM blogs WHERE user_id=$1 AND is_active=TRUE ORDER BY name ASC`,
         [req.user.id]
       ),
       query(
@@ -1175,7 +1227,7 @@ router.get('/sync/status', currentUser, async (req, res, next) => {
                 r.started_at, r.finished_at, r.posts_seen,
                 r.pages_seen, r.error_message
          FROM sync_runs r
-         LEFT JOIN blogs b ON b.id=r.blog_id AND b.user_id=r.user_id
+         INNER JOIN blogs b ON b.id=r.blog_id AND b.user_id=r.user_id AND b.is_active=TRUE
          WHERE r.user_id=$1
          ORDER BY r.started_at DESC LIMIT 30`,
         [req.user.id]
@@ -1198,7 +1250,7 @@ async function loadGa4PageviewsForPeriod(userId, blogId, type, {
   let blog;
   try {
     const result = await query(
-      'SELECT ga4_property_id FROM blogs WHERE id=$1 AND user_id=$2',
+      'SELECT ga4_property_id FROM blogs WHERE id=$1 AND user_id=$2 AND is_active=TRUE',
       [blogId, userId]
     );
     blog = result.rows[0];
@@ -1436,7 +1488,7 @@ router.get('/integrations/blogger/pageviews', currentUser, async (req, res, next
     }
 
     const owned = await query(
-      'SELECT id,name,url,blogger_blog_id FROM blogs WHERE id=$1 AND user_id=$2',
+      'SELECT id,name,url,blogger_blog_id FROM blogs WHERE id=$1 AND user_id=$2 AND is_active=TRUE',
       [blogId, req.user.id]
     );
     if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
@@ -1497,6 +1549,12 @@ router.get('/integrations/blogger/pageviews', currentUser, async (req, res, next
 router.post('/editorial/chatgpt-prompt', currentUser, requireCsrf, async (req, res, next) => {
   try {
     const result = buildChatGptEditorialPrompt({
+      topic: req.body?.topic,
+      targetBlog: req.body?.targetBlog,
+      targetBlogUrl: req.body?.targetBlogUrl,
+      outputType: req.body?.outputType,
+      accessMode: req.body?.accessMode,
+      catalogContext: req.body?.catalogContext,
       dateMode: req.body?.dateMode,
       date: req.body?.date,
       language: req.body?.language,
@@ -1511,11 +1569,14 @@ router.post('/editorial/chatgpt-prompt', currentUser, requireCsrf, async (req, r
     if (error.message === 'specific_date_required') {
       return res.status(400).json({ error: 'specific_date_required', message: 'Escolha uma data válida para a pesquisa.' });
     }
+    if (['catalog_context_required', 'catalog_context_too_large'].includes(error.message)) {
+      return res.status(400).json({ error: error.message, message: error.message === 'catalog_context_too_large' ? 'O pacote manual do catálogo ficou muito grande. Reduza o escopo do assunto e tente novamente.' : 'Gere novamente o pacote manual do catálogo antes de preparar o prompt.' });
+    }
     next(error);
   }
 });
 
-// Editorial handoff: builds a Claude-ready brief from the authenticated user's nine-blog corpus.
+// Editorial handoff: builds a Claude-ready editorial brief from all blogs owned by the authenticated user.
 router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, res, next) => {
   try {
     const topic = String(req.body?.topic || '').trim().slice(0, 500);
@@ -1525,15 +1586,16 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
     if (!['article', 'page'].includes(contentType)) return res.status(400).json({ error: 'invalid_content_type' });
 
     const blogsResult = await query(
-      'SELECT id,name,url,sync_status,last_successful_sync_at,last_sync_posts_count,last_sync_pages_count FROM blogs WHERE user_id=$1 ORDER BY name',
+      'SELECT id,name,url,is_active,sync_status,last_successful_sync_at,last_sync_posts_count,last_sync_pages_count FROM blogs WHERE user_id=$1 AND is_active=TRUE ORDER BY name',
       [req.user.id]
     );
-    if (!blogsResult.rowCount) return res.status(409).json({ error: 'no_connected_blogs' });
+    if (!blogsResult.rowCount) return res.status(409).json({ error: 'active_blog_required', message: 'Escolha um Blogger ativo antes de analisar o catálogo.' });
     const blogs = blogsResult.rows;
-    const targetBlog = requestedBlogId
-      ? blogs.find(blog => String(blog.id) === requestedBlogId)
-      : null;
-    if (requestedBlogId && !targetBlog) return res.status(404).json({ error: 'blog_not_found' });
+    const activeBlog = blogs[0];
+    if (requestedBlogId && requestedBlogId !== String(activeBlog.id)) {
+      return res.status(409).json({ error: 'editorial_scope_mismatch', message: 'A análise editorial só pode usar o Blogger atualmente carregado na área de trabalho. Atualize a seleção e tente novamente.' });
+    }
+    const targetBlog = activeBlog;
     let sources;
     try { sources = normalizeEditorialSources(req.body?.sources ?? []); }
     catch (error) { return res.status(400).json({ error: error.message || 'invalid_sources' }); }
@@ -1543,14 +1605,14 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
       return res.status(409).json({
         error: 'editorial_catalog_not_ready',
         message: readiness.connected_blogs !== readiness.expected_blogs
-          ? 'Conecte os nove blogs antes de preparar o briefing editorial.'
-          : 'O catálogo de um ou mais blogs está desatualizado. Sincronize os nove blogs antes de preparar o briefing.',
+          ? 'Selecione um Blogger ativo antes de preparar o briefing editorial.'
+          : 'O catálogo de um ou mais blogs está desatualizado. Sincronize o Blogger ativo antes de preparar o briefing.',
         catalog: readiness
       });
     }
 
     // Enforce the feed-monitoring gate on the server, not only in the browser UI.
-    // Every connected blog must be enabled and have a completed analysis after activation.
+    // Only the currently selected Blogger must be monitored and have a completed initial analysis.
     const monitorResult = await query(
       `SELECT b.id,b.name,
               CASE WHEN setting.event_type='feed_monitoring_enabled' THEN setting.created_at ELSE NULL END AS enabled_at,
@@ -1571,12 +1633,12 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
            AND event_type='feed_monitoring_check'
          ORDER BY created_at DESC,id DESC LIMIT 1
        ) checked ON TRUE
-       WHERE b.user_id=$1
+       WHERE b.user_id=$1 AND b.id=$2
        ORDER BY b.id`,
-      [req.user.id]
+      [req.user.id, activeBlog.id]
     );
     const monitoredBlogs = monitorResult.rows;
-    const monitoringReady = monitoredBlogs.length === readiness.expected_blogs &&
+    const monitoringReady = monitoredBlogs.length === 1 &&
       monitoredBlogs.every(blog => {
         if (!blog.enabled_at || !blog.checked_at ||
             new Date(blog.checked_at).getTime() < new Date(blog.enabled_at).getTime()) return false;
@@ -1602,7 +1664,7 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
       }).map(blog => ({ id: String(blog.id), name: blog.name }));
       return res.status(409).json({
         error: 'editorial_feed_monitoring_not_ready',
-        message: 'Ative o Monitoramento automático do feed e conclua a análise inicial nos nove blogs antes de preparar o pacote para Claude.',
+        message: 'Ative o Monitoramento automático do feed e conclua a análise inicial do Blogger atualmente selecionado antes de preparar o pacote editorial.',
         monitoring: { expected_blogs: readiness.expected_blogs, monitored_blogs: monitoredBlogs.length, blogs_pending: pending }
       });
     }
@@ -1611,15 +1673,15 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
       `SELECT p.id::text AS id,p.blog_id::text AS blog_id,b.name AS blog_name,b.url AS blog_url,
               p.title,p.url,p.content_html,p.updated_at,p.labels,'article'::text AS document_type
        FROM posts p JOIN blogs b ON b.id=p.blog_id AND b.user_id=p.user_id
-       WHERE p.user_id=$1
+       WHERE p.user_id=$1 AND p.blog_id=$2
        UNION ALL
        SELECT pg.id::text AS id,pg.blog_id::text AS blog_id,b.name AS blog_name,b.url AS blog_url,
               pg.title,pg.url,pg.content_html,pg.updated_at,pg.labels,'page'::text AS document_type
        FROM pages pg JOIN blogs b ON b.id=pg.blog_id AND b.user_id=pg.user_id
-       WHERE pg.user_id=$1
+       WHERE pg.user_id=$1 AND pg.blog_id=$2
        ORDER BY updated_at DESC NULLS LAST
        LIMIT 5000`,
-      [req.user.id]
+      [req.user.id, activeBlog.id]
     );
     const corpus = corpusResult.rows.map(item => ({
       ...item,
@@ -1628,25 +1690,12 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
     }));
     const { buildEditorialBrief } = await import('./editorial-brief.js');
     const brief = buildEditorialBrief({ corpus, query: topic, limit: 20 });
-    let architecture = null;
-    const architectureSchema = await query("SELECT to_regclass('public.editorial_html_architecture_versions') IS NOT NULL AS ready");
-    if (architectureSchema.rows[0]?.ready) {
-      const activeArchitecture = await query(
-        `SELECT version_no,content_type,structure,inventory
-         FROM editorial_html_architecture_versions
-         WHERE user_id=$1 AND is_active=TRUE
-           AND content_type IN ('both',$2)
-         LIMIT 1`,
-        [req.user.id, contentType]
-      );
-      architecture = activeArchitecture.rows[0] || null;
-    }
-    const pkg = buildClaudeEditorialPackage({ topic, contentType, targetBlog, blogs, brief, sources, architecture });
+    const pkg = buildClaudeEditorialPackage({ topic, contentType, targetBlog, blogs, brief, sources });
     res.setHeader('Cache-Control', 'no-store');
     return res.json({
       package: pkg,
       catalog: { blogs: blogs.length, documents: corpus.length, blogs_needing_sync: readiness.blogs_needing_sync, sync: readiness.sync },
-      editorial_warning: 'Os nove blogs estão sincronizados nos últimos 7 dias. Revise os conteúdos relacionados antes de enviar ao Claude.'
+      editorial_warning: 'Somente o Blogger atualmente selecionado foi verificado. A análise inclui todos os artigos e páginas sincronizados desse Blogger; os demais blogs da conta não entram nesta comparação.'
     });
   } catch (error) { next(error); }
 });
@@ -1747,12 +1796,39 @@ router.post('/editorial/drafts', currentUser, requireCsrf, async (req, res, next
     await client.query('BEGIN');
     transactionOpen = true;
     const selected = await client.query(
-      'SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2 FOR SHARE',
+      'SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2 AND is_active=TRUE FOR SHARE',
       [blogId, req.user.id]
     );
     if (!selected.rowCount) {
       await client.query('ROLLBACK'); transactionOpen = false;
       return res.status(404).json({ error: 'blog_not_found' });
+    }
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('editorial-draft-quota'), hashtext($1))", [String(req.user.id)]);
+    const entitlement = await client.query(
+      `SELECT p.max_monthly_drafts
+       FROM user_subscriptions s JOIN plans p ON p.plan_key=s.plan_key AND p.active=TRUE
+       WHERE s.user_id=$1
+         AND (
+           s.status='active'
+           OR (s.status='trialing' AND (s.current_period_end IS NULL OR s.current_period_end>now()))
+           OR (s.status IN ('past_due','canceled') AND s.current_period_end>now())
+         )
+       LIMIT 1`,
+      [req.user.id]
+    );
+    if (!entitlement.rowCount) {
+      await client.query('ROLLBACK'); transactionOpen = false;
+      return res.status(403).json({ error: 'subscription_not_active' });
+    }
+    const monthlyDrafts = await client.query(
+      `SELECT COUNT(*)::int AS total FROM editorial_drafts
+       WHERE user_id=$1 AND created_at>=date_trunc('month',now())`,
+      [req.user.id]
+    );
+    const draftLimit = Number(entitlement.rows[0].max_monthly_drafts);
+    if (Number(monthlyDrafts.rows[0]?.total || 0) >= draftLimit) {
+      await client.query('ROLLBACK'); transactionOpen = false;
+      return res.status(429).json({ error: 'monthly_draft_quota_exceeded', limit: draftLimit });
     }
     const requestedLibraryVersionId = req.body?.assetLibraryVersionId == null ? null : parsePositiveBigIntId(req.body.assetLibraryVersionId);
     if (req.body?.assetLibraryVersionId != null && !requestedLibraryVersionId) {
@@ -1908,7 +1984,7 @@ router.get('/editorial/drafts', currentUser, async (req, res, next) => {
     const result = await query(
       `SELECT d.id,d.blog_id,b.name AS blog_name,d.content_type,d.title,d.status,d.html_architecture_version_id,
               d.created_at,d.updated_at
-       FROM editorial_drafts d JOIN blogs b ON b.id=d.blog_id AND b.user_id=d.user_id
+       FROM editorial_drafts d JOIN blogs b ON b.id=d.blog_id AND b.user_id=d.user_id AND b.is_active=TRUE
        WHERE d.user_id=$1 AND d.status='draft'
        ORDER BY d.updated_at DESC,d.id DESC LIMIT 100`,
       [req.user.id]
@@ -1927,7 +2003,7 @@ router.get('/editorial/drafts/:id/versions', currentUser, async (req, res, next)
       `SELECT v.version_no,v.created_at,v.snapshot
        FROM editorial_draft_versions v
        JOIN editorial_drafts d ON d.id=v.draft_id AND d.user_id=v.user_id
-       WHERE v.draft_id=$1 AND v.user_id=$2
+       WHERE v.draft_id=$1 AND v.user_id=$2 AND EXISTS (SELECT 1 FROM editorial_drafts d JOIN blogs b ON b.id=d.blog_id AND b.user_id=d.user_id AND b.is_active=TRUE WHERE d.id=v.draft_id)
        ORDER BY v.version_no DESC LIMIT 50`,
       [id, req.user.id]
     );
@@ -1949,7 +2025,7 @@ router.get('/editorial/drafts/:id', currentUser, async (req, res, next) => {
       `SELECT d.id,d.blog_id,b.name AS blog_name,b.url AS blog_url,d.content_type,d.title,
               d.slug_suggestion,d.meta_description,d.excerpt,d.content_json,d.rendered_html,
               d.sources,d.internal_link_suggestions,d.editorial_notes,d.custom_css,d.custom_js,d.asset_library_version_id,d.html_architecture_version_id,d.status,d.created_at,d.updated_at
-       FROM editorial_drafts d JOIN blogs b ON b.id=d.blog_id AND b.user_id=d.user_id
+       FROM editorial_drafts d JOIN blogs b ON b.id=d.blog_id AND b.user_id=d.user_id AND b.is_active=TRUE
        WHERE d.id=$1 AND d.user_id=$2`,
       [id, req.user.id]
     );
@@ -2013,7 +2089,7 @@ router.get('/catalog', currentUser, async (req, res, next) => {
     }
 
     const owned = await query(
-      'SELECT id,name FROM blogs WHERE id=$1 AND user_id=$2',
+      'SELECT id,name FROM blogs WHERE id=$1 AND user_id=$2 AND is_active=TRUE',
       [blogId, req.user.id]
     );
     if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
@@ -2099,7 +2175,7 @@ router.get('/catalog', currentUser, async (req, res, next) => {
 router.get('/integrations/corrections/blogs', currentUser, async (req, res, next) => {
   try {
     const result = await query(
-      'SELECT id,name,url FROM blogs WHERE user_id=$1 ORDER BY name',
+      'SELECT id,name,url FROM blogs WHERE user_id=$1 AND is_active=TRUE ORDER BY name',
       [req.user.id]
     );
     res.setHeader('Cache-Control', 'no-store');
@@ -2112,7 +2188,7 @@ router.get('/integrations/corrections/overview', currentUser, async (req, res, n
     const blogId = String(req.query.blogId || '');
     if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
     const owned = await query(
-      'SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2',
+      'SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2 AND is_active=TRUE',
       [blogId, req.user.id]
     );
     if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
@@ -2170,7 +2246,7 @@ router.post('/integrations/corrections/prepare-batch', currentUser, requireCsrf,
       return res.status(400).json({ error: 'invalid_urls', message: 'Selecione de 1 a 100 URLs válidas.' });
     }
     const owned = await query(
-      'SELECT id,name FROM blogs WHERE id=$1 AND user_id=$2',
+      'SELECT id,name FROM blogs WHERE id=$1 AND user_id=$2 AND is_active=TRUE',
       [blogId, req.user.id]
     );
     if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
@@ -2238,7 +2314,7 @@ router.post('/audit/on-page', currentUser, requireCsrf, async (req, res, next) =
       return res.status(400).json({ error: 'valid_blog_id_required' });
     }
     const owned = await query(
-      'SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2',
+      'SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2 AND is_active=TRUE',
       [blogId, req.user.id]
     );
     if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
@@ -2286,9 +2362,11 @@ router.post('/pages/:pageId/labels', currentUser, requireCsrf, async (req, res, 
       .map(label => label.trim().replace(/\s+/g, ' ').slice(0, 50))
       .filter(Boolean))].slice(0, 30);
     const updated = await query(
-      `UPDATE pages SET labels=$1
-       WHERE id=$2 AND user_id=$3
-       RETURNING id, labels`,
+      `UPDATE pages p SET labels=$1
+       FROM blogs b
+       WHERE p.blog_id=b.id AND b.user_id=p.user_id AND b.is_active=TRUE
+         AND p.id=$2 AND p.user_id=$3
+       RETURNING p.id, p.labels`,
       [normalized, pageId, req.user.id]
     );
     if (!updated.rowCount) return res.status(404).json({ error: 'page_not_found' });
@@ -2309,7 +2387,7 @@ router.get('/integrations/blogger/settings', currentUser, async (req, res, next)
     if (!blogId) return res.status(400).json({ error: 'invalid_blog_id' });
 
     const owned = await query(
-      'SELECT id,blogger_blog_id,name,url FROM blogs WHERE id=$1 AND user_id=$2',
+      'SELECT id,blogger_blog_id,name,url FROM blogs WHERE id=$1 AND user_id=$2 AND is_active=TRUE',
       [blogId, req.user.id]
     );
     if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
@@ -2363,42 +2441,245 @@ router.get('/integrations/blogger/settings', currentUser, async (req, res, next)
 
 router.get('/blogs', currentUser, async (req, res, next) => {
   try {
+    const entitlement = await query(
+      `SELECT p.plan_key,p.display_name,p.max_blogs,s.status,s.current_period_end
+       FROM user_subscriptions s
+       JOIN plans p ON p.plan_key=s.plan_key AND p.active=TRUE
+       WHERE s.user_id=$1
+         AND (
+           s.status='active'
+           OR (s.status='trialing' AND (s.current_period_end IS NULL OR s.current_period_end>now()))
+           OR (s.status IN ('past_due','canceled') AND s.current_period_end>now())
+         )
+       LIMIT 1`,
+      [req.user.id]
+    );
+    if (!entitlement.rowCount) return res.status(403).json({ error: 'subscription_not_active' });
+    const plan = entitlement.rows[0];
     const auth = await authForUser(req.user.id);
-    const blogs = await listBlogs(auth);
+    const discovered = await listBlogs(auth);
+    const existing = await query('SELECT blogger_blog_id FROM blogs WHERE user_id=$1', [req.user.id]);
+    const existingIds = new Set(existing.rows.map(row => String(row.blogger_blog_id)));
+    let remaining = Math.max(0, Number(plan.max_blogs) - existingIds.size);
+    let skippedNewBlogs = 0;
     const saved = [];
 
-    for (const b of blogs) {
-      const r = await query(
-        `INSERT INTO blogs(
-          user_id,
-          blogger_blog_id,
-          name,
-          url
-        )
-        VALUES($1,$2,$3,$4)
-        ON CONFLICT(user_id,blogger_blog_id)
-        DO UPDATE SET
-          name=EXCLUDED.name,
-          url=EXCLUDED.url
-        RETURNING id,blogger_blog_id,name,url`,
-        [
-          req.user.id,
-          b.blogger_blog_id,
-          b.name,
-          b.url
-        ]
+    for (const blog of discovered) {
+      const blogKey = String(blog.blogger_blog_id);
+      const alreadyConnected = existingIds.has(blogKey);
+      if (!alreadyConnected && remaining <= 0) {
+        skippedNewBlogs++;
+        continue;
+      }
+      const result = await query(
+        `INSERT INTO blogs(user_id,blogger_blog_id,name,url)
+         VALUES($1,$2,$3,$4)
+         ON CONFLICT(user_id,blogger_blog_id)
+         DO UPDATE SET name=EXCLUDED.name,url=EXCLUDED.url
+         RETURNING id,blogger_blog_id,name,url`,
+        [req.user.id, blog.blogger_blog_id, blog.name, blog.url]
       );
-
-      saved.push(r.rows[0]);
+      saved.push(result.rows[0]);
+      if (!alreadyConnected) {
+        existingIds.add(blogKey);
+        remaining--;
+      }
     }
 
-    res.json({ blogs: saved });
-  } catch (e) {
-    next(e);
+    const active = await query(
+      'SELECT id FROM blogs WHERE user_id=$1 AND is_active=TRUE LIMIT 1',
+      [req.user.id]
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({
+      blogs: saved.map(blog => ({ ...blog, is_active: String(active.rows[0]?.id || '') === String(blog.id) })),
+      activeBlogId: active.rows[0]?.id ? String(active.rows[0].id) : null,
+      requiresBlogSelection: !active.rowCount,
+      plan: { key: plan.plan_key, name: plan.display_name, maxBlogs: Number(plan.max_blogs), status: plan.status },
+      skippedNewBlogs,
+      limitReached: skippedNewBlogs > 0
+    });
+  } catch (error) { next(error); }
+});
+
+router.put('/blogs/active', currentUser, requireCsrf, async (req, res, next) => {
+  const client = await pool.connect();
+  try {
+    const blogId = String(req.body?.blogId || '');
+    if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
+    await client.query('BEGIN');
+    // Serialize concurrent Blogger switches for the same customer.
+    await client.query(
+      "SELECT pg_advisory_xact_lock(hashtext('active-blog-selection'), hashtext($1))",
+      [String(req.user.id)]
+    );
+    const owned = await client.query(
+      'SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2 FOR UPDATE',
+      [blogId, req.user.id]
+    );
+    if (!owned.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'blog_not_found' });
+    }
+    await client.query('UPDATE blogs SET is_active=FALSE WHERE user_id=$1 AND is_active=TRUE', [req.user.id]);
+    await client.query('UPDATE blogs SET is_active=TRUE WHERE id=$1 AND user_id=$2', [blogId, req.user.id]);
+    await client.query('COMMIT');
+    await audit(req.user.id, 'active_blogger_changed', { blogId });
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ activeBlog: { ...owned.rows[0], id: String(owned.rows[0].id) } });
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    next(error);
+  } finally {
+    client.release();
   }
 });
 
+router.get('/blogs/active', currentUser, async (req, res, next) => {
+  try {
+    const active = await query(
+      'SELECT id,name,url,blogger_blog_id,synced_at,last_successful_sync_at,sync_status FROM blogs WHERE user_id=$1 AND is_active=TRUE LIMIT 1',
+      [req.user.id]
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ activeBlog: active.rows[0] || null, requiresSelection: !active.rowCount });
+  } catch (error) { next(error); }
+});
 
+router.post('/blogs/active/sync', currentUser, requireCsrf, async (req, res, next) => {
+  try {
+    const active = await query(
+      'SELECT id FROM blogs WHERE user_id=$1 AND is_active=TRUE LIMIT 1',
+      [req.user.id]
+    );
+    if (!active.rowCount) return res.status(409).json({ error: 'active_blog_not_selected' });
+    const sync = await refreshBloggerCatalog(req.user.id, String(active.rows[0].id));
+    if (sync.error) return res.status(409).json({ error: sync.error, sync });
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ sync, activeBlogId: String(active.rows[0].id) });
+  } catch (error) { next(error); }
+});
+
+router.get('/billing/entitlement', currentUser, async (req, res, next) => {
+  try {
+    const result = await query(
+      `SELECT s.plan_key,p.display_name,p.max_blogs,p.max_mcp_credentials,p.max_monthly_mcp_requests,
+              p.max_monthly_pagespeed_runs,p.max_monthly_drafts,
+              s.status,s.current_period_start,s.current_period_end,s.cancel_at_period_end
+       FROM user_subscriptions s
+       JOIN plans p ON p.plan_key=s.plan_key
+       WHERE s.user_id=$1 AND p.active=TRUE LIMIT 1`,
+      [req.user.id]
+    );
+    if (!result.rowCount) return res.status(403).json({ error: 'subscription_not_active' });
+    const usage = await query(
+      `SELECT metric,quantity,period_start FROM usage_records
+       WHERE user_id=$1 AND period_start=date_trunc('month',now())::date`,
+      [req.user.id]
+    );
+    const drafts = await query(
+      `SELECT COUNT(*)::int AS total FROM editorial_drafts
+       WHERE user_id=$1 AND created_at>=date_trunc('month',now())`,
+      [req.user.id]
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({
+      subscription: result.rows[0],
+      monthlyUsage: usage.rows,
+      monthlyDrafts: Number(drafts.rows[0]?.total || 0),
+      paymentProviderConnected: false
+    });
+  } catch (error) { next(error); }
+});
+
+// Per-customer editorial MCP credentials. Plaintext is returned once and never stored.
+router.get('/editorial/mcp/credentials', currentUser, async (req, res, next) => {
+  try {
+    const ready = await query("SELECT to_regclass('public.editorial_mcp_credentials') IS NOT NULL AS ready");
+    if (!ready.rows[0]?.ready) return res.status(503).json({ error: 'editorial_mcp_credentials_migration_pending' });
+    const result = await query(
+      `SELECT id,name,scopes,created_at,last_used_at,expires_at,revoked_at
+       FROM editorial_mcp_credentials WHERE user_id=$1
+       ORDER BY created_at DESC LIMIT 50`,
+      [req.user.id]
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ credentials: result.rows });
+  } catch (error) { next(error); }
+});
+
+router.post('/editorial/mcp/credentials', currentUser, requireCsrf, async (req, res, next) => {
+  let client;
+  try {
+    const ready = await query("SELECT to_regclass('public.editorial_mcp_credentials') IS NOT NULL AS ready");
+    if (!ready.rows[0]?.ready) return res.status(503).json({ error: 'editorial_mcp_credentials_migration_pending' });
+    const name = String(req.body?.name || 'ChatGPT Editorial').trim().slice(0, 80);
+    if (!name) return res.status(400).json({ error: 'credential_name_required' });
+    const expiryDays = Number(req.body?.expiresInDays ?? 90);
+    if (![30, 90, 180, 365].includes(expiryDays)) return res.status(400).json({ error: 'invalid_credential_expiry' });
+    const token = crypto.randomBytes(32).toString('base64url');
+    client = await pool.connect();
+    await client.query('BEGIN');
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('editorial-mcp-credentials'), hashtext($1))", [String(req.user.id)]);
+    const entitlement = await client.query(
+      `SELECT p.max_mcp_credentials
+       FROM user_subscriptions s JOIN plans p ON p.plan_key=s.plan_key AND p.active=TRUE
+       WHERE s.user_id=$1 AND (
+         s.status='active'
+         OR (s.status='trialing' AND (s.current_period_end IS NULL OR s.current_period_end>now()))
+         OR (s.status IN ('past_due','canceled') AND s.current_period_end>now())
+       )
+       LIMIT 1`,
+      [req.user.id]
+    );
+    if (!entitlement.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({ error: 'subscription_not_active' });
+    }
+    const limit = Number(entitlement.rows[0].max_mcp_credentials);
+    const active = await client.query(
+      `SELECT COUNT(*)::int AS total FROM editorial_mcp_credentials
+       WHERE user_id=$1 AND revoked_at IS NULL AND expires_at>now()`,
+      [req.user.id]
+    );
+    if (Number(active.rows[0]?.total || 0) >= limit) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'editorial_mcp_credential_limit_reached', limit });
+    }
+    const saved = await client.query(
+      `INSERT INTO editorial_mcp_credentials(user_id,name,token_hash,scopes,expires_at)
+       VALUES($1,$2,$3,ARRAY['editorial:read']::text[],now()+($4::int * interval '1 day'))
+       RETURNING id,name,scopes,created_at,expires_at`,
+      [req.user.id, name, sha256(token), expiryDays]
+    );
+    await client.query('COMMIT');
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(201).json({
+      credential: saved.rows[0],
+      token,
+      warning: 'Copie o token agora. Ele não poderá ser exibido novamente; revogue-o se for perdido ou exposto.'
+    });
+  } catch (error) {
+    await client?.query('ROLLBACK').catch(() => {});
+    next(error);
+  } finally { client?.release(); }
+});
+
+router.delete('/editorial/mcp/credentials/:id', currentUser, requireCsrf, async (req, res, next) => {
+  try {
+    const id = parsePositiveBigIntId(req.params.id);
+    if (!id) return res.status(400).json({ error: 'invalid_credential_id' });
+    const result = await query(
+      `UPDATE editorial_mcp_credentials SET revoked_at=COALESCE(revoked_at,now())
+       WHERE id=$1 AND user_id=$2 AND revoked_at IS NULL
+       RETURNING id,revoked_at`,
+      [id, req.user.id]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: 'editorial_mcp_credential_not_found' });
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ ok: true, credential: result.rows[0] });
+  } catch (error) { next(error); }
+});
 
 /*
  * Monitoramento do feed: o estado fica registrado no histórico de auditoria.
@@ -2444,6 +2725,9 @@ router.post('/blogs/:blogId/feed-monitor', currentUser, requireCsrf, async (req,
     }
     const enabled = req.body?.enabled;
     if (typeof enabled !== 'boolean') return res.status(400).json({ error: 'enabled_boolean_required' });
+    if (enabled && !await userHasActiveSubscription(req.user.id)) {
+      return res.status(403).json({ error: 'subscription_not_active' });
+    }
     const owned = await query(
       'SELECT id FROM blogs WHERE id=$1 AND user_id=$2',
       [req.params.blogId, req.user.id]
@@ -2476,7 +2760,7 @@ router.get(
       const owned = await query(
         `SELECT blogger_blog_id, name, url
          FROM blogs
-         WHERE id=$1 AND user_id=$2`,
+         WHERE id=$1 AND user_id=$2 AND is_active=TRUE`,
         [
           req.params.blogId,
           req.user.id
@@ -2534,7 +2818,7 @@ router.post(
       const owned = await query(
         `SELECT id,blogger_blog_id
          FROM blogs
-         WHERE id=$1 AND user_id=$2`,
+         WHERE id=$1 AND user_id=$2 AND is_active=TRUE`,
         [
           req.params.blogId,
           req.user.id
@@ -2643,7 +2927,7 @@ router.post(
     try {
       const blogsResult = await query(
         `SELECT id, name, url, sync_status, synced_at
-         FROM blogs WHERE user_id=$1 ORDER BY id`,
+         FROM blogs WHERE user_id=$1 AND is_active=TRUE ORDER BY id`,
         [req.user.id]
       );
       if (!blogsResult.rowCount) {
@@ -2653,7 +2937,7 @@ router.post(
       if (incomplete.length) {
         return res.status(409).json({
           error: 'catalog_sync_incomplete',
-          message: 'A comparação cruzada exige que todos os blogs estejam sincronizados com sucesso.',
+          message: 'A análise desta tela considera somente o Blogger ativo.',
           blogs: incomplete.map(blog => ({ id: blog.id, name: blog.name, sync_status: blog.sync_status }))
         });
       }
@@ -2662,7 +2946,7 @@ router.post(
                 p.title, p.url, p.content_html, p.content_text
          FROM posts p
          JOIN blogs b ON b.id=p.blog_id AND b.user_id=p.user_id
-         WHERE p.user_id=$1 AND p.availability_status='available'
+         WHERE p.user_id=$1 AND b.is_active=TRUE AND p.availability_status='available'
          ORDER BY p.blog_id, p.id LIMIT 2001`,
         [req.user.id]
       );
@@ -2711,7 +2995,7 @@ router.post(
           p.content_html,
           p.content_text
          FROM posts p
-         JOIN blogs b ON b.id=p.blog_id
+         JOIN blogs b ON b.id=p.blog_id AND b.is_active=TRUE
          WHERE p.blog_id=$1
            AND p.user_id=$2
            AND b.user_id=$2`,
@@ -2725,7 +3009,7 @@ router.post(
         const exists = await query(
           `SELECT 1
            FROM blogs
-           WHERE id=$1 AND user_id=$2`,
+           WHERE id=$1 AND user_id=$2 AND is_active=TRUE`,
           [
             req.params.blogId,
             req.user.id
@@ -2831,7 +3115,7 @@ router.get(
           name,
           url
          FROM blogs
-         WHERE id=$1 AND user_id=$2`,
+         WHERE id=$1 AND user_id=$2 AND is_active=TRUE`,
         [
           req.params.blogId,
           req.user.id
@@ -3035,12 +3319,10 @@ router.post(
       }
 
       const r = await query(
-        `SELECT
-          id,
-          content_html
-         FROM posts
-         WHERE id=$1
-           AND user_id=$2`,
+        `SELECT p.id,p.content_html
+         FROM posts p
+         JOIN blogs b ON b.id=p.blog_id AND b.user_id=p.user_id AND b.is_active=TRUE
+         WHERE p.id=$1 AND p.user_id=$2`,
         [
           req.params.postId,
           req.user.id
@@ -3138,15 +3420,14 @@ router.post(
 
       const proposalsResult =
         await client.query(
-          `SELECT
-            id,
-            previous_html,
-            proposed_html
-           FROM post_backups
-           WHERE user_id=$1
-           ORDER BY id ASC
+          `SELECT pb.id,pb.previous_html,pb.proposed_html
+           FROM post_backups pb
+           JOIN posts p ON p.id=pb.post_id AND p.user_id=pb.user_id
+           JOIN blogs b ON b.id=p.blog_id AND b.user_id=p.user_id AND b.is_active=TRUE
+           WHERE pb.user_id=$1
+           ORDER BY pb.id ASC
            LIMIT 500
-           FOR UPDATE`,
+           FOR UPDATE OF pb`,
           [
             req.user.id
           ]
@@ -3231,8 +3512,8 @@ router.get(
           p.title,
           p.url
          FROM post_backups pb
-         JOIN posts p
-           ON p.id=pb.post_id
+         JOIN posts p ON p.id=pb.post_id AND p.user_id=pb.user_id
+         JOIN blogs b ON b.id=p.blog_id AND b.user_id=p.user_id AND b.is_active=TRUE
          WHERE pb.user_id=$1
            AND p.user_id=$1
          ORDER BY pb.id DESC
@@ -3295,7 +3576,7 @@ router.post(
                 b.blogger_blog_id
          FROM post_backups pb
          JOIN posts p ON p.id=pb.post_id
-         JOIN blogs b ON b.id=p.blog_id
+         JOIN blogs b ON b.id=p.blog_id AND b.is_active=TRUE
          WHERE pb.id=$1 AND pb.user_id=$2
            AND p.user_id=$2 AND b.user_id=$2
          FOR UPDATE OF pb, p`,
@@ -3459,7 +3740,7 @@ router.post(
                 b.blogger_blog_id
          FROM post_backups pb
          JOIN posts p ON p.id=pb.post_id
-         JOIN blogs b ON b.id=p.blog_id
+         JOIN blogs b ON b.id=p.blog_id AND b.is_active=TRUE
          WHERE pb.id=$1 AND pb.user_id=$2
            AND p.user_id=$2 AND b.user_id=$2
          FOR UPDATE OF pb, p`,

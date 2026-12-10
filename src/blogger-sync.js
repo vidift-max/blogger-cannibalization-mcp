@@ -33,27 +33,72 @@ export function createBloggerSyncService({
   listPages,
   stripHtml
 }) {
-  async function syncAllBlogs(userId, onlyBloggerBlogId = null) {
+  async function syncAllBlogs(userId, onlyBloggerBlogId = null, { allowInactive = false } = {}) {
+    const entitlement = await query(
+      `SELECT p.max_blogs
+       FROM user_subscriptions s JOIN plans p ON p.plan_key=s.plan_key AND p.active=TRUE
+       WHERE s.user_id=$1
+         AND (
+           s.status='active'
+           OR (s.status='trialing' AND (s.current_period_end IS NULL OR s.current_period_end>now()))
+           OR (s.status IN ('past_due','canceled') AND s.current_period_end>now())
+         )
+       LIMIT 1`,
+      [userId]
+    );
+    if (!entitlement.rowCount) {
+      return { total_blogs: 0, discovered_blogs: 0, available_blogs: 0,
+        skipped_blogs: 0, successful_blogs: 0, failed_blogs: 0,
+        results: [], error: 'subscription_not_active' };
+    }
     const auth = await authForUser(userId);
     const discoveredBlogs = await listBlogs(auth);
-    const remoteBlogs = onlyBloggerBlogId
+    const savedBlogs = await query('SELECT blogger_blog_id FROM blogs WHERE user_id=$1', [userId]);
+    const existingIds = new Set(savedBlogs.rows.map(blog => String(blog.blogger_blog_id)));
+    let remainingSlots = Math.max(0, Number(entitlement.rows[0].max_blogs) - existingIds.size);
+    const requestedRemote = onlyBloggerBlogId
       ? discoveredBlogs.filter(blog => String(blog.blogger_blog_id) === String(onlyBloggerBlogId))
       : discoveredBlogs;
-    const results = [];
-    if (onlyBloggerBlogId && !remoteBlogs.length) {
-      return { total_blogs: 0, discovered_blogs: discoveredBlogs.length,
-        successful_blogs: 0, failed_blogs: 0, results: [], error: 'blog_not_found' };
+    if (onlyBloggerBlogId && !requestedRemote.length) {
+      return { total_blogs: 0, discovered_blogs: 0, available_blogs: discoveredBlogs.length,
+        skipped_blogs: 0, successful_blogs: 0, failed_blogs: 0, results: [], error: 'blog_not_found' };
     }
+    if (onlyBloggerBlogId && !existingIds.has(String(onlyBloggerBlogId)) && remainingSlots <= 0) {
+      return { total_blogs: 0, discovered_blogs: 0, available_blogs: discoveredBlogs.length,
+        skipped_blogs: 1, successful_blogs: 0, failed_blogs: 0, results: [], error: 'plan_blog_limit_reached' };
+    }
+    const remoteBlogs = requestedRemote.filter(blog => {
+      if (existingIds.has(String(blog.blogger_blog_id))) return true;
+      if (remainingSlots <= 0) return false;
+      remainingSlots--;
+      return true;
+    });
+    const skippedBlogs = requestedRemote.length - remoteBlogs.length;
+    const results = [];
 
     for (const remote of remoteBlogs) {
-      const saved = await query(
-        `INSERT INTO blogs(user_id, blogger_blog_id, name, url)
-         VALUES($1,$2,$3,$4)
-         ON CONFLICT(user_id, blogger_blog_id)
-         DO UPDATE SET name=EXCLUDED.name, url=EXCLUDED.url
-         RETURNING id, blogger_blog_id, name, url`,
-        [userId, remote.blogger_blog_id, remote.name, remote.url]
+      // A sync may have been queued while this Blogger was active and start
+      // after the customer switches selection. Never create or sync an
+      // operational target unless it is still the selected active Blogger.
+      const activeBlog = await query(
+        `SELECT id,blogger_blog_id,name,url FROM blogs
+         WHERE user_id=$1 AND blogger_blog_id=$2${allowInactive ? '' : ' AND is_active=TRUE'}`,
+        [userId, remote.blogger_blog_id]
       );
+      if (!activeBlog.rowCount) {
+        results.push({ blogger_blog_id: String(remote.blogger_blog_id), status: 'skipped', error: 'active_blogger_changed' });
+        continue;
+      }
+      const saved = await query(
+        `UPDATE blogs SET name=$1,url=$2
+         WHERE id=$3 AND user_id=$4${allowInactive ? '' : ' AND is_active=TRUE'}
+         RETURNING id,blogger_blog_id,name,url`,
+        [remote.name, remote.url, activeBlog.rows[0].id, userId]
+      );
+      if (!saved.rowCount) {
+        results.push({ blogger_blog_id: String(remote.blogger_blog_id), status: 'skipped', error: 'active_blogger_changed' });
+        continue;
+      }
       const blog = saved.rows[0];
       const started = await query(
         `INSERT INTO sync_runs(user_id, blog_id, status)
@@ -94,6 +139,13 @@ export function createBloggerSyncService({
         const client = await pool.connect();
         try {
           await client.query('BEGIN');
+          const activeLock = await client.query(
+            `SELECT id FROM blogs
+             WHERE id=$1 AND user_id=$2${allowInactive ? '' : ' AND is_active=TRUE'}
+             FOR SHARE`,
+            [blog.id, userId]
+          );
+          if (!activeLock.rowCount) throw new Error('active_blogger_changed_during_sync');
           const postIds = [];
           for (const post of posts) {
             postIds.push(String(post.blogger_post_id));
@@ -226,7 +278,11 @@ export function createBloggerSyncService({
 
     return {
       total_blogs: remoteBlogs.length,
-      discovered_blogs: discoveredBlogs.length,
+      // "discovered_blogs" means the blogs eligible for this account's plan;
+      // "available_blogs" reports the full Google account inventory.
+      discovered_blogs: remoteBlogs.length,
+      available_blogs: discoveredBlogs.length,
+      skipped_blogs: skippedBlogs,
       successful_blogs: results.filter(item => item.status === 'success').length,
       failed_blogs: results.filter(item => item.status === 'error').length,
       results
@@ -235,8 +291,8 @@ export function createBloggerSyncService({
 
   return {
     syncAllBlogs,
-    syncBlog(userId, bloggerBlogId) {
-      return syncAllBlogs(userId, bloggerBlogId);
+    syncBlog(userId, bloggerBlogId, options = {}) {
+      return syncAllBlogs(userId, bloggerBlogId, options);
     }
   };
 }

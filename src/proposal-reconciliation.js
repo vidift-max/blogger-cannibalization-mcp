@@ -72,7 +72,7 @@ export function createProposalReconciliationRouter({
                 b.name AS blog_name
          FROM post_backups pb
          JOIN posts p ON p.id=pb.post_id AND p.user_id=pb.user_id
-         JOIN blogs b ON b.id=p.blog_id AND b.user_id=pb.user_id
+         JOIN blogs b ON b.id=p.blog_id AND b.user_id=pb.user_id AND b.is_active=TRUE
          WHERE pb.user_id=$1
            AND pb.status IN ('applying','restoring')
          ORDER BY pb.created_at ASC, pb.id ASC
@@ -110,7 +110,7 @@ export function createProposalReconciliationRouter({
                 b.blogger_blog_id, b.name AS blog_name
          FROM post_backups pb
          JOIN posts p ON p.id=pb.post_id AND p.user_id=pb.user_id
-         JOIN blogs b ON b.id=p.blog_id AND b.user_id=pb.user_id
+         JOIN blogs b ON b.id=p.blog_id AND b.user_id=pb.user_id AND b.is_active=TRUE
          WHERE pb.id=$1 AND pb.user_id=$2
            AND pb.status IN ('applying','restoring')
          LIMIT 1`,
@@ -206,7 +206,7 @@ export function createProposalReconciliationRouter({
                 b.blogger_blog_id, b.name AS blog_name
          FROM post_backups pb
          JOIN posts p ON p.id=pb.post_id AND p.user_id=pb.user_id
-         JOIN blogs b ON b.id=p.blog_id AND b.user_id=pb.user_id
+         JOIN blogs b ON b.id=p.blog_id AND b.user_id=pb.user_id AND b.is_active=TRUE
          WHERE pb.id=$1 AND pb.user_id=$2
            AND pb.status IN ('applying','restoring')
          LIMIT 1`,

@@ -121,6 +121,7 @@ export function createCorrectionBatchesRouter({
           FROM blogs
           WHERE id=$1
             AND user_id=$2
+            AND is_active=TRUE
           `,
           [
             normalizedBlogId,
@@ -230,7 +231,7 @@ export function createCorrectionBatchesRouter({
           FROM correction_batches cb
 
           INNER JOIN blogs b
-            ON b.id=cb.blog_id
+            ON b.id=cb.blog_id AND b.is_active=TRUE
 
           ${where}
 
@@ -275,7 +276,7 @@ export function createCorrectionBatchesRouter({
           FROM correction_batches cb
 
           INNER JOIN blogs b
-            ON b.id=cb.blog_id
+            ON b.id=cb.blog_id AND b.user_id=cb.user_id AND b.is_active=TRUE
 
           WHERE cb.id=$1
             AND cb.user_id=$2
@@ -386,10 +387,11 @@ export function createCorrectionBatchesRouter({
 
         const batchResult = await query(
           `
-          SELECT id, blog_id
-          FROM correction_batches
-          WHERE id=$1
-            AND user_id=$2
+          SELECT cb.id, cb.blog_id
+          FROM correction_batches cb
+          JOIN blogs b ON b.id=cb.blog_id AND b.user_id=cb.user_id AND b.is_active=TRUE
+          WHERE cb.id=$1
+            AND cb.user_id=$2
           `,
           [
             batchId,
@@ -439,13 +441,15 @@ export function createCorrectionBatchesRouter({
               batch_id,
               post_id,
               status,
-              original_html
+              original_html,
+              user_id
             )
             VALUES (
               $1,
               $2,
               'pending',
-              $3
+              $3,
+              $4
             )
             ON CONFLICT (batch_id, post_id)
             DO NOTHING
@@ -454,7 +458,8 @@ export function createCorrectionBatchesRouter({
             [
               batchId,
               post.id,
-              post.content_html || ''
+              post.content_html || '',
+              req.user.id
             ]
           );
 
@@ -494,6 +499,7 @@ export function createCorrectionBatchesRouter({
           `SELECT cbi.id,cbi.original_html,cbi.proposal_id,cbi.status
            FROM correction_batch_items cbi
            JOIN correction_batches cb ON cb.id=cbi.batch_id
+           JOIN blogs b ON b.id=cb.blog_id AND b.user_id=cb.user_id AND b.is_active=TRUE
            WHERE cbi.id=$1 AND cbi.batch_id=$2 AND cb.user_id=$3`,
           [itemId, batchId, req.user.id]
         );
@@ -609,6 +615,9 @@ export function createCorrectionBatchesRouter({
 
           INNER JOIN correction_batches cb
             ON cb.id=cbi.batch_id
+
+          INNER JOIN blogs b
+            ON b.id=cb.blog_id AND b.user_id=cb.user_id AND b.is_active=TRUE
 
           INNER JOIN posts p
             ON p.id=cbi.post_id
@@ -834,6 +843,9 @@ export function createCorrectionBatchesRouter({
 
           INNER JOIN correction_batches cb
             ON cb.id=cbi.batch_id
+
+          INNER JOIN blogs b
+            ON b.id=cb.blog_id AND b.user_id=cb.user_id AND b.is_active=TRUE
 
           WHERE cbi.id=$1
             AND cbi.batch_id=$2
