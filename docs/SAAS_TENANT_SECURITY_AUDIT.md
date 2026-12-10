@@ -46,3 +46,15 @@ Validation PR: #165 (Draft), based on PR #164 (Draft).
 ## Safety boundary
 
 PR #165 is Draft and unmerged. PR #164 remains Draft and unmerged. No migration has been applied to Neon, no Render deploy has been made, and no Blogger article or page has been published or modified by this work.
+
+## CI validation on security branch
+
+Latest validated head: `150427d0fac7968d1645b8e18cd6d2be44013575`.
+
+- `npm run check`: passed.
+- `npm test`: 308 tests, 305 passed, 3 skipped, 0 failed.
+- Fresh disposable PostgreSQL database: migrations and cross-tenant relationship tests passed.
+- Restored PostgreSQL integration database: migrations 022–024 applied and cross-tenant relationship tests passed.
+- Editorial Central CI and Legacy PostgreSQL Restore Integration: passed.
+
+These tests validate disposable CI databases only. Production Neon has not been migrated, and the Render service/Cloudflare Worker have not been deployed from this branch.
