@@ -1,10 +1,12 @@
 # Cloudflare Editorial Catalog Sync
 
-Worker pequeno e independente para executar a sincronização diária do catálogo editorial dos nove blogs.
+Worker pequeno e independente para acionar a sincronização diária multiusuário do catálogo editorial, respeitando o Blogger ativo de cada conta.
 
 ## Responsabilidade
 
 - Executa diariamente às 08:17 UTC (05:17 no horário de Brasília).
+- A aplicação principal processa até cinco contas elegíveis por execução; cada conta sincroniza somente o Blogger que escolheu explicitamente como ativo.
+- A seleção ativa e os limites de plano são verificados no servidor. O Worker não escolhe nem recebe IDs de blogs de clientes.
 - Envia um único POST autenticado para `/internal/editorial-sync` da aplicação Blogger SEO Intelligence.
 - Usa o token já existente no ambiente da aplicação; o valor é cadastrado como Secret no Cloudflare.
 - Não acessa diretamente o Neon, não altera o banco por conta própria e não publica nem modifica posts ou páginas no Blogger.
