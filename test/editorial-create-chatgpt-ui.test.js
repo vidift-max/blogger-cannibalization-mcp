@@ -95,7 +95,7 @@ test('Claude package gate treats a latest disabled monitoring event as not enabl
   assert.match(handler, /event_type IN \('feed_monitoring_enabled','feed_monitoring_disabled'\)/);
 });
 
-test('Claude package endpoint enforces completed feed monitoring for all connected tenant blogs server-side', async () => {
+test('Claude package endpoint enforces completed feed monitoring only for the selected active Blogger', async () => {
   const routes = await readFile(new URL('../src/routes.js', import.meta.url), 'utf8');
   const start = routes.indexOf("router.post('/editorial/claude-package'");
   const end = routes.indexOf("router.post('/editorial/validate-claude-response'", start);
@@ -119,7 +119,7 @@ test('ChatGPT prompt generation and copying are blocked until feed monitoring is
   assert.match(script, /let knownBlogs = \[\]/);
   assert.match(script, /feedMonitorReady = false/);
   assert.match(script, /item\.state\.lastCheck\?\.created_at/);
-  assert.match(script, /checkedAt < changedAt/);
+  assert.match(script, /checkedAt >= changedAt/);
   assert.match(script, /knownBlogs/);
   assert.match(script, /monitoramento do Blogger selecionado/i);
   assert.match(script, /const targets = selectedBlog ? [selectedBlog] : [];/);
