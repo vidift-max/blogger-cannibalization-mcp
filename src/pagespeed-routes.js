@@ -304,6 +304,7 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
       }
       if (error.code === '42P01') return res.status(503).json({ error: 'pagespeed_batch_schema_pending' });
       if (error.message === 'pagespeed_quota_exceeded') return res.status(429).json({ error: error.message });
+      if (error.message === 'subscription_not_active') return res.status(403).json({ error: error.message });
       if (['pagespeed_request_rejected','pagespeed_timeout','pagespeed_upstream_failed'].includes(error.message)) {
         return res.status(502).json({ error: error.message });
       }
