@@ -2,11 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-test('MCP handlers use the authenticated createServer user and analyze all blogs in that tenant', async () => {
+test('MCP editorial analysis refreshes and reads only the authenticated tenant active Blogger', async () => {
   const source = await readFile(new URL('../src/editorial-mcp.js', import.meta.url), 'utf8');
-  assert.doesNotMatch(source, /^\s*const userId\s*=\s*userId\s*;/m);
   assert.match(source, /function createServer\(userId\)/);
-  assert.match(source, /refreshBloggerCatalog\(userId, String\(blog\.id\), \{ allowInactive: true \}\)/);
-  assert.match(source, /FROM blogs WHERE user_id=\$1 ORDER BY name ASC/);
-  assert.doesNotMatch(source, /FROM blogs WHERE user_id=\$1 AND is_active=TRUE/);
+  assert.match(source, /is_active=TRUE LIMIT 1/);
+  assert.match(source, /refreshBloggerCatalog\(userId, selectedBlogId\)/);
+  assert.match(source, /loadCorpus\(userId, selectedBlogId\)/);
+  assert.match(source, /AND \(\$2::bigint IS NULL OR id=\$2\)/);
+  assert.match(source, /currently selected in this customer's workspace/);
+  assert.doesNotMatch(source, /refreshBloggerCatalog\(userId, String\(blog\.id\), \{ allowInactive: true \}\)/);
+  assert.doesNotMatch(source, /refreshes every Blogger connected to the authenticated customer account/);
 });
