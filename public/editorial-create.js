@@ -64,14 +64,14 @@
       if (feedMonitorReady) {
         status.textContent = selectedBlogId
           ? 'Monitoramento automático ATIVADO para o blog selecionado. A análise automática cobre artigos e páginas sincronizados.'
-          : 'Monitoramento automático ATIVADO nos ' + targets.length + ' blogs. A recomendação automática pode consultar todo o catálogo.';
+          : 'Monitoramento automático ATIVADO para o Blogger selecionado. A recomendação automática pode consultar o catálogo deste Blogger.';
         button.textContent = 'Monitoramento já está ativado';
         button.disabled = true;
         generateButton.disabled = false;
       } else {
         status.textContent = disabled.length + ' de ' + targets.length + ' blogs estão sem monitoramento ou sem verificação inicial concluída. Ative e conclua a análise antes de preparar ou copiar o prompt.'
-          + (selectedBlogId ? '' : ' A recomendação automática exige todos os blogs ativos.');
-        button.textContent = selectedBlogId ? 'Ativar monitoramento deste blog' : 'Ativar monitoramento em todos os blogs';
+          + (selectedBlogId ? '' : ' A recomendação automática exige monitoramento do Blogger selecionado.');
+        button.textContent = selectedBlogId ? 'Ativar monitoramento deste blog' : 'Ativar monitoramento do Blogger selecionado';
         button.disabled = false;
       }
       return feedMonitorReady;
@@ -234,7 +234,7 @@
     $('generateChatGptPrompt').disabled = true;
     status.textContent = 'Confirmando o monitoramento antes de preparar o prompt…';
     try {
-      if (!await refreshFeedMonitor()) throw new Error('Ative o monitoramento do feed para o blog selecionado ou para todos os blogs quando usar recomendação automática.');
+      if (!await refreshFeedMonitor()) throw new Error('Ative o monitoramento do feed para o Blogger selecionado antes de usar a recomendação automática.');
       status.textContent = 'Preparando o prompt com suas escolhas…';
       const data = await api('/editorial/chatgpt-prompt', {
         dateMode: $('researchDateMode').value,
@@ -260,7 +260,7 @@
       return;
     }
     if (!await refreshFeedMonitor()) {
-      status.textContent = 'Cópia bloqueada: ative o monitoramento do blog selecionado ou de todos os blogs para recomendação automática.';
+      status.textContent = 'Cópia bloqueada: ative o monitoramento do Blogger selecionado para usar a recomendação automática.';
       return;
     }
     try {
