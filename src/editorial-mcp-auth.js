@@ -81,11 +81,13 @@ export function editorialUseWarning(status) {
 }
 
 export function authorizeEditorialSyncRequest(req, env = process.env) {
-  const token = typeof env.EDITORIAL_SYNC_SERVICE_TOKEN === 'string' && env.EDITORIAL_SYNC_SERVICE_TOKEN.trim()
-    ? env.EDITORIAL_SYNC_SERVICE_TOKEN.trim()
-    : typeof env.MCP_EDITORIAL_TOKEN === 'string' ? env.MCP_EDITORIAL_TOKEN.trim() : '';
-  if (!token) return false;
+  const acceptedTokens = [
+    env.EDITORIAL_SYNC_SERVICE_TOKEN,
+    env.MCP_EDITORIAL_TOKEN
+  ].filter(value => typeof value === 'string' && value.trim()).map(value => value.trim());
+  if (!acceptedTokens.length) return false;
   const match = /^Bearer ([^\s]+)$/i.exec(String(req.headers?.authorization || ''));
   if (!match) return false;
-  return safeEqual(sha256(match[1]), sha256(token));
+  const suppliedHash = sha256(match[1]);
+  return acceptedTokens.some(token => safeEqual(suppliedHash, sha256(token)));
 }
