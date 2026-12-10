@@ -4,10 +4,12 @@ on:
   push:
     branches:
       - feat/editorial-central-nine-blogs
+      - feat/editorial-floating-create-buttons
   pull_request:
     branches:
       - feat/editorial-central-nine-blogs
       - v2-saas-alpha
+      - security/tenant-isolation-hardening
 
 jobs:
   test:

@@ -125,3 +125,23 @@ test('ChatGPT prompt generation and copying are blocked until feed monitoring is
   assert.match(script, /Cópia bloqueada: ative o monitoramento/);
   assert.match(script, /\$\('generateChatGptPrompt'\)\.disabled = !feedMonitorReady/);
 });
+
+
+test('articles and pages catalogs expose the Blogger-style orange floating create button with the correct content type', async () => {
+  const articles = await readFile(new URL('../public/articles.html', import.meta.url), 'utf8');
+  const pages = await readFile(new URL('../public/pages.html', import.meta.url), 'utf8');
+  const styles = await readFile(new URL('../public/editorial-create.css', import.meta.url), 'utf8');
+  const createScript = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  assert.match(articles, /class="catalog-create-fab" href="\/editorial-create\.html\?type=article"/);
+  assert.match(articles, /aria-label="Criar novo artigo"/);
+  assert.match(pages, /class="catalog-create-fab" href="\/editorial-create\.html\?type=page"/);
+  assert.match(pages, /aria-label="Criar nova página"/);
+  assert.equal((articles.match(/catalog-create-fab/g) || []).length, 1);
+  assert.equal((pages.match(/catalog-create-fab/g) || []).length, 1);
+  assert.match(styles, /background:#ff5722/);
+  assert.match(styles, /position:fixed/);
+  assert.match(styles, /env\(safe-area-inset-bottom/);
+  assert.match(styles, /:focus-visible/);
+  assert.match(createScript, /new URLSearchParams\(window\.location\.search\)\.get\('type'\)/);
+  assert.match(createScript, /\$\('contentType'\)\.value = requestedType/);
+});

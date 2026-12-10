@@ -45,3 +45,13 @@
 .preview-toolbar>div{display:flex;gap:8px;flex-wrap:wrap}
 #editorialPreview{max-width:100%;box-sizing:border-box}
 @media(max-width:600px){.preview-toolbar>div{display:grid;grid-template-columns:1fr 1fr;width:100%}.preview-toolbar>div button{width:100%;padding:9px 8px;font-size:12px}}
+
+
+/* Blogger-style floating create action for the Articles and Pages catalogs */
+.catalog-create-fab{position:fixed;right:24px;bottom:calc(24px + env(safe-area-inset-bottom, 0px));z-index:60;display:grid;place-items:center;width:58px;height:58px;border:0;border-radius:50%;background:#ff5722;color:#fff!important;box-shadow:0 3px 7px rgba(0,0,0,.22),0 7px 16px rgba(0,0,0,.16);text-decoration:none!important;-webkit-tap-highlight-color:transparent;transition:transform .15s ease,box-shadow .15s ease,background .15s ease}
+.catalog-create-fab span{display:block;margin-top:-3px;font:400 38px/1 Arial,system-ui,sans-serif;color:#fff}
+.catalog-create-fab:hover{background:#f4511e;transform:translateY(-2px);box-shadow:0 5px 10px rgba(0,0,0,.24),0 9px 20px rgba(0,0,0,.18)}
+.catalog-create-fab:active{transform:scale(.96)}
+.catalog-create-fab:focus-visible{outline:3px solid #202124;outline-offset:4px}
+@media(max-width:640px){.catalog-create-fab{right:18px;bottom:calc(18px + env(safe-area-inset-bottom, 0px));width:56px;height:56px}}
+@media(prefers-reduced-motion:reduce){.catalog-create-fab{transition:none}}

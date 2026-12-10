@@ -40,7 +40,7 @@
 <main class="wrap">
   <div class="catalog-head">
     <div><h1>Artigos</h1><p class="muted">Consulte o conteúdo sincronizado do Blogger. Esta tela não publica nem modifica artigos.</p></div>
-    <div class="catalog-actions"><a class="editorial-create-link" href="/editorial-create.html?type=article">Criar conteúdo com Claude</a> <button id="syncCatalog" type="button">Sincronizar Blogger</button> <button id="refresh" type="button">Atualizar lista</button></div>
+    <div class="catalog-actions"><button id="syncCatalog" type="button">Sincronizar Blogger</button> <button id="refresh" type="button">Atualizar lista</button></div>
   </div>
   <section class="card" aria-labelledby="auditTitle">
     <h2 id="auditTitle">Auditoria SEO de conteúdo</h2>
@@ -70,6 +70,7 @@
     </div>
   </section>
 </main>
+<a class="catalog-create-fab" href="/editorial-create.html?type=article" aria-label="Criar novo artigo" title="Criar novo artigo"><span aria-hidden="true">+</span></a>
 <script src="/catalog.js" defer></script>
 <script src="/blogger-shell.js" defer></script>
 </body>
