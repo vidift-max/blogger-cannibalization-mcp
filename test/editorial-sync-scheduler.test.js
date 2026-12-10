@@ -9,10 +9,10 @@ test('scheduled sync processes only active tenant accounts in a bounded batch', 
     batchSize: 2,
     query: async (sql, params) => {
       captured = { sql, params };
-      return { rows: [{ user_id: '17' }, { user_id: '28' }] };
+      return { rows: [{ user_id: '17', blog_id: '101' }, { user_id: '28', blog_id: '202' }] };
     },
-    refresh: async userId => {
-      refreshed.push(userId);
+    refresh: async (userId, blogId) => {
+      refreshed.push([userId, blogId]);
       if (userId === 28) throw new Error('private provider detail');
       return { total_blogs: 3, successful_blogs: 3, failed_blogs: 0, skipped_blogs: 0 };
     }
@@ -21,7 +21,8 @@ test('scheduled sync processes only active tenant accounts in a bounded batch', 
   assert.match(captured.sql, /JOIN user_subscriptions/);
   assert.match(captured.sql, /JOIN plans/);
   assert.match(captured.sql, /s\.user_id=b\.user_id/);
-  assert.deepEqual(refreshed, [17, 28]);
+  assert.match(captured.sql, /b\.is_active=TRUE/);
+  assert.deepEqual(refreshed, [[17, '101'], [28, '202']]);
   assert.equal(result.processed_users, 2);
   assert.equal(result.successful_users, 1);
   assert.equal(result.failed_users, 1);
@@ -49,8 +50,8 @@ test('scheduled sync rejects missing dependencies', async () => {
 
 test('scheduled sync marks partial catalog results as incomplete', async () => {
   const result = await runEditorialSyncBatch({
-    query: async () => ({ rows: [{ user_id: 39 }] }),
-    refresh: async () => ({ total_blogs: 3, successful_blogs: 2, failed_blogs: 1 })
+    query: async () => ({ rows: [{ user_id: 39, blog_id: '303' }] }),
+    refresh: async (_userId, blogId) => { assert.equal(blogId, '303'); return { total_blogs: 1, successful_blogs: 0, failed_blogs: 1 }; }
   });
   assert.equal(result.successful_users, 0);
   assert.equal(result.failed_users, 1);
