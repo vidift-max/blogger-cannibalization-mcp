@@ -2,6 +2,48 @@ const DATE_MODES = new Set(['today', 'yesterday', 'specific']);
 const CONTENT_TYPES = new Set(['news', 'analysis', 'report', 'guide', 'explainer', 'review']);
 const clean = (value, max = 160) => String(value ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, max);
 
+function normalizeCatalogContext(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('catalog_context_required');
+  const blogs = (Array.isArray(input.blogs) ? input.blogs : []).slice(0, 25).map(blog => ({
+    name: clean(blog?.blog_name || blog?.name, 150),
+    url: clean(blog?.blog_url || blog?.url, 500),
+    related_documents: Math.max(0, Number(blog?.related_documents) || 0)
+  }));
+  const relevant_documents = (Array.isArray(input.relevant_documents) ? input.relevant_documents : []).slice(0, 40).map(item => ({
+    blog_name: clean(item?.blog_name, 150),
+    type: item?.type === 'page' || item?.document_type === 'page' ? 'page' : 'article',
+    title: clean(item?.title, 300),
+    url: clean(item?.url, 1000),
+    matched_terms: (Array.isArray(item?.matched_terms) ? item.matched_terms : []).slice(0, 20).map(term => clean(term, 80)),
+    excerpt: clean(item?.excerpt, 500)
+  }));
+  const cannibalization_findings = (Array.isArray(input.cannibalization_findings) ? input.cannibalization_findings : []).slice(0, 20).map(item => ({
+    risk: clean(item?.risk, 20),
+    classification: clean(item?.classification, 60),
+    score: Number(item?.score) || 0,
+    recommendation: clean(item?.recommendation, 500),
+    topics: (Array.isArray(item?.topics) ? item.topics : []).slice(0, 10).map(topic => clean(topic, 100)),
+    posts: (Array.isArray(item?.posts) ? item.posts : []).slice(0, 4).map(post => ({
+      blog_name: clean(post?.blog_name, 150),
+      type: post?.document_type === 'page' ? 'page' : 'article',
+      title: clean(post?.title, 300),
+      url: clean(post?.url, 1000)
+    }))
+  }));
+  const context = {
+    snapshot_at: clean(input.snapshot_at, 40),
+    total_blogs: Math.max(0, Number(input.total_blogs) || blogs.length),
+    total_documents: Math.max(0, Number(input.total_documents) || 0),
+    blogs,
+    relevant_documents,
+    cannibalization_findings,
+    occupied_topics: (Array.isArray(input.occupied_topics) ? input.occupied_topics : []).slice(0, 30).map(topic => clean(topic, 100))
+  };
+  if (!context.total_blogs || !context.blogs.length) throw new Error('catalog_context_required');
+  if (JSON.stringify(context).length > 40000) throw new Error('catalog_context_too_large');
+  return context;
+}
+
 export function buildChatGptEditorialPrompt(input = {}) {
   const dateMode = DATE_MODES.has(input.dateMode) ? input.dateMode : 'today';
   const requestedDate = clean(input.date, 10);
@@ -13,28 +55,48 @@ export function buildChatGptEditorialPrompt(input = {}) {
   const contentType = CONTENT_TYPES.has(input.contentType) ? input.contentType : 'news';
   const market = clean(input.market || 'United States', 100);
   const extra = clean(input.extraInstructions || '', 1200);
+  const topic = clean(input.topic || '', 500);
+  const targetBlog = clean(input.targetBlog || '', 150);
+  const targetBlogUrl = clean(input.targetBlogUrl || '', 500);
+  const outputType = ['article', 'page'].includes(input.outputType) ? input.outputType : 'article';
+  const accessMode = input.accessMode === 'manual' ? 'manual' : 'mcp';
+  const catalogContext = accessMode === 'manual' ? normalizeCatalogContext(input.catalogContext) : null;
   const dateInstruction = dateMode === 'today'
     ? 'Use the current date at the time of research; state the exact calendar date and timezone used.'
     : dateMode === 'yesterday'
       ? 'Use yesterday relative to the current date at the time of research; state the exact calendar date and timezone used.'
       : 'Use only stories published on or clearly updated on ' + requestedDate + '; state the publication date and distinguish it from event date.';
-  const metadata = { date_mode: dateMode, specific_date: dateMode === 'specific' ? requestedDate : null, language, category, content_type: contentType, market, extra_instructions: extra || null };
+  const metadata = { topic: topic || null, target_blog: targetBlog || null, target_blog_url: targetBlogUrl || null, destination_content_type: outputType, date_mode: dateMode, specific_date: dateMode === 'specific' ? requestedDate : null, language, category, content_type: contentType, market, extra_instructions: extra || null };
   const prompt = [
     '# EDITORIAL RESEARCH — CHATGPT',
     'You are the editorial research and anti-cannibalization analyst for the user’s Blogger SEO Intelligence workspace.',
-    'REQUIRED FIRST ACTION — before any external web/news search, call the connected Blogger Editorial Central MCP tool get_editorial_brief with a query combining the selected category, market and content type. This tool refreshes the complete connected Blogger catalog and analyzes existing articles AND pages across all connected blogs.',
-    'Do not begin external research unless get_editorial_brief succeeds, reports editorial_decision_safe=true, sync_complete=true, freshness.status="fresh", and all connected blogs were discovered and synchronized. If any condition fails, stop and explain which blog/catalog condition needs attention. Never claim the feed was checked unless the tool actually returned successfully in this conversation.',
-    'Review corpus_size and total_blogs at the response root, then inspect brief.relevant_documents, brief.occupied_topics and brief.cannibalization_findings. The MCP response uses these exact field names; do not expect a related_documents field. Use the full-corpus analysis to avoid existing topics, repeated pages, duplicate search intent and keyword cannibalization. Treat similarity scores as evidence for human review, not proof of search performance.',
-    'Only after the editorial gate passes, research current external news from trustworthy primary sources and reputable publishers. Verify each story, dates, facts and source URLs. Do not invent publication dates, statistics, quotes or sources. Do not select a story that substantially duplicates existing coverage.',
-    'Return 5 to 10 differentiated candidate stories, each with headline, exact publication date, publisher, verified source URL, summary, why it matters to the selected market, proposed unique angle, and a short overlap assessment against the Blogger catalog. Mark uncertain facts clearly.',
+    accessMode === 'manual'
+      ? 'CATALOG ACCESS MODE: MANUAL SNAPSHOT. Do NOT call or assume access to an MCP server. Use only the customer-owned catalog snapshot attached at the end of this prompt. It was generated by Blogger SEO Intelligence after validating the latest synchronized catalog and completed feed-monitor check for every connected blog in the authenticated customer account. State the snapshot timestamp and the number of blogs/documents included. If the snapshot is missing or insufficient, stop and ask for a fresh package; never claim a live MCP check.'
+      : 'REQUIRED FIRST ACTION — before any external web/news search, call the connected Blogger Editorial Central MCP tool get_editorial_brief with a query combining the selected category, market and content type. This tool refreshes the complete connected Blogger catalog and analyzes existing articles AND pages across all connected blogs.',
+    accessMode === 'manual'
+      ? 'Analyze the supplied relevant_documents, occupied_topics and cannibalization_findings first. Compare article-versus-article, page-versus-page and article-versus-page. Treat similarity scores as evidence for review, not proof. Do not infer that documents absent from the relevant subset do not exist.'
+      : 'Do not begin external research unless get_editorial_brief succeeds, reports editorial_decision_safe=true, sync_complete=true, freshness.status="fresh", and all connected blogs were discovered and synchronized. If any condition fails, stop and explain which blog/catalog condition needs attention. Never claim the feed was checked unless the tool actually returned successfully in this conversation.',
+    accessMode === 'manual'
+      ? 'Use the CATALOG SNAPSHOT fields total_blogs, total_documents, blogs, relevant_documents, occupied_topics and cannibalization_findings. The relevant_documents list is a ranked subset of the selected Blogger's catalog, not the entire catalog. Do not claim to have read full article bodies unless their text is included.'
+      : 'Review corpus_size and total_blogs at the response root, then inspect brief.relevant_documents, brief.occupied_topics and brief.cannibalization_findings. The MCP response uses these exact field names; do not expect a related_documents field. Use the full-corpus analysis to avoid existing topics, repeated pages, duplicate search intent and keyword cannibalization. Treat similarity scores as evidence for human review, not proof of search performance.',
+    outputType === 'page'
+      ? 'After the editorial gate passes, research durable reference-page opportunities for the selected market. Prefer evergreen guides, explainers, definitions, checklists or resource pages; verify current facts against primary sources and authoritative publishers. Do not force a breaking-news angle unless the user explicitly requested one.'
+      : 'After the editorial gate passes, research current external news from trustworthy primary sources and reputable publishers. Verify each story, dates, facts and source URLs. Do not invent publication dates, statistics, quotes or sources. Do not select a story that substantially duplicates existing coverage.',
+    outputType === 'page'
+      ? 'Return 3 to 5 differentiated page concepts, each with proposed title, search intent, reader need, scope, authoritative source URLs, key facts to verify, why the page adds value beyond existing articles/pages, and a short overlap assessment against the Blogger catalog.'
+      : 'Return 5 to 10 differentiated candidate stories, each with headline, exact publication date, publisher, verified source URL, summary, why it matters to the selected market, proposed unique angle, and a short overlap assessment against the Blogger catalog. Mark uncertain facts clearly.',
     'Wait for the user to choose one candidate. Do not draft the article yet.',
     'After the user chooses, generate a second, self-contained PROMPT FOR CLAUDE containing the selected story, verified facts, source URLs, exact date, target language, category, content type, market, unique angle, relevant existing articles/pages to avoid, suggested internal links, and the full writing requirements.',
-    'The Claude prompt must request a complete Blogger-ready article or page in the selected language, using the saved HTML reference architecture and its identified components. Require responsive behavior on desktop, tablet and mobile; semantic HTML; accessible headings; responsive images/tables/columns; SEO metadata; and no horizontal overflow. The Claude prompt must explicitly say to reuse the previously saved global CSS and JavaScript and NOT regenerate either global asset for each new article/page.',
+    'The Claude prompt must request only the complete editorial content in the selected language as the selected destination type (article or page) and a strict JSON response. The platform, not Claude, owns the saved HTML architecture and automatically distributes the title, headings, paragraphs, images and components into the correct structural slots. Do not send the HTML template, architecture outline, CSS or JavaScript to Claude. Do not ask Claude to design or reconstruct the layout. Do not regenerate global CSS/JavaScript for each article/page.',
     'Return the final Claude prompt in one clearly delimited block titled "PROMPT FINAL PARA CLAUDE", ready for the user to copy manually. Do not publish anything to Blogger.',
     'USER SELECTIONS:',
     JSON.stringify(metadata, null, 2),
+    'DESTINATION CONTENT TYPE: ' + outputType + '. Produce the corresponding article or page, not the other format.',
+    topic ? 'TOPIC TO INVESTIGATE: ' + topic : 'If the user has not supplied a topic, propose differentiated story opportunities based on the selected category and market.',
+    targetBlog ? 'DESTINATION BLOG: ' + targetBlog + (targetBlogUrl ? ' (' + targetBlogUrl + ')' : '') + '. This is both the creation destination and the sole editorial analysis scope. Analyze all articles and pages belonging to this Blogger only; do not mix any other connected Blogger.' : 'Use the currently selected active Blogger as both destination and sole analysis scope; examine all its articles and pages, never the other connected blogs.',
+    accessMode === 'manual' ? 'CATALOG SNAPSHOT — customer-owned, read-only context supplied by the application:\n' + JSON.stringify(catalogContext, null, 2) : 'MCP ACCESS: use only the connected credential belonging to this customer; never ask the user to paste a secret token into this prompt.',
     dateInstruction,
     extra ? 'Additional user instructions: ' + extra : ''
   ].filter(Boolean).join('\n\n');
-  return { selections: metadata, prompt_for_chatgpt: prompt, copy_only_this_to_chatgpt: true };
+  return { selections: { ...metadata, catalog_access_mode: accessMode }, prompt_for_chatgpt: prompt, copy_only_this_to_chatgpt: true };
 }
