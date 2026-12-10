@@ -478,13 +478,13 @@ export async function refreshBloggerCatalog(userId, bloggerBlogId = null) {
     selectedBlogId = String(active.rows[0].id);
   }
   const ownedActive = await query(
-    'SELECT id FROM blogs WHERE user_id=$1 AND id=$2 AND is_active=TRUE',
+    'SELECT id,blogger_blog_id FROM blogs WHERE user_id=$1 AND id=$2 AND is_active=TRUE',
     [userId, selectedBlogId]
   );
   if (!ownedActive.rowCount) return { error: 'active_blog_not_selected_or_not_owned', total_blogs: 0, successful_blogs: 0, failed_blogs: 0 };
-  const result = await bloggerSync.syncBlog(userId, selectedBlogId);
+  const result = await bloggerSync.syncBlog(userId, ownedActive.rows[0].blogger_blog_id);
   if (!result.error && Number(result.failed_blogs || 0) === 0) {
-    await runEnabledFeedChecks(userId, selectedBlogId);
+    await runEnabledFeedChecks(userId, ownedActive.rows[0].id);
   }
   return result;
 }
