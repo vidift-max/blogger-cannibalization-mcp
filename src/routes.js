@@ -2424,6 +2424,28 @@ router.get('/blogs', currentUser, async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+router.get('/billing/entitlement', currentUser, async (req, res, next) => {
+  try {
+    const result = await query(
+      `SELECT s.plan_key,p.display_name,p.max_blogs,p.max_mcp_credentials,
+              p.max_monthly_pagespeed_runs,p.max_monthly_drafts,
+              s.status,s.current_period_start,s.current_period_end,s.cancel_at_period_end
+       FROM user_subscriptions s
+       JOIN plans p ON p.plan_key=s.plan_key
+       WHERE s.user_id=$1 AND p.active=TRUE LIMIT 1`,
+      [req.user.id]
+    );
+    if (!result.rowCount) return res.status(403).json({ error: 'subscription_not_active' });
+    const usage = await query(
+      `SELECT metric,quantity,period_start FROM usage_records
+       WHERE user_id=$1 AND period_start=date_trunc('month',now())::date`,
+      [req.user.id]
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ subscription: result.rows[0], monthlyUsage: usage.rows, paymentProviderConnected: false });
+  } catch (error) { next(error); }
+});
+
 // Per-customer editorial MCP credentials. Plaintext is returned once and never stored.
 router.get('/editorial/mcp/credentials', currentUser, async (req, res, next) => {
   try {
