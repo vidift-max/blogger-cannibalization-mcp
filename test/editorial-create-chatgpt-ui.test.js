@@ -199,3 +199,16 @@ test('sends the pasted ChatGPT result into the Claude package refresh action', a
   assert.match(script, /refreshClaudeBriefWithChatGpt/);
   assert.match(script, /topic: \$\('topic'\)\.value\.trim\(\)/);
 });
+
+
+test('offers one action to copy both generated prompts in clearly separated blocks', async () => {
+  const html = await readFile(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
+  const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  assert.match(html, /id="copyBothPrompts"[^>]*disabled/);
+  assert.match(html, /Copiar os dois prompts \\(Claude \\+ ChatGPT\\)/);
+  assert.match(script, /function updateCombinedPromptCopyState/);
+  assert.match(script, /PROMPT 1 — CLAUDE/);
+  assert.match(script, /PROMPT 2 — CHATGPT/);
+  assert.match(script, /navigator\\.clipboard\\.writeText\\(combined\\)/);
+  assert.match(script, /updateCombinedPromptCopyState\\(\\)/);
+});
