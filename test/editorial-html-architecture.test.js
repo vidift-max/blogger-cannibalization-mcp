@@ -91,7 +91,7 @@ test('detects preload, hero image, carousel, quiz and responsive requirements wi
   assert.equal(inventory.has_responsive_rules, true);
   assert.equal(inventory.source_code_stored, false);
   assert.equal(inventory.source_urls_stored, false);
-  assert.doesNotMatch(JSON.stringify(result), /private\\.example|Private slide copy|Private answer|submitAnswer|function submitAnswer|carousel\\.js/);
+  assert.doesNotMatch(JSON.stringify(result), /private\.example|Private slide copy|Private answer|submitAnswer|function submitAnswer|carousel\.js/);
 });
 
 test('does not infer optional interactive features when they are absent', () => {
