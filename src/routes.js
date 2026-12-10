@@ -779,8 +779,8 @@ router.get('/oauth/google/callback', async (req, res, next) => {
       const uid = u.rows[0].id;
 
       await client.query(
-        `INSERT INTO user_subscriptions(user_id,plan_key,status)
-         VALUES($1,'free','trialing')
+        `INSERT INTO user_subscriptions(user_id,plan_key,status,current_period_start,current_period_end)
+         VALUES($1,'free','trialing',now(),now()+interval '14 days')
          ON CONFLICT(user_id) DO NOTHING`,
         [uid]
       );
