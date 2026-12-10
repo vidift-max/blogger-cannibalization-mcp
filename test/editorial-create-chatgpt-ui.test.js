@@ -133,3 +133,16 @@ test('ChatGPT prompt generation and copying are blocked until feed monitoring is
   assert.match(script, /Cópia bloqueada: ative e conclua o monitoramento do Blogger selecionado/);
   assert.match(script, /\$\('generateChatGptPrompt'\)\.disabled = !feedMonitorReady/);
 });
+
+
+test('ChatGPT research prompt resolves Blogger identity from the authenticated account', async () => {
+  const routes = await readFile(new URL('../src/routes.js', import.meta.url), 'utf8');
+  const start = routes.indexOf("router.post('/editorial/chatgpt-prompt'");
+  const end = routes.indexOf("// Editorial handoff:", start);
+  const handler = routes.slice(start, end);
+  assert.match(handler, /SELECT id,name,url FROM blogs WHERE user_id=\\$1 AND id=\\$2/);
+  assert.match(handler, /if \\(!selectedBlog\\.rowCount\\)/);
+  assert.match(handler, /blogName: blog\\.name/);
+  assert.match(handler, /blogUrl: blog\\.url/);
+  assert.doesNotMatch(handler, /blogName: req\\.body/);
+});
