@@ -352,7 +352,7 @@ function createServer(userId) {
   return server;
 }
 
-async function reserveMonthlyMcpRequest(queryFn, userId) {
+export async function reserveMonthlyMcpRequest(queryFn, userId) {
   const entitlement = await queryFn(
     `SELECT p.max_monthly_mcp_requests
      FROM user_subscriptions s JOIN plans p ON p.plan_key=s.plan_key AND p.active=TRUE
