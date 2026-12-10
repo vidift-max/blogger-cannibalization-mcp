@@ -81,3 +81,19 @@ Important boundaries:
 - No Blogger content has been modified or published.
 - Feed checks are currently the application's local editorial analysis triggered after sync. MCP makes the active catalog available to ChatGPT when the user invokes the connected MCP workflow; this does not mean the OpenAI API runs unattended or incur automatic token charges. A future unattended ChatGPT analysis service would require a separately approved API integration and cost controls.
 - A broad audit is still required for any remaining legacy dashboard/API paths and all front-end screens. The active-blog restriction now also covers the main catalog, drafts, feed export, manual sync, GA4, PageSpeed, Search Console, indexing recovery, correction batches, page proposals, proposal reconciliation and Blogger write/restore operations. Data export intentionally continues to preserve the customer's complete history across blogs.
+
+## Follow-up active-Blogger audit — 2026-12-10
+
+The follow-up review closed additional same-customer cross-blog paths:
+
+- The legacy `POST /blogs/sync-all` endpoint now requires the explicitly active Blogger and passes only its internal blog ID to catalog refresh and feed checks. The legacy route name remains for compatibility; it no longer means all blogs.
+- The `/sync/status` recent-run history is restricted to the active Blogger.
+- Legacy per-blog analysis and download endpoints reject inactive Bloggers.
+- Page-proposal history now returns only the active Blogger's proposals and rejects a mismatched requested blog ID.
+- Correction-batch detail and item read/write routes require the parent batch's Blogger to be active.
+- The catalog and Blogger settings screens restore the server-persisted active Blogger instead of presenting every connected blog as an operational target.
+- MCP tool handlers no longer shadow the authenticated `userId` parameter with a self-referencing block-scoped declaration. A regression test guards this behavior.
+
+Regression tests were added for these paths. The latest completed CI run before this follow-up passed 309 tests (306 passed, 3 skipped); the follow-up commits are undergoing their own CI runs and must be revalidated before merge.
+
+Cloudflare Workers Builds reported one PR preview build as Failed / Not deployed. The failure details are available only in the authenticated Cloudflare dashboard build log; the GitHub status does not expose the underlying build error. No Worker deployment was made. Treat this as an unresolved preview-build issue, not as evidence of a production Worker change.
