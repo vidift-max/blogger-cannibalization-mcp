@@ -66,7 +66,14 @@
       <label>Blog de destino<select id="blogSelect"><option value="">Recomendação automática</option></select></label>
       <label class="topic-field">Assunto ou pergunta<input id="topic" maxlength="500" placeholder="Ex.: Como comparar contas digitais sem tarifas" required></label>
     </div>
-    <h3>Preparar pesquisa externa para o ChatGPT</h3>
+    <h3>Preparar pesquisa editorial para o ChatGPT</h3>
+    <label>Como o ChatGPT acessará seu catálogo
+      <select id="catalogAccessMode">
+        <option value="manual">Pacote manual do catálogo — compatível com qualquer plano</option>
+        <option value="mcp">Conexão MCP individual — requer plano e acesso compatíveis</option>
+      </select>
+    </label>
+    <p class="muted">O MCP personalizado do ChatGPT é conectado pela web e depende do plano e das permissões da conta. Se não tiver acesso, escolha o pacote manual: a plataforma verifica todos os blogs e inclui um recorte do catálogo e os alertas no próprio prompt. O ChatGPT não deve afirmar que consultou o MCP nesse modo.</p>
     <div class="editorial-form editorial-research-options">
       <label>Data da notícia<select id="researchDateMode"><option value="today">Hoje</option><option value="yesterday">Ontem</option><option value="specific">Data específica</option></select></label>
       <label id="specificDateWrap" hidden>Data específica<input id="researchDate" type="date"></label>
@@ -93,7 +100,7 @@
   </section>
   <section id="chatgptPromptPanel" class="card editorial-card">
     <h2>3. Prompt para ChatGPT — pesquisa editorial</h2>
-    <p class="muted">Copie este prompt e envie ao ChatGPT. Antes da primeira utilização, conecte o MCP individual da sua conta. Abra <a href="/settings.html#mcpConnection">Configurações → Conexão individual com ChatGPT (MCP editorial)</a>, crie um token e configure no ChatGPT o endpoint e o token exibidos pela plataforma. O token é mostrado uma única vez: guarde-o com segurança e nunca o cole no prompt. A credencial identifica somente a sua conta. Se sua versão do ChatGPT não oferecer conexão com servidores MCP personalizados, não prossiga como se o catálogo tivesse sido consultado; será necessário usar um pacote manual do catálogo. Depois da escolha da pauta, o ChatGPT entrega o bloco PROMPT FINAL PARA CLAUDE.</p>
+    <p class="muted">Copie este prompt e envie ao ChatGPT. Para usar o modo MCP, abra <a href="/settings.html#mcpConnection">Configurações → Conexão individual com ChatGPT (MCP editorial)</a>, crie um token e configure no ChatGPT o endpoint e o token exibidos pela plataforma. O token é mostrado uma única vez: guarde-o com segurança e nunca o cole no prompt. A credencial identifica somente a sua conta. Se seu plano não permitir MCP personalizado, selecione Pacote manual do catálogo acima. Depois da escolha da pauta, o ChatGPT entrega o bloco PROMPT FINAL PARA CLAUDE.</p>
     <aside id="feedMonitorReminder" class="notice" role="status" aria-live="polite">
       <strong>Antes de copiar o prompt: ative o Monitoramento automático do feed.</strong>
       <p>O monitoramento automático verifica os artigos e páginas de todos os blogs conectados à sua conta. A análise do ChatGPT usa esse catálogo completo; o Blogger ativo define somente onde o novo conteúdo será criado.</p>
