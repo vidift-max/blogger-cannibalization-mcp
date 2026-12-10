@@ -45,7 +45,7 @@ test('global asset section prepares one Claude task for shared CSS and JavaScrip
   const html = await readFile(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
   const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
   for (const id of ['prepareGlobalAssetsPrompt', 'globalAssetsClaudePrompt', 'copyGlobalAssetsPrompt', 'globalAssetsPromptStatus']) assert.match(html, new RegExp('id="' + id + '"'));
-  assert.match(script, /blogs conectados à sua conta/);
+  assert.match(script, /particulares desta conta/);
   assert.match(script, /não gere novamente CSS\/JS em cada conteúdo/);
   assert.match(script, /GLOBAL_CSS/);
   assert.match(script, /GLOBAL_JAVASCRIPT/);
