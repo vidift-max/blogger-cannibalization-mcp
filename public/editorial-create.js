@@ -39,14 +39,17 @@
     button.disabled = true;
     generateButton.disabled = true;
     if (!knownBlogs.length) {
-      status.textContent = 'Nenhum blog foi carregado. Não é possível liberar a pesquisa.';
+      status.textContent = 'Nenhum Blogger conectado. Conecte sua conta Google para continuar.';
       return false;
     }
-    status.textContent = 'Verificando o monitoramento dos blogs…';
+    if (!selectedBlogId) {
+      status.textContent = 'Escolha um Blogger para salvar sua seleção e iniciar o monitoramento.';
+      button.textContent = 'Escolha um Blogger';
+      return false;
+    }
+    status.textContent = 'Verificando o monitoramento do Blogger selecionado…';
     try {
-      const targets = selectedBlogId
-        ? knownBlogs.filter(blog => String(blog.id) === String(selectedBlogId))
-        : knownBlogs;
+      const targets = knownBlogs.filter(blog => String(blog.id) === String(selectedBlogId));
       if (!targets.length) throw new Error('O blog selecionado não foi encontrado.');
       const states = await Promise.all(targets.map(async blog => ({
         blog, state: await readFeedMonitor(blog.id)
@@ -77,7 +80,21 @@
       return false;
     }
   }
-  $('blogSelect').addEventListener('change', refreshFeedMonitor);
+  $('blogSelect').addEventListener('change', async () => {
+    const blogId = $('blogSelect').value;
+    if (!blogId) {
+      await refreshFeedMonitor();
+      return;
+    }
+    $('feedMonitorStatus').textContent = 'Salvando Blogger ativo…';
+    try {
+      await api('/blogs/active', { blogId }, 'PUT');
+      await refreshFeedMonitor();
+    } catch (error) {
+      $('feedMonitorStatus').textContent = error.message + ' A seleção anterior foi preservada.';
+      await loadBlogs();
+    }
+  });
   $('enableFeedMonitor').addEventListener('click', async () => {
     const selectedBlogId = $('blogSelect').value;
     const targets = selectedBlogId
@@ -110,6 +127,7 @@
         option.textContent = blog.name || blog.url || 'Blog ' + blog.id;
         select.appendChild(option);
       }
+      select.value = data.activeBlogId ? String(data.activeBlogId) : '';
     } catch { $('packageStatus').textContent = 'Não foi possível carregar os blogs. Atualize a página e tente novamente.'; }
     await refreshFeedMonitor();
   }
