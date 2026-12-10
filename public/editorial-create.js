@@ -89,6 +89,10 @@
     $('feedMonitorStatus').textContent = 'Salvando Blogger ativo…';
     try {
       await api('/blogs/active', { blogId }, 'PUT');
+      $('feedMonitorStatus').textContent = 'Blogger salvo. Sincronizando somente este Blogger…';
+      const syncResult = await api('/blogs/active/sync', {});
+      const sync = syncResult.sync || {};
+      if (sync.error) throw new Error(sync.error);
       await refreshFeedMonitor();
     } catch (error) {
       $('feedMonitorStatus').textContent = error.message + ' A seleção anterior foi preservada.';
