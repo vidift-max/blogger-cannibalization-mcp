@@ -11,7 +11,7 @@ test('ZIP correction import requires and locks the active Blogger inside its tra
   const route = source.slice(start, end);
   assert.match(route, /WHERE id=\$1 AND user_id=\$2 AND is_active=TRUE/);
   assert.match(route, /SELECT id FROM blogs[\s\S]*?is_active=TRUE[\s\S]*?FOR SHARE/);
-  assert.ok(route.indexOf('activeBlogLock') < route.indexOf('SELECT id, blogger_post_id, updated_at'));
+  assert.ok(route.indexOf('activeBlogLock') < route.indexOf('const locked = await client.query'));
 });
 
 test('legacy proposal detail excludes proposals from inactive Bloggers', () => {
