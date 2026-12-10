@@ -236,6 +236,7 @@
         topic: $('topic').value,
         targetBlog: selectedBlog?.name || '',
         targetBlogUrl: selectedBlog?.url || '',
+        outputType: $('contentType').value,
         dateMode: $('researchDateMode').value,
         date: $('researchDate').value,
         language: $('researchLanguage').value,
