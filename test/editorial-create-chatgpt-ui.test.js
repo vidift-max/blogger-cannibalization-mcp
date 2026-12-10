@@ -14,6 +14,8 @@ test('editorial creation screen presents Claude first and ChatGPT research secon
   assert.match(html, /Monitoramento automático do feed/);
   assert.match(html, /Selecione o Blogger de destino/);
   assert.match(html, /researchCategorySuggestions/);
+  assert.match(html, /chatgptResearchResult/);
+  assert.match(html, /refreshClaudeBriefWithChatGpt/);
   assert.match(html, /value="Finance"/);
   assert.match(html, /value="Games"/);
   assert.match(html, /value="Other news"/);
@@ -145,4 +147,11 @@ test('ChatGPT research prompt resolves Blogger identity from the authenticated a
   assert.ok(handler.includes('blogName: blog.name'));
   assert.ok(handler.includes('blogUrl: blog.url'));
   assert.ok(!handler.includes('blogName: req.body'));
+});
+
+test('sends the pasted ChatGPT result into the Claude package refresh action', async () => {
+  const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  assert.match(script, /const researchContext = \$\('chatgptResearchResult'\)\?\.value \|\| ''/);
+  assert.match(script, /researchContext,\s*\n\s*\}\);/);
+  assert.match(script, /refreshClaudeBriefWithChatGpt/);
 });
