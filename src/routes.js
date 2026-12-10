@@ -1650,12 +1650,12 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
       `SELECT p.id::text AS id,p.blog_id::text AS blog_id,b.name AS blog_name,b.url AS blog_url,
               p.title,p.url,p.content_html,p.updated_at,p.labels,'article'::text AS document_type
        FROM posts p JOIN blogs b ON b.id=p.blog_id AND b.user_id=p.user_id
-       WHERE p.user_id=$1
+       WHERE p.user_id=$1 AND p.blog_id=(SELECT id FROM blogs WHERE user_id=$1 AND is_active=TRUE LIMIT 1)
        UNION ALL
        SELECT pg.id::text AS id,pg.blog_id::text AS blog_id,b.name AS blog_name,b.url AS blog_url,
               pg.title,pg.url,pg.content_html,pg.updated_at,pg.labels,'page'::text AS document_type
        FROM pages pg JOIN blogs b ON b.id=pg.blog_id AND b.user_id=pg.user_id
-       WHERE pg.user_id=$1
+       WHERE pg.user_id=$1 AND pg.blog_id=(SELECT id FROM blogs WHERE user_id=$1 AND is_active=TRUE LIMIT 1)
        ORDER BY updated_at DESC NULLS LAST
        LIMIT 5000`,
       [req.user.id]
