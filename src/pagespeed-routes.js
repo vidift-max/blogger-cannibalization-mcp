@@ -3,12 +3,11 @@ import { normalizePageSpeedUrl, requestPageSpeedReport } from './pagespeed.js';
 import { buildPageSpeedRemediationPlan } from './pagespeed-remediation.js';
 import { buildPageSpeedBatchItems, normalizePageSpeedHost } from './pagespeed-batches.js';
 
-const PILOT_HOSTS = new Set(['statesidemoney.com', 'smarttravelfinance.com']);
 const recentRuns = new Map();
 
 function hostOf(value) { return normalizePageSpeedHost(value); }
 function allowedBlog(blog) {
-  return Boolean(blog && PILOT_HOSTS.has(hostOf(blog.url)));
+  return Boolean(blog && normalizePageSpeedUrl(blog.url) && hostOf(blog.url));
 }
 function rateLimit(userId) {
   const now = Date.now();
