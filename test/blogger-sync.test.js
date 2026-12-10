@@ -8,9 +8,8 @@ test('syncAllBlogs reconciles every connected blog without deleting missing docu
     seenSql.push({ sql, params });
     if (sql.includes('SELECT p.max_blogs')) return { rowCount: 1, rows: [{ max_blogs: 9 }] };
     if (sql.includes('SELECT blogger_blog_id FROM blogs')) return { rowCount: 0, rows: [] };
-    if (sql.includes('INSERT INTO blogs')) {
-      return { rows: [{ id: 41, blogger_blog_id: 'remote-1', name: 'Blog One', url: 'https://one.example' }] };
-    }
+    if (sql.includes('SELECT id,blogger_blog_id,name,url FROM blogs')) return { rowCount: 1, rows: [{ id: 41, blogger_blog_id: 'remote-1', name: 'Blog One', url: 'https://one.example' }] };
+    if (sql.includes('UPDATE blogs SET name=$1,url=$2')) return { rowCount: 1, rows: [{ id: 41, blogger_blog_id: 'remote-1', name: 'Blog One', url: 'https://one.example' }] };
     if (sql.includes('INSERT INTO sync_runs')) {
       return { rows: [{ id: 91 }] };
     }
@@ -21,7 +20,8 @@ test('syncAllBlogs reconciles every connected blog without deleting missing docu
       return {
         async query(sql, params = []) {
           seenSql.push({ sql, params });
-          return { rows: [] };
+          if (sql.includes('FOR SHARE')) return { rowCount: 1, rows: [{ id: 41 }] };
+          return { rowCount: 0, rows: [] };
         },
         release() {}
       };
@@ -73,15 +73,17 @@ test('syncAllBlogs records a per-blog error and continues to the next blog', asy
   const query = async (sql, params = []) => {
     if (sql.includes('SELECT p.max_blogs')) return { rowCount: 1, rows: [{ max_blogs: 9 }] };
     if (sql.includes('SELECT blogger_blog_id FROM blogs')) return { rowCount: 0, rows: [] };
-    if (sql.includes('INSERT INTO blogs')) {
-      blogCount++;
-      return { rows: [{ id: blogCount, blogger_blog_id: `remote-${blogCount}`, name: `Blog ${blogCount}`, url: '' }] };
+    if (sql.includes('SELECT id,blogger_blog_id,name,url FROM blogs')) {
+      return params[1] === 'remote-1'
+        ? { rowCount: 1, rows: [{ id: 1, blogger_blog_id: 'remote-1', name: 'Blog 1', url: '' }] }
+        : { rowCount: 0, rows: [] };
     }
-    if (sql.includes('INSERT INTO sync_runs')) return { rows: [{ id: blogCount }] };
+    if (sql.includes('UPDATE blogs SET name=$1,url=$2')) return { rowCount: 1, rows: [{ id: 1, blogger_blog_id: 'remote-1', name: 'Blog 1', url: '' }] };
+    if (sql.includes('INSERT INTO sync_runs')) return { rows: [{ id: 1 }] };
     updates.push({ sql, params });
     return { rows: [] };
   };
-  const pool = { async connect() { return { async query() { return { rows: [] }; }, release() {} }; } };
+  const pool = { async connect() { return { async query(sql) { return sql.includes('FOR SHARE') ? { rowCount: 1, rows: [{ id: 1 }] } : { rowCount: 0, rows: [] }; }, release() {} }; } };
   const service = createBloggerSyncService({
     pool, query,
     authForUser: async () => ({}),
@@ -96,8 +98,9 @@ test('syncAllBlogs records a per-blog error and continues to the next blog', asy
 
   const result = await service.syncAllBlogs(9);
   assert.equal(result.failed_blogs, 1);
-  assert.equal(result.successful_blogs, 1);
+  assert.equal(result.successful_blogs, 0);
   assert.equal(result.results.length, 2);
+  assert.equal(result.results[1].status, 'skipped');
   assert.ok(updates.some(item => item.sql.includes("sync_status='error'")));
 });
 
@@ -119,14 +122,15 @@ test('sync preserves cached static-page HTML and marks mismatched HOME payload u
   const query = async (sql) => {
     if (sql.includes('SELECT p.max_blogs')) return { rowCount: 1, rows: [{ max_blogs: 9 }] };
     if (sql.includes('SELECT blogger_blog_id FROM blogs')) return { rowCount: 0, rows: [] };
-    if (sql.includes('INSERT INTO blogs')) return { rows: [{ id: 41, blogger_blog_id: 'remote-1', name: 'Blog One', url: 'https://one.example' }] };
+    if (sql.includes('SELECT id,blogger_blog_id,name,url FROM blogs')) return { rowCount: 1, rows: [{ id: 41, blogger_blog_id: 'remote-1', name: 'Blog One', url: 'https://one.example' }] };
+    if (sql.includes('UPDATE blogs SET name=$1,url=$2')) return { rowCount: 1, rows: [{ id: 41, blogger_blog_id: 'remote-1', name: 'Blog One', url: 'https://one.example' }] };
     if (sql.includes('INSERT INTO sync_runs')) return { rows: [{ id: 91 }] };
     return { rows: [] };
   };
   const pool = {
     async connect() {
       return {
-        async query(sql, params = []) { statements.push({ sql, params }); return { rows: [] }; },
+        async query(sql, params = []) { statements.push({ sql, params }); return sql.includes('FOR SHARE') ? { rowCount: 1, rows: [{ id: 41 }] } : { rowCount: 0, rows: [] }; },
         release() {}
       };
     }
@@ -162,14 +166,19 @@ test('Blogger sync never imports blogs beyond the authenticated tenant plan limi
   const query = async (sql, params = []) => {
     if (sql.includes('SELECT p.max_blogs')) return { rowCount: 1, rows: [{ max_blogs: 1 }] };
     if (sql.includes('SELECT blogger_blog_id FROM blogs')) return { rowCount: 1, rows: [{ blogger_blog_id: 'already-connected' }] };
-    if (sql.includes('INSERT INTO blogs')) {
+    if (sql.includes('SELECT id,blogger_blog_id,name,url FROM blogs')) {
+      return params[1] === 'already-connected'
+        ? { rowCount: 1, rows: [{ id: 51, blogger_blog_id: params[1], name: 'Connected', url: 'https://one.example' }] }
+        : { rowCount: 0, rows: [] };
+    }
+    if (sql.includes('UPDATE blogs SET name=$1,url=$2')) {
       inserts.push(params[1]);
-      return { rows: [{ id: 51, blogger_blog_id: params[1], name: 'Connected', url: 'https://one.example' }] };
+      return { rowCount: 1, rows: [{ id: 51, blogger_blog_id: 'already-connected', name: 'Connected', url: 'https://one.example' }] };
     }
     if (sql.includes('INSERT INTO sync_runs')) return { rows: [{ id: 91 }] };
     return { rows: [] };
   };
-  const pool = { async connect() { return { async query() { return { rows: [] }; }, release() {} }; } };
+  const pool = { async connect() { return { async query(sql) { return sql.includes('FOR SHARE') ? { rowCount: 1, rows: [{ id: 51 }] } : { rowCount: 0, rows: [] }; }, release() {} }; } };
   const service = createBloggerSyncService({
     pool, query, authForUser: async () => ({}),
     listBlogs: async () => [
