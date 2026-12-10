@@ -512,5 +512,9 @@ export async function handleReadOnlyEditorialFeed(req, res) {
 }
 
 export function getEditorialMcpConfig() {
-  return { configured: isEditorialMcpConfigured() };
+  return {
+    configured: true,
+    authentication: 'per_customer_bearer_token',
+    legacyFallbackConfigured: isEditorialMcpConfigured()
+  };
 }
