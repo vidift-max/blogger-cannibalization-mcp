@@ -192,7 +192,7 @@ function createServer(userId) {
 
   server.registerTool('refresh_blog', {
     title: 'Refresh a Blogger blog',
-    description: 'Synchronizes only the authenticated account\\'s active Blogger. A supplied blog_id must identify that same active blog. Preserves historical records for missing Blogger documents.',
+    description: 'Synchronizes only the authenticated account\'s active Blogger. A supplied blog_id must identify that same active blog. Preserves historical records for missing Blogger documents.',
     inputSchema: { blog_id: z.string().min(1).max(200).optional() }
   }, async ({ blog_id }) => {
     const userId = userId;
@@ -202,7 +202,7 @@ function createServer(userId) {
 
   server.registerTool('search_editorial_catalog', {
     title: 'Search the connected editorial catalog',
-    description: 'Searches synchronized articles and pages from only the authenticated account\\'s active Blogger.',
+    description: 'Searches synchronized articles and pages from only the authenticated account\'s active Blogger.',
     inputSchema: {
       query: z.string().min(1).max(500),
       limit: z.number().int().min(1).max(MAX_RESULTS).optional()
