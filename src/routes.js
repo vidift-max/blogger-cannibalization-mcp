@@ -1504,6 +1504,18 @@ router.get('/integrations/blogger/pageviews', currentUser, async (req, res, next
 // ChatGPT prepares the external-news research prompt; it does not call a paid API.
 router.post('/editorial/chatgpt-prompt', currentUser, requireCsrf, async (req, res, next) => {
   try {
+    const requestedBlogId = String(req.body?.blogId ?? '').trim();
+    if (!/^[1-9]\\d*$/.test(requestedBlogId)) {
+      return res.status(400).json({ error: 'blog_selection_required', message: 'Selecione o Blogger de destino antes de preparar o prompt.' });
+    }
+    const selectedBlog = await query(
+      'SELECT id,name,url FROM blogs WHERE user_id=$1 AND id=$2',
+      [req.user.id, requestedBlogId]
+    );
+    if (!selectedBlog.rowCount) {
+      return res.status(404).json({ error: 'blog_not_found', message: 'O Blogger selecionado não pertence à sua conta ou não está conectado.' });
+    }
+    const blog = selectedBlog.rows[0];
     const result = buildChatGptEditorialPrompt({
       dateMode: req.body?.dateMode,
       date: req.body?.date,
@@ -1512,9 +1524,9 @@ router.post('/editorial/chatgpt-prompt', currentUser, requireCsrf, async (req, r
       contentType: req.body?.researchContentType,
       market: req.body?.market,
       extraInstructions: req.body?.extraInstructions,
-      blogId: req.body?.blogId,
-      blogName: req.body?.blogName,
-      blogUrl: req.body?.blogUrl
+      blogId: String(blog.id),
+      blogName: blog.name,
+      blogUrl: blog.url
     });
     res.setHeader('Cache-Control', 'no-store');
     return res.json(result);
