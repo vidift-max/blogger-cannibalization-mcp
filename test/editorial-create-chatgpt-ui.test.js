@@ -205,10 +205,10 @@ test('offers one action to copy both generated prompts in clearly separated bloc
   const html = await readFile(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
   const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
   assert.match(html, /id="copyBothPrompts"[^>]*disabled/);
-  assert.match(html, /Copiar os dois prompts \\(Claude \\+ ChatGPT\\)/);
+  assert.ok(html.includes('Copiar os dois prompts (Claude + ChatGPT)'));
   assert.match(script, /function updateCombinedPromptCopyState/);
   assert.match(script, /PROMPT 1 — CLAUDE/);
   assert.match(script, /PROMPT 2 — CHATGPT/);
-  assert.match(script, /navigator\\.clipboard\\.writeText\\(combined\\)/);
-  assert.match(script, /updateCombinedPromptCopyState\\(\\)/);
+  assert.ok(script.includes('navigator.clipboard.writeText(combined)'));
+  assert.ok(script.includes('updateCombinedPromptCopyState()'));
 });
