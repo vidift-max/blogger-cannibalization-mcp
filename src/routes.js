@@ -1182,16 +1182,29 @@ router.post(
   requireCsrf,
   async (req, res, next) => {
     try {
-      const result = await refreshBloggerCatalog(req.user.id);
+      // Keep the legacy endpoint name for existing clients, but never sync every
+      // connected Blogger: only the customer's explicitly selected active blog.
+      const active = await query(
+        'SELECT id FROM blogs WHERE user_id=$1 AND is_active=TRUE LIMIT 1',
+        [req.user.id]
+      );
+      if (!active.rowCount) {
+        return res.status(409).json({ error: 'active_blog_not_selected' });
+      }
+      const activeBlogId = String(active.rows[0].id);
+      const result = await refreshBloggerCatalog(req.user.id, activeBlogId);
       if (result.error) return res.status(result.error === 'subscription_not_active' ? 403 : 409).json({ error: result.error });
-      const feedChecks = Number(result.failed_blogs || 0) === 0 ? await runEnabledFeedChecks(req.user.id) : { skipped: true, reason: 'partial_catalog_sync' };
-      await audit(req.user.id, 'all_blogs_synced', {
+      const feedChecks = Number(result.failed_blogs || 0) === 0
+        ? await runEnabledFeedChecks(req.user.id, activeBlogId)
+        : { skipped: true, reason: 'partial_catalog_sync' };
+      await audit(req.user.id, 'active_blog_synced', {
+        blogId: activeBlogId,
         totalBlogs: result.total_blogs,
         successfulBlogs: result.successful_blogs,
         failedBlogs: result.failed_blogs
       });
       res.setHeader('Cache-Control', 'no-store');
-      res.json({ ...result, feedChecks });
+      return res.json({ ...result, activeBlogId, feedChecks });
     } catch (e) {
       next(e);
     }
