@@ -94,6 +94,14 @@ test('detects preload, hero image, carousel, quiz and responsive requirements wi
   assert.doesNotMatch(JSON.stringify(result), /private\.example|Private slide copy|Private answer|submitAnswer|function submitAnswer|carousel\.js/);
 });
 
+test('does not classify JSON-LD metadata scripts as interactive JavaScript', () => {
+  const result = extractEditorialArchitecture({
+    html: '<article><h1>Headline</h1></article><script type="application/ld+json">{"@type":"Article","name":"Private title"}</script>'
+  });
+  assert.equal(result.inventory.has_interactive_scripts, false);
+  assert.doesNotMatch(JSON.stringify(result), /Private title|application\/ld\+json/);
+});
+
 test('does not infer optional interactive features when they are absent', () => {
   const result = extractEditorialArchitecture({
     html: '<article><h1>Private title</h1><p>Simple responsive-ready content.</p></article>'
