@@ -39,16 +39,12 @@ export async function authenticateEditorialMcpRequest(req, dbQuery, env = proces
   if (typeof dbQuery === 'function') {
     try {
       const found = await dbQuery(
-        `SELECT id,user_id FROM editorial_mcp_credentials
+        `UPDATE editorial_mcp_credentials SET last_used_at=now()
          WHERE token_hash=$1 AND revoked_at IS NULL AND expires_at>now()
-         LIMIT 1`,
+         RETURNING id,user_id`,
         [tokenHash]
       );
       if (found.rowCount) {
-        await dbQuery(
-          'UPDATE editorial_mcp_credentials SET last_used_at=now() WHERE id=$1',
-          [found.rows[0].id]
-        );
         return { userId: Number(found.rows[0].user_id), credentialId: found.rows[0].id, legacy: false };
       }
     } catch (error) {
