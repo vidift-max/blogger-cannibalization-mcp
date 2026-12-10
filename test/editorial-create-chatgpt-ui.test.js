@@ -89,6 +89,8 @@ test('ChatGPT prompt generation and copying are blocked until feed monitoring is
   const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
   assert.match(script, /let knownBlogs = \[\]/);
   assert.match(script, /feedMonitorReady = false/);
+  assert.match(script, /item\\.state\\.lastCheck\\?\\.created_at/);
+  assert.match(script, /checkedAt < changedAt/);
   assert.match(script, /knownBlogs/);
   assert.match(script, /recomendação automática exige todos os blogs ativos/i);
   assert.match(script, /if \(!await refreshFeedMonitor\(\)\) throw new Error/);
