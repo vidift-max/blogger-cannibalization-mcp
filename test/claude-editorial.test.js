@@ -245,6 +245,9 @@ test('includes safe nested layout plan and honest renderer limits in Claude brie
   assert.ok(pkg.architecture_reference.renderer_limits.includes('does_not_recreate_non_container_template_elements_or_interactions'));
   assert.match(pkg.prompt_for_claude, /layout_plan/);
   assert.match(pkg.prompt_for_claude, /reconstrói contêineres aninhados div\/main\/section\/aside/i);
+  assert.match(pkg.prompt_for_claude, /has_image_preload/);
+  assert.match(pkg.prompt_for_claude, /has_carousel/);
+  assert.match(pkg.prompt_for_claude, /não invente esse componente/i);
 });
 
 
