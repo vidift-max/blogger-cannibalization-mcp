@@ -72,3 +72,22 @@ test('manual catalog mode rejects a missing or oversized snapshot', () => {
     }
   }), /catalog_context_too_large/);
 });
+
+
+test('page destination asks for evergreen reference-page concepts rather than news stories', () => {
+  const result = buildChatGptEditorialPrompt({
+    topic: 'How U.S. credit scores work',
+    outputType: 'page',
+    accessMode: 'manual',
+    catalogContext: {
+      total_blogs: 1,
+      blogs: [{ blog_name: 'Example', blog_url: 'https://example.com' }],
+      relevant_documents: [],
+      cannibalization_findings: [],
+      occupied_topics: []
+    }
+  });
+  assert.match(result.prompt_for_chatgpt, /durable reference-page opportunities/);
+  assert.match(result.prompt_for_chatgpt, /3 to 5 differentiated page concepts/);
+  assert.doesNotMatch(result.prompt_for_chatgpt, /Return 5 to 10 differentiated candidate stories/);
+});
