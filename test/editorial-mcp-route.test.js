@@ -46,15 +46,15 @@ test('MCP endpoint rejects non-POST requests', async () => {
   assert.equal(res.headers.Allow, 'POST');
 });
 
-test('MCP endpoint remains disabled without token and user scope', async () => {
+test('MCP endpoint rejects requests without a bearer credential', async () => {
   await withEnv({
     MCP_EDITORIAL_TOKEN: undefined,
     MCP_EDITORIAL_USER_ID: undefined
   }, async () => {
     const res = response();
     await handleEditorialMcp({ method: 'POST', headers: {}, body: {} }, res);
-    assert.equal(res.statusCode, 503);
-    assert.deepEqual(res.body, { error: 'editorial_mcp_not_configured' });
+    assert.equal(res.statusCode, 401);
+    assert.deepEqual(res.body, { error: 'unauthorized' });
   });
 });
 
@@ -83,7 +83,7 @@ test('MCP endpoint rejects missing and invalid bearer tokens', async () => {
   }, async () => {
     for (const headers of [{}, { authorization: 'Bearer invalid' }]) {
       const res = response();
-      await handleEditorialMcp({ method: 'POST', headers, body: {} }, res);
+      await handleEditorialMcp({ method: 'POST', headers, body: {} }, res, async () => ({ rowCount: 0, rows: [] }));
       assert.equal(res.statusCode, 401);
       assert.equal(res.headers['WWW-Authenticate'], 'Bearer');
     }
