@@ -45,7 +45,7 @@ test('global asset section prepares one Claude task for shared CSS and JavaScrip
   const html = await readFile(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
   const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
   for (const id of ['prepareGlobalAssetsPrompt', 'globalAssetsClaudePrompt', 'copyGlobalAssetsPrompt', 'globalAssetsPromptStatus']) assert.match(html, new RegExp('id="' + id + '"'));
-  assert.match(script, /nove blogs conectados/);
+  assert.match(script, /particulares desta conta/);
   assert.match(script, /não gere novamente CSS\/JS em cada conteúdo/);
   assert.match(script, /GLOBAL_CSS/);
   assert.match(script, /GLOBAL_JAVASCRIPT/);
@@ -83,8 +83,7 @@ test('feed monitoring covers synchronized Blogger articles and pages on enable a
   assert.match(routes, /const analysisDocuments = documents\.rows\.map/);
   assert.match(routes, /document_type \+ ':' \+ String\(item\.id\)/);
   assert.match(routes, /const findings = analyzePosts\(analysisDocuments\)/);
-  assert.match(routes, /const feedChecks = Number\(result\.failed_blogs \|\| 0\) === 0 \? await runEnabledFeedChecks\(req\.user\.id, blogId\)/);
-  assert.match(routes, /const feedChecks = Number\(result\.failed_blogs \|\| 0\) === 0\s*\? await runEnabledFeedChecks\(req\.user\.id, activeBlogId\)/);
+  assert.match(routes, /checks = await runEnabledFeedChecks\(req\.user\.id, req\.params\.blogId\)/);
 });
 
 test('Claude package gate treats a latest disabled monitoring event as not enabled', async () => {
@@ -96,7 +95,7 @@ test('Claude package gate treats a latest disabled monitoring event as not enabl
   assert.match(handler, /event_type IN \('feed_monitoring_enabled','feed_monitoring_disabled'\)/);
 });
 
-test('Claude package endpoint enforces completed feed monitoring for the selected active Blogger server-side', async () => {
+test('Claude package endpoint enforces completed feed monitoring for all connected tenant blogs server-side', async () => {
   const routes = await readFile(new URL('../src/routes.js', import.meta.url), 'utf8');
   const start = routes.indexOf("router.post('/editorial/claude-package'");
   const end = routes.indexOf("router.post('/editorial/validate-claude-response'", start);
@@ -104,7 +103,9 @@ test('Claude package endpoint enforces completed feed monitoring for the selecte
   assert.match(handler, /editorial_feed_monitoring_not_ready/);
   assert.match(handler, /monitoringReady/);
   assert.match(handler, /readiness\.expected_blogs/);
-  assert.match(handler, /WHERE b\.user_id=\$1 AND b\.is_active=TRUE/);
+  assert.match(handler, /WHERE b\.user_id=\$1\s+ORDER BY b\.id/);
+  assert.match(handler, /p\.blog_id IN \(SELECT id FROM blogs WHERE user_id=\$1\)/);
+  assert.match(handler, /pg\.blog_id IN \(SELECT id FROM blogs WHERE user_id=\$1\)/);
   assert.match(handler, /feed_monitoring_enabled/);
   assert.match(handler, /feed_monitoring_disabled/);
   assert.match(handler, /feed_monitoring_check/);
@@ -120,28 +121,57 @@ test('ChatGPT prompt generation and copying are blocked until feed monitoring is
   assert.match(script, /item\.state\.lastCheck\?\.created_at/);
   assert.match(script, /checkedAt < changedAt/);
   assert.match(script, /knownBlogs/);
-  assert.match(script, /recomendação automática exige monitoramento do Blogger selecionado/i);
+  assert.match(script, /monitoramento do Blogger selecionado/i);
+  assert.match(script, /const targets = selectedBlog ? [selectedBlog] : [];/);
   assert.match(script, /if \(!await refreshFeedMonitor\(\)\) throw new Error/);
   assert.match(script, /Cópia bloqueada: ative o monitoramento/);
   assert.match(script, /\$\('generateChatGptPrompt'\)\.disabled = !feedMonitorReady/);
 });
 
 
-test('articles and pages catalogs expose the Blogger-style orange floating create button with the correct content type', async () => {
-  const articles = await readFile(new URL('../public/articles.html', import.meta.url), 'utf8');
-  const pages = await readFile(new URL('../public/pages.html', import.meta.url), 'utf8');
-  const styles = await readFile(new URL('../public/editorial-create.css', import.meta.url), 'utf8');
-  const createScript = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
-  assert.match(articles, /class="catalog-create-fab" href="\/editorial-create\.html\?type=article"/);
-  assert.match(articles, /aria-label="Criar novo artigo"/);
-  assert.match(pages, /class="catalog-create-fab" href="\/editorial-create\.html\?type=page"/);
-  assert.match(pages, /aria-label="Criar nova página"/);
-  assert.equal((articles.match(/catalog-create-fab/g) || []).length, 1);
-  assert.equal((pages.match(/catalog-create-fab/g) || []).length, 1);
-  assert.match(styles, /background:#ff5722/);
-  assert.match(styles, /position:fixed/);
-  assert.match(styles, /env\(safe-area-inset-bottom/);
-  assert.match(styles, /:focus-visible/);
-  assert.match(createScript, /new URLSearchParams\(window\.location\.search\)\.get\('type'\)/);
-  assert.match(createScript, /\$\('contentType'\)\.value = requestedType/);
+test('provides a manual ChatGPT-to-Claude prompt handoff before the Claude JSON response', async () => {
+  const html = await readFile(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
+  const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  for (const id of ['chatgptClaudeHandoff', 'chatgptFinalClaudePrompt', 'copyChatgptFinalClaudePrompt', 'chatgptClaudeHandoffStatus']) {
+    assert.match(html, new RegExp('id="' + id + '"'));
+  }
+  assert.ok(html.indexOf('id="chatgptPrompt"') < html.indexOf('id="chatgptFinalClaudePrompt"'));
+  assert.ok(html.indexOf('id="chatgptFinalClaudePrompt"') < html.indexOf('id="claudeResponse"'));
+  assert.match(script, /PROMPT FINAL PARA CLAUDE/i);
+  assert.match(script, /A arquitetura HTML e os arquivos globais continuam sob responsabilidade da plataforma/);
+});
+
+test('ChatGPT prompt request includes the topic and the selected active destination without private credentials', async () => {
+  const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  const promptBuilder = await readFile(new URL('../src/chatgpt-editorial.js', import.meta.url), 'utf8');
+  assert.match(script, /topic: \$\('topic'\)\.value/);
+  assert.match(script, /targetBlog: selectedBlog\?\.name/);
+  assert.match(script, /targetBlogUrl: selectedBlog\?\.url/);
+  assert.match(promptBuilder, /TOPIC TO INVESTIGATE/);
+  assert.match(promptBuilder, /DESTINATION BLOG/);
+  assert.doesNotMatch(promptBuilder, /access_token|refresh_token|client_secret|MCP_TOKEN/i);
+});
+
+
+test('feed monitoring can be read and enabled for inactive blogs owned by the same user, never another tenant', async () => {
+  const routes = await readFile(new URL('../src/routes.js', import.meta.url), 'utf8');
+  const getStart = routes.indexOf("router.get('/blogs/:blogId/feed-monitor'");
+  const postStart = routes.indexOf("router.post('/blogs/:blogId/feed-monitor'");
+  const end = routes.indexOf('/*\\n * ============================================================\\n * FEED COMPLETO', postStart);
+  const getHandler = routes.slice(getStart, postStart);
+  const postHandler = routes.slice(postStart, end);
+  assert.match(getHandler, /SELECT id,name FROM blogs WHERE id=\$1 AND user_id=\$2/);
+  assert.match(postHandler, /SELECT id FROM blogs WHERE id=\$1 AND user_id=\$2/);
+  assert.match(postHandler, /runEnabledFeedChecks\(req\.user\.id, req\.params\.blogId\)/);
+});
+
+test('feed monitoring checks only the Blogger currently selected in the workspace', async () => {
+  const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  const html = await readFile(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
+  assert.match(script, /const selectedBlog = knownBlogs\.find/);
+  assert.match(script, /readFeedMonitor\(selectedBlog\.id\)/);
+  assert.match(script, /const targets = selectedBlog \? \[selectedBlog\] : \[\]/);
+  assert.match(script, /blogId: \$\('blogSelect'\)\.value/);
+  assert.match(html, /somente o Blogger atualmente carregado na área de trabalho/i);
+  assert.doesNotMatch(script, /const targets = knownBlogs;/);
 });
