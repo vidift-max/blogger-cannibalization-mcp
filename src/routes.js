@@ -1646,7 +1646,7 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
     return res.json({
       package: pkg,
       catalog: { blogs: blogs.length, documents: corpus.length, blogs_needing_sync: readiness.blogs_needing_sync, sync: readiness.sync },
-      editorial_warning: 'Os nove blogs estão sincronizados nos últimos 7 dias. Revise os conteúdos relacionados antes de enviar ao Claude.'
+      editorial_warning: 'Todos os blogs conectados estão sincronizados nos últimos 7 dias. Revise os conteúdos relacionados antes de enviar ao Claude.'
     });
   } catch (error) { next(error); }
 });
