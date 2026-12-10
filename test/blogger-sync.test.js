@@ -64,12 +64,12 @@ test('syncAllBlogs reconciles every connected blog without deleting missing docu
   assert.ok(seenSql.some(item => item.sql.includes('INSERT INTO pages')));
   assert.ok(seenSql.some(item => item.sql.includes("availability_status='missing'")));
   assert.ok(seenSql.some(item => item.sql.includes('last_successful_sync_at')));
+  assert.ok(seenSql.some(item => item.sql.includes('FOR SHARE') && item.sql.includes('is_active=TRUE')));
   assert.ok(seenSql.every(item => !item.sql.includes('DELETE FROM posts')));
 });
 
 test('syncAllBlogs records a per-blog error and continues to the next blog', async () => {
   const updates = [];
-  let blogCount = 0;
   const query = async (sql, params = []) => {
     if (sql.includes('SELECT p.max_blogs')) return { rowCount: 1, rows: [{ max_blogs: 9 }] };
     if (sql.includes('SELECT blogger_blog_id FROM blogs')) return { rowCount: 0, rows: [] };
@@ -193,4 +193,33 @@ test('Blogger sync never imports blogs beyond the authenticated tenant plan limi
   assert.equal(result.available_blogs, 2);
   assert.equal(result.skipped_blogs, 1);
   assert.deepEqual(inserts, ['already-connected']);
+});
+
+
+test('sync skips a Blogger that became inactive before the sync worker starts', async () => {
+  const statements = [];
+  let bloggerContentCalls = 0;
+  const query = async (sql) => {
+    statements.push(sql);
+    if (sql.includes('SELECT p.max_blogs')) return { rowCount: 1, rows: [{ max_blogs: 5 }] };
+    if (sql.includes('SELECT blogger_blog_id FROM blogs')) return { rowCount: 1, rows: [{ blogger_blog_id: 'remote-old' }] };
+    if (sql.includes('SELECT id,blogger_blog_id,name,url FROM blogs')) return { rowCount: 0, rows: [] };
+    return { rowCount: 0, rows: [] };
+  };
+  const service = createBloggerSyncService({
+    pool: { async connect() { throw new Error('must_not_open_content_transaction'); } },
+    query,
+    authForUser: async () => ({}),
+    listBlogs: async () => [{ blogger_blog_id: 'remote-old', name: 'Old blog', url: 'https://old.example' }],
+    listPosts: async () => { bloggerContentCalls++; return []; },
+    listPages: async () => { bloggerContentCalls++; return []; },
+    stripHtml: value => value
+  });
+  const result = await service.syncAllBlogs(31);
+  assert.equal(result.successful_blogs, 0);
+  assert.equal(result.failed_blogs, 0);
+  assert.equal(result.results[0].status, 'skipped');
+  assert.equal(result.results[0].error, 'active_blogger_changed');
+  assert.equal(bloggerContentCalls, 0);
+  assert.ok(!statements.some(sql => sql.includes('INSERT INTO sync_runs')));
 });
