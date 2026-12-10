@@ -33,7 +33,7 @@ export function createBloggerSyncService({
   listPages,
   stripHtml
 }) {
-  async function syncAllBlogs(userId, onlyBloggerBlogId = null) {
+  async function syncAllBlogs(userId, onlyBloggerBlogId = null, { allowInactive = false } = {}) {
     const entitlement = await query(
       `SELECT p.max_blogs
        FROM user_subscriptions s JOIN plans p ON p.plan_key=s.plan_key AND p.active=TRUE
@@ -82,7 +82,7 @@ export function createBloggerSyncService({
       // operational target unless it is still the selected active Blogger.
       const activeBlog = await query(
         `SELECT id,blogger_blog_id,name,url FROM blogs
-         WHERE user_id=$1 AND blogger_blog_id=$2 AND is_active=TRUE`,
+         WHERE user_id=$1 AND blogger_blog_id=$2${allowInactive ? '' : ' AND is_active=TRUE'}`,
         [userId, remote.blogger_blog_id]
       );
       if (!activeBlog.rowCount) {
@@ -91,7 +91,7 @@ export function createBloggerSyncService({
       }
       const saved = await query(
         `UPDATE blogs SET name=$1,url=$2
-         WHERE id=$3 AND user_id=$4 AND is_active=TRUE
+         WHERE id=$3 AND user_id=$4${allowInactive ? '' : ' AND is_active=TRUE'}
          RETURNING id,blogger_blog_id,name,url`,
         [remote.name, remote.url, activeBlog.rows[0].id, userId]
       );
@@ -141,7 +141,7 @@ export function createBloggerSyncService({
           await client.query('BEGIN');
           const activeLock = await client.query(
             `SELECT id FROM blogs
-             WHERE id=$1 AND user_id=$2 AND is_active=TRUE
+             WHERE id=$1 AND user_id=$2${allowInactive ? '' : ' AND is_active=TRUE'}
              FOR SHARE`,
             [blog.id, userId]
           );
@@ -291,8 +291,8 @@ export function createBloggerSyncService({
 
   return {
     syncAllBlogs,
-    syncBlog(userId, bloggerBlogId) {
-      return syncAllBlogs(userId, bloggerBlogId);
+    syncBlog(userId, bloggerBlogId, options = {}) {
+      return syncAllBlogs(userId, bloggerBlogId, options);
     }
   };
 }
