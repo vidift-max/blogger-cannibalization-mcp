@@ -121,3 +121,23 @@ CI on head `7cd844461cf8a81239968ce2a1f6f552603550aa`:
 - No production database migration, Render/Cloudflare deployment, Blogger write, or publication was performed.
 
 These checks do not resolve the separate Cloudflare PR preview build failure. That preview remains unverified and not deployed.
+
+
+## Legacy ZIP-import and proposal audit — 2026-12-10
+
+A final pass over the legacy ZIP correction workflow found additional operations that needed active-Blogger scope:
+
+- ZIP correction import now requires the selected active Blogger and rechecks/locks its row with `FOR SHARE` inside the import transaction before locking and creating proposals.
+- Legacy proposal detail and rejection now join through the owning post and active Blogger.
+- Added regression coverage in `test/active-blog-zip-import.test.js`.
+
+CI on code/test head `85479a20e7b8af902b4abda6892765ac1148f8bc` passed:
+
+- `npm run check`: passed.
+- `npm test`: 326 tests, 323 passed, 3 skipped, 0 failed.
+- Tenant PostgreSQL integration: 1 passed, 0 failed.
+- Legacy PostgreSQL restore integration: restore test and proposal-lifecycle concurrency test both passed.
+
+The three skipped tests are the optional integration cases that are separately exercised by the dedicated PostgreSQL workflows; they did not fail. These validations ran against disposable CI databases only, not production Neon.
+
+PR #165 remains Draft and unmerged. Migration 025 remains unapplied in production. No Render/Cloudflare deploy, Blogger write, or publication was performed.
