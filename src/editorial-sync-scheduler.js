@@ -26,7 +26,7 @@ export async function runEditorialSyncBatch({
     const userId = Number(candidate.user_id);
     try {
       const blogId = String(candidate.blog_id);
-      const result = await refresh(userId, blogId, { allowInactive: true });
+      const result = await refresh(userId, blogId);
       results.push({
         user_id: userId,
         blog_id: blogId,
