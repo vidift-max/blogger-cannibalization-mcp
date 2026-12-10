@@ -455,7 +455,7 @@ export async function refreshBloggerCatalog(userId, bloggerBlogId = null) {
   const result = bloggerBlogId
     ? await bloggerSync.syncBlog(userId, bloggerBlogId)
     : await bloggerSync.syncAllBlogs(userId);
-  await runEnabledFeedChecks(userId, null);
+  if (!result.error) await runEnabledFeedChecks(userId, null);
   return result;
 }
 
