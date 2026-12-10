@@ -19,7 +19,7 @@ test('PostgreSQL applies tenant migrations and rejects cross-owner relationships
          '024_plans_subscriptions_usage.sql'
        ) ORDER BY filename`
     );
-    assert.equal(migrations.rowCount, 3);
+    assert.equal(migrations.rowCount, 4);
 
     const suffix = Date.now().toString();
     const userA = (await query(
@@ -38,6 +38,28 @@ test('PostgreSQL applies tenant migrations and rejects cross-owner relationships
       'INSERT INTO blogs(user_id,blogger_blog_id,name,url) VALUES($1,$2,$3,$4) RETURNING id',
       [userB, 'blog-b-' + suffix, 'Tenant B', 'https://tenant-b.example']
     )).rows[0].id;
+    const blogA2 = (await query(
+      'INSERT INTO blogs(user_id,blogger_blog_id,name,url) VALUES($1,$2,$3,$4) RETURNING id',
+      [userA, 'blog-a2-' + suffix, 'Tenant A second blog', 'https://tenant-a2.example']
+    )).rows[0].id;
+
+    const initiallyActive = await query(
+      'SELECT id FROM blogs WHERE user_id=$1 AND is_active=TRUE',
+      [userA]
+    );
+    assert.equal(initiallyActive.rowCount, 0, 'new accounts must explicitly select a Blogger');
+
+    await query('UPDATE blogs SET is_active=TRUE WHERE id=$1 AND user_id=$2', [blogA, userA]);
+    await query('UPDATE blogs SET is_active=TRUE WHERE id=$1 AND user_id=$2', [blogB, userB]);
+    await assert.rejects(
+      query('UPDATE blogs SET is_active=TRUE WHERE id=$1 AND user_id=$2', [blogA2, userA]),
+      error => error.code === '23505'
+    );
+    const activeCounts = await query(
+      'SELECT user_id,count(*)::int AS active_count FROM blogs WHERE user_id=ANY($1::bigint[]) AND is_active=TRUE GROUP BY user_id ORDER BY user_id',
+      [[userA, userB]]
+    );
+    assert.deepEqual(activeCounts.rows.map(row => Number(row.active_count)), [1, 1]);
 
     await assert.rejects(
       query(
@@ -51,6 +73,11 @@ test('PostgreSQL applies tenant migrations and rejects cross-owner relationships
       'INSERT INTO posts(user_id,blog_id,blogger_post_id,title) VALUES($1,$2,$3,$4) RETURNING id',
       [userA, blogA, 'post-a-' + suffix, 'Tenant A post']
     )).rows[0].id;
+
+    await query('UPDATE blogs SET is_active=FALSE WHERE id=$1 AND user_id=$2', [blogA, userA]);
+    await query('UPDATE blogs SET is_active=TRUE WHERE id=$1 AND user_id=$2', [blogA2, userA]);
+    const preservedPost = await query('SELECT id FROM posts WHERE id=$1 AND user_id=$2 AND blog_id=$3', [postA, userA, blogA]);
+    assert.equal(preservedPost.rowCount, 1, 'switching active Blogger must preserve the old blog catalog');
     const postB = (await query(
       'INSERT INTO posts(user_id,blog_id,blogger_post_id,title) VALUES($1,$2,$3,$4) RETURNING id',
       [userB, blogB, 'post-b-' + suffix, 'Tenant B post']
