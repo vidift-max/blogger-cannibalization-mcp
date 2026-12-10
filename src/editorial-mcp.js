@@ -117,7 +117,20 @@ async function refreshAndLoadCorpus(userId, selectedBlogId = null) {
   // The editorial gate refreshes Blogger immediately before making a decision.
   // If Blogger cannot be reached, the tool fails closed instead of treating
   // stale data as a safe opportunity.
-  const sync = await refreshBloggerCatalog(userId, selectedBlogId);
+  let refreshTarget = null;
+  if (selectedBlogId != null) {
+    const selected = await dbQuery(
+      'SELECT blogger_blog_id FROM blogs WHERE user_id=$1 AND id=$2',
+      [userId, selectedBlogId]
+    );
+    if (!selected.rowCount || !selected.rows[0].blogger_blog_id) {
+      const error = new Error('selected_blog_not_found');
+      error.code = 'EDITORIAL_SELECTED_BLOG_NOT_FOUND';
+      throw error;
+    }
+    refreshTarget = String(selected.rows[0].blogger_blog_id);
+  }
+  const sync = await refreshBloggerCatalog(userId, refreshTarget);
   const loaded = await loadCorpus(userId, selectedBlogId);
   return { ...loaded, sync, refreshed_at: new Date().toISOString() };
 }
