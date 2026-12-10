@@ -56,7 +56,7 @@ test('MCP resolves the tenant from the stored token hash, not caller input', asy
   const lookup = async (sql, params) => {
     calls.push({ sql, params });
     if (sql.includes('UPDATE editorial_mcp_credentials')) {
-      return { rowCount: 1, rows: [{ id: 7, user_id: '84' }] };
+      return { rowCount: 1, rows: [{ id: 7, user_id: '84', scopes: ['editorial:read'] }] };
     }
     return { rowCount: 1, rows: [] };
   };
@@ -67,6 +67,7 @@ test('MCP resolves the tenant from the stored token hash, not caller input', asy
   assert.equal(auth.userId, 84);
   assert.equal(auth.credentialId, 7);
   assert.equal(auth.legacy, false);
+  assert.deepEqual(auth.scopes, ['editorial:read']);
   assert.match(calls[0].sql, /revoked_at IS NULL AND expires_at>now\(\)/);
   assert.notEqual(calls[0].params[0], 'customer-secret-token');
   assert.equal(calls.length, 1);
