@@ -41,11 +41,11 @@ export async function authenticateEditorialMcpRequest(req, dbQuery, env = proces
       const found = await dbQuery(
         `UPDATE editorial_mcp_credentials SET last_used_at=now()
          WHERE token_hash=$1 AND revoked_at IS NULL AND expires_at>now()
-         RETURNING id,user_id`,
+         RETURNING id,user_id,scopes`,
         [tokenHash]
       );
       if (found.rowCount) {
-        return { userId: Number(found.rows[0].user_id), credentialId: found.rows[0].id, legacy: false };
+        return { userId: Number(found.rows[0].user_id), credentialId: found.rows[0].id, scopes: Array.isArray(found.rows[0].scopes) ? found.rows[0].scopes : [], legacy: false };
       }
     } catch (error) {
       if (error?.code !== '42P01') throw error;
@@ -53,7 +53,7 @@ export async function authenticateEditorialMcpRequest(req, dbQuery, env = proces
   }
   if (isEditorialMcpConfigured(env) &&
       safeEqual(tokenHash, sha256(env.MCP_EDITORIAL_TOKEN.trim()))) {
-    return { userId: editorialMcpUserId(env), credentialId: null, legacy: true };
+    return { userId: editorialMcpUserId(env), credentialId: null, scopes: ['editorial:read'], legacy: true };
   }
   return null;
 }
