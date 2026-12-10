@@ -29,7 +29,7 @@ export function createPageProposalsRouter({ pool, query, currentUser, requireCsr
     try {
       const blogId=parsePositiveBigIntId(req.query.blogId);
       if(!blogId)return res.status(400).json({error:'invalid_blog_id'});
-      const owned=await query('SELECT id FROM blogs WHERE id=$1 AND user_id=$2',[blogId,req.user.id]);
+      const owned=await query('SELECT id FROM blogs WHERE id=$1 AND user_id=$2 AND is_active=TRUE',[blogId,req.user.id]);
       if(!owned.rowCount)return res.status(404).json({error:'blog_not_found'});
       const result=await query(
         `SELECT id,title,url,content_html,updated_at,availability_status
