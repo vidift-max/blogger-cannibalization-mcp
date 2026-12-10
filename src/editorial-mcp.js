@@ -167,7 +167,7 @@ function createServer(userId) {
     { name: 'blogger-editorial-central', version: '2.1.0' },
     {
       capabilities: { tools: {} },
-      instructions: 'MANDATORY EDITORIAL RULE: Before researching, browsing for, selecting, or drafting any story, call get_editorial_brief first. That tool refreshes every Blogger connected to the authenticated customer account and compares articles and pages across all those blogs. The active Blogger is only the default destination for a new draft or write; it does not restrict editorial research. Do not begin external research if any connected blog fails to sync, any catalog is stale/unknown, or editorial_decision_safe is false. Never read or disclose another customer's data.'
+      instructions: "MANDATORY EDITORIAL RULE: Before researching, browsing for, selecting, or drafting any story, call get_editorial_brief first. That tool refreshes every Blogger connected to the authenticated customer account and compares articles and pages across all those blogs. The active Blogger is only the default destination for a new draft or write; it does not restrict editorial research. Do not begin external research if any connected blog fails to sync, any catalog is stale/unknown, or editorial_decision_safe is false. Never read or disclose another customer's data."
     }
   );
 
