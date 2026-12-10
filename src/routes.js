@@ -1505,7 +1505,7 @@ router.get('/integrations/blogger/pageviews', currentUser, async (req, res, next
 router.post('/editorial/chatgpt-prompt', currentUser, requireCsrf, async (req, res, next) => {
   try {
     const requestedBlogId = String(req.body?.blogId ?? '').trim();
-    if (!/^[1-9]\\d*$/.test(requestedBlogId)) {
+    if (!/^[1-9]\d*$/.test(requestedBlogId)) {
       return res.status(400).json({ error: 'blog_selection_required', message: 'Selecione o Blogger de destino antes de preparar o prompt.' });
     }
     const selectedBlog = await query(
