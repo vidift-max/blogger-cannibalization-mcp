@@ -2474,13 +2474,72 @@ router.get('/blogs', currentUser, async (req, res, next) => {
       }
     }
 
+    const active = await query(
+      'SELECT id FROM blogs WHERE user_id=$1 AND is_active=TRUE LIMIT 1',
+      [req.user.id]
+    );
     res.setHeader('Cache-Control', 'no-store');
     return res.json({
-      blogs: saved,
+      blogs: saved.map(blog => ({ ...blog, is_active: String(active.rows[0]?.id || '') === String(blog.id) })),
+      activeBlogId: active.rows[0]?.id ? String(active.rows[0].id) : null,
+      requiresBlogSelection: !active.rowCount,
       plan: { key: plan.plan_key, name: plan.display_name, maxBlogs: Number(plan.max_blogs), status: plan.status },
       skippedNewBlogs,
       limitReached: skippedNewBlogs > 0
     });
+  } catch (error) { next(error); }
+});
+
+router.put('/blogs/active', currentUser, requireCsrf, async (req, res, next) => {
+  const client = await pool.connect();
+  try {
+    const blogId = String(req.body?.blogId || '');
+    if (!/^[1-9]\\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
+    await client.query('BEGIN');
+    const owned = await client.query(
+      'SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2 FOR UPDATE',
+      [blogId, req.user.id]
+    );
+    if (!owned.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'blog_not_found' });
+    }
+    await client.query('UPDATE blogs SET is_active=FALSE WHERE user_id=$1 AND is_active=TRUE', [req.user.id]);
+    await client.query('UPDATE blogs SET is_active=TRUE WHERE id=$1 AND user_id=$2', [blogId, req.user.id]);
+    await client.query('COMMIT');
+    await audit(req.user.id, 'active_blogger_changed', { blogId });
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ activeBlog: { ...owned.rows[0], id: String(owned.rows[0].id) } });
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    next(error);
+  } finally {
+    client.release();
+  }
+});
+
+router.get('/blogs/active', currentUser, async (req, res, next) => {
+  try {
+    const active = await query(
+      'SELECT id,name,url,blogger_blog_id,synced_at,last_successful_sync_at,sync_status FROM blogs WHERE user_id=$1 AND is_active=TRUE LIMIT 1',
+      [req.user.id]
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ activeBlog: active.rows[0] || null, requiresSelection: !active.rowCount });
+  } catch (error) { next(error); }
+});
+
+router.post('/blogs/active/sync', currentUser, requireCsrf, async (req, res, next) => {
+  try {
+    const active = await query(
+      'SELECT id FROM blogs WHERE user_id=$1 AND is_active=TRUE LIMIT 1',
+      [req.user.id]
+    );
+    if (!active.rowCount) return res.status(409).json({ error: 'active_blog_not_selected' });
+    const sync = await refreshBloggerCatalog(req.user.id, String(active.rows[0].id));
+    if (sync.error) return res.status(409).json({ error: sync.error, sync });
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ sync, activeBlogId: String(active.rows[0].id) });
   } catch (error) { next(error); }
 });
 
