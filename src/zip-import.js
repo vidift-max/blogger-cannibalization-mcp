@@ -212,7 +212,7 @@ export function createZipImportRouter({
         const blogResult = await query(
           `SELECT id, blogger_blog_id
            FROM blogs
-           WHERE id=$1 AND user_id=$2`,
+           WHERE id=$1 AND user_id=$2 AND is_active=TRUE`,
           [blogId, req.user.id]
         );
 
@@ -360,6 +360,17 @@ export function createZipImportRouter({
 
         await client.query('BEGIN');
 
+        const activeBlogLock = await client.query(
+          `SELECT id FROM blogs
+           WHERE id=$1 AND user_id=$2 AND is_active=TRUE
+           FOR SHARE`,
+          [blog.id, req.user.id]
+        );
+        if (!activeBlogLock.rowCount) {
+          await client.query('ROLLBACK');
+          return res.status(404).json({ error: 'blog_not_found' });
+        }
+
         const locked = await client.query(
           `SELECT id, blogger_post_id, updated_at
            FROM posts
@@ -475,7 +486,8 @@ export function createZipImportRouter({
              p.title,
              p.url
            FROM post_backups pb
-           JOIN posts p ON p.id=pb.post_id
+           JOIN posts p ON p.id=pb.post_id AND p.user_id=pb.user_id
+           JOIN blogs b ON b.id=p.blog_id AND b.user_id=p.user_id AND b.is_active=TRUE
            WHERE pb.id=$1
              AND pb.user_id=$2
              AND p.user_id=$2`,
@@ -505,12 +517,13 @@ export function createZipImportRouter({
         if (!proposalId) return res.status(400).json({ error: 'invalid_proposal_id' });
 
         const result = await query(
-          `UPDATE post_backups
+          `UPDATE post_backups pb
            SET status='rejected'
-           WHERE id=$1
-             AND user_id=$2
-             AND status='pending'
-           RETURNING id,status`,
+           FROM posts p
+           JOIN blogs b ON b.id=p.blog_id AND b.user_id=p.user_id AND b.is_active=TRUE
+           WHERE pb.post_id=p.id AND p.user_id=pb.user_id
+             AND pb.id=$1 AND pb.user_id=$2 AND pb.status='pending'
+           RETURNING pb.id,pb.status`,
           [proposalId, req.user.id]
         );
 
