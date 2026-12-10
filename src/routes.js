@@ -2453,7 +2453,7 @@ router.get('/blogs', currentUser, async (req, res, next) => {
 router.get('/billing/entitlement', currentUser, async (req, res, next) => {
   try {
     const result = await query(
-      `SELECT s.plan_key,p.display_name,p.max_blogs,p.max_mcp_credentials,
+      `SELECT s.plan_key,p.display_name,p.max_blogs,p.max_mcp_credentials,p.max_monthly_mcp_requests,
               p.max_monthly_pagespeed_runs,p.max_monthly_drafts,
               s.status,s.current_period_start,s.current_period_end,s.cancel_at_period_end
        FROM user_subscriptions s
