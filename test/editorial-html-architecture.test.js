@@ -68,6 +68,42 @@ test('detects layout roles in compound class names used by real templates', () =
 });
 
 
+test('detects preload, hero image, carousel, quiz and responsive requirements without retaining code or URLs', () => {
+  const result = extractEditorialArchitecture({
+    contentType: 'article',
+    html: `
+      <link rel="preload" as="image" href="https://private.example/hero.webp">
+      <style>@media (max-width: 700px) { .layout { display:grid; } }</style>
+      <main><img class="hero-featured-image" fetchpriority="high" src="https://private.example/hero.webp">
+        <div class="swiper carousel"><div class="swiper-slide">Private slide copy</div></div>
+        <div class="quiz-container"><button>Private answer</button></div>
+      </main>
+      <script src="https://private.example/carousel.js"></script>
+      <script>function submitAnswer(){ const score = 1; }</script>
+    `
+  });
+  const inventory = result.inventory;
+  assert.equal(inventory.has_image_preload, true);
+  assert.equal(inventory.has_hero_image, true);
+  assert.equal(inventory.has_carousel, true);
+  assert.equal(inventory.has_quiz, true);
+  assert.equal(inventory.has_interactive_scripts, true);
+  assert.equal(inventory.has_responsive_rules, true);
+  assert.equal(inventory.source_code_stored, false);
+  assert.equal(inventory.source_urls_stored, false);
+  assert.doesNotMatch(JSON.stringify(result), /private\\.example|Private slide copy|Private answer|submitAnswer|function submitAnswer|carousel\\.js/);
+});
+
+test('does not infer optional interactive features when they are absent', () => {
+  const result = extractEditorialArchitecture({
+    html: '<article><h1>Private title</h1><p>Simple responsive-ready content.</p></article>'
+  });
+  assert.equal(result.inventory.has_image_preload, false);
+  assert.equal(result.inventory.has_carousel, false);
+  assert.equal(result.inventory.has_quiz, false);
+  assert.equal(result.inventory.has_interactive_scripts, false);
+});
+
 test('records responsive column counts and safe width/span hints without storing source copy', () => {
   const result = extractEditorialArchitecture({
     html: '<main><div class="row content-grid"><div class="col-md-8 span-8"><p>Private</p></div><aside class="col-md-4 sidebar-right"></aside></div></main>'
