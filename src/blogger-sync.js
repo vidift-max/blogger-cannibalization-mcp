@@ -34,16 +34,46 @@ export function createBloggerSyncService({
   stripHtml
 }) {
   async function syncAllBlogs(userId, onlyBloggerBlogId = null) {
+    const entitlement = await query(
+      `SELECT p.max_blogs
+       FROM user_subscriptions s JOIN plans p ON p.plan_key=s.plan_key AND p.active=TRUE
+       WHERE s.user_id=$1
+         AND (
+           s.status IN ('active','trialing')
+           OR (s.status IN ('past_due','canceled') AND s.current_period_end>now())
+         )
+       LIMIT 1`,
+      [userId]
+    );
+    if (!entitlement.rowCount) {
+      return { total_blogs: 0, discovered_blogs: 0, available_blogs: 0,
+        skipped_blogs: 0, successful_blogs: 0, failed_blogs: 0,
+        results: [], error: 'subscription_not_active' };
+    }
     const auth = await authForUser(userId);
     const discoveredBlogs = await listBlogs(auth);
-    const remoteBlogs = onlyBloggerBlogId
+    const savedBlogs = await query('SELECT blogger_blog_id FROM blogs WHERE user_id=$1', [userId]);
+    const existingIds = new Set(savedBlogs.rows.map(blog => String(blog.blogger_blog_id)));
+    let remainingSlots = Math.max(0, Number(entitlement.rows[0].max_blogs) - existingIds.size);
+    const requestedRemote = onlyBloggerBlogId
       ? discoveredBlogs.filter(blog => String(blog.blogger_blog_id) === String(onlyBloggerBlogId))
       : discoveredBlogs;
-    const results = [];
-    if (onlyBloggerBlogId && !remoteBlogs.length) {
-      return { total_blogs: 0, discovered_blogs: discoveredBlogs.length,
-        successful_blogs: 0, failed_blogs: 0, results: [], error: 'blog_not_found' };
+    if (onlyBloggerBlogId && !requestedRemote.length) {
+      return { total_blogs: 0, discovered_blogs: 0, available_blogs: discoveredBlogs.length,
+        skipped_blogs: 0, successful_blogs: 0, failed_blogs: 0, results: [], error: 'blog_not_found' };
     }
+    if (onlyBloggerBlogId && !existingIds.has(String(onlyBloggerBlogId)) && remainingSlots <= 0) {
+      return { total_blogs: 0, discovered_blogs: 0, available_blogs: discoveredBlogs.length,
+        skipped_blogs: 1, successful_blogs: 0, failed_blogs: 0, results: [], error: 'plan_blog_limit_reached' };
+    }
+    const remoteBlogs = requestedRemote.filter(blog => {
+      if (existingIds.has(String(blog.blogger_blog_id))) return true;
+      if (remainingSlots <= 0) return false;
+      remainingSlots--;
+      return true;
+    });
+    const skippedBlogs = requestedRemote.length - remoteBlogs.length;
+    const results = [];
 
     for (const remote of remoteBlogs) {
       const saved = await query(
@@ -226,7 +256,11 @@ export function createBloggerSyncService({
 
     return {
       total_blogs: remoteBlogs.length,
-      discovered_blogs: discoveredBlogs.length,
+      // "discovered_blogs" means the blogs eligible for this account's plan;
+      // "available_blogs" reports the full Google account inventory.
+      discovered_blogs: remoteBlogs.length,
+      available_blogs: discoveredBlogs.length,
+      skipped_blogs: skippedBlogs,
       successful_blogs: results.filter(item => item.status === 'success').length,
       failed_blogs: results.filter(item => item.status === 'error').length,
       results
