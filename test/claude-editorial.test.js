@@ -191,7 +191,8 @@ test('includes the saved structure-only architecture in Claude production prompt
     brief: { relevant_documents: [], cannibalization_findings: [], occupied_topics: [] },
     architecture
   });
-  assert.equal(pkg.architecture_reference.version, 3);
+  assert.equal(Object.hasOwn(pkg, 'architecture_reference'), false);
+  assert.match(pkg.prompt_for_claude, /a plataforma já guarda a arquitetura/i);
   assert.match(pkg.prompt_for_claude, /feature-card/);
   assert.match(pkg.prompt_for_claude, /Nunca copie/);
   assert.doesNotMatch(pkg.prompt_for_claude, /private model text/i);
@@ -241,7 +242,8 @@ test('includes safe nested layout plan and honest renderer limits in Claude brie
     architecture,
     brief: { relevant_documents: [], cannibalization_findings: [], occupied_topics: [] }
   });
-  assert.equal(pkg.architecture_reference.layout_plan.length, 3);
+  assert.equal(Object.hasOwn(pkg, 'architecture_reference'), false);
+  assert.match(pkg.prompt_for_claude, /não precisa conhecer nem receber o HTML modelo/i);
   assert.ok(pkg.architecture_reference.renderer_limits.includes('does_not_recreate_non_container_template_elements_or_interactions'));
   assert.match(pkg.prompt_for_claude, /layout_plan/);
   assert.match(pkg.prompt_for_claude, /reconstrói contêineres aninhados div\/main\/section\/aside/i);
