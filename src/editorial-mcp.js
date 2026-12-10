@@ -22,7 +22,7 @@ async function loadCorpus(userId) {
   const blogsResult = await dbQuery(
     `SELECT id, blogger_blog_id, name, url, synced_at, sync_status,
             last_successful_sync_at, last_sync_error
-     FROM blogs WHERE user_id=$1 AND is_active=TRUE ORDER BY name ASC`,
+     FROM blogs WHERE user_id=$1 ORDER BY name ASC`,
     [userId]
   );
   const blogs = blogsResult.rows;
@@ -116,7 +116,21 @@ async function refreshAndLoadCorpus(userId) {
   // The editorial gate refreshes Blogger immediately before making a decision.
   // If Blogger cannot be reached, the tool fails closed instead of treating
   // stale data as a safe opportunity.
-  const sync = await refreshBloggerCatalog(userId);
+  const connected = await dbQuery('SELECT id FROM blogs WHERE user_id=$1 ORDER BY name ASC', [userId]);
+  if (!connected.rows.length) {
+    return { ...(await loadCorpus(userId)), sync: { total_blogs: 0, discovered_blogs: 0, successful_blogs: 0, failed_blogs: 0 }, refreshed_at: new Date().toISOString() };
+  }
+  const perBlog = [];
+  for (const blog of connected.rows) {
+    perBlog.push(await refreshBloggerCatalog(userId, String(blog.id), { allowInactive: true }));
+  }
+  const sync = {
+    total_blogs: perBlog.reduce((sum, item) => sum + Number(item.total_blogs || 0), 0),
+    discovered_blogs: perBlog.length,
+    successful_blogs: perBlog.reduce((sum, item) => sum + Number(item.successful_blogs || 0), 0),
+    failed_blogs: perBlog.reduce((sum, item) => sum + Number(item.failed_blogs || 0), 0),
+    results: perBlog
+  };
   const loaded = await loadCorpus(userId);
   return { ...loaded, sync, refreshed_at: new Date().toISOString() };
 }
@@ -158,8 +172,8 @@ function createServer(userId) {
   );
 
   server.registerTool('list_blogs', {
-    title: 'List the active Blogger',
-    description: "Lists only the Blogger selected as active by the authenticated account and its latest sync state.",
+    title: 'List connected Bloggers for this account',
+    description: "Lists all Bloggers connected to the authenticated account, with tenant-scoped catalog and sync state. The active Blogger is only the default destination for new writes.",
     inputSchema: {}
   }, async () => {
     const { blogs } = await loadCorpus(userId);
@@ -176,14 +190,14 @@ function createServer(userId) {
         `SELECT id, blogger_blog_id, name, synced_at, sync_status,
                 sync_started_at, last_successful_sync_at, last_sync_error,
                 sync_attempts, last_sync_posts_count, last_sync_pages_count
-         FROM blogs WHERE user_id=$1 AND is_active=TRUE ORDER BY name ASC`, [userId]),
+         FROM blogs WHERE user_id=$1 ORDER BY name ASC`, [userId]),
       dbQuery(
         `SELECT r.id, r.blog_id, b.name AS blog_name, r.status,
                 r.started_at, r.finished_at, r.posts_seen, r.pages_seen,
                 r.error_message
          FROM sync_runs r
          LEFT JOIN blogs b ON b.id=r.blog_id AND b.user_id=r.user_id
-         WHERE r.user_id=$1 AND b.is_active=TRUE ORDER BY r.started_at DESC LIMIT 30`, [userId])
+         WHERE r.user_id=$1 ORDER BY r.started_at DESC LIMIT 100`, [userId])
     ]);
     return result({ blogs: blogs.rows, recent_runs: runs.rows });
   });
@@ -199,7 +213,7 @@ function createServer(userId) {
 
   server.registerTool('search_editorial_catalog', {
     title: 'Search the connected editorial catalog',
-    description: "Searches synchronized articles and pages from only the authenticated account's active Blogger.",
+    description: "Searches synchronized articles and pages across all Bloggers connected to the authenticated account; never reads another account's catalog.",
     inputSchema: {
       query: z.string().min(1).max(500),
       limit: z.number().int().min(1).max(MAX_RESULTS).optional()
@@ -240,7 +254,7 @@ function createServer(userId) {
 
   server.registerTool('find_related_articles', {
     title: 'Find related editorial documents',
-    description: 'Finds related documents within the active Blogger using title, body, and label evidence.',
+    description: 'Finds related documents across all connected Bloggers owned by the authenticated account using title, body, and label evidence.',
     inputSchema: {
       document_id: z.string().min(1).max(30),
       document_type: z.enum(['article', 'page']),
