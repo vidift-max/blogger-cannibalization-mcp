@@ -75,18 +75,18 @@
     </label>
     <p class="muted">O MCP personalizado é configurado pela web, não pelo aplicativo móvel. O acesso depende do plano: Pro oferece conexão de leitura/busca; Business, Enterprise e Edu oferecem suporte MCP mais amplo. Free, Go e Plus não devem presumir que podem conectar um servidor personalizado. Se não tiver acesso, escolha o pacote manual: a plataforma valida a sincronização de todos os blogs e inclui um recorte do catálogo e os alertas no próprio prompt. O ChatGPT não deve afirmar que consultou o MCP nesse modo.</p>
     <div class="editorial-form editorial-research-options">
-      <label>Data da notícia<select id="researchDateMode"><option value="today">Hoje</option><option value="yesterday">Ontem</option><option value="specific">Data específica</option></select></label>
+      <label>Data de referência da pesquisa<select id="researchDateMode"><option value="today">Hoje</option><option value="yesterday">Ontem</option><option value="specific">Data específica</option></select></label>
       <label id="specificDateWrap" hidden>Data específica<input id="researchDate" type="date"></label>
       <label>Idioma do conteúdo<input id="researchLanguage" maxlength="60" value="English" placeholder="English, Português, Español…"></label>
-      <label>Categoria da notícia<input id="researchCategory" maxlength="100" value="Finance" placeholder="Finanças, notícias, jogos, tecnologia…"></label>
-      <label>Tipo de conteúdo<select id="researchContentType"><option value="news">Notícia</option><option value="analysis">Análise</option><option value="report">Reportagem</option><option value="guide">Guia</option><option value="explainer">Explicação</option><option value="review">Avaliação</option></select></label>
+      <label>Categoria editorial<input id="researchCategory" maxlength="100" value="Finance" placeholder="Finanças, notícias, jogos, tecnologia…"></label>
+      <label>Tipo de pauta<select id="researchContentType"><option value="news">Notícia</option><option value="analysis">Análise</option><option value="report">Reportagem</option><option value="guide">Guia</option><option value="explainer">Explicação</option><option value="review">Avaliação</option></select></label>
       <label>País ou mercado<input id="researchMarket" maxlength="100" value="United States" placeholder="Estados Unidos, Brasil…"></label>
       <label class="topic-field">Instruções adicionais (opcional)<input id="researchExtra" maxlength="1200" placeholder="Ex.: priorizar fontes oficiais e impacto para consumidores"></label>
     </div>
     <label for="researchSources">Fontes externas verificadas (JSON opcional)</label>
     <textarea id="researchSources" rows="6" placeholder='[{"title":"Relatório oficial","publisher":"Instituição","url":"https://...","published_at":"2026-12-08"}]'></textarea>
     <p class="muted">Use este campo somente para acrescentar fontes que já foram verificadas. A pesquisa principal será preparada no prompt para ChatGPT abaixo. Aceitamos até 20 fontes HTTPS.</p>
-    <button id="generate" type="button">Analisar catálogo e gerar briefing</button>
+    <button id="generate" type="button">Gerar diagnóstico complementar (opcional)</button>
     <p id="packageStatus" class="status" role="status" aria-live="polite">A análise consulta o catálogo sincronizado; não altera nem publica conteúdo.</p>
   </section>
   <section id="briefPanel" class="card editorial-card" hidden>
