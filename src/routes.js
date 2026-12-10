@@ -1523,6 +1523,7 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
     const requestedBlogId = req.body?.blogId ? String(req.body.blogId) : '';
     if (!topic) return res.status(400).json({ error: 'topic_required' });
     if (!['article', 'page'].includes(contentType)) return res.status(400).json({ error: 'invalid_content_type' });
+    if (!/^[1-9]\\d*$/.test(requestedBlogId)) return res.status(400).json({ error: 'blog_selection_required', message: 'Selecione o Blogger de destino antes de preparar o briefing.' });
 
     const blogsResult = await query(
       'SELECT id,name,url,sync_status,last_successful_sync_at,last_sync_posts_count,last_sync_pages_count FROM blogs WHERE user_id=$1 ORDER BY name',
@@ -1538,19 +1539,16 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
     try { sources = normalizeEditorialSources(req.body?.sources ?? []); }
     catch (error) { return res.status(400).json({ error: error.message || 'invalid_sources' }); }
 
-    const readiness = assessEditorialCatalogReadiness(blogs);
+    const readiness = assessEditorialCatalogReadiness([targetBlog], { expectedBlogs: 1 });
     if (!readiness.ready) {
       return res.status(409).json({
         error: 'editorial_catalog_not_ready',
-        message: readiness.connected_blogs !== readiness.expected_blogs
-          ? 'Conecte os nove blogs antes de preparar o briefing editorial.'
-          : 'O catálogo de um ou mais blogs está desatualizado. Sincronize os nove blogs antes de preparar o briefing.',
+        message: 'O catálogo do Blogger selecionado está desatualizado. Sincronize esse blog antes de preparar o briefing.',
         catalog: readiness
       });
     }
 
-    // Enforce the feed-monitoring gate on the server, not only in the browser UI.
-    // Every connected blog must be enabled and have a completed analysis after activation.
+    // Enforce the feed-monitoring gate only for the selected Blogger. Other blogs remain independent.
     const monitorResult = await query(
       `SELECT b.id,b.name,
               CASE WHEN setting.event_type='feed_monitoring_enabled' THEN setting.created_at ELSE NULL END AS enabled_at,
@@ -1571,12 +1569,12 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
            AND event_type='feed_monitoring_check'
          ORDER BY created_at DESC,id DESC LIMIT 1
        ) checked ON TRUE
-       WHERE b.user_id=$1
+       WHERE b.user_id=$1 AND b.id=$2
        ORDER BY b.id`,
-      [req.user.id]
+      [req.user.id, targetBlog.id]
     );
     const monitoredBlogs = monitorResult.rows;
-    const monitoringReady = monitoredBlogs.length === readiness.expected_blogs &&
+    const monitoringReady = monitoredBlogs.length === 1 &&
       monitoredBlogs.every(blog => {
         if (!blog.enabled_at || !blog.checked_at ||
             new Date(blog.checked_at).getTime() < new Date(blog.enabled_at).getTime()) return false;
@@ -1602,8 +1600,8 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
       }).map(blog => ({ id: String(blog.id), name: blog.name }));
       return res.status(409).json({
         error: 'editorial_feed_monitoring_not_ready',
-        message: 'Ative o Monitoramento automático do feed e conclua a análise inicial nos nove blogs antes de preparar o pacote para Claude.',
-        monitoring: { expected_blogs: readiness.expected_blogs, monitored_blogs: monitoredBlogs.length, blogs_pending: pending }
+        message: 'Ative o Monitoramento automático do feed e conclua a análise inicial no Blogger selecionado antes de preparar o pacote para Claude.',
+        monitoring: { expected_blogs: 1, monitored_blogs: monitoredBlogs.length, blogs_pending: pending }
       });
     }
 
@@ -1611,15 +1609,15 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
       `SELECT p.id::text AS id,p.blog_id::text AS blog_id,b.name AS blog_name,b.url AS blog_url,
               p.title,p.url,p.content_html,p.updated_at,p.labels,'article'::text AS document_type
        FROM posts p JOIN blogs b ON b.id=p.blog_id AND b.user_id=p.user_id
-       WHERE p.user_id=$1
+       WHERE p.user_id=$1 AND p.blog_id=$2
        UNION ALL
        SELECT pg.id::text AS id,pg.blog_id::text AS blog_id,b.name AS blog_name,b.url AS blog_url,
               pg.title,pg.url,pg.content_html,pg.updated_at,pg.labels,'page'::text AS document_type
        FROM pages pg JOIN blogs b ON b.id=pg.blog_id AND b.user_id=pg.user_id
-       WHERE pg.user_id=$1
+       WHERE pg.user_id=$1 AND pg.blog_id=$2
        ORDER BY updated_at DESC NULLS LAST
        LIMIT 5000`,
-      [req.user.id]
+      [req.user.id, targetBlog.id]
     );
     const corpus = corpusResult.rows.map(item => ({
       ...item,
@@ -1641,12 +1639,12 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
       );
       architecture = activeArchitecture.rows[0] || null;
     }
-    const pkg = buildClaudeEditorialPackage({ topic, contentType, targetBlog, blogs, brief, sources, architecture });
+    const pkg = buildClaudeEditorialPackage({ topic, contentType, targetBlog, blogs: [targetBlog], brief, sources, architecture });
     res.setHeader('Cache-Control', 'no-store');
     return res.json({
       package: pkg,
-      catalog: { blogs: blogs.length, documents: corpus.length, blogs_needing_sync: readiness.blogs_needing_sync, sync: readiness.sync },
-      editorial_warning: 'Os nove blogs estão sincronizados nos últimos 7 dias. Revise os conteúdos relacionados antes de enviar ao Claude.'
+      catalog: { blogs: 1, selected_blog: { id: String(targetBlog.id), name: targetBlog.name, url: targetBlog.url }, documents: corpus.length, blogs_needing_sync: readiness.blogs_needing_sync, sync: readiness.sync },
+      editorial_warning: 'A análise considera somente artigos e páginas do Blogger selecionado. Revise os conteúdos relacionados antes de enviar ao Claude.'
     });
   } catch (error) { next(error); }
 });
