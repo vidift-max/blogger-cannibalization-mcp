@@ -7,18 +7,18 @@ test('builds one mobile and desktop run per unique eligible published URL', () =
     'https://www.smarttravelfinance.com/post-a',
     'https://www.smarttravelfinance.com/post-a#section',
     'https://statesidemoney.com/page-b',
-    'https://example.com/not-allowed',
+    'https://example.com/customer-blog',
     'http://smarttravelfinance.com/insecure',
     '', null
   ]);
-  assert.equal(items.length, 4);
-  assert.deepEqual(items.map(item => item.strategy), ['mobile','desktop','mobile','desktop']);
-  assert.equal(new Set(items.map(item => item.url)).size, 2);
+  assert.equal(items.length, 6);
+  assert.deepEqual(items.map(item => item.strategy), ['mobile','desktop','mobile','desktop','mobile','desktop']);
+  assert.equal(new Set(items.map(item => item.url)).size, 3);
 });
 
 test('returns an empty queue for invalid catalog input', () => {
   assert.deepEqual(buildPageSpeedBatchItems(null), []);
-  assert.deepEqual(buildPageSpeedBatchItems(['https://example.com/']), []);
+  assert.deepEqual(buildPageSpeedBatchItems(['http://example.com/']), []);
 });
 
 test('normalizes www and non-www pilot blog hosts consistently', async () => {
