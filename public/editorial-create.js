@@ -42,12 +42,15 @@
       status.textContent = 'Nenhum blog foi carregado. Não é possível liberar a pesquisa.';
       return false;
     }
-    status.textContent = 'Verificando o monitoramento dos blogs…';
+    if (!selectedBlogId) {
+      status.textContent = 'Selecione um Blogger de destino. A análise editorial e o monitoramento serão limitados a esse blog.';
+      button.textContent = 'Selecione um Blogger primeiro';
+      return false;
+    }
+    status.textContent = 'Verificando o monitoramento do Blogger selecionado…';
     try {
-      const targets = selectedBlogId
-        ? knownBlogs.filter(blog => String(blog.id) === String(selectedBlogId))
-        : knownBlogs;
-      if (!targets.length) throw new Error('O blog selecionado não foi encontrado.');
+      const targets = knownBlogs.filter(blog => String(blog.id) === String(selectedBlogId));
+      if (targets.length !== 1) throw new Error('O blog selecionado não foi encontrado.');
       const states = await Promise.all(targets.map(async blog => ({
         blog, state: await readFeedMonitor(blog.id)
       })));
@@ -59,16 +62,14 @@
       });
       feedMonitorReady = disabled.length === 0;
       if (feedMonitorReady) {
-        status.textContent = selectedBlogId
-          ? 'Monitoramento automático ATIVADO para o blog selecionado. A análise automática cobre artigos e páginas sincronizados.'
-          : 'Monitoramento automático ATIVADO nos ' + targets.length + ' blogs. A recomendação automática pode consultar todo o catálogo.';
+        status.textContent = 'Monitoramento automático ATIVADO para ' + targets[0].name + '. A análise cobre somente os artigos e páginas desse Blogger.';
         button.textContent = 'Monitoramento já está ativado';
         button.disabled = true;
         generateButton.disabled = false;
       } else {
         status.textContent = disabled.length + ' de ' + targets.length + ' blogs estão sem monitoramento ou sem verificação inicial concluída. Ative e conclua a análise antes de preparar ou copiar o prompt.'
           + (selectedBlogId ? '' : ' A recomendação automática exige todos os blogs ativos.');
-        button.textContent = selectedBlogId ? 'Ativar monitoramento deste blog' : 'Ativar monitoramento em todos os blogs';
+        button.textContent = 'Ativar monitoramento deste blog';
         button.disabled = false;
       }
       return feedMonitorReady;
@@ -80,12 +81,13 @@
   $('blogSelect').addEventListener('change', refreshFeedMonitor);
   $('enableFeedMonitor').addEventListener('click', async () => {
     const selectedBlogId = $('blogSelect').value;
-    const targets = selectedBlogId
-      ? knownBlogs.filter(blog => String(blog.id) === String(selectedBlogId))
-      : knownBlogs;
+    const targets = knownBlogs.filter(blog => String(blog.id) === String(selectedBlogId));
     const button = $('enableFeedMonitor');
     const status = $('feedMonitorStatus');
-    if (!targets.length) return;
+    if (!selectedBlogId || targets.length !== 1) {
+      status.textContent = 'Selecione um único Blogger antes de ativar o monitoramento.';
+      return;
+    }
     button.disabled = true;
     status.textContent = 'Ativando monitoramento e executando a verificação inicial…';
     try {
@@ -216,7 +218,7 @@
       const selectedBlogId = $('blogSelect').value;
       const selectedBlogOption = $('blogSelect').selectedOptions?.[0];
       if (!selectedBlogId || !selectedBlogOption) throw new Error('Selecione o Blogger de destino antes de preparar o prompt.');
-      if (!await refreshFeedMonitor()) throw new Error('Ative o monitoramento do feed para o blog selecionado ou para todos os blogs quando usar recomendação automática.');
+      if (!await refreshFeedMonitor()) throw new Error('Ative e conclua o monitoramento do Blogger selecionado antes de continuar.');
       status.textContent = 'Preparando o prompt com suas escolhas…';
       const data = await api('/editorial/chatgpt-prompt', {
         blogId: selectedBlogId,
@@ -245,7 +247,7 @@
       return;
     }
     if (!await refreshFeedMonitor()) {
-      status.textContent = 'Cópia bloqueada: ative o monitoramento do blog selecionado ou de todos os blogs para recomendação automática.';
+      status.textContent = 'Cópia bloqueada: ative e conclua o monitoramento do Blogger selecionado.';
       return;
     }
     try {
