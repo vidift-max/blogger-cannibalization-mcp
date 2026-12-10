@@ -698,7 +698,7 @@
   }
 
   function buildGlobalAssetsClaudePrompt() {
-    const architecture = activeArchitectureSummary
+    const architecture = activeArchitectureSummary?.length
       ? JSON.stringify(activeArchitectureSummary, null, 2)
       : 'Ainda não há arquitetura HTML salva. Projete estilos e comportamentos globais para os componentes semânticos descritos abaixo, sem inventar classes específicas de um único artigo.';
     return [
