@@ -1549,6 +1549,9 @@ router.get('/integrations/blogger/pageviews', currentUser, async (req, res, next
 router.post('/editorial/chatgpt-prompt', currentUser, requireCsrf, async (req, res, next) => {
   try {
     const result = buildChatGptEditorialPrompt({
+      topic: req.body?.topic,
+      targetBlog: req.body?.targetBlog,
+      targetBlogUrl: req.body?.targetBlogUrl,
       dateMode: req.body?.dateMode,
       date: req.body?.date,
       language: req.body?.language,
