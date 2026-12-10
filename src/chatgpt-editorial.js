@@ -16,12 +16,13 @@ export function buildChatGptEditorialPrompt(input = {}) {
   const topic = clean(input.topic || '', 500);
   const targetBlog = clean(input.targetBlog || '', 150);
   const targetBlogUrl = clean(input.targetBlogUrl || '', 500);
+  const outputType = ['article', 'page'].includes(input.outputType) ? input.outputType : 'article';
   const dateInstruction = dateMode === 'today'
     ? 'Use the current date at the time of research; state the exact calendar date and timezone used.'
     : dateMode === 'yesterday'
       ? 'Use yesterday relative to the current date at the time of research; state the exact calendar date and timezone used.'
       : 'Use only stories published on or clearly updated on ' + requestedDate + '; state the publication date and distinguish it from event date.';
-  const metadata = { topic: topic || null, target_blog: targetBlog || null, target_blog_url: targetBlogUrl || null, date_mode: dateMode, specific_date: dateMode === 'specific' ? requestedDate : null, language, category, content_type: contentType, market, extra_instructions: extra || null };
+  const metadata = { topic: topic || null, target_blog: targetBlog || null, target_blog_url: targetBlogUrl || null, destination_content_type: outputType, date_mode: dateMode, specific_date: dateMode === 'specific' ? requestedDate : null, language, category, content_type: contentType, market, extra_instructions: extra || null };
   const prompt = [
     '# EDITORIAL RESEARCH — CHATGPT',
     'You are the editorial research and anti-cannibalization analyst for the user’s Blogger SEO Intelligence workspace.',
@@ -32,10 +33,11 @@ export function buildChatGptEditorialPrompt(input = {}) {
     'Return 5 to 10 differentiated candidate stories, each with headline, exact publication date, publisher, verified source URL, summary, why it matters to the selected market, proposed unique angle, and a short overlap assessment against the Blogger catalog. Mark uncertain facts clearly.',
     'Wait for the user to choose one candidate. Do not draft the article yet.',
     'After the user chooses, generate a second, self-contained PROMPT FOR CLAUDE containing the selected story, verified facts, source URLs, exact date, target language, category, content type, market, unique angle, relevant existing articles/pages to avoid, suggested internal links, and the full writing requirements.',
-    'The Claude prompt must request only the complete editorial content in the selected language and a strict JSON response. The platform, not Claude, owns the saved HTML architecture and automatically distributes the title, headings, paragraphs, images and components into the correct structural slots. Do not send the HTML template, architecture outline, CSS or JavaScript to Claude. Do not ask Claude to design or reconstruct the layout. Do not regenerate global CSS/JavaScript for each article/page.',
+    'The Claude prompt must request only the complete editorial content in the selected language as the selected destination type (article or page) and a strict JSON response. The platform, not Claude, owns the saved HTML architecture and automatically distributes the title, headings, paragraphs, images and components into the correct structural slots. Do not send the HTML template, architecture outline, CSS or JavaScript to Claude. Do not ask Claude to design or reconstruct the layout. Do not regenerate global CSS/JavaScript for each article/page.',
     'Return the final Claude prompt in one clearly delimited block titled "PROMPT FINAL PARA CLAUDE", ready for the user to copy manually. Do not publish anything to Blogger.',
     'USER SELECTIONS:',
     JSON.stringify(metadata, null, 2),
+    'DESTINATION CONTENT TYPE: ' + outputType + '. Produce the corresponding article or page, not the other format.',
     topic ? 'TOPIC TO INVESTIGATE: ' + topic : 'If the user has not supplied a topic, propose differentiated story opportunities based on the selected category and market.',
     targetBlog ? 'DESTINATION BLOG: ' + targetBlog + (targetBlogUrl ? ' (' + targetBlogUrl + ')' : '') + '. This is the active destination only; analyze the entire same-account catalog.' : 'Use the authenticated account active Blogger only as the default destination; analyze every connected Blogger in that account.',
     dateInstruction,
