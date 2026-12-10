@@ -1,5 +1,6 @@
 import { validateEditorialComponents, renderEditorialComponents } from './editorial-components.js';
 import { renderResponsiveEditorialImage, normalizeEditorialImage } from './editorial-media.js';
+import { deriveEditorialLayoutPlan } from './editorial-html-architecture.js';
 
 const ALLOWED_TAGS = new Set(['p','h2','h3','h4','ul','ol','li','strong','em','b','i','blockquote','a','table','thead','tbody','tr','th','td','br','hr']);
 const BLOCKED_TAG = /<\/?([a-z][a-z0-9:-]*)\b[^>]*>/gi;
