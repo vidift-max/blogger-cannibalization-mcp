@@ -51,7 +51,18 @@
       fabMenu.hidden=!opening;
       fab.setAttribute('aria-expanded',String(opening));
     });
-    fabMenu.querySelectorAll('a').forEach(link=>link.addEventListener('click',closeFab));
+    fabMenu.querySelectorAll('a').forEach(link=>link.addEventListener('click',event=>{
+      const selectedBlog=document.querySelector('#blogSelect');
+      if(selectedBlog?.value){
+        event.preventDefault();
+        const destination=new URL(link.href,window.location.origin);
+        destination.searchParams.set('blogId',selectedBlog.value);
+        closeFab();
+        window.location.assign(destination.href);
+        return;
+      }
+      closeFab();
+    }));
     document.addEventListener('click',event=>{
       if(!fabWrap.contains(event.target)) closeFab();
     });
