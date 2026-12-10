@@ -20,6 +20,32 @@ function rateLimit(userId) {
   if (recentRuns.size > 5000) recentRuns.clear();
   return true;
 }
+async function reserveMonthlyPageSpeedRun(query, userId) {
+  const entitlement = await query(
+    `SELECT p.max_monthly_pagespeed_runs
+     FROM user_subscriptions s JOIN plans p ON p.plan_key=s.plan_key AND p.active=TRUE
+     WHERE s.user_id=$1
+       AND (
+         s.status IN ('active','trialing')
+         OR (s.status IN ('past_due','canceled') AND s.current_period_end>now())
+       )
+     LIMIT 1`,
+    [userId]
+  );
+  if (!entitlement.rowCount) throw new Error('subscription_not_active');
+  const limit = Number(entitlement.rows[0].max_monthly_pagespeed_runs);
+  const reserved = await query(
+    `INSERT INTO usage_records(user_id,metric,period_start,quantity)
+     VALUES($1,'pagespeed_runs',date_trunc('month',now())::date,1)
+     ON CONFLICT(user_id,metric,period_start)
+     DO UPDATE SET quantity=usage_records.quantity+1,updated_at=now()
+     WHERE usage_records.quantity+1 <= $2
+     RETURNING quantity`,
+    [userId, limit]
+  );
+  if (!reserved.rowCount) throw new Error('pagespeed_quota_exceeded');
+  return { used: Number(reserved.rows[0].quantity), limit };
+}
 function publicBatch(row) {
   return {
     id: row.id, blogId: row.blog_id, status: row.status,
@@ -85,6 +111,7 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
       const catalogUrls = new Set(catalog.rows.map(row => normalizePageSpeedUrl(row.url)).filter(Boolean));
       if (!catalogUrls.has(url)) return res.status(404).json({ error: 'pagespeed_url_not_in_catalog' });
       if (!rateLimit(req.user.id)) return res.status(429).json({ error: 'pagespeed_rate_limited' });
+      const usage = await reserveMonthlyPageSpeedRun(query, req.user.id);
       const report = await requestPageSpeedReport(url, strategy, { apiKey: process.env.GOOGLE_PAGESPEED_API_KEY || '' });
       report.remediationPlan = buildPageSpeedRemediationPlan(report);
       const saved = await query(
@@ -94,10 +121,11 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
       );
       await audit(req.user.id, 'pagespeed_read_only_audit', { blogId, reportId: saved.rows[0].id, strategy, url });
       res.setHeader('Cache-Control', 'no-store');
-      return res.json({ id: saved.rows[0].id, createdAt: saved.rows[0].created_at, url, strategy, report });
+      return res.json({ id: saved.rows[0].id, createdAt: saved.rows[0].created_at, url, strategy, report, monthlyUsage: usage });
     } catch (error) {
       if (error.code === '42P01') return res.status(503).json({ error: 'pagespeed_schema_migration_pending' });
       if (error.message === 'pagespeed_quota_exceeded') return res.status(429).json({ error: error.message });
+      if (error.message === 'subscription_not_active') return res.status(403).json({ error: error.message });
       if (['pagespeed_request_rejected','pagespeed_timeout','pagespeed_upstream_failed'].includes(error.message)) return res.status(502).json({ error: error.message });
       if (error.message === 'pagespeed_url_not_allowed') return res.status(400).json({ error: error.message });
       return next(error);
@@ -203,6 +231,7 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
         const latest = await query(BATCH_SELECT, [req.params.id, req.user.id]);
         return res.json({ batch: publicBatch(latest.rows[0]), idle: true });
       }
+      await reserveMonthlyPageSpeedRun(query, req.user.id);
       await query(`UPDATE pagespeed_batches SET status='running',updated_at=now(),finished_at=NULL WHERE id=$1 AND user_id=$2`, [req.params.id, req.user.id]);
       const report = await requestPageSpeedReport(claimed.url, claimed.strategy, { apiKey: process.env.GOOGLE_PAGESPEED_API_KEY || '' });
       report.remediationPlan = buildPageSpeedRemediationPlan(report);
@@ -239,7 +268,7 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
       return res.json({ batch: publicBatch(latest.rows[0]), processed: { url: claimed.url, strategy: claimed.strategy } });
     } catch (error) {
       if (claimed?.id) {
-        const quota = error.message === 'pagespeed_quota_exceeded';
+        const quota = ['pagespeed_quota_exceeded','subscription_not_active'].includes(error.message);
         await query(
           `UPDATE pagespeed_batch_items SET status=$1,error_code=$2,
            finished_at=CASE WHEN $1='failed' THEN now() ELSE NULL END
