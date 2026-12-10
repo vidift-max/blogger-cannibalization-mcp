@@ -1993,7 +1993,7 @@ router.get('/editorial/drafts/:id/versions', currentUser, async (req, res, next)
       `SELECT v.version_no,v.created_at,v.snapshot
        FROM editorial_draft_versions v
        JOIN editorial_drafts d ON d.id=v.draft_id AND d.user_id=v.user_id
-       WHERE v.draft_id=$1 AND v.user_id=$2
+       WHERE v.draft_id=$1 AND v.user_id=$2 AND EXISTS (SELECT 1 FROM editorial_drafts d JOIN blogs b ON b.id=d.blog_id AND b.user_id=d.user_id AND b.is_active=TRUE WHERE d.id=v.draft_id)
        ORDER BY v.version_no DESC LIMIT 50`,
       [id, req.user.id]
     );
