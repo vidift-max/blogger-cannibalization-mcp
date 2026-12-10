@@ -23,7 +23,7 @@ test('tenant isolation migration adds owner-scoped composite foreign keys', () =
     'editorial_drafts_blog_owner_fk',
     'editorial_drafts_asset_owner_fk',
     'editorial_drafts_architecture_owner_fk',
-    'editorial_draft_versions_owner_fk'
+    'editorial_draft_versions_owner_fk',\n    'pagespeed_reports_blog_owner_fk',\n    'search_console_inspections_blog_owner_fk',\n    'search_console_redirects_blog_owner_fk',\n    'on_page_audit_runs_blog_owner_fk',\n    'indexing_recovery_settings_blog_owner_fk',\n    'sync_runs_blog_owner_fk',\n    'pagespeed_items_report_owner_fk'
   ]) {
     assert.match(migration, new RegExp(constraint));
   }
@@ -69,7 +69,7 @@ test('MCP credentials are per-user, hashed, expiring, and revocable', () => {
 
 test('plan entitlements are data-driven and subscription events are idempotent', () => {
   assert.match(plansMigration, /max_blogs INTEGER NOT NULL/);
-  assert.match(plansMigration, /max_mcp_credentials INTEGER NOT NULL/);
+  assert.match(plansMigration, /max_mcp_credentials INTEGER NOT NULL/);\n  assert.match(plansMigration, /max_monthly_mcp_requests INTEGER NOT NULL/);
   assert.match(plansMigration, /UNIQUE\(provider,provider_event_id\)/);
   assert.match(plansMigration, /UNIQUE\(user_id,metric,period_start\)/);
   assert.doesNotMatch(plansMigration, /stripe|paddle|paypal/i);
