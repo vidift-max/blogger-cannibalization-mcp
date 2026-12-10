@@ -22,6 +22,10 @@ Usar domínio personalizado HTTPS de uma zona gerenciada na mesma conta Cloudfla
 
 O domínio final ainda precisa ser confirmado/configurado na conta Cloudflare antes de habilitar o upload. Não presumir que o domínio de um blog individual seja o domínio público do SaaS.
 
+## Estado do código
+
+O módulo `src/editorial-media-storage.js` já valida a configuração, rejeita domínios r2.dev, monta URLs de objetos e assina operações PUT com AWS Signature Version 4. Há testes sem chamadas de rede. Ele ainda não está conectado a uma rota HTTP, tabela de metadados, upload da interface ou renderizador; portanto, nenhum upload real está disponível.
+
 ## Fluxo seguro
 
 1. Backend autentica usuário, verifica CSRF e confirma que blog_id pertence ao usuário.
