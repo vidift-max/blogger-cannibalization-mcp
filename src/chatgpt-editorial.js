@@ -21,7 +21,8 @@ export function buildChatGptEditorialPrompt(input = {}) {
   const blogName = clean(input.blogName || '', 150);
   const blogUrl = clean(input.blogUrl || '', 500);
   if (!blogId || !blogName) throw new Error('blog_selection_required');
-  const topic = clean(input.topic || '', 500);\n  const extra = clean(input.extraInstructions || '', 1200);
+  const topic = clean(input.topic || '', 500);
+  const extra = clean(input.extraInstructions || '', 1200);
   const dateInstruction = dateMode === 'today'
     ? 'Use the current date at the time of research; state the exact calendar date and timezone used.'
     : dateMode === 'yesterday'
@@ -34,7 +35,8 @@ export function buildChatGptEditorialPrompt(input = {}) {
     'REQUIRED FIRST ACTION — before any external web/news search, call the connected Blogger Editorial Central MCP tool get_editorial_brief with blog_id equal to the selected Blogger ID shown below, and a query combining the selected category, market and content type. The tool refreshes only that selected Blogger and analyzes only its existing articles AND pages.',
     'Do not begin external research unless get_editorial_brief succeeds, reports selected_blog.id matching the selected Blogger ID, editorial_decision_safe=true, sync_complete=true, and freshness.status="fresh" for that selected Blogger. If any condition fails, stop and explain which blog/catalog condition needs attention. Never claim the feed was checked unless the tool actually returned successfully in this conversation.',
     'Verify selected_blog.id and selected_blog.name at the response root, then inspect corpus_size, brief.relevant_documents, brief.occupied_topics and brief.cannibalization_findings. Ignore documents from every other Blogger; this tool response must contain only the selected Blogger. The MCP response uses these exact field names; do not expect a related_documents field. Use the full-corpus analysis to avoid existing topics, repeated pages, duplicate search intent and keyword cannibalization. Treat similarity scores as evidence for human review, not proof of search performance.',
-    'Research focus: use the user topic/question below as the main angle when supplied; if it is empty, discover differentiated stories within the selected category and market.',\n    'Only after the editorial gate passes, research current external news from trustworthy primary sources and reputable publishers. Verify each story, dates, facts and source URLs. Do not invent publication dates, statistics, quotes or sources. Do not select a story that substantially duplicates existing coverage.',
+    'Research focus: use the user topic/question below as the main angle when supplied; if it is empty, discover differentiated stories within the selected category and market.',
+    'Only after the editorial gate passes, research current external news from trustworthy primary sources and reputable publishers. Verify each story, dates, facts and source URLs. Do not invent publication dates, statistics, quotes or sources. Do not select a story that substantially duplicates existing coverage.',
     'Return 5 to 10 differentiated candidate stories, each with headline, exact publication date, publisher, verified source URL, summary, why it matters to the selected market, proposed unique angle, and a short overlap assessment against the Blogger catalog. Mark uncertain facts clearly.',
     'Wait for the user to choose one candidate. Do not draft the article yet.',
     'After the user chooses, generate a second, self-contained PROMPT FOR CLAUDE containing the selected story, verified facts, source URLs, exact date, target language, category, content type, market, unique angle, relevant existing articles/pages to avoid, suggested internal links, and the full writing requirements.',
