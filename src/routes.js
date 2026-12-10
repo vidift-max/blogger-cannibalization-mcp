@@ -1786,7 +1786,7 @@ router.post('/editorial/drafts', currentUser, requireCsrf, async (req, res, next
     await client.query('BEGIN');
     transactionOpen = true;
     const selected = await client.query(
-      'SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2 FOR SHARE',
+      'SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2 AND is_active=TRUE FOR SHARE',
       [blogId, req.user.id]
     );
     if (!selected.rowCount) {
@@ -2304,7 +2304,7 @@ router.post('/audit/on-page', currentUser, requireCsrf, async (req, res, next) =
       return res.status(400).json({ error: 'valid_blog_id_required' });
     }
     const owned = await query(
-      'SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2',
+      'SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2 AND is_active=TRUE',
       [blogId, req.user.id]
     );
     if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
