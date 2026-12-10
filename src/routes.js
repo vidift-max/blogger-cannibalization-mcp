@@ -2365,9 +2365,11 @@ router.post('/pages/:pageId/labels', currentUser, requireCsrf, async (req, res, 
       .map(label => label.trim().replace(/\s+/g, ' ').slice(0, 50))
       .filter(Boolean))].slice(0, 30);
     const updated = await query(
-      `UPDATE pages SET labels=$1
-       WHERE id=$2 AND user_id=$3
-       RETURNING id, labels`,
+      `UPDATE pages p SET labels=$1
+       FROM blogs b
+       WHERE p.blog_id=b.id AND b.user_id=p.user_id AND b.is_active=TRUE
+         AND p.id=$2 AND p.user_id=$3
+       RETURNING p.id, p.labels`,
       [normalized, pageId, req.user.id]
     );
     if (!updated.rowCount) return res.status(404).json({ error: 'page_not_found' });
