@@ -90,16 +90,16 @@
     <p id="packageStatus" class="status" role="status" aria-live="polite">A análise consulta o catálogo sincronizado; não altera nem publica conteúdo.</p>
   </section>
   <section id="briefPanel" class="card editorial-card" hidden>
-    <h2>2. Pacote para Claude</h2>
+    <h2>Diagnóstico complementar do catálogo — opção alternativa</h2>
     <p id="catalogSummary" class="muted"></p>
     <div id="briefSummary" class="brief-summary"></div>
     <section id="catalogReview" class="catalog-review" aria-label="Revisão de conteúdos relacionados e alertas"></section>
-    <label for="claudePrompt">Copie somente este briefing e envie ao Claude</label>
+    <label for="claudePrompt">Briefing direto para Claude (opção alternativa que pula a etapa de pesquisa estratégica no ChatGPT)</label>
     <textarea id="claudePrompt" rows="18" readonly></textarea>
     <button id="copyPrompt" type="button">Copiar briefing para Claude</button>
   </section>
   <section id="chatgptPromptPanel" class="card editorial-card">
-    <h2>3. Prompt para ChatGPT — pesquisa editorial</h2>
+    <h2>2. Prompt para ChatGPT — primeira etapa</h2>
     <p class="muted">Copie este prompt e envie ao ChatGPT. Para usar o modo MCP, abra <a href="/settings.html#mcpConnection">Configurações → Conexão individual com ChatGPT (MCP editorial)</a>, crie um token e configure no ChatGPT o endpoint e o token exibidos pela plataforma. O token é mostrado uma única vez: guarde-o com segurança e nunca o cole no prompt. A credencial identifica somente a sua conta. Se seu plano não permitir MCP personalizado, selecione Pacote manual do catálogo acima. Depois da escolha da pauta, o ChatGPT entrega o bloco PROMPT FINAL PARA CLAUDE.</p>
     <aside id="feedMonitorReminder" class="notice" role="status" aria-live="polite">
       <strong>Antes de copiar o prompt: ative o Monitoramento automático do feed.</strong>
@@ -112,18 +112,18 @@
     <label for="chatgptPrompt">Prompt para ChatGPT</label>
     <textarea id="chatgptPrompt" rows="20" readonly placeholder="Escolha data, idioma, categoria e mercado; depois toque em Preparar prompt para ChatGPT."></textarea>
     <button id="copyChatGptPrompt" type="button" class="secondary-button">Copiar prompt para ChatGPT</button>
-    <p id="chatgptPromptStatus" class="status" role="status" aria-live="polite">Conecte seu MCP individual ao ChatGPT uma vez. Depois, copie e envie este prompt manualmente. Nenhum token secreto é incluído nele.</p>
+    <p id="chatgptPromptStatus" class="status" role="status" aria-live="polite">Escolha o modo de acesso ao catálogo, prepare o prompt e envie-o manualmente ao ChatGPT. Nenhum token secreto é incluído nele.</p>
   </section>
   <section class="card editorial-card" id="chatgptClaudeHandoff">
-    <h2>4. Colar o prompt final recebido do ChatGPT</h2>
-    <p class="muted">Depois de o ChatGPT consultar seu catálogo pelo MCP e pesquisar fontes atuais, escolha a pauta e copie o bloco completo <strong>PROMPT FINAL PARA CLAUDE</strong>. Cole-o aqui. A plataforma não envia nada automaticamente ao Claude.</p>
+    <h2>3. Colar o prompt final recebido do ChatGPT</h2>
+    <p class="muted">Depois de o ChatGPT analisar o catálogo (pelo MCP ou pelo pacote manual) e pesquisar fontes atuais, escolha a pauta e copie o bloco completo <strong>PROMPT FINAL PARA CLAUDE</strong>. Cole-o aqui. A plataforma não envia nada automaticamente ao Claude.</p>
     <label for="chatgptFinalClaudePrompt">PROMPT FINAL PARA CLAUDE</label>
     <textarea id="chatgptFinalClaudePrompt" rows="14" spellcheck="false" placeholder="Cole aqui o bloco PROMPT FINAL PARA CLAUDE que o ChatGPT preparou."></textarea>
     <button id="copyChatgptFinalClaudePrompt" type="button" class="secondary-button">Copiar prompt para Claude</button>
     <p id="chatgptClaudeHandoffStatus" class="status" role="status" aria-live="polite">Aguarde o ChatGPT concluir a análise do catálogo e a pesquisa antes de colar o prompt.</p>
   </section>
   <section class="card editorial-card">
-    <h2>5. Receber a resposta do Claude</h2>
+    <h2>4. Receber a resposta do Claude</h2>
     <p class="muted">Depois de enviar o prompt acima ao Claude, cole a resposta JSON completa aqui. A validação não publica nem salva no Blogger.</p>
     <label for="claudeResponse">Resposta completa do Claude</label>
     <textarea id="claudeResponse" rows="12" placeholder='Cole aqui o JSON produzido pelo Claude'></textarea>
