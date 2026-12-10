@@ -87,6 +87,22 @@ test('feed monitoring covers synchronized Blogger articles and pages on enable a
   assert.match(routes, /const feedChecks = await runEnabledFeedChecks\(req\.user\.id\);/);
 });
 
+test('Claude package endpoint enforces completed feed monitoring for all nine blogs server-side', async () => {
+  const routes = await readFile(new URL('../src/routes.js', import.meta.url), 'utf8');
+  const start = routes.indexOf("router.post('/editorial/claude-package'");
+  const end = routes.indexOf("router.post('/editorial/validate-claude-response'", start);
+  const handler = routes.slice(start, end);
+  assert.match(handler, /editorial_feed_monitoring_not_ready/);
+  assert.match(handler, /monitoringReady/);
+  assert.match(handler, /readiness\.expected_blogs/);
+  assert.match(handler, /feed_monitoring_enabled/);
+  assert.match(handler, /feed_monitoring_disabled/);
+  assert.match(handler, /feed_monitoring_check/);
+  assert.match(handler, /checked_at/);
+  assert.match(handler, /totalDocuments/);
+  assert.ok(handler.indexOf('editorial_feed_monitoring_not_ready') < handler.indexOf('const corpusResult'));
+});
+
 test('ChatGPT prompt generation and copying are blocked until feed monitoring is active', async () => {
   const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
   assert.match(script, /let knownBlogs = \[\]/);
