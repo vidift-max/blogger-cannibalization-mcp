@@ -121,8 +121,8 @@ test('ChatGPT prompt generation and copying are blocked until feed monitoring is
   assert.match(script, /item\.state\.lastCheck\?\.created_at/);
   assert.match(script, /checkedAt < changedAt/);
   assert.match(script, /knownBlogs/);
-  assert.match(script, /monitoramento de todos os blogs conectados/i);
-  assert.match(script, /const targets = knownBlogs;/);
+  assert.match(script, /monitoramento do Blogger selecionado/i);
+  assert.match(script, /const targets = selectedBlog ? [selectedBlog] : [];/);
   assert.match(script, /if \(!await refreshFeedMonitor\(\)\) throw new Error/);
   assert.match(script, /Cópia bloqueada: ative o monitoramento/);
   assert.match(script, /\$\('generateChatGptPrompt'\)\.disabled = !feedMonitorReady/);
@@ -163,4 +163,15 @@ test('feed monitoring can be read and enabled for inactive blogs owned by the sa
   assert.match(getHandler, /SELECT id,name FROM blogs WHERE id=\$1 AND user_id=\$2/);
   assert.match(postHandler, /SELECT id FROM blogs WHERE id=\$1 AND user_id=\$2/);
   assert.match(postHandler, /runEnabledFeedChecks\(req\.user\.id, req\.params\.blogId\)/);
+});
+
+test('feed monitoring checks only the Blogger currently selected in the workspace', async () => {
+  const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  const html = await readFile(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
+  assert.match(script, /const selectedBlog = knownBlogs\.find/);
+  assert.match(script, /readFeedMonitor\(selectedBlog\.id\)/);
+  assert.match(script, /const targets = selectedBlog \? \[selectedBlog\] : \[\]/);
+  assert.match(script, /blogId: \$\('blogSelect'\)\.value/);
+  assert.match(html, /somente o Blogger atualmente carregado na área de trabalho/i);
+  assert.doesNotMatch(script, /const targets = knownBlogs;/);
 });
