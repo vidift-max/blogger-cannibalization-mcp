@@ -111,10 +111,7 @@
   });
   for (const id of ['topic','contentType','researchDateMode','researchDate','researchLanguage','researchCategory','researchContentType','researchMarket','researchExtra']) {
     const control = $(id);
-    control.addEventListener(control.tagName === 'SELECT' ? 'change' : 'input', () => {
-      invalidateEditorialSelectionState('As opções de pesquisa foram alteradas.');
-    });
-    if (control.type === 'date') control.addEventListener('change', () => {
+    control.addEventListener(control.tagName === 'SELECT' || control.type === 'date' ? 'change' : 'input', () => {
       invalidateEditorialSelectionState('As opções de pesquisa foram alteradas.');
     });
   }
