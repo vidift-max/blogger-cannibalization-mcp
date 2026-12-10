@@ -113,7 +113,7 @@ export function createIndexingRecoveryRouter({ currentUser, requireCsrf, query, 
 
   async function ownedBlog(userId, blogId) {
     const result = await query(
-      'SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2',
+      'SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2 AND is_active=TRUE',
       [blogId, userId]
     );
     const blog = result.rows[0];
