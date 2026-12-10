@@ -31,3 +31,13 @@ test('legacy proposal history lists only records belonging to the active Blogger
   assert.match(route, /JOIN blogs b ON b\.id=p\.blog_id AND b\.user_id=p\.user_id AND b\.is_active=TRUE/);
   assert.match(route, /WHERE pb\.user_id=\$1/);
 });
+
+test('legacy page-label mutation is restricted to the active Blogger', () => {
+  const start = routes.indexOf("'/pages/:pageId/labels'");
+  const end = routes.indexOf('\n});', start);
+  assert.notEqual(start, -1);
+  const route = routes.slice(start, end);
+  assert.match(route, /FROM blogs b/);
+  assert.match(route, /b\.is_active=TRUE/);
+  assert.match(route, /p\.id=\$2 AND p\.user_id=\$3/);
+});
