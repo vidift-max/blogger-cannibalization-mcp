@@ -33,7 +33,7 @@ export function authorizeEditorialMcpRequest(req, env = process.env) {
 // Resolve the tenant exclusively from a hashed, server-stored credential.
 // The environment credential remains a temporary single-account fallback.
 export async function authenticateEditorialMcpRequest(req, dbQuery, env = process.env) {
-  const match = /^Bearer ([^\s]+)$/i.exec(String(req.headers.authorization || ''));
+  const match = /^Bearer ([^\s]+)$/i.exec(String(req.headers?.authorization || ''));
   if (!match) return null;
   const tokenHash = sha256(match[1]);
   if (typeof dbQuery === 'function') {
