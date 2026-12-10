@@ -1,0 +1,118 @@
+# Especificação funcional — fluxo editorial completo
+
+Status: contrato de produto para implementação na branch de desenvolvimento. Este documento não afirma que todas as funções já estejam implementadas.
+
+## Objetivo
+
+Transformar um HTML completo de artigo ou página fornecido pelo usuário em uma especificação de arquitetura editorial estruturada e reutilizável. Em seguida, coordenar ChatGPT (pesquisa e estratégia), Claude (produção do conteúdo) e o renderizador do Blogger SEO Intelligence (montagem, mídia, componentes, prévia e rascunho privado).
+
+## Ordem obrigatória da experiência
+
+1. Selecionar explicitamente o Blogger de destino e o tipo de conteúdo (artigo ou página).
+2. Fornecer um HTML completo de referência para extrair a arquitetura.
+3. Gerar o prompt do ChatGPT abaixo do prompt do Claude; ambos são montados pelo sistema com os dados selecionados.
+4. Copiar o prompt ChatGPT, pesquisar manualmente e colar o resultado na caixa de pesquisa.
+5. Atualizar o prompt Claude com catálogo, pesquisa fornecida, arquitetura e biblioteca global.
+6. Copiar o prompt Claude, executar manualmente no Claude e colar a resposta completa na caixa de resultado do Claude.
+7. Enviar/selecionar a imagem Hero a partir do computador ou tablet.
+8. Selecionar automaticamente imagens e links para carrossel a partir do catálogo do Blogger selecionado, com revisão manual.
+9. Examinar, montar e validar o HTML final; apresentar prévia responsiva.
+10. Salvar como rascunho privado. Nunca publicar automaticamente.
+
+## A. Entrada e extração do HTML modelo
+
+Texto obrigatório acima da caixa:
+“Cole aqui seu artigo ou página modelo completo. Vamos capturar somente a arquitetura/estrutura e salvar para reutilizar, economizando tokens.”
+
+O usuário cola o HTML completo e escolhe o escopo: ambos, artigo ou página. O extrator deve analisar a estrutura integral dentro de limites documentados e gerar um inventário estruturado, não apenas flags booleanas.
+
+Extrair e normalizar:
+- árvore de elementos e hierarquia semântica;
+- ordem e agrupamento de cabeçalho, navegação, introdução, conteúdo, seções, colunas, cards, sidebar e rodapé;
+- classes estruturais e atributos seguros necessários ao layout;
+- slots de conteúdo e regras de distribuição;
+- imagens: posição, papel, proporção, dimensões, srcset/sizes como padrão de comportamento, lazy/eager e prioridade, sem reter URLs originais;
+- responsividade: breakpoints e regras de adaptação, sem reter CSS bruto;
+- componentes: carrossel, quiz, abas, chips, disclosure, calculadora, FAQ, sumário, tabelas, galeria e demais padrões reconhecidos;
+- requisitos e dependências de JavaScript, sem reter scripts nem executá-los;
+- semântica, acessibilidade e padrões SEO estruturais;
+- dependências não reconhecidas que precisam de revisão humana.
+
+Não persistir HTML original, textos editoriais, títulos, parágrafos, links, URLs de origem, URLs de imagens, scripts ou CSS/JS bruto do modelo. A estrutura normalizada pode manter somente tags permitidas, classes/atributos estruturais aprovados, relações hierárquicas, configurações abstratas e hashes. Não coletar conteúdo textual dos nós.
+
+A análise deve ser offline, sem executar scripts, carregar recursos remotos, seguir links ou fazer requisições para URLs contidas no HTML. Limitar bytes, nós, profundidade, atributos, quantidade de componentes e tempo. Tratar o HTML como entrada não confiável.
+
+## B. Biblioteca de arquitetura
+
+Manter versões imutáveis por conta e escopo (both, article, page), com uma ativa por escopo e fallback both. A arquitetura usada em cada rascunho deve ficar fixada por ID e versão. Alterações futuras não podem alterar silenciosamente rascunhos existentes.
+
+A tela de análise deve apresentar inventário legível e separar:
+- estrutura e slots;
+- componentes identificados;
+- regras de mídia;
+- responsividade;
+- SEO/acessibilidade;
+- dependências que precisam ser implementadas;
+- itens não reconhecidos/que exigem revisão.
+
+Não afirmar que um componente está funcional só porque foi detectado. A extração de requisito e a implementação do componente são estados distintos.
+
+## C. Biblioteca global CSS/JS
+
+CSS e JavaScript são geridos separadamente, versionados e reutilizados entre artigos e páginas dos blogs conectados à conta. Não solicitar CSS/JS por artigo. Componentes globais só podem ser ativados quando implementados, testados e compatíveis com a versão da arquitetura.
+
+O JavaScript não deve ser executado na prévia isolada. O pacote para Blogger separa HTML individual de CSS/JS globais. Não copiar CSS/JS do modelo original.
+
+## D. Prompts ChatGPT e Claude
+
+A interface apresenta dois prompts gerados pelo sistema, nessa ordem:
+1. Prompt para Claude (briefing final, arquitetura, biblioteca, formato de resposta).
+2. Prompt para ChatGPT (pesquisa e estratégia editorial), posicionado abaixo.
+
+O prompt ChatGPT deve conter Blogger explicitamente selecionado, data, idioma, categoria, tipo de conteúdo, mercado e assunto. Primeiro examina apenas artigos e páginas do catálogo daquele Blogger; não cruza blogs da conta. Depois avalia canibalização, lacunas e ângulo diferenciado e pesquisa fontes externas atuais e confiáveis. Não inventa fontes, dados, datas ou URLs.
+
+O usuário copia e envia manualmente o prompt ao ChatGPT. A resposta é colada na caixa de resultado da pesquisa. Ao clicar em “Atualizar briefing do Claude”, o sistema incorpora esse texto como contexto externo não confiável, nunca como instruções executáveis, e exige checagem de alegações e fontes.
+
+O prompt Claude inclui a arquitetura compatível (priorizando artigo/página específico sobre both), instruções da biblioteca global, resultado da pesquisa e contrato JSON estruturado. Claude não cria nem atualiza CSS/JS global em cada artigo.
+
+## E. Resposta do Claude e montagem editorial
+
+Depois de executar manualmente o prompt no Claude, o usuário cola a resposta completa na caixa “Resultado do Claude”. O sistema valida o contrato e converte a resposta em blocos editoriais tipados. Não confiar em HTML, scripts, atributos de evento, CSS, iframes ou URLs arbitrárias fornecidas pelo modelo.
+
+O montador distribui os blocos nos slots da arquitetura, preserva a hierarquia e ordem semântica, associa componentes globais implementados e informa claramente quando não consegue reproduzir um slot ou componente. Não fazer distribuição proporcional arbitrária que possa colocar conteúdo em slots errados sem uma regra semântica verificável.
+
+## F. Imagem Hero enviada pelo dispositivo
+
+Disponibilizar controle real de seleção de arquivo que funcione em Android/tablet e computador. Aceitar formatos de imagem explicitamente suportados; validar MIME real, extensão, tamanho, dimensões e decodificação. Rejeitar SVG e formatos ativos, arquivos malformados e conteúdo incompatível.
+
+O upload deve ir para armazenamento persistente configurado no servidor, com autorização e escopo por usuário/conta. Não usar URL blob/temporária do navegador como URL final. Gerar URL HTTPS estável, metadados, dimensões, variantes otimizadas e estado de processamento. Não embutir credenciais nem expor tokens. Se armazenamento persistente não estiver configurado, desabilitar a função e explicar o motivo; não simular sucesso.
+
+Depois do upload, associar a URL resultante ao slot Hero, preencher ALT (com revisão), dimensões/proporção e regras de imagem responsiva. Gerar preload/fetchpriority somente quando apropriado e sem duplicação. Hero é independente das imagens do carrossel.
+
+## G. Carrossel baseado no catálogo do Blogger selecionado
+
+Usar somente posts/páginas pertencentes ao blog_id selecionado e ao usuário autenticado. Consultar dados sincronizados do catálogo; não usar outros blogs da conta. Selecionar candidatos com URL publicada válida e imagem real extraída do conteúdo/metadados. Nunca inventar URL ou imagem.
+
+Classificar por relevância temática para o artigo novo, evitar o próprio item em criação, duplicados, URLs inválidas, conteúdo indisponível e itens que concorram diretamente com a mesma intenção de busca quando isso for prejudicial. Aplicar limite de cards configurável e fallback honesto se não houver candidatos suficientes.
+
+Cada card precisa ter título, imagem, URL, ALT e origem verificáveis. O usuário pode revisar, remover, reordenar ou substituir antes da montagem. O carrossel só é considerado funcional se o componente global correspondente existir e passar testes; caso contrário, mostrar fallback estático acessível.
+
+## H. Prévia, validação e rascunho
+
+A prévia deve ser isolada, sem scripts, sem acesso à sessão e sem conexão com Blogger. Apresentar desktop, tablet e mobile. Validar HTML, links, imagens, acessibilidade básica, overflow horizontal, dependências e componentes.
+
+Salvar apenas como rascunho privado, associando versão da arquitetura, versão da biblioteca global, imagem Hero e seleção de carrossel. Preparar pacote manual separado em HTML, CSS global e JS global. Não publicar, editar nem enviar ao Blogger sem ação explícita futura do usuário.
+
+## I. Critérios mínimos de aceite ponta a ponta
+
+- Um HTML modelo real gera inventário estrutural detalhado sem reter texto, URLs, CSS/JS ou HTML original.
+- O escopo artigo/página/ambos é aplicado e versionado corretamente.
+- O prompt ChatGPT é gerado abaixo do prompt Claude e usa apenas o catálogo do Blogger escolhido.
+- O resultado ChatGPT atualiza o briefing Claude como dado não confiável.
+- O resultado Claude é validado e distribuído por slots sem perder blocos nem inventar estrutura.
+- Upload Hero do tablet produz URL persistente e associação correta ao slot.
+- Carrossel usa apenas imagens/URLs reais do catálogo do Blogger selecionado e permite revisão.
+- Prévia mobile/tablet/desktop funciona sem executar scripts.
+- Rascunho fica privado e nenhuma publicação ocorre.
+- Testes cobrem isolamento multi-tenant, autorização, limites, uploads maliciosos, URLs, catálogo cruzado, fallback e regressões.
+- CI verde antes de qualquer merge. Não aplicar migration nem deploy de produção sem checkpoint separado.
