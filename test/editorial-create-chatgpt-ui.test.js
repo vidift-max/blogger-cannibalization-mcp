@@ -176,4 +176,5 @@ test('sends the pasted ChatGPT result into the Claude package refresh action', a
   assert.match(script, /const researchContext = \$\('chatgptResearchResult'\)\?\.value \|\| ''/);
   assert.match(script, /sources, researchContext/);
   assert.match(script, /refreshClaudeBriefWithChatGpt/);
+  assert.match(script, /topic: \$\('topic'\)\.value\.trim\(\)/);
 });
