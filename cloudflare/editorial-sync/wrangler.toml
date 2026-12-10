@@ -6,5 +6,9 @@ workers_dev = true
 [vars]
 EDITORIAL_SYNC_URL = "https://blogger-cannibalization-ai.onrender.com/internal/editorial-sync"
 
+[previews.vars]
+# Deliberately invalid: preview builds must never call the production Render sync endpoint.
+EDITORIAL_SYNC_URL = "https://preview.invalid/internal/editorial-sync"
+
 [triggers]
 crons = ["17 8 * * *"]
