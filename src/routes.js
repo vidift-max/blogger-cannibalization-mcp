@@ -1541,7 +1541,7 @@ router.post('/editorial/chatgpt-prompt', currentUser, requireCsrf, async (req, r
   }
 });
 
-// Editorial handoff: builds a Claude-ready brief from the authenticated user's nine-blog corpus.
+// Editorial handoff: builds a Claude-ready brief from only the explicitly selected Blogger.
 router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, res, next) => {
   try {
     const topic = String(req.body?.topic || '').trim().slice(0, 500);
