@@ -14,7 +14,7 @@ test('scheduled sync processes only active tenant accounts in a bounded batch', 
     refresh: async (userId, blogId) => {
       refreshed.push([userId, blogId]);
       if (userId === 28) throw new Error('private provider detail');
-      return { total_blogs: 3, successful_blogs: 3, failed_blogs: 0, skipped_blogs: 0 };
+      return { total_blogs: 1, successful_blogs: 1, failed_blogs: 0, skipped_blogs: 0 };
     }
   });
   assert.deepEqual(captured.params, [2]);
