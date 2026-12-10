@@ -83,8 +83,7 @@ test('feed monitoring covers synchronized Blogger articles and pages on enable a
   assert.match(routes, /const analysisDocuments = documents\.rows\.map/);
   assert.match(routes, /document_type \+ ':' \+ String\(item\.id\)/);
   assert.match(routes, /const findings = analyzePosts\(analysisDocuments\)/);
-  assert.match(routes, /const feedChecks = await runEnabledFeedChecks\(req\.user\.id, blogId\)/);
-  assert.match(routes, /const feedChecks = await runEnabledFeedChecks\(req\.user\.id\);/);
+  assert.match(routes, /checks = await runEnabledFeedChecks\(req\.user\.id, req\.params\.blogId\)/);
 });
 
 test('Claude package gate treats a latest disabled monitoring event as not enabled', async () => {
