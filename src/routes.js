@@ -2725,10 +2725,10 @@ router.post('/blogs/:blogId/feed-monitor', currentUser, requireCsrf, async (req,
       return res.status(403).json({ error: 'subscription_not_active' });
     }
     const owned = await query(
-      'SELECT id FROM blogs WHERE id=$1 AND user_id=$2 AND is_active=TRUE',
+      'SELECT id FROM blogs WHERE id=$1 AND user_id=$2',
       [req.params.blogId, req.user.id]
     );
-    if (!owned.rowCount) return res.status(409).json({ error: 'blog_not_active', message: 'Selecione este Blogger como ativo antes de alterar o monitoramento.' });
+    if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
     await audit(req.user.id, enabled ? 'feed_monitoring_enabled' : 'feed_monitoring_disabled', {
       blogId: String(req.params.blogId),
       source: 'user_toggle'
