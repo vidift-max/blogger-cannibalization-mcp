@@ -6,6 +6,8 @@ test('syncAllBlogs reconciles every connected blog without deleting missing docu
   const seenSql = [];
   const query = async (sql, params = []) => {
     seenSql.push({ sql, params });
+    if (sql.includes('SELECT p.max_blogs')) return { rowCount: 1, rows: [{ max_blogs: 9 }] };
+    if (sql.includes('SELECT blogger_blog_id FROM blogs')) return { rowCount: 0, rows: [] };
     if (sql.includes('INSERT INTO blogs')) {
       return { rows: [{ id: 41, blogger_blog_id: 'remote-1', name: 'Blog One', url: 'https://one.example' }] };
     }
@@ -69,6 +71,8 @@ test('syncAllBlogs records a per-blog error and continues to the next blog', asy
   const updates = [];
   let blogCount = 0;
   const query = async (sql, params = []) => {
+    if (sql.includes('SELECT p.max_blogs')) return { rowCount: 1, rows: [{ max_blogs: 9 }] };
+    if (sql.includes('SELECT blogger_blog_id FROM blogs')) return { rowCount: 0, rows: [] };
     if (sql.includes('INSERT INTO blogs')) {
       blogCount++;
       return { rows: [{ id: blogCount, blogger_blog_id: `remote-${blogCount}`, name: `Blog ${blogCount}`, url: '' }] };
@@ -113,6 +117,8 @@ test('sanitizeSyncError redacts bearer tokens and credential query parameters', 
 test('sync preserves cached static-page HTML and marks mismatched HOME payload unavailable', async () => {
   const statements = [];
   const query = async (sql) => {
+    if (sql.includes('SELECT p.max_blogs')) return { rowCount: 1, rows: [{ max_blogs: 9 }] };
+    if (sql.includes('SELECT blogger_blog_id FROM blogs')) return { rowCount: 0, rows: [] };
     if (sql.includes('INSERT INTO blogs')) return { rows: [{ id: 41, blogger_blog_id: 'remote-1', name: 'Blog One', url: 'https://one.example' }] };
     if (sql.includes('INSERT INTO sync_runs')) return { rows: [{ id: 91 }] };
     return { rows: [] };
@@ -149,4 +155,33 @@ test('sync preserves cached static-page HTML and marks mismatched HOME payload u
   const reconcile = statements.find(x => x.sql.includes('UPDATE pages SET last_seen_at'));
   assert.ok(reconcile);
   assert.match(reconcile.sql, /availability_status='content_mismatch'/);
+});
+
+test('Blogger sync never imports blogs beyond the authenticated tenant plan limit', async () => {
+  const inserts = [];
+  const query = async (sql, params = []) => {
+    if (sql.includes('SELECT p.max_blogs')) return { rowCount: 1, rows: [{ max_blogs: 1 }] };
+    if (sql.includes('SELECT blogger_blog_id FROM blogs')) return { rowCount: 1, rows: [{ blogger_blog_id: 'already-connected' }] };
+    if (sql.includes('INSERT INTO blogs')) {
+      inserts.push(params[1]);
+      return { rows: [{ id: 51, blogger_blog_id: params[1], name: 'Connected', url: 'https://one.example' }] };
+    }
+    if (sql.includes('INSERT INTO sync_runs')) return { rows: [{ id: 91 }] };
+    return { rows: [] };
+  };
+  const pool = { async connect() { return { async query() { return { rows: [] }; }, release() {} }; } };
+  const service = createBloggerSyncService({
+    pool, query, authForUser: async () => ({}),
+    listBlogs: async () => [
+      { blogger_blog_id: 'already-connected', name: 'Connected', url: 'https://one.example' },
+      { blogger_blog_id: 'must-skip', name: 'Extra', url: 'https://two.example' }
+    ],
+    listPosts: async () => [], listPages: async () => [], stripHtml: value => value
+  });
+  const result = await service.syncAllBlogs(17);
+  assert.equal(result.total_blogs, 1);
+  assert.equal(result.discovered_blogs, 1);
+  assert.equal(result.available_blogs, 2);
+  assert.equal(result.skipped_blogs, 1);
+  assert.deepEqual(inserts, ['already-connected']);
 });
