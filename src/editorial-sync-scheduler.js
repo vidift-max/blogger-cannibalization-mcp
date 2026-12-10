@@ -1,0 +1,51 @@
+export async function runEditorialSyncBatch({
+  query,
+  refresh,
+  batchSize = 5
+}) {
+  if (typeof query !== 'function' || typeof refresh !== 'function') {
+    throw new TypeError('editorial_sync_scheduler_dependencies_required');
+  }
+  const limit = Math.min(10, Math.max(1, Math.trunc(Number(batchSize) || 5)));
+  const candidates = await query(
+    `SELECT b.user_id, MIN(b.synced_at) AS oldest_sync
+     FROM blogs b
+     JOIN user_subscriptions s ON s.user_id=b.user_id
+     JOIN plans p ON p.plan_key=s.plan_key AND p.active=TRUE
+     WHERE (
+       s.status='active'
+       OR (s.status='trialing' AND (s.current_period_end IS NULL OR s.current_period_end>now()))
+       OR (s.status IN ('past_due','canceled') AND s.current_period_end>now())
+     )
+     GROUP BY b.user_id
+     ORDER BY oldest_sync NULLS FIRST,b.user_id
+     LIMIT $1`,
+    [limit]
+  );
+  const results = [];
+  for (const candidate of candidates.rows) {
+    const userId = Number(candidate.user_id);
+    try {
+      const result = await refresh(userId);
+      results.push({
+        user_id: userId,
+        status: result?.error ? 'error' : 'success',
+        error: result?.error || null,
+        total_blogs: Number(result?.total_blogs || 0),
+        successful_blogs: Number(result?.successful_blogs || 0),
+        failed_blogs: Number(result?.failed_blogs || 0),
+        skipped_blogs: Number(result?.skipped_blogs || 0)
+      });
+    } catch {
+      results.push({ user_id: userId, status: 'error', error: 'sync_failed' });
+    }
+  }
+  return {
+    ok: true,
+    batch_size: limit,
+    processed_users: results.length,
+    successful_users: results.filter(item => item.status === 'success').length,
+    failed_users: results.filter(item => item.status === 'error').length,
+    results
+  };
+}
