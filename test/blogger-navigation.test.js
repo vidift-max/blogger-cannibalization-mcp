@@ -74,6 +74,8 @@ test('Blogger-style floating create action offers article and page and preserves
   assert.match(shell, /editorial-create\.html\?type=article/);
   assert.match(shell, /editorial-create\.html\?type=page/);
   assert.match(shell, /aria-expanded/);
+  assert.match(shell, /closeFab=\(\)=>\{[^}]*aria-label','Criar conteúdo'/);
+  assert.match(shell, /aria-label',opening\?'Fechar opções de criação':'Criar conteúdo'/);
   assert.match(shell, /aria-controls="bcCreateMenu"/);
   assert.match(shell, /event\.key==='Escape'/);
   assert.match(shell, /destination\.searchParams\.set\('blogId',selectedBlog\.value\)/);
