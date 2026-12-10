@@ -3,7 +3,12 @@ import { isIP } from 'node:net';
 export function normalizePageSpeedUrl(value) {
   try {
     const url = new URL(String(value || ''));
-    if (url.protocol !== 'https:' || !PILOT_HOSTS.has(url.hostname.toLowerCase().replace(/^www\./, ''))) return null;
+    const hostname = url.hostname.toLowerCase().replace(/^www\./, '');
+    if (url.protocol !== 'https:' || url.username || url.password ||
+        !hostname.includes('.') || hostname.endsWith('.') ||
+        hostname === 'localhost' || hostname.endsWith('.localhost') ||
+        hostname.endsWith('.local') || hostname.endsWith('.internal') ||
+        isIP(hostname)) return null;
     url.hash = '';
     return url.toString();
   } catch {
