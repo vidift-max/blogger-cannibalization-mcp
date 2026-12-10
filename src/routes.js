@@ -2400,6 +2400,79 @@ router.get('/blogs', currentUser, async (req, res, next) => {
 
 
 
+// Per-customer editorial MCP credentials. Plaintext is returned once and never stored.
+router.get('/editorial/mcp/credentials', currentUser, async (req, res, next) => {
+  try {
+    const ready = await query("SELECT to_regclass('public.editorial_mcp_credentials') IS NOT NULL AS ready");
+    if (!ready.rows[0]?.ready) return res.status(503).json({ error: 'editorial_mcp_credentials_migration_pending' });
+    const result = await query(
+      `SELECT id,name,scopes,created_at,last_used_at,expires_at,revoked_at
+       FROM editorial_mcp_credentials WHERE user_id=$1
+       ORDER BY created_at DESC LIMIT 50`,
+      [req.user.id]
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ credentials: result.rows });
+  } catch (error) { next(error); }
+});
+
+router.post('/editorial/mcp/credentials', currentUser, requireCsrf, async (req, res, next) => {
+  let client;
+  try {
+    const ready = await query("SELECT to_regclass('public.editorial_mcp_credentials') IS NOT NULL AS ready");
+    if (!ready.rows[0]?.ready) return res.status(503).json({ error: 'editorial_mcp_credentials_migration_pending' });
+    const name = String(req.body?.name || 'ChatGPT Editorial').trim().slice(0, 80);
+    if (!name) return res.status(400).json({ error: 'credential_name_required' });
+    const expiryDays = Number(req.body?.expiresInDays ?? 90);
+    if (![30, 90, 180, 365].includes(expiryDays)) return res.status(400).json({ error: 'invalid_credential_expiry' });
+    const token = crypto.randomBytes(32).toString('base64url');
+    client = await pool.connect();
+    await client.query('BEGIN');
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('editorial-mcp-credentials'), hashtext($1))", [String(req.user.id)]);
+    const active = await client.query(
+      `SELECT COUNT(*)::int AS total FROM editorial_mcp_credentials
+       WHERE user_id=$1 AND revoked_at IS NULL AND expires_at>now()`,
+      [req.user.id]
+    );
+    if (Number(active.rows[0]?.total || 0) >= 5) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'editorial_mcp_credential_limit_reached', limit: 5 });
+    }
+    const saved = await client.query(
+      `INSERT INTO editorial_mcp_credentials(user_id,name,token_hash,scopes,expires_at)
+       VALUES($1,$2,$3,ARRAY['editorial:read']::text[],now()+($4::int * interval '1 day'))
+       RETURNING id,name,scopes,created_at,expires_at`,
+      [req.user.id, name, sha256(token), expiryDays]
+    );
+    await client.query('COMMIT');
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(201).json({
+      credential: saved.rows[0],
+      token,
+      warning: 'Copie o token agora. Ele não poderá ser exibido novamente; revogue-o se for perdido ou exposto.'
+    });
+  } catch (error) {
+    await client?.query('ROLLBACK').catch(() => {});
+    next(error);
+  } finally { client?.release(); }
+});
+
+router.delete('/editorial/mcp/credentials/:id', currentUser, requireCsrf, async (req, res, next) => {
+  try {
+    const id = parsePositiveBigIntId(req.params.id);
+    if (!id) return res.status(400).json({ error: 'invalid_credential_id' });
+    const result = await query(
+      `UPDATE editorial_mcp_credentials SET revoked_at=COALESCE(revoked_at,now())
+       WHERE id=$1 AND user_id=$2 AND revoked_at IS NULL
+       RETURNING id,revoked_at`,
+      [id, req.user.id]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: 'editorial_mcp_credential_not_found' });
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ ok: true, credential: result.rows[0] });
+  } catch (error) { next(error); }
+});
+
 /*
  * Monitoramento do feed: o estado fica registrado no histórico de auditoria.
  * O processamento automático usa o analisador local após cada sincronização.
