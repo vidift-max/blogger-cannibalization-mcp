@@ -55,8 +55,8 @@
       feedMonitorReady = disabled.length === 0;
       if (feedMonitorReady) {
         status.textContent = selectedBlogId
-          ? 'Monitoramento ATIVADO para o blog selecionado. A análise automática cobre artigos e páginas sincronizados.'
-          : 'Monitoramento ATIVADO nos ' + targets.length + ' blogs. A recomendação automática pode consultar todo o catálogo.';
+          ? 'Monitoramento automático ATIVADO para o blog selecionado. A análise automática cobre artigos e páginas sincronizados.'
+          : 'Monitoramento automático ATIVADO nos ' + targets.length + ' blogs. A recomendação automática pode consultar todo o catálogo.';
         button.textContent = 'Monitoramento já está ativado';
         button.disabled = true;
         generateButton.disabled = false;
