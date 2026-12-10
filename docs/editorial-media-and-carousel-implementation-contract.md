@@ -4,12 +4,19 @@ Este contrato orienta a implementação na branch de desenvolvimento. Não decla
 
 ## 1. Hero: arquitetura visual e fluxo de mídia
 
-### Arquitetura do slot Hero (obrigatória)
-- A captura do HTML modelo deve identificar e salvar a arquitetura do Hero como um componente/slot próprio, separado do conteúdo editorial: posição na hierarquia, wrapper, proporção/aspect ratio, largura máxima, comportamento responsivo, alinhamento/foco da imagem, `object-fit`, regras de recorte, cantos/bordas, legenda quando estruturalmente prevista, prioridade de carregamento e relação com título/intro.
+### Hero integrado à arquitetura completa (obrigatório)
+- O Hero NÃO é uma arquitetura independente. Ele é um componente/slot identificado dentro da mesma arquitetura editorial completa capturada e reutilizada: estrutura HTML, regras CSS/responsivas, dependências e comportamento JavaScript, componentes e hierarquia visual. O registro do Hero é apenas a identificação do ponto onde a imagem dinâmica será inserida dentro desse conjunto.
+- A captura do HTML modelo deve identificar e salvar o Hero dentro da arquitetura completa: posição na hierarquia, wrapper, proporção/aspect ratio, largura máxima, comportamento responsivo, alinhamento/foco da imagem, `object-fit`, regras de recorte, cantos/bordas, legenda quando estruturalmente prevista, prioridade de carregamento e relação com título/intro.
 - Capturar a estrutura semântica necessária (`figure`, `picture`, `img`, `source` e atributos estruturais permitidos) e os padrões de responsividade (`srcset`, `sizes`, breakpoints) como configuração abstrata. Não guardar a URL, o nome, o texto alternativo ou o binário da imagem que existia no HTML modelo.
-- O Hero deve ter slot de dados próprio no contrato do Claude/renderizador: assetId, URL pública persistente, ALT, largura, altura, MIME e metadados responsivos. O Claude não deve inventar a URL nem substituir o asset escolhido pelo usuário.
+- O Hero deve ter slot de dados próprio, integrado ao contrato da arquitetura completa do Claude/renderizador: assetId, URL pública persistente, ALT, largura, altura, MIME e metadados responsivos. O Claude não deve inventar a URL nem substituir o asset escolhido pelo usuário.
 - Na montagem, o renderizador injeta a imagem carregada no slot Hero da arquitetura salva e produz o HTML responsivo correspondente. Deve definir width/height para reservar espaço, `alt` obrigatório, `srcset/sizes` quando houver variantes reais, e prioridade alta/eager/fetchpriority apenas para o Hero acima da dobra. Não inventar variantes que não foram geradas.
 - Se a arquitetura modelo não tiver Hero identificável, oferecer um componente Hero padrão responsivo e registrá-lo como slot explícito, sem modificar silenciosamente a arquitetura salva.
+
+### Criação da imagem no ChatGPT e carregamento na aplicação
+- A imagem Hero é criada pelo usuário em uma conversa com o ChatGPT, fora do editor do Blogger SEO Intelligence. O usuário pode fornecer referências visuais encontradas na Internet/Google para orientar composição, paleta, enquadramento, estilo e assunto; o pedido deve resultar em uma imagem original, sem copiar literalmente imagens protegidas.
+- Depois de gerar a imagem no ChatGPT, o usuário salva o arquivo no tablet/computador e faz o upload no campo Hero da aplicação.
+- O editor não deve prometer que a aplicação gera a arte nem que busca/baixa automaticamente imagens do Google. O papel da aplicação é receber o arquivo escolhido, validar, armazenar e gerar o link permanente.
+- A imagem enviada preenche o slot Hero dentro da arquitetura completa já capturada. Não cria uma segunda arquitetura, não substitui CSS/JS global e não pede ao Claude para inventar uma URL.
 
 ### Geração automática do link permanente (regra obrigatória)
 - O usuário pode selecionar um arquivo `.png`, `.webp` ou `.jpg` (incluindo JPEG com extensão `.jpeg`, se suportado pelo seletor). A extensão original não determina confiança: o servidor detecta o formato real pelo conteúdo, valida e decodifica a imagem.
