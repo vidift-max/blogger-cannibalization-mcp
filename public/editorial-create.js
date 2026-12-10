@@ -43,13 +43,13 @@
       return false;
     }
     if (!selectedBlogId) {
-      status.textContent = 'Escolha um Blogger para salvar sua seleção e iniciar o monitoramento.';
-      button.textContent = 'Escolha um Blogger';
+      status.textContent = 'Escolha o Blogger ativo que receberá a criação. O monitoramento editorial verificará todos os blogs conectados.';
+      button.textContent = 'Escolha o Blogger ativo';
       return false;
     }
-    status.textContent = 'Verificando o monitoramento do Blogger selecionado…';
+    status.textContent = 'Verificando o monitoramento de todos os blogs conectados…';
     try {
-      const targets = knownBlogs.filter(blog => String(blog.id) === String(selectedBlogId));
+      const targets = knownBlogs;
       if (!targets.length) throw new Error('O blog selecionado não foi encontrado.');
       const states = await Promise.all(targets.map(async blog => ({
         blog, state: await readFeedMonitor(blog.id)
@@ -63,15 +63,13 @@
       feedMonitorReady = disabled.length === 0;
       if (feedMonitorReady) {
         status.textContent = selectedBlogId
-          ? 'Monitoramento automático ATIVADO para o blog selecionado. A análise automática cobre artigos e páginas sincronizados.'
-          : 'Monitoramento automático ATIVADO para o Blogger selecionado. A recomendação automática pode consultar o catálogo deste Blogger.';
+          ? 'Monitoramento automático ATIVADO em todos os blogs conectados. A análise editorial compara artigos e páginas da sua conta inteira.';
         button.textContent = 'Monitoramento já está ativado';
         button.disabled = true;
         generateButton.disabled = false;
       } else {
-        status.textContent = disabled.length + ' de ' + targets.length + ' blogs estão sem monitoramento ou sem verificação inicial concluída. Ative e conclua a análise antes de preparar ou copiar o prompt.'
-          + (selectedBlogId ? '' : ' A recomendação automática exige monitoramento do Blogger selecionado.');
-        button.textContent = selectedBlogId ? 'Ativar monitoramento deste blog' : 'Ativar monitoramento do Blogger selecionado';
+        status.textContent = disabled.length + ' de ' + targets.length + ' blogs conectados estão sem monitoramento ou sem verificação inicial concluída. Ative e conclua a análise de todos antes de preparar ou copiar o prompt.';
+        button.textContent = 'Ativar monitoramento de todos os blogs';
         button.disabled = false;
       }
       return feedMonitorReady;
@@ -101,14 +99,12 @@
   });
   $('enableFeedMonitor').addEventListener('click', async () => {
     const selectedBlogId = $('blogSelect').value;
-    const targets = selectedBlogId
-      ? knownBlogs.filter(blog => String(blog.id) === String(selectedBlogId))
-      : knownBlogs;
+    const targets = knownBlogs;
     const button = $('enableFeedMonitor');
     const status = $('feedMonitorStatus');
     if (!targets.length) return;
     button.disabled = true;
-    status.textContent = 'Ativando monitoramento e executando a verificação inicial…';
+    status.textContent = 'Ativando o monitoramento de todos os blogs e executando as verificações iniciais…';
     try {
       for (const blog of targets) {
         await api('/blogs/' + encodeURIComponent(blog.id) + '/feed-monitor', { enabled: true });
@@ -234,7 +230,7 @@
     $('generateChatGptPrompt').disabled = true;
     status.textContent = 'Confirmando o monitoramento antes de preparar o prompt…';
     try {
-      if (!await refreshFeedMonitor()) throw new Error('Ative o monitoramento do feed para o Blogger selecionado antes de usar a recomendação automática.');
+      if (!await refreshFeedMonitor()) throw new Error('Ative o monitoramento do feed em todos os blogs conectados antes de usar a recomendação automática.');
       status.textContent = 'Preparando o prompt com suas escolhas…';
       const data = await api('/editorial/chatgpt-prompt', {
         dateMode: $('researchDateMode').value,
@@ -260,7 +256,7 @@
       return;
     }
     if (!await refreshFeedMonitor()) {
-      status.textContent = 'Cópia bloqueada: ative o monitoramento do Blogger selecionado para usar a recomendação automática.';
+      status.textContent = 'Cópia bloqueada: ative o monitoramento em todos os blogs conectados para usar a recomendação automática.';
       return;
     }
     try {
