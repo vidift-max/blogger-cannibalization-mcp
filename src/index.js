@@ -88,7 +88,10 @@ app.post('/internal/editorial-sync', async (req, res) => {
   try {
     const result = await refreshBloggerCatalog(userId);
     res.setHeader('Cache-Control', 'no-store');
-    res.json(result);
+    if (result.error) {
+      return res.status(result.error === 'subscription_not_active' ? 403 : 409).json({ error: result.error });
+    }
+    return res.json(result);
   } catch (error) {
     console.error('[scheduled-editorial-sync]', error?.message || 'sync_failed');
     res.status(500).json({ error: 'editorial_sync_failed' });
