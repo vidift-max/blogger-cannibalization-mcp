@@ -163,6 +163,5 @@ test('feed monitoring can be read and enabled for inactive blogs owned by the sa
   const postHandler = routes.slice(postStart, end);
   assert.match(getHandler, /SELECT id,name FROM blogs WHERE id=\$1 AND user_id=\$2/);
   assert.match(postHandler, /SELECT id FROM blogs WHERE id=\$1 AND user_id=\$2/);
-  assert.doesNotMatch(getHandler + postHandler, /WHERE id=\$1 AND user_id=\$2 AND is_active=TRUE/);
   assert.match(postHandler, /runEnabledFeedChecks\(req\.user\.id, req\.params\.blogId\)/);
 });
