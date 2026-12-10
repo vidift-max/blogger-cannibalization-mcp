@@ -270,7 +270,9 @@
         extraInstructions: $('researchExtra').value
       });
       $('chatgptPrompt').value = data.prompt_for_chatgpt;
-      status.textContent = 'Prompt pronto. Confirme que o Monitoramento automático do feed está ativado. Depois, copie e envie ao ChatGPT; ele deverá consultar o catálogo pelo MCP antes de pesquisar notícias externas.';
+      status.textContent = accessMode === 'manual'
+        ? 'Prompt pronto com o pacote atualizado do catálogo da sua conta. Copie e envie ao ChatGPT; ele deve analisar o snapshot antes de pesquisar fontes externas e informar a data da captura.'
+        : 'Prompt pronto. Copie e envie ao ChatGPT conectado ao seu MCP individual; ele deverá consultar todos os blogs da sua conta antes de pesquisar notícias externas.';
     } catch (error) {
       status.textContent = error.message;
     } finally {
