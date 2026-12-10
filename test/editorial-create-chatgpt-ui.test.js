@@ -68,7 +68,8 @@ test('private draft exposes a separate manual Blogger export for HTML, global CS
 test('ChatGPT prompt flow checks and can enable automatic feed monitoring before research', async () => {
   const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
   assert.match(script, /refreshFeedMonitor/);
-  assert.match(script, /\/api\/blogs\/.*\/feed-monitor/);
+  assert.match(script, /'\/blogs\/'/);
+  assert.match(script, /'\/feed-monitor'/);
   assert.match(script, /enabled: true/);
   assert.match(script, /Monitoramento automático ATIVADO/);
   assert.match(script, /confirme que o Monitoramento automático do feed está ativado/);
