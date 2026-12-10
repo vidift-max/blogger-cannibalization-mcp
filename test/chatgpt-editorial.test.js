@@ -10,6 +10,10 @@ test('builds a ChatGPT prompt with editorial choices and mandatory MCP gate', ()
   assert.equal(result.selections.specific_date, '2026-12-09');
   assert.match(result.prompt_for_chatgpt, /get_editorial_brief/);
   assert.match(result.prompt_for_chatgpt, /articles AND pages/);
+  assert.match(result.prompt_for_chatgpt, /brief\\.relevant_documents/);
+  assert.match(result.prompt_for_chatgpt, /brief\\.occupied_topics/);
+  assert.match(result.prompt_for_chatgpt, /brief\\.cannibalization_findings/);
+  assert.match(result.prompt_for_chatgpt, /do not expect a related_documents field/);
   assert.match(result.prompt_for_chatgpt, /PROMPT FINAL PARA CLAUDE/);
   assert.match(result.prompt_for_chatgpt, /saved global CSS and JavaScript/);
   assert.match(result.prompt_for_chatgpt, /2026-12-09/);
