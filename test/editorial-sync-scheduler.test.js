@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runEditorialSyncBatch } from '../src/editorial-sync-scheduler.js';
 
-test('scheduled sync processes only active tenant accounts in a bounded batch', async () => {
+test('scheduled sync processes only each tenant's selected active Blogger in a bounded batch', async () => {
   let captured;
   const refreshed = [];
   const result = await runEditorialSyncBatch({
@@ -21,7 +21,8 @@ test('scheduled sync processes only active tenant accounts in a bounded batch', 
   assert.match(captured.sql, /JOIN user_subscriptions/);
   assert.match(captured.sql, /JOIN plans/);
   assert.match(captured.sql, /s\.user_id=b\.user_id/);
-  assert.match(captured.sql, /b\.is_active=TRUE/);
+  assert.doesNotMatch(captured.sql, /b\.is_active=TRUE/);
+  assert.match(captured.sql, /WHERE \(\s*s\.status/);
   assert.deepEqual(refreshed, [[17, '101'], [28, '202']]);
   assert.equal(result.processed_users, 2);
   assert.equal(result.successful_users, 1);
@@ -29,7 +30,7 @@ test('scheduled sync processes only active tenant accounts in a bounded batch', 
   assert.equal(result.results[1].error, 'sync_failed');
 });
 
-test('scheduled sync clamps batch size to ten and handles no active customers', async () => {
+test('scheduled sync clamps batch size to ten and handles no eligible selected active blogs', async () => {
   let params;
   const result = await runEditorialSyncBatch({
     batchSize: 1000,
@@ -58,4 +59,15 @@ test('scheduled sync marks partial catalog results as incomplete', async () => {
   assert.equal(result.partial_users, 1);
   assert.equal(result.ok, false);
   assert.equal(result.results[0].status, 'partial');
+});
+
+test('scheduled sync does not refresh inactive connected blogs', async () => {
+  let capturedSql = '';
+  let refreshCalls = 0;
+  await runEditorialSyncBatch({
+    query: async sql => { capturedSql = sql; return { rows: [] }; },
+    refresh: async () => { refreshCalls++; return {}; }
+  });
+  assert.match(capturedSql, /b\\.is_active=TRUE/);
+  assert.equal(refreshCalls, 0);
 });
