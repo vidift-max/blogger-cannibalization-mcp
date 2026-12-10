@@ -21,7 +21,8 @@ test('scheduled sync processes connected tenant blogs in a bounded batch', async
   assert.match(captured.sql, /JOIN user_subscriptions/);
   assert.match(captured.sql, /JOIN plans/);
   assert.match(captured.sql, /s\.user_id=b\.user_id/);
-  assert.match(captured.sql, /b\.is_active=TRUE/);
+  assert.doesNotMatch(captured.sql, /b\.is_active=TRUE/);
+  assert.match(captured.sql, /WHERE \(\s*s\.status/);
   assert.deepEqual(refreshed, [[17, '101'], [28, '202']]);
   assert.equal(result.processed_users, 2);
   assert.equal(result.successful_users, 1);
