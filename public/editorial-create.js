@@ -382,8 +382,12 @@
       updateCombinedPromptCopyState();
       return;
     }
-    const combined = '========== PROMPT 1 — CLAUDE ==========\\n\\n' + claude +
-      '\\n\\n========== PROMPT 2 — CHATGPT ==========\\n\\n' + chatgpt;
+    const combined = [
+      '========== PROMPT 1 — CLAUDE ==========',
+      claude,
+      '========== PROMPT 2 — CHATGPT ==========',
+      chatgpt
+    ].join(String.fromCharCode(10, 10));
     try {
       await navigator.clipboard.writeText(combined);
       status.textContent = 'Os dois prompts foram copiados em blocos separados: Claude primeiro e ChatGPT depois.';
