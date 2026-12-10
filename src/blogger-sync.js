@@ -77,14 +77,28 @@ export function createBloggerSyncService({
     const results = [];
 
     for (const remote of remoteBlogs) {
-      const saved = await query(
-        `INSERT INTO blogs(user_id, blogger_blog_id, name, url)
-         VALUES($1,$2,$3,$4)
-         ON CONFLICT(user_id, blogger_blog_id)
-         DO UPDATE SET name=EXCLUDED.name, url=EXCLUDED.url
-         RETURNING id, blogger_blog_id, name, url`,
-        [userId, remote.blogger_blog_id, remote.name, remote.url]
+      // A sync may have been queued while this Blogger was active and start
+      // after the customer switches selection. Never create or sync an
+      // operational target unless it is still the selected active Blogger.
+      const activeBlog = await query(
+        `SELECT id,blogger_blog_id,name,url FROM blogs
+         WHERE user_id=$1 AND blogger_blog_id=$2 AND is_active=TRUE`,
+        [userId, remote.blogger_blog_id]
       );
+      if (!activeBlog.rowCount) {
+        results.push({ blogger_blog_id: String(remote.blogger_blog_id), status: 'skipped', error: 'active_blogger_changed' });
+        continue;
+      }
+      const saved = await query(
+        `UPDATE blogs SET name=$1,url=$2
+         WHERE id=$3 AND user_id=$4 AND is_active=TRUE
+         RETURNING id,blogger_blog_id,name,url`,
+        [remote.name, remote.url, activeBlog.rows[0].id, userId]
+      );
+      if (!saved.rowCount) {
+        results.push({ blogger_blog_id: String(remote.blogger_blog_id), status: 'skipped', error: 'active_blogger_changed' });
+        continue;
+      }
       const blog = saved.rows[0];
       const started = await query(
         `INSERT INTO sync_runs(user_id, blog_id, status)
@@ -125,6 +139,13 @@ export function createBloggerSyncService({
         const client = await pool.connect();
         try {
           await client.query('BEGIN');
+          const activeLock = await client.query(
+            `SELECT id FROM blogs
+             WHERE id=$1 AND user_id=$2 AND is_active=TRUE
+             FOR SHARE`,
+            [blog.id, userId]
+          );
+          if (!activeLock.rowCount) throw new Error('active_blogger_changed_during_sync');
           const postIds = [];
           for (const post of posts) {
             postIds.push(String(post.blogger_post_id));
