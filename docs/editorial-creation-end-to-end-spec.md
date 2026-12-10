@@ -116,3 +116,14 @@ Salvar apenas como rascunho privado, associando versão da arquitetura, versão 
 - Rascunho fica privado e nenhuma publicação ocorre.
 - Testes cobrem isolamento multi-tenant, autorização, limites, uploads maliciosos, URLs, catálogo cruzado, fallback e regressões.
 - CI verde antes de qualquer merge. Não aplicar migration nem deploy de produção sem checkpoint separado.
+
+
+## J. Botão flutuante de criação inspirado no Blogger.com
+
+Adicionar ao shell compartilhado um botão flutuante circular laranja com sinal de mais (+), fixo no canto inferior direito e utilizável em desktop, tablet e celular. O botão deve ter contraste, foco visível, rótulo acessível, suporte a teclado, Escape para fechar e respeitar reduced-motion.
+
+Ao tocar no +, abrir um pequeno menu de ações reais:
+- “Nova postagem” → abrir a criação editorial com tipo article.
+- “Nova página” → abrir a criação editorial com tipo page.
+
+As duas ações devem encaminhar ao fluxo editorial completo descrito acima, sem criar ou publicar imediatamente. O usuário ainda escolhe explicitamente o Blogger de destino e conclui os passos de pesquisa, Claude, Hero, carrossel, prévia e salvamento privado. O menu deve fechar ao selecionar uma ação ou tocar fora. Não pode ocultar controles, bloquear o menu lateral ou ficar atrás de modais. O botão é parte do shell compartilhado, não uma implementação visual isolada em uma única tela.
