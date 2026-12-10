@@ -90,7 +90,7 @@ test('ChatGPT prompt generation and copying are blocked until feed monitoring is
   assert.match(script, /let knownBlogs = \[\]/);
   assert.match(script, /feedMonitorReady = false/);
   assert.match(script, /knownBlogs/);
-  assert.match(script, /recommendação automática exige todos os blogs ativos/);
+  assert.match(script, /recomendação automática exige todos os blogs ativos/i);
   assert.match(script, /if \(!await refreshFeedMonitor\(\)\) throw new Error/);
   assert.match(script, /Cópia bloqueada: ative o monitoramento/);
   assert.match(script, /generateButton\.disabled = !feedMonitorReady/);
