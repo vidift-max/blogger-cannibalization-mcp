@@ -36,3 +36,39 @@ test('uses safe defaults for unsupported modes and content types', () => {
   assert.equal(result.selections.content_type, 'news');
   assert.match(result.prompt_for_chatgpt, /Additional user instructions: <bad>/);
 });
+
+
+test('manual catalog mode embeds a tenant-owned snapshot and does not require MCP', () => {
+  const result = buildChatGptEditorialPrompt({
+    accessMode: 'manual',
+    topic: 'Consumer credit',
+    targetBlog: 'Stateside Money',
+    outputType: 'article',
+    catalogContext: {
+      snapshot_at: '2026-12-10T12:00:00.000Z',
+      total_blogs: 2,
+      total_documents: 149,
+      blogs: [{ name: 'Stateside Money', url: 'https://statesidemoney.com', related_documents: 3 }],
+      relevant_documents: [{ blog_name: 'Stateside Money', type: 'article', title: 'Existing credit guide', url: 'https://statesidemoney.com/existing', excerpt: 'Existing topic excerpt.' }],
+      cannibalization_findings: [],
+      occupied_topics: ['consumer credit']
+    }
+  });
+  assert.equal(result.selections.catalog_access_mode, 'manual');
+  assert.match(result.prompt_for_chatgpt, /MANUAL SNAPSHOT/);
+  assert.match(result.prompt_for_chatgpt, /Existing credit guide/);
+  assert.match(result.prompt_for_chatgpt, /2026-12-10T12:00:00.000Z/);
+  assert.doesNotMatch(result.prompt_for_chatgpt, /REQUIRED FIRST ACTION.*get_editorial_brief/);
+});
+
+test('manual catalog mode rejects a missing or oversized snapshot', () => {
+  assert.throws(() => buildChatGptEditorialPrompt({ accessMode: 'manual' }), /catalog_context_required/);
+  assert.throws(() => buildChatGptEditorialPrompt({
+    accessMode: 'manual',
+    catalogContext: {
+      total_blogs: 1,
+      blogs: [{ name: 'Blog', url: 'https://example.com' }],
+      relevant_documents: [{ title: 'x'.repeat(40000) }]
+    }
+  }), /catalog_context_too_large/);
+});
