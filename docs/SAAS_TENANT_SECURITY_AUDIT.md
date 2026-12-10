@@ -155,3 +155,18 @@ A further review of scheduled work and concurrent active-Blogger changes resulte
 - Added regression coverage for atomic recovery claims, active-blog report revalidation, delayed sync after a selection change, and concurrent active-Blogger selection serialization.
 
 These are application-code changes only. They do not apply migration 025 to production, alter customer Blogger content, or deploy services.
+
+
+## Correção do escopo de catálogo multi-blog por cliente — 2026-12-10
+
+A seleção de Blogger ativo não deve limitar a análise editorial nem a sincronização do catálogo.
+
+- O agendador percorre blogs conectados elegíveis por conta, até o limite de blogs por execução, priorizando os mais antigos. Cada linha candidata carrega user_id e blog_id; a rota interna revalida a propriedade no servidor.
+- A sincronização de catálogo aceita um blog inativo somente quando ele pertence ao mesmo user_id. O bloqueio transacional continua exigindo a propriedade do registro; a seleção ativa não é alterada.
+- O monitoramento habilitado é executado para o blog sincronizado, mesmo quando ele não é o destino ativo.
+- O MCP editorial carrega e compara artigos e páginas de todos os blogs conectados ao user_id autenticado. Consultas de posts e páginas continuam filtradas por user_id e pelos IDs de blogs pertencentes à mesma conta.
+- O Blogger ativo é usado como destino padrão para novos rascunhos e operações de escrita; não como limite de leitura para análise de canibalização.
+- O estado de sincronização de todos os blogs entra no gate editorial. Se qualquer catálogo falhar ou estiver desatualizado, o MCP não declara a análise segura.
+- A sincronização agendada processa até cinco blogs por execução, não cinco contas. Planos com vários blogs podem exigir várias execuções para completar a atualização de todos os catálogos.
+
+Esta revisão está em validação automatizada. Não representa liberação para aplicar migrations em produção, deploy ou cobrança.
