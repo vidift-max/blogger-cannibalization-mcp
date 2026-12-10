@@ -106,9 +106,17 @@
     <button id="copyChatGptPrompt" type="button" class="secondary-button">Copiar prompt para ChatGPT</button>
     <p id="chatgptPromptStatus" class="status" role="status" aria-live="polite">Conecte seu MCP individual ao ChatGPT uma vez. Depois, copie e envie este prompt manualmente. Nenhum token secreto é incluído nele.</p>
   </section>
+  <section class="card editorial-card" id="chatgptClaudeHandoff">
+    <h2>4. Colar o prompt final recebido do ChatGPT</h2>
+    <p class="muted">Depois de o ChatGPT consultar seu catálogo pelo MCP e pesquisar fontes atuais, escolha a pauta e copie o bloco completo <strong>PROMPT FINAL PARA CLAUDE</strong>. Cole-o aqui. A plataforma não envia nada automaticamente ao Claude.</p>
+    <label for="chatgptFinalClaudePrompt">PROMPT FINAL PARA CLAUDE</label>
+    <textarea id="chatgptFinalClaudePrompt" rows="14" spellcheck="false" placeholder="Cole aqui o bloco PROMPT FINAL PARA CLAUDE que o ChatGPT preparou."></textarea>
+    <button id="copyChatgptFinalClaudePrompt" type="button" class="secondary-button">Copiar prompt para Claude</button>
+    <p id="chatgptClaudeHandoffStatus" class="status" role="status" aria-live="polite">Aguarde o ChatGPT concluir a análise do catálogo e a pesquisa antes de colar o prompt.</p>
+  </section>
   <section class="card editorial-card">
-    <h2>4. Receber a resposta do Claude</h2>
-    <p class="muted">Depois que Claude devolver o JSON, cole a resposta completa aqui. A validação não publica nem salva no Blogger.</p>
+    <h2>5. Receber a resposta do Claude</h2>
+    <p class="muted">Depois de enviar o prompt acima ao Claude, cole a resposta JSON completa aqui. A validação não publica nem salva no Blogger.</p>
     <label for="claudeResponse">Resposta completa do Claude</label>
     <textarea id="claudeResponse" rows="12" placeholder='Cole aqui o JSON produzido pelo Claude'></textarea>
     <details class="asset-fields">
