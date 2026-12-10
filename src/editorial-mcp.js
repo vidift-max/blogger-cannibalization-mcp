@@ -22,7 +22,7 @@ async function loadCorpus(userId) {
   const blogsResult = await dbQuery(
     `SELECT id, blogger_blog_id, name, url, synced_at, sync_status,
             last_successful_sync_at, last_sync_error
-     FROM blogs WHERE user_id=$1 ORDER BY name ASC`,
+     FROM blogs WHERE user_id=$1 AND is_active=TRUE ORDER BY name ASC`,
     [userId]
   );
   const blogs = blogsResult.rows;
