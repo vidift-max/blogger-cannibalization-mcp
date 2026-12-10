@@ -50,6 +50,7 @@
       const opening=fabMenu.hidden;
       fabMenu.hidden=!opening;
       fab.setAttribute('aria-expanded',String(opening));
+      fab.setAttribute('aria-label',opening?'Fechar opções de criação':'Criar conteúdo');
     });
     fabMenu.querySelectorAll('a').forEach(link=>link.addEventListener('click',event=>{
       const selectedBlog=document.querySelector('#blogSelect');
