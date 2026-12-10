@@ -406,7 +406,13 @@ async function runEnabledFeedChecks(userId, onlyBlogId = null) {
        ORDER BY document_type,id`,
       [userId, blog.id]
     );
-    const findings = analyzePosts(documents.rows);
+    // Posts and pages use separate tables and may share numeric IDs.
+    // Prefix IDs before pairwise analysis so findings never conflate documents.
+    const analysisDocuments = documents.rows.map(item => ({
+      ...item,
+      id: item.document_type + ':' + String(item.id)
+    }));
+    const findings = analyzePosts(analysisDocuments);
     const articles = documents.rows.filter(item => item.document_type === 'article').length;
     const pages = documents.rows.filter(item => item.document_type === 'page').length;
     const totalDocuments = documents.rows.length;
