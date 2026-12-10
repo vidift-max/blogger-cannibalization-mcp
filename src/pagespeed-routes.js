@@ -66,7 +66,7 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
   router.get('/integrations/pagespeed/blogs', currentUser, async (req, res, next) => {
     try {
       const result = await query(
-        `SELECT b.id,b.name,b.url FROM blogs b WHERE b.user_id=$1 ORDER BY b.name`,
+        `SELECT b.id,b.name,b.url FROM blogs b WHERE b.user_id=$1 AND b.is_active=TRUE ORDER BY b.name`,
         [req.user.id]
       );
       const blogs = result.rows.filter(allowedBlog);
@@ -100,7 +100,7 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
       if (!/^[1-9]\d*$/.test(blogId) || !url || !['mobile', 'desktop'].includes(strategy)) {
         return res.status(400).json({ error: 'pagespeed_invalid_request' });
       }
-      const blogResult = await query('SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2', [blogId, req.user.id]);
+      const blogResult = await query('SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2 AND is_active=TRUE', [blogId, req.user.id]);
       const blog = blogResult.rows[0];
       if (!allowedBlog(blog)) return res.status(404).json({ error: 'pilot_blog_not_found' });
       const catalog = await query(
@@ -137,7 +137,7 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
     try {
       const blogId = String(req.body?.blogId || '');
       if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'pagespeed_invalid_request' });
-      const blogResult = await query('SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2', [blogId, req.user.id]);
+      const blogResult = await query('SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2 AND is_active=TRUE', [blogId, req.user.id]);
       const blog = blogResult.rows[0];
       if (!allowedBlog(blog)) return res.status(404).json({ error: 'pilot_blog_not_found' });
       const catalog = await query(
@@ -337,7 +337,7 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
     try {
       const blogId = String(req.query.blogId || '');
       if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
-      const owned = await query('SELECT id,url FROM blogs WHERE id=$1 AND user_id=$2', [blogId, req.user.id]);
+      const owned = await query('SELECT id,url FROM blogs WHERE id=$1 AND user_id=$2 AND is_active=TRUE', [blogId, req.user.id]);
       if (!allowedBlog(owned.rows[0])) return res.status(404).json({ error: 'pilot_blog_not_found' });
       const saved = await query(
         `SELECT id,url,strategy,report,created_at FROM pagespeed_reports
