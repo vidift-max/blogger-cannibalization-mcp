@@ -62,8 +62,7 @@
       });
       feedMonitorReady = disabled.length === 0;
       if (feedMonitorReady) {
-        status.textContent = selectedBlogId
-          ? 'Monitoramento automático ATIVADO em todos os blogs conectados. A análise editorial compara artigos e páginas da sua conta inteira.';
+        status.textContent = 'Monitoramento automático ATIVADO em todos os blogs conectados. A análise editorial compara artigos e páginas da sua conta inteira.';
         button.textContent = 'Monitoramento já está ativado';
         button.disabled = true;
         generateButton.disabled = false;
@@ -232,7 +231,11 @@
     try {
       if (!await refreshFeedMonitor()) throw new Error('Ative o monitoramento do feed em todos os blogs conectados antes de usar a recomendação automática.');
       status.textContent = 'Preparando o prompt com suas escolhas…';
+      const selectedBlog = knownBlogs.find(blog => String(blog.id) === String($('blogSelect').value));
       const data = await api('/editorial/chatgpt-prompt', {
+        topic: $('topic').value,
+        targetBlog: selectedBlog?.name || '',
+        targetBlogUrl: selectedBlog?.url || '',
         dateMode: $('researchDateMode').value,
         date: $('researchDate').value,
         language: $('researchLanguage').value,
