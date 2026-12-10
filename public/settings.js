@@ -1,6 +1,7 @@
 (() => {
   const status = document.getElementById('mcpStatus');
   const owner = document.getElementById('mcpOwner');
+  const endpoint = document.getElementById('mcpEndpoint');
 
   async function loadMcpStatus() {
     try {
@@ -11,6 +12,7 @@
         ? 'Servidor MCP online. A autenticação individual por token está habilitada; crie uma credencial abaixo para conectar esta conta.'
         : 'Servidor MCP indisponível para autenticação individual.';
       status.style.color = data.configured ? '#027a48' : '#b54708';
+      if (endpoint) endpoint.textContent = 'Endpoint MCP: ' + window.location.origin + '/mcp';
     } catch {
       status.textContent = 'Não foi possível verificar o servidor MCP.';
       status.style.color = '#b42318';
