@@ -1054,7 +1054,7 @@ router.get('/integrations/google/analytics/properties', currentUser, async (req,
 router.get('/integrations/google/analytics/blogs', currentUser, async (req, res, next) => {
   try {
     const result = await query(
-      'SELECT id,name,url,ga4_property_id FROM blogs WHERE user_id=$1 ORDER BY name',
+      'SELECT id,name,url,ga4_property_id FROM blogs WHERE user_id=$1 AND is_active=TRUE ORDER BY name',
       [req.user.id]
     );
     res.setHeader('Cache-Control', 'no-store');
@@ -1077,7 +1077,7 @@ router.put('/integrations/google/analytics/blogs/:blogId', currentUser, requireC
         (propertyId !== null && !/^\d{5,}$/.test(propertyId))) {
       return res.status(400).json({ error: 'invalid_blog_or_property_id' });
     }
-    const owned = await query('SELECT id FROM blogs WHERE id=$1 AND user_id=$2', [blogId, req.user.id]);
+    const owned = await query('SELECT id FROM blogs WHERE id=$1 AND user_id=$2 AND is_active=TRUE', [blogId, req.user.id]);
     if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
 
     if (propertyId) {
@@ -1182,7 +1182,7 @@ router.post(
   requireCsrf,
   async (req, res, next) => {
     try {
-      const result = await bloggerSync.syncAllBlogs(req.user.id);
+      const result = await refreshBloggerCatalog(req.user.id);
       if (result.error) return res.status(result.error === 'subscription_not_active' ? 403 : 409).json({ error: result.error });
       const feedChecks = Number(result.failed_blogs || 0) === 0 ? await runEnabledFeedChecks(req.user.id) : { skipped: true, reason: 'partial_catalog_sync' };
       await audit(req.user.id, 'all_blogs_synced', {
@@ -1206,7 +1206,7 @@ router.get('/sync/status', currentUser, async (req, res, next) => {
                 sync_status, sync_started_at, last_successful_sync_at,
                 last_sync_error, sync_attempts,
                 last_sync_posts_count, last_sync_pages_count
-         FROM blogs WHERE user_id=$1 ORDER BY name ASC`,
+         FROM blogs WHERE user_id=$1 AND is_active=TRUE ORDER BY name ASC`,
         [req.user.id]
       ),
       query(
@@ -1237,7 +1237,7 @@ async function loadGa4PageviewsForPeriod(userId, blogId, type, {
   let blog;
   try {
     const result = await query(
-      'SELECT ga4_property_id FROM blogs WHERE id=$1 AND user_id=$2',
+      'SELECT ga4_property_id FROM blogs WHERE id=$1 AND user_id=$2 AND is_active=TRUE',
       [blogId, userId]
     );
     blog = result.rows[0];
@@ -1475,7 +1475,7 @@ router.get('/integrations/blogger/pageviews', currentUser, async (req, res, next
     }
 
     const owned = await query(
-      'SELECT id,name,url,blogger_blog_id FROM blogs WHERE id=$1 AND user_id=$2',
+      'SELECT id,name,url,blogger_blog_id FROM blogs WHERE id=$1 AND user_id=$2 AND is_active=TRUE',
       [blogId, req.user.id]
     );
     if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
@@ -2079,7 +2079,7 @@ router.get('/catalog', currentUser, async (req, res, next) => {
     }
 
     const owned = await query(
-      'SELECT id,name FROM blogs WHERE id=$1 AND user_id=$2',
+      'SELECT id,name FROM blogs WHERE id=$1 AND user_id=$2 AND is_active=TRUE',
       [blogId, req.user.id]
     );
     if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
@@ -2165,7 +2165,7 @@ router.get('/catalog', currentUser, async (req, res, next) => {
 router.get('/integrations/corrections/blogs', currentUser, async (req, res, next) => {
   try {
     const result = await query(
-      'SELECT id,name,url FROM blogs WHERE user_id=$1 ORDER BY name',
+      'SELECT id,name,url FROM blogs WHERE user_id=$1 AND is_active=TRUE ORDER BY name',
       [req.user.id]
     );
     res.setHeader('Cache-Control', 'no-store');
@@ -2178,7 +2178,7 @@ router.get('/integrations/corrections/overview', currentUser, async (req, res, n
     const blogId = String(req.query.blogId || '');
     if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
     const owned = await query(
-      'SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2',
+      'SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2 AND is_active=TRUE',
       [blogId, req.user.id]
     );
     if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
@@ -2236,7 +2236,7 @@ router.post('/integrations/corrections/prepare-batch', currentUser, requireCsrf,
       return res.status(400).json({ error: 'invalid_urls', message: 'Selecione de 1 a 100 URLs válidas.' });
     }
     const owned = await query(
-      'SELECT id,name FROM blogs WHERE id=$1 AND user_id=$2',
+      'SELECT id,name FROM blogs WHERE id=$1 AND user_id=$2 AND is_active=TRUE',
       [blogId, req.user.id]
     );
     if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
@@ -2375,7 +2375,7 @@ router.get('/integrations/blogger/settings', currentUser, async (req, res, next)
     if (!blogId) return res.status(400).json({ error: 'invalid_blog_id' });
 
     const owned = await query(
-      'SELECT id,blogger_blog_id,name,url FROM blogs WHERE id=$1 AND user_id=$2',
+      'SELECT id,blogger_blog_id,name,url FROM blogs WHERE id=$1 AND user_id=$2 AND is_active=TRUE',
       [blogId, req.user.id]
     );
     if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
@@ -2674,7 +2674,7 @@ router.get('/blogs/:blogId/feed-monitor', currentUser, async (req, res, next) =>
       return res.status(400).json({ error: 'invalid_blog_id' });
     }
     const owned = await query(
-      'SELECT id,name FROM blogs WHERE id=$1 AND user_id=$2',
+      'SELECT id,name FROM blogs WHERE id=$1 AND user_id=$2 AND is_active=TRUE',
       [req.params.blogId, req.user.id]
     );
     if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
