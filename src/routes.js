@@ -1993,7 +1993,7 @@ router.get('/editorial/drafts/:id/versions', currentUser, async (req, res, next)
       `SELECT v.version_no,v.created_at,v.snapshot
        FROM editorial_draft_versions v
        JOIN editorial_drafts d ON d.id=v.draft_id AND d.user_id=v.user_id
-       WHERE v.draft_id=$1 AND v.user_id=$2 AND EXISTS (SELECT 1 FROM editorial_drafts d JOIN blogs b ON b.id=d.blog_id AND b.user_id=d.user_id AND b.is_active=TRUE AND b.is_active=TRUE WHERE d.id=v.draft_id)
+       WHERE v.draft_id=$1 AND v.user_id=$2 AND EXISTS (SELECT 1 FROM editorial_drafts d JOIN blogs b ON b.id=d.blog_id AND b.user_id=d.user_id AND b.is_active=TRUE WHERE d.id=v.draft_id)
        ORDER BY v.version_no DESC LIMIT 50`,
       [id, req.user.id]
     );
@@ -2978,7 +2978,7 @@ router.post(
           p.content_html,
           p.content_text
          FROM posts p
-         JOIN blogs b ON b.id=p.blog_id
+         JOIN blogs b ON b.id=p.blog_id AND b.is_active=TRUE
          WHERE p.blog_id=$1
            AND p.user_id=$2
            AND b.user_id=$2`,
@@ -3562,7 +3562,7 @@ router.post(
                 b.blogger_blog_id
          FROM post_backups pb
          JOIN posts p ON p.id=pb.post_id
-         JOIN blogs b ON b.id=p.blog_id
+         JOIN blogs b ON b.id=p.blog_id AND b.is_active=TRUE
          WHERE pb.id=$1 AND pb.user_id=$2
            AND p.user_id=$2 AND b.user_id=$2
          FOR UPDATE OF pb, p`,
@@ -3726,7 +3726,7 @@ router.post(
                 b.blogger_blog_id
          FROM post_backups pb
          JOIN posts p ON p.id=pb.post_id
-         JOIN blogs b ON b.id=p.blog_id
+         JOIN blogs b ON b.id=p.blog_id AND b.is_active=TRUE
          WHERE pb.id=$1 AND pb.user_id=$2
            AND p.user_id=$2 AND b.user_id=$2
          FOR UPDATE OF pb, p`,
