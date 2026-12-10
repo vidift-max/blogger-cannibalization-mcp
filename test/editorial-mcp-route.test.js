@@ -5,12 +5,12 @@ process.env.DATABASE_URL ||= 'postgres://test:test@127.0.0.1:5432/test';
 
 const { handleEditorialMcp, syncMatchesCatalog } = await import('../src/editorial-mcp.js');
 
-test('MCP editorial catalog gate requires all nine connected blogs', () => {
+test('MCP editorial catalog gate supports all blogs or one explicitly selected Blogger', () => {
   const blogs = Array.from({ length: 9 }, (_, index) => ({ id: index + 1 }));
   const completeSync = { discovered_blogs: 9, total_blogs: 9, successful_blogs: 9, failed_blogs: 0 };
   assert.equal(syncMatchesCatalog(completeSync, blogs), true);
   assert.equal(syncMatchesCatalog(completeSync, blogs.slice(0, 8)), false);
-  assert.equal(syncMatchesCatalog({ ...completeSync, successful_blogs: 8, failed_blogs: 1 }, blogs), false);
+  assert.equal(syncMatchesCatalog({ ...completeSync, successful_blogs: 8, failed_blogs: 1 }, blogs), false);\n  const selected = [{ id: 12 }];\n  const selectedSync = { total_blogs: 1, successful_blogs: 1, failed_blogs: 0, results: [{ status: 'success' }] };\n  assert.equal(syncMatchesCatalog(selectedSync, selected, '12'), true);\n  assert.equal(syncMatchesCatalog(selectedSync, selected, '13'), false);\n  assert.equal(syncMatchesCatalog(selectedSync, blogs, '12'), false);
 });
 
 function response() {
