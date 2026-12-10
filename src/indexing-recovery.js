@@ -135,7 +135,7 @@ export function createIndexingRecoveryRouter({ currentUser, requireCsrf, query, 
       const due = await query(
         `SELECT s.user_id,s.blog_id,s.interval_hours,b.name,b.url
          FROM indexing_recovery_settings s
-         JOIN blogs b ON b.id=s.blog_id AND b.user_id=s.user_id
+         JOIN blogs b ON b.id=s.blog_id AND b.user_id=s.user_id AND b.is_active=TRUE
          JOIN user_subscriptions sub ON sub.user_id=s.user_id
          JOIN plans p ON p.plan_key=sub.plan_key AND p.active=TRUE
          WHERE s.automatic_recovery_enabled=TRUE
