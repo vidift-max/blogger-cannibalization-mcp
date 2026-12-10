@@ -1564,7 +1564,7 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
     if (!['article', 'page'].includes(contentType)) return res.status(400).json({ error: 'invalid_content_type' });
 
     const blogsResult = await query(
-      'SELECT id,name,url,sync_status,last_successful_sync_at,last_sync_posts_count,last_sync_pages_count FROM blogs WHERE user_id=$1 ORDER BY name',
+      'SELECT id,name,url,sync_status,last_successful_sync_at,last_sync_posts_count,last_sync_pages_count FROM blogs WHERE user_id=$1 AND is_active=TRUE ORDER BY name',
       [req.user.id]
     );
     if (!blogsResult.rowCount) return res.status(409).json({ error: 'no_connected_blogs' });
@@ -1582,14 +1582,14 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
       return res.status(409).json({
         error: 'editorial_catalog_not_ready',
         message: readiness.connected_blogs !== readiness.expected_blogs
-          ? 'Conecte os nove blogs antes de preparar o briefing editorial.'
-          : 'O catálogo de um ou mais blogs está desatualizado. Sincronize os nove blogs antes de preparar o briefing.',
+          ? 'Selecione um Blogger ativo antes de preparar o briefing editorial.'
+          : 'O catálogo de um ou mais blogs está desatualizado. Sincronize o Blogger ativo antes de preparar o briefing.',
         catalog: readiness
       });
     }
 
     // Enforce the feed-monitoring gate on the server, not only in the browser UI.
-    // Every connected blog must be enabled and have a completed analysis after activation.
+    // The single active Blogger must be enabled and have a completed analysis after activation.
     const monitorResult = await query(
       `SELECT b.id,b.name,
               CASE WHEN setting.event_type='feed_monitoring_enabled' THEN setting.created_at ELSE NULL END AS enabled_at,
@@ -1610,7 +1610,7 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
            AND event_type='feed_monitoring_check'
          ORDER BY created_at DESC,id DESC LIMIT 1
        ) checked ON TRUE
-       WHERE b.user_id=$1
+       WHERE b.user_id=$1 AND b.is_active=TRUE
        ORDER BY b.id`,
       [req.user.id]
     );
@@ -1641,7 +1641,7 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
       }).map(blog => ({ id: String(blog.id), name: blog.name }));
       return res.status(409).json({
         error: 'editorial_feed_monitoring_not_ready',
-        message: 'Ative o Monitoramento automático do feed e conclua a análise inicial nos nove blogs antes de preparar o pacote para Claude.',
+        message: 'Ative o Monitoramento automático do feed e conclua a análise inicial do Blogger ativo antes de preparar o pacote para Claude.',
         monitoring: { expected_blogs: readiness.expected_blogs, monitored_blogs: monitoredBlogs.length, blogs_pending: pending }
       });
     }
