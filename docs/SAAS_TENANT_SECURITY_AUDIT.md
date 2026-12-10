@@ -16,7 +16,7 @@ Validation PR: #165 (Draft), based on PR #164 (Draft).
 | Relational integrity | Several relationships previously enforced only numeric IDs, not same-owner relationships. | Composite constraints added; DB migration not yet applied |
 | MCP | New customer tokens are individually hashed, expiring, revocable, and resolve the tenant server-side. | Implemented in code; migration pending |
 | Plan limits | Blog, MCP credential, MCP request, PageSpeed run, and editorial draft quotas are server-side. | Entitlement foundation implemented |
-| Cloudflare scheduler | Existing internal sync still uses the legacy environment token and fixed owner ID. | Single-account scheduler; SaaS expansion pending |
+| Cloudflare scheduler | Internal cron endpoint now processes a bounded batch of active customer accounts, ordered by oldest catalog sync, with tenant-scoped refresh. It accepts a dedicated service token and temporarily accepts the old Render token for rotation. | Multi-tenant scheduler implemented; secret rotation and live Worker verification pending |
 | Billing | Plans, subscriptions, customers, idempotent event records, and usage counters exist. No checkout or verified payment webhook exists. | Not ready to charge customers |
 | Customer controls | Credential and entitlement APIs exist; customer-facing management screens are not complete. | UI pending |
 
@@ -26,7 +26,7 @@ Validation PR: #165 (Draft), based on PR #164 (Draft).
 - `correction_batch_items` receives an owner ID derived from its parent batch. The migration fails closed on orphaned or cross-tenant relationships; it does not delete or reassign content.
 - Migration `023_editorial_mcp_credentials.sql` adds per-user bearer credentials. Only SHA-256 hashes are stored; tokens expire, can be revoked, and record last use.
 - Authenticated users can create, list, and revoke their own MCP credentials. Plaintext is returned once at creation.
-- MCP requests and the read-only feed resolve the account from the validated credential. The legacy environment token remains temporarily for existing internal workflows.
+- MCP requests and the read-only feed resolve the account from the validated credential. The legacy environment token remains temporarily for existing internal workflows.\n- The Cloudflare scheduled sync endpoint no longer assumes one fixed owner ID: it processes up to five active customer accounts per run, using each account's own catalog and plan checks. A dedicated service token can be configured without immediately breaking the current Worker secret.
 - Migration `024_plans_subscriptions_usage.sql` seeds configurable plan entitlements and subscription/usage foundations without hard-coding prices or a payment provider.
 - New Google sign-ins receive a Free trial entitlement. Existing accounts with at least nine connected blogs are preserved on the Founder tier.
 - Server-side limits cover connected blogs, MCP credentials, monthly MCP requests, PageSpeed runs, and editorial drafts.
