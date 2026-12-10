@@ -352,7 +352,7 @@ function createServer(userId) {
   return server;
 }
 
-export async function handleEditorialMcp(req, res) {
+export async function handleEditorialMcp(req, res, queryFn = dbQuery) {
   if (!isEditorialMcpMethodAllowed(req.method)) {
     res.setHeader('Allow', 'POST');
     res.status(405).json({ error: 'method_not_allowed' });
@@ -364,7 +364,7 @@ export async function handleEditorialMcp(req, res) {
   }
   let authentication;
   try {
-    authentication = await authenticateEditorialMcpRequest(req, dbQuery);
+    authentication = await authenticateEditorialMcpRequest(req, queryFn);
   } catch (error) {
     console.error('[editorial-mcp-auth]', error?.code || 'credential_lookup_failed');
     res.status(503).json({ error: 'editorial_mcp_auth_unavailable' });
