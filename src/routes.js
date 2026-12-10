@@ -1974,7 +1974,7 @@ router.get('/editorial/drafts', currentUser, async (req, res, next) => {
     const result = await query(
       `SELECT d.id,d.blog_id,b.name AS blog_name,d.content_type,d.title,d.status,d.html_architecture_version_id,
               d.created_at,d.updated_at
-       FROM editorial_drafts d JOIN blogs b ON b.id=d.blog_id AND b.user_id=d.user_id
+       FROM editorial_drafts d JOIN blogs b ON b.id=d.blog_id AND b.user_id=d.user_id AND b.is_active=TRUE
        WHERE d.user_id=$1 AND d.status='draft'
        ORDER BY d.updated_at DESC,d.id DESC LIMIT 100`,
       [req.user.id]
@@ -1993,7 +1993,7 @@ router.get('/editorial/drafts/:id/versions', currentUser, async (req, res, next)
       `SELECT v.version_no,v.created_at,v.snapshot
        FROM editorial_draft_versions v
        JOIN editorial_drafts d ON d.id=v.draft_id AND d.user_id=v.user_id
-       WHERE v.draft_id=$1 AND v.user_id=$2 AND EXISTS (SELECT 1 FROM editorial_drafts d JOIN blogs b ON b.id=d.blog_id AND b.user_id=d.user_id AND b.is_active=TRUE WHERE d.id=v.draft_id)
+       WHERE v.draft_id=$1 AND v.user_id=$2 AND EXISTS (SELECT 1 FROM editorial_drafts d JOIN blogs b ON b.id=d.blog_id AND b.user_id=d.user_id AND b.is_active=TRUE AND b.is_active=TRUE WHERE d.id=v.draft_id)
        ORDER BY v.version_no DESC LIMIT 50`,
       [id, req.user.id]
     );
@@ -2015,7 +2015,7 @@ router.get('/editorial/drafts/:id', currentUser, async (req, res, next) => {
       `SELECT d.id,d.blog_id,b.name AS blog_name,b.url AS blog_url,d.content_type,d.title,
               d.slug_suggestion,d.meta_description,d.excerpt,d.content_json,d.rendered_html,
               d.sources,d.internal_link_suggestions,d.editorial_notes,d.custom_css,d.custom_js,d.asset_library_version_id,d.html_architecture_version_id,d.status,d.created_at,d.updated_at
-       FROM editorial_drafts d JOIN blogs b ON b.id=d.blog_id AND b.user_id=d.user_id
+       FROM editorial_drafts d JOIN blogs b ON b.id=d.blog_id AND b.user_id=d.user_id AND b.is_active=TRUE
        WHERE d.id=$1 AND d.user_id=$2`,
       [id, req.user.id]
     );
