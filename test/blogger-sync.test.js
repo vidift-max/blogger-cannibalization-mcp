@@ -223,3 +223,31 @@ test('sync skips a Blogger that became inactive before the sync worker starts', 
   assert.equal(bloggerContentCalls, 0);
   assert.ok(!statements.some(sql => sql.includes('INSERT INTO sync_runs')));
 });
+
+
+test('scheduled sync can refresh an inactive but tenant-owned Blogger without changing the active selection', async () => {
+  const seenSql = [];
+  const query = async (sql) => {
+    seenSql.push(sql);
+    if (sql.includes('SELECT p.max_blogs')) return { rowCount: 1, rows: [{ max_blogs: 9 }] };
+    if (sql.includes('SELECT blogger_blog_id FROM blogs')) return { rowCount: 1, rows: [{ blogger_blog_id: 'remote-inactive' }] };
+    if (sql.includes('SELECT id,blogger_blog_id,name,url FROM blogs')) return { rowCount: 1, rows: [{ id: 77, blogger_blog_id: 'remote-inactive', name: 'Inactive catalog', url: 'https://inactive.example' }] };
+    if (sql.includes('UPDATE blogs SET name=$1,url=$2')) return { rowCount: 1, rows: [{ id: 77, blogger_blog_id: 'remote-inactive', name: 'Inactive catalog', url: 'https://inactive.example' }] };
+    if (sql.includes('INSERT INTO sync_runs')) return { rowCount: 1, rows: [{ id: 99 }] };
+    return { rowCount: 0, rows: [] };
+  };
+  const pool = {
+    async connect() {
+      return { async query(sql) { seenSql.push(sql); if (sql.includes('FOR SHARE')) return { rowCount: 1, rows: [{ id: 77 }] }; return { rowCount: 0, rows: [] }; }, release() {} };
+    }
+  };
+  const service = createBloggerSyncService({
+    pool, query, authForUser: async () => ({}),
+    listBlogs: async () => [{ blogger_blog_id: 'remote-inactive', name: 'Inactive catalog', url: 'https://inactive.example' }],
+    listPosts: async () => [], listPages: async () => [], stripHtml: value => value
+  });
+  const result = await service.syncBlog(55, 'remote-inactive', { allowInactive: true });
+  assert.equal(result.successful_blogs, 1);
+  assert.ok(seenSql.some(sql => sql.includes('WHERE user_id=$1 AND blogger_blog_id=$2') && !sql.includes('is_active=TRUE')));
+  assert.ok(seenSql.some(sql => sql.includes('FOR SHARE') && !sql.includes('is_active=TRUE')));
+});
