@@ -43,18 +43,26 @@ export function createPageProposalsRouter({ pool, query, currentUser, requireCsr
   router.get('/page-proposals', currentUser, async (req,res,next) => {
     try {
       if(!await requirePageBackupSchema(res)) return;
-      const blogId = req.query.blogId ? parsePositiveBigIntId(req.query.blogId) : null;
-      if (req.query.blogId && !blogId) return res.status(400).json({error:'invalid_blog_id'});
-      const values=[req.user.id];
-      let filter='';
-      if (blogId) { values.push(blogId); filter=' AND p.blog_id=$2'; }
+      const requestedBlogId = req.query.blogId ? parsePositiveBigIntId(req.query.blogId) : null;
+      if (req.query.blogId && !requestedBlogId) return res.status(400).json({error:'invalid_blog_id'});
+      const active = await query(
+        'SELECT id FROM blogs WHERE user_id=$1 AND is_active=TRUE LIMIT 1',
+        [req.user.id]
+      );
+      if (!active.rowCount) return res.json({ proposals: [] });
+      const activeBlogId = String(active.rows[0].id);
+      if (requestedBlogId && String(requestedBlogId) !== activeBlogId) {
+        return res.status(404).json({ error: 'blog_not_found' });
+      }
       const result=await query(
         `SELECT pb.id,pb.page_id,pb.status,pb.change_count,pb.created_at,pb.applied_at,
                 pb.previous_html,pb.proposed_html,pb.previous_html_sha256,pb.proposed_html_sha256,
                 pb.integrity_version,p.title,p.url,p.blog_id
-         FROM page_backups pb JOIN pages p ON p.id=pb.page_id
-         WHERE pb.user_id=$1 AND p.user_id=$1${filter}
-         ORDER BY pb.id DESC LIMIT 100`, values);
+         FROM page_backups pb
+         JOIN pages p ON p.id=pb.page_id
+         JOIN blogs b ON b.id=p.blog_id AND b.user_id=p.user_id AND b.is_active=TRUE
+         WHERE pb.user_id=$1 AND p.user_id=$1 AND p.blog_id=$2
+         ORDER BY pb.id DESC LIMIT 100`, [req.user.id, activeBlogId]);
       res.setHeader('Cache-Control','no-store');
       return res.json({proposals:result.rows});
     } catch(error){ next(error); }
