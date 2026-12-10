@@ -6,7 +6,11 @@ test('editorial creation screen presents Claude first and ChatGPT research secon
   const html = await readFile(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
   const claude = html.indexOf('id="claudePrompt"');
   const chatgpt = html.indexOf('id="chatgptPrompt"');
+  const researchResult = html.indexOf('id="chatgptResearchResult"');
+  const refreshClaude = html.indexOf('id="refreshClaudeBriefWithChatGpt"');
   assert.ok(claude >= 0 && chatgpt > claude);
+  assert.ok(researchResult > chatgpt && refreshClaude > researchResult,
+    'the ChatGPT answer box and Claude refresh action must follow the ChatGPT prompt');
   for (const id of ['researchDateMode', 'researchDate', 'researchLanguage', 'researchCategory', 'researchContentType', 'researchMarket', 'generateChatGptPrompt']) {
     assert.match(html, new RegExp('id="' + id + '"'));
   }
