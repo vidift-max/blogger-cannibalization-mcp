@@ -455,7 +455,15 @@ export async function refreshBloggerCatalog(userId, bloggerBlogId = null) {
   const result = bloggerBlogId
     ? await bloggerSync.syncBlog(userId, bloggerBlogId)
     : await bloggerSync.syncAllBlogs(userId);
-  await runEnabledFeedChecks(userId, bloggerBlogId || null);
+  let feedCheckBlogId = null;
+  if (bloggerBlogId) {
+    const selected = await query(
+      'SELECT id FROM blogs WHERE user_id=$1 AND blogger_blog_id=$2',
+      [userId, bloggerBlogId]
+    );
+    feedCheckBlogId = selected.rows[0]?.id || null;
+  }
+  await runEnabledFeedChecks(userId, feedCheckBlogId);
   return result;
 }
 
