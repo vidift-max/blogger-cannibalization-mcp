@@ -395,15 +395,21 @@ async function runEnabledFeedChecks(userId, onlyBlogId = null) {
   );
   const results = [];
   for (const blog of enabled.rows) {
-    const posts = await query(
-      `SELECT id,title,url,content_html,content_text
+    const documents = await query(
+      `SELECT id,title,url,content_html,content_text,'article' AS document_type
        FROM posts
        WHERE user_id=$1 AND blog_id=$2
-       ORDER BY id`,
+       UNION ALL
+       SELECT id,title,url,content_html,content_text,'page' AS document_type
+       FROM pages
+       WHERE user_id=$1 AND blog_id=$2
+       ORDER BY document_type,id`,
       [userId, blog.id]
     );
-    const findings = analyzePosts(posts.rows);
-    const articles = posts.rows.length;
+    const findings = analyzePosts(documents.rows);
+    const articles = documents.rows.filter(item => item.document_type === 'article').length;
+    const pages = documents.rows.filter(item => item.document_type === 'page').length;
+    const totalDocuments = documents.rows.length;
     await query(
       `INSERT INTO analysis_runs(user_id,blog_id,result)
        VALUES($1,$2,$3)`,
@@ -412,15 +418,19 @@ async function runEnabledFeedChecks(userId, onlyBlogId = null) {
         monitored: true,
         source: 'feed_sync',
         articles,
+        pages,
+        totalDocuments,
         checked_at: new Date().toISOString()
       })]
     );
     await audit(userId, 'feed_monitoring_check', {
       blogId: String(blog.id),
       articles,
+      pages,
+      totalDocuments,
       findings: findings.length
     });
-    results.push({ blogId: blog.id, articles, findings: findings.length });
+    results.push({ blogId: blog.id, articles, pages, totalDocuments, findings: findings.length });
   }
   return results;
 }
@@ -1108,13 +1118,14 @@ router.post(
       );
       if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
       const result = await bloggerSync.syncBlog(req.user.id, owned.rows[0].blogger_blog_id);
+      const feedChecks = await runEnabledFeedChecks(req.user.id, blogId);
       await audit(req.user.id, 'single_blog_synced', {
         blogId: String(blogId),
         successfulBlogs: result.successful_blogs,
         failedBlogs: result.failed_blogs
       });
       res.setHeader('Cache-Control', 'no-store');
-      return res.json(result);
+      return res.json({ ...result, feedChecks });
     } catch (error) {
       next(error);
     }
