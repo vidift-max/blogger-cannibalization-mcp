@@ -67,7 +67,7 @@ export function createPageProposalsRouter({ pool, query, currentUser, requireCsr
       if(!pageId) return res.status(400).json({error:'invalid_page_id'});
       const result=await query(
         `SELECT p.id,p.title,p.url,p.blogger_page_id,p.content_html,p.availability_status,b.blogger_blog_id
-         FROM pages p JOIN blogs b ON b.id=p.blog_id
+         FROM pages p JOIN blogs b ON b.id=p.blog_id AND b.is_active=TRUE
          WHERE p.id=$1 AND p.user_id=$2 AND b.user_id=$2`,
         [pageId,req.user.id]);
       if(!result.rowCount) return res.status(404).json({error:'page_not_found'});
@@ -100,7 +100,7 @@ export function createPageProposalsRouter({ pool, query, currentUser, requireCsr
       if(!pageId) return res.status(400).json({error:'invalid_page_id'});
       const result=await query(
         `SELECT p.id,p.title,p.url,p.blogger_page_id,p.content_html,p.availability_status,b.blogger_blog_id
-         FROM pages p JOIN blogs b ON b.id=p.blog_id
+         FROM pages p JOIN blogs b ON b.id=p.blog_id AND b.is_active=TRUE
          WHERE p.id=$1 AND p.user_id=$2 AND b.user_id=$2`,
         [pageId,req.user.id]);
       if(!result.rowCount) return res.status(404).json({error:'page_not_found'});
@@ -145,7 +145,7 @@ export function createPageProposalsRouter({ pool, query, currentUser, requireCsr
       if(typeof proposed!=='string'||!proposed.trim()||proposed.length>1000000)
         return res.status(400).json({error:'invalid_html',message:'O HTML precisa ter até 1 MB.'});
       const pageResult=await query(
-        `SELECT p.*,b.blogger_blog_id FROM pages p JOIN blogs b ON b.id=p.blog_id
+        `SELECT p.*,b.blogger_blog_id FROM pages p JOIN blogs b ON b.id=p.blog_id AND b.is_active=TRUE
          WHERE p.id=$1 AND p.user_id=$2 AND b.user_id=$2 AND p.availability_status='available'`,
         [pageId,req.user.id]);
       if(!pageResult.rowCount) return res.status(404).json({error:'page_not_found_or_unavailable'});
@@ -185,7 +185,7 @@ export function createPageProposalsRouter({ pool, query, currentUser, requireCsr
         await client.query('BEGIN');
         const selected=await client.query(
           `SELECT pb.*,p.blogger_page_id,p.title,p.url,p.updated_at AS local_updated_at,b.blogger_blog_id
-           FROM page_backups pb JOIN pages p ON p.id=pb.page_id JOIN blogs b ON b.id=p.blog_id
+           FROM page_backups pb JOIN pages p ON p.id=pb.page_id JOIN blogs b ON b.id=p.blog_id AND b.is_active=TRUE
            WHERE pb.id=$1 AND pb.user_id=$2 AND p.user_id=$2 AND b.user_id=$2
            FOR UPDATE OF pb,p`,[id,req.user.id]);
         if(!selected.rowCount){await client.query('ROLLBACK');return res.status(404).json({error:'page_proposal_not_found'});}
@@ -257,7 +257,7 @@ export function createPageProposalsRouter({ pool, query, currentUser, requireCsr
       if(!id)return res.status(400).json({error:'invalid_proposal_id'});
       const selected=await query(
         `SELECT pb.*,p.blogger_page_id,p.title,p.url,b.blogger_blog_id FROM page_backups pb
-         JOIN pages p ON p.id=pb.page_id JOIN blogs b ON b.id=p.blog_id
+         JOIN pages p ON p.id=pb.page_id JOIN blogs b ON b.id=p.blog_id AND b.is_active=TRUE
          WHERE pb.id=$1 AND pb.user_id=$2 AND p.user_id=$2 AND b.user_id=$2`,[id,req.user.id]);
       if(!selected.rowCount)return res.status(404).json({error:'page_backup_not_found'});
       row=selected.rows[0];
