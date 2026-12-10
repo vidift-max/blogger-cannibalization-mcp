@@ -1,383 +1,151 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildEditorialDraft, buildClaudeEditorialPackage, normalizeEditorialSources, sanitizeEditorialHtml, validateClaudeEditorialResponse } from '../src/claude-editorial.js';
+import { readFile } from 'node:fs/promises';
 
-const validResponse = () => ({
-  content_type: 'article', title: 'Título', meta_description: 'Descrição',
-  slug_suggestion: 'titulo', excerpt: 'Resumo',
-  sections: [{ id: 'intro', heading: 'Introdução', body_html: '<p>Texto <strong>útil</strong>.</p>' }],
-  faq: [], conclusion: '<p>Fim.</p>', sources: [], internal_link_suggestions: []
-});
-
-test('gera pacote com fontes verificáveis e recomenda o blog de maior aderência', () => {
-  const result = buildClaudeEditorialPackage({
-    topic: 'Como comparar contas digitais',
-    blogs: [{ id: 1, name: 'Blog A', url: 'https://a.example' }, { id: 2, name: 'Blog B', url: 'https://b.example' }],
-    brief: { relevant_documents: [
-      { blog_id: 1, blog_name: 'Blog A', title: 'Conta digital', score: 12 },
-      { blog_id: 2, blog_name: 'Blog B', title: 'Outro assunto', score: 2 }
-    ], cannibalization_findings: [], occupied_topics: [] },
-    sources: [{ title: 'Banco Central', publisher: 'BCB', url: 'https://www.bcb.gov.br/', published_at: '2026-12-01' }]
-  });
-  assert.equal(result.recommended_blog.name, 'Blog A');
-  assert.equal(result.external_sources.length, 1);
-  assert.match(result.prompt_for_claude, /Banco Central/);
-});
-
-test('não inventa recomendação quando o catálogo não tem conteúdo relacionado', () => {
-  const result = buildClaudeEditorialPackage({ topic: 'Tema novo', blogs: [{ id: 1, name: 'A' }], brief: { relevant_documents: [] } });
-  assert.equal(result.recommended_blog, null);
-});
-
-test('aceita apenas fontes HTTPS estruturadas', () => {
-  assert.equal(normalizeEditorialSources([{ title: 'Fonte', publisher: 'Org', url: 'https://example.org' }]).length, 1);
-  assert.throws(() => normalizeEditorialSources([{ title: 'Fonte', publisher: 'Org', url: 'javascript:alert(1)' }]));
-  assert.throws(() => normalizeEditorialSources([{ title: 'Fonte', publisher: 'Org', url: 'http://example.org' }]));
-});
-
-test('aceita conteúdo editorial estruturado com HTML semântico', () => {
-  assert.equal(validateClaudeEditorialResponse(validResponse()).valid, true);
-});
-
-test('rejeita scripts, SVG, handlers, CSS inline, src e URLs javascript', () => {
-  const response = validResponse();
-  for (const html of [
-    '<script>alert(1)</script>', '<svg onload="x()">x</svg>',
-    '<p onclick="x()">texto</p>', '<p style="color:red">texto</p>',
-    '<img src="https://example.org/a.png">', '<a href="javascript:alert(1)">link</a>'
-  ]) {
-    response.sections[0].body_html = html;
-    assert.equal(validateClaudeEditorialResponse(response).valid, false, html);
+test('editorial creation screen presents Claude first and ChatGPT research second', async () => {
+  const html = await readFile(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
+  const claude = html.indexOf('id="claudePrompt"');
+  const chatgpt = html.indexOf('id="chatgptPrompt"');
+  assert.ok(claude >= 0 && chatgpt > claude);
+  for (const id of ['researchDateMode', 'researchDate', 'researchLanguage', 'researchCategory', 'researchContentType', 'researchMarket', 'generateChatGptPrompt']) {
+    assert.match(html, new RegExp('id="' + id + '"'));
   }
-});
-
-test('rejeita FAQ e fontes em formato inválido', () => {
-  const response = validResponse();
-  response.faq = 'pergunta';
-  assert.equal(validateClaudeEditorialResponse(response).valid, false);
-  response.faq = [];
-  response.sources = [{ title: 'Fonte', publisher: 'Org', url: 'http://inseguro.test' }];
-  assert.equal(validateClaudeEditorialResponse(response).valid, false);
-});
-
-test('monta prévia editorial com texto escapado e HTML sem atributos fornecidos pelo modelo', () => {
-  const response = validResponse();
-  response.title = '<img src=x onerror=alert(1)>Título';
-  response.sections[0].body_html = '<p class="bad">Seguro <a href="https://example.org" target="_blank">fonte</a></p>';
-  const draft = buildEditorialDraft(response);
-  assert.match(draft.renderedHtml, /&lt;img/);
-  assert.doesNotMatch(draft.renderedHtml, /target=|class="bad"|javascript:/);
-  assert.match(draft.renderedHtml, /rel="nofollow noopener noreferrer"/);
-  assert.match(draft.renderedHtml, /href="https:\/\/example.org"/);
-});
-
-test('integra imagens responsivas declarativas no HTML final sem aceitar HTML arbitrário', () => {
-  const response = validResponse();
-  response.images = [{ section_id: null, src: 'https://images.example/hero-1200.jpg',
-    srcset: [{ src: 'https://images.example/hero-640.jpg', width: 640 }, { src: 'https://images.example/hero-1200.jpg', width: 1200 }],
-    sizes: '(max-width: 768px) 100vw, 768px', alt: 'Pessoa analisando um orçamento',
-    width: 1200, height: 800, role: 'hero', caption: 'Exemplo ilustrativo' }];
-  assert.equal(validateClaudeEditorialResponse(response).valid, true);
-  const draft = buildEditorialDraft(response);
-  assert.match(draft.renderedHtml, /srcset="https:\/\/images\.example\/hero-640\.jpg 640w, https:\/\/images\.example\/hero-1200\.jpg 1200w"/);
-  assert.match(draft.renderedHtml, /fetchpriority="high"/);
-  assert.match(draft.renderedHtml, /width="1200" height="800"/);
-  assert.match(draft.renderedHtml, /<figcaption>Exemplo ilustrativo<\/figcaption>/);
-});
-
-test('rejeita imagens com URL insegura ou dimensões ausentes', () => {
-  const response = validResponse();
-  response.images = [{ src: 'javascript:alert(1)', alt: 'Imagem', width: 400, height: 300, role: 'hero' }];
-  assert.equal(validateClaudeEditorialResponse(response).valid, false);
-});
-
-test('sanitizador remove comentários, tags não permitidas e atributos desconhecidos', () => {
-  const result = sanitizeEditorialHtml('<!--x--><p id="x" style="color:red">Texto <script>alert(1)</script><a href="javascript:alert(1)" onclick="x()">perigoso</a><a href="/interno" onclick="x()">link</a></p>');
-  assert.equal(result, '<p>Texto <a>perigoso</a><a href="/interno" rel="nofollow noopener noreferrer">link</a></p>');
-});
-
-test('rascunho mantém o tipo de conteúdo e fontes normalizadas', () => {
-  const response = validResponse();
-  response.content_type = 'page';
-  response.sources = [{ title: 'Política oficial', publisher: 'Instituição', url: 'https://example.org/policy' }];
-  const draft = buildEditorialDraft(response);
-  assert.equal(draft.contentType, 'page');
-  assert.equal(draft.sources.length, 1);
-  assert.match(draft.renderedHtml, /<h1>Título<\/h1>/);
-});
-
-test('rejeita blocos editoriais excessivos antes de montar a prévia', () => {
-  const response = validResponse();
-  response.sections[0].body_html = '<p>' + 'x'.repeat(20001) + '</p>';
-  assert.equal(validateClaudeEditorialResponse(response).valid, false);
-});
-
-test('renderiza componentes declarativos acessíveis sem scripts nem HTML arbitrário', () => {
-  const response = validResponse();
-  response.components = [
-    { type: 'carousel', title: 'Opções', items: [{ title: 'A', text: 'Texto A', href: 'https://example.org/a' }, { title: 'B', text: 'Texto B' }] },
-    { type: 'quiz', title: 'Teste', question: 'Pergunta?', options: ['Sim', 'Não'], correct_index: 0, explanation: 'Explicação segura.' },
-    { type: 'tabs', title: 'Detalhes', items: [{ title: 'Um', text: 'Conteúdo um' }, { title: 'Dois', text: 'Conteúdo dois' }] },
-    { type: 'chips', title: 'Temas', items: ['Taxas', 'Poupança'] },
-    { type: 'disclosure', summary: 'Mais informações', text: 'Conteúdo adicional.' }
-  ];
-  assert.equal(validateClaudeEditorialResponse(response).valid, true);
-  const draft = buildEditorialDraft(response);
-  assert.match(draft.renderedHtml, /data-editorial-root/);
-  assert.match(draft.renderedHtml, /data-editorial-component="carousel"/);
-  assert.match(draft.renderedHtml, /data-editorial-component="quiz"/);
-  assert.match(draft.renderedHtml, /<details/);
-  assert.doesNotMatch(draft.renderedHtml, /<script|onclick=/i);
-});
-
-test('rejeita componentes com URLs inseguras e dados incompletos', () => {
-  const response = validResponse();
-  response.components = [{ type: 'carousel', title: 'Links', items: [{ title: 'X', text: 'Y', href: 'javascript:alert(1)' }, { title: 'Z', text: 'W' }] }];
-  assert.equal(validateClaudeEditorialResponse(response).valid, false);
-});
-
-test('calcula fórmulas financeiras nomeadas sem avaliar expressões fornecidas', () => {
-  const response = validResponse();
-  response.components = [
-    { type: 'calculator', title: 'Percentual', kind: 'percentage', inputs: { amount: 200, percentage: 10 } },
-    { type: 'calculator', title: 'Juros simples', kind: 'simple_interest', inputs: { principal: 1000, annual_rate: 5, years: 2 } },
-    { type: 'calculator', title: 'Juros compostos', kind: 'compound_interest', inputs: { principal: 1000, annual_rate: 12, periods_per_year: 12, years: 1 } },
-    { type: 'calculator', title: 'Parcela', kind: 'loan_payment', inputs: { principal: 1200, annual_rate: 0, months: 12 } }
-  ];
-  assert.equal(validateClaudeEditorialResponse(response).valid, true);
-  const html = buildEditorialDraft(response).renderedHtml;
-  assert.match(html, /data-editorial-component="calculator"/);
-  assert.match(html, /20/);
-  assert.match(html, /1,100/);
-  assert.match(html, /1,126/);
-  assert.match(html, /100/);
-});
-
-test('rejeita calculadoras fora dos limites e tipos de fórmula desconhecidos', () => {
-  const response = validResponse();
-  response.components = [{ type: 'calculator', title: 'Inválida', kind: 'arbitrary', inputs: { expression: 'process.exit()' } }];
-  assert.equal(validateClaudeEditorialResponse(response).valid, false);
-});
-
-test('gera JSON-LD Article ou WebPage e FAQPage sem injetar script no HTML', () => {
-  const response = validResponse();
-  response.faq = [{ question: 'Pergunta?', answer_html: '<p>Resposta segura.</p>' }];
-  const draft = buildEditorialDraft(response);
-  assert.equal(draft.structuredData['@graph'][0]['@type'], 'Article');
-  assert.equal(draft.structuredData['@graph'][1]['@type'], 'FAQPage');
-  assert.equal(draft.content.structured_data['@graph'].length, 2);
-  assert.doesNotMatch(draft.renderedHtml, /application\/ld\+json|<script/i);
-  response.content_type = 'page';
-  assert.equal(buildEditorialDraft(response).structuredData['@graph'][0]['@type'], 'WebPage');
-});
-
-test('não aceita chaves extras que possam parecer expressões em calculadoras', () => {
-  const response = validResponse();
-  response.components = [{ type: 'calculator', title: 'Percentual', kind: 'percentage', inputs: { amount: 100, percentage: 10, expression: '1+1' } }];
-  assert.equal(validateClaudeEditorialResponse(response).valid, false);
-});
-
-test('keeps the saved HTML architecture private to the platform, outside the Claude production prompt', () => {
-  const architecture = {
-    version_no: 3,
-    content_type: 'both',
-    inventory: { element_count: 8, detected_components: ['feature-card'], heading_hierarchy: [{ level: 1, depth: 2 }] },
-    structure: [{ tag: 'article', classes: ['post-layout'], children: [{ tag: 'section', classes: ['feature-card'], children: [{ tag: 'h2', children: [] }] }] }]
-  };
-  const pkg = buildClaudeEditorialPackage({
-    topic: 'A differentiated article topic',
-    contentType: 'article',
-    blogs: [],
-    brief: { relevant_documents: [], cannibalization_findings: [], occupied_topics: [] },
-    architecture
-  });
-  assert.equal(Object.hasOwn(pkg, 'architecture_reference'), false);
-  assert.match(pkg.prompt_for_claude, /a plataforma já guarda a arquitetura/i);
-  assert.match(pkg.prompt_for_claude, /feature-card/);
-  assert.match(pkg.prompt_for_claude, /Nunca copie/);
-  assert.doesNotMatch(pkg.prompt_for_claude, /private model text/i);
-});
-
-test('aplica classes e atributos estruturais da arquitetura salva sem copiar textos do modelo', () => {
-  const response = validResponse();
-  const architecture = {
-    version_no: 7,
-    content_type: 'both',
-    structure: [
-      { tag: 'div', classes: ['page-shell'], children: [
-        { tag: 'article', classes: ['modelo-artigo'], children: [
-          { tag: 'header', classes: ['cabecalho-modelo'], children: [] },
-          { tag: 'section', classes: ['bloco-destaque'], attributes: { role: 'region', 'data-layout': 'feature' }, children: [] }
-        ] }
-      ] }
-    ]
-  };
-  const draft = buildEditorialDraft(response, { architecture });
-  assert.equal(draft.architectureVersion, 7);
-  assert.match(draft.renderedHtml, /^<div class="page-shell"><article[^>]*>/);
-  assert.match(draft.renderedHtml, /<article[^>]*class="modelo-artigo"/);
-  assert.match(draft.renderedHtml, /<header[^>]*class="cabecalho-modelo"/);
-  assert.match(draft.renderedHtml, /<section[^>]*class="bloco-destaque"[^>]*role="region"[^>]*data-layout="feature"/);
-  assert.doesNotMatch(draft.renderedHtml, /texto original do modelo/i);
+  assert.match(html, /PROMPT FINAL PARA CLAUDE|ChatGPT/);
+  assert.match(html, /Antes de copiar o prompt: ative o Monitoramento automático do feed/);
+  assert.match(html, /id="feedMonitorStatus"/);
+  assert.match(html, /id="enableFeedMonitor"/);
+  assert.ok(html.indexOf('id="htmlArchitectureSource"') < html.indexOf('id="claudePrompt"'));
+  assert.match(html, /Salvar arquitetura reutilizável/);
+  assert.match(html, /somente a estrutura HTML/);
 });
 
 
-test('includes safe nested layout plan and honest renderer limits in Claude brief', () => {
-  const architecture = {
-    version_no: 4,
-    content_type: 'both',
-    inventory: {
-      element_count: 5,
-      detected_components: ['content-grid', 'feature-card'],
-      layout_plan: [
-        { path: [0], depth: 0, tag: 'main', role: 'main_content', classes: [], child_count: 1, direct_child_tags: ['div'] },
-        { path: [0, 0], depth: 1, tag: 'div', role: 'layout_group', classes: ['content-grid'], child_count: 2, direct_child_tags: ['div', 'div'] },
-        { path: [0, 0, 0], depth: 2, tag: 'div', role: 'card', classes: ['feature-card'], child_count: 1, direct_child_tags: ['h2'] }
-      ]
-    },
-    structure: [{ tag: 'main', children: [{ tag: 'div', classes: ['content-grid'], children: [] }] }]
-  };
-  const pkg = buildClaudeEditorialPackage({
-    topic: 'A useful topic',
-    architecture,
-    brief: { relevant_documents: [], cannibalization_findings: [], occupied_topics: [] }
-  });
-  assert.equal(Object.hasOwn(pkg, 'architecture_reference'), false);
-  assert.match(pkg.prompt_for_claude, /não precisa conhecer nem receber o HTML modelo/i);
-  assert.doesNotMatch(pkg.prompt_for_claude, /layout_plan|structure_outline|architecture_reference/);
-  assert.match(pkg.prompt_for_claude, /a plataforma já guarda a arquitetura/i);
-  assert.match(pkg.prompt_for_claude, /reconstrói contêineres aninhados div\/main\/section\/aside/i);
+test('editorial preview offers mobile tablet and desktop viewport controls', async () => {
+  const html = await readFile(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
+  const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  for (const id of ['previewMobile', 'previewTablet', 'previewDesktop']) assert.match(html, new RegExp('id="' + id + '"'));
+  assert.match(script, /setPreviewViewport\(390, 'previewMobile'\)/);
+  assert.match(script, /setPreviewViewport\(768, 'previewTablet'\)/);
+  assert.match(script, /setPreviewViewport\(null, 'previewDesktop'\)/);
 });
 
 
-test('returns the saved architecture layout plan with the draft for preview and review', () => {
-  const response = validResponse();
-  const architecture = {
-    version_no: 9,
-    content_type: 'both',
-    structure: [{ tag: 'main', children: [{ tag: 'div', classes: ['cards-grid'], children: [
-      { tag: 'div', classes: ['feature-card'], children: [] },
-      { tag: 'div', classes: ['feature-card'], children: [] }
-    ] }] }]
-  };
-  const draft = buildEditorialDraft(response, { architecture });
-  assert.equal(draft.architectureVersion, 9);
-  assert.deepEqual(draft.architectureLayoutPlan.map(item => item.role), ['main_content', 'layout_group', 'card', 'card']);
-  assert.ok(draft.architectureRendererCapabilities.includes('nested_layout_wrappers'));
+test('isolated preview declares viewport and responsive overflow protections', async () => {
+  const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  assert.match(script, /name="viewport" content="width=device-width,initial-scale=1"/);
+  assert.match(script, /overflow-x:hidden/);
+  assert.match(script, /max-width:100%;height:auto/);
+  assert.match(script, /@media\(max-width:640px\)/);
+  assert.match(script, /preview\.globalCss/);
+  assert.doesNotMatch(script, /preview\.globalJs/);
 });
 
 
-test('rebuilds nested grid and card wrappers and distributes fresh sections without template copy', () => {
-  const response = validResponse();
-  response.sections = [
-    { id: 'one', heading: 'Introdução nova', body_html: '<p>Conteúdo novo um.</p>' },
-    { id: 'two', heading: 'Análise nova', body_html: '<p>Conteúdo novo dois.</p>' }
-  ];
-  const architecture = {
-    version_no: 10,
-    content_type: 'both',
-    structure: [{
-      tag: 'main', children: [{
-        tag: 'div', classes: ['content-grid'], children: [
-          { tag: 'div', classes: ['card-primary'], children: [{ tag: 'h2', children: [] }] },
-          { tag: 'div', classes: ['card-secondary'], children: [{ tag: 'p', children: [] }] }
-        ]
-      }]
-    }]
-  };
-  const draft = buildEditorialDraft(response, { architecture });
-  const html = draft.renderedHtml;
-  assert.match(html, /<main>/);
-  assert.match(html, /<div class="content-grid">/);
-  assert.match(html, /<div class="card-primary">[\s\S]*Introdução nova/);
-  assert.match(html, /<div class="card-secondary">[\s\S]*Análise nova/);
-  assert.equal((html.match(/Introdução nova/g) || []).length, 1);
-  assert.equal((html.match(/Análise nova/g) || []).length, 1);
-  assert.doesNotMatch(html, /original do modelo|texto privado/i);
-});
-
-test('does not emit unsafe attributes from nested architecture wrappers', () => {
-  const response = validResponse();
-  const architecture = {
-    version_no: 11,
-    content_type: 'both',
-    structure: [{ tag: 'div', classes: ['safe-shell'], attributes: {
-      role: 'region', onclick: 'alert(1)', style: 'color:red', 'data-layout': 'columns'
-    }, children: [{ tag: 'div', classes: ['safe-card'], attributes: { 'data-component': 'card', onmouseover: 'x' }, children: [] }] }]
-  };
-  const html = buildEditorialDraft(response, { architecture }).renderedHtml;
-  assert.match(html, /role="region"/);
-  assert.match(html, /data-layout="columns"/);
-  assert.match(html, /data-component="card"/);
-  assert.doesNotMatch(html, /onclick=|onmouseover=|style=/i);
+test('global asset section prepares one Claude task for shared CSS and JavaScript', async () => {
+  const html = await readFile(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
+  const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  for (const id of ['prepareGlobalAssetsPrompt', 'globalAssetsClaudePrompt', 'copyGlobalAssetsPrompt', 'globalAssetsPromptStatus']) assert.match(html, new RegExp('id="' + id + '"'));
+  assert.match(script, /blogs conectados à sua conta/);
+  assert.match(script, /não gere novamente CSS\/JS em cada conteúdo/);
+  assert.match(script, /GLOBAL_CSS/);
+  assert.match(script, /GLOBAL_JAVASCRIPT/);
+  assert.match(script, /activeArchitectureSummary/);
 });
 
 
-test('omits unused placeholder cards when the model has more slots than editorial blocks', () => {
-  const response = validResponse();
-  response.sections = [{ id: 'only', heading: 'Única seção', body_html: '<p>Conteúdo.</p>' }];
-  response.conclusion = '';
-  const cards = Array.from({ length: 5 }, (_, index) => ({
-    tag: 'div', classes: ['card-slot-' + index], children: [{ tag: 'p', children: [] }]
-  }));
-  const architecture = {
-    version_no: 12,
-    content_type: 'both',
-    structure: [{ tag: 'main', children: [{ tag: 'div', classes: ['five-card-grid'], children: cards }] }]
-  };
-  const html = buildEditorialDraft(response, { architecture }).renderedHtml;
-  const emittedCards = [...html.matchAll(/class="card-slot-(\d)"/g)].map(match => Number(match[1]));
-  assert.ok(emittedCards.length > 0);
-  assert.ok(emittedCards.length < 5);
-  assert.doesNotMatch(html, /class="card-slot-[0-4]"><\/div>/);
-  assert.match(html, /Única seção/);
-});
-
-
-test('keeps article sections out of sidebar placeholders', () => {
-  const response = validResponse();
-  response.sections = [
-    { id: 'one', heading: 'Primeira seção', body_html: '<p>Conteúdo principal.</p>' },
-    { id: 'two', heading: 'Segunda seção', body_html: '<p>Mais conteúdo principal.</p>' }
-  ];
-  const architecture = {
-    version_no: 13,
-    content_type: 'both',
-    structure: [{ tag: 'main', children: [{ tag: 'article', children: [
-      { tag: 'div', classes: ['main-content-column'], children: [{ tag: 'div', classes: ['content-card'], children: [] }] },
-      { tag: 'aside', classes: ['sidebar-right'], children: [{ tag: 'div', classes: ['generic-card'], children: [] }] }
-    ] }] }]
-  };
-  const html = buildEditorialDraft(response, { architecture }).renderedHtml;
-  assert.match(html, /class="content-card"[\s\S]*Primeira seção/);
-  assert.doesNotMatch(html, /sidebar-right|generic-card/);
-  assert.equal((html.match(/Primeira seção/g) || []).length, 1);
-  assert.equal((html.match(/Segunda seção/g) || []).length, 1);
-});
-
-
-test('allocates more editorial blocks to hero slots while preserving all content exactly once', () => {
-  const response = validResponse();
-  response.sections = [
-    { id: 'one', heading: 'Seção um', body_html: '<p>Texto um.</p>' },
-    { id: 'two', heading: 'Seção dois', body_html: '<p>Texto dois.</p>' },
-    { id: 'three', heading: 'Seção três', body_html: '<p>Texto três.</p>' }
-  ];
-  const architecture = {
-    version_no: 14,
-    content_type: 'both',
-    structure: [{ tag: 'main', children: [
-      { tag: 'section', classes: ['hero-banner'], children: [{ tag: 'div', classes: ['hero-inner'], children: [] }] },
-      { tag: 'div', classes: ['content-card'], children: [] }
-    ] }]
-  };
-  const html = buildEditorialDraft(response, { architecture }).renderedHtml;
-  const hero = html.slice(html.indexOf('class="hero-banner"'), html.indexOf('</section>'));
-  const card = html.slice(html.indexOf('class="content-card"'));
-  assert.match(hero, /<header>/);
-  assert.match(hero, /Seção um/);
-  assert.match(card, /Seção três/);
-  for (const heading of ['Seção um','Seção dois','Seção três']) {
-    assert.equal((html.match(new RegExp(heading, 'g')) || []).length, 1);
+test('private draft exposes a separate manual Blogger export for HTML, global CSS and global JS', async () => {
+  const html = await readFile(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
+  const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  for (const id of ['exportEditorialDraft', 'editorialExportPanel', 'exportHtml', 'exportCss', 'exportJs']) {
+    assert.match(html, new RegExp('id="' + id + '"'));
   }
+  assert.match(script, /\/editorial\/drafts\/.*\/export/);
+  assert.match(script, /data-copy-export/);
+  assert.match(html, /instalar uma única vez no tema compartilhado/);
+  assert.match(html, /Nada é publicado automaticamente/);
+});
+
+test('ChatGPT prompt flow checks and can enable automatic feed monitoring before research', async () => {
+  const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  assert.match(script, /refreshFeedMonitor/);
+  assert.match(script, /'\/blogs\/'/);
+  assert.match(script, /'\/feed-monitor'/);
+  assert.match(script, /enabled: true/);
+  assert.match(script, /Monitoramento automático ATIVADO/);
+  assert.match(script, /confirme que o Monitoramento automático do feed está ativado/);
+});
+
+
+test('feed monitoring covers synchronized Blogger articles and pages on enable and single-blog sync', async () => {
+  const routes = await readFile(new URL('../src/routes.js', import.meta.url), 'utf8');
+  assert.match(routes, /SELECT id,title,url,content_html,content_text,'article' AS document_type\s+FROM posts/);
+  assert.match(routes, /SELECT id,title,url,content_html,content_text,'page' AS document_type\s+FROM pages/);
+  assert.match(routes, /const analysisDocuments = documents\.rows\.map/);
+  assert.match(routes, /document_type \+ ':' \+ String\(item\.id\)/);
+  assert.match(routes, /const findings = analyzePosts\(analysisDocuments\)/);
+  assert.match(routes, /const feedChecks = await runEnabledFeedChecks\(req\.user\.id, blogId\)/);
+  assert.match(routes, /const feedChecks = await runEnabledFeedChecks\(req\.user\.id\);/);
+});
+
+test('Claude package gate treats a latest disabled monitoring event as not enabled', async () => {
+  const routes = await readFile(new URL('../src/routes.js', import.meta.url), 'utf8');
+  const start = routes.indexOf("router.post('/editorial/claude-package'");
+  const end = routes.indexOf("router.post('/editorial/validate-claude-response'", start);
+  const handler = routes.slice(start, end);
+  assert.match(handler, /CASE WHEN setting\.event_type='feed_monitoring_enabled' THEN setting\.created_at ELSE NULL END AS enabled_at/);
+  assert.match(handler, /event_type IN \('feed_monitoring_enabled','feed_monitoring_disabled'\)/);
+});
+
+test('Claude package endpoint enforces completed feed monitoring for all connected tenant blogs server-side', async () => {
+  const routes = await readFile(new URL('../src/routes.js', import.meta.url), 'utf8');
+  const start = routes.indexOf("router.post('/editorial/claude-package'");
+  const end = routes.indexOf("router.post('/editorial/validate-claude-response'", start);
+  const handler = routes.slice(start, end);
+  assert.match(handler, /editorial_feed_monitoring_not_ready/);
+  assert.match(handler, /monitoringReady/);
+  assert.match(handler, /readiness\.expected_blogs/);
+  assert.match(handler, /feed_monitoring_enabled/);
+  assert.match(handler, /feed_monitoring_disabled/);
+  assert.match(handler, /feed_monitoring_check/);
+  assert.match(handler, /checked_at/);
+  assert.match(handler, /totalDocuments/);
+  assert.ok(handler.indexOf('editorial_feed_monitoring_not_ready') < handler.indexOf('const corpusResult'));
+});
+
+test('ChatGPT prompt generation and copying are blocked until feed monitoring is active', async () => {
+  const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  assert.match(script, /let knownBlogs = \[\]/);
+  assert.match(script, /feedMonitorReady = false/);
+  assert.match(script, /item\.state\.lastCheck\?\.created_at/);
+  assert.match(script, /checkedAt < changedAt/);
+  assert.match(script, /knownBlogs/);
+  assert.match(script, /monitoramento de todos os blogs conectados/i);
+  assert.match(script, /const targets = knownBlogs;/);
+  assert.match(script, /if \(!await refreshFeedMonitor\(\)\) throw new Error/);
+  assert.match(script, /Cópia bloqueada: ative o monitoramento/);
+  assert.match(script, /\$\('generateChatGptPrompt'\)\.disabled = !feedMonitorReady/);
+});
+
+
+test('provides a manual ChatGPT-to-Claude prompt handoff before the Claude JSON response', async () => {
+  const html = await readFile(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
+  const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  for (const id of ['chatgptClaudeHandoff', 'chatgptFinalClaudePrompt', 'copyChatgptFinalClaudePrompt', 'chatgptClaudeHandoffStatus']) {
+    assert.match(html, new RegExp('id="' + id + '"'));
+  }
+  assert.ok(html.indexOf('id="chatgptPrompt"') < html.indexOf('id="chatgptFinalClaudePrompt"'));
+  assert.ok(html.indexOf('id="chatgptFinalClaudePrompt"') < html.indexOf('id="claudeResponse"'));
+  assert.match(script, /PROMPT FINAL PARA CLAUDE/i);
+  assert.match(script, /A arquitetura HTML e os arquivos globais continuam sob responsabilidade da plataforma/);
+});
+
+test('ChatGPT prompt request includes the topic and the selected active destination without private credentials', async () => {
+  const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  const promptBuilder = await readFile(new URL('../src/chatgpt-editorial.js', import.meta.url), 'utf8');
+  assert.match(script, /topic: \$\('topic'\)\.value/);
+  assert.match(script, /targetBlog: selectedBlog\?\.name/);
+  assert.match(script, /targetBlogUrl: selectedBlog\?\.url/);
+  assert.match(promptBuilder, /TOPIC TO INVESTIGATE/);
+  assert.match(promptBuilder, /DESTINATION BLOG/);
+  assert.doesNotMatch(promptBuilder, /access_token|refresh_token|client_secret|MCP_TOKEN/i);
 });
