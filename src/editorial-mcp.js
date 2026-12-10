@@ -403,6 +403,9 @@ export async function handleEditorialMcp(req, res, queryFn = dbQuery) {
     res.status(401).json({ error: 'unauthorized' });
     return;
   }
+  if (!authentication.scopes?.includes('editorial:read')) {
+    return res.status(403).json({ error: 'credential_scope_insufficient' });
+  }
 
   try {
     await reserveMonthlyMcpRequest(queryFn, authentication.userId);
@@ -450,6 +453,7 @@ export async function handleReadOnlyEditorialFeed(req, res) {
     }
   }
   if (!authentication?.userId) return res.status(404).json({ error: 'not_found' });
+  if (!authentication.scopes?.includes('editorial:read')) return res.status(403).json({ error: 'credential_scope_insufficient' });
   const userId = authentication.userId;
   try {
     await reserveMonthlyMcpRequest(dbQuery, userId);
