@@ -87,6 +87,15 @@ test('feed monitoring covers synchronized Blogger articles and pages on enable a
   assert.match(routes, /const feedChecks = await runEnabledFeedChecks\(req\.user\.id\);/);
 });
 
+test('Claude package gate treats a latest disabled monitoring event as not enabled', async () => {
+  const routes = await readFile(new URL('../src/routes.js', import.meta.url), 'utf8');
+  const start = routes.indexOf("router.post('/editorial/claude-package'");
+  const end = routes.indexOf("router.post('/editorial/validate-claude-response'", start);
+  const handler = routes.slice(start, end);
+  assert.match(handler, /CASE WHEN setting\.event_type='feed_monitoring_enabled' THEN setting\.created_at ELSE NULL END AS enabled_at/);
+  assert.match(handler, /event_type IN \('feed_monitoring_enabled','feed_monitoring_disabled'\)/);
+});
+
 test('Claude package endpoint enforces completed feed monitoring for all nine blogs server-side', async () => {
   const routes = await readFile(new URL('../src/routes.js', import.meta.url), 'utf8');
   const start = routes.indexOf("router.post('/editorial/claude-package'");
