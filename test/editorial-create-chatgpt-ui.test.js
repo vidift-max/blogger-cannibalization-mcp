@@ -74,3 +74,13 @@ test('ChatGPT prompt flow checks and can enable automatic feed monitoring before
   assert.match(script, /Monitoramento automático ATIVADO/);
   assert.match(script, /confirme que o Monitoramento automático do feed está ativado/);
 });
+
+
+test('feed monitoring covers synchronized Blogger articles and pages on enable and single-blog sync', async () => {
+  const routes = await readFile(new URL('../src/routes.js', import.meta.url), 'utf8');
+  assert.match(routes, /SELECT id,title,url,content_html,content_text,'article' AS document_type\s+FROM posts/);
+  assert.match(routes, /SELECT id,title,url,content_html,content_text,'page' AS document_type\s+FROM pages/);
+  assert.match(routes, /const findings = analyzePosts\(documents\.rows\)/);
+  assert.match(routes, /const feedChecks = await runEnabledFeedChecks\(req\.user\.id, blogId\)/);
+  assert.match(routes, /const feedChecks = await runEnabledFeedChecks\(req\.user\.id\);/);
+});
