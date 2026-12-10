@@ -60,6 +60,7 @@
   </section>
   <section class="card editorial-card">
     <h2>1. Definir a pauta</h2>
+    <p class="muted">Escolha o tipo de conteúdo e o Blogger ativo que receberá o novo artigo ou página. A análise de canibalização continuará abrangendo todos os blogs da sua conta, independentemente do destino selecionado.</p>
     <div class="editorial-form">
       <label>Tipo de conteúdo<select id="contentType"><option value="article">Artigo</option><option value="page">Página</option></select></label>
       <label>Blog de destino<select id="blogSelect"><option value="">Recomendação automática</option></select></label>
@@ -92,7 +93,7 @@
   </section>
   <section id="chatgptPromptPanel" class="card editorial-card">
     <h2>3. Prompt para ChatGPT — pesquisa editorial</h2>
-    <p class="muted">Copie este prompt e envie ao ChatGPT. Ele deverá consultar primeiro o Blogger Editorial Central MCP, examinar o catálogo atualizado de artigos e páginas e somente depois pesquisar notícias externas. Após sua escolha, ele devolverá um prompt final pronto para você usar no Claude.</p>
+    <p class="muted">Copie este prompt e envie ao ChatGPT. Antes da primeira utilização, o usuário precisa conectar o Blogger Editorial Central MCP à própria conta do ChatGPT e autorizar o acesso. A autorização identifica a conta do cliente; o prompt não contém tokens, senhas ou credenciais. O ChatGPT consulta todos os blogs conectados a essa conta antes de pesquisar notícias externas. Depois da escolha da pauta, ele entrega o bloco PROMPT FINAL PARA CLAUDE.</p>
     <aside id="feedMonitorReminder" class="notice" role="status" aria-live="polite">
       <strong>Antes de copiar o prompt: ative o Monitoramento automático do feed.</strong>
       <p>O monitoramento automático verifica os artigos e páginas de todos os blogs conectados à sua conta. A análise do ChatGPT usa esse catálogo completo; o Blogger ativo define somente onde o novo conteúdo será criado.</p>
