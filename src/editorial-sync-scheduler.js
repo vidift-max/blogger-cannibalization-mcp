@@ -8,17 +8,17 @@ export async function runEditorialSyncBatch({
   }
   const limit = Math.min(10, Math.max(1, Math.trunc(Number(batchSize) || 5)));
   const candidates = await query(
-    `SELECT b.user_id, MIN(b.synced_at) AS oldest_sync
+    `SELECT b.user_id, b.id AS blog_id, b.synced_at AS oldest_sync
      FROM blogs b
      JOIN user_subscriptions s ON s.user_id=b.user_id
      JOIN plans p ON p.plan_key=s.plan_key AND p.active=TRUE
-     WHERE (
-       s.status='active'
-       OR (s.status='trialing' AND (s.current_period_end IS NULL OR s.current_period_end>now()))
-       OR (s.status IN ('past_due','canceled') AND s.current_period_end>now())
-     )
-     GROUP BY b.user_id
-     ORDER BY oldest_sync NULLS FIRST,b.user_id
+     WHERE b.is_active=TRUE
+       AND (
+         s.status='active'
+         OR (s.status='trialing' AND (s.current_period_end IS NULL OR s.current_period_end>now()))
+         OR (s.status IN ('past_due','canceled') AND s.current_period_end>now())
+       )
+     ORDER BY b.synced_at NULLS FIRST,b.user_id
      LIMIT $1`,
     [limit]
   );
@@ -26,9 +26,11 @@ export async function runEditorialSyncBatch({
   for (const candidate of candidates.rows) {
     const userId = Number(candidate.user_id);
     try {
-      const result = await refresh(userId);
+      const blogId = String(candidate.blog_id);
+      const result = await refresh(userId, blogId);
       results.push({
         user_id: userId,
+        blog_id: blogId,
         status: result?.error ? 'error' : Number(result?.failed_blogs || 0) > 0 ? 'partial' : 'success',
         error: result?.error || null,
         total_blogs: Number(result?.total_blogs || 0),
