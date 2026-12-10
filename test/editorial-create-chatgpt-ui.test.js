@@ -80,7 +80,9 @@ test('feed monitoring covers synchronized Blogger articles and pages on enable a
   const routes = await readFile(new URL('../src/routes.js', import.meta.url), 'utf8');
   assert.match(routes, /SELECT id,title,url,content_html,content_text,'article' AS document_type\s+FROM posts/);
   assert.match(routes, /SELECT id,title,url,content_html,content_text,'page' AS document_type\s+FROM pages/);
-  assert.match(routes, /const findings = analyzePosts\(documents\.rows\)/);
+  assert.match(routes, /const analysisDocuments = documents\.rows\.map/);
+  assert.match(routes, /document_type \+ ':' \+ String\(item\.id\)/);
+  assert.match(routes, /const findings = analyzePosts\(analysisDocuments\)/);
   assert.match(routes, /const feedChecks = await runEnabledFeedChecks\(req\.user\.id, blogId\)/);
   assert.match(routes, /const feedChecks = await runEnabledFeedChecks\(req\.user\.id\);/);
 });
@@ -89,7 +91,7 @@ test('ChatGPT prompt generation and copying are blocked until feed monitoring is
   const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
   assert.match(script, /let knownBlogs = \[\]/);
   assert.match(script, /feedMonitorReady = false/);
-  assert.match(script, /item\\.state\\.lastCheck\\?\\.created_at/);
+  assert.match(script, /item\.state\.lastCheck\?\.created_at/);
   assert.match(script, /checkedAt < changedAt/);
   assert.match(script, /knownBlogs/);
   assert.match(script, /recomendação automática exige todos os blogs ativos/i);
