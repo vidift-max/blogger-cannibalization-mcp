@@ -439,13 +439,15 @@ export function createCorrectionBatchesRouter({
               batch_id,
               post_id,
               status,
-              original_html
+              original_html,
+              user_id
             )
             VALUES (
               $1,
               $2,
               'pending',
-              $3
+              $3,
+              $4
             )
             ON CONFLICT (batch_id, post_id)
             DO NOTHING
@@ -454,7 +456,8 @@ export function createCorrectionBatchesRouter({
             [
               batchId,
               post.id,
-              post.content_html || ''
+              post.content_html || '',
+              req.user.id
             ]
           );
 
