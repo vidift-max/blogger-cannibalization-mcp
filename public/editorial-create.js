@@ -108,6 +108,7 @@
         const option = document.createElement('option');
         option.value = blog.id;
         option.textContent = blog.name || blog.url || 'Blog ' + blog.id;
+        option.dataset.blogUrl = blog.url || '';
         select.appendChild(option);
       }
     } catch { $('packageStatus').textContent = 'Não foi possível carregar os blogs. Atualize a página e tente novamente.'; }
@@ -210,11 +211,17 @@
   $('generateChatGptPrompt').addEventListener('click', async () => {
     const status = $('chatgptPromptStatus');
     $('generateChatGptPrompt').disabled = true;
-    status.textContent = 'Confirmando o monitoramento antes de preparar o prompt…';
+    status.textContent = 'Confirmando o monitoramento do Blogger selecionado antes de preparar o prompt…';
     try {
+      const selectedBlogId = $('blogSelect').value;
+      const selectedBlogOption = $('blogSelect').selectedOptions?.[0];
+      if (!selectedBlogId || !selectedBlogOption) throw new Error('Selecione o Blogger de destino antes de preparar o prompt.');
       if (!await refreshFeedMonitor()) throw new Error('Ative o monitoramento do feed para o blog selecionado ou para todos os blogs quando usar recomendação automática.');
       status.textContent = 'Preparando o prompt com suas escolhas…';
       const data = await api('/editorial/chatgpt-prompt', {
+        blogId: selectedBlogId,
+        blogName: selectedBlogOption.textContent.trim(),
+        blogUrl: selectedBlogOption.dataset.blogUrl || '',
         dateMode: $('researchDateMode').value,
         date: $('researchDate').value,
         language: $('researchLanguage').value,
@@ -224,7 +231,7 @@
         extraInstructions: $('researchExtra').value
       });
       $('chatgptPrompt').value = data.prompt_for_chatgpt;
-      status.textContent = 'Prompt pronto. Confirme que o Monitoramento automático do feed está ativado. Depois, copie e envie ao ChatGPT; ele deverá consultar o catálogo pelo MCP antes de pesquisar notícias externas.';
+      status.textContent = 'Prompt pronto. Copie e envie ao ChatGPT. O prompt exige consulta MCP somente ao Blogger selecionado antes de pesquisar notícias externas.';
     } catch (error) {
       status.textContent = error.message;
     } finally {
@@ -272,23 +279,25 @@
     $('packageStatus').textContent = 'Consultando artigos e páginas do catálogo…';
     $('briefPanel').hidden = true;
     try {
+      const selectedBlogId = $('blogSelect').value;
+      if (!selectedBlogId) throw new Error('Selecione o Blogger de destino antes de preparar o pacote.');
       const data = await api('/editorial/claude-package', {
         topic, contentType: $('contentType').value,
-        blogId: $('blogSelect').value || undefined,
+        blogId: selectedBlogId,
         sources
       });
       const pkg = data.package;
       $('claudePrompt').value = pkg.prompt_for_claude;
-      $('catalogSummary').textContent = data.catalog.documents + ' conteúdos analisados em ' + data.catalog.blogs + ' blogs conectados. Fontes externas incluídas: ' + pkg.external_sources.length + '. Blogs que precisam de sincronização: ' + data.catalog.blogs_needing_sync + '.';
+      $('catalogSummary').textContent = data.catalog.documents + ' conteúdos analisados somente em ' + data.catalog.selected_blog.name + '. Fontes externas incluídas: ' + pkg.external_sources.length + '. Blogs que precisam de sincronização: ' + data.catalog.blogs_needing_sync + '.';
       $('briefSummary').replaceChildren();
       const recommendation = document.createElement('p');
-      recommendation.textContent = 'Blog recomendado: ' + (pkg.recommended_blog?.name || 'selecione após revisar o briefing');
+      recommendation.textContent = 'Blogger de destino: ' + (pkg.recommended_blog?.name || 'Blogger selecionado');
       const related = document.createElement('p');
       related.textContent = 'Conteúdos relacionados encontrados: ' + pkg.related_documents.length;
       const conflicts = document.createElement('p');
       conflicts.textContent = 'Alertas de canibalização: ' + pkg.cannibalization_findings.length;
       const sync = document.createElement('p');
-      sync.textContent = 'Sincronização: ' + data.catalog.sync.map(blog => blog.name + ' — ' + (blog.fresh ? 'atualizado' : 'precisa sincronizar')).join(' | ');
+      sync.textContent = 'Sincronização do Blogger selecionado: ' + data.catalog.sync.map(blog => blog.name + ' — ' + (blog.fresh ? 'atualizado' : 'precisa sincronizar')).join(' | ');
       const sourceSummary = document.createElement('p');
       sourceSummary.textContent = 'Fontes externas: ' + (pkg.external_sources.length ? pkg.external_sources.map(source => source.publisher + ': ' + source.title).join(' | ') : 'nenhuma fonte fornecida; a redação deverá sinalizar fatos que exigem pesquisa');
       $('briefSummary').append(recommendation, related, conflicts, sync, sourceSummary);
