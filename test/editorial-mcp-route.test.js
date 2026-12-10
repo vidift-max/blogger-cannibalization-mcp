@@ -3,7 +3,15 @@ import assert from 'node:assert/strict';
 
 process.env.DATABASE_URL ||= 'postgres://test:test@127.0.0.1:5432/test';
 
-const { handleEditorialMcp } = await import('../src/editorial-mcp.js');
+const { handleEditorialMcp, syncMatchesCatalog } = await import('../src/editorial-mcp.js');
+
+test('MCP editorial catalog gate requires all nine connected blogs', () => {
+  const blogs = Array.from({ length: 9 }, (_, index) => ({ id: index + 1 }));
+  const completeSync = { discovered_blogs: 9, total_blogs: 9, successful_blogs: 9, failed_blogs: 0 };
+  assert.equal(syncMatchesCatalog(completeSync, blogs), true);
+  assert.equal(syncMatchesCatalog(completeSync, blogs.slice(0, 8)), false);
+  assert.equal(syncMatchesCatalog({ ...completeSync, successful_blogs: 8, failed_blogs: 1 }, blogs), false);
+});
 
 function response() {
   return {
