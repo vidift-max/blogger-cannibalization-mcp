@@ -4,13 +4,15 @@ import { buildChatGptEditorialPrompt } from '../src/chatgpt-editorial.js';
 
 test('builds a ChatGPT prompt with editorial choices and mandatory MCP gate', () => {
   const result = buildChatGptEditorialPrompt({
-    topic: 'US consumer credit trends', targetBlog: 'Smart Travel Finance', targetBlogUrl: 'https://smarttravelfinance.com',
+    topic: 'US consumer credit trends', targetBlog: 'Smart Travel Finance', targetBlogUrl: 'https://smarttravelfinance.com', outputType: 'page',
     dateMode: 'specific', date: '2026-12-09', language: 'English',
     category: 'Finance', contentType: 'analysis', market: 'United States'
   });
   assert.equal(result.selections.specific_date, '2026-12-09');
   assert.equal(result.selections.topic, 'US consumer credit trends');
   assert.equal(result.selections.target_blog, 'Smart Travel Finance');
+  assert.equal(result.selections.destination_content_type, 'page');
+  assert.match(result.prompt_for_chatgpt, /DESTINATION CONTENT TYPE: page/);
   assert.match(result.prompt_for_chatgpt, /get_editorial_brief/);
   assert.match(result.prompt_for_chatgpt, /articles AND pages/);
   assert.match(result.prompt_for_chatgpt, /brief\.relevant_documents/);
