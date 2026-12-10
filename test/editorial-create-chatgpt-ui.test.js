@@ -154,9 +154,9 @@ test('ChatGPT research prompt resolves Blogger identity from the authenticated a
 
 test('changing the selected Blogger clears prompts, research context and preview state', async () => {
   const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
-  const start = script.indexOf("$('blogSelect').addEventListener('change'");
+  const start = script.indexOf('function invalidateEditorialSelectionState');
   const end = script.indexOf("$('enableFeedMonitor').addEventListener", start);
-  const handler = script.slice(start, end);
+  const invalidation = script.slice(start, end);
   for (const expression of [
     /\$\('chatgptPrompt'\)\.value = ''/,
     /\$\('chatgptResearchResult'\)\.value = ''/,
@@ -165,10 +165,17 @@ test('changing the selected Blogger clears prompts, research context and preview
     /\$\('briefPanel'\)\.hidden = true/,
     /validatedContent = null/,
     /currentDraftId = null/,
-    /\$\('previewPanel'\)\.hidden = true/,
-    /refreshFeedMonitor\(\)/
-  ]) assert.match(handler, expression);
-  assert.match(handler, /prevent cross-blog reuse/);
+    /\$\('previewPanel'\)\.hidden = true/
+  ]) assert.match(invalidation, expression);
+  assert.match(invalidation, /prevent cross-blog reuse|Blogger alterado/);
+  assert.match(invalidation, /\$\('blogSelect'\)\.addEventListener\('change'/);
+  assert.match(invalidation, /refreshFeedMonitor\(\)/);
+});
+
+test('changing topic, content type or research filters invalidates stale ChatGPT results', async () => {
+  const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  assert.match(script, /for \(const id of \['topic','contentType','researchDateMode','researchDate','researchLanguage','researchCategory','researchContentType','researchMarket','researchExtra'\]\)/);
+  assert.match(script, /invalidateEditorialSelectionState\('As opções de pesquisa foram alteradas\.'\)/);
 });
 
 test('sends the pasted ChatGPT result into the Claude package refresh action', async () => {
