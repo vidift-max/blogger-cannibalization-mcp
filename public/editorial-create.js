@@ -248,6 +248,7 @@
         blogId: selectedBlogId,
         blogName: selectedBlogOption.textContent.trim(),
         blogUrl: selectedBlogOption.dataset.blogUrl || '',
+        topic: $('topic').value.trim(),
         dateMode: $('researchDateMode').value,
         date: $('researchDate').value,
         language: $('researchLanguage').value,
