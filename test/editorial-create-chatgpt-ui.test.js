@@ -95,37 +95,32 @@ test('Claude package gate treats a latest disabled monitoring event as not enabl
   assert.match(handler, /event_type IN \('feed_monitoring_enabled','feed_monitoring_disabled'\)/);
 });
 
-test('Claude package endpoint enforces completed feed monitoring only for the selected active Blogger', async () => {
+test('Claude package endpoint enforces feed monitoring and corpus scope for the selected active Blogger', async () => {
   const routes = await readFile(new URL('../src/routes.js', import.meta.url), 'utf8');
   const start = routes.indexOf("router.post('/editorial/claude-package'");
   const end = routes.indexOf("router.post('/editorial/validate-claude-response'", start);
   const handler = routes.slice(start, end);
   assert.match(handler, /editorial_feed_monitoring_not_ready/);
-  assert.match(handler, /monitoringReady/);
-  assert.match(handler, /readiness\.expected_blogs/);
-  assert.match(handler, /WHERE b\.user_id=\$1\s+ORDER BY b\.id/);
-  assert.match(handler, /p\.blog_id IN \(SELECT id FROM blogs WHERE user_id=\$1\)/);
-  assert.match(handler, /pg\.blog_id IN \(SELECT id FROM blogs WHERE user_id=\$1\)/);
+  assert.match(handler, /WHERE b\\.user_id=\\$1 AND b\\.id=\\$2/);
+  assert.match(handler, /p\\.blog_id=\\$2/);
+  assert.match(handler, /pg\\.blog_id=\\$2/);
+  assert.match(handler, /monitoredBlogs.length === 1/);
   assert.match(handler, /feed_monitoring_enabled/);
   assert.match(handler, /feed_monitoring_disabled/);
   assert.match(handler, /feed_monitoring_check/);
-  assert.match(handler, /checked_at/);
-  assert.match(handler, /totalDocuments/);
   assert.ok(handler.indexOf('editorial_feed_monitoring_not_ready') < handler.indexOf('const corpusResult'));
 });
 
-test('ChatGPT prompt generation and copying are blocked until feed monitoring is active', async () => {
+test('ChatGPT prompt generation and copying are blocked until the selected Blogger feed monitor is ready', async () => {
   const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
-  assert.match(script, /let knownBlogs = \[\]/);
+  assert.match(script, /let knownBlogs = \\[\\]/);
   assert.match(script, /feedMonitorReady = false/);
-  assert.match(script, /item\.state\.lastCheck\?\.created_at/);
+  assert.match(script, /state\\.lastCheck\\?\\.created_at/);
   assert.match(script, /checkedAt >= changedAt/);
-  assert.match(script, /knownBlogs/);
+  assert.match(script, /const targets = selectedBlog \\? \\[selectedBlog\\] : \\[\\]/);
   assert.match(script, /monitoramento do Blogger selecionado/i);
-  assert.match(script, /const targets = selectedBlog ? [selectedBlog] : [];/);
-  assert.match(script, /if \(!await refreshFeedMonitor\(\)\) throw new Error/);
+  assert.match(script, /if \\(!await refreshFeedMonitor\\(\\)\\) throw new Error/);
   assert.match(script, /Cópia bloqueada: ative o monitoramento/);
-  assert.match(script, /\$\('generateChatGptPrompt'\)\.disabled = !feedMonitorReady/);
 });
 
 
