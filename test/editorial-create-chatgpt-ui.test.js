@@ -125,6 +125,16 @@ test('Claude package endpoint enforces completed feed monitoring only for select
   assert.ok(handler.indexOf('editorial_feed_monitoring_not_ready') < handler.indexOf('const corpusResult'));
 });
 
+test('architecture analysis summarizes detected features without retaining template code or URLs', async () => {
+  const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  assert.match(script, /\['has_hero_image', 'imagem principal'\]/);
+  assert.match(script, /\['has_image_preload', 'preload da imagem principal'\]/);
+  assert.match(script, /\['has_carousel', 'carrossel'\]/);
+  assert.match(script, /\['has_quiz', 'quiz'\]/);
+  assert.match(script, /\['has_interactive_scripts', 'scripts interativos'\]/);
+  assert.match(script, /\['has_responsive_rules', 'regras responsivas'\]/);
+  assert.match(script, /Nenhum texto editorial, código, link ou URL do modelo foi armazenado/);
+});
 test('ChatGPT prompt generation and copying are blocked until feed monitoring is active', async () => {
   const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
   assert.match(script, /let knownBlogs = \[\]/);
