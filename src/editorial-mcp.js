@@ -162,7 +162,6 @@ function createServer(userId) {
     description: "Lists only the Blogger selected as active by the authenticated account and its latest sync state.",
     inputSchema: {}
   }, async () => {
-    const userId = userId;
     const { blogs } = await loadCorpus(userId);
     return result({ total: blogs.length, blogs });
   });
@@ -172,7 +171,6 @@ function createServer(userId) {
     description: 'Returns per-blog synchronization timestamps, failures, and recent sync attempts.',
     inputSchema: {}
   }, async () => {
-    const userId = userId;
     const [blogs, runs] = await Promise.all([
       dbQuery(
         `SELECT id, blogger_blog_id, name, synced_at, sync_status,
@@ -195,7 +193,6 @@ function createServer(userId) {
     description: "Synchronizes only the authenticated account's active Blogger. A supplied blog_id must identify that same active blog. Preserves historical records for missing Blogger documents.",
     inputSchema: { blog_id: z.string().min(1).max(200).optional() }
   }, async ({ blog_id }) => {
-    const userId = userId;
     const refreshed = await refreshBloggerCatalog(userId, blog_id || null);
     return result(refreshed);
   });
@@ -208,7 +205,6 @@ function createServer(userId) {
       limit: z.number().int().min(1).max(MAX_RESULTS).optional()
     }
   }, async ({ query: text, limit }) => {
-    const userId = userId;
     const { blogs, corpus, refreshed_at } = await refreshAndLoadCorpus(userId);
     const matches = selectEditorialContext(corpus, text, limit || 12);
     return result({
@@ -232,7 +228,6 @@ function createServer(userId) {
       document_type: z.enum(['article', 'page'])
     }
   }, async ({ document_id, document_type }) => {
-    const userId = userId;
     const { blogs, corpus, refreshed_at } = await refreshAndLoadCorpus(userId);
     const item = getDocument(corpus, document_type, document_id);
     if (!item) return result({ error: 'document_not_found' });
@@ -252,7 +247,6 @@ function createServer(userId) {
       limit: z.number().int().min(1).max(MAX_RESULTS).optional()
     }
   }, async ({ document_id, document_type, limit }) => {
-    const userId = userId;
     const { blogs, corpus, refreshed_at } = await refreshAndLoadCorpus(userId);
     const source = getDocument(corpus, document_type, document_id);
     if (!source) return result({ error: 'document_not_found' });
@@ -273,7 +267,6 @@ function createServer(userId) {
       title: z.string().max(300).optional()
     }
   }, async ({ query: queryText, title }) => {
-    const userId = userId;
     const { blogs, corpus, refreshed_at, sync } = await refreshAndLoadCorpus(userId);
     const brief = buildEditorialBrief({ corpus, query: queryText, sourceTitle: title || '', limit: 12 });
     const freshness = corpusFreshness(blogs);
@@ -298,7 +291,6 @@ function createServer(userId) {
       source_title: z.string().max(300).optional()
     }
   }, async ({ topic, source_title }) => {
-    const userId = userId;
     const { blogs, corpus, refreshed_at, sync } = await refreshAndLoadCorpus(userId);
     const brief = buildEditorialBrief({ corpus, query: topic, sourceTitle: source_title || '', limit: 12 });
     const highRisk = brief.cannibalization_findings.some(item => item.risk === 'HIGH');
@@ -327,7 +319,6 @@ function createServer(userId) {
     description: 'MANDATORY PRE-SEARCH GATE: call this tool before researching or selecting any finance/business news story. It refreshes only the active Blogger first, then reports existing coverage, cannibalization risks, occupied topics, and safe differentiated angles. If refresh fails, the active Blogger is missing from the current Blogger discovery, any blog sync fails, or freshness is not fresh, do not proceed with external news research.',
     inputSchema: { query: z.string().min(1).max(500), title: z.string().max(300).optional() }
   }, async ({ query: queryText, title }) => {
-    const userId = userId;
     const { blogs, corpus, refreshed_at, sync } = await refreshAndLoadCorpus(userId);
     const freshness = corpusFreshness(blogs);
     return result({
