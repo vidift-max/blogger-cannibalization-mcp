@@ -405,7 +405,7 @@ async function runEnabledFeedChecks(userId, onlyBlogId = null) {
        ORDER BY created_at DESC, id DESC
        LIMIT 1
      ) setting ON setting.event_type='feed_monitoring_enabled'
-     WHERE b.user_id=$1 AND b.is_active=TRUE AND ($2::bigint IS NULL OR b.id=$2)
+     WHERE b.user_id=$1 AND ($2::bigint IS NULL OR b.id=$2)
      ORDER BY b.id`,
     [userId, onlyBlogId]
   );
@@ -467,7 +467,7 @@ const bloggerSync = createBloggerSyncService({
   stripHtml
 });
 
-export async function refreshBloggerCatalog(userId, bloggerBlogId = null) {
+export async function refreshBloggerCatalog(userId, bloggerBlogId = null, { allowInactive = false } = {}) {
   let selectedBlogId = bloggerBlogId;
   if (!selectedBlogId) {
     const active = await query(
@@ -478,11 +478,11 @@ export async function refreshBloggerCatalog(userId, bloggerBlogId = null) {
     selectedBlogId = String(active.rows[0].id);
   }
   const ownedActive = await query(
-    'SELECT id,blogger_blog_id FROM blogs WHERE user_id=$1 AND id=$2 AND is_active=TRUE',
+    `SELECT id,blogger_blog_id FROM blogs WHERE user_id=$1 AND id=$2${allowInactive ? '' : ' AND is_active=TRUE'}`,
     [userId, selectedBlogId]
   );
   if (!ownedActive.rowCount) return { error: 'active_blog_not_selected_or_not_owned', total_blogs: 0, successful_blogs: 0, failed_blogs: 0 };
-  const result = await bloggerSync.syncBlog(userId, ownedActive.rows[0].blogger_blog_id);
+  const result = await bloggerSync.syncBlog(userId, ownedActive.rows[0].blogger_blog_id, { allowInactive });
   if (!result.error && Number(result.failed_blogs || 0) === 0) {
     await runEnabledFeedChecks(userId, ownedActive.rows[0].id);
   }
@@ -1549,6 +1549,12 @@ router.get('/integrations/blogger/pageviews', currentUser, async (req, res, next
 router.post('/editorial/chatgpt-prompt', currentUser, requireCsrf, async (req, res, next) => {
   try {
     const result = buildChatGptEditorialPrompt({
+      topic: req.body?.topic,
+      targetBlog: req.body?.targetBlog,
+      targetBlogUrl: req.body?.targetBlogUrl,
+      outputType: req.body?.outputType,
+      accessMode: req.body?.accessMode,
+      catalogContext: req.body?.catalogContext,
       dateMode: req.body?.dateMode,
       date: req.body?.date,
       language: req.body?.language,
@@ -1563,11 +1569,14 @@ router.post('/editorial/chatgpt-prompt', currentUser, requireCsrf, async (req, r
     if (error.message === 'specific_date_required') {
       return res.status(400).json({ error: 'specific_date_required', message: 'Escolha uma data válida para a pesquisa.' });
     }
+    if (['catalog_context_required', 'catalog_context_too_large'].includes(error.message)) {
+      return res.status(400).json({ error: error.message, message: error.message === 'catalog_context_too_large' ? 'O pacote manual do catálogo ficou muito grande. Reduza o escopo do assunto e tente novamente.' : 'Gere novamente o pacote manual do catálogo antes de preparar o prompt.' });
+    }
     next(error);
   }
 });
 
-// Editorial handoff: builds a Claude-ready brief from the authenticated user's nine-blog corpus.
+// Editorial handoff: builds a Claude-ready editorial brief from all blogs owned by the authenticated user.
 router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, res, next) => {
   try {
     const topic = String(req.body?.topic || '').trim().slice(0, 500);
@@ -1577,15 +1586,16 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
     if (!['article', 'page'].includes(contentType)) return res.status(400).json({ error: 'invalid_content_type' });
 
     const blogsResult = await query(
-      'SELECT id,name,url,sync_status,last_successful_sync_at,last_sync_posts_count,last_sync_pages_count FROM blogs WHERE user_id=$1 AND is_active=TRUE ORDER BY name',
+      'SELECT id,name,url,is_active,sync_status,last_successful_sync_at,last_sync_posts_count,last_sync_pages_count FROM blogs WHERE user_id=$1 AND is_active=TRUE ORDER BY name',
       [req.user.id]
     );
-    if (!blogsResult.rowCount) return res.status(409).json({ error: 'no_connected_blogs' });
+    if (!blogsResult.rowCount) return res.status(409).json({ error: 'active_blog_required', message: 'Escolha um Blogger ativo antes de analisar o catálogo.' });
     const blogs = blogsResult.rows;
-    const targetBlog = requestedBlogId
-      ? blogs.find(blog => String(blog.id) === requestedBlogId)
-      : null;
-    if (requestedBlogId && !targetBlog) return res.status(404).json({ error: 'blog_not_found' });
+    const activeBlog = blogs[0];
+    if (requestedBlogId && requestedBlogId !== String(activeBlog.id)) {
+      return res.status(409).json({ error: 'editorial_scope_mismatch', message: 'A análise editorial só pode usar o Blogger atualmente carregado na área de trabalho. Atualize a seleção e tente novamente.' });
+    }
+    const targetBlog = activeBlog;
     let sources;
     try { sources = normalizeEditorialSources(req.body?.sources ?? []); }
     catch (error) { return res.status(400).json({ error: error.message || 'invalid_sources' }); }
@@ -1602,7 +1612,7 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
     }
 
     // Enforce the feed-monitoring gate on the server, not only in the browser UI.
-    // The single active Blogger must be enabled and have a completed analysis after activation.
+    // Only the currently selected Blogger must be monitored and have a completed initial analysis.
     const monitorResult = await query(
       `SELECT b.id,b.name,
               CASE WHEN setting.event_type='feed_monitoring_enabled' THEN setting.created_at ELSE NULL END AS enabled_at,
@@ -1623,12 +1633,12 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
            AND event_type='feed_monitoring_check'
          ORDER BY created_at DESC,id DESC LIMIT 1
        ) checked ON TRUE
-       WHERE b.user_id=$1 AND b.is_active=TRUE
+       WHERE b.user_id=$1 AND b.id=$2
        ORDER BY b.id`,
-      [req.user.id]
+      [req.user.id, activeBlog.id]
     );
     const monitoredBlogs = monitorResult.rows;
-    const monitoringReady = monitoredBlogs.length === readiness.expected_blogs &&
+    const monitoringReady = monitoredBlogs.length === 1 &&
       monitoredBlogs.every(blog => {
         if (!blog.enabled_at || !blog.checked_at ||
             new Date(blog.checked_at).getTime() < new Date(blog.enabled_at).getTime()) return false;
@@ -1654,7 +1664,7 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
       }).map(blog => ({ id: String(blog.id), name: blog.name }));
       return res.status(409).json({
         error: 'editorial_feed_monitoring_not_ready',
-        message: 'Ative o Monitoramento automático do feed e conclua a análise inicial do Blogger ativo antes de preparar o pacote para Claude.',
+        message: 'Ative o Monitoramento automático do feed e conclua a análise inicial do Blogger atualmente selecionado antes de preparar o pacote editorial.',
         monitoring: { expected_blogs: readiness.expected_blogs, monitored_blogs: monitoredBlogs.length, blogs_pending: pending }
       });
     }
@@ -1663,15 +1673,15 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
       `SELECT p.id::text AS id,p.blog_id::text AS blog_id,b.name AS blog_name,b.url AS blog_url,
               p.title,p.url,p.content_html,p.updated_at,p.labels,'article'::text AS document_type
        FROM posts p JOIN blogs b ON b.id=p.blog_id AND b.user_id=p.user_id
-       WHERE p.user_id=$1 AND p.blog_id=(SELECT id FROM blogs WHERE user_id=$1 AND is_active=TRUE LIMIT 1)
+       WHERE p.user_id=$1 AND p.blog_id=$2
        UNION ALL
        SELECT pg.id::text AS id,pg.blog_id::text AS blog_id,b.name AS blog_name,b.url AS blog_url,
               pg.title,pg.url,pg.content_html,pg.updated_at,pg.labels,'page'::text AS document_type
        FROM pages pg JOIN blogs b ON b.id=pg.blog_id AND b.user_id=pg.user_id
-       WHERE pg.user_id=$1 AND pg.blog_id=(SELECT id FROM blogs WHERE user_id=$1 AND is_active=TRUE LIMIT 1)
+       WHERE pg.user_id=$1 AND pg.blog_id=$2
        ORDER BY updated_at DESC NULLS LAST
        LIMIT 5000`,
-      [req.user.id]
+      [req.user.id, activeBlog.id]
     );
     const corpus = corpusResult.rows.map(item => ({
       ...item,
@@ -1680,25 +1690,12 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
     }));
     const { buildEditorialBrief } = await import('./editorial-brief.js');
     const brief = buildEditorialBrief({ corpus, query: topic, limit: 20 });
-    let architecture = null;
-    const architectureSchema = await query("SELECT to_regclass('public.editorial_html_architecture_versions') IS NOT NULL AS ready");
-    if (architectureSchema.rows[0]?.ready) {
-      const activeArchitecture = await query(
-        `SELECT version_no,content_type,structure,inventory
-         FROM editorial_html_architecture_versions
-         WHERE user_id=$1 AND is_active=TRUE
-           AND content_type IN ('both',$2)
-         LIMIT 1`,
-        [req.user.id, contentType]
-      );
-      architecture = activeArchitecture.rows[0] || null;
-    }
-    const pkg = buildClaudeEditorialPackage({ topic, contentType, targetBlog, blogs, brief, sources, architecture });
+    const pkg = buildClaudeEditorialPackage({ topic, contentType, targetBlog, blogs, brief, sources });
     res.setHeader('Cache-Control', 'no-store');
     return res.json({
       package: pkg,
       catalog: { blogs: blogs.length, documents: corpus.length, blogs_needing_sync: readiness.blogs_needing_sync, sync: readiness.sync },
-      editorial_warning: 'O Blogger ativo está sincronizado. Revise os conteúdos relacionados antes de enviar ao Claude.'
+      editorial_warning: 'Somente o Blogger atualmente selecionado foi verificado. A análise inclui todos os artigos e páginas sincronizados desse Blogger; os demais blogs da conta não entram nesta comparação.'
     });
   } catch (error) { next(error); }
 });
@@ -2694,7 +2691,7 @@ router.get('/blogs/:blogId/feed-monitor', currentUser, async (req, res, next) =>
       return res.status(400).json({ error: 'invalid_blog_id' });
     }
     const owned = await query(
-      'SELECT id,name FROM blogs WHERE id=$1 AND user_id=$2 AND is_active=TRUE',
+      'SELECT id,name FROM blogs WHERE id=$1 AND user_id=$2',
       [req.params.blogId, req.user.id]
     );
     if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
@@ -2732,10 +2729,10 @@ router.post('/blogs/:blogId/feed-monitor', currentUser, requireCsrf, async (req,
       return res.status(403).json({ error: 'subscription_not_active' });
     }
     const owned = await query(
-      'SELECT id FROM blogs WHERE id=$1 AND user_id=$2 AND is_active=TRUE',
+      'SELECT id FROM blogs WHERE id=$1 AND user_id=$2',
       [req.params.blogId, req.user.id]
     );
-    if (!owned.rowCount) return res.status(409).json({ error: 'blog_not_active', message: 'Selecione este Blogger como ativo antes de alterar o monitoramento.' });
+    if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
     await audit(req.user.id, enabled ? 'feed_monitoring_enabled' : 'feed_monitoring_disabled', {
       blogId: String(req.params.blogId),
       source: 'user_toggle'
