@@ -84,3 +84,14 @@ test('feed monitoring covers synchronized Blogger articles and pages on enable a
   assert.match(routes, /const feedChecks = await runEnabledFeedChecks\(req\.user\.id, blogId\)/);
   assert.match(routes, /const feedChecks = await runEnabledFeedChecks\(req\.user\.id\);/);
 });
+
+test('ChatGPT prompt generation and copying are blocked until feed monitoring is active', async () => {
+  const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  assert.match(script, /let knownBlogs = \[\]/);
+  assert.match(script, /feedMonitorReady = false/);
+  assert.match(script, /knownBlogs/);
+  assert.match(script, /recommendação automática exige todos os blogs ativos/);
+  assert.match(script, /if \(!await refreshFeedMonitor\(\)\) throw new Error/);
+  assert.match(script, /Cópia bloqueada: ative o monitoramento/);
+  assert.match(script, /generateButton\.disabled = !feedMonitorReady/);
+});
