@@ -149,6 +149,11 @@
         option.dataset.blogUrl = blog.url || '';
         select.appendChild(option);
       }
+      // The floating Blogger-style create action carries the selected blog across navigation.
+      const requestedBlogId = new URLSearchParams(window.location.search).get('blogId');
+      if (requestedBlogId && knownBlogs.some(blog => String(blog.id) === requestedBlogId)) {
+        select.value = requestedBlogId;
+      }
     } catch { $('packageStatus').textContent = 'Não foi possível carregar os blogs. Atualize a página e tente novamente.'; }
     await refreshFeedMonitor();
   }
