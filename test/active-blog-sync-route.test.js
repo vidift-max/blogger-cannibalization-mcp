@@ -42,7 +42,7 @@ test('legacy analyze and per-Blogger download routes reject inactive Bloggers', 
 
 test('active Blogger selection serializes concurrent switches for the same tenant', () => {
   const start = routes.indexOf("router.put('/blogs/active'");
-  const end = routes.indexOf("\\n});", start);
+  const end = routes.indexOf("\n});", start);
   assert.notEqual(start, -1);
   const route = routes.slice(start, end);
   assert.match(route, /BEGIN/);
