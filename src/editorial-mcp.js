@@ -451,6 +451,14 @@ export async function handleReadOnlyEditorialFeed(req, res) {
   if (!authentication?.userId) return res.status(404).json({ error: 'not_found' });
   const userId = authentication.userId;
   try {
+    await reserveMonthlyMcpRequest(dbQuery, userId);
+  } catch (error) {
+    if (error.message === 'subscription_not_active') return res.status(403).json({ error: 'subscription_not_active' });
+    if (error.message === 'monthly_mcp_quota_exceeded') return res.status(429).json({ error: 'monthly_mcp_quota_exceeded' });
+    console.error('[editorial-feed-entitlement]', error?.code || 'entitlement_check_failed');
+    return res.status(503).json({ error: 'feed_entitlement_unavailable' });
+  }
+  try {
     const { blogs, corpus, sync, refreshed_at } = await refreshAndLoadCorpus(userId);
     const freshness = corpusFreshness(blogs);
     const queryText = String(req.query?.q || '').slice(0, 500);
