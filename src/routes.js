@@ -3315,12 +3315,10 @@ router.post(
       }
 
       const r = await query(
-        `SELECT
-          id,
-          content_html
-         FROM posts
-         WHERE id=$1
-           AND user_id=$2`,
+        `SELECT p.id,p.content_html
+         FROM posts p
+         JOIN blogs b ON b.id=p.blog_id AND b.user_id=p.user_id AND b.is_active=TRUE
+         WHERE p.id=$1 AND p.user_id=$2`,
         [
           req.params.postId,
           req.user.id
@@ -3418,15 +3416,14 @@ router.post(
 
       const proposalsResult =
         await client.query(
-          `SELECT
-            id,
-            previous_html,
-            proposed_html
-           FROM post_backups
-           WHERE user_id=$1
-           ORDER BY id ASC
+          `SELECT pb.id,pb.previous_html,pb.proposed_html
+           FROM post_backups pb
+           JOIN posts p ON p.id=pb.post_id AND p.user_id=pb.user_id
+           JOIN blogs b ON b.id=p.blog_id AND b.user_id=p.user_id AND b.is_active=TRUE
+           WHERE pb.user_id=$1
+           ORDER BY pb.id ASC
            LIMIT 500
-           FOR UPDATE`,
+           FOR UPDATE OF pb`,
           [
             req.user.id
           ]
@@ -3511,8 +3508,8 @@ router.get(
           p.title,
           p.url
          FROM post_backups pb
-         JOIN posts p
-           ON p.id=pb.post_id
+         JOIN posts p ON p.id=pb.post_id AND p.user_id=pb.user_id
+         JOIN blogs b ON b.id=p.blog_id AND b.user_id=p.user_id AND b.is_active=TRUE
          WHERE pb.user_id=$1
            AND p.user_id=$1
          ORDER BY pb.id DESC
