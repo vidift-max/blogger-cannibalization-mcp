@@ -14,7 +14,7 @@ Transformar um HTML completo de artigo ou página fornecido pelo usuário em uma
 4. Copiar o prompt ChatGPT, pesquisar manualmente e colar o resultado na caixa de pesquisa.
 5. Atualizar o prompt Claude com catálogo, pesquisa fornecida, arquitetura e biblioteca global.
 6. Copiar o prompt Claude, executar manualmente no Claude e colar a resposta completa na caixa de resultado do Claude.
-7. Criar a imagem Hero em uma conversa com o ChatGPT, usando referências visuais da Internet/Google como inspiração para produzir uma arte original; salvar no tablet/computador e carregar o arquivo (.png, .webp ou .jpg/.jpeg) na aplicação. Após validação e armazenamento, a aplicação gera automaticamente o link HTTPS permanente, sem pedir URL ao usuário.
+7. Criar no ChatGPT as imagens necessárias (Hero e segunda imagem do meio do conteúdo), usando referências visuais da Internet/Google como inspiração para produzir artes originais; salvar no tablet/computador e carregar cada arquivo (.png, .webp ou .jpg/.jpeg) em sua caixa independente. Após validação e armazenamento, a aplicação gera automaticamente um link HTTPS permanente para cada imagem, sem pedir URLs ao usuário.
 8. Selecionar automaticamente imagens e links para carrossel a partir do catálogo do Blogger selecionado, com revisão manual.
 9. Examinar, montar e validar o HTML final; apresentar prévia responsiva.
 10. Salvar como rascunho privado. Nunca publicar automaticamente.
@@ -41,6 +41,14 @@ Extrair e normalizar:
 Não persistir HTML original, textos editoriais, títulos, parágrafos, links, URLs de origem, URLs de imagens, scripts ou CSS/JS bruto do modelo. A estrutura normalizada pode manter somente tags permitidas, classes/atributos estruturais aprovados, relações hierárquicas, configurações abstratas e hashes. Não coletar conteúdo textual dos nós.
 
 A análise deve ser offline, sem executar scripts, carregar recursos remotos, seguir links ou fazer requisições para URLs contidas no HTML. Limitar bytes, nós, profundidade, atributos, quantidade de componentes e tempo. Tratar o HTML como entrada não confiável.
+
+## A.2 Segunda imagem: slot no meio do conteúdo
+
+Além do Hero, a interface terá uma segunda caixa intitulada **Imagem do meio do conteúdo**. A arquitetura completa extraída do modelo deve reconhecer a segunda posição de imagem relevante depois do Hero e preservar sua localização, wrapper, proporção, alinhamento, recorte e comportamento responsivo. HTML, CSS, JavaScript e componentes continuam pertencendo ao mesmo conjunto arquitetural reutilizável.
+
+O usuário cria essa segunda imagem no ChatGPT, também podendo fornecer referências visuais da Internet/Google para orientar a criação de uma arte original, salva o arquivo e faz upload nessa segunda caixa. Ela aceita PNG, WebP e JPG/JPEG e recebe validação, ALT, dimensões e link HTTPS permanente próprios. O asset e sua URL ficam separados dos dados do Hero.
+
+O renderizador injeta cada imagem em seu slot correto: Hero no início e imagem secundária no meio do conteúdo. As caixas permitem carregar, substituir, remover e copiar o link independentemente. Se o modelo não tiver uma segunda posição clara, a caixa fica opcional e o usuário pode aprovar a inclusão de um slot padrão; nada é inserido silenciosamente. A aplicação não gera as imagens nem baixa referências do Google.
 
 ## A.1 Hero integrado à arquitetura completa e URL automática
 
