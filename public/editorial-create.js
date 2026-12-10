@@ -665,19 +665,22 @@
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.message || data.error || 'Não foi possível carregar a arquitetura salva.');
       history.replaceChildren();
-      activeArchitectureSummary = data.active ? {
-        version: data.active.version_no,
-        scope: data.active.content_type,
-        element_count: data.active.inventory?.element_count || 0,
-        tag_counts: data.active.inventory?.tag_counts || {},
-        detected_components: data.active.inventory?.detected_components || []
-      } : null;
-      if (data.active) {
-        const active = document.createElement('p');
-        active.textContent = 'Arquitetura ativa v' + data.active.version_no + ' — ' +
-          (data.active.content_type === 'both' ? 'artigos e páginas' : data.active.content_type === 'page' ? 'páginas' : 'artigos') +
-          ' · ' + data.active.inventory.element_count + ' elementos. Compartilhada pelos blogs conectados.';
-        history.appendChild(active);
+      const activeArchitectures = Object.values(data.active_by_scope || (data.active ? { [data.active.content_type]: data.active } : {}));
+      activeArchitectureSummary = activeArchitectures.map(item => ({
+        version: item.version_no,
+        scope: item.content_type,
+        element_count: item.inventory?.element_count || 0,
+        tag_counts: item.inventory?.tag_counts || {},
+        detected_components: item.inventory?.detected_components || []
+      }));
+      if (activeArchitectures.length) {
+        for (const item of activeArchitectures) {
+          const active = document.createElement('p');
+          const scopeLabel = item.content_type === 'both' ? 'artigos e páginas' : item.content_type === 'page' ? 'páginas' : 'artigos';
+          active.textContent = 'Arquitetura ativa para ' + scopeLabel + ' · v' + item.version_no +
+            ' · ' + (item.inventory?.element_count || 0) + ' elementos. Compartilhada pelos blogs conectados.';
+          history.appendChild(active);
+        }
       } else {
         const empty = document.createElement('p');
         empty.textContent = 'Nenhuma arquitetura modelo foi salva ainda.';
