@@ -4,12 +4,15 @@ import { buildChatGptEditorialPrompt } from '../src/chatgpt-editorial.js';
 
 test('builds a ChatGPT prompt with editorial choices and mandatory MCP gate', () => {
   const result = buildChatGptEditorialPrompt({
+    blogId: '12', blogName: 'Smart Travel Finance', blogUrl: 'https://smarttravelfinance.com',
     dateMode: 'specific', date: '2026-12-09', language: 'English',
     category: 'Finance', contentType: 'analysis', market: 'United States'
   });
   assert.equal(result.selections.specific_date, '2026-12-09');
   assert.match(result.prompt_for_chatgpt, /get_editorial_brief/);
   assert.match(result.prompt_for_chatgpt, /articles AND pages/);
+  assert.equal(result.selections.selected_blogger.id, '12');
+  assert.match(result.prompt_for_chatgpt, /blog_id equal to the selected Blogger ID/);
   assert.match(result.prompt_for_chatgpt, /brief\.relevant_documents/);
   assert.match(result.prompt_for_chatgpt, /brief\.occupied_topics/);
   assert.match(result.prompt_for_chatgpt, /brief\.cannibalization_findings/);
@@ -20,12 +23,14 @@ test('builds a ChatGPT prompt with editorial choices and mandatory MCP gate', ()
 });
 
 test('requires a valid date for specific-date mode', () => {
-  assert.throws(() => buildChatGptEditorialPrompt({ dateMode: 'specific', date: '09/12/2026' }), /specific_date_required/);
+  assert.throws(() => buildChatGptEditorialPrompt({ blogId: '12', blogName: 'Smart Travel Finance', dateMode: 'specific', date: '09/12/2026' }), /specific_date_required/);
 });
 
 test('uses safe defaults for unsupported modes and content types', () => {
-  const result = buildChatGptEditorialPrompt({ dateMode: 'unexpected', contentType: 'script', extraInstructions: '<bad>' });
+  const result = buildChatGptEditorialPrompt({ blogId: '12', blogName: 'Smart Travel Finance', dateMode: 'unexpected', contentType: 'script', extraInstructions: '<bad>' });
   assert.equal(result.selections.date_mode, 'today');
   assert.equal(result.selections.content_type, 'news');
   assert.match(result.prompt_for_chatgpt, /Additional user instructions: <bad>/);
 });
+
+test('requires a selected Blogger for research prompts', () => {\n  assert.throws(() => buildChatGptEditorialPrompt({}), /blog_selection_required/);\n});\n
