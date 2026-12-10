@@ -174,7 +174,7 @@ function createServer() {
     { name: 'blogger-editorial-central', version: '2.1.0' },
     {
       capabilities: { tools: {} },
-      instructions: 'MANDATORY EDITORIAL RULE: Before researching, browsing for, selecting, or drafting any finance/business news story for the connected Blogger blogs, call get_editorial_brief first. That tool refreshes the connected Blogger catalog, then reports existing articles/pages, overlap, occupied topics, and differentiated angles. Do not begin external news research if refresh fails, any connected blog is missing from the current Blogger discovery, any blog sync fails, freshness is stale/unknown, or editorial_decision_safe is false. Never claim the feed was checked unless this tool returned successfully in the current request.'
+      instructions: 'MANDATORY EDITORIAL RULE: Before researching, browsing for, selecting, or drafting any story, call get_editorial_brief with the internal blog_id explicitly selected by the user. That tool refreshes and analyzes only that Blogger's articles and pages. Do not begin external research if the selected blog is missing, its refresh fails, its catalog is stale/unknown, or editorial_decision_safe is false. Never substitute the nine-blog corpus for the selected blog's corpus. Never claim the feed was checked unless this tool returned successfully in the current request.'
     }
   );
 
