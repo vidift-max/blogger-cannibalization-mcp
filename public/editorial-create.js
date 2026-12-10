@@ -1,5 +1,9 @@
 (() => {
   const $ = id => document.getElementById(id);
+  function updateCombinedPromptCopyState() {
+    const button = $('copyBothPrompts');
+    if (button) button.disabled = !($('claudePrompt')?.value.trim() && $('chatgptPrompt')?.value.trim());
+  }
   let validatedContent = null;
   let currentDraftId = null;
   let previewAssetLibraryVersionId = null;
@@ -86,6 +90,7 @@
     if (!hasGeneratedState) return;
     $('chatgptPrompt').value = '';
     $('chatgptResearchResult').value = '';
+    updateCombinedPromptCopyState();
     $('claudePrompt').value = '';
     $('claudeResponse').value = '';
     $('briefPanel').hidden = true;
@@ -275,6 +280,7 @@
         extraInstructions: $('researchExtra').value
       });
       $('chatgptPrompt').value = data.prompt_for_chatgpt;
+      updateCombinedPromptCopyState();
       status.textContent = 'Prompt pronto. Copie e envie ao ChatGPT. O prompt exige consulta MCP somente ao Blogger selecionado antes de pesquisar notícias externas.';
     } catch (error) {
       status.textContent = error.message;
@@ -334,6 +340,7 @@
       });
       const pkg = data.package;
       $('claudePrompt').value = pkg.prompt_for_claude;
+      updateCombinedPromptCopyState();
       $('catalogSummary').textContent = data.catalog.documents + ' conteúdos analisados somente em ' + data.catalog.selected_blog.name + '. Fontes externas verificadas: ' + pkg.external_sources.length + '. Contexto do ChatGPT: ' + (pkg.chatgpt_research_context ? 'incluído para verificação' : 'não fornecido') + '.';
       $('briefSummary').replaceChildren();
       const recommendation = document.createElement('p');
@@ -364,6 +371,35 @@
     } catch {
       $('claudePrompt').focus(); $('claudePrompt').select();
       $('packageStatus').textContent = 'Selecione o texto e use Copiar no menu do tablet.';
+    }
+  });
+  $('copyBothPrompts').addEventListener('click', async () => {
+    const claude = $('claudePrompt').value.trim();
+    const chatgpt = $('chatgptPrompt').value.trim();
+    const status = $('copyBothPromptsStatus');
+    if (!claude || !chatgpt) {
+      status.textContent = 'Gere os prompts do Claude e do ChatGPT antes de copiar os dois.';
+      updateCombinedPromptCopyState();
+      return;
+    }
+    const combined = '========== PROMPT 1 — CLAUDE ==========\\n\\n' + claude +
+      '\\n\\n========== PROMPT 2 — CHATGPT ==========\\n\\n' + chatgpt;
+    try {
+      await navigator.clipboard.writeText(combined);
+      status.textContent = 'Os dois prompts foram copiados em blocos separados: Claude primeiro e ChatGPT depois.';
+    } catch {
+      const fallback = document.createElement('textarea');
+      fallback.value = combined;
+      fallback.setAttribute('readonly', '');
+      fallback.style.position = 'fixed';
+      fallback.style.opacity = '0';
+      document.body.appendChild(fallback);
+      fallback.select();
+      const copied = document.execCommand('copy');
+      fallback.remove();
+      status.textContent = copied
+        ? 'Os dois prompts foram copiados em blocos separados.'
+        : 'A cópia automática não foi permitida. Copie os prompts individualmente pelas caixas acima.';
     }
   });
   $('validateResponse').addEventListener('click', async () => {
