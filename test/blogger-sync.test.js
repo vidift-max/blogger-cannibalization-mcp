@@ -172,7 +172,7 @@ test('Blogger sync never imports blogs beyond the authenticated tenant plan limi
         : { rowCount: 0, rows: [] };
     }
     if (sql.includes('UPDATE blogs SET name=$1,url=$2')) {
-      inserts.push(params[1]);
+      inserts.push(params[2]);
       return { rowCount: 1, rows: [{ id: 51, blogger_blog_id: 'already-connected', name: 'Connected', url: 'https://one.example' }] };
     }
     if (sql.includes('INSERT INTO sync_runs')) return { rows: [{ id: 91 }] };
@@ -192,7 +192,7 @@ test('Blogger sync never imports blogs beyond the authenticated tenant plan limi
   assert.equal(result.discovered_blogs, 1);
   assert.equal(result.available_blogs, 2);
   assert.equal(result.skipped_blogs, 1);
-  assert.deepEqual(inserts, ['already-connected']);
+  assert.deepEqual(inserts, [51]);
 });
 
 
