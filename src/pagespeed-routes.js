@@ -318,6 +318,16 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
 
   router.post('/integrations/pagespeed/batches/:id/retry-failed', currentUser, requireCsrf, async (req, res, next) => {
     try {
+      if (!/^[1-9]\\d*$/.test(String(req.params.id || ''))) {
+        return res.status(400).json({ error: 'invalid_batch_id' });
+      }
+      const owned = await query(
+        `SELECT pb.id FROM pagespeed_batches pb
+         JOIN blogs b ON b.id=pb.blog_id AND b.user_id=pb.user_id AND b.is_active=TRUE
+         WHERE pb.id=$1 AND pb.user_id=$2`,
+        [req.params.id, req.user.id]
+      );
+      if (!owned.rowCount) return res.status(404).json({ error: 'pagespeed_batch_not_found' });
       const retried = await query(
         `UPDATE pagespeed_batch_items SET status='pending',error_code=NULL,finished_at=NULL
          WHERE batch_id=$1 AND user_id=$2 AND status='failed' RETURNING id`,
