@@ -1553,7 +1553,7 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
     // Every connected blog must be enabled and have a completed analysis after activation.
     const monitorResult = await query(
       `SELECT b.id,b.name,
-              setting.created_at AS enabled_at,
+              CASE WHEN setting.event_type='feed_monitoring_enabled' THEN setting.created_at ELSE NULL END AS enabled_at,
               checked.created_at AS checked_at,
               checked.details AS check_details
        FROM blogs b
