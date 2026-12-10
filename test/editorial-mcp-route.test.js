@@ -5,7 +5,7 @@ process.env.DATABASE_URL ||= 'postgres://test:test@127.0.0.1:5432/test';
 
 const { handleEditorialMcp, syncMatchesCatalog } = await import('../src/editorial-mcp.js');
 
-test('MCP editorial catalog gate requires all nine connected blogs', () => {
+test('MCP editorial catalog gate matches the authenticated account blog count', () => {
   const blogs = Array.from({ length: 9 }, (_, index) => ({ id: index + 1 }));
   const completeSync = { discovered_blogs: 9, total_blogs: 9, successful_blogs: 9, failed_blogs: 0 };
   assert.equal(syncMatchesCatalog(completeSync, blogs), true);
@@ -88,4 +88,14 @@ test('MCP endpoint rejects missing and invalid bearer tokens', async () => {
       assert.equal(res.headers['WWW-Authenticate'], 'Bearer');
     }
   });
+});
+
+test('MCP editorial catalog gate supports different customer blog counts', () => {
+  for (const count of [1, 2, 4, 9, 12]) {
+    const blogs = Array.from({ length: count }, (_, index) => ({ id: index + 1 }));
+    const sync = { discovered_blogs: count, total_blogs: count, successful_blogs: count, failed_blogs: 0 };
+    assert.equal(syncMatchesCatalog(sync, blogs), true);
+  }
+  const twoBlogs = [{ id: 1 }, { id: 2 }];
+  assert.equal(syncMatchesCatalog({ discovered_blogs: 9, total_blogs: 9, successful_blogs: 9, failed_blogs: 0 }, twoBlogs), false);
 });
