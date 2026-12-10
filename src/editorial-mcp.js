@@ -391,17 +391,29 @@ export async function handleEditorialMcp(req, res, queryFn = dbQuery) {
 }
 
 export async function handleReadOnlyEditorialFeed(req, res) {
-  const expected = String(process.env.EDITORIAL_FEED_TOKEN || '').trim();
-  const supplied = String(req.query?.key || '');
-  if (!expected || !supplied || !safeEqual(sha256(supplied), sha256(expected))) {
-    return res.status(404).json({ error: 'not_found' });
-  }
   if (String(req.method).toUpperCase() !== 'GET') {
     res.setHeader('Allow', 'GET');
     return res.status(405).json({ error: 'method_not_allowed' });
   }
-  const userId = editorialMcpUserId();
-  if (!userId) return res.status(503).json({ error: 'feed_not_configured' });
+  let authentication = null;
+  try {
+    authentication = await authenticateEditorialMcpRequest(req, dbQuery);
+  } catch (error) {
+    console.error('[editorial-feed-auth]', error?.code || 'credential_lookup_failed');
+    return res.status(503).json({ error: 'feed_auth_unavailable' });
+  }
+  // Temporary compatibility for the existing owner's legacy read-only feed.
+  // New customer feeds must use their own Authorization: Bearer credential.
+  if (!authentication?.userId) {
+    const expected = String(process.env.EDITORIAL_FEED_TOKEN || '').trim();
+    const supplied = String(req.query?.key || '');
+    if (expected && supplied && safeEqual(sha256(supplied), sha256(expected))) {
+      const legacyUserId = editorialMcpUserId();
+      if (legacyUserId) authentication = { userId: legacyUserId, legacy: true };
+    }
+  }
+  if (!authentication?.userId) return res.status(404).json({ error: 'not_found' });
+  const userId = authentication.userId;
   try {
     const { blogs, corpus, sync, refreshed_at } = await refreshAndLoadCorpus(userId);
     const freshness = corpusFreshness(blogs);
