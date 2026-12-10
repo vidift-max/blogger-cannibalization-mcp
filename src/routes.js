@@ -2511,6 +2511,11 @@ router.put('/blogs/active', currentUser, requireCsrf, async (req, res, next) => 
     const blogId = String(req.body?.blogId || '');
     if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
     await client.query('BEGIN');
+    // Serialize concurrent Blogger switches for the same customer.
+    await client.query(
+      "SELECT pg_advisory_xact_lock(hashtext('active-blog-selection'), hashtext($1))",
+      [String(req.user.id)]
+    );
     const owned = await client.query(
       'SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2 FOR UPDATE',
       [blogId, req.user.id]
