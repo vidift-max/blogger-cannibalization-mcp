@@ -125,3 +125,16 @@ test('ChatGPT prompt generation and copying are blocked until feed monitoring is
   assert.match(script, /Cópia bloqueada: ative o monitoramento/);
   assert.match(script, /\$\('generateChatGptPrompt'\)\.disabled = !feedMonitorReady/);
 });
+
+
+test('provides a manual ChatGPT-to-Claude prompt handoff before the Claude JSON response', async () => {
+  const html = await readFile(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
+  const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  for (const id of ['chatgptClaudeHandoff', 'chatgptFinalClaudePrompt', 'copyChatgptFinalClaudePrompt', 'chatgptClaudeHandoffStatus']) {
+    assert.match(html, new RegExp('id="' + id + '"'));
+  }
+  assert.ok(html.indexOf('id="chatgptPrompt"') < html.indexOf('id="chatgptFinalClaudePrompt"'));
+  assert.ok(html.indexOf('id="chatgptFinalClaudePrompt"') < html.indexOf('id="claudeResponse"'));
+  assert.match(script, /PROMPT FINAL PARA CLAUDE/i);
+  assert.match(script, /A arquitetura HTML e os arquivos globais continuam sob responsabilidade da plataforma/);
+});
