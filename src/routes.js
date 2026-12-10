@@ -471,7 +471,7 @@ export async function refreshBloggerCatalog(userId, bloggerBlogId = null) {
   const result = bloggerBlogId
     ? await bloggerSync.syncBlog(userId, bloggerBlogId)
     : await bloggerSync.syncAllBlogs(userId);
-  if (!result.error) await runEnabledFeedChecks(userId, null);
+  if (!result.error && Number(result.failed_blogs || 0) === 0) await runEnabledFeedChecks(userId, null);
   return result;
 }
 
@@ -1148,7 +1148,7 @@ router.post(
       if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
       const result = await bloggerSync.syncBlog(req.user.id, owned.rows[0].blogger_blog_id);
       if (result.error) return res.status(result.error === 'subscription_not_active' ? 403 : 409).json({ error: result.error });
-      const feedChecks = await runEnabledFeedChecks(req.user.id, blogId);
+      const feedChecks = Number(result.failed_blogs || 0) === 0 ? await runEnabledFeedChecks(req.user.id, blogId) : { skipped: true, reason: 'partial_catalog_sync' };
       await audit(req.user.id, 'single_blog_synced', {
         blogId: String(blogId),
         successfulBlogs: result.successful_blogs,
@@ -1170,7 +1170,7 @@ router.post(
     try {
       const result = await bloggerSync.syncAllBlogs(req.user.id);
       if (result.error) return res.status(result.error === 'subscription_not_active' ? 403 : 409).json({ error: result.error });
-      const feedChecks = await runEnabledFeedChecks(req.user.id);
+      const feedChecks = Number(result.failed_blogs || 0) === 0 ? await runEnabledFeedChecks(req.user.id) : { skipped: true, reason: 'partial_catalog_sync' };
       await audit(req.user.id, 'all_blogs_synced', {
         totalBlogs: result.total_blogs,
         successfulBlogs: result.successful_blogs,
