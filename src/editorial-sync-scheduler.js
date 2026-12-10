@@ -40,12 +40,13 @@ export async function runEditorialSyncBatch({
       results.push({ user_id: userId, status: 'error', error: 'sync_failed' });
     }
   }
+  const failedUsers = results.filter(item => item.status === 'error' || item.status === 'partial').length;
   return {
-    ok: true,
+    ok: failedUsers === 0,
     batch_size: limit,
     processed_users: results.length,
     successful_users: results.filter(item => item.status === 'success').length,
-    failed_users: results.filter(item => item.status === 'error' || item.status === 'partial').length,
+    failed_users: failedUsers,
     partial_users: results.filter(item => item.status === 'partial').length,
     results
   };
