@@ -121,6 +121,7 @@ export function createCorrectionBatchesRouter({
           FROM blogs
           WHERE id=$1
             AND user_id=$2
+            AND is_active=TRUE
           `,
           [
             normalizedBlogId,
@@ -230,7 +231,7 @@ export function createCorrectionBatchesRouter({
           FROM correction_batches cb
 
           INNER JOIN blogs b
-            ON b.id=cb.blog_id
+            ON b.id=cb.blog_id AND b.is_active=TRUE
 
           ${where}
 
