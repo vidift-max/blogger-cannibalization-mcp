@@ -141,3 +141,17 @@ CI on code/test head `85479a20e7b8af902b4abda6892765ac1148f8bc` passed:
 The three skipped tests are the optional integration cases that are separately exercised by the dedicated PostgreSQL workflows; they did not fail. These validations ran against disposable CI databases only, not production Neon.
 
 PR #165 remains Draft and unmerged. Migration 025 remains unapplied in production. No Render/Cloudflare deploy, Blogger write, or publication was performed.
+
+
+## Scheduler and active-selection concurrency pass — 2026-12-10
+
+A further review of scheduled work and concurrent active-Blogger changes resulted in these hardening changes:
+
+- Scheduled indexing-recovery jobs are now claimed atomically by updating due settings rows and returning only rows that remain due. Concurrent scheduler instances cannot both claim the same due setting.
+- Recovery report reads (posts, pages, Search Console inspections, and settings) revalidate the owning Blogger as active. Report insertion also checks active ownership, and the run fails closed if the active selection changed before persistence.
+- Blogger catalog sync now rechecks that the remote blog still maps to the user's active connected Blogger before starting. It updates only that active row and obtains a `FOR SHARE` lock inside the content-write transaction. A switch that wins before the lock causes the sync to skip/fail without writing content; a switch that starts after the lock waits until the sync transaction finishes.
+- Concurrent active-Blogger selection requests for the same tenant are serialized with a transaction-scoped advisory lock.
+- Migration readiness now includes migration 025 (`active_blogger_selection_ready`) in the `requiresAction` decision, so the UI cannot report all migrations complete while active Blogger selection is still pending.
+- Added regression coverage for atomic recovery claims, active-blog report revalidation, delayed sync after a selection change, and concurrent active-Blogger selection serialization.
+
+These are application-code changes only. They do not apply migration 025 to production, alter customer Blogger content, or deploy services.
