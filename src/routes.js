@@ -3005,7 +3005,7 @@ router.post(
         const exists = await query(
           `SELECT 1
            FROM blogs
-           WHERE id=$1 AND user_id=$2`,
+           WHERE id=$1 AND user_id=$2 AND is_active=TRUE`,
           [
             req.params.blogId,
             req.user.id
@@ -3111,7 +3111,7 @@ router.get(
           name,
           url
          FROM blogs
-         WHERE id=$1 AND user_id=$2`,
+         WHERE id=$1 AND user_id=$2 AND is_active=TRUE`,
         [
           req.params.blogId,
           req.user.id
