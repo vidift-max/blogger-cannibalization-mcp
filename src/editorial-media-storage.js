@@ -12,8 +12,8 @@ function encodePathSegment(value) {
 function safeObjectKey(value) {
   const key = String(value || '');
   if (!key || key.length > 900 || key.startsWith('/') || key.includes('\\') ||
-      key.split('/').some(segment => !segment || segment === '.' || segment === '..') ||
-      !/^[a-zA-Z0-9/_-]+$/.test(key)) {
+      key.split('/').some(segment => !segment || segment === '.' || segment === '..' || segment.startsWith('.')) ||
+      !/^[a-zA-Z0-9/_.-]+$/.test(key)) {
     throw new Error('invalid_editorial_media_key');
   }
   return key;
