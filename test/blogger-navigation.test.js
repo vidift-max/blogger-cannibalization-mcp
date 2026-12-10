@@ -63,3 +63,24 @@ test('public dashboard no longer exposes development database migration controls
   assert.ok(!index.includes('migration-card'));
   assert.ok(!index.includes('Aplicar migração editorial'));
 });
+
+
+test('Blogger-style floating create action offers article and page and preserves selected blog', async () => {
+  const shell = await read('../public/blogger-shell.js');
+  const create = await read('../public/editorial-create.js');
+  const css = await read('../public/blogger-shell.css');
+  assert.match(shell, /className='bc-fab-wrap'/);
+  assert.match(shell, /class="bc-fab"[^>]*>\+/);
+  assert.match(shell, /editorial-create\.html\?type=article/);
+  assert.match(shell, /editorial-create\.html\?type=page/);
+  assert.match(shell, /aria-expanded/);
+  assert.match(shell, /aria-controls="bcCreateMenu"/);
+  assert.match(shell, /event\.key==='Escape'/);
+  assert.match(shell, /destination\.searchParams\.set\('blogId',selectedBlog\.value\)/);
+  assert.match(create, /get\('blogId'\)/);
+  assert.match(create, /knownBlogs\.some\(blog => String\(blog\.id\) === requestedBlogId\)/);
+  assert.match(create, /get\('type'\)/);
+  assert.match(css, /\.bc-fab-wrap\{position:fixed/);
+  assert.match(css, /padding-bottom:96px/);
+  assert.match(css, /prefers-reduced-motion:reduce/);
+});
