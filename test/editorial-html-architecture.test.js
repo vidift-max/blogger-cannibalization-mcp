@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extractEditorialArchitecture, extractEmbeddedEditorialAssets, formatEditorialArchitectureOutline, resolveEditorialArchitectureImageSlot } from '../src/editorial-html-architecture.js';
+import { validateGlobalEditorialAssets } from '../src/editorial-asset-library.js';
+import { applyEditorialArchitectureToHtml } from '../src/claude-editorial.js';
 
 test('extracts semantic structure and components without editorial text or source attributes', () => {
   const result = extractEditorialArchitecture({
@@ -240,4 +242,17 @@ test('converts inline style attributes into scoped CSS and structural markers wi
   assert.match(serialized, /data-editorial-inline-style/);
   assert.doesNotMatch(serialized + assets.css, /Private title|Secret paragraph/);
   assert.doesNotMatch(assets.css, /url\\s*\\(/i);
+});
+
+
+test('converted inline styles pass the global CSS safety validator and are restored on rendered elements', () => {
+  const html = '<article><header style="display:flex;gap:12px"><h1>Private title</h1></header><p style="color:red">Secret paragraph</p></article>';
+  const architecture = extractEditorialArchitecture({ html });
+  const assets = extractEmbeddedEditorialAssets({ html });
+  const validation = validateGlobalEditorialAssets({ css: assets.css, js: '' });
+  assert.equal(validation.valid, true, JSON.stringify(validation.errors));
+  const rendered = applyEditorialArchitectureToHtml('<article><header><h1>New title</h1></header><p>New copy</p></article>', architecture);
+  assert.match(rendered, /data-editorial-inline-style="s1"/);
+  assert.match(rendered, /data-editorial-inline-style="s2"/);
+  assert.doesNotMatch(rendered, /Private title|Secret paragraph|display:flex|color:red/);
 });
