@@ -249,7 +249,7 @@ Este documento separa funcionalidades existentes de requisitos ainda pendentes. 
 - O servidor valida posição e CSS escopado a `[data-editorial-root]`; a exportação incorpora o CSS específico no HTML e mantém CSS/JS globais em arquivos separados.
 - `below_hero` só funciona com figura Hero explicitamente marcada; ausência de Hero retorna erro 409 claro, sem fallback silencioso.
 - A prévia segura não executa CSS/JS fornecidos pelo usuário; a posição é aplicada ao pacote manual de exportação. Nenhuma publicação automática.
-- Ainda pendente: validar todos os testes/CI e confirmar migração 028 no ambiente de integração; não aplicada em produção.
+- Validação concluída no commit `4acd5e3773beab10416b0d8cc1132ea9a56d9930`: `npm run check` passou; `npm test` = 388 testes, 385 aprovados, 0 falhas e 3 ignorados; integração PostgreSQL tenant = 1 aprovado, 0 falhas. O workflow Editorial Central CI e o workflow de restauração PostgreSQL concluíram com sucesso. A migration 028 foi incluída no branch e não foi aplicada em produção.
 ## Auditoria de seleção Blogger e sincronização MCP — 11/12/2026
 
 - Confirmado no head de desenvolvimento: consentimento OAuth vincula a concessão a um único `blog_id`, com ownership validado; porém não há nesta branch estado persistido inequívoco do Blogger atualmente selecionado pela Central Editorial, nem endpoint de seleção. `GET /blogs` apenas lista/sincroniza blogs Google.
