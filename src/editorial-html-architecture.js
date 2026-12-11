@@ -124,22 +124,58 @@ export function extractEmbeddedEditorialAssets(input = {}) {
   const html = typeof input.html === 'string' ? input.html : '';
   if (!html.trim()) throw new Error('html_template_required');
   if (html.length > MAX_HTML_LENGTH) throw new Error('html_template_too_large');
-  const cssBlocks = [...html.matchAll(/<style\b([^>]*)>([\s\S]*?)<\/style\s*>/gi)]
-    .filter(match => {
-      const type = (match[1].match(/\btype\s*=\s*["']?([^\s"'>]+)/i) || [])[1];
-      return !type || type.toLowerCase() === 'text/css';
-    })
-    .map(match => match[2].trim()).filter(Boolean);
-  const jsBlocks = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)]
-    .filter(match => {
-      const attributes = match[1] || '';
-      if (/\bsrc\s*=/i.test(attributes)) return false;
-      const type = (attributes.match(/\btype\s*=\s*["']?([^\s"'>]+)/i) || [])[1];
-      return !type || ['text/javascript','application/javascript','text/ecmascript','application/ecmascript','module'].includes(type.toLowerCase());
-    })
-    .map(match => match[2].trim()).filter(Boolean);
-  const css = cssBlocks.join('\n\n');
-  const js = jsBlocks.join('\n\n');
+  const cssBlocks = [];
+  const jsBlocks = [];
+  const rawTextTags = new Set(['script','style','textarea','title','xmp','noembed','noframes']);
+  let cursor = 0;
+  while (cursor < html.length) {
+    const open = html.indexOf('<', cursor);
+    if (open < 0) break;
+    if (html.startsWith('<!--', open)) {
+      const commentEnd = html.indexOf('-->', open + 4);
+      cursor = commentEnd < 0 ? html.length : commentEnd + 3;
+      continue;
+    }
+    let quote = null;
+    let endTag = open + 1;
+    for (; endTag < html.length; endTag++) {
+      const char = html[endTag];
+      if (quote) {
+        if (char === quote) quote = null;
+      } else if (char === '"' || char === "'") quote = char;
+      else if (char === '>') break;
+    }
+    if (endTag >= html.length) break;
+    const token = html.slice(open, endTag + 1);
+    const match = token.match(/^<\\s*([a-zA-Z][a-zA-Z0-9:-]*)\\b/);
+    if (!match || /^<\\//.test(token)) {
+      cursor = endTag + 1;
+      continue;
+    }
+    const tag = match[1].toLowerCase();
+    if (!rawTextTags.has(tag) || /\\/\\s*>$/.test(token)) {
+      cursor = endTag + 1;
+      continue;
+    }
+    const closePattern = new RegExp('</' + tag + '\\\\s*>', 'ig');
+    closePattern.lastIndex = endTag + 1;
+    const close = closePattern.exec(html);
+    if (!close) break;
+    const body = html.slice(endTag + 1, close.index).trim();
+    const attributes = token.slice(match[0].length, -1);
+    if (tag === 'style') {
+      const type = (attributes.match(/\\btype\\s*=\\s*["']?([^\\s"'>]+)/i) || [])[1];
+      if ((!type || type.toLowerCase() === 'text/css') && body) cssBlocks.push(body);
+    } else if (tag === 'script') {
+      const type = (attributes.match(/\\btype\\s*=\\s*["']?([^\\s"'>]+)/i) || [])[1];
+      const external = /\\bsrc\\s*=/i.test(attributes);
+      const executable = !type || ['text/javascript','application/javascript','text/ecmascript','application/ecmascript','module'].includes(type.toLowerCase());
+      if (!external && executable && body) jsBlocks.push(body);
+    }
+    cursor = closePattern.lastIndex;
+  }
+  const css = cssBlocks.join('\\n\\n');
+  const js = jsBlocks.join('\\n\\n');
   return {
     css,
     js,
@@ -147,8 +183,8 @@ export function extractEmbeddedEditorialAssets(input = {}) {
     js_block_count: jsBlocks.length,
     css_char_count: css.length,
     js_char_count: js.length,
-    external_css_requires_manual_source: /<link\b(?=[^>]*\brel\s*=\s*(?:["']stylesheet["']|stylesheet\b))[^>]*>/i.test(html),
-    external_js_requires_manual_source: [...html.matchAll(/<script\b([^>]*)>/gi)].some(match => /\bsrc\s*=/i.test(match[1] || '')),
+    external_css_requires_manual_source: /<link\\b(?=[^>]*\\brel\\s*=\\s*(?:["']stylesheet["']|stylesheet\\b))[^>]*>/i.test(html),
+    external_js_requires_manual_source: [...html.matchAll(/<script\\b([^>]*)>/gi)].some(match => /\\bsrc\\s*=/i.test(match[1] || '')),
     source_code_stored: false,
     external_resources_fetched: false
   };
