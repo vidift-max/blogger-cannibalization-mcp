@@ -60,7 +60,7 @@ test('PostgreSQL isolates Blogger catalog and reusable HTML architecture by user
     assert.equal(switched.rows.length, 1);
     assert.equal(switched.rows[0].blog_id, '81002');
     await assert.rejects(
-      client.query('INSERT INTO editorial_selected_blogs(user_id,blog_id) VALUES($1,$2)', [71001, 82001]),
+      client.query('INSERT INTO editorial_selected_blogs(user_id,blog_id) VALUES($1,$2) ON CONFLICT(user_id) DO UPDATE SET blog_id=EXCLUDED.blog_id', [71001, 82001]),
       /foreign key/i
     );
     const tenantBSelection = await client.query(
