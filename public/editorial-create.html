@@ -120,11 +120,22 @@
     <p class="muted">Depois que Claude devolver o JSON, cole a resposta completa aqui. A validação não publica nem salva no Blogger.</p>
     <label for="claudeResponse">Resposta completa do Claude</label>
     <textarea id="claudeResponse" rows="12" placeholder='Cole aqui o JSON produzido pelo Claude'></textarea>
+    <section class="draft-css-options" aria-label="CSS específico desta página ou artigo">
+      <h3>CSS adicional deste artigo ou página (opcional)</h3>
+      <p class="muted">Use este campo somente para ajustes exclusivos deste conteúdo. O CSS global compartilhado continua separado e é instalado uma única vez no tema Blogger. Este CSS adicional não é enviado ao Claude.</p>
+      <label for="customCss">CSS específico do artigo/página</label>
+      <textarea id="customCss" rows="6" spellcheck="false" placeholder="[data-editorial-root] .meu-componente { margin-block: 1rem; }"></textarea>
+      <label for="customCssPosition">Onde inserir este CSS no HTML exportado</label>
+      <select id="customCssPosition">
+        <option value="final" selected>Final do HTML (padrão)</option>
+        <option value="start">Início do HTML</option>
+        <option value="below_hero">Embaixo do Hero (exige Hero confirmado)</option>
+      </select>
+      <p class="muted">JavaScript permanece exclusivamente na biblioteca global, depois do CSS. A opção “Embaixo do Hero” só funciona quando o rascunho contém uma imagem Hero identificada e confirmada.</p>
+    </section>
     <details class="asset-fields">
-      <summary>Compatibilidade com arquivos técnicos de rascunhos antigos</summary>
-      <p class="muted">Compatibilidade apenas: estes campos pertencem a rascunhos antigos que já tinham CSS/JavaScript próprios. Novos artigos e páginas usam exclusivamente a biblioteca global compartilhada acima. Não preencha estes campos para novos conteúdos.</p>
-      <label for="customCss">CSS legado deste rascunho</label>
-      <textarea id="customCss" rows="4" spellcheck="false"></textarea>
+      <summary>Compatibilidade com JavaScript de rascunhos antigos</summary>
+      <p class="muted">Somente para abrir e preservar JavaScript de rascunhos antigos. Novos artigos e páginas usam a biblioteca global compartilhada acima.</p>
       <label for="customJs">JavaScript legado deste rascunho</label>
       <textarea id="customJs" rows="4" spellcheck="false"></textarea>
     </details>
