@@ -2492,11 +2492,21 @@ router.post('/audit/on-page', currentUser, requireCsrf, async (req, res, next) =
       )
     ]);
     const documents = [...articles.rows, ...pages.rows];
+    const contentHash = sha256(documents.map(item =>
+      [item.content_type, item.id, item.title, item.url, item.content_html, item.content_text].join('\\u001f')
+    ).join('\\u001e'));
+    const cached = await query(
+      `SELECT result FROM analysis_runs
+       WHERE user_id=$1 AND blog_id=$2 AND result->>'contentHash'=$3
+       ORDER BY id DESC LIMIT 1`,
+      [req.user.id, blogId, contentHash]
+    );
+    if (cached.rowCount && cached.rows[0].result) {
+      res.setHeader('Cache-Control', 'no-store');
+      return res.json({ ...cached.rows[0].result, cached: true });
+    }
     const report = analyzeOnPageSeo(documents, owned.rows[0].url);
     const generatedAt = new Date().toISOString();
-    const contentHash = sha256(documents.map(item =>
-      [item.content_type, item.id, item.title, item.url, item.content_html, item.content_text].join('\u001f')
-    ).join('\u001e'));
     const saved = {
       blog: { id: owned.rows[0].id, name: owned.rows[0].name, url: owned.rows[0].url },
       generatedAt,
