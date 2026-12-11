@@ -51,14 +51,14 @@ export function applyEditorialDraftCss(html, css, position = 'final') {
   if (!css.trim()) return { html, position: normalizedPosition };
   const validation = validateGlobalEditorialAssets({ css });
   if (!validation.valid) throw new Error('invalid_editorial_draft_css:' + validation.errors.join(','));
-  const style = '<style data-editorial-draft-css>\\n' + css + '\\n</style>';
-  if (normalizedPosition === 'start') return { html: style + '\\n' + html, position: normalizedPosition };
+  const style = '<style data-editorial-draft-css>\n' + css + '\n</style>';
+  if (normalizedPosition === 'start') return { html: style + '\n' + html, position: normalizedPosition };
   if (normalizedPosition === 'below_hero') {
-    const hero = /<figure\\b(?=[^>]*data-editorial-slot=["']hero["'])[^>]*>[\\s\\S]*?<\\/figure\\s*>/i;
+    const hero = /<figure\b(?=[^>]*data-editorial-slot=["']hero["'])[^>]*>[\s\S]*?<\/figure\s*>/i;
     if (!hero.test(html)) throw new Error('editorial_css_below_hero_requires_hero');
-    return { html: html.replace(hero, match => match + '\\n' + style), position: normalizedPosition };
+    return { html: html.replace(hero, match => match + '\n' + style), position: normalizedPosition };
   }
-  return { html: html + '\\n' + style, position: normalizedPosition };
+  return { html: html + '\n' + style, position: normalizedPosition };
 }
 
 /**
