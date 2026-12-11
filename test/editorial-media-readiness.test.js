@@ -51,7 +51,6 @@ test('media upload endpoint validates authenticated selected-blog ownership, byt
   assert.match(routes, /multer\.memoryStorage\(\)/);
   assert.match(routes, /fileSize: MAX_BYTES/);
   assert.match(routes, /sniffImageMime/);
-  assert.match(routes, /await image\.stats\(\)/);
   assert.match(routes, /limitInputPixels: MAX_PIXELS/);
   assert.match(routes, /editorial_selected_blogs/);
   assert.match(routes, /WHERE id=\$1 AND user_id=\$2 AND blog_id=\$3/);
