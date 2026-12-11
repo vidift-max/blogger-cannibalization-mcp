@@ -26,6 +26,14 @@ test('PostgreSQL isolates Blogger catalog and reusable HTML architecture by user
     for (const file of migrations) {
       await client.query(await readFile(join(migrationDir, file), 'utf8'));
     }
+    const cssPlacementSchema = await client.query(
+      `SELECT column_default,is_nullable FROM information_schema.columns
+       WHERE table_schema=$1 AND table_name='editorial_drafts' AND column_name='custom_css_position'`,
+      [schema]
+    );
+    assert.equal(cssPlacementSchema.rowCount, 1, 'migration 028 must add the CSS placement column');
+    assert.match(cssPlacementSchema.rows[0].column_default, /final/);
+    assert.equal(cssPlacementSchema.rows[0].is_nullable, 'NO');
 
     await client.query(`
       INSERT INTO app_users (id, google_sub, email) VALUES
