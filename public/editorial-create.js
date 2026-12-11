@@ -212,8 +212,9 @@
       await refreshFeedMonitor();
       await loadResearchSessionHistory();
     } catch (error) {
+      $('blogSelect').value = persistedSelectedBlogId || '';
       $('feedMonitorStatus').textContent = error.message +
-        ' A seleção não foi confirmada no servidor; atualize a página antes de continuar.';
+        ' A seleção não foi confirmada no servidor; a escolha anterior foi restaurada.';
       $('generateChatGptPrompt').disabled = true;
     }
   });
