@@ -157,7 +157,7 @@ export function extractEmbeddedEditorialAssets(input = {}) {
     }
     const tag = match[1].toLowerCase();
     const attributes = token.slice(match[0].length, -1);
-    if (/\\bstyle\\s*=/.test(attributes)) inlineStyleAttributesDetected = true;
+    if (/\bstyle\s*=/.test(attributes)) inlineStyleAttributesDetected = true;
     if (tag === 'link' && /\brel\s*=\s*["']?stylesheet\b/i.test(attributes)) externalCssRequiresManualSource = true;
     if (tag === 'script' && /\bsrc\s*=/i.test(attributes)) externalJsRequiresManualSource = true;
     if (!rawTextTags.has(tag) || /\/\s*>$/.test(token)) {
