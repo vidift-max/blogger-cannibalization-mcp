@@ -313,3 +313,15 @@ test('articles screen exposes the floating orange plus for new articles and page
   assert.doesNotMatch(html, /Criar conteúdo com Claude/);
   assert.match(createScript, /new URLSearchParams\(window\.location\.search\)\.get\('type'\)/);
 });
+
+
+test('editorial workspace floating plus starts article or page creation and research precedes Claude briefing', async () => {
+  const html = await readFile(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
+  const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  assert.match(html, /id="editorialQuickCreateFab" class="quick-create-fab"/);
+  assert.match(html, /data-quick-create-type="article"/);
+  assert.match(html, /data-quick-create-type="page"/);
+  assert.match(script, /new URLSearchParams\(window\.location\.search\)\.get\('type'\)/);
+  assert.match(script, /htmlArchitectureSource.*focus/);
+  assert.ok(html.indexOf('id="chatgptPromptPanel"') < html.indexOf('id="briefPanel"'));
+});
