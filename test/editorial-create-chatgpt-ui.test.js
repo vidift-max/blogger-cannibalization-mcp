@@ -21,9 +21,9 @@ test('editorial creation screen presents ChatGPT research before the Claude brie
   assert.match(html, /id="copyEditorialMcpEndpoint"/);
   assert.match(html, /id="editorialMcpStatus"/);
   assert.match(html, /Monitoramento automático do feed/);
-  assert.match(s, /health\.configured === true/);
+  assert.match(script, /health\.configured === true/);
   assert.match(script, /cole-o na conversa do ChatGPT/);
-  assert.match(s, /savedDateMode === 'specific' \? 'range'/);
+  assert.match(script, /savedDateMode === 'specific' \? 'range'/);
   assert.match(html, /Selecione o Blogger de destino/);
   assert.match(html, /<select id="researchCategory">/);
   assert.match(html, /chatgptResearchResult/);
@@ -211,7 +211,7 @@ test('changing the selected Blogger clears prompts, research context and preview
 
 test('changing topic, content type or research filters invalidates stale ChatGPT results', async () => {
   const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
-  assert.match(script, /for \(const id of \['topic','contentType','researchDateMode','researchDate','researchDateStart','researchDateEnd','researchLanguage','researchCategory','researchContentType','researchMarket','researchExtra'\]\)/);
+  assert.match(script, /for \(const id of \['topic','contentType','researchDateMode','researchDateStart','researchDateEnd','researchLanguage','researchCategory','researchContentType','researchMarket','researchExtra'\]\)/);
   assert.match(script, /invalidateEditorialSelectionState\('As opções de pesquisa foram alteradas\.'\)/);
 });
 
@@ -391,7 +391,7 @@ test('restores saved date range and research selections from backend metadata', 
   assert.match(script, /selections\.date_mode/);
   assert.match(script, /selections\.date_start/);
   assert.match(script, /selections\.date_end/);
-  assert.match(script, /selections\.specific_date/);
+  assert.match(script, /savedDateMode === 'specific' \? 'range'/);
   assert.match(script, /selections\.content_type/);
   assert.match(script, /selections\.extra_instructions/);
 });
