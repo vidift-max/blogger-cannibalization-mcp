@@ -61,12 +61,15 @@ export function createEditorialMcpOAuthRouter({ resourceUrl = process.env.EDITOR
           expectedResource: resourceUrl,
           state: params.state
         });
-        const blogs = await query(
-          'SELECT id,name,url FROM blogs WHERE user_id=$1 ORDER BY name ASC',
-          [req.user.id]
-        );
+        const [blogs, selectedResult] = await Promise.all([
+          query('SELECT id,name,url FROM blogs WHERE user_id=$1 ORDER BY name ASC', [req.user.id]),
+          query('SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$1 LIMIT 1', [req.user.id])
+        ]);
+        const selectedBlogId = selectedResult.rows[0]?.blog_id == null
+          ? '' : String(selectedResult.rows[0].blog_id);
         const options = blogs.rows.map(blog =>
-          '<option value="' + escapeHtml(blog.id) + '">' +
+          '<option value="' + escapeHtml(blog.id) + '"' +
+          (String(blog.id) === selectedBlogId ? ' selected' : '') + '>' +
           escapeHtml(blog.name || blog.url || ('Blogger ' + blog.id)) +
           (blog.url ? ' — ' + escapeHtml(blog.url) : '') + '</option>'
         ).join('');
@@ -81,14 +84,14 @@ label{display:block;font-weight:600;margin:22px 0 8px}select{width:100%;padding:
 button{margin-top:18px;padding:14px 18px;border:0;border-radius:9px;background:#f57c24;color:#fff;font-weight:700;font-size:16px;width:100%}
 small{display:block;color:#667085;margin-top:14px;line-height:1.5}.scope{padding:12px;background:#f8fafc;border-radius:9px}
 </style><main><h1>Autorizar conexão com ${escapeHtml(client.client_name)}</h1>
-<p>Escolha <strong>um único Blogger</strong> para esta conexão. A plataforma de IA terá somente as permissões de leitura descritas abaixo.</p>
+<p>A conexão será limitada ao Blogger atualmente selecionado na Central Editorial. Para trocar de Blogger, altere a seleção na Central Editorial e autorize novamente.</p>
 <form method="post" action="/oauth/authorize/approve">
 <input type="hidden" name="transaction" value="${escapeHtml(pending.transaction)}">
 <input type="hidden" name="_csrf" id="csrfToken">
 <label for="blog_id">Blogger que poderá ser consultado</label>
-<select id="blog_id" name="blog_id" required>${options || '<option value="">Nenhum Blogger disponível</option>'}</select>
+<select id="blog_id" name="blog_id" required>${options || '<option value="">Selecione primeiro um Blogger na Central Editorial</option>'}</select>
 <div class="scope"><strong>Permissões solicitadas</strong><p>Leitura do catálogo editorial e do estado de sincronização. Não permite publicar, editar, excluir ou alterar configurações do Blogger.</p></div>
-<button type="submit" ${blogs.rows.length ? '' : 'disabled'}>Aprovar conexão</button>
+<button type="submit" ${blogs.rows.length && selectedBlogId ? '' : 'disabled'}>Aprovar conexão</button>
 <small>A autorização expira se não for concluída em 10 minutos. Você poderá revogar a conexão nas configurações da aplicação.</small>
 </form></main><script>
 const match=document.cookie.match(/(?:^|; )csrf=([^;]*)/);
