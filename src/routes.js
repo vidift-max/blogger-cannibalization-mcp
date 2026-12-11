@@ -1519,6 +1519,24 @@ router.get('/editorial/research-sessions', currentUser, async (req, res, next) =
   } catch (error) { next(error); }
 });
 
+router.get('/editorial/research-sessions/:id', currentUser, async (req, res, next) => {
+  try {
+    const sessionId = parsePositiveBigIntId(req.params.id);
+    const blogId = String(req.query?.blogId ?? '').trim();
+    if (!sessionId) return res.status(400).json({ error: 'invalid_research_session_id' });
+    if (!/^[1-9]\\d*$/.test(blogId)) return res.status(400).json({ error: 'blog_selection_required' });
+    const result = await query(
+      `SELECT id::text,blog_id::text,topic,content_type,selections,chatgpt_prompt,chatgpt_result,claude_prompt,status,created_at,updated_at
+       FROM editorial_research_sessions
+       WHERE id=$1 AND user_id=$2 AND blog_id=$3 LIMIT 1`,
+      [sessionId, req.user.id, blogId]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: 'research_session_not_found' });
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ session: result.rows[0] });
+  } catch (error) { next(error); }
+});
+
 router.post('/editorial/research-sessions', currentUser, requireCsrf, async (req, res, next) => {
   try {
     const blogId = String(req.body?.blogId ?? '').trim();
