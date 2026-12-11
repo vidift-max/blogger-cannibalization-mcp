@@ -23,6 +23,7 @@ test('scheduled sync selects only accounts with a selected Blogger and enabled m
   assert.match(route, /JOIN blogs b ON b\.id=s\.blog_id AND b\.user_id=s\.user_id/);
   assert.match(route, /JOIN oauth_tokens ot ON ot\.user_id=b\.user_id/);
   assert.match(route, /setting\.event_type='feed_monitoring_enabled'/);
-  assert.match(route, /refreshBloggerCatalog\(String\(row\.user_id\)\)/);
+  assert.match(route, /b\.blogger_blog_id AS selected_blogger_blog_id/);
+  assert.match(route, /refreshBloggerCatalog\(String\(row\.user_id\), String\(row\.selected_blogger_blog_id\)\)/);
   assert.match(route, /selected_blog_schema_pending/);
 });
