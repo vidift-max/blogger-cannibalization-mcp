@@ -116,6 +116,74 @@ document.getElementById('csrfToken').value=match?decodeURIComponent(match[1]):''
     });
   }
 
+    router.get('/oauth/settings', authenticateUser, async (req, res) => {
+      try {
+        const result = await query(
+          `SELECT external_connections_enabled FROM editorial_mcp_user_settings WHERE user_id=$1 LIMIT 1`,
+          [req.user.id]
+        );
+        return res.json({ enabled: result.rows[0]?.external_connections_enabled === true });
+      } catch (error) {
+        console.error('[editorial-mcp-settings-read]', error?.message || 'settings_failed');
+        return sendOAuthError(res, 'server_error');
+      }
+    });
+
+    router.post('/oauth/settings', authenticateUser, requireCsrf, async (req, res) => {
+      try {
+        if (typeof req.body?.enabled !== 'boolean') return sendOAuthError(res, 'invalid_request');
+        const result = await query(
+          `INSERT INTO editorial_mcp_user_settings(user_id,external_connections_enabled)
+           VALUES($1,$2) ON CONFLICT(user_id) DO UPDATE
+           SET external_connections_enabled=EXCLUDED.external_connections_enabled,updated_at=now()
+           RETURNING external_connections_enabled`,
+          [req.user.id, req.body.enabled]
+        );
+        return res.json({ enabled: result.rows[0].external_connections_enabled });
+      } catch (error) {
+        console.error('[editorial-mcp-settings-write]', error?.message || 'settings_failed');
+        return sendOAuthError(res, 'server_error');
+      }
+    });
+
+    router.get('/oauth/connections', authenticateUser, async (req, res) => {
+      try {
+        const result = await query(
+          `SELECT c.client_id,c.client_name,
+             count(DISTINCT a.token_hash) FILTER (WHERE a.revoked_at IS NULL AND a.expires_at>now())::int AS active_access_tokens,
+             max(a.created_at) AS last_authorized_at
+           FROM editorial_mcp_clients c
+           JOIN editorial_mcp_access_tokens a ON a.client_id=c.client_id AND a.user_id=$1
+           GROUP BY c.client_id,c.client_name ORDER BY max(a.created_at) DESC`,
+          [req.user.id]
+        );
+        return res.json({ connections: result.rows });
+      } catch (error) {
+        console.error('[editorial-mcp-connections-read]', error?.message || 'connections_failed');
+        return sendOAuthError(res, 'server_error');
+      }
+    });
+
+    router.delete('/oauth/connections/:clientId', authenticateUser, requireCsrf, async (req, res) => {
+      try {
+        const clientId = String(req.params.clientId || '');
+        const refresh = await query(
+          `UPDATE editorial_mcp_refresh_tokens SET revoked_at=COALESCE(revoked_at,now())
+           WHERE user_id=$1 AND client_id=$2 AND revoked_at IS NULL RETURNING family_id`,
+          [req.user.id, clientId]
+        );
+        await query(
+          `UPDATE editorial_mcp_access_tokens SET revoked_at=COALESCE(revoked_at,now())
+           WHERE user_id=$1 AND client_id=$2 AND revoked_at IS NULL`,
+          [req.user.id, clientId]
+        );
+        return res.json({ revoked: true, families: refresh.rowCount });
+      } catch (error) {
+        console.error('[editorial-mcp-connection-revoke]', error?.message || 'revoke_failed');
+        return sendOAuthError(res, 'server_error');
+      }
+    });
+
   router.post('/oauth/register', async (req, res) => {
     try {
       if (!req.is('application/json')) return sendOAuthError(res, 'invalid_request');
