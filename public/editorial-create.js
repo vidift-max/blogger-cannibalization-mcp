@@ -805,7 +805,8 @@
           js_char_count: pendingExtractedAssets.js_char_count,
           external_css_requires_manual_source: pendingExtractedAssets.external_css_requires_manual_source,
           external_js_requires_manual_source: pendingExtractedAssets.external_js_requires_manual_source,
-          inline_style_attributes_detected: pendingExtractedAssets.inline_style_attributes_detected
+          inline_style_attributes_detected: pendingExtractedAssets.inline_style_attributes_detected,
+          inline_style_rule_count: pendingExtractedAssets.inline_style_rule_count
         } : null,
         structure_preview: architecture.structure.slice(0, 12),
         structure_sha256: architecture.structure_sha256,
@@ -833,7 +834,7 @@
         ? 'O HTML também referencia arquivos externos; por segurança, eles não são baixados automaticamente. '
         : '';
       const inlineStyleWarning = pendingExtractedAssets?.inline_style_attributes_detected
-        ? 'Há atributos style= em elementos; eles são sinalizados, mas ainda não são convertidos em CSS global. '
+        ? 'Atributos style= foram convertidos em regras CSS globais vinculadas aos elementos estruturais. '
         : '';
       status.textContent = 'Estrutura examinada: ' + architecture.inventory.element_count + ' elementos e ' +
         architecture.inventory.detected_components.length + ' classes de componentes reconhecidas. ' +
