@@ -103,9 +103,11 @@ test('access validation enforces resource and every required scope', async () =>
     scope: 'editorial:catalog:read editorial:sync:read', resource
   };
   let callCount = 0;
+  const validationSql = [];
   const store = createEditorialMcpTokenStore({
-    async query() {
+    async query(sql) {
       callCount++;
+      validationSql.push(sql);
       if (callCount === 1) return { rowCount: 1, rows: [accessGrant] };
       return { rowCount: 0, rows: [] };
     }
@@ -117,6 +119,9 @@ test('access validation enforces resource and every required scope', async () =>
     userId: '42', clientId, blogId: '9',
     scopes: ['editorial:catalog:read', 'editorial:sync:read'], resource
   });
+  assert.match(validationSql[0], /editorial_mcp_user_settings/);
+  assert.match(validationSql[0], /external_connections_enabled=TRUE/);
+  assert.match(validationSql[0], /JOIN blogs b ON b.id=a.blog_id AND b.user_id=a.user_id/);
   assert.equal(await store.validateAccessToken({
     token: accessToken, resource: 'https://wrong.example/mcp'
   }), null);
