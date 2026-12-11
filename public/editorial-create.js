@@ -552,7 +552,7 @@
     $('validationStatus').textContent = 'Validando…';
     $('validationPreview').hidden = true;
     try {
-      const data = await api('/editorial/validate-claude-response', { response: $('claudeResponse').value, draftId: currentDraftId });
+      const data = await api('/editorial/validate-claude-response', { response: $('claudeResponse').value, draftId: currentDraftId, customCss: $('customCss').value, customCssPosition: $('customCssPosition').value });
       validatedContent = data.content;
       $('validationStatus').textContent = 'Estrutura válida. Confira a prévia mobile e desktop. Nada foi salvo ou enviado ao Blogger.';
       $('validationPreview').textContent = JSON.stringify(data.content, null, 2);
