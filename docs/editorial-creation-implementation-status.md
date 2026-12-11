@@ -266,6 +266,7 @@ Este documento separa funcionalidades existentes de requisitos ainda pendentes. 
 - A rotação de refresh token agora exige que a seleção atual ainda corresponda ao Blogger do grant e que o opt-in externo permaneça ligado; divergência revoga a família inteira.
 - A troca de authorization code para tokens revalida seleção e opt-in dentro da própria instrução SQL que consome o código, evitando emitir tokens para uma autorização que ficou obsoleta durante o consentimento.
 - Desativar “Permitir conexão de plataformas de IA” revoga access e refresh tokens existentes, além de bloquear novas validações. Reativar o toggle exige uma nova autorização.
+- A listagem de conexões OAuth considera tanto access tokens quanto refresh tokens ativos. Assim, uma plataforma continua visível e revogável nas configurações mesmo quando o access token de 10 minutos expirou, mas o refresh token de 30 dias ainda permite renovar a sessão.
 
 ### Monitoramento automático do feed — seleção única e isolamento por conta
 
