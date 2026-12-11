@@ -1003,6 +1003,7 @@
   async function refreshEditorialMediaReadiness() {
     const status = $('mediaReadinessStatus');
     if (!status) return;
+    mediaServiceReady = false;
     status.textContent = 'Verificando autenticação, banco, armazenamento e decodificador…';
     const controls = [
       'heroImageFile', 'heroImageAlt', 'uploadHeroImage',
@@ -1046,7 +1047,10 @@
         if (file && ready && $(statusId)) $(statusId).textContent = file.name + ' selecionado. O envio ainda depende da confirmação do formulário.';
         if ($(buttonId)) $(buttonId).disabled = !ready || !file;
       }
+      updateMediaUploadButtons();
     } catch {
+      mediaServiceReady = false;
+      updateMediaUploadButtons();
       status.textContent = 'Falha ao consultar o serviço. Os campos permanecem bloqueados.';
     }
   }
