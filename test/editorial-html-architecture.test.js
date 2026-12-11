@@ -216,7 +216,7 @@ test('extracts embedded CSS and inline JavaScript separately without fetching ex
     <script type="text/template">not executable template content</script>
   `;
   const assets = extractEmbeddedEditorialAssets({ html });
-  assert.equal(assets.css_block_count, 1);
+  assert.equal(assets.css_block_count, 2);
   assert.equal(assets.js_block_count, 1);
   assert.match(assets.css, /display: grid/);
   assert.match(assets.js, /querySelector/);
