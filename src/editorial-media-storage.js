@@ -130,3 +130,25 @@ export async function putEditorialMediaObject({ config, objectKey, contentType, 
     contentType
   };
 }
+
+
+export async function deleteEditorialMediaObject({ config, objectKey, fetchImpl = fetch, now = new Date() }) {
+  if (!config) throw new Error('editorial_media_storage_unavailable');
+  const signed = signEditorialMediaRequest({
+    config, method: 'DELETE', objectKey, contentType: 'application/octet-stream',
+    body: Buffer.alloc(0), now
+  });
+  let response;
+  try {
+    response = await fetchImpl(signed.url, {
+      method: 'DELETE',
+      headers: signed.headers
+    });
+  } catch {
+    throw new Error('editorial_media_storage_delete_failed');
+  }
+  if (!response.ok && response.status !== 404) {
+    throw new Error('editorial_media_storage_delete_failed');
+  }
+  return true;
+}
