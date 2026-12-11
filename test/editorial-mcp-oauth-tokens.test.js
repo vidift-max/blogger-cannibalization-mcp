@@ -122,6 +122,8 @@ test('access validation enforces resource and every required scope', async () =>
   assert.match(validationSql[0], /editorial_mcp_user_settings/);
   assert.match(validationSql[0], /external_connections_enabled=TRUE/);
   assert.match(validationSql[0], /JOIN blogs b ON b.id=a.blog_id AND b.user_id=a.user_id/);
+  assert.match(validationSql[0], /JOIN editorial_selected_blogs selected/);
+  assert.match(validationSql[0], /selected.blog_id=a.blog_id/);
   assert.equal(await store.validateAccessToken({
     token: accessToken, resource: 'https://wrong.example/mcp'
   }), null);
