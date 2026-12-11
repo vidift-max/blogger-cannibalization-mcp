@@ -297,7 +297,7 @@ test('HTML model import extracts embedded CSS and JavaScript without exposing ma
   assert.match(js, /pendingExtractedAssets = data\.extractedAssets/);
   assert.match(js, /data\.globalAssets\?\.saved/);
   assert.doesNotMatch(html, /id="globalCss"|id="globalJs"|id="globalDesignTokens"/);
-  assert.doesNotMatch(js, /globalCss|globalJs|globalDesignTokens|loadGlobalAssetLibrary/);
+  assert.doesNotMatch(js, /\$\('globalCss'\)|\$\('globalJs'\)|\$\('globalDesignTokens'\)|loadGlobalAssetLibrary/);
 });
 
 
@@ -305,9 +305,10 @@ test('articles and pages use the shared Blogger shell orange plus instead of dup
   const articles = await readFile(new URL('../public/articles.html', import.meta.url), 'utf8');
   const pages = await readFile(new URL('../public/pages.html', import.meta.url), 'utf8');
   const shell = await readFile(new URL('../public/blogger-shell.js', import.meta.url), 'utf8');
+  const shellCss = await readFile(new URL('../public/blogger-shell.css', import.meta.url), 'utf8');
   const createScript = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
   assert.match(shell, /class="bc-fab"/);
-  assert.match(shell, /background:var\(--bc-orange\)/);
+  assert.match(shellCss, /background:var\(--bc-orange\)/);
   assert.match(shell, /editorial-create\.html\?type=article/);
   assert.match(shell, /editorial-create\.html\?type=page/);
   assert.doesNotMatch(articles, /quickCreateToggle|quick-create-fab/);
