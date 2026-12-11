@@ -39,10 +39,9 @@
       <label class="topic-field">Assunto ou pergunta<input id="topic" maxlength="500" placeholder="Ex.: Como comparar contas digitais sem tarifas" required></label>
     </div>
     <h3>Preparar pesquisa externa para o ChatGPT</h3>
-    <div id="editorialMcpLink" class="muted" hidden><a id="editorialMcpEndpoint" href="https://blogger-cannibalization-ai.onrender.com/mcp" target="_blank" rel="noopener noreferrer">https://blogger-cannibalization-ai.onrender.com/mcp</a> <button id="copyEditorialMcpEndpoint" type="button" class="secondary-button" aria-label="Copiar endereço MCP">Copiar endereço MCP</button></div>
+    <div id="editorialMcpLink" class="notice"><strong>Conectar pesquisa pelo MCP</strong><p class="muted">Copie este endereço e cole na conversa do ChatGPT. O endereço só permitirá acesso ao catálogo quando a configuração e a autorização MCP estiverem concluídas.</p><a id="editorialMcpEndpoint" href="https://blogger-cannibalization-ai.onrender.com/mcp" target="_blank" rel="noopener noreferrer">https://blogger-cannibalization-ai.onrender.com/mcp</a><p><button id="copyEditorialMcpEndpoint" type="button" class="secondary-button" aria-label="Copiar endereço MCP">Copiar endereço MCP</button></p><p id="editorialMcpStatus" class="muted" role="status">Verificando se o serviço MCP está configurado…</p></div>
     <div class="editorial-form editorial-research-options">
-      <label>Período da notícia<select id="researchDateMode"><option value="today">Hoje</option><option value="yesterday">Ontem</option><option value="specific">Data específica</option><option value="range">Período — data inicial até data final</option></select></label>
-      <label id="specificDateWrap" hidden>Data específica<input id="researchDate" type="date"></label>
+      <label>Período da notícia<select id="researchDateMode"><option value="today">Hoje</option><option value="yesterday">Ontem</option><option value="range">Período — data inicial até data final</option></select></label>
       <label id="dateRangeStartWrap" hidden>Data inicial<input id="researchDateStart" type="date"></label>
       <label id="dateRangeEndWrap" hidden>Data final<input id="researchDateEnd" type="date"></label>
       <label>Idioma do conteúdo<input id="researchLanguage" maxlength="60" value="English" placeholder="English, Português, Español…"></label>
