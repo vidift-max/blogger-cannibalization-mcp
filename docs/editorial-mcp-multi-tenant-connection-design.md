@@ -175,3 +175,13 @@ O código atual possui `MCP_EDITORIAL_TOKEN` e `MCP_EDITORIAL_USER_ID` globais e
 - Os endpoints estão preparados para a interface de consentimento, mas a experiência visual ainda não foi construída. O GET retorna dados JSON, não uma página de consentimento pronta. Não anunciar como fluxo completo de conexão até criar a UI, metadata/discovery e integrar o Bearer token ao transporte MCP.
 - A conexão permanece desabilitada por padrão; `createRequest` falha quando `external_connections_enabled` não está habilitado.
 - As migrations 025/026 continuam pendentes em produção; endpoints não devem ser habilitados em produção até revisar/aplicar migrations em ambiente autorizado e executar teste de ponta a ponta.
+
+## Interface de consentimento e gestão de conexões
+
+- `GET /oauth/authorize` agora apresenta uma página HTML responsiva para tablet/celular, com o nome da aplicação cliente, escolha obrigatória de um único Blogger e descrição explícita das permissões somente leitura. Os nomes/URLs de blogs são escapados antes de entrar no HTML.
+- O formulário envia transação e token CSRF da sessão para `POST /oauth/authorize/approve`; o backend volta a validar sessão, CSRF, expiração, transação, estado de opt-in e propriedade do Blogger antes de emitir o código.
+- Configurações autenticadas: `GET/POST /oauth/settings` leem e alteram o opt-in individual por usuário. Desativar o opt-in invalida imediatamente o uso de access tokens porque o validador exige a configuração habilitada em cada chamada.
+- `GET /oauth/connections` lista clientes que emitiram access tokens para a conta; `DELETE /oauth/connections/:clientId` revoga tokens de acesso e refresh daquele cliente apenas para o usuário autenticado.
+- A tela Configurações agora contém o toggle “Permitir conexão de plataformas de IA”, endereço MCP copiável, listagem e botão de revogação. A autorização dentro de cada plataforma permanece necessária e separada.
+- O endereço MCP exibido é informativo e ainda não deve ser usado para conexão externa. O endpoint `POST /mcp` ainda não valida tokens OAuth por requisição nem injeta contexto de usuário/blog autorizado nas ferramentas; o transporte MCP permanece bloqueado para clientes externos até essa integração.
+- A migration 025 continua pendente em produção. Em ambientes sem a tabela, a interface apresenta indisponibilidade em vez de simular conexão ativa. Não realizar deploy nem ativar serviços antes da integração do resource server e da validação completa.
