@@ -5,6 +5,7 @@ const MAX_NODES = 3000;
 const MAX_DEPTH = 40;
 const VOID_TAGS = new Set(['area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr']);
 const BLOCKED_CONTENT = new Set(['script','style','svg','math','iframe','object','embed','template','noscript']);
+const RAW_TEXT_CONTENT = new Set(['script','style','textarea','title','xmp','noembed','noframes']);
 const ALLOWED_TAGS = new Set([
   'article','main','header','footer','nav','section','aside','div','span',
   'h1','h2','h3','h4','h5','h6','p','blockquote','figure','figcaption',
@@ -61,7 +62,7 @@ function tokenizeHtml(source) {
     tokens.push(token);
     const match = token.match(/^<\s*([a-zA-Z][a-zA-Z0-9:-]*)\b/);
     const closing = /^<\//.test(token);
-    if (match && !closing && BLOCKED_CONTENT.has(match[1].toLowerCase()) && !VOID_TAGS.has(match[1].toLowerCase()) && !/\/\s*>$/.test(token)) {
+    if (match && !closing && RAW_TEXT_CONTENT.has(match[1].toLowerCase()) && !VOID_TAGS.has(match[1].toLowerCase()) && !/\/\s*>$/.test(token)) {
       const tag = match[1];
       const closePattern = new RegExp('</' + tag + '\\s*>', 'ig');
       closePattern.lastIndex = end + 1;
