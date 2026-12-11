@@ -3907,22 +3907,25 @@ router.post('/editorial/asset-library', currentUser, requireCsrf, async (req, re
   try {
     const schema = await query("SELECT to_regclass('public.editorial_asset_library_versions') IS NOT NULL AS ready");
     if (!schema.rows[0]?.ready) return res.status(503).json({ error: 'editorial_asset_library_migration_pending' });
+    const selected = await query('SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$1 LIMIT 1', [req.user.id]);
+    if (!selected.rowCount) return res.status(409).json({ error: 'editorial_selected_blog_required' });
+    const selectedBlogId = selected.rows[0].blog_id;
     const validation = validateGlobalEditorialAssets(req.body || {});
     if (!validation.valid) return res.status(422).json({ error: 'invalid_global_editorial_assets', details: validation.errors });
     client = await pool.connect();
     await client.query('BEGIN');
-    await client.query("SELECT pg_advisory_xact_lock(hashtext('editorial-asset-library'), hashtext($1))", [String(req.user.id)]);
-    await client.query('UPDATE editorial_asset_library_versions SET is_active=FALSE WHERE user_id=$1 AND is_active=TRUE', [req.user.id]);
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('editorial-asset-library'), hashtext($1))", [String(req.user.id) + ':' + String(selectedBlogId)]);
+    await client.query('UPDATE editorial_asset_library_versions SET is_active=FALSE WHERE user_id=$1 AND blog_id=$2 AND is_active=TRUE', [req.user.id, selectedBlogId]);
     const saved = await client.query(
-      `INSERT INTO editorial_asset_library_versions(user_id,version_no,css,js,design_tokens,is_active)
-       SELECT $1,COALESCE(MAX(version_no),0)+1,$2,$3,$4::jsonb,TRUE
-       FROM editorial_asset_library_versions WHERE user_id=$1
+      `INSERT INTO editorial_asset_library_versions(user_id,blog_id,version_no,css,js,design_tokens,is_active)
+       SELECT $1,$2,COALESCE(MAX(version_no),0)+1,$3,$4,$5::jsonb,TRUE
+       FROM editorial_asset_library_versions WHERE user_id=$1 AND blog_id=$2
        RETURNING id,version_no,css,js,design_tokens,is_active,created_at`,
-      [req.user.id, validation.assets.css, validation.assets.js, JSON.stringify(validation.assets.design_tokens)]
+      [req.user.id, selectedBlogId, validation.assets.css, validation.assets.js, JSON.stringify(validation.assets.design_tokens)]
     );
     await client.query('COMMIT');
     res.setHeader('Cache-Control', 'no-store');
-    return res.status(201).json({ ok: true, active: saved.rows[0], sharedAcrossConnectedBlogs: true, executionEnabled: false, message: 'Nova versão global salva. A versão anterior foi preservada no histórico; os códigos permanecem inertes.' });
+    return res.status(201).json({ ok: true, active: saved.rows[0], sharedAcrossConnectedBlogs: false, executionEnabled: false, message: 'Nova versão salva somente para o Blogger selecionado. A versão anterior foi preservada no histórico; os códigos permanecem inertes.' });
   } catch (error) {
     await client?.query('ROLLBACK').catch(() => {});
     next(error);
