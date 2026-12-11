@@ -147,6 +147,20 @@ document.getElementById('csrfToken').value=match?decodeURIComponent(match[1]):''
            RETURNING external_connections_enabled`,
           [req.user.id, req.body.enabled]
         );
+        if (!req.body.enabled) {
+          await query(
+            `UPDATE editorial_mcp_refresh_tokens
+             SET revoked_at=COALESCE(revoked_at,now())
+             WHERE user_id=$1 AND revoked_at IS NULL`,
+            [req.user.id]
+          );
+          await query(
+            `UPDATE editorial_mcp_access_tokens
+             SET revoked_at=COALESCE(revoked_at,now())
+             WHERE user_id=$1 AND revoked_at IS NULL`,
+            [req.user.id]
+          );
+        }
         return res.json({ enabled: result.rows[0].external_connections_enabled });
       } catch (error) {
         console.error('[editorial-mcp-settings-write]', error?.message || 'settings_failed');
