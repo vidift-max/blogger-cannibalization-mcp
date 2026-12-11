@@ -144,3 +144,18 @@ test('revocation invalidates the entire refresh family', async () => {
   assert.equal(calls.length, 3);
   assert.ok(calls.slice(1).every(call => call.values[0] === familyId));
 });
+
+test('disabling external connections immediately makes existing access tokens unusable', async () => {
+  let sqlSeen = '';
+  const store = createEditorialMcpTokenStore({
+    async query(sql) {
+      sqlSeen = sql;
+      return { rowCount: 0, rows: [] };
+    }
+  });
+  const validated = await store.validateAccessToken({
+    token: accessToken, resource, requiredScopes: ['editorial:catalog:read']
+  });
+  assert.equal(validated, null);
+  assert.match(sqlSeen, /external_connections_enabled=TRUE/);
+});
