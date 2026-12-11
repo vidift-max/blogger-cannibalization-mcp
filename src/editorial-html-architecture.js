@@ -185,8 +185,6 @@ export function extractEditorialArchitecture(input = {}) {
   const inlineExecutableScriptBlocks = executableScriptBlocks
     .filter(match => !/\bsrc\s*=/i.test(match[1] || ''));
   const hasResponsiveCss = hasExplicitResponsiveCss;
-  const hasHeroImage = /<img\b[^>]*(?:fetchpriority\s*=\s*["']?high|class\s*=\s*["'][^"']*(?:hero|featured|main-image))/i.test(html)
-    || /(?:hero|featured)[-_]?(?:image|img)/i.test(html);
   const components = new Set();
   const tagCounts = {};
   const headings = [];
@@ -199,6 +197,42 @@ export function extractEditorialArchitecture(input = {}) {
   };
   walk(root);
   const structure = root.children;
+  const imageSlots = [];
+  const collectImages = (nodes, path = [], ancestors = []) => {
+    nodes.forEach((node, index) => {
+      const nextPath = [...path, index];
+      const ancestorClasses = ancestors.flatMap(item => item.classes || []).slice(-16);
+      if (node.tag === 'img') {
+        const classes = node.classes || [];
+        const classText = classes.join(' ').toLowerCase();
+        const explicitRole = node.attributes?.editorial_slot;
+        const isHero = explicitRole === 'hero'
+          || /(?:^|[-_])(hero|featured|main-image)(?:$|[-_])/.test(classText)
+          || node.attributes?.fetchpriority === 'high';
+        imageSlots.push({
+          path: nextPath,
+          order: imageSlots.length,
+          role: isHero ? 'hero' : explicitRole === 'inline' || explicitRole === 'secondary' ? 'inline' : 'unassigned',
+          tag: node.tag,
+          classes: classes.slice(0, 12),
+          ancestor_classes: ancestorClasses,
+          width: node.attributes?.width ?? null,
+          height: node.attributes?.height ?? null,
+          loading: node.attributes?.loading ?? null,
+          decoding: node.attributes?.decoding ?? null,
+          fetchpriority: node.attributes?.fetchpriority ?? null
+        });
+      }
+      collectImages(node.children || [], nextPath, [...ancestors, node]);
+    });
+  };
+  collectImages(structure);
+  const heroIndex = imageSlots.findIndex(slot => slot.role === 'hero');
+  if (heroIndex >= 0) {
+    const nextImage = imageSlots.find(slot => slot.order > heroIndex && slot.role === 'unassigned');
+    if (nextImage) nextImage.role = 'inline_candidate';
+  }
+  const hasHeroImage = imageSlots.some(slot => slot.role === 'hero');
   const canonical = JSON.stringify(structure);
   return {
     content_type: contentType,
@@ -212,6 +246,8 @@ export function extractEditorialArchitecture(input = {}) {
       has_navigation: Boolean(tagCounts.nav),
       has_tables: Boolean(tagCounts.table),
       has_images: Boolean(tagCounts.img),
+      image_count: imageSlots.length,
+      image_slots: imageSlots,
       has_faq_patterns: Boolean(components.size && [...components].some(name => /faq|accordion/i.test(name))),
       has_hero_image: hasHeroImage,
       has_image_preload: hasImagePreload,
