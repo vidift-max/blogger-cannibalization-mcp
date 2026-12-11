@@ -114,7 +114,6 @@ document.getElementById('csrfToken').value=match?decodeURIComponent(match[1]):''
         return sendOAuthError(res, 'server_error');
       }
     });
-  }
 
     router.get('/oauth/settings', authenticateUser, async (req, res) => {
       try {
@@ -183,6 +182,7 @@ document.getElementById('csrfToken').value=match?decodeURIComponent(match[1]):''
         return sendOAuthError(res, 'server_error');
       }
     });
+  }
 
   router.post('/oauth/register', async (req, res) => {
     try {
