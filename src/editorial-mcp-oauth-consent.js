@@ -9,7 +9,7 @@ import {
 } from './editorial-mcp-oauth-primitives.js';
 
 const HASH = /^[a-f0-9]{64}$/;
-const ID = /^[1-9]\\d*$/;
+const ID = /^[1-9]\d*$/;
 
 function requiredString(value, max, code) {
   if (typeof value !== 'string' || !value.trim() || value.length > max) throw new Error(code);
