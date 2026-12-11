@@ -11,6 +11,10 @@ import { migrationControlRouter } from './migration-control.js';
 import { dataExportRouter, closeLegacyExportPool } from './data-export.js';
 import { editorialMediaRouter } from './editorial-media-routes.js';
 import { createEditorialMcpOAuthRouter } from './editorial-mcp-oauth-routes.js';
+import { createEditorialMcpBearerAuth } from './editorial-mcp-oauth-resource-auth.js';
+import { createEditorialMcpTokenStore } from './editorial-mcp-oauth-tokens.js';
+import { handleOAuthEditorialMcp } from './editorial-mcp-oauth-server.js';
+import { query as dbQuery } from './db.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -79,7 +83,18 @@ app.all('/feed/editorial', (req, res, next) => {
   if (count > 10) return res.status(429).json({ error: 'feed_rate_limit_exceeded' });
   next();
 }, handleReadOnlyEditorialFeed);
-app.post('/mcp', handleEditorialMcp);
+const editorialMcpResourceUrl = String(process.env.EDITORIAL_MCP_RESOURCE_URL || '').trim();
+const editorialMcpTokenStore = createEditorialMcpTokenStore({ query: dbQuery });
+const editorialMcpBearerAuth = editorialMcpResourceUrl
+  ? createEditorialMcpBearerAuth({
+      resourceUrl: editorialMcpResourceUrl,
+      validateAccessToken: args => editorialMcpTokenStore.validateAccessToken(args)
+    })
+  : (_req, res) => {
+      res.setHeader('WWW-Authenticate', 'Bearer');
+      res.status(503).json({ error: 'editorial_mcp_resource_not_configured' });
+    };
+app.post('/mcp', editorialMcpBearerAuth, handleOAuthEditorialMcp);
 app.use('/internal/migrations', migrationControlRouter);
 app.use('/internal/data-export', dataExportRouter);
 app.use('/internal/editorial-sync', (req, res, next) => {
