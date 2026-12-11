@@ -36,6 +36,12 @@ test('OAuth consent approval rejects a Blogger that is no longer selected', () =
   assert.match(consent, /selected\.user_id=r\.user_id AND selected\.blog_id=\$4/);
 });
 
+test('disabling external AI access permanently revokes access and refresh tokens', () => {
+  const routes = read('../src/editorial-mcp-oauth-routes.js');
+  assert.match(routes, /if \(!req\.body\.enabled\)\s*\{[\s\S]*UPDATE editorial_mcp_refresh_tokens/);
+  assert.match(routes, /if \(!req\.body\.enabled\)\s*\{[\s\S]*UPDATE editorial_mcp_access_tokens/);
+});
+
 test('editorial workspace restores and persists the account Blogger selection', () => {
   const script = read('../public/editorial-create.js');
   assert.match(script, /data\.selectedBlogId/);
