@@ -133,7 +133,7 @@ app.post('/internal/editorial-sync', async (req, res) => {
     // The scheduler operates only on accounts with feed monitoring enabled
     // and a persisted, owned single-Blogger selection.
     const eligible = await dbQuery(
-      `SELECT DISTINCT b.user_id
+      `SELECT DISTINCT b.user_id, b.blogger_blog_id AS selected_blogger_blog_id
        FROM editorial_selected_blogs s
        JOIN blogs b ON b.id=s.blog_id AND b.user_id=s.user_id
        JOIN oauth_tokens ot ON ot.user_id=b.user_id AND ot.encrypted_refresh_token IS NOT NULL
@@ -151,7 +151,7 @@ app.post('/internal/editorial-sync', async (req, res) => {
     const results = [];
     for (const row of eligible.rows) {
       try {
-        const result = await refreshBloggerCatalog(String(row.user_id));
+        const result = await refreshBloggerCatalog(String(row.user_id), String(row.selected_blogger_blog_id));
         results.push({ ok: !result?.skipped, result });
       } catch (error) {
         console.error('[scheduled-editorial-sync-user]', error?.message || 'sync_failed');
