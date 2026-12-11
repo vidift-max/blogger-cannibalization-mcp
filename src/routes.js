@@ -2105,7 +2105,7 @@ router.get('/editorial/drafts/:id/export', currentUser, async (req, res, next) =
     if (!id) return res.status(400).json({ error: 'invalid_draft_id' });
     const result = await query(
       `SELECT d.id,d.content_type,d.title,d.slug_suggestion,d.rendered_html,
-              d.custom_css,d.custom_js,d.asset_library_version_id
+              d.custom_css,d.custom_js,d.custom_css_position,d.asset_library_version_id
        FROM editorial_drafts d
        WHERE d.id=$1 AND d.user_id=$2`,
       [id, req.user.id]
