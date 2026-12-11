@@ -14,3 +14,11 @@ test('MCP consent request schema binds browser session, client and optional owne
   assert.match(sql, /consumed_at TIMESTAMPTZ/);
   assert.doesNotMatch(sql, /transaction_secret TEXT|session_id TEXT/);
 });
+
+test('MCP access tokens share a family identifier with their rotating refresh grant', () => {
+  const sql = readFileSync(new URL('../db/migrations/025_editorial_mcp_oauth_grants.sql', import.meta.url), 'utf8');
+  const access = sql.split('CREATE TABLE IF NOT EXISTS editorial_mcp_access_tokens (')[1]?.split(');')[0] || '';
+  assert.match(access, /family_id UUID NOT NULL/);
+  assert.match(access, /FOREIGN KEY \(blog_id, user_id\) REFERENCES blogs\(id, user_id\)/);
+  assert.match(sql, /CREATE TABLE IF NOT EXISTS editorial_mcp_refresh_tokens/);
+});
