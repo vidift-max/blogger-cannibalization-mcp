@@ -2128,8 +2128,12 @@ router.get('/editorial/drafts/:id/export', currentUser, async (req, res, next) =
     return res.json({ ok: true, bundle });
   } catch (error) {
     if (String(error.message || '').startsWith('invalid_pinned_global_assets:') ||
-        String(error.message || '').startsWith('invalid_legacy_draft_assets:')) {
+        String(error.message || '').startsWith('invalid_legacy_draft_assets:') ||
+        String(error.message || '').startsWith('invalid_editorial_draft_css:')) {
       return res.status(409).json({ error: 'editorial_export_assets_invalid', message: error.message });
+    }
+    if (error.message === 'editorial_css_below_hero_requires_hero') {
+      return res.status(409).json({ error: 'editorial_css_below_hero_requires_hero', message: 'A opção Embaixo do Hero exige uma imagem Hero confirmada neste rascunho. Escolha Final do HTML ou adicione/ confirme o Hero.' });
     }
     next(error);
   }
