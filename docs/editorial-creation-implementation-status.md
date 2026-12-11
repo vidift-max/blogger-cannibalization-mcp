@@ -160,3 +160,15 @@ Este documento separa funcionalidades existentes de requisitos ainda pendentes. 
 - Decisão de isolamento: cada concessão OAuth fica vinculada ao Blogger selecionado no consentimento. Se o usuário trocar o Blogger ativo, a concessão anterior não troca de blog automaticamente; é necessário novo consentimento.
 - Os helpers são somente preparação de protocolo. O MCP permanece fail-closed; ainda não há Authorization Server funcional nem conexão OAuth pronta para clientes.
 - Nenhuma migração foi aplicada, nenhuma credencial R2/OAuth foi configurada, nenhum deploy ou merge foi realizado.
+
+
+## MCP OAuth — clientes e requisições de consentimento
+
+- Confirmada a interface OAuth Server do SDK @modelcontextprotocol/sdk 1.32.2 no código upstream, incluindo provider, client store e handlers de autorização/token/registro/metadata. Ainda não conectada ao Express da aplicação.
+- Implementado src/editorial-mcp-oauth-clients.js: armazenamento de clientes públicos DCR com validação estrita de redirect URI, fluxo authorization_code e sem client secrets.
+- Testes adicionados em test/editorial-mcp-oauth-clients.test.js; ainda não executados nesta sessão.
+- Criada migração 026_editorial_mcp_authorization_requests.sql: transações curtas de consentimento com hash do segredo e hash da sessão, associadas a user/client e Blogger opcional até a escolha explícita.
+- A branch não oferece atualmente uma API inequívoca para obter o Blogger ativo persistido no fluxo de autorização. O desenho exige seleção explícita de um Blogger pertencente ao usuário durante o consentimento; nunca confiar em blog_id recebido sem ownership check.
+- package.json inclui o novo módulo no comando check. Nenhuma dependência nova foi adicionada.
+- Pendências: endpoints metadata/registration/authorize/token/revoke, tela de consentimento, consumo atômico de code, PKCE e resource validation no token exchange, refresh rotation/reuse detection, bearer verification e contexto do grant no MCP.
+- MCP permanece fail-closed. Migrações 025 e 026 não foram aplicadas; sem deploy, merge ou alterações no banco de produção.
