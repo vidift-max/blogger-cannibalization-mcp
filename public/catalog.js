@@ -80,6 +80,33 @@
     }
     $('blogSelect').disabled = true;
     await loadItems();
+    await restoreLatestAudit();
+  }
+
+  async function restoreLatestAudit() {
+    const status = $('auditStatus');
+    const summary = $('auditSummary');
+    if (!status || !summary || !selectedBlogId) return;
+    try {
+      const data = await api('/audit/latest?blogId=' + encodeURIComponent(selectedBlogId));
+      if (!data.found || !data.report) return;
+      const report = data.report;
+      summary.replaceChildren();
+      const heading = document.createElement('h3');
+      heading.textContent = report.blog.name + ' — último relatório salvo';
+      const stats = document.createElement('p');
+      stats.textContent = report.checked + ' conteúdos verificados · ' +
+        report.articles + ' artigos · ' + report.pages + ' páginas · ' +
+        report.issueCount + ' alertas.';
+      const generated = document.createElement('p');
+      generated.className = 'muted';
+      generated.textContent = 'Relatório de ' + formatDate(report.generatedAt) +
+        '. Pressione “Executar auditoria profissional” para abrir os detalhes; se o conteúdo não mudou, o relatório será reutilizado sem nova análise.';
+      summary.append(heading, stats, generated);
+      status.textContent = 'Relatório anterior recuperado para o blog ativo. Nenhum conteúdo foi alterado.';
+    } catch (error) {
+      status.textContent = 'Não foi possível recuperar o último relatório: ' + error.message;
+    }
   }
 
   function renderBloggerPageviews(data, error = null) {
