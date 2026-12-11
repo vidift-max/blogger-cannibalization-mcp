@@ -33,7 +33,11 @@ export function validateEditorialMcpPkceChallenge(challenge, method) {
 }
 
 export function verifyEditorialMcpPkce(verifier, challenge, method = 'S256') {
-  validateEditorialMcpPkceChallenge(challenge, method);
+  try {
+    validateEditorialMcpPkceChallenge(challenge, method);
+  } catch {
+    return false;
+  }
   if (typeof verifier !== 'string' || !PKCE_VALUE.test(verifier)) return false;
   const actual = crypto.createHash('sha256').update(verifier, 'ascii')
     .digest('base64url');
