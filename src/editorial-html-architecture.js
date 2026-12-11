@@ -141,7 +141,7 @@ function extractInlineStyleRules(html) {
     const id = 's' + (++elementIndex);
     if (styleMatch) {
       const declarations = (styleMatch[1] ?? styleMatch[2] ?? styleMatch[3] ?? '').trim();
-      if (declarations && declarations.length <= 2000) rules.push('[data-editorial-inline-style=\"' + id + '\"]{' + declarations + '}');
+      if (declarations && declarations.length <= 2000) rules.push('[data-editorial-root] [data-editorial-inline-style=\"' + id + '\"]{' + declarations + '}');
     }
   }
   return { css: rules.join('\n'), count: rules.length };
