@@ -298,3 +298,15 @@ test('HTML model import extracts embedded CSS and JavaScript automatically into 
   assert.match(js, /data\.globalAssets\?\.saved/);
   assert.match(js, /loadGlobalAssetLibrary\(\)/);
 });
+
+
+test('articles screen exposes the floating orange plus for new articles and pages', async () => {
+  const html = await readFile(new URL('../public/articles.html', import.meta.url), 'utf8');
+  const createScript = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  assert.match(html, /class="quick-create-fab"/);
+  assert.match(html, /right:max\(22px,env\(safe-area-inset-right\)\)/);
+  assert.match(html, /href="\\/editorial-create\\.html\\?type=article"/);
+  assert.match(html, /href="\\/editorial-create\\.html\\?type=page"/);
+  assert.doesNotMatch(html, /Criar conteúdo com Claude/);
+  assert.match(createScript, /new URLSearchParams\(window\.location\.search\)\.get\('type'\)/);
+});
