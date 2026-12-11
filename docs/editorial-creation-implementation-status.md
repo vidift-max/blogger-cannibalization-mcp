@@ -18,6 +18,15 @@ Este documento separa funcionalidades existentes de requisitos ainda pendentes. 
 - Botão flutuante + no shell, com ações Nova postagem/Nova página, suporte de teclado/Escape, ARIA, reduced-motion, espaço para rolagem e preservação validada do blogId selecionado.
 - Caixa de resposta ChatGPT posicionada imediatamente abaixo do prompt de pesquisa.
 
+## Atualização — sessão de pesquisa ChatGPT
+
+- Adicionada migração 023 para armazenar prompt, escolhas, resposta colada do ChatGPT e briefing Claude por usuário e Blogger.
+- Adicionadas rotas autenticadas para criar sessões, listar as 30 mais recentes do Blogger selecionado e atualizar a resposta/briefing; consultas e alterações usam user_id e blog_id/ID da sessão.
+- A tela salva o prompt assim que ele é gerado, mostra histórico resumido do Blogger selecionado e salva a resposta ChatGPT junto ao briefing Claude quando o usuário aciona a atualização.
+- Adicionado link para abrir ChatGPT em nova aba. O link não transfere catálogo nem contexto automaticamente; a cópia/colagem e o uso do MCP continuam manuais.
+- A migração 023 ainda precisa ser aplicada no ambiente de desenvolvimento/teste antes de usar essas rotas. Não foi aplicada em produção.
+- A restauração de uma sessão antiga diretamente nas caixas ainda não está implementada; o histórico atual é uma lista de registros e estados.
+
 ## Parcial — precisa de aprofundamento antes do aceite
 
 - Extração de arquitetura: já gera árvore e layout_plan, mas ainda não captura fielmente todos os breakpoints, slots, proporções e regras de mídia; dependências desconhecidas e acessibilidade exigem inventário mais completo.
