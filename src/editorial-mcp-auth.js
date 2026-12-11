@@ -1,5 +1,3 @@
-import { sha256, safeEqual } from './security.js';
-
 export function isEditorialMcpOriginAllowed(origin, env = process.env) {
   if (!origin) return true;
   const allowed = String(env.MCP_EDITORIAL_ALLOWED_ORIGINS || '')
