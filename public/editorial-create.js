@@ -12,7 +12,6 @@
   let previewAssetLibraryVersionId = null;
   let previewHtmlArchitectureVersionId = null;
   let preserveLegacyAssets = false;
-  let activeArchitectureSummary = null;
   let knownBlogs = [];
   let persistedSelectedBlogId = null;
   let feedMonitorReady = false;
@@ -895,13 +894,6 @@
       if (!response.ok) throw new Error(data.message || data.error || 'Não foi possível carregar a arquitetura salva.');
       history.replaceChildren();
       const activeArchitectures = Object.values(data.active_by_scope || (data.active ? { [data.active.content_type]: data.active } : {}));
-      activeArchitectureSummary = activeArchitectures.map(item => ({
-        version: item.version_no,
-        scope: item.content_type,
-        element_count: item.inventory?.element_count || 0,
-        tag_counts: item.inventory?.tag_counts || {},
-        detected_components: item.inventory?.detected_components || []
-      }));
       if (activeArchitectures.length) {
         for (const item of activeArchitectures) {
           const active = document.createElement('p');
