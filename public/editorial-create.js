@@ -170,10 +170,6 @@
     }
   }
   function invalidateEditorialSelectionState(reason) {
-    const hasGeneratedState = Boolean(
-      $('chatgptPrompt').value || $('chatgptResearchResult').value ||
-      $('claudePrompt').value || $('claudeResponse').value || validatedContent
-    );
     // Always invalidate the draft/media attachment context, even when no prompt text exists.
     // A saved draft belongs to the previous Blogger and must never survive a selection change.
     $('chatgptPrompt').value = '';
