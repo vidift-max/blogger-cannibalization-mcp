@@ -118,7 +118,8 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
           editorial_mcp_authorization_requests_ready: false,
           editorial_selected_blog_ready: false,
           editorial_draft_css_position_ready: false,
-          editorial_media_slot_confirmation_ready: false
+          editorial_media_slot_confirmation_ready: false,
+          editorial_assets_per_blog_ready: false
         }] };
     const internalPageLabelsReady = migration.rows[0]?.internal_page_labels_ready === true;
     const ga4PageviewsReady = migration.rows[0]?.ga4_pageviews_ready === true;
@@ -146,6 +147,7 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
     const editorialSelectedBlogReady = migration.rows[0]?.editorial_selected_blog_ready === true;
     const editorialDraftCssPositionReady = migration.rows[0]?.editorial_draft_css_position_ready === true;
     const editorialMediaSlotConfirmationReady = migration.rows[0]?.editorial_media_slot_confirmation_ready === true;
+    const editorialAssetsPerBlogReady = migration.rows[0]?.editorial_assets_per_blog_ready === true;
     return res.json({
       authorized: true,
       proposalLifecycleReady,
@@ -175,7 +177,8 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
       editorialSelectedBlogReady,
       editorialDraftCssPositionReady,
       editorialMediaSlotConfirmationReady,
-      requiresAction: !proposalLifecycleReady || !internalPageLabelsReady || !ga4PageviewsReady || !searchConsoleIndexingReady || !searchConsoleInspectionErrorsReady || !onPageAuditRunsReady || !searchConsoleRedirectDiagnosticsReady || !indexingRecoveryReady || !indexingRemediationActionsReady || !pagespeedReportsReady || !proposalBackupIntegrityReady || !pagespeedBatchesReady || !pageProposalBackupsReady || !catalogSchemaReconciliationReady || !editorialDraftsReady || !editorialDraftAssetsReady || !editorialGlobalAssetLibraryReady || !editorialHtmlArchitectureReady || !editorialDraftArchitecturePinReady || !editorialHtmlArchitectureScopesReady || !editorialResearchSessionsReady || !editorialMediaAssetsReady || !editorialMcpOauthGrantsReady || !editorialMcpAuthorizationRequestsReady || !editorialSelectedBlogReady || !editorialDraftCssPositionReady || !editorialMediaSlotConfirmationReady
+      editorialAssetsPerBlogReady,
+      requiresAction: !proposalLifecycleReady || !internalPageLabelsReady || !ga4PageviewsReady || !searchConsoleIndexingReady || !searchConsoleInspectionErrorsReady || !onPageAuditRunsReady || !searchConsoleRedirectDiagnosticsReady || !indexingRecoveryReady || !indexingRemediationActionsReady || !pagespeedReportsReady || !proposalBackupIntegrityReady || !pagespeedBatchesReady || !pageProposalBackupsReady || !catalogSchemaReconciliationReady || !editorialDraftsReady || !editorialDraftAssetsReady || !editorialGlobalAssetLibraryReady || !editorialHtmlArchitectureReady || !editorialDraftArchitecturePinReady || !editorialHtmlArchitectureScopesReady || !editorialResearchSessionsReady || !editorialMediaAssetsReady || !editorialMcpOauthGrantsReady || !editorialMcpAuthorizationRequestsReady || !editorialSelectedBlogReady || !editorialDraftCssPositionReady || !editorialMediaSlotConfirmationReady || !editorialAssetsPerBlogReady
     });
   } catch (error) {
     next(error);
