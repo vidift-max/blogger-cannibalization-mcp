@@ -136,7 +136,7 @@ app.post('/internal/editorial-sync', async (req, res) => {
       `SELECT DISTINCT b.user_id
        FROM editorial_selected_blogs s
        JOIN blogs b ON b.id=s.blog_id AND b.user_id=s.user_id
-       JOIN oauth_tokens ot ON ot.user_id=b.user_id
+       JOIN oauth_tokens ot ON ot.user_id=b.user_id AND ot.encrypted_refresh_token IS NOT NULL
        JOIN LATERAL (
          SELECT event_type
          FROM audit_events
