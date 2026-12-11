@@ -88,6 +88,8 @@ export function createEditorialMcpConsentStore({ query }) {
              AND EXISTS (SELECT 1 FROM editorial_mcp_user_settings s
                WHERE s.user_id=r.user_id AND s.external_connections_enabled=TRUE)
              AND EXISTS (SELECT 1 FROM blogs b WHERE b.id=$4 AND b.user_id=r.user_id)
+             AND EXISTS (SELECT 1 FROM editorial_selected_blogs selected
+               WHERE selected.user_id=r.user_id AND selected.blog_id=$4)
            RETURNING r.user_id,r.client_id,r.blog_id,r.redirect_uri,r.code_challenge,
                      r.code_challenge_method,r.scope,r.resource,r.state
          ), issued AS (
