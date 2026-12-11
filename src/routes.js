@@ -1505,7 +1505,7 @@ router.get('/integrations/blogger/pageviews', currentUser, async (req, res, next
 router.get('/editorial/research-sessions', currentUser, async (req, res, next) => {
   try {
     const blogId = String(req.query?.blogId ?? '').trim();
-    if (!/^[1-9]\\d*$/.test(blogId)) return res.status(400).json({ error: 'blog_selection_required' });
+    if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'blog_selection_required' });
     const owned = await query('SELECT id FROM blogs WHERE user_id=$1 AND id=$2', [req.user.id, blogId]);
     if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
     const result = await query(
@@ -1527,7 +1527,7 @@ router.post('/editorial/research-sessions', currentUser, requireCsrf, async (req
     const prompt = typeof req.body?.chatgptPrompt === 'string' ? req.body.chatgptPrompt : '';
     const selections = req.body?.selections && typeof req.body.selections === 'object' && !Array.isArray(req.body.selections)
       ? req.body.selections : {};
-    if (!/^[1-9]\\d*$/.test(blogId)) return res.status(400).json({ error: 'blog_selection_required' });
+    if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'blog_selection_required' });
     if (!['article','page'].includes(contentType)) return res.status(400).json({ error: 'invalid_content_type' });
     if (!prompt.trim() || prompt.length > 30000) return res.status(400).json({ error: 'invalid_chatgpt_prompt' });
     const owned = await query('SELECT id FROM blogs WHERE user_id=$1 AND id=$2', [req.user.id, blogId]);
