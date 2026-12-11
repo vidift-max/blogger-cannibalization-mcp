@@ -30,6 +30,13 @@ test('MCP access validation requires current selected Blogger to equal grant Blo
   assert.match(tokens, /selected\.user_id=a\.user_id AND selected\.blog_id=a\.blog_id/);
 });
 
+test('OAuth consent page preselects the saved Blogger for this account', () => {
+  const routes = read('../src/editorial-mcp-oauth-routes.js');
+  assert.match(routes, /SELECT blog_id FROM editorial_selected_blogs WHERE user_id=\$1 LIMIT 1/);
+  assert.match(routes, /String\(blog\.id\) === selectedBlogId \? ' selected' : ''/);
+  assert.match(routes, /A conexão será limitada ao Blogger atualmente selecionado/);
+});
+
 test('OAuth consent approval rejects a Blogger that is no longer selected', () => {
   const consent = read('../src/editorial-mcp-oauth-consent.js');
   assert.match(consent, /FROM editorial_selected_blogs selected/);
