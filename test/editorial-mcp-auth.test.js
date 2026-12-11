@@ -10,23 +10,21 @@ import {
   editorialUseWarning
 } from '../src/editorial-mcp-auth.js';
 
-const env = {
+const legacyEnv = {
   MCP_EDITORIAL_TOKEN: 'test-editorial-token',
   MCP_EDITORIAL_USER_ID: '42'
 };
 
-test('MCP requires a bearer token and a positive numeric user scope', () => {
-  assert.equal(isEditorialMcpConfigured(env), true);
-  assert.equal(editorialMcpUserId(env), 42);
-  assert.equal(isEditorialMcpConfigured({ MCP_EDITORIAL_TOKEN: 'x' }), false);
-  assert.equal(isEditorialMcpConfigured({ ...env, MCP_EDITORIAL_USER_ID: '0' }), false);
-  assert.equal(isEditorialMcpConfigured({ ...env, MCP_EDITORIAL_USER_ID: '42 OR 1=1' }), false);
-});
-
-test('MCP bearer token comparison accepts only the configured credential', () => {
-  assert.equal(authorizeEditorialMcpRequest({ headers: { authorization: 'Bearer test-editorial-token' } }, env), true);
-  assert.equal(authorizeEditorialMcpRequest({ headers: { authorization: 'Bearer wrong' } }, env), false);
-  assert.equal(authorizeEditorialMcpRequest({ headers: {} }, env), false);
+test('legacy global MCP credentials are rejected until per-user OAuth exists', () => {
+  assert.equal(isEditorialMcpConfigured(legacyEnv), false);
+  assert.equal(editorialMcpUserId(legacyEnv), null);
+  assert.equal(authorizeEditorialMcpRequest({
+    headers: { authorization: 'Bearer test-editorial-token' }
+  }, legacyEnv), false);
+  assert.equal(authorizeEditorialMcpRequest({
+    headers: { authorization: 'Bearer wrong' }
+  }, legacyEnv), false);
+  assert.equal(authorizeEditorialMcpRequest({ headers: {} }, legacyEnv), false);
 });
 
 test('MCP accepts only POST and configured browser origins', () => {
