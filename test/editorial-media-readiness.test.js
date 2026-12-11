@@ -114,3 +114,16 @@ test('media asset deletion is owner- and selected-blog-scoped and preserves dele
   assert.match(ui, /Remover imagem/);
   assert.match(ui, /method: 'DELETE'/);
 });
+
+
+test('Sharp dependency is pinned and lockfile generation is performed by Node 22 CI, never by hand', async () => {
+  const packageJson = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+  const workflow = await readFile(new URL('../.github/workflows/editorial-media-dependency.yml', import.meta.url), 'utf8');
+  assert.equal(packageJson.dependencies.sharp, '0.35.6');
+  assert.match(workflow, /node-version: 22/);
+  assert.match(workflow, /npm install --package-lock-only --ignore-scripts/);
+  assert.match(workflow, /npm ci --no-audit --no-fund/);
+  assert.match(workflow, /npm run check/);
+  assert.match(workflow, /npm test/);
+  assert.match(workflow, /git push origin HEAD:feat\/chatgpt-editorial-template-architecture/);
+});
