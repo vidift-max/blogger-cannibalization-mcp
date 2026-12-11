@@ -80,7 +80,7 @@ test('private draft exposes a separate manual Blogger export for HTML, global CS
   assert.match(html, /id="customCssPosition"/);
   assert.match(html, /value="final" selected>Final do HTML/);
   assert.match(html, /value="below_hero"/);
-  assert.match(script, /customCssPosition: \\$\('customCssPosition'\\)\.value/);
+  assert.match(script, /customCssPosition: \$\('customCssPosition'\)\.value/);
   assert.match(script, /draft_css_position/);
 });
 
