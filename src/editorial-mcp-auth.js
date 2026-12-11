@@ -11,23 +11,20 @@ export function isEditorialMcpMethodAllowed(method) {
   return String(method || '').toUpperCase() === 'POST';
 }
 
-export function isEditorialMcpConfigured(env = process.env) {
-  const token = typeof env.MCP_EDITORIAL_TOKEN === 'string'
-    ? env.MCP_EDITORIAL_TOKEN.trim() : '';
-  const userId = String(env.MCP_EDITORIAL_USER_ID || '').trim();
-  return Boolean(token && /^\d+$/.test(userId) && Number(userId) > 0);
+// The legacy global bearer token binds every MCP client to one fixed user.
+// It is not safe for a multi-tenant SaaS and is intentionally fail-closed.
+// Re-enable MCP only after the per-user OAuth authorization server and
+// request-scoped grant validation are implemented.
+export function isEditorialMcpConfigured() {
+  return false;
 }
 
-export function editorialMcpUserId(env = process.env) {
-  if (!isEditorialMcpConfigured(env)) return null;
-  return Number(env.MCP_EDITORIAL_USER_ID);
+export function editorialMcpUserId() {
+  return null;
 }
 
-export function authorizeEditorialMcpRequest(req, env = process.env) {
-  if (!isEditorialMcpConfigured(env)) return false;
-  const match = /^Bearer ([^\s]+)$/i.exec(String(req.headers.authorization || ''));
-  if (!match) return false;
-  return safeEqual(sha256(match[1]), sha256(env.MCP_EDITORIAL_TOKEN.trim()));
+export function authorizeEditorialMcpRequest() {
+  return false;
 }
 
 export function syncAgeSeconds(syncedAt, now = Date.now()) {
