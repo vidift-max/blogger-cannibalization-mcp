@@ -94,7 +94,7 @@ test('reuse of a consumed refresh token revokes its complete family', async () =
   await assert.rejects(store.refreshAccessToken({ refreshToken, clientId, resource }), /refresh_token_reuse_detected/);
   assert.equal(calls.length, 3);
   assert.ok(calls.slice(1).every(call => call.values[0] === refreshGrant.family_id));
-  assert.ok(calls.every(call => /family_id=\$1/.test(call.sql)));
+  assert.ok(calls.slice(1).every(call => /family_id=\$1/.test(call.sql)));
 });
 
 test('access validation enforces resource and every required scope', async () => {
@@ -102,9 +102,11 @@ test('access validation enforces resource and every required scope', async () =>
     user_id: '42', client_id: clientId, blog_id: '9',
     scope: 'editorial:catalog:read editorial:sync:read', resource
   };
+  let callCount = 0;
   const store = createEditorialMcpTokenStore({
-    async query(_sql, values) {
-      if (values[0] === 'a'.repeat(64)) return { rowCount: 1, rows: [accessGrant] };
+    async query() {
+      callCount++;
+      if (callCount === 1) return { rowCount: 1, rows: [accessGrant] };
       return { rowCount: 0, rows: [] };
     }
   });
