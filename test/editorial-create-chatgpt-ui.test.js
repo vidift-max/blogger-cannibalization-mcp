@@ -59,6 +59,9 @@ test('global asset library is populated from the imported HTML model instead of 
   const routes = await readFile(new URL('../src/routes.js', import.meta.url), 'utf8');
   assert.match(html, /id="globalCss"/);
   assert.match(html, /id="globalJs"/);
+  assert.ok(html.indexOf('id="htmlArchitectureLibrary"') < html.indexOf('id="globalAssetLibrary"'));
+  assert.match(html, /1\. Importar HTML completo do artigo ou página modelo/);
+  assert.match(html, /2\. Biblioteca global de CSS e JavaScript extraídos/);
   assert.match(html, /não precisa copiar esses códigos do Claude/i);
   assert.doesNotMatch(html, /id="prepareGlobalAssetsPrompt"/);
   assert.match(script, /pendingExtractedAssets = data\.extractedAssets/);
