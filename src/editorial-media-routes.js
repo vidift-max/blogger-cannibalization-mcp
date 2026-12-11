@@ -129,6 +129,44 @@ editorialMediaRouter.get('/readiness', async (req, res) => {
   }
 });
 
+editorialMediaRouter.delete('/assets/:assetId', currentUser, requireCsrf, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, private');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  const assetId = String(req.params.assetId || '');
+  if (!/^[1-9]\\d*$/.test(assetId)) return res.status(400).json({ error: 'editorial_media_asset_id_invalid' });
+  let asset;
+  try {
+    const found = await pool.query(
+      `SELECT id,object_key,blog_id,status FROM editorial_media_assets
+       WHERE id=$1 AND user_id=$2 LIMIT 1`,
+      [assetId, req.user.id]
+    );
+    if (!found.rowCount) return res.status(404).json({ error: 'editorial_media_asset_not_found' });
+    asset = found.rows[0];
+    if (asset.status === 'deleting') return res.status(409).json({ error: 'editorial_media_asset_deleting' });
+    await pool.query(
+      `UPDATE editorial_media_assets SET status='deleting',updated_at=now()
+       WHERE id=$1 AND user_id=$2`,
+      [assetId, req.user.id]
+    );
+    await deleteEditorialMediaObject({ config: getEditorialMediaStorageConfig(), objectKey: asset.object_key });
+    await pool.query('DELETE FROM editorial_media_assets WHERE id=$1 AND user_id=$2', [assetId, req.user.id]);
+    return res.json({ ok: true, deletedAssetId: assetId });
+  } catch (error) {
+    if (asset) {
+      try {
+        await pool.query(
+          `UPDATE editorial_media_assets SET status='ready',updated_at=now()
+           WHERE id=$1 AND user_id=$2 AND status='deleting'`,
+          [assetId, req.user.id]
+        );
+      } catch {}
+    }
+    console.error('[editorial-media-delete]', error?.code || error?.message || 'delete_failed');
+    return res.status(503).json({ error: 'editorial_media_delete_failed' });
+  }
+});
+
 editorialMediaRouter.post('/upload', currentUser, requireCsrf, parseMediaUpload, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store, private');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
