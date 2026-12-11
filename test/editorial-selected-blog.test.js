@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
+
+test('selected Blogger migration stores one owned blog per user', () => {
+  const sql = read('../db/migrations/027_editorial_selected_blog.sql');
+  assert.match(sql, /CREATE TABLE IF NOT EXISTS editorial_selected_blogs/);
+  assert.match(sql, /user_id BIGINT PRIMARY KEY/);
+  assert.match(sql, /blog_id BIGINT NOT NULL/);
+  assert.match(sql, /FOREIGN KEY \(blog_id, user_id\)\s+REFERENCES blogs\(id, user_id\)/);
+  assert.match(sql, /ON DELETE CASCADE/);
+  assert.match(sql, /CREATE UNIQUE INDEX IF NOT EXISTS blogs_id_user_id_unique_idx/);
+});
+
+test('selection endpoint requires session, CSRF and ownership, then revokes old-blog grants', () => {
+  const routes = read('../src/routes.js');
+  assert.match(routes, /router\.put\('\/blogs\/selected', currentUser, requireCsrf,/);
+  assert.match(routes, /SELECT id FROM blogs WHERE id=\$1 AND user_id=\$2 LIMIT 1/);
+  assert.match(routes, /INSERT INTO editorial_selected_blogs\(user_id,blog_id\)/);
+  assert.match(routes, /UPDATE editorial_mcp_refresh_tokens[\s\S]*blog_id<>\$2/);
+  assert.match(routes, /UPDATE editorial_mcp_access_tokens[\s\S]*blog_id<>\$2/);
+  assert.match(routes, /selected_blog_schema_pending/);
+});
+
+test('MCP access validation requires current selected Blogger to equal grant Blogger', () => {
+  const tokens = read('../src/editorial-mcp-oauth-tokens.js');
+  assert.match(tokens, /JOIN editorial_selected_blogs selected/);
+  assert.match(tokens, /selected\.user_id=a\.user_id AND selected\.blog_id=a\.blog_id/);
+});
+
+test('OAuth consent approval rejects a Blogger that is no longer selected', () => {
+  const consent = read('../src/editorial-mcp-oauth-consent.js');
+  assert.match(consent, /FROM editorial_selected_blogs selected/);
+  assert.match(consent, /selected\.user_id=r\.user_id AND selected\.blog_id=\$4/);
+});
+
+test('editorial workspace restores and persists the account Blogger selection', () => {
+  const script = read('../public/editorial-create.js');
+  assert.match(script, /data\.selectedBlogId/);
+  assert.match(script, /api\('\/blogs\/selected', \{ blogId: desiredBlogId \}, 'PUT'\)/);
+  assert.match(script, /api\('\/blogs\/selected', \{ blogId: selectedBlogId \}, 'PUT'\)/);
+  assert.match(script, /persistedSelectedBlogId/);
+});
