@@ -333,3 +333,15 @@ Este documento separa funcionalidades existentes de requisitos ainda pendentes. 
 - Para preservar o requisito de custo zero, não foram criados bucket, domínio, credenciais, storage ou serviços. O uso do R2 é tarifado por consumo e a camada da aplicação não consegue garantir ausência de cobrança só por limitar o tamanho de cada imagem; é necessário confirmar orçamento, limites de operações e uso total da conta antes da ativação.
 
 - Como a branch de desenvolvimento não é a branch padrão do repositório (`main`), a definição `workflow_dispatch` também foi adicionada à branch padrão apenas como ferramenta de CI. O workflow manual faz checkout explícito da branch de desenvolvimento, testa essa branch e só grava o `package-lock.json` nela após sucesso. Isso não altera código de produção nem executa deploy.
+
+
+### Verificação de dependência e decoder Sharp — 11/12/2026
+
+- `sharp@0.35.6` foi adicionado como dependência direta e o `package-lock.json` foi gerado pelo npm em runner Node.js 22; o arquivo contém `node_modules/sharp` e suas dependências nativas opcionais. Não houve edição manual do lockfile.
+- Workflow `Resolve editorial media dependency lockfile`, execução GitHub Actions `48800842804`: sucesso. `npm ci`, `npm run check` e `npm test` concluíram com sucesso — 396 testes, 393 passaram, 0 falharam, 3 ignorados.
+- Adicionado teste runtime que importa o módulo Sharp nativo, cria um PNG em memória, decodifica e re-encoda o arquivo. O teste passou na execução `48801016120`.
+- Workflow de verificação ampliado com integração PostgreSQL de isolamento por tenant. Execução `48801016120` concluiu com sucesso: suíte geral com 397 testes, 394 passaram, 0 falharam, 3 ignorados; integração PostgreSQL 1 passou, 0 falharam.
+- A validação confirma instalação e funcionamento básico do decoder no runner Linux do GitHub Actions. Não comprova instalação no Render, pois não houve deploy.
+- O código do endpoint multipart, sanitização, vinculação ao draft e exclusão segura está na branch, mas readiness permanece fechada até que migrations 024 e 029 estejam aplicadas no banco alvo e R2 + domínio HTTPS personalizado estejam configurados.
+- Não existe ainda limite agregado de armazenamento/operações que garanta ausência de cobrança no R2. Não ativar R2 até definir e aplicar limites compatíveis com o consumo total da conta; limite de 10 MB por arquivo não garante custo zero.
+- Nenhuma migration de produção, configuração de bucket/credenciais, deploy, merge ou publicação Blogger foi realizada.
