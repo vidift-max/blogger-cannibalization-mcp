@@ -27,6 +27,15 @@ Este documento separa funcionalidades existentes de requisitos ainda pendentes. 
 - A migração 023 ainda precisa ser aplicada no ambiente de desenvolvimento/teste antes de usar essas rotas. Não foi aplicada em produção.
 - A restauração de uma sessão antiga diretamente nas caixas ainda não está implementada; o histórico atual é uma lista de registros e estados.
 
+## Atualização — recuperação de pesquisas salvas
+
+- Cada item do histórico agora oferece a ação “Reabrir esta pesquisa”.
+- A recuperação busca prompt ChatGPT, resposta colada, briefing Claude, tópico, tipo de conteúdo e escolhas de pesquisa salvas.
+- O endpoint de detalhe exige autenticação e consulta por ID da sessão + user_id + blog_id; a interface também confere se o registro pertence ao Blogger atualmente selecionado.
+- A recuperação restaura os campos sem gerar nova pesquisa nem chamar APIs externas.
+- O briefing restaurado fica disponível para copiar; se a resposta ChatGPT for alterada, a proteção de briefing desatualizado volta a bloquear a cópia conjunta até atualizar o pacote Claude.
+- Os testes estáticos foram atualizados, mas ainda não foram executados em CI. A migração 023 continua pendente de aplicação em ambiente de desenvolvimento/teste; não aplicar em produção.
+
 ## Parcial — precisa de aprofundamento antes do aceite
 
 - Extração de arquitetura: já gera árvore e layout_plan, mas ainda não captura fielmente todos os breakpoints, slots, proporções e regras de mídia; dependências desconhecidas e acessibilidade exigem inventário mais completo.
