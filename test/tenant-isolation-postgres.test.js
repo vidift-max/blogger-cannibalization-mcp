@@ -90,10 +90,19 @@ test('PostgreSQL isolates Blogger catalog and reusable HTML architecture by user
     `);
     await client.query(`
       INSERT INTO editorial_html_architecture_versions
-        (id, user_id, version_no, content_type, structure, structure_sha256, is_active)
+        (id, user_id, blog_id, version_no, content_type, structure, structure_sha256, is_active)
       VALUES
-        (95001, 71001, 1, 'both', '{"layout":"tenant-a"}', repeat('a',64), TRUE),
-        (96001, 71002, 1, 'both', '{"layout":"tenant-b"}', repeat('b',64), TRUE)
+        (95001, 71001, 81001, 1, 'both', '{"layout":"tenant-a-blog-one"}', repeat('a',64), TRUE),
+        (95002, 71001, 81002, 1, 'both', '{"layout":"tenant-a-blog-two"}', repeat('c',64), TRUE),
+        (96001, 71002, 82001, 1, 'both', '{"layout":"tenant-b"}', repeat('b',64), TRUE)
+    `);
+    await client.query(`
+      INSERT INTO editorial_asset_library_versions
+        (id, user_id, blog_id, version_no, css, js, design_tokens, is_active)
+      VALUES
+        (97001, 71001, 81001, 1, '.blog-one{}', '', '{}'::jsonb, TRUE),
+        (97002, 71001, 81002, 1, '.blog-two{}', '', '{}'::jsonb, TRUE),
+        (98001, 71002, 82001, 1, '.tenant-b{}', '', '{}'::jsonb, TRUE)
     `);
 
     const selectedBlogId = 81001;
@@ -123,9 +132,19 @@ test('PostgreSQL isolates Blogger catalog and reusable HTML architecture by user
 
     const architecture = await client.query(`
       SELECT structure FROM editorial_html_architecture_versions
-      WHERE user_id=$1 AND is_active=TRUE
-    `, [71001]);
-    assert.deepEqual(architecture.rows, [{ structure: { layout: 'tenant-a' } }]);
+      WHERE user_id=$1 AND blog_id=$2 AND is_active=TRUE
+    `, [71001, 81001]);
+    assert.deepEqual(architecture.rows, [{ structure: { layout: 'tenant-a-blog-one' } }]);
+    const otherBlogArchitecture = await client.query(`
+      SELECT structure FROM editorial_html_architecture_versions
+      WHERE user_id=$1 AND blog_id=$2 AND is_active=TRUE
+    `, [71001, 81002]);
+    assert.deepEqual(otherBlogArchitecture.rows, [{ structure: { layout: 'tenant-a-blog-two' } }]);
+    const blogAssets = await client.query(`
+      SELECT css FROM editorial_asset_library_versions
+      WHERE user_id=$1 AND blog_id=$2 AND is_active=TRUE
+    `, [71001, 81001]);
+    assert.deepEqual(blogAssets.rows, [{ css: '.blog-one{}' }]);
   } finally {
     try {
       await client.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
