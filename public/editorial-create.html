@@ -14,21 +14,8 @@
       <p class="muted">Pesquise a pauta no catálogo dos seus blogs, prepare o briefing e receba o texto estruturado.</p></div>
     <a class="secondary-button" href="/articles.html">Voltar aos artigos</a>
   </header>
-  <section class="card editorial-card" id="globalAssetLibrary">
-    <h2>Biblioteca global de CSS e JavaScript</h2>
-    <p class="muted">Biblioteca global compartilhada por todos os artigos e páginas. Ao importar um HTML modelo, o sistema extrai automaticamente os blocos CSS e JavaScript incorporados e tenta salvá-los aqui junto com a arquitetura. Você não precisa copiar esses códigos do Claude nem separá-los manualmente. Códigos que não passam na validação ficam fora da biblioteca ativa.</p>
-    <label for="globalCss">CSS global compartilhado</label>
-    <textarea id="globalCss" rows="8" spellcheck="false" placeholder="O CSS extraído do HTML modelo aparecerá aqui automaticamente"></textarea>
-    <label for="globalJs">JavaScript global compartilhado</label>
-    <textarea id="globalJs" rows="8" spellcheck="false" placeholder="O JavaScript extraído do HTML modelo aparecerá aqui automaticamente"></textarea>
-    <label for="globalDesignTokens">Tokens visuais por blog (JSON opcional)</label>
-    <textarea id="globalDesignTokens" rows="4" spellcheck="false" placeholder='{"accent":"#2457a6","radius":"12px"}'></textarea>
-    <button id="saveGlobalAssets" type="button">Salvar revisão manual da biblioteca (opcional)</button>
-    <p id="globalAssetStatus" class="status" role="status" aria-live="polite">Carregando versão compartilhada…</p>
-    <div id="globalAssetHistory" class="draft-list" aria-live="polite"></div>
-  </section>
   <section class="card editorial-card" id="htmlArchitectureLibrary">
-    <h2>Modelo de arquitetura HTML — reutilizar em artigos e páginas</h2>
+    <h2>1. Importar HTML completo do artigo ou página modelo</h2>
     <p class="muted">Cole o HTML completo de um artigo ou página do próprio Blogger. O sistema examina automaticamente a estrutura, identifica estilos e scripts incorporados, detecta referências a arquivos CSS/JS externos e mapeia componentes e posições. Você não precisa separar nem copiar CSS e JavaScript em caixas individuais. O modelo não deve conter conteúdo privado que não queira processar.</p>
     <label for="htmlArchitectureType">Onde reutilizar esta arquitetura</label>
     <select id="htmlArchitectureType">
@@ -48,6 +35,19 @@
       <pre id="htmlArchitectureInventory" class="validation-preview"></pre>
     </div>
     <div id="htmlArchitectureHistory" class="draft-list" aria-live="polite"></div>
+  </section>
+  <section class="card editorial-card" id="globalAssetLibrary">
+    <h2>2. Biblioteca global de CSS e JavaScript extraídos</h2>
+    <p class="muted">Biblioteca global compartilhada por todos os artigos e páginas. Ao importar um HTML modelo, o sistema extrai automaticamente os blocos CSS e JavaScript incorporados e tenta salvá-los aqui junto com a arquitetura. Você não precisa copiar esses códigos do Claude nem separá-los manualmente. Códigos que não passam na validação ficam fora da biblioteca ativa.</p>
+    <label for="globalCss">CSS global compartilhado</label>
+    <textarea id="globalCss" rows="8" spellcheck="false" placeholder="O CSS extraído do HTML modelo aparecerá aqui automaticamente"></textarea>
+    <label for="globalJs">JavaScript global compartilhado</label>
+    <textarea id="globalJs" rows="8" spellcheck="false" placeholder="O JavaScript extraído do HTML modelo aparecerá aqui automaticamente"></textarea>
+    <label for="globalDesignTokens">Tokens visuais por blog (JSON opcional)</label>
+    <textarea id="globalDesignTokens" rows="4" spellcheck="false" placeholder='{"accent":"#2457a6","radius":"12px"}'></textarea>
+    <button id="saveGlobalAssets" type="button">Salvar revisão manual da biblioteca (opcional)</button>
+    <p id="globalAssetStatus" class="status" role="status" aria-live="polite">Carregando versão compartilhada…</p>
+    <div id="globalAssetHistory" class="draft-list" aria-live="polite"></div>
   </section>
   <section class="card editorial-card">
     <h2>1. Definir a pauta</h2>
