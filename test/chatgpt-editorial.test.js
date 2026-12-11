@@ -50,3 +50,21 @@ test('uses safe defaults for unsupported modes and content types', () => {
 test('requires a selected Blogger for research prompts', () => {
   assert.throws(() => buildChatGptEditorialPrompt({}), /blog_selection_required/);
 });
+
+
+test('supports an inclusive and validated research date range', () => {
+  const result = buildChatGptEditorialPrompt({
+    blogId: '12', blogName: 'Stateside Money', dateMode: 'range',
+    dateStart: '2026-12-01', dateEnd: '2026-12-11', language: 'English',
+    category: 'Technology', contentType: 'news', market: 'United States'
+  });
+  assert.equal(result.selections.date_start, '2026-12-01');
+  assert.equal(result.selections.date_end, '2026-12-11');
+  assert.match(result.prompt_for_chatgpt, /from 2026-12-01 through 2026-12-11 inclusive/);
+});
+
+test('rejects missing, impossible, and reversed research date ranges', () => {
+  assert.throws(() => buildChatGptEditorialPrompt({ blogId: '12', blogName: 'Stateside Money', dateMode: 'range', dateStart: '', dateEnd: '2026-12-11' }), /date_range_required/);
+  assert.throws(() => buildChatGptEditorialPrompt({ blogId: '12', blogName: 'Stateside Money', dateMode: 'range', dateStart: '2026-02-31', dateEnd: '2026-03-01' }), /date_range_required/);
+  assert.throws(() => buildChatGptEditorialPrompt({ blogId: '12', blogName: 'Stateside Money', dateMode: 'range', dateStart: '2026-12-12', dateEnd: '2026-12-11' }), /date_range_required/);
+});
