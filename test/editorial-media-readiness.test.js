@@ -103,10 +103,14 @@ test('media asset deletion is owner- and selected-blog-scoped and preserves dele
   const routes = await readFile(new URL('../src/editorial-media-routes.js', import.meta.url), 'utf8');
   const ui = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
   assert.match(routes, /delete\('\/assets\/:assetId', currentUser, requireCsrf/);
-  assert.match(routes, /WHERE id=\$1 AND user_id=\$2 LIMIT 1/);
+  assert.match(routes, /JOIN editorial_selected_blogs s ON s.blog_id=a.blog_id AND s.user_id=a.user_id/);
   assert.match(routes, /status='deleting'/);
+  assert.match(routes, /let remoteObjectDeleted = false/);
+  assert.match(routes, /remoteObjectDeleted = true/);
+  assert.match(routes, /if \(asset && !remoteObjectDeleted\)/);
+  assert.match(routes, /editorial_media_delete_db_reconciliation_required/);
   assert.match(routes, /deleteEditorialMediaObject\(\{ config: getEditorialMediaStorageConfig\(\), objectKey: asset\.object_key \}\)/);
-  assert.match(routes, /DELETE FROM editorial_media_assets WHERE id=\$1 AND user_id=\$2/);
+  assert.match(routes, /DELETE FROM editorial_media_assets WHERE id=\$1 AND user_id=\$2 AND blog_id=\$3/);
   assert.match(ui, /Remover imagem/);
   assert.match(ui, /method: 'DELETE'/);
 });
