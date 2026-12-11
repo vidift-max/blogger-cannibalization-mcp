@@ -28,7 +28,7 @@ test('editorial creation screen presents Claude first and ChatGPT research secon
   assert.match(html, /id="enableFeedMonitor"/);
   assert.ok(html.indexOf('id="htmlArchitectureSource"') < html.indexOf('id="claudePrompt"'));
   assert.match(html, /Salvar arquitetura reutilizável/);
-  assert.match(html, /somente a estrutura HTML/);
+  assert.match(html, /o sistema extrai automaticamente os blocos CSS e JavaScript incorporados/i);
 });
 
 
@@ -53,17 +53,20 @@ test('isolated preview declares viewport and responsive overflow protections', a
 });
 
 
-test('global asset section prepares one Claude task for shared CSS and JavaScript', async () => {
+test('global asset library is populated from the imported HTML model instead of a separate Claude task', async () => {
   const html = await readFile(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
   const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
-  for (const id of ['prepareGlobalAssetsPrompt', 'globalAssetsClaudePrompt', 'copyGlobalAssetsPrompt', 'globalAssetsPromptStatus']) assert.match(html, new RegExp('id="' + id + '"'));
-  assert.match(script, /todos os blogs conectados à conta atual/);
-  assert.doesNotMatch(script, /nove blogs conectados/);
-  assert.match(html, /todos os blogs conectados à sua conta/);
-  assert.match(script, /não gere novamente CSS\/JS em cada conteúdo/);
-  assert.match(script, /GLOBAL_CSS/);
-  assert.match(script, /GLOBAL_JAVASCRIPT/);
-  assert.match(script, /activeArchitectureSummary/);
+  const routes = await readFile(new URL('../src/routes.js', import.meta.url), 'utf8');
+  assert.match(html, /id="globalCss"/);
+  assert.match(html, /id="globalJs"/);
+  assert.match(html, /não precisa copiar esses códigos do Claude/i);
+  assert.doesNotMatch(html, /id="prepareGlobalAssetsPrompt"/);
+  assert.match(script, /pendingExtractedAssets = data\\.extractedAssets/);
+  assert.match(script, /data\\.globalAssets\\?\\.saved/);
+  assert.doesNotMatch(script, /prepareGlobalAssetsPrompt/);
+  assert.match(routes, /extractEmbeddedEditorialAssets/);
+  assert.match(routes, /INSERT INTO editorial_asset_library_versions/);
+  assert.match(routes, /Arquivos externos não são baixados/);
 });
 
 
