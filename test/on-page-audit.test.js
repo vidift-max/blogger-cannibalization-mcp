@@ -59,7 +59,7 @@ test('does not flag short-content threshold as a Google requirement', () => {
 
 
 test('detects structural HTML, truncated scripts, and invalid JSON-LD', () => {
-  const html = '<div><h1>Main title</h1><h3>Skipped level</h3><script>const broken = true;<script type="application/ld+json">{ invalid json }</script><a>Missing destination</a>';
+  const html = '<div><h1>Main title</h1><h3>Skipped level</h3><script>const broken = true;<script type="application/ld+json">{ invalid json }</script><a>Missing destination</a><script>broken');
   const report = analyzeOnPageSeo([{
     id: 13,
     content_type: 'article',
