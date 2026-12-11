@@ -40,8 +40,8 @@ test('architecture history API exposes every active scope and UI renders each on
   assert.match(ui, /for \(const item of activeArchitectures\)/);
 });
 
-test('global asset prompt keeps its guidance when no architecture has been saved', async () => {
+test('global asset library explains automatic extraction when no architecture has been saved', async () => {
   const ui = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
-  assert.match(ui, /activeArchitectureSummary\?\.length/);
-  assert.match(ui, /Ainda não há arquitetura HTML salva/);
+  assert.match(ui, /Importe um HTML modelo para extrair automaticamente os blocos CSS e JavaScript incorporados/);
+  assert.doesNotMatch(ui, /buildGlobalAssetsClaudePrompt/);
 });
