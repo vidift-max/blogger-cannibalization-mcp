@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { extractEditorialArchitecture, formatEditorialArchitectureOutline, resolveEditorialArchitectureImageSlot } from '../src/editorial-html-architecture.js';
+import { extractEditorialArchitecture, extractEmbeddedEditorialAssets, formatEditorialArchitectureOutline, resolveEditorialArchitectureImageSlot } from '../src/editorial-html-architecture.js';
 
 test('extracts semantic structure and components without editorial text or source attributes', () => {
   const result = extractEditorialArchitecture({
@@ -201,4 +201,25 @@ test('rejects stale, invalid, and non-image architecture slot paths without fall
   assert.equal(resolveEditorialArchitectureImageSlot(architecture.structure, { ...slot, path: [0, 0] }).valid, false);
   assert.equal(resolveEditorialArchitectureImageSlot(architecture.structure, { ...slot, path: [0, 1], role: 'script' }).valid, false);
   assert.equal(resolveEditorialArchitectureImageSlot(architecture.structure, { ...slot, path: [0, -1] }).valid, false);
+});
+
+
+test('extracts embedded CSS and inline JavaScript separately without fetching external dependencies', () => {
+  const html = `
+    <link rel="stylesheet" href="https://cdn.example/theme.css">
+    <style>.sample { display: grid; }</style>
+    <script src="https://cdn.example/widget.js"></script>
+    <script>document.querySelector('.sample');</script>
+    <script type="application/ld+json">{"@type":"Article","headline":"Private title"}</script>
+  `;
+  const assets = extractEmbeddedEditorialAssets({ html });
+  assert.equal(assets.css_block_count, 1);
+  assert.equal(assets.js_block_count, 1);
+  assert.match(assets.css, /display: grid/);
+  assert.match(assets.js, /querySelector/);
+  assert.equal(assets.external_css_requires_manual_source, true);
+  assert.equal(assets.external_js_requires_manual_source, true);
+  assert.equal(assets.external_resources_fetched, false);
+  assert.equal(assets.source_code_stored, false);
+  assert.doesNotMatch(assets.js, /Private title|application\\/ld\\+json/);
 });
