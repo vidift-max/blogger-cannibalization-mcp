@@ -27,8 +27,8 @@ test('editorial creation screen presents ChatGPT research before the Claude brie
   assert.match(html, /id="feedMonitorStatus"/);
   assert.match(html, /id="enableFeedMonitor"/);
   assert.ok(html.indexOf('id="htmlArchitectureSource"') < html.indexOf('id="claudePrompt"'));
-  assert.match(html, /Salvar arquitetura reutilizável/);
-  assert.match(html, /o sistema extrai automaticamente os blocos CSS e JavaScript incorporados/i);
+  assert.match(html, /Salvar estrutura extraída/);
+  assert.match(html, /identifica automaticamente a arquitetura, os estilos CSS, os scripts JavaScript/i);
 });
 
 
@@ -53,20 +53,20 @@ test('isolated preview declares viewport and responsive overflow protections', a
 });
 
 
-test('global asset library is populated from the imported HTML model instead of a separate Claude task', async () => {
+test('HTML model extraction is automatic and no manual CSS, JavaScript or design-token boxes remain', async () => {
   const html = await readFile(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
   const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
   const routes = await readFile(new URL('../src/routes.js', import.meta.url), 'utf8');
-  assert.match(html, /id="globalCss"/);
-  assert.match(html, /id="globalJs"/);
-  assert.ok(html.indexOf('id="htmlArchitectureLibrary"') < html.indexOf('id="globalAssetLibrary"'));
-  assert.match(html, /1\. Importar HTML completo do artigo ou página modelo/);
-  assert.match(html, /2\. Biblioteca global de CSS e JavaScript extraídos/);
-  assert.match(html, /não precisa copiar esses códigos do Claude/i);
-  assert.doesNotMatch(html, /id="prepareGlobalAssetsPrompt"/);
+  assert.match(html, /id="htmlArchitectureSource"/);
+  assert.match(html, /Extrair estrutura automaticamente/);
+  assert.match(html, /Salvar estrutura extraída/);
+  assert.match(html, /economizar tokens no Claude, ChatGPT ou outra IA/i);
+  for (const id of ['globalCss','globalJs','globalDesignTokens','saveGlobalAssets','globalAssetLibrary']) {
+    assert.doesNotMatch(html, new RegExp(id));
+    assert.doesNotMatch(script, new RegExp(id));
+  }
   assert.match(script, /pendingExtractedAssets = data\.extractedAssets/);
   assert.match(script, /data\.globalAssets\?\.saved/);
-  assert.doesNotMatch(script, /prepareGlobalAssetsPrompt/);
   assert.match(routes, /extractEmbeddedEditorialAssets/);
   assert.match(routes, /INSERT INTO editorial_asset_library_versions/);
   assert.match(routes, /Arquivos externos não são baixados/);
@@ -290,27 +290,29 @@ test('preview applies the selected per-draft CSS position without executing Java
 });
 
 
-test('HTML model import extracts embedded CSS and JavaScript automatically into the shared library flow', async () => {
+test('HTML model import extracts embedded CSS and JavaScript without exposing manual code fields', async () => {
   const html = await readFile(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
   const js = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
-  assert.match(html, /o sistema extrai automaticamente os blocos CSS e JavaScript incorporados/i);
-  assert.match(html, /não precisa copiar esses códigos do Claude/i);
+  assert.match(html, /identifica automaticamente a arquitetura, os estilos CSS, os scripts JavaScript/i);
   assert.match(js, /pendingExtractedAssets = data\.extractedAssets/);
-  assert.match(js, /globalCss/);
-  assert.match(js, /globalJs/);
   assert.match(js, /data\.globalAssets\?\.saved/);
-  assert.match(js, /loadGlobalAssetLibrary\(\)/);
+  assert.doesNotMatch(html, /id="globalCss"|id="globalJs"|id="globalDesignTokens"/);
+  assert.doesNotMatch(js, /globalCss|globalJs|globalDesignTokens|loadGlobalAssetLibrary/);
 });
 
 
-test('articles screen exposes the floating orange plus for new articles and pages', async () => {
-  const html = await readFile(new URL('../public/articles.html', import.meta.url), 'utf8');
+test('articles and pages use the shared Blogger shell orange plus instead of duplicate page buttons', async () => {
+  const articles = await readFile(new URL('../public/articles.html', import.meta.url), 'utf8');
+  const pages = await readFile(new URL('../public/pages.html', import.meta.url), 'utf8');
+  const shell = await readFile(new URL('../public/blogger-shell.js', import.meta.url), 'utf8');
   const createScript = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
-  assert.match(html, /class="quick-create-fab"/);
-  assert.match(html, /right:max\(22px,env\(safe-area-inset-right\)\)/);
-  assert.match(html, /href="\/editorial-create\.html\?type=article"/);
-  assert.match(html, /href="\/editorial-create\.html\?type=page"/);
-  assert.doesNotMatch(html, /Criar conteúdo com Claude/);
+  assert.match(shell, /class="bc-fab"/);
+  assert.match(shell, /background:var\(--bc-orange\)/);
+  assert.match(shell, /editorial-create\.html\?type=article/);
+  assert.match(shell, /editorial-create\.html\?type=page/);
+  assert.doesNotMatch(articles, /quickCreateToggle|quick-create-fab/);
+  assert.doesNotMatch(pages, /quickCreateToggle|quick-create-fab/);
+  assert.doesNotMatch(articles, /Criar conteúdo com Claude/);
   assert.match(createScript, /new URLSearchParams\(window\.location\.search\)\.get\('type'\)/);
 });
 
