@@ -1141,15 +1141,17 @@ router.post(
         [blogId, req.user.id]
       );
       if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
-      const result = await bloggerSync.syncBlog(req.user.id, owned.rows[0].blogger_blog_id);
-      const feedChecks = await runEnabledFeedChecks(req.user.id, blogId);
+      const result = await refreshBloggerCatalog(req.user.id, owned.rows[0].blogger_blog_id);
+      if (result?.skipped) {
+        return res.status(409).json({ error: result.reason || 'selected_blog_required' });
+      }
       await audit(req.user.id, 'single_blog_synced', {
         blogId: String(blogId),
         successfulBlogs: result.successful_blogs,
         failedBlogs: result.failed_blogs
       });
       res.setHeader('Cache-Control', 'no-store');
-      return res.json({ ...result, feedChecks });
+      return res.json(result);
     } catch (error) {
       next(error);
     }
@@ -1162,15 +1164,17 @@ router.post(
   requireCsrf,
   async (req, res, next) => {
     try {
-      const result = await bloggerSync.syncAllBlogs(req.user.id);
-      const feedChecks = await runEnabledFeedChecks(req.user.id);
-      await audit(req.user.id, 'all_blogs_synced', {
+      const result = await refreshBloggerCatalog(req.user.id);
+      if (result?.skipped) {
+        return res.status(409).json({ error: result.reason || 'selected_blog_required' });
+      }
+      await audit(req.user.id, 'selected_blog_synced', {
         totalBlogs: result.total_blogs,
         successfulBlogs: result.successful_blogs,
         failedBlogs: result.failed_blogs
       });
       res.setHeader('Cache-Control', 'no-store');
-      res.json({ ...result, feedChecks });
+      return res.json(result);
     } catch (e) {
       next(e);
     }
