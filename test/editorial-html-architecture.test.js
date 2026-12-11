@@ -256,3 +256,15 @@ test('converted inline styles pass the global CSS safety validator and are resto
   assert.match(rendered, /data-editorial-inline-style="s2"/);
   assert.doesNotMatch(rendered, /Private title|Secret paragraph|display:flex|color:red/);
 });
+
+
+test('ignores markup-looking text inside textarea, title, and script raw-text elements', () => {
+  const html = '<article><textarea><div style="color:red">not markup</div></textarea><title><section style="display:none">not markup</section></title><script>const sample = \'<p style="color:blue">fake</p>\';</script><p style="font-weight:bold">real</p></article>';
+  const architecture = extractEditorialArchitecture({ html });
+  const assets = extractEmbeddedEditorialAssets({ html });
+  assert.equal(architecture.inventory.tag_counts.div || 0, 0);
+  assert.equal(architecture.inventory.tag_counts.section || 0, 0);
+  assert.equal(assets.inline_style_rule_count, 1);
+  assert.match(assets.css, /font-weight:bold/);
+  assert.doesNotMatch(assets.css, /color:red|color:blue|display:none/);
+});
