@@ -11,7 +11,7 @@ const ALLOWED_TAGS = new Set([
   'picture','img','source','ul','ol','li','dl','dt','dd',
   'table','caption','thead','tbody','tfoot','tr','th','td',
   'a','strong','em','b','i','small','mark','time','code','pre',
-  'br','hr','details','summary','address'
+  'br','hr','details','summary','address','button','form','label','select','option','textarea','fieldset','legend'
 ]);
 const COMPONENT_CLASS = /(?:^|[-_])(card|grid|row|column|col|hero|banner|toc|table|faq|accordion|tabs?|tab|carousel|slider|chip|badge|callout|quote|author|meta|related|sidebar|container|wrapper|button|cta|image|gallery|media|review|rating|pros|cons|step|timeline|notice|alert|disclosure)(?:$|[-_])/i;
 
@@ -95,6 +95,17 @@ function parseAttributes(source) {
       result[name] = Number(value);
     } else if (name === 'scope' && ['row','col','rowgroup','colgroup'].includes(value)) {
       result.scope = value;
+    } else if (['width','height'].includes(name) && /^\\d{1,5}$/.test(value)) {
+      const dimension = Number(value);
+      if (dimension > 0 && dimension <= 10000) result[name] = dimension;
+    } else if (name === 'loading' && ['lazy','eager'].includes(value.toLowerCase())) {
+      result.loading = value.toLowerCase();
+    } else if (name === 'decoding' && ['async','sync','auto'].includes(value.toLowerCase())) {
+      result.decoding = value.toLowerCase();
+    } else if (name === 'fetchpriority' && ['high','low','auto'].includes(value.toLowerCase())) {
+      result.fetchpriority = value.toLowerCase();
+    } else if (name === 'data-editorial-slot' && ['hero','inline','secondary'].includes(value.toLowerCase())) {
+      result.editorial_slot = value.toLowerCase();
     } else if (name.startsWith('data-') && ['data-component','data-layout','data-editorial-component','data-editorial-root'].includes(name) && /^[a-zA-Z0-9 _-]{1,80}$/.test(value)) {
       result[name] = value;
     }
