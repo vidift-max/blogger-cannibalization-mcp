@@ -241,6 +241,15 @@ Este documento separa funcionalidades existentes de requisitos ainda pendentes. 
 - Nenhuma migration 025/026 aplicada em produção, nenhum deploy ou merge. O PR #164 continua Draft.
 
 
+## Posição do CSS específico por artigo/página — implementação em desenvolvimento
+
+- O CSS global compartilhado continua separado e deve ser instalado uma única vez no tema Blogger.
+- A tela de criação oferece CSS adicional opcional por artigo/página, fora do prompt Claude, com posições `start`, `below_hero` e `final`; o padrão é `final`.
+- Migration 028 persiste `custom_css_position` com CHECK e default `final`. A preferência também é armazenada nos snapshots de versão.
+- O servidor valida posição e CSS escopado a `[data-editorial-root]`; a exportação incorpora o CSS específico no HTML e mantém CSS/JS globais em arquivos separados.
+- `below_hero` só funciona com figura Hero explicitamente marcada; ausência de Hero retorna erro 409 claro, sem fallback silencioso.
+- A prévia segura não executa CSS/JS fornecidos pelo usuário; a posição é aplicada ao pacote manual de exportação. Nenhuma publicação automática.
+- Ainda pendente: validar todos os testes/CI e confirmar migração 028 no ambiente de integração; não aplicada em produção.
 ## Auditoria de seleção Blogger e sincronização MCP — 11/12/2026
 
 - Confirmado no head de desenvolvimento: consentimento OAuth vincula a concessão a um único `blog_id`, com ownership validado; porém não há nesta branch estado persistido inequívoco do Blogger atualmente selecionado pela Central Editorial, nem endpoint de seleção. `GET /blogs` apenas lista/sincroniza blogs Google.
