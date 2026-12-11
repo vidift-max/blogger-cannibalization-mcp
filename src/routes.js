@@ -3812,7 +3812,7 @@ router.post('/editorial/html-architecture', currentUser, requireCsrf, async (req
       : { valid: true, errors: [], assets: { css: '', js: '', design_tokens: {} } };
     client = await pool.connect();
     await client.query('BEGIN');
-    await client.query("SELECT pg_advisory_xact_lock(hashtext('editorial-html-architecture'), hashtext($1))", [String(req.user.id)]);
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('editorial-html-architecture'), hashtext($1))", [String(req.user.id) + ':' + String(blogId)]);
     await client.query('UPDATE editorial_html_architecture_versions SET is_active=FALSE WHERE user_id=$1 AND blog_id=$2 AND content_type=$3 AND is_active=TRUE', [req.user.id, blogId, architecture.content_type]);
     const saved = await client.query(
       `INSERT INTO editorial_html_architecture_versions
