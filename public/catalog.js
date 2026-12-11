@@ -4,6 +4,7 @@
   const pageSize = 50;
   let offset = 0;
   let blogs = [];
+  let selectedBlogId = null;
   let forceGa4Refresh = false;
   const bloggerViewsCache = new Map();
   const bloggerViewsRequests = new Map();
@@ -44,18 +45,40 @@
   async function loadBlogs() {
     const data = await api('/blogs');
     blogs = Array.isArray(data.blogs) ? data.blogs : [];
+    selectedBlogId = data.selectedBlogId ? String(data.selectedBlogId) : null;
     const select = $('blogSelect');
     select.replaceChildren();
-    for (const blog of blogs) {
+    const activeBlog = blogs.find(blog => String(blog.id) === selectedBlogId);
+    if (activeBlog) {
       const option = document.createElement('option');
-      option.value = blog.id;
-      option.textContent = blog.name || blog.url || 'Blog ' + blog.id;
+      option.value = activeBlog.id;
+      option.textContent = (activeBlog.name || activeBlog.url || 'Blog ' + activeBlog.id) + ' · ativo';
       select.appendChild(option);
+      select.value = String(activeBlog.id);
     }
     if (!blogs.length) {
       message('Nenhum blog conectado foi encontrado. Conecte sua conta Google e tente novamente.', true);
       return;
     }
+    if (!activeBlog) {
+      $('blogSelect').disabled = true;
+      $('syncCatalog').disabled = true;
+      $('refresh').disabled = true;
+      $('searchButton').disabled = true;
+      $('items').replaceChildren();
+      const row = document.createElement('tr');
+      const cell = document.createElement('td');
+      cell.colSpan = 5;
+      cell.textContent = 'Nenhum blog ativo. Vá para Visão geral, selecione um único blog e depois volte a esta aba.';
+      row.appendChild(cell);
+      $('items').appendChild(row);
+      $('count').textContent = 'Aguardando seleção de um blog';
+      $('message').textContent = 'Para economizar recursos, Artigos e Páginas carregam somente o blog ativo.';
+      const views = $('bloggerViews');
+      if (views) views.innerHTML = '<h2>Visualizações gerais do blog</h2><p class="muted">Selecione um blog na Visão geral para consultar os dados.</p>';
+      return;
+    }
+    $('blogSelect').disabled = true;
     await loadItems();
   }
 
@@ -142,7 +165,7 @@
   }
 
   async function loadItems() {
-    const blogId = $('blogSelect').value;
+    const blogId = selectedBlogId;
     if (!blogId) return;
     void loadBloggerPageviews(blogId);
     $('items').replaceChildren();
