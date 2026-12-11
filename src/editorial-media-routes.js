@@ -52,19 +52,31 @@ async function validateImageBytes(buffer) {
   if (!sharp) throw new Error('editorial_image_decoder_unavailable');
   const signatureMime = sniffImageMime(buffer);
   if (!signatureMime) throw new Error('editorial_image_format_unsupported');
-  const image = sharp(buffer, { failOn: 'error', limitInputPixels: MAX_PIXELS }).rotate();
+  const image = sharp(buffer, { failOn: 'error', limitInputPixels: MAX_PIXELS, animated: false }).rotate();
   const metadata = await image.metadata();
   const formats = { jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
   const mimeType = formats[metadata.format];
   if (!mimeType || mimeType !== signatureMime) throw new Error('editorial_image_format_mismatch');
+  if (metadata.pages && metadata.pages > 1) throw new Error('editorial_image_animation_not_supported');
   if (!Number.isInteger(metadata.width) || !Number.isInteger(metadata.height) ||
       metadata.width < 1 || metadata.height < 1 ||
       metadata.width > 20000 || metadata.height > 20000 ||
       metadata.width * metadata.height > MAX_PIXELS) {
     throw new Error('editorial_image_dimensions_invalid');
   }
-  await image.stats();
-  return { mimeType, width: metadata.width, height: metadata.height };
+  // Re-encode in the detected format. Sharp strips EXIF/IPTC/XMP metadata by default.
+  // Applying orientation before encoding also normalizes the stored pixel dimensions.
+  const encoded = await image.toFormat(metadata.format).toBuffer({ resolveWithObject: true });
+  if (!encoded.data?.length || encoded.data.length > MAX_BYTES) {
+    throw new Error('editorial_image_encoded_size_invalid');
+  }
+  return {
+    mimeType,
+    width: encoded.info.width,
+    height: encoded.info.height,
+    buffer: encoded.data,
+    byteSize: encoded.data.length
+  };
 }
 
 editorialMediaRouter.get('/readiness', async (req, res) => {
@@ -173,10 +185,10 @@ editorialMediaRouter.post('/upload', currentUser, requireCsrf, parseMediaUpload,
     const assetId = randomUUID();
     objectKey = 'users/' + userId + '/blogs/' + blogId + '/' + assetId + '.' + extension;
     const storageResult = await putEditorialMediaObject({
-      config, objectKey, contentType: image.mimeType, body: req.file.buffer
+      config, objectKey, contentType: image.mimeType, body: image.buffer
     });
     stored = true;
-    const digest = createHash('sha256').update(req.file.buffer).digest('hex');
+    const digest = createHash('sha256').update(image.buffer).digest('hex');
     const inserted = await pool.query(
       `INSERT INTO editorial_media_assets
         (user_id, blog_id, draft_id, slot, object_key, public_url, mime_type,
@@ -184,7 +196,7 @@ editorialMediaRouter.post('/upload', currentUser, requireCsrf, parseMediaUpload,
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'ready')
        RETURNING id, slot, public_url, mime_type, byte_size, width, height, alt_text, slot_confirmed, created_at`,
       [userId, blogId, draftId, slot, objectKey, storageResult.publicUrl, image.mimeType,
-       req.file.size, image.width, image.height, altText, digest, slotConfirmed]
+       image.byteSize, image.width, image.height, altText, digest, slotConfirmed]
     );
     return res.status(201).json({ asset: inserted.rows[0] });
   } catch (error) {
