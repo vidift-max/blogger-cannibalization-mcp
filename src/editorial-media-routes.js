@@ -135,25 +135,32 @@ editorialMediaRouter.delete('/assets/:assetId', currentUser, requireCsrf, async 
   const assetId = String(req.params.assetId || '');
   if (!/^[1-9]\\d*$/.test(assetId)) return res.status(400).json({ error: 'editorial_media_asset_id_invalid' });
   let asset;
+  let remoteObjectDeleted = false;
   try {
     const found = await pool.query(
-      `SELECT id,object_key,blog_id,status FROM editorial_media_assets
-       WHERE id=$1 AND user_id=$2 LIMIT 1`,
+      `SELECT a.id,a.object_key,a.blog_id,a.status
+       FROM editorial_media_assets a
+       JOIN editorial_selected_blogs s ON s.blog_id=a.blog_id AND s.user_id=a.user_id
+       WHERE a.id=$1 AND a.user_id=$2 LIMIT 1`,
       [assetId, req.user.id]
     );
-    if (!found.rowCount) return res.status(404).json({ error: 'editorial_media_asset_not_found' });
+    if (!found.rowCount) return res.status(404).json({ error: 'editorial_media_asset_not_found_or_blog_not_selected' });
     asset = found.rows[0];
     if (asset.status === 'deleting') return res.status(409).json({ error: 'editorial_media_asset_deleting' });
-    await pool.query(
+    const marked = await pool.query(
       `UPDATE editorial_media_assets SET status='deleting',updated_at=now()
-       WHERE id=$1 AND user_id=$2`,
-      [assetId, req.user.id]
+       WHERE id=$1 AND user_id=$2 AND blog_id=$3 AND status='ready'`,
+      [assetId, req.user.id, asset.blog_id]
     );
+    if (!marked.rowCount) return res.status(409).json({ error: 'editorial_media_asset_state_changed' });
     await deleteEditorialMediaObject({ config: getEditorialMediaStorageConfig(), objectKey: asset.object_key });
-    await pool.query('DELETE FROM editorial_media_assets WHERE id=$1 AND user_id=$2', [assetId, req.user.id]);
+    remoteObjectDeleted = true;
+    await pool.query('DELETE FROM editorial_media_assets WHERE id=$1 AND user_id=$2 AND blog_id=$3', [assetId, req.user.id, asset.blog_id]);
     return res.json({ ok: true, deletedAssetId: assetId });
   } catch (error) {
-    if (asset) {
+    // Restore "ready" only while the remote object is known to still exist.
+    // If R2 deletion succeeded but the DB delete failed, keep "deleting" for reconciliation.
+    if (asset && !remoteObjectDeleted) {
       try {
         await pool.query(
           `UPDATE editorial_media_assets SET status='ready',updated_at=now()
@@ -163,7 +170,7 @@ editorialMediaRouter.delete('/assets/:assetId', currentUser, requireCsrf, async 
       } catch {}
     }
     console.error('[editorial-media-delete]', error?.code || error?.message || 'delete_failed');
-    return res.status(503).json({ error: 'editorial_media_delete_failed' });
+    return res.status(503).json({ error: remoteObjectDeleted ? 'editorial_media_delete_db_reconciliation_required' : 'editorial_media_delete_failed' });
   }
 });
 
