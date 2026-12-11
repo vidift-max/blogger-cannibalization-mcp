@@ -109,16 +109,23 @@ export function createEditorialMcpTokenStore({ query }) {
         throw new Error('invalid_grant');
       }
       const found = await query(
-        `SELECT token_hash,family_id,user_id,client_id,blog_id,scope,resource,
-                expires_at,consumed_at,revoked_at
-         FROM editorial_mcp_refresh_tokens
-         WHERE token_hash=$1 AND client_id=$2 LIMIT 1`,
+        `SELECT r.token_hash,r.family_id,r.user_id,r.client_id,r.blog_id,r.scope,r.resource,
+                r.expires_at,r.consumed_at,r.revoked_at,
+                (selected.blog_id=r.blog_id AND settings.external_connections_enabled=TRUE) AS selection_valid
+         FROM editorial_mcp_refresh_tokens r
+         LEFT JOIN editorial_selected_blogs selected ON selected.user_id=r.user_id
+         LEFT JOIN editorial_mcp_user_settings settings ON settings.user_id=r.user_id
+         WHERE r.token_hash=$1 AND r.client_id=$2 LIMIT 1`,
         [refreshHash, clientId]
       );
       if (!found.rowCount) throw new Error('invalid_grant');
       const grant = found.rows[0];
       if (grant.revoked_at || new Date(grant.expires_at).getTime() <= Date.now() ||
           grant.resource !== resource) throw new Error('invalid_grant');
+      if (grant.selection_valid !== true) {
+        await revokeFamily(grant.family_id);
+        throw new Error('invalid_grant');
+      }
       if (grant.consumed_at) {
         await revokeFamily(grant.family_id);
         throw new Error('refresh_token_reuse_detected');
