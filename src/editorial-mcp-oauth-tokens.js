@@ -161,10 +161,13 @@ export function createEditorialMcpTokenStore({ query }) {
       let tokenHash;
       try { tokenHash = hashEditorialMcpToken(token); } catch { return null; }
       const found = await query(
-        `SELECT user_id,client_id,blog_id,scope,resource,expires_at
-         FROM editorial_mcp_access_tokens
-         WHERE token_hash=$1 AND revoked_at IS NULL AND expires_at>now()
-           AND resource=$2 LIMIT 1`,
+        `SELECT a.user_id,a.client_id,a.blog_id,a.scope,a.resource,a.expires_at
+         FROM editorial_mcp_access_tokens a
+         JOIN editorial_mcp_user_settings s
+           ON s.user_id=a.user_id AND s.external_connections_enabled=TRUE
+         JOIN blogs b ON b.id=a.blog_id AND b.user_id=a.user_id
+         WHERE a.token_hash=$1 AND a.revoked_at IS NULL AND a.expires_at>now()
+           AND a.resource=$2 LIMIT 1`,
         [tokenHash, resource]
       );
       if (!found.rowCount) return null;
