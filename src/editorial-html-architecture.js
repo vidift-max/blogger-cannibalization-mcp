@@ -21,6 +21,64 @@ function decodeEntities(value) {
   })[entity.toLowerCase()] || '');
 }
 
+function tokenizeHtml(source) {
+  const tokens = [];
+  let cursor = 0;
+  while (cursor < source.length) {
+    const open = source.indexOf('<', cursor);
+    if (open === -1) {
+      if (cursor < source.length) tokens.push(source.slice(cursor));
+      break;
+    }
+    if (open > cursor) tokens.push(source.slice(cursor, open));
+    if (source.startsWith('<!--', open)) {
+      const end = source.indexOf('-->', open + 4);
+      cursor = end === -1 ? source.length : end + 3;
+      continue;
+    }
+    if (source.startsWith('<!', open) || source.startsWith('<?', open)) {
+      const end = source.indexOf('>', open + 2);
+      cursor = end === -1 ? source.length : end + 1;
+      continue;
+    }
+    let quote = null;
+    let end = open + 1;
+    for (; end < source.length; end++) {
+      const char = source[end];
+      if (quote) {
+        if (char === quote) quote = null;
+      } else if (char === '"' || char === "'") {
+        quote = char;
+      } else if (char === '>') {
+        break;
+      }
+    }
+    if (end >= source.length) {
+      tokens.push(source.slice(open));
+      break;
+    }
+    const token = source.slice(open, end + 1);
+    tokens.push(token);
+    const match = token.match(/^<\s*([a-zA-Z][a-zA-Z0-9:-]*)\b/);
+    const closing = /^<\//.test(token);
+    if (match && !closing && BLOCKED_CONTENT.has(match[1].toLowerCase()) && !VOID_TAGS.has(match[1].toLowerCase())) {
+      const tag = match[1];
+      const closePattern = new RegExp('<\\\\/\\\\s*' + tag + '\\\\s*>', 'ig');
+      closePattern.lastIndex = end + 1;
+      const close = closePattern.exec(source);
+      if (close) {
+        tokens.push(close[0]);
+        cursor = closePattern.lastIndex;
+        continue;
+      }
+      cursor = source.length;
+      break;
+    }
+    cursor = end + 1;
+  }
+  return tokens;
+}
+
 function parseAttributes(source) {
   const result = {};
   const pattern = /([a-zA-Z_:][a-zA-Z0-9:._-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>\x60]+)))?/g;
