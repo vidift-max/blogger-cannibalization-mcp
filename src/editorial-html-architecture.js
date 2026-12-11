@@ -124,14 +124,14 @@ export function extractEmbeddedEditorialAssets(input = {}) {
   const html = typeof input.html === 'string' ? input.html : '';
   if (!html.trim()) throw new Error('html_template_required');
   if (html.length > MAX_HTML_LENGTH) throw new Error('html_template_too_large');
-  const cssBlocks = [...html.matchAll(/<style\\b[^>]*>([\\s\\S]*?)<\\/style\\s*>/gi)]
+  const cssBlocks = [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi)]
     .map(match => match[1].trim()).filter(Boolean);
-  const jsBlocks = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script\\s*>/gi)]
-    .filter(match => !/\\bsrc\\s*=/i.test(match[1] || '') &&
-      !/\\btype\\s*=\\s*["'](?:application\\/ld\\+json|application\\/json|importmap)["']/i.test(match[1] || ''))
+  const jsBlocks = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)]
+    .filter(match => !/\bsrc\s*=/i.test(match[1] || '') &&
+      !/\btype\s*=\s*["'](?:application\/ld\+json|application\/json|importmap)["']/i.test(match[1] || ''))
     .map(match => match[2].trim()).filter(Boolean);
-  const css = cssBlocks.join('\\n\\n');
-  const js = jsBlocks.join('\\n\\n');
+  const css = cssBlocks.join('\n\n');
+  const js = jsBlocks.join('\n\n');
   return {
     css,
     js,
@@ -139,8 +139,8 @@ export function extractEmbeddedEditorialAssets(input = {}) {
     js_block_count: jsBlocks.length,
     css_char_count: css.length,
     js_char_count: js.length,
-    external_css_requires_manual_source: /<link\\b(?=[^>]*\\brel\\s*=\\s*(?:["']stylesheet["']|stylesheet\\b))[^>]*>/i.test(html),
-    external_js_requires_manual_source: [...html.matchAll(/<script\\b([^>]*)>/gi)].some(match => /\\bsrc\\s*=/i.test(match[1] || '')),
+    external_css_requires_manual_source: /<link\b(?=[^>]*\brel\s*=\s*(?:["']stylesheet["']|stylesheet\b))[^>]*>/i.test(html),
+    external_js_requires_manual_source: [...html.matchAll(/<script\b([^>]*)>/gi)].some(match => /\bsrc\s*=/i.test(match[1] || '')),
     source_code_stored: false,
     external_resources_fetched: false
   };
