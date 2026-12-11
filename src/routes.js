@@ -1501,6 +1501,68 @@ router.get('/integrations/blogger/pageviews', currentUser, async (req, res, next
 });
 
 
+// Private research-session history, strictly scoped to the authenticated user and one owned Blogger.
+router.get('/editorial/research-sessions', currentUser, async (req, res, next) => {
+  try {
+    const blogId = String(req.query?.blogId ?? '').trim();
+    if (!/^[1-9]\\d*$/.test(blogId)) return res.status(400).json({ error: 'blog_selection_required' });
+    const owned = await query('SELECT id FROM blogs WHERE user_id=$1 AND id=$2', [req.user.id, blogId]);
+    if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
+    const result = await query(
+      `SELECT id::text,blog_id::text,topic,content_type,selections,status,created_at,updated_at
+       FROM editorial_research_sessions
+       WHERE user_id=$1 AND blog_id=$2 ORDER BY updated_at DESC LIMIT 30`,
+      [req.user.id, blogId]
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ sessions: result.rows });
+  } catch (error) { next(error); }
+});
+
+router.post('/editorial/research-sessions', currentUser, requireCsrf, async (req, res, next) => {
+  try {
+    const blogId = String(req.body?.blogId ?? '').trim();
+    const topic = String(req.body?.topic ?? '').trim().slice(0, 500);
+    const contentType = String(req.body?.contentType ?? 'article');
+    const prompt = typeof req.body?.chatgptPrompt === 'string' ? req.body.chatgptPrompt : '';
+    const selections = req.body?.selections && typeof req.body.selections === 'object' && !Array.isArray(req.body.selections)
+      ? req.body.selections : {};
+    if (!/^[1-9]\\d*$/.test(blogId)) return res.status(400).json({ error: 'blog_selection_required' });
+    if (!['article','page'].includes(contentType)) return res.status(400).json({ error: 'invalid_content_type' });
+    if (!prompt.trim() || prompt.length > 30000) return res.status(400).json({ error: 'invalid_chatgpt_prompt' });
+    const owned = await query('SELECT id FROM blogs WHERE user_id=$1 AND id=$2', [req.user.id, blogId]);
+    if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
+    const saved = await query(
+      `INSERT INTO editorial_research_sessions
+       (user_id,blog_id,topic,content_type,selections,chatgpt_prompt)
+       VALUES ($1,$2,$3,$4,$5::jsonb,$6) RETURNING id::text,status,created_at`,
+      [req.user.id, blogId, topic, contentType, JSON.stringify(selections), prompt]
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(201).json({ session: saved.rows[0] });
+  } catch (error) { next(error); }
+});
+
+router.patch('/editorial/research-sessions/:id', currentUser, requireCsrf, async (req, res, next) => {
+  try {
+    const sessionId = parsePositiveBigIntId(req.params.id);
+    const research = typeof req.body?.chatgptResult === 'string' ? req.body.chatgptResult : '';
+    const claudePrompt = typeof req.body?.claudePrompt === 'string' ? req.body.claudePrompt : '';
+    if (!sessionId) return res.status(400).json({ error: 'invalid_research_session_id' });
+    if (research.length > 12000 || claudePrompt.length > 50000) return res.status(400).json({ error: 'research_session_content_too_large' });
+    const status = claudePrompt.trim() ? 'claude_brief_ready' : research.trim() ? 'research_received' : 'prompt_prepared';
+    const saved = await query(
+      `UPDATE editorial_research_sessions
+       SET chatgpt_result=$1,claude_prompt=$2,status=$3,updated_at=now()
+       WHERE id=$4 AND user_id=$5 RETURNING id::text,status,updated_at`,
+      [research, claudePrompt, status, sessionId, req.user.id]
+    );
+    if (!saved.rowCount) return res.status(404).json({ error: 'research_session_not_found' });
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ session: saved.rows[0] });
+  } catch (error) { next(error); }
+});
+
 // ChatGPT prepares the external-news research prompt; it does not call a paid API.
 router.post('/editorial/chatgpt-prompt', currentUser, requireCsrf, async (req, res, next) => {
   try {
