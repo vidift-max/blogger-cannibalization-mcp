@@ -75,7 +75,7 @@ test('private draft exposes a separate manual Blogger export for HTML, global CS
   }
   assert.match(script, /\/editorial\/drafts\/.*\/export/);
   assert.match(script, /data-copy-export/);
-  assert.match(html, /instalar uma única vez no tema compartilhado/);
+  assert.match(html, /CSS global e o JavaScript global continuam separados para instalação única no tema compartilhado/);
   assert.match(html, /Nada é publicado automaticamente/);
   assert.match(html, /id="customCssPosition"/);
   assert.match(html, /value="final" selected>Final do HTML/);
