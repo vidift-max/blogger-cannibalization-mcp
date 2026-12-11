@@ -252,8 +252,8 @@ test('converted inline styles pass the global CSS safety validator and are resto
   const validation = validateGlobalEditorialAssets({ css: assets.css, js: '' });
   assert.equal(validation.valid, true, JSON.stringify(validation.errors));
   const rendered = applyEditorialArchitectureToHtml('<article><header><h1>New title</h1></header><p>New copy</p></article>', architecture);
-  assert.match(rendered, /data-editorial-inline-style="s1"/);
   assert.match(rendered, /data-editorial-inline-style="s2"/);
+  assert.match(rendered, /data-editorial-inline-style="s4"/);
   assert.doesNotMatch(rendered, /Private title|Secret paragraph|display:flex|color:red/);
 });
 
