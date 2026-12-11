@@ -127,6 +127,9 @@
     $('contentType').value = session.content_type || 'article';
     $('researchDateMode').value = selections.dateMode || 'today';
     $('researchDate').value = selections.date || '';
+    $('researchDateStart').value = selections.dateStart || '';
+    $('researchDateEnd').value = selections.dateEnd || '';
+    updateResearchDateVisibility();
     $('researchLanguage').value = selections.language || 'English';
     $('researchCategory').value = selections.category || 'Finance';
     $('researchContentType').value = selections.researchContentType || 'news';
@@ -249,7 +252,7 @@
       $('generateChatGptPrompt').disabled = true;
     }
   });
-  for (const id of ['topic','contentType','researchDateMode','researchDate','researchLanguage','researchCategory','researchContentType','researchMarket','researchExtra']) {
+  for (const id of ['topic','contentType','researchDateMode','researchDate','researchDateStart','researchDateEnd','researchLanguage','researchCategory','researchContentType','researchMarket','researchExtra']) {
     const control = $(id);
     control.addEventListener(control.tagName === 'SELECT' || control.type === 'date' ? 'change' : 'input', () => {
       invalidateEditorialSelectionState('As opções de pesquisa foram alteradas.');
@@ -398,9 +401,14 @@
   }
 
 
-  $('researchDateMode').addEventListener('change', () => {
-    $('specificDateWrap').hidden = $('researchDateMode').value !== 'specific';
-  });
+  function updateResearchDateVisibility() {
+    const mode = $('researchDateMode').value;
+    $('specificDateWrap').hidden = mode !== 'specific';
+    $('dateRangeStartWrap').hidden = mode !== 'range';
+    $('dateRangeEndWrap').hidden = mode !== 'range';
+  }
+  $('researchDateMode').addEventListener('change', updateResearchDateVisibility);
+  updateResearchDateVisibility();
   $('generateChatGptPrompt').addEventListener('click', async () => {
     const status = $('chatgptPromptStatus');
     $('generateChatGptPrompt').disabled = true;
@@ -418,6 +426,8 @@
         topic: $('topic').value.trim(),
         dateMode: $('researchDateMode').value,
         date: $('researchDate').value,
+        dateStart: $('researchDateStart').value,
+        dateEnd: $('researchDateEnd').value,
         language: $('researchLanguage').value,
         category: $('researchCategory').value,
         researchContentType: $('researchContentType').value,
@@ -435,6 +445,8 @@
         selections: {
           dateMode: $('researchDateMode').value,
           date: $('researchDate').value,
+          dateStart: $('researchDateStart').value,
+          dateEnd: $('researchDateEnd').value,
           language: $('researchLanguage').value,
           category: $('researchCategory').value,
           researchContentType: $('researchContentType').value,
