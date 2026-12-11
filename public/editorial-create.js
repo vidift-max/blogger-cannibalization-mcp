@@ -54,11 +54,19 @@
       heading.textContent = 'Histórico salvo deste Blogger (' + (data.sessions || []).length + ')';
       root.appendChild(heading);
       for (const session of (data.sessions || [])) {
-        const item = document.createElement('p');
+        const item = document.createElement('div');
+        item.className = 'research-session-item';
+        const description = document.createElement('p');
         const date = session.updated_at ? new Date(session.updated_at).toLocaleString() : '';
-        item.textContent = (session.topic || 'Pesquisa sem assunto') + ' — ' +
+        description.textContent = (session.topic || 'Pesquisa sem assunto') + ' — ' +
           (session.content_type === 'page' ? 'Página' : 'Artigo') + ' — ' +
           session.status + (date ? ' — ' + date : '');
+        const restore = document.createElement('button');
+        restore.type = 'button';
+        restore.className = 'secondary-button';
+        restore.textContent = 'Reabrir esta pesquisa';
+        restore.dataset.researchSessionId = session.id;
+        item.append(description, restore);
         root.appendChild(item);
       }
       if (!data.sessions?.length) {
@@ -68,6 +76,49 @@
       }
     } catch (error) { root.textContent = error.message; }
   }
+  async function restoreResearchSession(sessionId) {
+    const blogId = $('blogSelect')?.value;
+    if (!blogId || !sessionId) return;
+    const response = await fetch('/api/editorial/research-sessions/' + encodeURIComponent(sessionId) +
+      '?blogId=' + encodeURIComponent(blogId), {
+      credentials: 'same-origin', cache: 'no-store'
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.message || data.error || 'Não foi possível reabrir esta pesquisa.');
+    const session = data.session;
+    if (!session || String(session.blog_id) !== String(blogId)) throw new Error('A pesquisa não pertence ao Blogger selecionado.');
+    const selections = session.selections || {};
+    $('topic').value = session.topic || '';
+    $('contentType').value = session.content_type || 'article';
+    $('researchDateMode').value = selections.dateMode || 'today';
+    $('researchDate').value = selections.date || '';
+    $('researchLanguage').value = selections.language || 'English';
+    $('researchCategory').value = selections.category || 'Finance';
+    $('researchContentType').value = selections.researchContentType || 'news';
+    $('researchMarket').value = selections.market || 'United States';
+    $('researchExtra').value = selections.extraInstructions || '';
+    $('chatgptPrompt').value = session.chatgpt_prompt || '';
+    $('chatgptResearchResult').value = session.chatgpt_result || '';
+    $('claudePrompt').value = session.claude_prompt || '';
+    currentResearchSessionId = String(session.id);
+    claudeBriefResearchSnapshot = ($('chatgptResearchResult').value || '').trim();
+    updateCombinedPromptCopyState();
+    if ($('chatgptResearchResultStatus')) $('chatgptResearchResultStatus').textContent =
+      session.status === 'claude_brief_ready'
+        ? 'Pesquisa e briefing Claude restaurados do histórico.'
+        : 'Pesquisa restaurada. Atualize o briefing Claude se ainda não tiver sido gerado.';
+    if ($('chatgptPromptStatus')) $('chatgptPromptStatus').textContent = 'Prompt restaurado do histórico salvo.';
+    if ($('packageStatus')) $('packageStatus').textContent = 'Pesquisa recuperada para o Blogger selecionado. Confira os campos antes de continuar.';
+  }
+
+  $('researchSessionHistory').addEventListener('click', async event => {
+    const button = event.target.closest('button[data-research-session-id]');
+    if (!button) return;
+    button.disabled = true;
+    try { await restoreResearchSession(button.dataset.researchSessionId); }
+    catch (error) { $('packageStatus').textContent = error.message; }
+    finally { button.disabled = false; }
+  });
   async function refreshFeedMonitor() {
     const selectedBlogId = $('blogSelect').value;
     const status = $('feedMonitorStatus');
