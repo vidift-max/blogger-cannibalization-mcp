@@ -35,8 +35,8 @@ async function loadSelectedBlog(auth) {
 }
 
 async function refreshSelectedCorpus(auth) {
-  const blog = await loadSelectedBlog(auth);
-  const sync = await refreshBloggerCatalog(auth.userId, String(blog.blogger_blog_id));
+  const selectedBlog = await loadSelectedBlog(auth);
+  const sync = await refreshBloggerCatalog(auth.userId, String(selectedBlog.blogger_blog_id));
   const verified = await dbQuery(
     `SELECT id,blogger_blog_id,name,url,synced_at,sync_status,
             last_successful_sync_at,last_sync_error
