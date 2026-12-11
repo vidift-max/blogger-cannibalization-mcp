@@ -50,7 +50,8 @@ test('settings reports MCP readiness without exposing credentials', async () => 
   ]);
   assert.ok(settings.includes('settings.js'));
   assert.ok(script.includes('/mcp/health'));
-  assert.ok(script.includes('/api/me'));
+  assert.ok(script.includes('/oauth/settings'));
+  assert.ok(script.includes('loadMcpSettings'));
   assert.ok(script.includes('data.configured'));
   assert.ok(script.includes('ID numérico da conta proprietária'));
   assert.ok(settings.includes('EDITORIAL_SYNC_URL'));
