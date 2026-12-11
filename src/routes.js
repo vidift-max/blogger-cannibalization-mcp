@@ -2456,6 +2456,37 @@ router.post('/integrations/corrections/prepare-batch', currentUser, requireCsrf,
 });
 
 // Read-only on-page SEO audit for every synchronized article and page in one blog.
+router.get('/audit/latest', currentUser, async (req, res, next) => {
+  try {
+    const blogId = parsePositiveBigIntId(req.query.blogId);
+    if (!blogId) return res.status(400).json({ error: 'valid_blog_id_required' });
+    const selected = await query(
+      `SELECT b.id FROM blogs b
+       JOIN editorial_selected_blogs s
+         ON s.user_id=b.user_id AND s.blog_id=b.id
+       WHERE b.id=$1 AND b.user_id=$2`,
+      [blogId, req.user.id]
+    );
+    if (!selected.rowCount) {
+      const exists = await query('SELECT 1 FROM blogs WHERE id=$1 AND user_id=$2', [blogId, req.user.id]);
+      return exists.rowCount
+        ? res.status(409).json({ error: 'blog_not_selected' })
+        : res.status(404).json({ error: 'blog_not_found' });
+    }
+    const latest = await query(
+      `SELECT result FROM analysis_runs
+       WHERE user_id=$1 AND blog_id=$2
+         AND result->>'engine'='deterministic_professional_audit'
+       ORDER BY id DESC LIMIT 1`,
+      [req.user.id, blogId]
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json(latest.rowCount ? { found: true, report: latest.rows[0].result } : { found: false });
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.post('/audit/on-page', currentUser, requireCsrf, async (req, res, next) => {
   try {
     const blogId = String(req.body?.blogId || '');
