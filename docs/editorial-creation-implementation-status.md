@@ -314,3 +314,11 @@ Este documento separa funcionalidades existentes de requisitos ainda pendentes. 
 - Os testes estáticos foram ampliados para cobrir sanitização, recusa de animação e vínculo obrigatório ao rascunho. A instalação do Sharp, execução local/CI e upload de ponta a ponta ainda não foram possíveis nesta sessão.
 
 - Também foi implementado `DELETE /api/editorial/media/assets/:assetId`, protegido por sessão/CSRF e filtro de proprietário. A exclusão marca o asset como `deleting`, remove o objeto remoto assinado e só então apaga os metadados; em falha, tenta restaurar o estado `ready`. A interface apresenta ação explícita de remoção para permitir substituição independente de Hero e imagem intermediária.
+
+
+### Revisão de isolamento e recuperação de exclusão — 11/12/2026
+
+- A exclusão de assets agora exige que o registro pertença ao usuário autenticado e ao Blogger atualmente selecionado (tabela editorial_selected_blogs); a remoção final também filtra por usuário, Blogger e ID.
+- O estado ready só é restaurado se a exclusão remota ainda não tiver sido concluída. Se o objeto R2 já foi removido e a exclusão do registro no banco falhar, o asset permanece deleting e a API informa que é necessária reconciliação; não declara o arquivo disponível incorretamente.
+- Ao trocar o Blogger na interface, o contexto do rascunho anterior é sempre invalidado, mesmo quando não há prompt ou resposta preenchida. Isso impede que um ID de rascunho antigo permaneça associado visualmente ao Blogger novo.
+- Testes estáticos atualizados para essas regras. A execução da suíte e CI ainda não foi confirmada nesta revisão.
