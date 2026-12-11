@@ -288,3 +288,13 @@ Este documento separa funcionalidades existentes de requisitos ainda pendentes. 
 - Configuração pendente antes de ativar o agendamento: cadastrar no Render o segredo `EDITORIAL_SYNC_TOKEN` com exatamente o mesmo valor já configurado como secret no Worker Cloudflare. O segredo não deve ser colocado no GitHub, no código, em logs ou no navegador. A configuração não foi alterada nesta etapa.
 - Os endpoints de sincronização manual (`/blogs/:blogId/sync` e `/blogs/sync-all`) também foram alinhados: ambos passam pelo resolvedor do Blogger selecionado; pedido para outro blog retorna HTTP 409 e não sincroniza esse catálogo.
 - Corrigida a ordem das dependências SQL: a migration 025 cria o índice único composto `blogs(id,user_id)` antes das FKs OAuth; a 027 mantém a criação idempotente para a seleção persistida. Teste dedicado protege a ordem.
+
+
+## Uploads Hero e imagem intermediária — interface preparada, envio ainda bloqueado
+
+- A tela de criação agora apresenta duas áreas independentes: `heroImageFile`/`heroImageAlt` e `inlineImageFile`/`inlineImageAlt`. Cada uma tem estado próprio e aceita na seleção somente JPG/JPEG, PNG e WebP até 10 MB.
+- A interface consulta `GET /api/editorial/media/readiness` com sessão autenticada e não habilita controles enquanto schema, configuração R2, decoder, endpoint de upload e URL HTTPS durável não estiverem todos confirmados.
+- A validação no navegador é apenas orientação inicial; a validação definitiva precisa ocorrer no servidor por bytes/MIME real, decodificação e limites de dimensões/tamanho. Nenhum URL ou sucesso de upload é criado nesta fase.
+- Confirmado no `package.json` e `package-lock.json`: não há decoder de imagem (`sharp`, `jimp`, `pngjs`, `jpeg-js` ou equivalente). Não foi adicionada dependência sem poder atualizar e validar o lockfile e os binários no ambiente Node 22.
+- A migration 024 permanece pendente em produção; bucket R2, credenciais e domínio HTTPS customizado continuam sem configuração. O endpoint de upload real ainda não existe e o readiness permanece `ready:false`.
+- Teste estático cobre a separação dos dois campos, restrição de formatos/tamanho e bloqueio até todos os requisitos estarem prontos. Não houve upload real, URL pública, alteração de storage, migration, merge ou deploy.
