@@ -2616,7 +2616,10 @@ router.get('/blogs/:blogId/feed-monitor', currentUser, async (req, res, next) =>
       lastChangedAt: state.rows[0]?.created_at || null,
       lastCheck: lastCheck.rows[0] || null
     });
-  } catch (e) { next(e); }
+  } catch (e) {
+    if (e?.code === '42P01') return res.status(503).json({ error: 'selected_blog_schema_pending' });
+    next(e);
+  }
 });
 
 router.post('/blogs/:blogId/feed-monitor', currentUser, requireCsrf, async (req, res, next) => {
@@ -2650,7 +2653,10 @@ router.post('/blogs/:blogId/feed-monitor', currentUser, requireCsrf, async (req,
     res.json({ enabled, checks, message: enabled
       ? 'Monitoramento ativado. A análise será repetida nas próximas sincronizações do Blogger.'
       : 'Monitoramento pausado. Nenhuma nova análise automática será iniciada.' });
-  } catch (e) { next(e); }
+  } catch (e) {
+    if (e?.code === '42P01') return res.status(503).json({ error: 'selected_blog_schema_pending' });
+    next(e);
+  }
 });
 
 /*
