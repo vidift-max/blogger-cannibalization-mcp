@@ -269,3 +269,18 @@ test('ignores markup-looking text inside textarea, title, and script raw-text el
   assert.match(assets.css, /font-weight:bold/);
   assert.doesNotMatch(assets.css, /color:red|color:blue|display:none/);
 });
+
+
+test('restores form and interactive controls captured in the HTML architecture', () => {
+  const architecture = extractEditorialArchitecture({
+    contentType: 'page',
+    html: '<form class="newsletter-form"><label class="email-label">Email</label><input type="email"><button class="submit-button">Join</button><fieldset class="options"><legend>Options</legend><select class="frequency"><option>Weekly</option></select><textarea class="message-box"></textarea></fieldset></form>'
+  });
+  const rendered = applyEditorialArchitectureToHtml(
+    '<form><label>Email</label><input type="email"><button>Subscribe</button><fieldset><legend>Options</legend><select><option>Weekly</option></select><textarea></textarea></fieldset></form>',
+    architecture
+  );
+  for (const expected of ['newsletter-form','email-label','submit-button','options','frequency','message-box']) {
+    assert.ok(rendered.includes(expected), 'missing restored structural class: ' + expected);
+  }
+});
