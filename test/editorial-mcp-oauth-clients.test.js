@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { createEditorialMcpClientsStore } from '../src/editorial-mcp-oauth-clients.js';
 
 const client = {
-  client_id: '123e4567-e89b-42d3-a456-426614174000',
   client_name: 'ChatGPT',
   client_uri: 'https://chatgpt.com',
   redirect_uris: ['https://chatgpt.com/connector/oauth/callback'],
@@ -34,7 +33,7 @@ test('OAuth client registry stores only public clients with strict redirect URI 
     }
   });
   const saved = await store.registerClient(client);
-  assert.equal(saved.client_id, client.client_id);
+  assert.match(saved.client_id, /^[0-9a-f-]{36}$/i);
   assert.equal(saved.token_endpoint_auth_method, 'none');
   assert.deepEqual(saved.redirect_uris, client.redirect_uris);
   assert.equal(saved.client_secret, undefined);
@@ -48,6 +47,9 @@ test('OAuth client registry rejects confidential clients and unsafe redirects', 
   await assert.rejects(store.registerClient({
     ...client, token_endpoint_auth_method: 'client_secret_basic'
   }), /public_clients_only/);
+  await assert.rejects(store.registerClient({
+    ...client, client_uri: 'http://insecure.example/'
+  }), /invalid_client_uri/);
   await assert.rejects(store.registerClient({
     ...client, redirect_uris: ['https://evil.example/callback#fragment']
   }), /invalid_redirect_uri/);
