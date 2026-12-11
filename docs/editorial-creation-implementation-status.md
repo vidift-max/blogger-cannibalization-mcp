@@ -172,3 +172,12 @@ Este documento separa funcionalidades existentes de requisitos ainda pendentes. 
 - package.json inclui o novo módulo no comando check. Nenhuma dependência nova foi adicionada.
 - Pendências: endpoints metadata/registration/authorize/token/revoke, tela de consentimento, consumo atômico de code, PKCE e resource validation no token exchange, refresh rotation/reuse detection, bearer verification e contexto do grant no MCP.
 - MCP permanece fail-closed. Migrações 025 e 026 não foram aplicadas; sem deploy, merge ou alterações no banco de produção.
+
+## MCP OAuth — persistência segura de consentimento
+
+- Adicionado `src/editorial-mcp-oauth-consent.js` com store para criar e consultar requisições de consentimento vinculadas ao usuário, cliente OAuth e hash da sessão do navegador.
+- A criação exige toggle externo ativo, PKCE S256, scopes read-only, resource HTTPS exato e redirect URI da allowlist do cliente. A transação opaca é armazenada somente como SHA-256.
+- A aprovação consome a pendência e cria o authorization code hash na mesma instrução SQL; exige que o toggle continue ativo e que o Blogger escolhido pertença ao mesmo usuário. O código opaco só é retornado ao chamador.
+- Testes adicionados em `test/editorial-mcp-oauth-consent.test.js`; incluído `node --check` do módulo em `npm run check`.
+- **Ainda não é um fluxo OAuth utilizável:** não há endpoints HTTP nem interface de consentimento, troca de code por tokens, refresh rotation, revogação, validação bearer ou ferramentas MCP vinculadas ao grant. O MCP segue fail-closed.
+- CI não retornou workflows nem status para o SHA consultado nesta verificação; testes não foram executados localmente. Migrations 025/026 não aplicadas; sem deploy ou merge.
