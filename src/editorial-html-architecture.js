@@ -113,6 +113,39 @@ function parseAttributes(source) {
   return result;
 }
 
+
+/**
+ * Extract only code physically embedded in the supplied HTML. External URLs are
+ * reported by the architecture inventory but never fetched (SSRF/CORS safety).
+ * Extracted source is returned transiently for validation; it is not part of
+ * the saved structure.
+ */
+export function extractEmbeddedEditorialAssets(input = {}) {
+  const html = typeof input.html === 'string' ? input.html : '';
+  if (!html.trim()) throw new Error('html_template_required');
+  if (html.length > MAX_HTML_LENGTH) throw new Error('html_template_too_large');
+  const cssBlocks = [...html.matchAll(/<style\\b[^>]*>([\\s\\S]*?)<\\/style\\s*>/gi)]
+    .map(match => match[1].trim()).filter(Boolean);
+  const jsBlocks = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script\\s*>/gi)]
+    .filter(match => !/\\bsrc\\s*=/i.test(match[1] || '') &&
+      !/\\btype\\s*=\\s*["'](?:application\\/ld\\+json|application\\/json|importmap)["']/i.test(match[1] || ''))
+    .map(match => match[2].trim()).filter(Boolean);
+  const css = cssBlocks.join('\\n\\n');
+  const js = jsBlocks.join('\\n\\n');
+  return {
+    css,
+    js,
+    css_block_count: cssBlocks.length,
+    js_block_count: jsBlocks.length,
+    css_char_count: css.length,
+    js_char_count: js.length,
+    external_css_requires_manual_source: /<link\\b(?=[^>]*\\brel\\s*=\\s*(?:["']stylesheet["']|stylesheet\\b))[^>]*>/i.test(html),
+    external_js_requires_manual_source: [...html.matchAll(/<script\\b([^>]*)>/gi)].some(match => /\\bsrc\\s*=/i.test(match[1] || '')),
+    source_code_stored: false,
+    external_resources_fetched: false
+  };
+}
+
 export function extractEditorialArchitecture(input = {}) {
   const html = typeof input.html === 'string' ? input.html : '';
   const contentType = ['article','page','both'].includes(input.contentType) ? input.contentType : 'both';
