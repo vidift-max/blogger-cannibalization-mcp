@@ -95,7 +95,7 @@ function parseAttributes(source) {
       result[name] = Number(value);
     } else if (name === 'scope' && ['row','col','rowgroup','colgroup'].includes(value)) {
       result.scope = value;
-    } else if (['width','height'].includes(name) && /^\\d{1,5}$/.test(value)) {
+    } else if (['width','height'].includes(name) && /^\d{1,5}$/.test(value)) {
       const dimension = Number(value);
       if (dimension > 0 && dimension <= 10000) result[name] = dimension;
     } else if (name === 'loading' && ['lazy','eager'].includes(value.toLowerCase())) {
