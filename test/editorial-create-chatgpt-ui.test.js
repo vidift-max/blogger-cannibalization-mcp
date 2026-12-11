@@ -2,14 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-test('editorial creation screen presents Claude first and ChatGPT research second', async () => {
+test('editorial creation screen presents ChatGPT research before the Claude briefing', async () => {
   const html = await readFile(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
   const claude = html.indexOf('id="claudePrompt"');
   const chatgpt = html.indexOf('id="chatgptPrompt"');
   const researchResult = html.indexOf('id="chatgptResearchResult"');
   const refreshClaude = html.indexOf('id="refreshClaudeBriefWithChatGpt"');
-  assert.ok(claude >= 0 && chatgpt > claude);
-  assert.ok(researchResult > chatgpt && refreshClaude > researchResult,
+  assert.ok(chatgpt >= 0 && claude > chatgpt, 'ChatGPT research must precede the Claude briefing');
+  assert.ok(researchResult > chatgpt && refreshClaude > researchResult && refreshClaude < claude,
     'the ChatGPT answer box and Claude refresh action must follow the ChatGPT prompt');
   for (const id of ['researchDateMode', 'researchDate', 'researchLanguage', 'researchCategory', 'researchContentType', 'researchMarket', 'generateChatGptPrompt']) {
     assert.match(html, new RegExp('id="' + id + '"'));
