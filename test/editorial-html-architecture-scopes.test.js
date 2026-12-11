@@ -57,7 +57,7 @@ test('architecture and extracted asset libraries are scoped to the currently sel
   assert.match(routes, /SELECT blog_id FROM editorial_selected_blogs WHERE user_id=\$1 LIMIT 1/);
   assert.match(routes, /editorial_html_architecture_versions WHERE user_id=\$1 AND blog_id=\$2/);
   assert.match(routes, /editorial_asset_library_versions WHERE user_id=\$1 AND blog_id=\$2/);
-  assert.match(migration, /UNIQUE\(user_id,blog_id,content_type\)/);
-  assert.match(migration, /UNIQUE\(user_id,blog_id\)/);
+  assert.match(migration, /ON editorial_html_architecture_versions\(user_id,blog_id,content_type\)/);
+  assert.match(migration, /ON editorial_asset_library_versions\(user_id,blog_id\)/);
   assert.match(migration, /FOREIGN KEY\(blog_id,user_id\) REFERENCES blogs\(id,user_id\)/);
 });
