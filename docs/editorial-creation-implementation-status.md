@@ -276,3 +276,5 @@ Este documento separa funcionalidades existentes de requisitos ainda pendentes. 
 - Testes estáticos adicionados para seleção única, bloqueio sem seleção, autenticação dedicada e filtro de monitoramento ligado.
 - A migration 027 continua necessária em produção. O endpoint responderá indisponibilidade enquanto a tabela não existir; nenhuma migration ou implantação foi executada.
 - Configuração pendente antes de ativar o agendamento: cadastrar no Render o segredo `EDITORIAL_SYNC_TOKEN` com exatamente o mesmo valor já configurado como secret no Worker Cloudflare. O segredo não deve ser colocado no GitHub, no código, em logs ou no navegador. A configuração não foi alterada nesta etapa.
+- Os endpoints de sincronização manual (`/blogs/:blogId/sync` e `/blogs/sync-all`) também foram alinhados: ambos passam pelo resolvedor do Blogger selecionado; pedido para outro blog retorna HTTP 409 e não sincroniza esse catálogo.
+- Corrigida a ordem das dependências SQL: a migration 025 cria o índice único composto `blogs(id,user_id)` antes das FKs OAuth; a 027 mantém a criação idempotente para a seleção persistida. Teste dedicado protege a ordem.
