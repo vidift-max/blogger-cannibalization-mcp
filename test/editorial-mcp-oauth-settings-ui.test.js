@@ -14,15 +14,15 @@ test('OAuth consent is a tablet-friendly form with one owned Blogger selection a
   assert.match(routes, /router\.post\('\/oauth\/authorize\/approve', authenticateUser, requireCsrf,/);
 });
 
-test('settings expose opt-in, endpoint copy and connection revocation controls', () => {
+test('settings expose MCP opt-in and connection revocation without showing endpoint', () => {
   assert.match(settings, /id="mcpExternalEnabled"/);
-  assert.match(settings, /id="mcpEndpoint"/);
+  assert.doesNotMatch(settings, /id="mcpEndpoint"|Endereço MCP/);
   assert.match(settings, /id="mcpConnections"/);
   assert.match(script, /method: 'POST'/);
   assert.match(script, /oauth\/settings/);
   assert.match(script, /method: 'DELETE'/);
   assert.match(script, /oauth\/connections/);
-  assert.match(script, /copyMcpEndpoint/);
+  assert.doesNotMatch(script, /copyMcpEndpoint|mcpEndpoint/);
 });
 
 test('connection settings and revocation endpoints are session and CSRF protected', () => {
