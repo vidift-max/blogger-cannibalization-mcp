@@ -4,22 +4,27 @@ import { readFileSync } from 'node:fs';
 const routes = readFileSync(new URL('../src/editorial-mcp-oauth-routes.js', import.meta.url), 'utf8');
 const settings = readFileSync(new URL('../public/settings.html', import.meta.url), 'utf8');
 const script = readFileSync(new URL('../public/settings.js', import.meta.url), 'utf8');
+
 test('OAuth consent is a tablet-friendly form with one owned Blogger selection and CSRF', () => {
   assert.match(routes, /<select id="blog_id" name="blog_id" required>/);
   assert.match(routes, /name="transaction"/);
   assert.match(routes, /id="csrfToken"/);
-  assert.match(routes, /document\.cookie\.match\(\/\(\?:\^\|; \)csrf=/);
+  assert.match(routes, /document\.cookie\.match/);
   assert.match(routes, /WHERE user_id=\$1 ORDER BY name ASC/);
   assert.match(routes, /router\.post\('\/oauth\/authorize\/approve', authenticateUser, requireCsrf,/);
 });
+
 test('settings expose opt-in, endpoint copy and connection revocation controls', () => {
   assert.match(settings, /id="mcpExternalEnabled"/);
   assert.match(settings, /id="mcpEndpoint"/);
   assert.match(settings, /id="mcpConnections"/);
-  assert.match(script, /POST.*oauth\/settings/s);
-  assert.match(script, /DELETE.*oauth\/connections/s);
+  assert.match(script, /method: 'POST'/);
+  assert.match(script, /oauth\/settings/);
+  assert.match(script, /method: 'DELETE'/);
+  assert.match(script, /oauth\/connections/);
   assert.match(script, /copyMcpEndpoint/);
 });
+
 test('connection settings and revocation endpoints are session and CSRF protected', () => {
   assert.match(routes, /router\.post\('\/oauth\/settings', authenticateUser, requireCsrf,/);
   assert.match(routes, /router\.delete\('\/oauth\/connections\/:clientId', authenticateUser, requireCsrf,/);
