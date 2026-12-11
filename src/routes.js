@@ -1849,7 +1849,8 @@ async function requireEditorialDraftSchema(res) {
     EXISTS(SELECT 1 FROM information_schema.columns
       WHERE table_schema='public' AND table_name='editorial_drafts' AND column_name='custom_css') AS assets_ready,
     EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='editorial_drafts' AND column_name='asset_library_version_id') AS library_ready,
-    EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='editorial_drafts' AND column_name='html_architecture_version_id') AS architecture_ready,\n    EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='editorial_drafts' AND column_name='custom_css_position') AS css_position_ready`);
+    EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='editorial_drafts' AND column_name='html_architecture_version_id') AS architecture_ready,
+    EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='editorial_drafts' AND column_name='custom_css_position') AS css_position_ready`);
   if (result.rows[0]?.ready === true && result.rows[0]?.versions_ready === true && result.rows[0]?.assets_ready === true && result.rows[0]?.library_ready === true && result.rows[0]?.architecture_ready === true && result.rows[0]?.css_position_ready === true) return true;
   res.status(503).json({
     error: 'editorial_drafts_migration_pending',
