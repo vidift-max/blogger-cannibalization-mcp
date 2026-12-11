@@ -207,6 +207,7 @@ test('rejects stale, invalid, and non-image architecture slot paths without fall
 test('extracts embedded CSS and inline JavaScript separately without fetching external dependencies', () => {
   const html = `
     <link rel="stylesheet" href="https://cdn.example/theme.css">
+    <div style="color:red">inline style example</div>
     <!-- <style>.comment-only { display:none }</style> -->
     <style>.sample { display: grid; }</style>
     <script src="https://cdn.example/widget.js"></script>
@@ -222,6 +223,7 @@ test('extracts embedded CSS and inline JavaScript separately without fetching ex
   assert.equal(assets.external_css_requires_manual_source, true);
   assert.equal(assets.external_js_requires_manual_source, true);
   assert.equal(assets.external_resources_fetched, false);
+  assert.equal(assets.inline_style_attributes_detected, true);
   assert.equal(assets.source_code_stored, false);
   assert.doesNotMatch(assets.js, /Private title|application\/ld\+json|not executable template content/);
 });
