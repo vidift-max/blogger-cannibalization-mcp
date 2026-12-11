@@ -160,6 +160,8 @@ export function extractEmbeddedEditorialAssets(input = {}) {
   const rawTextTags = new Set(['script','style','textarea','title','xmp','noembed','noframes']);
   let externalCssRequiresManualSource = false;
   let externalJsRequiresManualSource = false;
+  let externalCssCount = 0;
+  let externalJsCount = 0;
   let inlineStyleAttributesDetected = false;
   let cursor = 0;
   while (cursor < html.length) {
@@ -223,6 +225,8 @@ export function extractEmbeddedEditorialAssets(input = {}) {
     js_char_count: js.length,
     external_css_requires_manual_source: externalCssRequiresManualSource,
     external_js_requires_manual_source: externalJsRequiresManualSource,
+    external_css_count: externalCssCount,
+    external_js_count: externalJsCount,
     inline_style_attributes_detected: inlineStyleAttributesDetected,
     source_code_stored: false,
     external_resources_fetched: false
