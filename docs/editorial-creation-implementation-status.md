@@ -70,3 +70,14 @@ Este documento separa funcionalidades existentes de requisitos ainda pendentes. 
 - Não mesclar, não aplicar migrations na produção, não fazer deploy de produção e não publicar no Blogger sem checkpoint separado.
 - Claude continua sendo executado manualmente pelo usuário.
 - Priorizar serviços e limites gratuitos; não habilitar recursos pagos sem autorização explícita.
+
+
+## Atualização — evidência de CSS/JavaScript na captura da arquitetura
+
+- O inventário agora separa regras responsivas CSS explicitamente observadas de simples dicas inferidas por nomes de classes. Uma classe como `responsive-grid` não é tratada como prova de que os breakpoints foram capturados.
+- A análise registra, sem guardar URLs ou código, se o HTML contém blocos CSS inline, referências a folhas de estilo externas, scripts executáveis inline e dependências JavaScript externas.
+- O campo `css_and_js_dependency_contents_inspected` permanece falso: referências externas são identificadas, mas seus conteúdos não são buscados nem inspecionados.
+- O HTML original, textos, URLs, CSS e JavaScript continuam fora da estrutura persistida. A prévia não executa scripts fornecidos pelo modelo.
+- Foram acrescentados testes para distinguir dependências externas, dicas de classes e regras responsivas CSS efetivamente presentes no HTML.
+- Limitação importante: HTML-only não permite reconstruir breakpoints definidos em arquivos CSS externos nem o comportamento interno de bibliotecas JavaScript externas. A arquitetura final deve sinalizar essas dependências para revisão, em vez de alegar fidelidade que não foi verificada.
+- Estes testes foram adicionados ao repositório, mas ainda não há confirmação de execução local/CI para este novo commit.
