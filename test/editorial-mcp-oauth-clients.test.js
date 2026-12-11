@@ -71,6 +71,6 @@ test('OAuth client lookup returns undefined for unknown or malformed identifiers
   });
   assert.equal(await store.getClient(''), undefined);
   assert.equal(queried, false);
-  assert.equal(await store.getClient(client.client_id), undefined);
+  assert.equal(await store.getClient('123e4567-e89b-42d3-a456-426614174000'), undefined);
   assert.equal(queried, true);
 });
