@@ -312,3 +312,5 @@ Este documento separa funcionalidades existentes de requisitos ainda pendentes. 
 
 - Revisão adicional: o endpoint agora exige `draftId` válido em toda solicitação, evitando uploads órfãos; a imagem é decodificada, tem orientação aplicada e é reencodificada no formato detectado antes do PUT, removendo metadados EXIF/IPTC/XMP. Arquivos animados são recusados explicitamente; tamanho final reencodificado também é limitado a 10 MB.
 - Os testes estáticos foram ampliados para cobrir sanitização, recusa de animação e vínculo obrigatório ao rascunho. A instalação do Sharp, execução local/CI e upload de ponta a ponta ainda não foram possíveis nesta sessão.
+
+- Também foi implementado `DELETE /api/editorial/media/assets/:assetId`, protegido por sessão/CSRF e filtro de proprietário. A exclusão marca o asset como `deleting`, remove o objeto remoto assinado e só então apaga os metadados; em falha, tenta restaurar o estado `ready`. A interface apresenta ação explícita de remoção para permitir substituição independente de Hero e imagem intermediária.
