@@ -372,8 +372,8 @@ export function buildEditorialDraft(content, { architecture = null, mediaAssets 
     const markedHtml = rendered.html.replace('<figure data-editorial-media>', '<figure data-editorial-media data-editorial-asset-id="' + escapeHtml(String(asset.assetId)) + '">');
     imageInsertions.push({ path: resolved.slot.path, html: markedHtml, position });
   };
-  addManagedAsset(mediaAssets.hero, 'hero', 'before');
-  addManagedAsset(mediaAssets.inline, 'inline', 'after');
+  addManagedAsset(mediaAssets?.hero, 'hero', 'before');
+  addManagedAsset(mediaAssets?.inline, 'inline', 'after');
   const layoutHtml = renderEditorialLayout(decoratedBlocks, architecture, articleRoot, imageInsertions);
   const renderedHtml = layoutHtml;
   return {
