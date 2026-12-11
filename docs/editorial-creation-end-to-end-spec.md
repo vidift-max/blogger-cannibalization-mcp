@@ -161,3 +161,12 @@ As duas ações devem encaminhar ao fluxo editorial completo descrito acima, sem
 - A opção `Início do HTML` só pode ser aplicada ao ponto de inserção definido pelo renderizador, sem quebrar a ordem do documento nem duplicar estilos. A montagem deve manter uma única inclusão da biblioteca global.
 - A posição escolhida não altera a arquitetura capturada, não copia CSS/JS bruto do HTML modelo e não permite código inline arbitrário vindo do Claude. A prévia continua sem executar JavaScript.
 - Testes obrigatórios: padrão final; seleção das três posições; ausência de Hero; persistência após recarregar/editar rascunho; exportação consistente; CSS/JS sem duplicação; JavaScript sempre no final; regressão de responsividade e prévia segura.
+
+
+### Dependências externas e fidelidade da arquitetura
+
+- A análise conta referências a folhas CSS externas e scripts externos, sem persistir URLs de origem no inventário de arquitetura.
+- CSS e JavaScript incorporados no HTML podem ser extraídos conforme as regras de segurança existentes; atributos `style` são convertidos em regras CSS escopadas.
+- Recursos externos não são baixados, importados ou executados automaticamente. Isso evita SSRF, redirecionamentos para redes privadas, execução de código de terceiros e dependências mutáveis.
+- A interface deve informar quantas dependências externas foram encontradas e avisar que a fidelidade pode ficar incompleta. Não afirmar que a arquitetura foi capturada integralmente quando houver dependências externas.
+- Não remover esse bloqueio até existir um mecanismo separado com allowlist de hosts, resolução DNS validada, bloqueio de IPs privados/reservados, redirects desativados ou revalidados, limites estritos de bytes/tempo, sanitização CSS e testes de segurança.
