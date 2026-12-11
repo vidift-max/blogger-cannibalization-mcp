@@ -38,20 +38,20 @@
   </section>
   <section class="card editorial-card" id="htmlArchitectureLibrary">
     <h2>Modelo de arquitetura HTML — reutilizar em artigos e páginas</h2>
-    <p class="muted">Cole abaixo um artigo ou uma página modelo completo. Vamos capturar somente a estrutura HTML, os componentes e as classes de layout. Os títulos, parágrafos, links, imagens, endereços e demais textos do exemplo não serão guardados. A arquitetura salva será compartilhada pelos blogs conectados.</p>
+    <p class="muted">Cole o HTML completo de um artigo ou página do próprio Blogger. O sistema examina automaticamente a estrutura, identifica estilos e scripts incorporados, detecta referências a arquivos CSS/JS externos e mapeia componentes e posições. Você não precisa separar nem copiar CSS e JavaScript em caixas individuais. O modelo não deve conter conteúdo privado que não queira processar.</p>
     <label for="htmlArchitectureType">Onde reutilizar esta arquitetura</label>
     <select id="htmlArchitectureType">
       <option value="both">Artigos e páginas</option>
       <option value="article">Somente artigos</option>
       <option value="page">Somente páginas</option>
     </select>
-    <label for="htmlArchitectureSource">Cole aqui seu artigo ou página modelo</label>
+    <label for="htmlArchitectureSource">Cole aqui o HTML completo do seu modelo</label>
     <textarea id="htmlArchitectureSource" rows="12" spellcheck="false" placeholder="Cole aqui o HTML completo do artigo ou da página que servirá como modelo estrutural."></textarea>
     <div class="architecture-actions">
-      <button id="analyzeHtmlArchitecture" type="button" class="secondary-button">Examinar arquitetura</button>
+      <button id="analyzeHtmlArchitecture" type="button" class="secondary-button">Identificar arquitetura automaticamente</button>
       <button id="saveHtmlArchitecture" type="button" disabled>Salvar arquitetura reutilizável</button>
     </div>
-    <p id="htmlArchitectureStatus" class="status" role="status" aria-live="polite">Nenhum HTML de exemplo é salvo. Somente a estrutura extraída será armazenada após sua confirmação.</p>
+    <p id="htmlArchitectureStatus" class="status" role="status" aria-live="polite">Análise feita sem executar scripts nem carregar endereços externos. O sistema identifica dependências externas, mas não baixa automaticamente arquivos CSS/JS externos. O HTML e o texto editorial do modelo não são salvos.</p>
     <div id="htmlArchitecturePreview" class="architecture-preview" hidden>
       <h3>O que será salvo</h3>
       <pre id="htmlArchitectureInventory" class="validation-preview"></pre>
