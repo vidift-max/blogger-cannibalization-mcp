@@ -267,3 +267,18 @@ test('saved research can be reopened only under the selected Blogger', async () 
   assert.ok(routes.includes('WHERE id=$1 AND user_id=$2 AND blog_id=$3 LIMIT 1'));
   assert.ok(routes.includes('chatgpt_prompt,chatgpt_result,claude_prompt'));
 });
+
+
+test('preview applies the selected per-draft CSS position without executing JavaScript', async () => {
+  const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  const routes = await readFile(new URL('../src/routes.js', import.meta.url), 'utf8');
+  const assets = await readFile(new URL('../src/editorial-asset-library.js', import.meta.url), 'utf8');
+  assert.match(script, /customCss: \$\('customCss'\)\.value/);
+  assert.match(script, /customCssPosition: \$\('customCssPosition'\)\.value/);
+  assert.match(routes, /applyEditorialDraftCss\(preview\.renderedHtml, customCss, customCssPosition\)/);
+  assert.match(routes, /renderedHtml: positionedPreview\.html/);
+  assert.match(routes, /editorial_css_below_hero_requires_hero/);
+  assert.match(assets, /data-editorial-draft-css/);
+  assert.match(script, /preview\.globalCss/);
+  assert.doesNotMatch(script, /preview\.globalJs/);
+});
