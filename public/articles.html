@@ -78,32 +78,7 @@
     </div>
   </section>
 </main>
-<div class="quick-create">
-  <button id="quickCreateToggle" class="quick-create-fab" type="button" aria-label="Criar artigo ou página" aria-expanded="false" aria-controls="quickCreateMenu">+</button>
-  <div id="quickCreateMenu" class="quick-create-menu" hidden>
-    <a href="/editorial-create.html?type=article">Novo artigo</a>
-    <a href="/editorial-create.html?type=page">Nova página</a>
-  </div>
-</div>
-<script>
-(() => {
-  const toggle = document.getElementById('quickCreateToggle');
-  const menu = document.getElementById('quickCreateMenu');
-  if (!toggle || !menu) return;
-  toggle.addEventListener('click', () => {
-    const open = menu.hidden;
-    menu.hidden = !open;
-    toggle.setAttribute('aria-expanded', String(open));
-    toggle.setAttribute('aria-label', open ? 'Fechar opções de criação' : 'Criar artigo ou página');
-  });
-  document.addEventListener('click', event => {
-    if (!event.target.closest('.quick-create')) {
-      menu.hidden = true;
-      toggle.setAttribute('aria-expanded', 'false');
-    }
-  });
-})();
-</script>
+
 <script src="/catalog.js" defer></script>
 <script src="/blogger-shell.js" defer></script>
 </body>
