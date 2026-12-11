@@ -3288,9 +3288,11 @@ router.post(
         `SELECT
           id,
           content_html
-         FROM posts
-         WHERE id=$1
-           AND user_id=$2`,
+         FROM posts p
+         JOIN editorial_selected_blogs selected
+           ON selected.user_id=p.user_id AND selected.blog_id=p.blog_id
+         WHERE p.id=$1
+           AND p.user_id=$2`,
         [
           req.params.postId,
           req.user.id
@@ -3483,6 +3485,8 @@ router.get(
          FROM post_backups pb
          JOIN posts p
            ON p.id=pb.post_id
+         JOIN editorial_selected_blogs selected
+           ON selected.user_id=p.user_id AND selected.blog_id=p.blog_id
          WHERE pb.user_id=$1
            AND p.user_id=$1
          ORDER BY pb.id DESC
@@ -3546,6 +3550,8 @@ router.post(
          FROM post_backups pb
          JOIN posts p ON p.id=pb.post_id
          JOIN blogs b ON b.id=p.blog_id
+         JOIN editorial_selected_blogs selected
+           ON selected.user_id=p.user_id AND selected.blog_id=p.blog_id
          WHERE pb.id=$1 AND pb.user_id=$2
            AND p.user_id=$2 AND b.user_id=$2
          FOR UPDATE OF pb, p`,
