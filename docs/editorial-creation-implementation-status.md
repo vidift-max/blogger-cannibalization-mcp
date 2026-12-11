@@ -259,3 +259,10 @@ Este documento separa funcionalidades existentes de requisitos ainda pendentes. 
 - A tela Criação com Claude restaura a seleção persistida; qualquer mudança é salva no servidor antes de continuar. A tela OAuth só permite aprovar o Blogger atualmente selecionado e revalida isso no POST.
 - Teste estático novo cobre migration, ownership/CSRF, revogação, validação de token, consentimento e UI.
 - Migration 027 ainda não aplicada em produção. Nenhum merge, deploy, migração de produção ou conexão externa foi feito.
+
+
+### Endurecimento adicional da seleção ativa
+
+- A rotação de refresh token agora exige que a seleção atual ainda corresponda ao Blogger do grant e que o opt-in externo permaneça ligado; divergência revoga a família inteira.
+- A troca de authorization code para tokens revalida seleção e opt-in dentro da própria instrução SQL que consome o código, evitando emitir tokens para uma autorização que ficou obsoleta durante o consentimento.
+- Desativar “Permitir conexão de plataformas de IA” revoga access e refresh tokens existentes, além de bloquear novas validações. Reativar o toggle exige uma nova autorização.
