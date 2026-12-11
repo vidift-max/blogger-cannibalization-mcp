@@ -1029,6 +1029,7 @@
       mediaServiceReady = ready;
       const names = {
         migration_024_not_applied: 'migration de mídia ainda não aplicada',
+        migration_029_not_applied: 'migration de confirmação da posição da imagem ainda não aplicada',
         r2_not_configured: 'armazenamento durável e domínio HTTPS ainda não configurados',
         image_decoder_not_installed: 'decodificador real de imagens ainda não instalado',
         upload_endpoint_not_implemented: 'endpoint seguro de upload ainda não implementado'
