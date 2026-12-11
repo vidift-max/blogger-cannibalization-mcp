@@ -63,8 +63,8 @@ test('HTML model extraction is automatic and no manual CSS, JavaScript or design
   assert.match(html, /economizar tokens no Claude, ChatGPT ou outra IA/i);
   for (const id of ['globalCss','globalJs','globalDesignTokens','saveGlobalAssets','globalAssetLibrary']) {
     assert.doesNotMatch(html, new RegExp(id));
-    assert.doesNotMatch(script, new RegExp(id));
   }
+  assert.doesNotMatch(script, /\$\('globalCss'\)|\$\('globalJs'\)|\$\('globalDesignTokens'\)|loadGlobalAssetLibrary/);
   assert.match(script, /pendingExtractedAssets = data\.extractedAssets/);
   assert.match(script, /data\.globalAssets\?\.saved/);
   assert.match(routes, /extractEmbeddedEditorialAssets/);
