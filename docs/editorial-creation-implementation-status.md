@@ -102,3 +102,15 @@ Este documento separa funcionalidades existentes de requisitos ainda pendentes. 
 - Esta etapa é uma proteção de base, não a integração final: o renderizador ainda não recebe os dois assets persistidos (Hero e imagem intermediária), e os caminhos ainda não são usados para injetar esses arquivos na prévia/HTML. Não apresentar a funcionalidade de upload ou posicionamento como concluída.
 - Próxima etapa técnica: implementar o registro durável de mídia por usuário/rascunho, endpoints de upload/associação com autorização, depois passar os dois assets ao renderizador e substituir somente os slots confirmados. Se não existir slot Hero ou slot inline claro, exigir escolha explícita em vez de inserir em posição presumida.
 - Os testes foram adicionados ao repositório; a execução local/CI ainda precisa ser confirmada.
+
+
+## Atualização — primeira integração dos assets gerenciados ao renderizador
+
+- `buildEditorialDraft` agora aceita registros de mídia fornecidos pelo backend em dois papéis separados: `mediaAssets.hero` e `mediaAssets.inline`.
+- Cada asset precisa ter identificador válido, URL HTTPS, ALT e dimensões válidas. O HTML renderizado preserva o identificador em `data-editorial-asset-id`; o conteúdo não recebe HTML arbitrário do upload.
+- Hero só entra quando existe exatamente um slot estrutural classificado como `hero`. A imagem intermediária só entra em slot explicitamente `inline` ou em `inline_candidate` depois de confirmação explícita (`slotConfirmed: true`). Ambiguidade, slot ausente ou caminho inválido não causam substituição automática.
+- O renderizador percorre os caminhos dos slots e escolhe o wrapper estrutural ancestral mais próximo. A imagem é inserida dentro desse wrapper, preservando suas classes e hierarquia. A posição exata entre nós de texto arbitrários ainda não é reconstruída; o parser guarda a árvore estrutural permitida, não os textos originais.
+- O rascunho retorna `mediaWarnings` para a interface informar quando o asset não foi inserido. Não deve apresentar sucesso de associação quando houver aviso.
+- Foram adicionados testes para associação Hero/inline, confirmação de candidato, ausência de inferência de Hero e rejeição de identificadores/URLs inválidos.
+- Limite atual: ainda não existe tabela de assets, rota real de upload, validação dos bytes/MIME, associação durável por `user_id + blog_id + draft_id`, nem interface das duas caixas. O backend ainda precisa buscar os registros persistidos e passá-los a `buildEditorialDraft` na criação, atualização, validação e reabertura do rascunho.
+- Os arquivos alterados foram commitados na branch de desenvolvimento. A execução dos testes e o CI ainda precisam ser confirmados; nenhum armazenamento foi ativado e nenhuma migração foi aplicada.
