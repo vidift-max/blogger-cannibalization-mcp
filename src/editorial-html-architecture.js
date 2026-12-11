@@ -124,11 +124,19 @@ export function extractEmbeddedEditorialAssets(input = {}) {
   const html = typeof input.html === 'string' ? input.html : '';
   if (!html.trim()) throw new Error('html_template_required');
   if (html.length > MAX_HTML_LENGTH) throw new Error('html_template_too_large');
-  const cssBlocks = [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi)]
-    .map(match => match[1].trim()).filter(Boolean);
+  const cssBlocks = [...html.matchAll(/<style\b([^>]*)>([\s\S]*?)<\/style\s*>/gi)]
+    .filter(match => {
+      const type = (match[1].match(/\btype\s*=\s*["']?([^\s"'>]+)/i) || [])[1];
+      return !type || type.toLowerCase() === 'text/css';
+    })
+    .map(match => match[2].trim()).filter(Boolean);
   const jsBlocks = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)]
-    .filter(match => !/\bsrc\s*=/i.test(match[1] || '') &&
-      !/\btype\s*=\s*["'](?:application\/ld\+json|application\/json|importmap)["']/i.test(match[1] || ''))
+    .filter(match => {
+      const attributes = match[1] || '';
+      if (/\bsrc\s*=/i.test(attributes)) return false;
+      const type = (attributes.match(/\btype\s*=\s*["']?([^\s"'>]+)/i) || [])[1];
+      return !type || ['text/javascript','application/javascript','text/ecmascript','application/ecmascript','module'].includes(type.toLowerCase());
+    })
     .map(match => match[2].trim()).filter(Boolean);
   const css = cssBlocks.join('\n\n');
   const js = jsBlocks.join('\n\n');
