@@ -61,7 +61,7 @@ function tokenizeHtml(source) {
     tokens.push(token);
     const match = token.match(/^<\s*([a-zA-Z][a-zA-Z0-9:-]*)\b/);
     const closing = /^<\//.test(token);
-    if (match && !closing && BLOCKED_CONTENT.has(match[1].toLowerCase()) && !VOID_TAGS.has(match[1].toLowerCase())) {
+    if (match && !closing && BLOCKED_CONTENT.has(match[1].toLowerCase()) && !VOID_TAGS.has(match[1].toLowerCase()) && !/\\/\\s*>$/.test(token)) {
       const tag = match[1];
       const closePattern = new RegExp('</' + tag + '\\s*>', 'ig');
       closePattern.lastIndex = end + 1;
