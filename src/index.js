@@ -9,6 +9,7 @@ import { refreshBloggerCatalog } from './routes.js';
 import { authorizeEditorialMcpRequest, editorialMcpUserId } from './editorial-mcp-auth.js';
 import { migrationControlRouter } from './migration-control.js';
 import { dataExportRouter, closeLegacyExportPool } from './data-export.js';
+import { editorialMediaRouter } from './editorial-media-routes.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -138,6 +139,7 @@ app.post('/internal/oauth-diagnostics', async (req, res) => {
   }
 });
 
+app.use('/api/editorial/media', editorialMediaRouter);
 app.use('/api', router);
 app.use((err, _req, res, _next) => {
   console.error('[request]', err.message);
