@@ -954,6 +954,24 @@
       !mediaServiceReady || !selectedBlog || !savedDraft || !inlineFile ||
       !$('inlineImageAlt').value.trim() || !$('inlineImageSlotConfirmed').checked;
   }
+  async function removeEditorialMedia(assetId, slot) {
+    const isHero = slot === 'hero';
+    const status = $(isHero ? 'heroImageFileStatus' : 'inlineImageFileStatus');
+    if (!window.confirm('Remover esta imagem armazenada? A imagem deixará de entrar na próxima exportação.')) return;
+    status.textContent = 'Removendo imagem armazenada…';
+    try {
+      const response = await fetch('/api/editorial/media/assets/' + encodeURIComponent(assetId), {
+        method: 'DELETE', credentials: 'same-origin', cache: 'no-store',
+        headers: { 'x-csrf-token': csrf() }
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Não foi possível remover a imagem.');
+      status.textContent = 'Imagem removida do armazenamento e do rascunho.';
+    } catch (error) {
+      status.textContent = error.message;
+    }
+  }
+
   async function uploadEditorialMedia(slot) {
     const isHero = slot === 'hero';
     const fileInput = $(isHero ? 'heroImageFile' : 'inlineImageFile');
@@ -991,7 +1009,12 @@
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
       link.textContent = 'Abrir imagem';
-      status.append(summary, link);
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'secondary-button';
+      remove.textContent = 'Remover imagem';
+      remove.addEventListener('click', () => removeEditorialMedia(asset.id, slot));
+      status.append(summary, link, remove);
       fileInput.value = '';
     } catch (error) {
       status.textContent = error.message;
