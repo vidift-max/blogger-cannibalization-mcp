@@ -43,7 +43,7 @@ test('migration status endpoint does not disclose details to unauthorized users'
   assert.ok(databaseQuery > unauthorizedBranch);
 });
 
-test('migration status tracks all editorial migrations through 029 in API and settings UI', () => {
+test('migration status tracks all editorial migrations through 030 in API and settings UI', () => {
   const migrations = [
     '020_editorial_html_architecture.sql',
     '021_editorial_draft_architecture_pin.sql',
@@ -54,7 +54,8 @@ test('migration status tracks all editorial migrations through 029 in API and se
     '026_editorial_mcp_authorization_requests.sql',
     '027_editorial_selected_blog.sql',
     '028_editorial_draft_css_position.sql',
-    '029_editorial_media_slot_confirmation.sql'
+    '029_editorial_media_slot_confirmation.sql',
+    '030_editorial_assets_per_blog.sql'
   ];
   for (const migration of migrations) {
     assert.ok(route.includes(migration), `API status must track ${migration}`);
