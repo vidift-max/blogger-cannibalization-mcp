@@ -215,3 +215,15 @@ Este documento separa funcionalidades existentes de requisitos ainda pendentes. 
 - Testes adicionados para token exchange, PKCE incorreto, refresh rotation/reuse, scope/resource e revogação; teste de schema confirma family_id.
 - **Ainda não é conexão OAuth completa:** faltam `/oauth/authorize`, tela de consentimento e seleção de Blogger, discovery metadata, protected-resource metadata e integração do bearer token validado com o transporte MCP. `EDITORIAL_MCP_RESOURCE_URL` precisa ser configurado explicitamente antes de trocar tokens.
 - CI para estes commits ainda não foi confirmada nesta verificação. Não aplicar migration, fazer deploy ou habilitar produção.
+
+## CI — ciclo OAuth incremental validado
+
+- Commit de código validado: `f57560e6a85f19e762f304c8fbcdda3ee20131cb`.
+- `Editorial Central CI`: sucesso; `npm run check` e `npm test` concluídos. Runner reportou 351 testes, 348 aprovados, 0 falhas e 3 ignorados.
+- `Legacy PostgreSQL Restore Integration`: sucesso.
+- `Protected Export Validation`: sucesso.
+- `Verified Database Export`: sucesso.
+- `Docker Image Build`: sucesso.
+- `Dependency Security Audit`: sucesso.
+- Durante a validação foram corrigidos os fixtures dos testes de cliente OAuth, revogação por família e tokenização de scopes; a regex de scopes agora separa corretamente os scopes individuais.
+- A migration 025 foi reconstruída e validada estaticamente pelo teste de schema, mas não foi aplicada. CI não equivale a teste de conexão OAuth real.
