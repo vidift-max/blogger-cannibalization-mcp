@@ -99,7 +99,7 @@ export function analyzeOnPageSeo(items, blogUrl) {
     // substitute for rendering the live page in a browser.
     const h1Count = (html.match(/<h1\b[^>]*>/gi) || []).length;
     const headings = [...html.matchAll(/<h([1-6])\b[^>]*>/gi)].map(match => Number(match[1]));
-    if (h1Count === 0 && !utilityPage) add('missing_h1','MÉDIA','Nenhum H1 encontrado no HTML sincronizado','Verificar se o título principal está representado por um H1 no conteúdo ou no tema. Não duplicar H1 se o tema já fornece um.');
+    if (html.trim() && h1Count === 0 && !utilityPage) add('missing_h1','MÉDIA','Nenhum H1 encontrado no HTML sincronizado','Verificar se o título principal está representado por um H1 no conteúdo ou no tema. Não duplicar H1 se o tema já fornece um.');
     if (h1Count > 1) add('multiple_h1','BAIXA','Mais de um H1 encontrado','Revisar a hierarquia para manter um título principal claro; alguns temas podem inserir H1 fora do corpo sincronizado.');
     if (headings.some((level,index)=>index>0 && level-headings[index-1]>1)) {
       add('heading_hierarchy','BAIXA','Possível salto na hierarquia de subtítulos','Revisar a sequência H2/H3/H4 para que a estrutura seja lógica e acessível.');
