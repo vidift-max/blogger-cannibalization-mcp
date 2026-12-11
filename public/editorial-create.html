@@ -40,10 +40,12 @@
     </div>
     <h3>Preparar pesquisa externa para o ChatGPT</h3>
     <div class="editorial-form editorial-research-options">
-      <label>Data da notícia<select id="researchDateMode"><option value="today">Hoje</option><option value="yesterday">Ontem</option><option value="specific">Data específica</option></select></label>
+      <label>Período da notícia<select id="researchDateMode"><option value="today">Hoje</option><option value="yesterday">Ontem</option><option value="specific">Data específica</option><option value="range">Período — data inicial até data final</option></select></label>
       <label id="specificDateWrap" hidden>Data específica<input id="researchDate" type="date"></label>
+      <label id="dateRangeStartWrap" hidden>Data inicial<input id="researchDateStart" type="date"></label>
+      <label id="dateRangeEndWrap" hidden>Data final<input id="researchDateEnd" type="date"></label>
       <label>Idioma do conteúdo<input id="researchLanguage" maxlength="60" value="English" placeholder="English, Português, Español…"></label>
-      <label>Categoria da notícia<input id="researchCategory" list="researchCategorySuggestions" maxlength="100" value="Finance" placeholder="Finance, Games, Other news…"><datalist id="researchCategorySuggestions"><option value="Finance"></option><option value="Games"></option><option value="Other news"></option></datalist></label>
+      <label>Categoria da notícia<select id="researchCategory"><option value="Business &amp; Economy">Business &amp; Economy</option><option value="Finance">Finance</option><option value="Personal Finance">Personal Finance</option><option value="Banking">Banking</option><option value="Markets &amp; Investing">Markets &amp; Investing</option><option value="Politics &amp; Government">Politics &amp; Government</option><option value="World &amp; International">World &amp; International</option><option value="US News">US News</option><option value="Local &amp; Regional">Local &amp; Regional</option><option value="Crime &amp; Justice">Crime &amp; Justice</option><option value="Law">Law</option><option value="Technology">Technology</option><option value="Artificial Intelligence">Artificial Intelligence</option><option value="Science">Science</option><option value="Health &amp; Medicine">Health &amp; Medicine</option><option value="Education">Education</option><option value="Environment &amp; Climate">Environment &amp; Climate</option><option value="Energy">Energy</option><option value="Transportation">Transportation</option><option value="Real Estate">Real Estate</option><option value="Labor &amp; Jobs">Labor &amp; Jobs</option><option value="Sports">Sports</option><option value="Entertainment &amp; Culture">Entertainment &amp; Culture</option><option value="Arts &amp; Books">Arts &amp; Books</option><option value="Travel &amp; Tourism">Travel &amp; Tourism</option><option value="Food &amp; Agriculture">Food &amp; Agriculture</option><option value="Lifestyle">Lifestyle</option><option value="Gaming">Gaming</option><option value="Social Issues">Social Issues</option><option value="Weather &amp; Disasters">Weather &amp; Disasters</option><option value="Investigative">Investigative</option><option value="Opinion">Opinion</option><option value="Other News">Other News</option></select></label>
       <label>Tipo de conteúdo<select id="researchContentType"><option value="news">Notícia</option><option value="analysis">Análise</option><option value="report">Reportagem</option><option value="guide">Guia</option><option value="explainer">Explicação</option><option value="review">Avaliação</option></select></label>
       <label>País ou mercado<input id="researchMarket" maxlength="100" value="United States" placeholder="Estados Unidos, Brasil…"></label>
       <label class="topic-field">Instruções adicionais (opcional)<input id="researchExtra" maxlength="1200" placeholder="Ex.: priorizar fontes oficiais e impacto para consumidores"></label>
@@ -53,6 +55,7 @@
     <p class="muted">Use este campo somente para acrescentar fontes que já foram verificadas. A pesquisa principal será preparada no prompt para ChatGPT abaixo. Aceitamos até 20 fontes HTTPS.</p>
     <button id="generate" type="button">Analisar catálogo e gerar briefing</button>
     <p id="packageStatus" class="status" role="status" aria-live="polite">A análise consulta o catálogo sincronizado; não altera nem publica conteúdo.</p>
+    <div id="editorialMcpLink" class="muted" hidden><a id="editorialMcpEndpoint" href="https://blogger-cannibalization-ai.onrender.com/mcp" target="_blank" rel="noopener noreferrer">https://blogger-cannibalization-ai.onrender.com/mcp</a> <button id="copyEditorialMcpEndpoint" type="button" class="secondary-button" aria-label="Copiar endereço MCP">Copiar endereço MCP</button></div>
   </section>
   <section id="chatgptPromptPanel" class="card editorial-card">
     <h2>3. Prompt para ChatGPT — pesquisa editorial</h2>
@@ -68,7 +71,6 @@
     <a id="openChatGptResearch" class="secondary-button" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Abrir ChatGPT em nova aba</a>
     <p class="muted">O link abre o ChatGPT, mas não transfere automaticamente o catálogo nem a pesquisa. Cole manualmente o prompt abaixo e use o MCP conectado quando disponível.</p>
     <div id="researchSessionHistory" class="draft-list" aria-live="polite">O histórico de pesquisas será salvo por Blogger selecionado.</div>
-    <div id="editorialMcpLink" class="muted" hidden><a id="editorialMcpEndpoint" href="https://blogger-cannibalization-ai.onrender.com/mcp" target="_blank" rel="noopener noreferrer">https://blogger-cannibalization-ai.onrender.com/mcp</a> <button id="copyEditorialMcpEndpoint" type="button" class="secondary-button" aria-label="Copiar endereço MCP">Copiar</button></div>
     <label for="chatgptPrompt">Prompt para ChatGPT</label>
     <textarea id="chatgptPrompt" rows="20" readonly placeholder="Escolha data, idioma, categoria e mercado; depois toque em Preparar prompt para ChatGPT."></textarea>
     <button id="copyChatGptPrompt" type="button" class="secondary-button">Copiar prompt para ChatGPT</button>
