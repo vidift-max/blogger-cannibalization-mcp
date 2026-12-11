@@ -123,3 +123,12 @@ Este documento separa funcionalidades existentes de requisitos ainda pendentes. 
 - O adaptador R2 continua desativado enquanto não houver bucket, credenciais e domínio HTTPS customizado configurados. Nenhum arquivo foi enviado e nenhuma URL pública foi criada.
 - Ainda faltam validação/decodificação real dos bytes de imagem, endpoints multipart com autorização/quotas, gravação coordenada em R2 + banco, associação de assets aos drafts, interface das duas caixas e integração dos assets ao ciclo de preview/salvamento/reabertura.
 - Não considerar o upload pronto para teste de ponta a ponta. O teste do adaptador e a suíte completa ainda precisam ser executados em ambiente Node compatível.
+
+## Atualização — diagnóstico privado de prontidão de mídia
+
+- Adicionada a rota autenticada `GET /api/editorial/media/readiness`, montada antes do router geral da API.
+- A rota valida a sessão vigente do usuário, retorna `Cache-Control: no-store` e não revela credenciais nem valores de configuração.
+- O diagnóstico verifica se a tabela `editorial_media_assets` existe e se as cinco configurações necessárias ao adaptador R2 formam uma configuração HTTPS válida.
+- O retorno sinaliza explicitamente que decodificador real e endpoint de upload ainda não existem; portanto `ready` permanece falso mesmo que schema e R2 estejam configurados.
+- Adicionado teste estático da proteção de sessão, ausência de exposição de segredos e montagem da rota; incluído o novo módulo no comando de verificação sintática.
+- Esta etapa não configura R2, não aplica a migração 024, não envia arquivos e não cria recursos pagos. A execução de testes/CI ainda não foi confirmada.
