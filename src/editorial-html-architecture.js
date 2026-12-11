@@ -149,30 +149,30 @@ export function extractEmbeddedEditorialAssets(input = {}) {
     }
     if (endTag >= html.length) break;
     const token = html.slice(open, endTag + 1);
-    const match = token.match(/^<\\s*([a-zA-Z][a-zA-Z0-9:-]*)\\b/);
-    if (!match || /^<\\//.test(token)) {
+    const match = token.match(/^<\s*([a-zA-Z][a-zA-Z0-9:-]*)\b/);
+    if (!match || /^<\//.test(token)) {
       cursor = endTag + 1;
       continue;
     }
     const tag = match[1].toLowerCase();
     const attributes = token.slice(match[0].length, -1);
-    if (tag === 'link' && /\\brel\\s*=\\s*["']?stylesheet\\b/i.test(attributes)) externalCssRequiresManualSource = true;
-    if (tag === 'script' && /\\bsrc\\s*=/i.test(attributes)) externalJsRequiresManualSource = true;
-    if (!rawTextTags.has(tag) || /\\/\\s*>$/.test(token)) {
+    if (tag === 'link' && /\brel\s*=\s*["']?stylesheet\b/i.test(attributes)) externalCssRequiresManualSource = true;
+    if (tag === 'script' && /\bsrc\s*=/i.test(attributes)) externalJsRequiresManualSource = true;
+    if (!rawTextTags.has(tag) || /\/\s*>$/.test(token)) {
       cursor = endTag + 1;
       continue;
     }
-    const closePattern = new RegExp('</' + tag + '\\\\s*>', 'ig');
+    const closePattern = new RegExp('</' + tag + '\\s*>', 'ig');
     closePattern.lastIndex = endTag + 1;
     const close = closePattern.exec(html);
     if (!close) break;
     const body = html.slice(endTag + 1, close.index).trim();
     if (tag === 'style') {
-      const type = (attributes.match(/\\btype\\s*=\\s*["']?([^\\s"'>]+)/i) || [])[1];
+      const type = (attributes.match(/\btype\s*=\s*["']?([^\s"'>]+)/i) || [])[1];
       if ((!type || type.toLowerCase() === 'text/css') && body) cssBlocks.push(body);
     } else if (tag === 'script') {
-      const type = (attributes.match(/\\btype\\s*=\\s*["']?([^\\s"'>]+)/i) || [])[1];
-      const external = /\\bsrc\\s*=/i.test(attributes);
+      const type = (attributes.match(/\btype\s*=\s*["']?([^\s"'>]+)/i) || [])[1];
+      const external = /\bsrc\s*=/i.test(attributes);
       const executable = !type || ['text/javascript','application/javascript','text/ecmascript','application/ecmascript','module'].includes(type.toLowerCase());
       if (!external && executable && body) jsBlocks.push(body);
     }
