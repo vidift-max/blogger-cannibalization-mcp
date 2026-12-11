@@ -8,7 +8,7 @@ test('article and page architectures keep independent active versions with exact
   const saveStart = routes.indexOf("router.post('/editorial/html-architecture',");
   const saveEnd = routes.indexOf("// Shared account-wide CSS/JavaScript library", saveStart);
   const saveHandler = routes.slice(saveStart, saveEnd);
-  assert.match(saveHandler, /content_type=\$2 AND is_active=TRUE/);
+  assert.match(saveHandler, /blog_id=\$2 AND content_type=\$3 AND is_active=TRUE/);
   assert.match(saveHandler, /architecture\.content_type/);
   assert.match(migration, /DROP INDEX IF EXISTS editorial_html_architecture_one_active_per_user/);
   assert.match(migration, /ON editorial_html_architecture_versions\(user_id, content_type\)/);
@@ -48,4 +48,16 @@ test('HTML import UI no longer exposes manual global asset fields', async () => 
   assert.match(html, /Salvar estrutura extraída/);
   assert.doesNotMatch(html, /id="globalAssetLibrary"|id="globalCss"|id="globalJs"|id="globalDesignTokens"/);
   assert.doesNotMatch(ui, /\$\('globalCss'\)|\$\('globalJs'\)|\$\('globalDesignTokens'\)|loadGlobalAssetLibrary/);
+});
+
+
+test('architecture and extracted asset libraries are scoped to the currently selected Blogger', async () => {
+  const routes = await readFile(new URL('../src/routes.js', import.meta.url), 'utf8');
+  const migration = await readFile(new URL('../db/migrations/030_editorial_assets_per_blog.sql', import.meta.url), 'utf8');
+  assert.match(routes, /SELECT blog_id FROM editorial_selected_blogs WHERE user_id=\$1 LIMIT 1/);
+  assert.match(routes, /editorial_html_architecture_versions WHERE user_id=\$1 AND blog_id=\$2/);
+  assert.match(routes, /editorial_asset_library_versions WHERE user_id=\$1 AND blog_id=\$2/);
+  assert.match(migration, /UNIQUE\(user_id,blog_id,content_type\)/);
+  assert.match(migration, /UNIQUE\(user_id,blog_id\)/);
+  assert.match(migration, /FOREIGN KEY\(blog_id,user_id\) REFERENCES blogs\(id,user_id\)/);
 });
