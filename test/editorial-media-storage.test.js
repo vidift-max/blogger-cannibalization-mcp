@@ -49,6 +49,7 @@ test('SigV4 request signing includes host, content type, payload hash and immuta
   assert.match(signed.headers.authorization, /^AWS4-HMAC-SHA256 Credential=test-access-key\/20261210\/auto\/s3\/aws4_request,/);
   assert.match(signed.headers.authorization, /SignedHeaders=cache-control;content-type;host;x-amz-content-sha256;x-amz-date/);
   assert.match(signed.headers.authorization, /Signature=[a-f0-9]{64}$/);
+  assert.equal(signed.headers['x-amz-date'], '20261210T123456Z');
   assert.equal(signed.headers['content-type'], 'image/webp');
   assert.equal(signed.headers['cache-control'], 'public, max-age=31536000, immutable');
 });
