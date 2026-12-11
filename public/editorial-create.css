@@ -60,10 +60,3 @@
 .media-slot-confirm{display:flex!important;grid-template-columns:auto 1fr!important;align-items:flex-start;gap:9px!important;font-weight:500!important}.media-slot-confirm input{width:auto!important;margin-top:2px}
 
 
-/* Blogger-style floating create control on the editorial workspace. */
-.quick-create-fab-wrap{position:fixed;right:max(22px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));z-index:1000;display:grid;justify-items:end;gap:12px}
-.quick-create-fab{width:58px;height:58px;border:0;border-radius:50%;background:#f57c00;color:#fff;font-size:38px;line-height:1;box-shadow:0 5px 18px #0003;cursor:pointer}
-.quick-create-menu{display:grid;gap:8px;padding:10px;border:1px solid #eaecf0;border-radius:12px;background:#fff;box-shadow:0 8px 28px #0002}
-.quick-create-menu[hidden]{display:none}
-.quick-create-menu button{min-width:150px;border:0;border-radius:8px;padding:11px 14px;background:#fff7ed;color:#7c2d12;text-align:left;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer}
-.quick-create-menu button:focus-visible,.quick-create-fab:focus-visible{outline:3px solid #175cd3;outline-offset:3px}
