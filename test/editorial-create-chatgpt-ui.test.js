@@ -234,3 +234,14 @@ test('ChatGPT research prompts and pasted results are persisted in private per-B
   assert.match(migration, /chatgpt_result TEXT NOT NULL/);
   assert.match(migration, /claude_prompt TEXT NOT NULL/);
 });
+
+
+test('research session updates require the same selected Blogger and stale Claude briefs cannot be copied', async () => {
+  const routes = await readFile(new URL('../src/routes.js', import.meta.url), 'utf8');
+  const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  assert.ok(routes.includes('WHERE id=$4 AND user_id=$5 AND blog_id=$6 RETURNING id::text,status,updated_at'));
+  assert.ok(script.includes("blogId: $('blogSelect').value"));
+  assert.ok(script.includes('researchIsInClaudeBrief'));
+  assert.ok(script.includes("research === claudeBriefResearchSnapshot"));
+  assert.ok(script.includes("$('chatgptResearchResult').addEventListener('input', updateCombinedPromptCopyState)"));
+});
