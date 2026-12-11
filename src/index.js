@@ -65,6 +65,7 @@ app.get('/readyz', async (_req, res) => {
   try { await pool.query('SELECT 1'); res.json({ ok: true, database: true }); }
   catch { res.status(503).json({ ok: false, database: false }); }
 });
+const editorialMcpResourceUrl = String(process.env.EDITORIAL_MCP_RESOURCE_URL || '').trim();
 if (editorialMcpResourceUrl) {
   try {
     const metadata = buildEditorialMcpMetadata(editorialMcpResourceUrl);
@@ -99,7 +100,6 @@ app.all('/feed/editorial', (req, res, next) => {
   if (count > 10) return res.status(429).json({ error: 'feed_rate_limit_exceeded' });
   next();
 }, handleReadOnlyEditorialFeed);
-const editorialMcpResourceUrl = String(process.env.EDITORIAL_MCP_RESOURCE_URL || '').trim();
 const editorialMcpTokenStore = createEditorialMcpTokenStore({ query: dbQuery });
 const editorialMcpBearerAuth = editorialMcpResourceUrl
   ? createEditorialMcpBearerAuth({
