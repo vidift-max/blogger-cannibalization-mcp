@@ -1870,6 +1870,8 @@ router.post('/editorial/drafts', currentUser, requireCsrf, async (req, res, next
     let draft = null;
     const customCss = typeof req.body?.customCss === 'string' ? req.body.customCss : '';
     const customJs = typeof req.body?.customJs === 'string' ? req.body.customJs : '';
+    const customCssPosition = req.body?.customCssPosition ?? 'final';
+    if (!['start', 'below_hero', 'final'].includes(customCssPosition)) return res.status(400).json({ error: 'invalid_editorial_css_position' });
     if (customCss.length > 50000) return res.status(400).json({ error: 'editorial_css_too_large' });
     if (customJs.length > 30000) return res.status(400).json({ error: 'editorial_js_too_large' });
 
@@ -1911,19 +1913,19 @@ router.post('/editorial/drafts', currentUser, requireCsrf, async (req, res, next
     const saved = await client.query(
       `INSERT INTO editorial_drafts(
          user_id,blog_id,content_type,title,slug_suggestion,meta_description,excerpt,
-         content_json,rendered_html,sources,internal_link_suggestions,editorial_notes,custom_css,custom_js,asset_library_version_id,html_architecture_version_id
-       ) VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10::jsonb,$11::jsonb,$12::jsonb,$13,$14,$15,$16)
+         content_json,rendered_html,sources,internal_link_suggestions,editorial_notes,custom_css,custom_js,custom_css_position,asset_library_version_id,html_architecture_version_id
+       ) VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10::jsonb,$11::jsonb,$12::jsonb,$13,$14,$15,$16,$17)
        RETURNING id,blog_id,content_type,title,status,asset_library_version_id,html_architecture_version_id,created_at,updated_at`,
       [req.user.id, blogId, draft.contentType, draft.title, draft.slugSuggestion,
        draft.metaDescription, draft.excerpt, JSON.stringify(draft.content), draft.renderedHtml,
        JSON.stringify(draft.sources), JSON.stringify(draft.internalLinkSuggestions),
-       JSON.stringify(draft.editorialNotes), customCss, customJs, libraryVersionId, architectureVersionId]
+       JSON.stringify(draft.editorialNotes), customCss, customJs, customCssPosition, libraryVersionId, architectureVersionId]
     );
     const initialSnapshot = {
       content_type: draft.contentType, title: draft.title, slug_suggestion: draft.slugSuggestion,
       meta_description: draft.metaDescription, excerpt: draft.excerpt,
       content_json: draft.content, rendered_html: draft.renderedHtml,
-      custom_css: customCss, custom_js: customJs,
+      custom_css: customCss, custom_js: customJs, custom_css_position: customCssPosition,
       asset_library_version_id: libraryVersionId, asset_library_version_no: libraryVersionNo,
       html_architecture_version_id: architectureVersionId, html_architecture_version_no: architectureVersionNo,
       sources: draft.sources,
@@ -1965,6 +1967,8 @@ router.put('/editorial/drafts/:id', currentUser, requireCsrf, async (req, res, n
     let draft = null;
     const customCss = typeof req.body?.customCss === 'string' ? req.body.customCss : '';
     const customJs = typeof req.body?.customJs === 'string' ? req.body.customJs : '';
+    const customCssPosition = req.body?.customCssPosition ?? 'final';
+    if (!['start', 'below_hero', 'final'].includes(customCssPosition)) return res.status(400).json({ error: 'invalid_editorial_css_position' });
     if (customCss.length > 50000) return res.status(400).json({ error: 'editorial_css_too_large' });
     if (customJs.length > 30000) return res.status(400).json({ error: 'editorial_js_too_large' });
 
@@ -1991,18 +1995,18 @@ router.put('/editorial/drafts/:id', currentUser, requireCsrf, async (req, res, n
          content_type=$1,title=$2,slug_suggestion=$3,meta_description=$4,excerpt=$5,
          content_json=$6::jsonb,rendered_html=$7,sources=$8::jsonb,
          internal_link_suggestions=$9::jsonb,editorial_notes=$10::jsonb,
-         custom_css=$11,custom_js=$12,updated_at=now()
+         custom_css=$11,custom_js=$12,custom_css_position=$13,updated_at=now()
        WHERE id=$13 AND user_id=$14 AND status='draft'
        RETURNING id,blog_id,content_type,title,status,created_at,updated_at`,
       [draft.contentType,draft.title,draft.slugSuggestion,draft.metaDescription,draft.excerpt,
        JSON.stringify(draft.content),draft.renderedHtml,JSON.stringify(draft.sources),
        JSON.stringify(draft.internalLinkSuggestions),JSON.stringify(draft.editorialNotes),
-       customCss,customJs,id,req.user.id]
+       customCss,customJs,customCssPosition,id,req.user.id]
     );
     const snapshot = {
       content_type:draft.contentType,title:draft.title,slug_suggestion:draft.slugSuggestion,
       meta_description:draft.metaDescription,excerpt:draft.excerpt,content_json:draft.content,
-      rendered_html:draft.renderedHtml,custom_css:customCss,custom_js:customJs,
+      rendered_html:draft.renderedHtml,custom_css:customCss,custom_js:customJs,custom_css_position:customCssPosition,
       asset_library_version_id:owned.rows[0].asset_library_version_id,
       html_architecture_version_id:owned.rows[0].html_architecture_version_id,
       sources:draft.sources,internal_link_suggestions:draft.internalLinkSuggestions,
@@ -2078,7 +2082,7 @@ router.get('/editorial/drafts/:id', currentUser, async (req, res, next) => {
     const result = await query(
       `SELECT d.id,d.blog_id,b.name AS blog_name,b.url AS blog_url,d.content_type,d.title,
               d.slug_suggestion,d.meta_description,d.excerpt,d.content_json,d.rendered_html,
-              d.sources,d.internal_link_suggestions,d.editorial_notes,d.custom_css,d.custom_js,d.asset_library_version_id,d.html_architecture_version_id,d.status,d.created_at,d.updated_at
+              d.sources,d.internal_link_suggestions,d.editorial_notes,d.custom_css,d.custom_js,d.custom_css_position,d.asset_library_version_id,d.html_architecture_version_id,d.status,d.created_at,d.updated_at
        FROM editorial_drafts d JOIN blogs b ON b.id=d.blog_id AND b.user_id=d.user_id
        WHERE d.id=$1 AND d.user_id=$2`,
       [id, req.user.id]
