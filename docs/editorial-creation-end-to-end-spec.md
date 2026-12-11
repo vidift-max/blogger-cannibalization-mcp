@@ -170,3 +170,13 @@ As duas ações devem encaminhar ao fluxo editorial completo descrito acima, sem
 - Recursos externos não são baixados, importados ou executados automaticamente. Isso evita SSRF, redirecionamentos para redes privadas, execução de código de terceiros e dependências mutáveis.
 - A interface deve informar quantas dependências externas foram encontradas e avisar que a fidelidade pode ficar incompleta. Não afirmar que a arquitetura foi capturada integralmente quando houver dependências externas.
 - Não remover esse bloqueio até existir um mecanismo separado com allowlist de hosts, resolução DNS validada, bloqueio de IPs privados/reservados, redirects desativados ou revalidados, limites estritos de bytes/tempo, sanitização CSS e testes de segurança.
+
+
+## Política de armazenamento de mídia — somente gratuito, sem excedentes
+
+- Não ativar Cloudflare R2 no modelo pay-as-you-go, nem qualquer plano que permita excedentes faturáveis, enquanto o requisito do produto for custo zero.
+- Nenhum fornecedor externo pode ser descrito como garantia de gratuidade perpétua: preços, limites e disponibilidade podem mudar. A interface deve mostrar o fornecedor, o plano e os limites vigentes e bloquear uploads quando não for possível verificar a cota.
+- Alternativa candidata para upload automático: ImageKit Forever Free. A página oficial lista 3 GB de armazenamento DAM, 20 GB de banda mensal, dois usuários e ausência de domínio personalizado nesse plano. O plano Lite permite excedentes faturáveis; portanto, a conta deve permanecer no Forever Free e o app deve falhar fechado ao atingir os limites. Não habilitar upgrade nem pay-as-you-go.
+- ImageKit exige chave privada apenas no servidor e autenticação de upload; nunca expor chave privada no navegador. Antes de adotar, implementar consulta de uso/cotas, limites globais compartilhados por todos os tenants, reserva atômica de espaço, bloqueio preventivo e testes de que nenhuma rota troca de plano ou tenta excedentes.
+- Alternativa nativa do Blogger: imagens carregadas pelo editor do Blogger não consomem a cota de armazenamento do Google; a documentação de atualização de imagens informa que URLs no domínio `blogger.googleusercontent.com` não expiram. Porém, a documentação oficial consultada descreve o upload pelo editor/gerenciador de mídia; a API Blogger v3 documentada não apresenta um recurso de upload de mídia separado. Não afirmar que o upload direto pelo nosso app está disponível até haver endpoint oficial suportado.
+- Se não houver credencial/limite verificável ou o plano gratuito tiver sido alterado, manter upload desativado. Nunca usar um fallback pago silencioso.
