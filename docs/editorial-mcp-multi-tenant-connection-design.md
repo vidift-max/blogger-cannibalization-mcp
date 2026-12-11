@@ -225,3 +225,13 @@ Contrato confirmado em `src/blogger-sync.js`: `syncBlog(userId, bloggerBlogId)` 
 5. Integrar a interface de criação para persistir a seleção ao trocar o Blogger e manter fallback seguro quando não houver seleção.
 
 Até esses itens e migrations novas serem revisados/testados, manter o MCP externo bloqueado. Nenhuma migration, deploy ou alteração em produção foi feita nesta auditoria.
+
+
+## Seleção persistida do Blogger e invalidação de grants — implementação em desenvolvimento
+
+- Migration `027_editorial_selected_blog.sql` cria `editorial_selected_blogs`, com uma linha por usuário e FK composta para garantir que o Blogger pertence ao mesmo usuário.
+- `GET /api/blogs` devolve `selectedBlogId`; `PUT /api/blogs/selected` exige sessão e CSRF, valida ownership e persiste a escolha.
+- Ao mudar o Blogger, a rota revoga permanentemente access e refresh tokens vinculados a outros blogs daquele usuário. A validação do token também exige igualdade entre o `blog_id` do grant e a linha atual de `editorial_selected_blogs`; voltar ao Blogger antigo não reativa tokens revogados.
+- A tela de criação restaura a seleção persistida e salva mudanças antes de liberar a análise. O link do botão flutuante pode solicitar outro Blogger, mas essa escolha passa pelo mesmo endpoint e validação.
+- A tela de consentimento OAuth pré-seleciona o Blogger ativo e a aprovação revalida que ele continua sendo o selecionado; mudança durante o consentimento invalida a aprovação.
+- A migration 027 ainda não foi aplicada em produção. Até ser aplicada em ambiente aprovado, as rotas falham de forma explícita e o MCP permanece bloqueado. Não há merge/deploy nem autorização externa efetiva.
