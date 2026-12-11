@@ -134,3 +134,15 @@ O código atual possui `MCP_EDITORIAL_TOKEN` e `MCP_EDITORIAL_USER_ID` globais e
 - Testes em `test/editorial-mcp-oauth-consent.test.js` cobrem os vínculos, validações, toggle, ownership e consumo/emissão atômicos.
 - Limite explícito: isso é somente a camada de armazenamento/consentimento. Ainda não existem endpoints HTTP, tela mobile-first de escolha do Blogger, emissão de tokens, refresh rotation, revogação, resource-server bearer ou integração request-scoped com as ferramentas MCP. O MCP permanece desativado/fail-closed.
 - Nenhum teste foi executado localmente nesta etapa; a CI deve ser consultada pelo SHA após o push. A migration 025/026 não foi aplicada em produção.
+
+## Implementação incremental — ciclo de tokens OAuth e endpoints
+
+- Adicionado `src/editorial-mcp-oauth-tokens.js`: troca de authorization code com validação PKCE S256 e consumo de uso único; access tokens curtos; refresh tokens com rotação; validação de access token por resource e scopes; revogação.
+- Os valores opacos de access/refresh token são devolvidos uma única vez; o banco recebe somente SHA-256.
+- A rotação mantém a concessão vinculada ao mesmo `user_id + client_id + blog_id + scope + resource`. Reutilização de refresh token consumido revoga toda a família, inclusive os access tokens associados.
+- Migration 025 foi atualizada antes de ser aplicada para adicionar `family_id` aos access tokens. Continua pendente em produção.
+- Corrigido o Dynamic Client Registration: o Authorization Server gera o `client_id` UUID; o cliente não escolhe o próprio identificador. `client_uri`, quando informado, exige HTTPS.
+- Adicionado `src/editorial-mcp-oauth-routes.js` com endpoints `POST /oauth/register`, `POST /oauth/token` e `POST /oauth/revoke`, com respostas sem cache, validação de cliente e resource configurado.
+- As rotas OAuth foram montadas em `src/index.js` com limite de 30 requisições por IP/minuto.
+- Limites atuais: ainda não há `/oauth/authorize`, tela de consentimento, OAuth discovery metadata, protected resource metadata ou conexão do bearer validado ao transporte MCP. Portanto o cliente ainda não consegue completar o fluxo de conexão. O resource URL precisa ser configurado explicitamente em `EDITORIAL_MCP_RESOURCE_URL`; sem ele, troca de tokens falha fechada.
+- Testes do store de tokens cobrem troca de código, PKCE incorreto, rotação, reutilização, validação de scopes/resource e revogação. CI ainda precisa executar.
