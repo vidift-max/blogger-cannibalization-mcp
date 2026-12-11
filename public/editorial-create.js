@@ -615,7 +615,8 @@
             $('contentType').value = detail.draft.content_type;
             $('blogSelect').value = detail.draft.blog_id;
             $('claudeResponse').value = JSON.stringify(detail.draft.content_json, null, 2);
-            $('customCss').value = detail.draft.custom_css || '';\n            $('customCssPosition').value = detail.draft.custom_css_position || 'final';
+            $('customCss').value = detail.draft.custom_css || '';
+            $('customCssPosition').value = detail.draft.custom_css_position || 'final';
             $('customJs').value = detail.draft.custom_js || '';
             $('htmlDocument').value = detail.draft.rendered_html || '';
             validatedContent = detail.draft.content_json;
