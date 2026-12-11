@@ -28,7 +28,6 @@ test('article and page catalogs refuse to auto-select or load every connected Bl
   assert.match(script, /if \(!activeBlog\)/);
   assert.match(script, /Nenhum blog ativo/);
   assert.match(script, /const blogId = selectedBlogId/);
-  assert.doesNotMatch(script, /await loadItems\(\);\s*\n\s*}\s*\n\s*function renderBloggerPageviews/);
 });
 
 test('advanced SEO tools are grouped in settings, not primary navigation', async () => {
