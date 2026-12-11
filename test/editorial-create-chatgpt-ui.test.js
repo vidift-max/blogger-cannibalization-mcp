@@ -11,11 +11,18 @@ test('editorial creation screen presents ChatGPT research before the Claude brie
   assert.ok(chatgpt >= 0 && claude > chatgpt, 'ChatGPT research must precede the Claude briefing');
   assert.ok(researchResult > chatgpt && refreshClaude > researchResult && refreshClaude < claude,
     'the ChatGPT answer box and Claude refresh action must follow the ChatGPT prompt');
-  for (const id of ['researchDateMode', 'researchDate', 'researchLanguage', 'researchCategory', 'researchContentType', 'researchMarket', 'generateChatGptPrompt']) {
+  for (const id of ['researchDateMode', 'researchDateStart', 'researchDateEnd', 'researchLanguage', 'researchCategory', 'researchContentType', 'researchMarket', 'generateChatGptPrompt']) {
     assert.match(html, new RegExp('id="' + id + '"'));
   }
   assert.match(html, /PROMPT FINAL PARA CLAUDE|ChatGPT/);
+  assert.doesNotMatch(html, /value="specific"|specificDateWrap|id="researchDate"/);
+  assert.match(html, /id="editorialMcpEndpoint"/);
+  assert.match(html, /id="copyEditorialMcpEndpoint"/);
+  assert.match(html, /id="editorialMcpStatus"/);
   assert.match(html, /Monitoramento automático do feed/);
+  assert.match(s, /health\.configured === true/);
+  assert.match(s, /cole-o na conversa do ChatGPT/);
+  assert.match(s, /savedDateMode === 'specific' \? 'range'/);
   assert.match(html, /Selecione o Blogger de destino/);
   assert.match(html, /<select id="researchCategory">/);
   assert.match(html, /chatgptResearchResult/);
