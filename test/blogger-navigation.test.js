@@ -67,19 +67,15 @@ test('public dashboard no longer exposes development database migration controls
 });
 
 
-test('Blogger-style floating create action offers article and page and preserves selected blog', async () => {
+test('Blogger-style floating create action is scoped to article and page screens and preserves selected blog', async () => {
   const shell = await read('../public/blogger-shell.js');
   const create = await read('../public/editorial-create.js');
   const css = await read('../public/blogger-shell.css');
   assert.match(shell, /className='bc-fab-wrap'/);
   assert.match(shell, /class="bc-fab"[^>]*>\+/);
-  assert.match(shell, /editorial-create\.html\?type=article/);
-  assert.match(shell, /editorial-create\.html\?type=page/);
-  assert.match(shell, /aria-expanded/);
-  assert.match(shell, /closeFab=\(\)=>\{[^}]*aria-label','Criar conteúdo'/);
-  assert.match(shell, /aria-label',opening\?'Fechar opções de criação':'Criar conteúdo'/);
-  assert.match(shell, /aria-controls="bcCreateMenu"/);
-  assert.match(shell, /event\.key==='Escape'/);
+  assert.match(shell, /path === '\/articles\.html' \|\| path === '\/pages\.html'/);
+  assert.match(shell, /path === '\/articles\.html' \? 'article' : 'page'/);
+  assert.match(shell, /destination\.searchParams\.set\('type',createType\)/);
   assert.match(shell, /destination\.searchParams\.set\('blogId',selectedBlog\.value\)/);
   assert.match(create, /get\('blogId'\)/);
   assert.match(create, /knownBlogs\.some\(blog => String\(blog\.id\) === requestedBlogId\)/);
