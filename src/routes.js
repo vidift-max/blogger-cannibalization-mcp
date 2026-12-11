@@ -1524,7 +1524,7 @@ router.get('/editorial/research-sessions/:id', currentUser, async (req, res, nex
     const sessionId = parsePositiveBigIntId(req.params.id);
     const blogId = String(req.query?.blogId ?? '').trim();
     if (!sessionId) return res.status(400).json({ error: 'invalid_research_session_id' });
-    if (!/^[1-9]\\d*$/.test(blogId)) return res.status(400).json({ error: 'blog_selection_required' });
+    if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'blog_selection_required' });
     const result = await query(
       `SELECT id::text,blog_id::text,topic,content_type,selections,chatgpt_prompt,chatgpt_result,claude_prompt,status,created_at,updated_at
        FROM editorial_research_sessions
