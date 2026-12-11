@@ -129,23 +129,26 @@ function extractInlineStyleRules(html) {
   let elementIndex = 0;
   for (const token of tokenizeHtml(html)) {
     if (token.startsWith('<!--') || token.startsWith('<!')) continue;
-    const closing = /^<\\//.test(token);
-    const tagMatch = token.match(/^<\\/?\\s*([a-zA-Z][a-zA-Z0-9:-]*)/);
+    const closing = /^<\//.test(token);
+    const tagMatch = token.match(/^<\/?\s*([a-zA-Z][a-zA-Z0-9:-]*)/);
     if (!tagMatch) continue;
     const tag = tagMatch[1].toLowerCase();
     if (blockedTag) { if (closing && tag === blockedTag) blockedTag = null; continue; }
     if (!closing && BLOCKED_CONTENT.has(tag)) { if (!VOID_TAGS.has(tag)) blockedTag = tag; continue; }
     if (closing || !ALLOWED_TAGS.has(tag)) continue;
-    const attrSource = token.slice(tagMatch[0].length).replace(/\\/?\\s*>$/, '');
-    const styleMatch = attrSource.match(/\\bstyle\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s\"'=<>]+))/i);
+    const attrSource = token.slice(tagMatch[0].length).replace(/\/?\s*>$/, '');
+    const styleMatch = attrSource.match(/\bstyle\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>]+))/i);
     const id = 's' + (++elementIndex);
     if (styleMatch) {
-      const declarations = (styleMatch[1] ?? styleMatch[2] ?? styleMatch[3] ?? '').trim();
-      if (declarations && declarations.length <= 2000) rules.push('[data-editorial-root][data-editorial-inline-style=\"' + id + '\"],[data-editorial-root] [data-editorial-inline-style=\"' + id + '\"]{' + declarations + '}');
+      const declarations = decodeEntities(styleMatch[1] ?? styleMatch[2] ?? styleMatch[3] ?? '').trim();
+      if (declarations && declarations.length <= 2000) {
+        rules.push('[data-editorial-root][data-editorial-inline-style="' + id + '"],[data-editorial-root] [data-editorial-inline-style="' + id + '"]{' + declarations + '}');
+      }
     }
   }
   return { css: rules.join('\n'), count: rules.length };
 }
+
 export function extractEmbeddedEditorialAssets(input = {}) {
   const html = typeof input.html === 'string' ? input.html : '';
   if (!html.trim()) throw new Error('html_template_required');
