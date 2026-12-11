@@ -113,25 +113,40 @@ async function assertBloggerSyncSchemaReady() {
   }
 }
 
-async function refreshAndLoadCorpus(userId, selectedBlogId = null) {
-  // The editorial gate refreshes Blogger immediately before making a decision.
-  // If Blogger cannot be reached, the tool fails closed instead of treating
-  // stale data as a safe opportunity.
-  let refreshTarget = null;
-  if (selectedBlogId != null) {
-    const selected = await dbQuery(
-      'SELECT blogger_blog_id FROM blogs WHERE user_id=$1 AND id=$2',
-      [userId, selectedBlogId]
-    );
-    if (!selected.rowCount || !selected.rows[0].blogger_blog_id) {
-      const error = new Error('selected_blog_not_found');
-      error.code = 'EDITORIAL_SELECTED_BLOG_NOT_FOUND';
-      throw error;
-    }
-    refreshTarget = String(selected.rows[0].blogger_blog_id);
+async function getActiveSelectedBlog(userId) {
+  const selected = await dbQuery(
+    'SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$1',
+    [userId]
+  );
+  if (!selected.rowCount || !selected.rows[0].blog_id) {
+    const error = new Error('active_selected_blog_required');
+    error.code = 'EDITORIAL_ACTIVE_BLOG_REQUIRED';
+    throw error;
   }
-  const sync = await refreshBloggerCatalog(userId, refreshTarget);
-  const loaded = await loadCorpus(userId, selectedBlogId);
+  const blog = await dbQuery(
+    'SELECT id, blogger_blog_id, name, url FROM blogs WHERE id=$1 AND user_id=$2',
+    [selected.rows[0].blog_id, userId]
+  );
+  if (!blog.rowCount || !blog.rows[0].blogger_blog_id) {
+    const error = new Error('active_selected_blog_not_found');
+    error.code = 'EDITORIAL_ACTIVE_BLOG_NOT_FOUND';
+    throw error;
+  }
+  return blog.rows[0];
+}
+
+async function refreshAndLoadCorpus(userId, selectedBlogId = null) {
+  // MCP access is always restricted to the one blog selected in the app.
+  // An explicit blog_id is accepted only when it matches that active selection.
+  const active = await getActiveSelectedBlog(userId);
+  if (selectedBlogId != null && String(selectedBlogId) !== String(active.id)) {
+    const error = new Error('requested_blog_is_not_active');
+    error.code = 'EDITORIAL_BLOG_NOT_ACTIVE';
+    throw error;
+  }
+  const scopedBlogId = String(active.id);
+  const sync = await refreshBloggerCatalog(userId, String(active.blogger_blog_id));
+  const loaded = await loadCorpus(userId, scopedBlogId);
   return { ...loaded, sync, refreshed_at: new Date().toISOString() };
 }
 
@@ -184,8 +199,9 @@ function createServer() {
     inputSchema: {}
   }, async () => {
     const userId = editorialMcpUserId();
-    const { blogs } = await loadCorpus(userId);
-    return result({ total: blogs.length, blogs });
+    const active = await getActiveSelectedBlog(userId);
+    const { blogs } = await loadCorpus(userId, String(active.id));
+    return result({ total: blogs.length, selected_blog_id: String(active.id), blogs });
   });
 
   server.registerTool('get_sync_status', {
@@ -194,19 +210,20 @@ function createServer() {
     inputSchema: {}
   }, async () => {
     const userId = editorialMcpUserId();
+    const active = await getActiveSelectedBlog(userId);
     const [blogs, runs] = await Promise.all([
       dbQuery(
         `SELECT id, blogger_blog_id, name, synced_at, sync_status,
                 sync_started_at, last_successful_sync_at, last_sync_error,
                 sync_attempts, last_sync_posts_count, last_sync_pages_count
-         FROM blogs WHERE user_id=$1 ORDER BY name ASC`, [userId]),
+         FROM blogs WHERE user_id=$1 AND id=$2 ORDER BY name ASC`, [userId, active.id]),
       dbQuery(
         `SELECT r.id, r.blog_id, b.name AS blog_name, r.status,
                 r.started_at, r.finished_at, r.posts_seen, r.pages_seen,
                 r.error_message
          FROM sync_runs r
          LEFT JOIN blogs b ON b.id=r.blog_id AND b.user_id=r.user_id
-         WHERE r.user_id=$1 ORDER BY r.started_at DESC LIMIT 30`, [userId])
+         WHERE r.user_id=$1 AND r.blog_id=$2 ORDER BY r.started_at DESC LIMIT 30`, [userId, active.id])
     ]);
     return result({ blogs: blogs.rows, recent_runs: runs.rows });
   });
@@ -217,7 +234,11 @@ function createServer() {
     inputSchema: { blog_id: z.string().min(1).max(200).optional() }
   }, async ({ blog_id }) => {
     const userId = editorialMcpUserId();
-    const refreshed = await refreshBloggerCatalog(userId, blog_id || null);
+    const active = await getActiveSelectedBlog(userId);
+    if (blog_id && String(blog_id) !== String(active.blogger_blog_id)) {
+      return result({ error: 'requested_blog_is_not_active', selected_blog_id: String(active.id) });
+    }
+    const refreshed = await refreshBloggerCatalog(userId, String(active.blogger_blog_id));
     return result(refreshed);
   });
 
@@ -302,9 +323,9 @@ function createServer() {
     return result({
       refreshed_at,
       freshness,
-      editorial_decision_safe: freshness.status === 'fresh' && syncMatchesCatalog(sync, blogs),
-      sync_complete: syncMatchesCatalog(sync, blogs),
-      warning: syncMatchesCatalog(sync, blogs) ? editorialUseWarning(freshness.status) : 'Blogger catalog sync is incomplete. Do not rely on this editorial result.',
+      editorial_decision_safe: freshness.status === 'fresh' && syncMatchesCatalog(sync, blogs, blogs[0]?.id),
+      sync_complete: syncMatchesCatalog(sync, blogs, blogs[0]?.id),
+      warning: syncMatchesCatalog(sync, blogs, blogs[0]?.id) ? editorialUseWarning(freshness.status) : 'Blogger catalog sync is incomplete. Do not rely on this editorial result.',
       classification: brief.cannibalization_findings.some(item => item.risk === 'HIGH')
         ? 'possible_cannibalization'
         : brief.relevant_documents.length ? 'partial_overlap_or_human_review' : 'new_opportunity_candidate',
@@ -325,7 +346,7 @@ function createServer() {
     const brief = buildEditorialBrief({ corpus, query: topic, sourceTitle: source_title || '', limit: 12 });
     const highRisk = brief.cannibalization_findings.some(item => item.risk === 'HIGH');
     const freshness = corpusFreshness(blogs);
-    const syncComplete = syncMatchesCatalog(sync, blogs);
+    const syncComplete = syncMatchesCatalog(sync, blogs, blogs[0]?.id);
     return result({
       refreshed_at,
       opportunity: highRisk ? 'possible_cannibalization'
@@ -436,8 +457,8 @@ export async function handleReadOnlyEditorialFeed(req, res) {
       read_only: true,
       refreshed_at,
       freshness,
-      editorial_decision_safe: freshness.status === 'fresh' && syncMatchesCatalog(sync, blogs),
-      sync_complete: syncMatchesCatalog(sync, blogs),
+      editorial_decision_safe: freshness.status === 'fresh' && syncMatchesCatalog(sync, blogs, blogs[0]?.id),
+      sync_complete: syncMatchesCatalog(sync, blogs, blogs[0]?.id),
       sync_summary: {
         total_blogs: blogs.length,
         discovered_blogs: Number(sync?.discovered_blogs || 0),
