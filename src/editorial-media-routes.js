@@ -140,7 +140,7 @@ editorialMediaRouter.post('/upload', currentUser, requireCsrf, parseMediaUpload,
   const slotConfirmed = slot === 'inline' && req.body?.slotConfirmed === 'true';
   if (!['hero', 'inline'].includes(slot)) return res.status(400).json({ error: 'editorial_media_slot_invalid' });
   if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'editorial_media_blog_required' });
-  if (draftId && !/^[1-9]\d*$/.test(draftId)) return res.status(400).json({ error: 'editorial_media_draft_invalid' });
+  if (!draftId || !/^[1-9]\d*$/.test(draftId)) return res.status(400).json({ error: 'editorial_media_draft_required' });
   if (!altText || altText.length > 500) return res.status(400).json({ error: 'editorial_media_alt_required' });
   if (!req.file?.buffer?.length) return res.status(400).json({ error: 'editorial_media_file_required' });
   if (req.file.size > MAX_BYTES) return res.status(413).json({ error: 'editorial_media_file_too_large' });
