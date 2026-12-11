@@ -37,13 +37,13 @@ Extrair e normalizar:
 - tratar marcação que apareça dentro de script/style como conteúdo bloqueado, nunca como nós HTML reais; o tokenizer deve respeitar aspas ao localizar o fim das tags;
 - responsividade: breakpoints e regras de adaptação, sem reter CSS bruto;
 - componentes: carrossel, quiz, abas, chips, disclosure, calculadora, FAQ, sumário, tabelas, galeria e demais padrões reconhecidos;
-- requisitos e dependências de JavaScript, sem reter scripts nem executá-los;
+- requisitos e dependências de JavaScript; extrair separadamente blocos `<script>` incorporados que não sejam JSON-LD/importmap, sem executá-los; referências externas são apenas inventariadas;
 - semântica, acessibilidade e padrões SEO estruturais;
 - dependências não reconhecidas que precisam de revisão humana.
 
-Não persistir HTML original, textos editoriais, títulos, parágrafos, links, URLs de origem, URLs de imagens, scripts ou CSS/JS bruto do modelo. A estrutura normalizada pode manter somente tags permitidas, classes/atributos estruturais aprovados, relações hierárquicas, configurações abstratas e hashes. Não coletar conteúdo textual dos nós.
+Não persistir HTML original, textos editoriais, títulos, parágrafos, links, URLs de origem ou URLs de imagens. A estrutura normalizada mantém somente tags permitidas, classes/atributos estruturais aprovados, relações hierárquicas, configurações abstratas e hashes; não coleta conteúdo textual dos nós. CSS e JavaScript incorporados são extraídos em memória e enviados separadamente à biblioteca global, nunca gravados dentro da versão da arquitetura. Só são ativados se passarem integralmente pela validação de segurança; caso contrário, a arquitetura ainda pode ser salva, mas os ativos ficam pendentes de revisão. O código nunca é executado pela captura nem pela prévia.
 
-A análise deve ser offline, sem executar scripts, carregar recursos remotos, seguir links ou fazer requisições para URLs contidas no HTML. Limitar bytes, nós, profundidade, atributos, quantidade de componentes e tempo. Tratar o HTML como entrada não confiável.
+A análise deve ser offline, sem executar scripts, carregar recursos remotos, seguir links ou fazer requisições para URLs contidas no HTML. Arquivos externos referenciados por `<link>` ou `<script src>` são identificados como dependências, mas seus conteúdos não são baixados automaticamente. Limitar bytes, nós, profundidade, atributos, quantidade de componentes e tempo. Tratar o HTML como entrada não confiável.
 
 ## A.2 Segunda imagem: slot no meio do conteúdo
 
@@ -82,9 +82,9 @@ Não afirmar que um componente está funcional só porque foi detectado. A extra
 
 ## C. Biblioteca global CSS/JS
 
-CSS e JavaScript são geridos separadamente, versionados e reutilizados entre artigos e páginas dos blogs conectados à conta. Não solicitar CSS/JS por artigo. Componentes globais só podem ser ativados quando implementados, testados e compatíveis com a versão da arquitetura.
+CSS e JavaScript são geridos separadamente, versionados e reutilizados entre artigos e páginas dos blogs conectados à conta. Na importação do HTML modelo, os blocos `<style>` e scripts inline executáveis são separados automaticamente; se aprovados pelos validadores, são salvos como uma nova versão global na mesma operação de salvar arquitetura. O usuário não precisa copiar os códigos para caixas separadas. CSS/JS não são armazenados na estrutura arquitetural. Referências externas são identificadas, não baixadas, e precisam de uma etapa de aquisição segura específica; um endereço de arquivo não equivale ao conteúdo desse arquivo. Não solicitar CSS/JS por artigo. Componentes globais só podem ser ativados quando implementados, testados e compatíveis com a versão da arquitetura.
 
-O JavaScript não deve ser executado na prévia isolada. O pacote para Blogger separa HTML individual de CSS/JS globais. Não copiar CSS/JS do modelo original.
+O JavaScript não deve ser executado na prévia isolada. O pacote para Blogger separa HTML individual de CSS/JS globais. A extração automática não significa que recursos externos foram capturados.
 
 ## D. Prompts ChatGPT e Claude
 
