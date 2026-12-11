@@ -196,11 +196,25 @@
     $('validationPreview').hidden = true;
   }
   $('chatgptResearchResult').addEventListener('input', updateCombinedPromptCopyState);
-  $('blogSelect').addEventListener('change', () => {
-    // A prompt, research response or preview belongs to exactly one selected Blogger.
+  $('blogSelect').addEventListener('change', async () => {
+    // A prompt, research response or preview belongs to exactly one persisted Blogger.
     invalidateEditorialSelectionState('Blogger alterado.');
-    refreshFeedMonitor();
-    loadResearchSessionHistory();
+    const selectedBlogId = $('blogSelect').value;
+    if (!selectedBlogId) {
+      refreshFeedMonitor();
+      loadResearchSessionHistory();
+      return;
+    }
+    $('feedMonitorStatus').textContent = 'Salvando Blogger selecionado…';
+    try {
+      await api('/blogs/selected', { blogId: selectedBlogId }, 'PUT');
+      await refreshFeedMonitor();
+      await loadResearchSessionHistory();
+    } catch (error) {
+      $('feedMonitorStatus').textContent = error.message +
+        ' A seleção não foi confirmada no servidor; atualize a página antes de continuar.';
+      $('generateChatGptPrompt').disabled = true;
+    }
   });
   for (const id of ['topic','contentType','researchDateMode','researchDate','researchLanguage','researchCategory','researchContentType','researchMarket','researchExtra']) {
     const control = $(id);
@@ -242,10 +256,18 @@
         option.dataset.blogUrl = blog.url || '';
         select.appendChild(option);
       }
-      // The floating Blogger-style create action carries the selected blog across navigation.
+      // Restore the account-level selection. A Blogger-style create link may
+      // request a different owned blog; persist that choice before using it.
       const requestedBlogId = new URLSearchParams(window.location.search).get('blogId');
-      if (requestedBlogId && knownBlogs.some(blog => String(blog.id) === requestedBlogId)) {
-        select.value = requestedBlogId;
+      const validRequested = requestedBlogId &&
+        knownBlogs.some(blog => String(blog.id) === requestedBlogId);
+      const savedBlogId = data.selectedBlogId == null ? '' : String(data.selectedBlogId);
+      const desiredBlogId = validRequested ? requestedBlogId : savedBlogId;
+      if (desiredBlogId && knownBlogs.some(blog => String(blog.id) === desiredBlogId)) {
+        select.value = desiredBlogId;
+        if (desiredBlogId !== savedBlogId) {
+          await api('/blogs/selected', { blogId: desiredBlogId }, 'PUT');
+        }
       }
     } catch { $('packageStatus').textContent = 'Não foi possível carregar os blogs. Atualize a página e tente novamente.'; }
     await refreshFeedMonitor();
