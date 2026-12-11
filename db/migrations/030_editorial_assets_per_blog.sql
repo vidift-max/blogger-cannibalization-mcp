@@ -1,5 +1,5 @@
 -- Scope reusable HTML architecture and automatically extracted CSS/JS to the selected Blogger.
--- Existing account-wide versions are assigned to the account's current selection.
+-- Existing account-wide versions are assigned to the account's current selection. The migration fails closed if any legacy row cannot be assigned.
 ALTER TABLE editorial_html_architecture_versions ADD COLUMN IF NOT EXISTS blog_id BIGINT;
 UPDATE editorial_html_architecture_versions a SET blog_id=s.blog_id
 FROM editorial_selected_blogs s WHERE s.user_id=a.user_id AND a.blog_id IS NULL;
@@ -7,6 +7,16 @@ FROM editorial_selected_blogs s WHERE s.user_id=a.user_id AND a.blog_id IS NULL;
 ALTER TABLE editorial_asset_library_versions ADD COLUMN IF NOT EXISTS blog_id BIGINT;
 UPDATE editorial_asset_library_versions a SET blog_id=s.blog_id
 FROM editorial_selected_blogs s WHERE s.user_id=a.user_id AND a.blog_id IS NULL;
+
+DO $
+BEGIN
+  IF EXISTS (SELECT 1 FROM editorial_html_architecture_versions WHERE blog_id IS NULL)
+     OR EXISTS (SELECT 1 FROM editorial_asset_library_versions WHERE blog_id IS NULL) THEN
+    RAISE EXCEPTION 'Cannot scope legacy editorial assets: select a Blogger for every account with existing versions, then rerun migration 030';
+  END IF;
+END $;
+
+CREATE UNIQUE INDEX IF NOT EXISTS blogs_id_user_id_key ON blogs(id,user_id);
 
 ALTER TABLE editorial_html_architecture_versions
   DROP CONSTRAINT IF EXISTS editorial_html_architecture_versions_user_id_version_no_key;
