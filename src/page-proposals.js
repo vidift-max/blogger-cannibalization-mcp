@@ -262,6 +262,7 @@ export function createPageProposalsRouter({ pool, query, currentUser, requireCsr
       const selected=await query(
         `SELECT pb.*,p.blogger_page_id,p.title,p.url,b.blogger_blog_id FROM page_backups pb
          JOIN pages p ON p.id=pb.page_id JOIN blogs b ON b.id=p.blog_id
+         JOIN editorial_selected_blogs selected ON selected.user_id=p.user_id AND selected.blog_id=p.blog_id
          WHERE pb.id=$1 AND pb.user_id=$2 AND p.user_id=$2 AND b.user_id=$2`,[id,req.user.id]);
       if(!selected.rowCount)return res.status(404).json({error:'page_backup_not_found'});
       row=selected.rows[0];
