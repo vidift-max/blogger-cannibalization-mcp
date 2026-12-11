@@ -92,3 +92,13 @@ Este documento separa funcionalidades existentes de requisitos ainda pendentes. 
 - Hero só é classificado quando há sinal explícito (classe de Hero/featured/main-image, fetchpriority high ou data-editorial-slot permitido). A primeira imagem não classificada depois de um Hero reconhecido é marcada como candidata inline, não como certeza. Sem sinal de Hero, nenhuma imagem é promovida silenciosamente.
 - Testes adicionados para atributo contendo `>`, marcação falsa dentro de script, posição exata de imagens e ausência de inferência indevida de Hero.
 - Ainda é necessário validar a montagem real desses caminhos no renderer e revisar HTML malformado/auto-fechamento de elementos em casos reais. Não há confirmação de execução local/CI neste commit.
+
+
+## Atualização — resolução segura de slots estruturais de imagem
+
+- Foi adicionada a função `resolveEditorialArchitectureImageSlot`: ela percorre exclusivamente o caminho estrutural salvo e só aceita o nó exato `img`; não procura outra imagem quando o caminho está inválido ou desatualizado.
+- A função devolve somente classes e atributos de apresentação permitidos (dimensões, loading, decoding, fetchpriority e marcador editorial), sem URLs, ALT ou texto do modelo.
+- Foram adicionados testes para Hero, candidato inline, metadados permitidos, caminhos inexistentes, caminhos que apontam para outro elemento e papéis inválidos.
+- Esta etapa é uma proteção de base, não a integração final: o renderizador ainda não recebe os dois assets persistidos (Hero e imagem intermediária), e os caminhos ainda não são usados para injetar esses arquivos na prévia/HTML. Não apresentar a funcionalidade de upload ou posicionamento como concluída.
+- Próxima etapa técnica: implementar o registro durável de mídia por usuário/rascunho, endpoints de upload/associação com autorização, depois passar os dois assets ao renderizador e substituir somente os slots confirmados. Se não existir slot Hero ou slot inline claro, exigir escolha explícita em vez de inserir em posição presumida.
+- Os testes foram adicionados ao repositório; a execução local/CI ainda precisa ser confirmada.
