@@ -13,7 +13,13 @@ const OAUTH_ERROR_STATUS = {
   server_error: 500
 };
 
-function escapeHtml(value) {\n  return String(value ?? '').replace(/[&<>\"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' })[char]);\n}\n\nfunction sendOAuthError(res, error, status) {
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[char]);
+}
+
+function sendOAuthError(res, error, status) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Pragma', 'no-cache');
   return res.status(status || OAUTH_ERROR_STATUS[error] || 400)
