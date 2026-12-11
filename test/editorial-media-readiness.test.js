@@ -95,3 +95,16 @@ test('media upload sanitizes image metadata and requires a saved draft attachmen
   assert.match(routes, /body: image\.buffer/);
   assert.match(routes, /image\.byteSize, image\.width, image\.height/);
 });
+
+
+test('media asset deletion is owner-scoped and removes the durable object before metadata', async () => {
+  const routes = await readFile(new URL('../src/editorial-media-routes.js', import.meta.url), 'utf8');
+  const ui = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  assert.match(routes, /delete\('\/assets\/:assetId', currentUser, requireCsrf/);
+  assert.match(routes, /WHERE id=\$1 AND user_id=\$2 LIMIT 1/);
+  assert.match(routes, /status='deleting'/);
+  assert.match(routes, /deleteEditorialMediaObject\(\{ config: getEditorialMediaStorageConfig\(\), objectKey: asset\.object_key \}\)/);
+  assert.match(routes, /DELETE FROM editorial_media_assets WHERE id=\$1 AND user_id=\$2/);
+  assert.match(ui, /Remover imagem/);
+  assert.match(ui, /method: 'DELETE'/);
+});
