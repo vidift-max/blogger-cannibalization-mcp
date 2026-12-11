@@ -282,3 +282,16 @@ test('preview applies the selected per-draft CSS position without executing Java
   assert.match(script, /preview\.globalCss/);
   assert.doesNotMatch(script, /preview\.globalJs/);
 });
+
+
+test('HTML model import extracts embedded CSS and JavaScript automatically into the shared library flow', () => {
+  const html = readFileSync(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
+  const js = readFileSync(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  assert.match(html, /o sistema extrai automaticamente os blocos CSS e JavaScript incorporados/i);
+  assert.match(html, /não precisa copiar esses códigos do Claude/i);
+  assert.match(js, /pendingExtractedAssets = data\.extractedAssets/);
+  assert.match(js, /globalCss/);
+  assert.match(js, /globalJs/);
+  assert.match(js, /data\.globalAssets\?\.saved/);
+  assert.match(js, /loadGlobalAssetLibrary\(\)/);
+});
