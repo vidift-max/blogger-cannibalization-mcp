@@ -127,6 +127,8 @@ export function extractEmbeddedEditorialAssets(input = {}) {
   const cssBlocks = [];
   const jsBlocks = [];
   const rawTextTags = new Set(['script','style','textarea','title','xmp','noembed','noframes']);
+  let externalCssRequiresManualSource = false;
+  let externalJsRequiresManualSource = false;
   let cursor = 0;
   while (cursor < html.length) {
     const open = html.indexOf('<', cursor);
@@ -153,6 +155,9 @@ export function extractEmbeddedEditorialAssets(input = {}) {
       continue;
     }
     const tag = match[1].toLowerCase();
+    const attributes = token.slice(match[0].length, -1);
+    if (tag === 'link' && /\\brel\\s*=\\s*["']?stylesheet\\b/i.test(attributes)) externalCssRequiresManualSource = true;
+    if (tag === 'script' && /\\bsrc\\s*=/i.test(attributes)) externalJsRequiresManualSource = true;
     if (!rawTextTags.has(tag) || /\\/\\s*>$/.test(token)) {
       cursor = endTag + 1;
       continue;
@@ -162,7 +167,6 @@ export function extractEmbeddedEditorialAssets(input = {}) {
     const close = closePattern.exec(html);
     if (!close) break;
     const body = html.slice(endTag + 1, close.index).trim();
-    const attributes = token.slice(match[0].length, -1);
     if (tag === 'style') {
       const type = (attributes.match(/\\btype\\s*=\\s*["']?([^\\s"'>]+)/i) || [])[1];
       if ((!type || type.toLowerCase() === 'text/css') && body) cssBlocks.push(body);
@@ -183,8 +187,8 @@ export function extractEmbeddedEditorialAssets(input = {}) {
     js_block_count: jsBlocks.length,
     css_char_count: css.length,
     js_char_count: js.length,
-    external_css_requires_manual_source: /<link\\b(?=[^>]*\\brel\\s*=\\s*(?:["']stylesheet["']|stylesheet\\b))[^>]*>/i.test(html),
-    external_js_requires_manual_source: [...html.matchAll(/<script\\b([^>]*)>/gi)].some(match => /\\bsrc\\s*=/i.test(match[1] || '')),
+    external_css_requires_manual_source: externalCssRequiresManualSource,
+    external_js_requires_manual_source: externalJsRequiresManualSource,
     source_code_stored: false,
     external_resources_fetched: false
   };
