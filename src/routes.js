@@ -2476,36 +2476,79 @@ router.get('/blogs', currentUser, async (req, res, next) => {
     const saved = [];
 
     for (const b of blogs) {
-      const r = await query(
-        `INSERT INTO blogs(
-          user_id,
-          blogger_blog_id,
-          name,
-          url
-        )
-        VALUES($1,$2,$3,$4)
-        ON CONFLICT(user_id,blogger_blog_id)
-        DO UPDATE SET
-          name=EXCLUDED.name,
-          url=EXCLUDED.url
-        RETURNING id,blogger_blog_id,name,url`,
-        [
-          req.user.id,
-          b.blogger_blog_id,
-          b.name,
-          b.url
-        ]
+      const result = await query(
+        `INSERT INTO blogs(user_id,blogger_blog_id,name,url)
+         VALUES($1,$2,$3,$4)
+         ON CONFLICT(user_id,blogger_blog_id)
+         DO UPDATE SET name=EXCLUDED.name,url=EXCLUDED.url
+         RETURNING id,blogger_blog_id,name,url`,
+        [req.user.id, b.blogger_blog_id, b.name, b.url]
       );
-
-      saved.push(r.rows[0]);
+      saved.push(result.rows[0]);
     }
 
-    res.json({ blogs: saved });
-  } catch (e) {
-    next(e);
+    const selected = await query(
+      'SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$1 LIMIT 1',
+      [req.user.id]
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({
+      blogs: saved,
+      selectedBlogId: selected.rows[0]?.blog_id ? String(selected.rows[0].blog_id) : null
+    });
+  } catch (error) {
+    if (error.code === '42P01') {
+      return res.status(503).json({ error: 'selected_blog_schema_pending' });
+    }
+    next(error);
   }
 });
 
+router.put('/blogs/selected', currentUser, requireCsrf, async (req, res, next) => {
+  try {
+    const blogId = String(req.body?.blogId || '');
+    if (!/^[1-9]\\d*$/.test(blogId)) {
+      return res.status(400).json({ error: 'invalid_blog_id' });
+    }
+    const owned = await query(
+      'SELECT id FROM blogs WHERE id=$1 AND user_id=$2 LIMIT 1',
+      [blogId, req.user.id]
+    );
+    if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
+
+    const selected = await query(
+      `INSERT INTO editorial_selected_blogs(user_id,blog_id)
+       VALUES($1,$2)
+       ON CONFLICT(user_id) DO UPDATE
+       SET blog_id=EXCLUDED.blog_id,updated_at=now()
+       RETURNING blog_id`,
+      [req.user.id, blogId]
+    );
+
+    // Revoke old-blog grants permanently. Token validation also compares the
+    // current selection, so a selection change fails closed immediately.
+    await query(
+      `UPDATE editorial_mcp_refresh_tokens
+       SET revoked_at=COALESCE(revoked_at,now())
+       WHERE user_id=$1 AND blog_id<>$2 AND revoked_at IS NULL`,
+      [req.user.id, blogId]
+    );
+    await query(
+      `UPDATE editorial_mcp_access_tokens
+       SET revoked_at=COALESCE(revoked_at,now())
+       WHERE user_id=$1 AND blog_id<>$2 AND revoked_at IS NULL`,
+      [req.user.id, blogId]
+    );
+
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ selectedBlogId: String(selected.rows[0].blog_id), reauthorizationRequiredForPreviousBlog: true });
+  } catch (error) {
+    if (error.code === '42P01') {
+      return res.status(503).json({ error: 'selected_blog_schema_pending' });
+    }
+    next(error);
+  }
+});
 
 
 /*
