@@ -204,3 +204,14 @@ Este documento separa funcionalidades existentes de requisitos ainda pendentes. 
 - Os workflows `Verified Database Export`, `Protected Export Validation`, `Docker Image Build` e `Dependency Security Audit` concluíram com sucesso nesse mesmo commit.
 - As falhas anteriores foram corrigidas: regex de ID no consent store, retorno booleano de PKCE inválido, expectativa do teste para o MCP fail-closed e duas regexes inválidas no teste de slots de imagem.
 - Isso valida a suíte automatizada da branch, não valida uma conexão real ChatGPT/Claude nem autoriza produção. OAuth HTTP completo e integração MCP request-scoped continuam pendentes.
+
+## MCP OAuth — ciclo de tokens e endpoints incrementais
+
+- Implementado `src/editorial-mcp-oauth-tokens.js`: troca de authorization code com PKCE S256 e uso único, access token TTL de 10 minutos, refresh token TTL de 30 dias, rotação de refresh, detecção de reutilização, validação por resource/scopes e revogação.
+- Access e refresh tokens são opacos; somente hashes SHA-256 são persistidos. Access tokens e refresh tokens compartilham `family_id`, permitindo revogar somente a família comprometida.
+- Migration 025 foi reconstruída e conferida após detectar corrupção na edição anterior. A tabela `editorial_mcp_access_tokens` inclui `family_id UUID NOT NULL` e mantém FK composta para ownership do Blogger. Migration continua não aplicada em produção.
+- Dynamic Client Registration agora gera `client_id` UUID no servidor; `client_uri` exige HTTPS.
+- Adicionados endpoints `POST /oauth/register`, `POST /oauth/token`, `POST /oauth/revoke` em `src/editorial-mcp-oauth-routes.js`, montados em `src/index.js` com rate limit 30/IP/minuto.
+- Testes adicionados para token exchange, PKCE incorreto, refresh rotation/reuse, scope/resource e revogação; teste de schema confirma family_id.
+- **Ainda não é conexão OAuth completa:** faltam `/oauth/authorize`, tela de consentimento e seleção de Blogger, discovery metadata, protected-resource metadata e integração do bearer token validado com o transporte MCP. `EDITORIAL_MCP_RESOURCE_URL` precisa ser configurado explicitamente antes de trocar tokens.
+- CI para estes commits ainda não foi confirmada nesta verificação. Não aplicar migration, fazer deploy ou habilitar produção.
