@@ -194,8 +194,8 @@ function createServer() {
   );
 
   server.registerTool('list_blogs', {
-    title: 'List connected Blogger blogs',
-    description: 'Lists all Blogger blogs owned by the authenticated editorial account and their latest sync state.',
+    title: 'Get active Blogger blog',
+    description: 'Returns only the one Blogger blog currently selected in the app for this authenticated user.',
     inputSchema: {}
   }, async () => {
     const userId = editorialMcpUserId();
@@ -243,8 +243,8 @@ function createServer() {
   });
 
   server.registerTool('search_editorial_catalog', {
-    title: 'Search the nine-blog editorial catalog',
-    description: 'Searches the synchronized articles and pages across every blog belonging to the authenticated editorial account.',
+    title: 'Search the active Blogger editorial catalog',
+    description: 'Searches only the synchronized articles and pages of the one active blog selected in the app.',
     inputSchema: {
       query: z.string().min(1).max(500),
       limit: z.number().int().min(1).max(MAX_RESULTS).optional()
@@ -288,7 +288,7 @@ function createServer() {
 
   server.registerTool('find_related_articles', {
     title: 'Find related editorial documents',
-    description: 'Finds related documents across all connected blogs using title, body, and label evidence.',
+    description: 'Finds related documents only within the active selected blog using title, body, and label evidence.',
     inputSchema: {
       document_id: z.string().min(1).max(30),
       document_type: z.enum(['article', 'page']),
@@ -310,7 +310,7 @@ function createServer() {
 
   server.registerTool('check_cannibalization', {
     title: 'Check a candidate topic for cannibalization',
-    description: 'Compares a proposed article topic/title with the full synchronized catalog and explains evidence of overlap.',
+    description: 'Compares a proposed topic/title only with the active selected blog catalog and explains evidence of overlap.',
     inputSchema: {
       query: z.string().min(1).max(500),
       title: z.string().max(300).optional()
