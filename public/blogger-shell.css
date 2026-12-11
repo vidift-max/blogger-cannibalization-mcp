@@ -29,7 +29,7 @@ body{padding:0!important;margin:0!important;background:var(--bc-bg)!important;co
 
 
 /* Blogger-inspired floating create action */
-.bc-fab-wrap{position:fixed;left:24px;right:auto;bottom:24px;z-index:60;display:grid;justify-items:end;gap:12px}
+.bc-fab-wrap{position:fixed;left:auto;right:24px;bottom:24px;z-index:60;display:grid;justify-items:end;gap:12px}
 .bc-fab{width:58px;height:58px;border:0;border-radius:50%;display:grid;place-items:center;background:var(--bc-orange);color:#fff;font-size:34px;font-weight:400;line-height:1;box-shadow:0 5px 18px rgba(178,83,20,.3);cursor:pointer;transition:transform .16s,box-shadow .16s}
 .bc-fab:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(178,83,20,.36)}
 .bc-fab:focus-visible,.bc-fab-menu a:focus-visible{outline:3px solid #175cd3;outline-offset:3px}
@@ -38,5 +38,5 @@ body{padding:0!important;margin:0!important;background:var(--bc-bg)!important;co
 .bc-fab-menu a{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:9px;color:#30343a;text-decoration:none;font-size:14px;font-weight:650}
 .bc-fab-menu a:hover{background:#fff1e7;color:#a94b0b}
 .bc-fab-menu a span{width:20px;text-align:center;color:var(--bc-orange);font-size:18px}
-@media(max-width:640px){.bc-fab-wrap{left:17px;right:auto;bottom:max(18px,env(safe-area-inset-bottom));gap:10px}.bc-fab{width:56px;height:56px}.bc-fab-menu{min-width:178px}}
+@media(max-width:640px){.bc-fab-wrap{left:auto;right:17px;bottom:max(18px,env(safe-area-inset-bottom));gap:10px}.bc-fab{width:56px;height:56px}.bc-fab-menu{min-width:178px}}
 @media(prefers-reduced-motion:reduce){.bc-fab{transition:none}}
