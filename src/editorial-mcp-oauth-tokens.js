@@ -197,12 +197,15 @@ export function createEditorialMcpTokenStore({ query }) {
         return true;
       }
       const access = await query(
-        `UPDATE editorial_mcp_access_tokens
-         SET revoked_at=COALESCE(revoked_at,now())
-         WHERE token_hash=$1 AND client_id=$2 RETURNING token_hash`,
+        `SELECT family_id FROM editorial_mcp_access_tokens
+         WHERE token_hash=$1 AND client_id=$2 LIMIT 1`,
         [tokenHash, clientId]
       );
-      return Boolean(access.rowCount);
+      if (access.rowCount) {
+        await revokeFamily(access.rows[0].family_id);
+        return true;
+      }
+      return false;
     }
   };
 }
