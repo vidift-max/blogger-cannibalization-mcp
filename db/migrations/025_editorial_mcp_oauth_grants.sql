@@ -1,6 +1,10 @@
 -- Per-user, per-client OAuth grants for the read-only editorial MCP.
 -- Additive only. Do not apply to production without a separate approval checkpoint.
 -- Access tokens and authorization codes are stored as SHA-256 hashes, never plaintext.
+-- Required before the composite ownership foreign keys below are created.
+CREATE UNIQUE INDEX IF NOT EXISTS blogs_id_user_id_unique_idx
+  ON blogs(id, user_id);
+
 CREATE TABLE IF NOT EXISTS editorial_mcp_user_settings (
   user_id BIGINT PRIMARY KEY REFERENCES app_users(id) ON DELETE CASCADE,
   external_connections_enabled BOOLEAN NOT NULL DEFAULT FALSE,
