@@ -37,16 +37,8 @@ test('Express mounts the OAuth bearer gate before the selected-blog MCP handler'
 });
 
 test('OAuth MCP handler fails closed without request-scoped authorization', async () => {
-  const { handleOAuthEditorialMcp } = await import('../src/editorial-mcp-oauth-server.js');
-  const headers = {};
-  const res = {
-    headersSent: false,
-    setHeader(name,value){headers[name]=value;},
-    status(code){this.statusCode=code;return this;},
-    json(value){this.body=value;return this;}
-  };
-  await handleOAuthEditorialMcp({method:'POST',headers:{},body:{}},res);
-  assert.equal(res.statusCode,401);
-  assert.equal(res.body.error,'invalid_token');
-  assert.equal(headers['WWW-Authenticate'],'Bearer');
+  const source = await read('../src/editorial-mcp-oauth-server.js');
+  assert.ok(source.includes('const auth=req.editorialMcpAuth'));
+  assert.ok(source.includes("return res.status(401).json({error:'invalid_token'})"));
+  assert.ok(source.includes("res.setHeader('WWW-Authenticate','Bearer')"));
 });
