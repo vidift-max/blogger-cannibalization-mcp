@@ -56,3 +56,17 @@ test('editorial workspace restores and persists the account Blogger selection', 
   assert.match(script, /api\('\/blogs\/selected', \{ blogId: selectedBlogId \}, 'PUT'\)/);
   assert.match(script, /persistedSelectedBlogId/);
 });
+
+test('automatic feed monitoring is restricted to the one persisted selected Blogger', () => {
+  const routes = read('../src/routes.js');
+  const checks = routes.slice(routes.indexOf('async function runEnabledFeedChecks'), routes.indexOf('const bloggerSync'));
+  assert.match(checks, /JOIN editorial_selected_blogs selected/);
+  assert.match(checks, /selected\.user_id=b\.user_id AND selected\.blog_id=b\.id/);
+  assert.match(checks, /b\.id=selected\.blog_id/);
+
+  const refresh = routes.slice(routes.indexOf('export async function refreshBloggerCatalog'), routes.indexOf('/*', routes.indexOf('export async function refreshBloggerCatalog')));
+  assert.match(refresh, /FROM editorial_selected_blogs s[\s\S]*JOIN blogs b ON b\.id=s\.blog_id AND b\.user_id=s\.user_id/);
+  assert.match(refresh, /selected_blog_required/);
+  assert.match(refresh, /bloggerSync\.syncBlog\(userId, targetBlogId\)/);
+  assert.doesNotMatch(refresh, /syncAllBlogs/);
+});
