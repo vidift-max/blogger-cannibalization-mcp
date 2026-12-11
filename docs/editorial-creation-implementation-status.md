@@ -227,3 +227,15 @@ Este documento separa funcionalidades existentes de requisitos ainda pendentes. 
 - `Dependency Security Audit`: sucesso.
 - Durante a validação foram corrigidos os fixtures dos testes de cliente OAuth, revogação por família e tokenização de scopes; a regex de scopes agora separa corretamente os scopes individuais.
 - A migration 025 foi reconstruída e validada estaticamente pelo teste de schema, mas não foi aplicada. CI não equivale a teste de conexão OAuth real.
+
+## MCP OAuth por requisição e ferramentas de Blogger único — implementação em desenvolvimento
+
+- Criado `src/editorial-mcp-oauth-resource-auth.js`: valida Bearer token pelo token store, resource URL exata, usuário/cliente/blog vinculados, escopo read-only e preferência de conexões externas habilitada. O contexto `req.editorialMcpAuth` é imutável e não aceita identidade fornecida no body/query.
+- Criado `src/editorial-mcp-oauth-server.js`: servidor MCP request-scoped com seis ferramentas read-only limitadas ao Blogger da concessão. Nenhuma ferramenta aceita `blog_id`; as consultas de posts e pages usam simultaneamente `user_id` e `blog_id`. O refresh consulta somente o ID Blogger da concessão.
+- `src/index.js` agora monta `POST /mcp` com middleware OAuth Bearer antes do handler. O handler legado multi-blog não é mais o transporte montado nessa rota.
+- Criado `src/editorial-mcp-oauth-metadata.js` e discovery HTTP para Authorization Server Metadata e Protected Resource Metadata, condicionados à configuração HTTPS de `EDITORIAL_MCP_RESOURCE_URL`.
+- Testes novos cobrem o middleware, ferramentas permitidas/proibidas, isolamento por user/blog, discovery e montagem da rota.
+- Em 11/12/2026, a CI Editorial Central do commit `5fad01f94d1d8aa5ac5aec7f8a50c11abf7727c8` passou por `npm run check` e `npm test`: 368 testes, 365 aprovados, 0 falhas e 3 ignorados. Protected Export Validation, Verified Database Export, Docker Image Build e Dependency Security Audit também passaram nesse SHA. A integração PostgreSQL por tenant ainda estava em execução na última consulta.
+- Houve duas falhas transitórias anteriores nesta rodada: declaração duplicada de variável e teste unitário que importava o banco sem DATABASE_URL. Ambas foram corrigidas; a execução mais recente da suíte passou.
+- **Ainda não liberado:** confirmar a conclusão de todos os workflows no commit final; validar compatibilidade do transporte com ChatGPT/Claude; fechar o comportamento de troca do Blogger ativo; configurar a resource URL no ambiente certo; testar fluxo OAuth ponta a ponta e conexões reais.
+- Nenhuma migration 025/026 aplicada em produção, nenhum deploy ou merge. O PR #164 continua Draft.
