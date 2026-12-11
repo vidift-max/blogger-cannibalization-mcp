@@ -352,7 +352,6 @@
     catch (error) { message.textContent = error.message + ' A migration OAuth pode estar pendente.'; message.style.color = '#b42318'; }
     finally { button.disabled = false; }
   });
-  document.getElementById('copyMcpEndpoint')?.addEventListener('click', async () => { const field = document.getElementById('mcpEndpoint'); try { await navigator.clipboard.writeText(field.value); } catch { field.select(); document.execCommand('copy'); } });
   loadMigrationStatus();
   loadGoogleScopeStatus();
 })();
