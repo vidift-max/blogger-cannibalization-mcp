@@ -1,11 +1,71 @@
 import express from 'express';
-import { createHash } from 'node:crypto';
+import multer from 'multer';
+import { createHash, randomUUID } from 'node:crypto';
 import { pool } from './db.js';
-import { getEditorialMediaStorageConfig } from './editorial-media-storage.js';
+import { currentUser, requireCsrf } from './routes.js';
+import {
+  getEditorialMediaStorageConfig,
+  putEditorialMediaObject,
+  deleteEditorialMediaObject
+} from './editorial-media-storage.js';
 
 export const editorialMediaRouter = express.Router();
 
 const hashSession = value => createHash('sha256').update(String(value)).digest('hex');
+const MAX_BYTES = 10 * 1024 * 1024;
+const MAX_PIXELS = 40_000_000;
+const decoder = async () => {
+  try {
+    const module = await import('sharp');
+    return module.default || module;
+  } catch {
+    return null;
+  }
+};
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_BYTES, files: 1, fields: 5, fieldSize: 2048 }
+});
+
+function parseMediaUpload(req, res, next) {
+  upload.single('file')(req, res, error => {
+    if (!error) return next();
+    if (error.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ error: 'editorial_media_file_too_large', maxBytes: MAX_BYTES });
+    if (error.code === 'LIMIT_FILE_COUNT' || error.code === 'LIMIT_UNEXPECTED_FILE') {
+      return res.status(400).json({ error: 'editorial_media_file_invalid' });
+    }
+    return res.status(400).json({ error: 'editorial_media_multipart_invalid' });
+  });
+}
+
+function sniffImageMime(buffer) {
+  if (buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) return 'image/jpeg';
+  if (buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) return 'image/png';
+  if (buffer.length >= 12 && buffer.toString('ascii', 0, 4) === 'RIFF' &&
+      buffer.toString('ascii', 8, 12) === 'WEBP') return 'image/webp';
+  return null;
+}
+
+async function validateImageBytes(buffer) {
+  const sharp = await decoder();
+  if (!sharp) throw new Error('editorial_image_decoder_unavailable');
+  const signatureMime = sniffImageMime(buffer);
+  if (!signatureMime) throw new Error('editorial_image_format_unsupported');
+  const image = sharp(buffer, { failOn: 'error', limitInputPixels: MAX_PIXELS }).rotate();
+  const metadata = await image.metadata();
+  const formats = { jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
+  const mimeType = formats[metadata.format];
+  if (!mimeType || mimeType !== signatureMime) throw new Error('editorial_image_format_mismatch');
+  if (!Number.isInteger(metadata.width) || !Number.isInteger(metadata.height) ||
+      metadata.width < 1 || metadata.height < 1 ||
+      metadata.width > 20000 || metadata.height > 20000 ||
+      metadata.width * metadata.height > MAX_PIXELS) {
+    throw new Error('editorial_image_dimensions_invalid');
+  }
+  await image.stats();
+  return { mimeType, width: metadata.width, height: metadata.height };
+}
 
 editorialMediaRouter.get('/readiness', async (req, res) => {
   res.setHeader('Cache-Control', 'no-store, private');
@@ -29,25 +89,105 @@ editorialMediaRouter.get('/readiness', async (req, res) => {
          AND table_name='editorial_media_assets'`
     );
     const storageConfigured = Boolean(getEditorialMediaStorageConfig());
-    return res.json({
-      ready: false,
-      checks: {
-        authenticated: true,
-        mediaSchema: migration.rowCount > 0,
-        r2Configuration: storageConfigured,
-        imageDecoder: false,
-        uploadEndpoint: false,
-        durablePublicUrl: storageConfigured
-      },
-      blockers: [
-        ...(migration.rowCount ? [] : ['migration_024_not_applied']),
-        ...(storageConfigured ? [] : ['r2_not_configured']),
-        'image_decoder_not_installed',
-        'upload_endpoint_not_implemented'
-      ]
-    });
+    const imageDecoder = Boolean(await decoder());
+    const checks = {
+      authenticated: true,
+      mediaSchema: migration.rowCount > 0,
+      r2Configuration: storageConfigured,
+      imageDecoder,
+      uploadEndpoint: true,
+      durablePublicUrl: storageConfigured
+    };
+    const blockers = [
+      ...(checks.mediaSchema ? [] : ['migration_024_not_applied']),
+      ...(checks.r2Configuration ? [] : ['r2_not_configured']),
+      ...(checks.imageDecoder ? [] : ['image_decoder_not_installed'])
+    ];
+    const ready = Object.values(checks).every(Boolean);
+    return res.json({ ready, checks, blockers });
   } catch (error) {
     console.error('[editorial-media-readiness]', error?.code || 'readiness_check_failed');
     return res.status(503).json({ error: 'media_readiness_unavailable' });
+  }
+});
+
+editorialMediaRouter.post('/upload', currentUser, requireCsrf, parseMediaUpload, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, private');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  const userId = String(req.user.id);
+  const slot = String(req.body?.slot || '');
+  const blogId = String(req.body?.blogId || '');
+  const draftId = req.body?.draftId ? String(req.body.draftId) : null;
+  const altText = typeof req.body?.altText === 'string' ? req.body.altText.trim() : '';
+  if (!['hero', 'inline'].includes(slot)) return res.status(400).json({ error: 'editorial_media_slot_invalid' });
+  if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'editorial_media_blog_required' });
+  if (draftId && !/^[1-9]\d*$/.test(draftId)) return res.status(400).json({ error: 'editorial_media_draft_invalid' });
+  if (!altText || altText.length > 500) return res.status(400).json({ error: 'editorial_media_alt_required' });
+  if (!req.file?.buffer?.length) return res.status(400).json({ error: 'editorial_media_file_required' });
+  if (req.file.size > MAX_BYTES) return res.status(413).json({ error: 'editorial_media_file_too_large' });
+
+  let image;
+  try {
+    image = await validateImageBytes(req.file.buffer);
+  } catch (error) {
+    const code = String(error?.message || '');
+    if (code === 'editorial_image_decoder_unavailable') return res.status(503).json({ error: 'image_decoder_not_installed' });
+    if (code.startsWith('editorial_image_')) return res.status(422).json({ error: code });
+    console.error('[editorial-media-decode]', error?.message || 'decode_failed');
+    return res.status(422).json({ error: 'editorial_image_decode_failed' });
+  }
+
+  const config = getEditorialMediaStorageConfig();
+  if (!config) return res.status(503).json({ error: 'editorial_media_storage_not_configured' });
+
+  let objectKey;
+  let stored = false;
+  try {
+    const selected = await pool.query(
+      `SELECT b.id
+       FROM editorial_selected_blogs s
+       JOIN blogs b ON b.id=s.blog_id AND b.user_id=s.user_id
+       WHERE s.user_id=$1 AND s.blog_id=$2
+       LIMIT 1`,
+      [userId, blogId]
+    );
+    if (!selected.rowCount) return res.status(409).json({ error: 'editorial_media_blog_not_selected' });
+
+    if (draftId) {
+      const draft = await pool.query(
+        `SELECT id FROM editorial_drafts
+         WHERE id=$1 AND user_id=$2 AND blog_id=$3 LIMIT 1`,
+        [draftId, userId, blogId]
+      );
+      if (!draft.rowCount) return res.status(404).json({ error: 'editorial_media_draft_not_found' });
+    }
+
+    const extension = image.mimeType === 'image/jpeg' ? 'jpg' : image.mimeType === 'image/png' ? 'png' : 'webp';
+    const assetId = randomUUID();
+    objectKey = 'users/' + userId + '/blogs/' + blogId + '/' + assetId + '.' + extension;
+    const storageResult = await putEditorialMediaObject({
+      config, objectKey, contentType: image.mimeType, body: req.file.buffer
+    });
+    stored = true;
+    const digest = createHash('sha256').update(req.file.buffer).digest('hex');
+    const inserted = await pool.query(
+      `INSERT INTO editorial_media_assets
+        (user_id, blog_id, draft_id, slot, object_key, public_url, mime_type,
+         byte_size, width, height, alt_text, sha256, status)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'ready')
+       RETURNING id, slot, public_url, mime_type, byte_size, width, height, alt_text, created_at`,
+      [userId, blogId, draftId, slot, objectKey, storageResult.publicUrl, image.mimeType,
+       req.file.size, image.width, image.height, altText, digest]
+    );
+    return res.status(201).json({ asset: inserted.rows[0] });
+  } catch (error) {
+    if (stored && objectKey) {
+      try { await deleteEditorialMediaObject({ config, objectKey }); }
+      catch { console.error('[editorial-media-cleanup] object_cleanup_failed'); }
+    }
+    if (error?.code === '42P01') return res.status(503).json({ error: 'editorial_media_schema_pending' });
+    if (error?.code === '23503') return res.status(409).json({ error: 'editorial_media_owner_mismatch' });
+    console.error('[editorial-media-upload]', error?.code || error?.message || 'upload_failed');
+    return res.status(503).json({ error: 'editorial_media_upload_failed' });
   }
 });
