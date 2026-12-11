@@ -41,6 +41,14 @@
     <div><h1>Páginas</h1><p class="muted">Consulte as páginas sincronizadas do Blogger, com suas imagens de capa e informações de desempenho.</p></div>
     <div class="catalog-actions"><button id="syncCatalog" type="button">Sincronizar Blogger</button> <button id="refresh" type="button">Atualizar lista</button></div>
   </div>
+  <section class="card" aria-labelledby="auditTitle">
+    <h2 id="auditTitle">Auditoria profissional de conteúdo</h2>
+    <p class="muted">Examina artigos e páginas do blog ativo, incluindo estrutura HTML, títulos, subtítulos, imagens, links internos, JavaScript e JSON-LD. Diagnóstico somente de leitura; não altera nem publica conteúdo.</p>
+    <button id="runContentAudit" type="button">Executar auditoria profissional</button>
+    <p id="auditStatus" class="status" role="status" aria-live="polite">Selecione um blog ativo e execute a auditoria para ver os resultados.</p>
+    <div id="auditSummary" aria-live="polite"></div>
+    <div id="auditResults"></div>
+  </section>
   <section id="bloggerViews" class="card" aria-live="polite"><h2>Visualizações gerais do blog</h2><p class="muted">Carregando estatísticas oficiais do Blogger…</p></section>
   <section class="card">
     <div class="catalog-controls">
