@@ -17,12 +17,7 @@
   <section class="card editorial-card" id="htmlArchitectureLibrary">
     <h2>Modelo estrutural do seu artigo ou página</h2>
     <p class="muted">Copie do Blogger o HTML completo de um artigo ou página que represente o visual que deseja reutilizar e cole na caixa abaixo. O sistema identifica automaticamente a arquitetura, os estilos CSS, os scripts JavaScript, o Hero, os componentes e o layout responsivo. Depois, salva somente a estrutura reutilizável — sem guardar o texto editorial, links ou imagens particulares do exemplo. Isso evita reconstruir o layout em cada criação e ajuda a economizar tokens no Claude, ChatGPT ou outra IA.</p>
-    <label for="htmlArchitectureType">Onde reutilizar esta arquitetura</label>
-    <select id="htmlArchitectureType">
-      <option value="both">Artigos e páginas</option>
-      <option value="article">Somente artigos</option>
-      <option value="page">Somente páginas</option>
-    </select>
+    <input id="htmlArchitectureType" type="hidden" value="article">
     <label for="htmlArchitectureSource">1. Cole aqui o HTML completo do seu modelo</label>
     <textarea id="htmlArchitectureSource" rows="12" spellcheck="false" placeholder="Cole aqui o HTML completo do artigo ou da página que servirá como modelo estrutural."></textarea>
     <div class="architecture-actions">
