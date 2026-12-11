@@ -1,32 +1,44 @@
 (() => {
   const status = document.getElementById('mcpStatus');
-  const owner = document.getElementById('mcpOwner');
 
   async function loadMcpStatus() {
     try {
       const response = await fetch('/mcp/health', { cache: 'no-store' });
       if (!response.ok) throw new Error('health_unavailable');
       const data = await response.json();
-      status.textContent = data.configured
-        ? 'Servidor MCP configurado e online. Falta confirmar o cadastro e a autorização da conexão no ChatGPT.'
-        : 'Servidor MCP online, mas ainda não configurado. A conexão com o GPT-6 permanece inativa.';
+      status.textContent = data.configured ? 'Servidor MCP configurado; o uso externo ainda depende da conclusão e publicação aprovada do fluxo OAuth.' : 'Servidor MCP online, mas o transporte OAuth/MCP ainda não está pronto para uso externo.';
       status.style.color = data.configured ? '#027a48' : '#b54708';
-    } catch {
-      status.textContent = 'Não foi possível verificar o servidor MCP.';
-      status.style.color = '#b42318';
-    }
-
+    } catch { status.textContent = 'Não foi possível verificar o servidor MCP.'; status.style.color = '#b42318'; }
+  }
+  const mcpCsrf = () => { const item = document.cookie.split('; ').find(value => value.startsWith('csrf=')); return item ? decodeURIComponent(item.slice(5)) : ''; };
+  async function mcpRequest(path, options = {}) {
+    const headers = { ...(options.headers || {}) };
+    if (options.method && options.method !== 'GET') headers['x-csrf-token'] = mcpCsrf();
+    if (options.body) headers['content-type'] = 'application/json';
+    const response = await fetch(path, { credentials: 'same-origin', cache: 'no-store', ...options, headers });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Não foi possível concluir a operação.');
+    return data;
+  }
+  async function loadMcpSettings() {
+    const toggle = document.getElementById('mcpExternalEnabled'); const message = document.getElementById('mcpConnectionSettingStatus');
+    if (!toggle) return;
+    try { const data = await mcpRequest('/oauth/settings'); toggle.checked = data.enabled === true; if (message) message.textContent = data.enabled ? 'Conexões externas permitidas. Cada plataforma ainda precisa da sua própria autorização.' : 'Conexões externas desativadas.'; }
+    catch { if (message) message.textContent = 'Não foi possível carregar a preferência. A migration OAuth pode estar pendente.'; toggle.disabled = true; }
+  }
+  async function loadMcpConnections() {
+    const root = document.getElementById('mcpConnections'); if (!root) return; root.replaceChildren();
     try {
-      const response = await fetch('/api/me', {
-        credentials: 'same-origin',
-        cache: 'no-store'
-      });
-      if (!response.ok) return;
-      const data = await response.json();
-      owner.textContent = 'ID numérico da conta proprietária: ' + data.user.id;
-    } catch {
-      owner.textContent = 'Entre na aplicação para consultar o ID da conta proprietária.';
-    }
+      const data = await mcpRequest('/oauth/connections');
+      if (!data.connections?.length) { root.textContent = 'Nenhuma plataforma autorizada por enquanto.'; return; }
+      for (const connection of data.connections) {
+        const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid #eee';
+        const label = document.createElement('span'); label.textContent = connection.client_name + ' — ' + connection.active_access_tokens + ' token(s) ativo(s)';
+        const revoke = document.createElement('button'); revoke.type = 'button'; revoke.textContent = 'Revogar'; revoke.className = 'secondary-button';
+        revoke.addEventListener('click', async () => { if (!window.confirm('Revogar todos os tokens desta plataforma nesta conta?')) return; revoke.disabled = true; try { await mcpRequest('/oauth/connections/' + encodeURIComponent(connection.client_id), { method: 'DELETE' }); await loadMcpConnections(); } catch (error) { label.textContent = error.message; revoke.disabled = false; } });
+        row.append(label, revoke); root.appendChild(row);
+      }
+    } catch { root.textContent = 'Não foi possível carregar conexões. A estrutura OAuth pode ainda não estar disponível neste ambiente.'; }
   }
 
   async function loadMigrationStatus() {
@@ -329,7 +341,16 @@
     });
   }
 
-  if (status && owner) loadMcpStatus();
+  if (status) loadMcpStatus();
+  loadMcpSettings();
+  loadMcpConnections();
+  document.getElementById('saveMcpExternalEnabled')?.addEventListener('click', async event => {
+    const button = event.currentTarget; const toggle = document.getElementById('mcpExternalEnabled'); const message = document.getElementById('mcpConnectionSettingStatus'); button.disabled = true;
+    try { const data = await mcpRequest('/oauth/settings', { method: 'POST', body: JSON.stringify({ enabled: toggle.checked }) }); message.textContent = data.enabled ? 'Conexões externas ativadas. Cada plataforma deve ser autorizada separadamente.' : 'Conexões externas desativadas. Tokens existentes deixam de ser aceitos imediatamente.'; message.style.color = '#027a48'; }
+    catch (error) { message.textContent = error.message + ' A migration OAuth pode estar pendente.'; message.style.color = '#b42318'; }
+    finally { button.disabled = false; }
+  });
+  document.getElementById('copyMcpEndpoint')?.addEventListener('click', async () => { const field = document.getElementById('mcpEndpoint'); try { await navigator.clipboard.writeText(field.value); } catch { field.select(); document.execCommand('copy'); } });
   loadMigrationStatus();
   loadGoogleScopeStatus();
 })();
