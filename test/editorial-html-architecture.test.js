@@ -227,3 +227,17 @@ test('extracts embedded CSS and inline JavaScript separately without fetching ex
   assert.equal(assets.source_code_stored, false);
   assert.doesNotMatch(assets.js, /Private title|application\/ld\+json|not executable template content/);
 });
+
+
+test('converts inline style attributes into scoped CSS and structural markers without retaining source text', () => {
+  const html = '<article><header style="display:flex;gap:12px"><h1>Private title</h1></header><p class="intro" style="color:red">Secret paragraph</p></article>';
+  const architecture = extractEditorialArchitecture({ html });
+  const assets = extractEmbeddedEditorialAssets({ html });
+  const serialized = JSON.stringify(architecture.structure);
+  assert.equal(assets.inline_style_rule_count, 2);
+  assert.match(assets.css, /\\[data-editorial-root\\] \\[data-editorial-inline-style="s1"\\]/);
+  assert.match(assets.css, /data-editorial-inline-style="s2"/);
+  assert.match(serialized, /data-editorial-inline-style/);
+  assert.doesNotMatch(serialized + assets.css, /Private title|Secret paragraph/);
+  assert.doesNotMatch(assets.css, /url\\s*\\(/i);
+});
