@@ -2,6 +2,11 @@ name: Resolve editorial media dependency lockfile
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/editorial-media-dependency.yml
 
 permissions:
   contents: write
