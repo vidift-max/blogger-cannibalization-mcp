@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateGlobalEditorialAssets } from '../src/editorial-asset-library.js';
+import { validateGlobalEditorialAssets, applyEditorialDraftCss } from '../src/editorial-asset-library.js';
 
 test('accepts one shared CSS/JS library and safe design tokens', () => {
   const result = validateGlobalEditorialAssets({
@@ -81,4 +81,25 @@ test('refuses unsafe pinned or legacy assets before creating an export bundle', 
     draft: { rendered_html: '<p>Safe</p>' },
     assets: { js: 'localStorage.setItem("x","y")' }
   }), /invalid_pinned_global_assets/);
+});
+
+test('places per-draft CSS at the selected position while leaving shared CSS separate', () => {
+  const html = '<article><figure data-editorial-media data-editorial-slot="hero"><img src="https://cdn.example/hero.webp" alt="Hero"></figure><p>Text</p></article>';
+  const css = '[data-editorial-root] .notice { margin: 1rem; }';
+  const start = applyEditorialDraftCss(html, css, 'start');
+  assert.ok(start.html.startsWith('<style data-editorial-draft-css>'));
+  const below = applyEditorialDraftCss(html, css, 'below_hero');
+  assert.ok(below.html.indexOf('</figure>') < below.html.indexOf('<style data-editorial-draft-css>'));
+  const final = applyEditorialDraftCss(html, css);
+  assert.ok(final.html.endsWith('</style>'));
+  assert.equal(final.position, 'final');
+});
+
+test('refuses below-Hero CSS placement when no explicitly marked Hero exists', () => {
+  assert.throws(() => applyEditorialDraftCss('<article><p>Text</p></article>', '[data-editorial-root] p { color: red; }', 'below_hero'), /requires_hero/);
+});
+
+test('rejects invalid or unsafe per-draft CSS before export', () => {
+  assert.throws(() => applyEditorialDraftCss('<article></article>', 'body { color: red; }', 'final'), /invalid_editorial_draft_css/);
+  assert.throws(() => applyEditorialDraftCss('<article></article>', '<style>body{color:red}</style>', 'final'), /invalid_editorial_draft_css/);
 });
