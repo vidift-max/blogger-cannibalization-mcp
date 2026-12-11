@@ -14,6 +14,7 @@ import { createEditorialMcpOAuthRouter } from './editorial-mcp-oauth-routes.js';
 import { createEditorialMcpBearerAuth } from './editorial-mcp-oauth-resource-auth.js';
 import { createEditorialMcpTokenStore } from './editorial-mcp-oauth-tokens.js';
 import { handleOAuthEditorialMcp } from './editorial-mcp-oauth-server.js';
+import { buildEditorialMcpMetadata } from './editorial-mcp-oauth-metadata.js';
 import { query as dbQuery } from './db.js';
 
 const app = express();
@@ -64,6 +65,21 @@ app.get('/readyz', async (_req, res) => {
   try { await pool.query('SELECT 1'); res.json({ ok: true, database: true }); }
   catch { res.status(503).json({ ok: false, database: false }); }
 });
+if (editorialMcpResourceUrl) {
+  try {
+    const metadata = buildEditorialMcpMetadata(editorialMcpResourceUrl);
+    app.get('/.well-known/oauth-authorization-server', (_req, res) => {
+      res.setHeader('Cache-Control', 'public, max-age=300');
+      res.json(metadata.authorizationServer);
+    });
+    app.get(metadata.protectedResourcePath, (_req, res) => {
+      res.setHeader('Cache-Control', 'public, max-age=300');
+      res.json(metadata.protectedResource);
+    });
+  } catch (error) {
+    console.error('[editorial-mcp-metadata]', error?.message || 'metadata_invalid');
+  }
+}
 app.get('/mcp/health', (_req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
