@@ -132,3 +132,15 @@ Este documento separa funcionalidades existentes de requisitos ainda pendentes. 
 - O retorno sinaliza explicitamente que decodificador real e endpoint de upload ainda não existem; portanto `ready` permanece falso mesmo que schema e R2 estejam configurados.
 - Adicionado teste estático da proteção de sessão, ausência de exposição de segredos e montagem da rota; incluído o novo módulo no comando de verificação sintática.
 - Esta etapa não configura R2, não aplica a migração 024, não envia arquivos e não cria recursos pagos. A execução de testes/CI ainda não foi confirmada.
+
+
+## Atualização — arquitetura segura de conexão MCP multiusuário
+
+- Criada a especificação `docs/editorial-mcp-multi-tenant-connection-design.md` para conexão com ChatGPT, Claude e outros clientes MCP compatíveis.
+- A especificação separa o toggle “Permitir conexão de plataformas de IA” do monitoramento automático do feed e da pesquisa pontual. O endereço MCP é estável e copiável, mas não concede acesso por si só; cada cliente precisa concluir sua autorização OAuth.
+- O monitoramento contínuo pertence ao backend/worker. MCP permite consulta quando uma conversa/tarefa invoca as ferramentas; não faz o modelo monitorar ou pesquisar em segundo plano sozinho.
+- **Risco identificado no código atual:** `src/editorial-mcp-auth.js` usa `MCP_EDITORIAL_TOKEN` e `MCP_EDITORIAL_USER_ID` globais, e `src/editorial-mcp.js` contém ferramentas que podem consultar múltiplos Blogs. Isso não atende ao SaaS multiusuário e não deve ser divulgado como conector pronto para clientes.
+- Próxima implementação deve substituir o token estático por OAuth 2.1 + PKCE, grants separados por cliente IA, scopes read-only, revogação, e contexto de Blogger ativo validado no servidor em cada chamada.
+- A URL MCP, sozinha, nunca deve conceder permissão; não inserir tokens em links, prompts ou query strings.
+- A documentação oficial atual do ChatGPT descreve OAuth para servidores MCP personalizados e configuração pela web; a documentação Claude descreve conectores MCP remotos com OAuth e configuração própria. A configuração inicial é específica por cliente IA, portanto não prometer conexão automática universal nem suporte em todos os planos/dispositivos.
+- Esta etapa é especificação e diagnóstico. OAuth multiusuário, ferramentas limitadas ao Blogger ativo, UI de conexão, testes de isolamento e compatibilidade ChatGPT/Claude ainda não foram implementados. Nenhum deploy, merge ou alteração em produção foi realizado.
