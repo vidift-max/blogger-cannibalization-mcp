@@ -123,7 +123,7 @@ export function extractEditorialArchitecture(input = {}) {
   const stack = [root];
   let nodeCount = 0;
   let blockedTag = null;
-  const tokens = html.match(/<!--[\s\S]*?-->|<![^>]*>|<\/?[a-zA-Z][^>]*>|[^<]+|</g) || [];
+  const tokens = tokenizeHtml(html);
 
   for (const token of tokens) {
     if (token.startsWith('<!--') || token.startsWith('<!')) continue;
