@@ -45,7 +45,7 @@ import { buildClaudeEditorialPackage, buildEditorialDraft, normalizeEditorialSou
 import { assessEditorialCatalogReadiness } from './editorial-readiness.js';
 import { validateGlobalEditorialAssets, renderEditorialDesignTokens, buildEditorialExportBundle, applyEditorialDraftCss } from './editorial-asset-library.js';
 import { buildChatGptEditorialPrompt } from './chatgpt-editorial.js';
-import { extractEditorialArchitecture } from './editorial-html-architecture.js';
+import { extractEditorialArchitecture, extractEmbeddedEditorialAssets } from './editorial-html-architecture.js';
 
 export const router = express.Router();
 
@@ -3780,8 +3780,9 @@ router.get('/editorial/html-architecture', currentUser, async (req, res, next) =
 router.post('/editorial/html-architecture/analyze', currentUser, requireCsrf, async (req, res, next) => {
   try {
     const result = extractEditorialArchitecture({ html: req.body?.html, contentType: req.body?.contentType });
+    const extractedAssets = extractEmbeddedEditorialAssets({ html: req.body?.html });
     res.setHeader('Cache-Control', 'no-store');
-    return res.json({ architecture: result, message: 'Estrutura extraída em memória. O HTML original e os textos editoriais não foram armazenados.' });
+    return res.json({ architecture: result, extractedAssets, message: 'Estrutura e blocos CSS/JavaScript incorporados extraídos em memória. O HTML original e os textos editoriais não foram armazenados.' });
   } catch (error) {
     const known = ['html_template_required','html_template_too_large','html_template_too_many_elements','html_template_too_deep'];
     if (known.includes(error.message)) return res.status(400).json({ error: error.message });
@@ -3795,6 +3796,11 @@ router.post('/editorial/html-architecture', currentUser, requireCsrf, async (req
     if (!await editorialArchitectureSchemaReady()) return res.status(503).json({ error: 'editorial_html_architecture_migration_pending' });
     // Re-extract on the server; never trust a structure sent by the browser.
     const architecture = extractEditorialArchitecture({ html: req.body?.html, contentType: req.body?.contentType });
+    const extractedAssets = extractEmbeddedEditorialAssets({ html: req.body?.html });
+    const hasEmbeddedAssets = Boolean(extractedAssets.css || extractedAssets.js);
+    const assetValidation = hasEmbeddedAssets
+      ? validateGlobalEditorialAssets({ css: extractedAssets.css, js: extractedAssets.js, design_tokens: {} })
+      : { valid: true, errors: [], assets: { css: '', js: '', design_tokens: {} } };
     client = await pool.connect();
     await client.query('BEGIN');
     await client.query("SELECT pg_advisory_xact_lock(hashtext('editorial-html-architecture'), hashtext($1))", [String(req.user.id)]);
@@ -3807,9 +3813,39 @@ router.post('/editorial/html-architecture', currentUser, requireCsrf, async (req
        RETURNING id,version_no,content_type,structure,inventory,structure_sha256,is_active,created_at`,
       [req.user.id, architecture.content_type, JSON.stringify(architecture.structure), JSON.stringify(architecture.inventory), architecture.structure_sha256]
     );
+    let savedAssets = null;
+    let assetSaveWarning = null;
+    if (hasEmbeddedAssets && assetValidation.valid) {
+      const librarySchema = await client.query("SELECT to_regclass('public.editorial_asset_library_versions') IS NOT NULL AS ready");
+      if (librarySchema.rows[0]?.ready) {
+        await client.query("SELECT pg_advisory_xact_lock(hashtext('editorial-asset-library'), hashtext($1))", [String(req.user.id)]);
+        await client.query('UPDATE editorial_asset_library_versions SET is_active=FALSE WHERE user_id=$1 AND is_active=TRUE', [req.user.id]);
+        const library = await client.query(
+          `INSERT INTO editorial_asset_library_versions(user_id,version_no,css,js,design_tokens,is_active)
+           SELECT $1,COALESCE(MAX(version_no),0)+1,$2,$3,'{}'::jsonb,TRUE
+           FROM editorial_asset_library_versions WHERE user_id=$1
+           RETURNING id,version_no,is_active,created_at`,
+          [req.user.id, assetValidation.assets.css, assetValidation.assets.js]
+        );
+        savedAssets = library.rows[0] || null;
+      } else {
+        assetSaveWarning = 'Biblioteca global indisponível: migração de CSS/JavaScript pendente.';
+      }
+    } else if (hasEmbeddedAssets) {
+      assetSaveWarning = 'CSS/JavaScript extraídos, mas não foram ativados porque falharam na validação de segurança: ' + assetValidation.errors.join(', ') + '. A arquitetura foi salva; revise os campos globais antes de salvar esses arquivos.';
+    }
     await client.query('COMMIT');
     res.setHeader('Cache-Control', 'no-store');
-    return res.status(201).json({ ok: true, active: saved.rows[0], source_html_stored: false, source_text_stored: false, message: 'Arquitetura salva em nova versão. O HTML original e os textos do modelo não foram armazenados.' });
+    return res.status(201).json({
+      ok: true,
+      active: saved.rows[0],
+      extractedAssetsSummary: { cssBlocks: extractedAssets.css_block_count, jsBlocks: extractedAssets.js_block_count, externalCss: extractedAssets.external_css_requires_manual_source, externalJs: extractedAssets.external_js_requires_manual_source },
+      globalAssets: savedAssets ? { saved: true, version_no: savedAssets.version_no } : { saved: false, warning: assetSaveWarning },
+      source_html_stored: false,
+      source_text_stored: false,
+      source_code_stored: false,
+      message: 'Arquitetura salva. Blocos incorporados foram extraídos automaticamente; CSS/JavaScript só entram na biblioteca global quando passam na validação. Arquivos externos não são baixados.'
+    });
   } catch (error) {
     await client?.query('ROLLBACK').catch(() => {});
     const known = ['html_template_required','html_template_too_large','html_template_too_many_elements','html_template_too_deep'];
