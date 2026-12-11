@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feat/editorial-central-nine-blogs
+      - feat/chatgpt-editorial-template-architecture
   pull_request:
     branches:
       - feat/editorial-central-nine-blogs
