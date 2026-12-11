@@ -33,7 +33,7 @@
       if (!data.connections?.length) { root.textContent = 'Nenhuma plataforma autorizada por enquanto.'; return; }
       for (const connection of data.connections) {
         const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid #eee';
-        const label = document.createElement('span'); label.textContent = connection.client_name + ' — ' + connection.active_access_tokens + ' token(s) ativo(s)';
+        const label = document.createElement('span'); label.textContent = connection.client_name + ' — ' + connection.active_access_tokens + ' token(s) de acesso e ' + (connection.active_refresh_tokens || 0) + ' token(s) de renovação ativos';
         const revoke = document.createElement('button'); revoke.type = 'button'; revoke.textContent = 'Revogar'; revoke.className = 'secondary-button';
         revoke.addEventListener('click', async () => { if (!window.confirm('Revogar todos os tokens desta plataforma nesta conta?')) return; revoke.disabled = true; try { await mcpRequest('/oauth/connections/' + encodeURIComponent(connection.client_id), { method: 'DELETE' }); await loadMcpConnections(); } catch (error) { label.textContent = error.message; revoke.disabled = false; } });
         row.append(label, revoke); root.appendChild(row);
