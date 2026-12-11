@@ -43,7 +43,7 @@ import { createPageSpeedRouter } from './pagespeed-routes.js';
 import { createPageProposalsRouter } from './page-proposals.js';
 import { buildClaudeEditorialPackage, buildEditorialDraft, normalizeEditorialSources, validateClaudeEditorialResponse } from './claude-editorial.js';
 import { assessEditorialCatalogReadiness } from './editorial-readiness.js';
-import { validateGlobalEditorialAssets, renderEditorialDesignTokens, buildEditorialExportBundle } from './editorial-asset-library.js';
+import { validateGlobalEditorialAssets, renderEditorialDesignTokens, buildEditorialExportBundle, applyEditorialDraftCss } from './editorial-asset-library.js';
 import { buildChatGptEditorialPrompt } from './chatgpt-editorial.js';
 import { extractEditorialArchitecture } from './editorial-html-architecture.js';
 
@@ -1798,6 +1798,24 @@ router.post('/editorial/validate-claude-response', currentUser, requireCsrf, asy
       architecture = activeArchitecture.rows[0] || null;
     }
     const preview = buildEditorialDraft(result.content, { architecture });
+    const customCss = typeof req.body?.customCss === 'string' ? req.body.customCss : '';
+    const customCssPosition = req.body?.customCssPosition ?? 'final';
+    if (!['start', 'below_hero', 'final'].includes(customCssPosition)) {
+      return res.status(400).json({ error: 'invalid_editorial_css_position' });
+    }
+    if (customCss.length > 50000) return res.status(400).json({ error: 'editorial_css_too_large' });
+    let positionedPreview;
+    try {
+      positionedPreview = applyEditorialDraftCss(preview.renderedHtml, customCss, customCssPosition);
+    } catch (error) {
+      if (String(error?.message).startsWith('editorial_css_below_hero_requires_hero')) {
+        return res.status(409).json({ error: 'editorial_css_below_hero_requires_hero', message: 'A opção Embaixo do Hero exige uma imagem Hero identificada e confirmada na arquitetura deste conteúdo.' });
+      }
+      if (String(error?.message).startsWith('invalid_editorial_draft_css')) {
+        return res.status(422).json({ error: 'invalid_editorial_draft_css', message: 'O CSS específico não passou pela validação de segurança.' });
+      }
+      throw error;
+    }
     let library = null;
     if (draftId) {
       const pinned = await query(
@@ -1825,7 +1843,8 @@ router.post('/editorial/validate-claude-response', currentUser, requireCsrf, asy
       preview: {
         title: preview.title,
         contentType: preview.contentType,
-        renderedHtml: preview.renderedHtml,
+        renderedHtml: positionedPreview.html,
+        customCssPosition: positionedPreview.position,
         structuredData: preview.structuredData,
         metaDescription: preview.metaDescription,
         excerpt: preview.excerpt,
