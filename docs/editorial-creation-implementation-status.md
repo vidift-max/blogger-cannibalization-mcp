@@ -322,3 +322,12 @@ Este documento separa funcionalidades existentes de requisitos ainda pendentes. 
 - O estado ready só é restaurado se a exclusão remota ainda não tiver sido concluída. Se o objeto R2 já foi removido e a exclusão do registro no banco falhar, o asset permanece deleting e a API informa que é necessária reconciliação; não declara o arquivo disponível incorretamente.
 - Ao trocar o Blogger na interface, o contexto do rascunho anterior é sempre invalidado, mesmo quando não há prompt ou resposta preenchida. Isso impede que um ID de rascunho antigo permaneça associado visualmente ao Blogger novo.
 - Testes estáticos atualizados para essas regras. A execução da suíte e CI ainda não foi confirmada nesta revisão.
+
+
+### Dependência do decodificador e geração reproduzível do lockfile — 11/12/2026
+
+- Adicionada a dependência direta `sharp` fixada em `0.35.6`, compatível com o requisito Node.js >=20.9 e, portanto, com o runtime Node.js 22 do projeto. A versão e os requisitos de runtime foram conferidos na página oficial do pacote e na documentação de instalação.
+- Não foi editado `package-lock.json` manualmente. Foi criado o workflow `.github/workflows/editorial-media-dependency.yml` para gerar o lockfile com npm em runner Node 22, instalar com `npm ci`, executar `npm run check` e `npm test`, e só então gravar o lockfile gerado na branch de desenvolvimento.
+- O workflow pode ser iniciado por push de alterações nos manifests ou manualmente pela aba Actions. A execução ainda não foi observada nesta revisão; até a conclusão do workflow, o lockfile não deve ser considerado sincronizado e Sharp não deve ser considerado operacional.
+- A configuração R2 exige estas variáveis no serviço da aplicação: `EDITORIAL_MEDIA_R2_ACCOUNT_ID`, `EDITORIAL_MEDIA_R2_BUCKET`, `EDITORIAL_MEDIA_R2_ACCESS_KEY_ID`, `EDITORIAL_MEDIA_R2_SECRET_ACCESS_KEY` e `EDITORIAL_MEDIA_PUBLIC_BASE_URL`. O domínio público deve ser HTTPS customizado, não `r2.dev` nem endpoint de API. Nenhum valor foi configurado e nenhum segredo foi solicitado ou gravado.
+- Para preservar o requisito de custo zero, não foram criados bucket, domínio, credenciais, storage ou serviços. O uso do R2 é tarifado por consumo e a camada da aplicação não consegue garantir ausência de cobrança só por limitar o tamanho de cada imagem; é necessário confirmar orçamento, limites de operações e uso total da conta antes da ativação.
