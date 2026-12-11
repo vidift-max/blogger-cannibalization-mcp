@@ -65,25 +65,7 @@ CREATE INDEX IF NOT EXISTS editorial_mcp_refresh_owner_client_idx
   ON editorial_mcp_refresh_tokens(user_id, client_id, expires_at);
 
 CREATE TABLE IF NOT EXISTS editorial_mcp_access_tokens (
-  token_hash CHAR(64) PRIMARY KEY CHECK (token_hash ~ '^[a-f0-9]{64}
-  client_id TEXT NOT NULL REFERENCES editorial_mcp_clients(client_id) ON DELETE CASCADE,
-  blog_id BIGINT NOT NULL,
-  scope TEXT NOT NULL,
-  resource TEXT NOT NULL,
-  expires_at TIMESTAMPTZ NOT NULL,
-  revoked_at TIMESTAMPTZ,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  CONSTRAINT editorial_mcp_access_blog_owner_fk
-    FOREIGN KEY (blog_id, user_id) REFERENCES blogs(id, user_id) ON DELETE CASCADE
-);
-CREATE INDEX IF NOT EXISTS editorial_mcp_access_owner_client_idx
-  ON editorial_mcp_access_tokens(user_id, client_id, expires_at);
-CREATE INDEX IF NOT EXISTS editorial_mcp_access_expiry_idx
-  ON editorial_mcp_access_tokens(expires_at);
-
-CREATE INDEX IF NOT EXISTS editorial_mcp_clients_created_idx
-  ON editorial_mcp_clients(created_at DESC);
-),
+  token_hash CHAR(64) PRIMARY KEY CHECK (token_hash ~ '^[a-f0-9]{64}$'),
   family_id UUID NOT NULL,
   user_id BIGINT NOT NULL REFERENCES app_users(id) ON DELETE CASCADE,
   client_id TEXT NOT NULL REFERENCES editorial_mcp_clients(client_id) ON DELETE CASCADE,
