@@ -127,3 +127,22 @@ test('Sharp dependency is pinned and lockfile generation is performed by Node 22
   assert.match(workflow, /npm test/);
   assert.match(workflow, /git push origin HEAD:feat\/chatgpt-editorial-template-architecture/);
 });
+
+
+test('Sharp native decoder loads and fully decodes and re-encodes a real PNG buffer', async () => {
+  const imported = await import('sharp');
+  const sharp = imported.default;
+  const original = await sharp({
+    create: { width: 2, height: 2, channels: 4, background: { r: 20, g: 80, b: 140, alpha: 1 } }
+  }).png().toBuffer();
+  const decoded = await sharp(original, { failOn: 'error', limitInputPixels: 4 }).metadata();
+  assert.equal(decoded.format, 'png');
+  assert.equal(decoded.width, 2);
+  assert.equal(decoded.height, 2);
+  const sanitized = await sharp(original, { failOn: 'error', limitInputPixels: 4 })
+    .rotate().png().toBuffer();
+  const finalMetadata = await sharp(sanitized).metadata();
+  assert.equal(finalMetadata.format, 'png');
+  assert.equal(finalMetadata.width, 2);
+  assert.equal(finalMetadata.height, 2);
+});
