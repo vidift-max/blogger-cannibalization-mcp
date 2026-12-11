@@ -670,7 +670,8 @@
           preserveLegacyAssets = Boolean(snapshot.custom_css || snapshot.custom_js);
           $('contentType').value = snapshot.content_type || 'article';
           $('claudeResponse').value = JSON.stringify(snapshot.content_json, null, 2);
-          $('customCss').value = snapshot.custom_css || '';\n          $('customCssPosition').value = snapshot.custom_css_position || 'final';
+          $('customCss').value = snapshot.custom_css || '';
+          $('customCssPosition').value = snapshot.custom_css_position || 'final';
           $('customJs').value = snapshot.custom_js || '';
           $('htmlDocument').value = snapshot.rendered_html || '';
           validatedContent = snapshot.content_json;
