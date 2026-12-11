@@ -2463,10 +2463,19 @@ router.post('/audit/on-page', currentUser, requireCsrf, async (req, res, next) =
       return res.status(400).json({ error: 'valid_blog_id_required' });
     }
     const owned = await query(
-      'SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2',
+      `SELECT b.id,b.name,b.url
+       FROM blogs b
+       JOIN editorial_selected_blogs selected
+         ON selected.user_id=b.user_id AND selected.blog_id=b.id
+       WHERE b.id=$1 AND b.user_id=$2`,
       [blogId, req.user.id]
     );
-    if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
+    if (!owned.rowCount) {
+      const exists = await query('SELECT 1 FROM blogs WHERE id=$1 AND user_id=$2', [blogId, req.user.id]);
+      return exists.rowCount
+        ? res.status(409).json({ error: 'blog_not_selected' })
+        : res.status(404).json({ error: 'blog_not_found' });
+    }
 
     const [articles, pages] = await Promise.all([
       query(
@@ -2482,14 +2491,29 @@ router.post('/audit/on-page', currentUser, requireCsrf, async (req, res, next) =
         [req.user.id, blogId]
       )
     ]);
-    const report = analyzeOnPageSeo([...articles.rows, ...pages.rows], owned.rows[0].url);
-    res.setHeader('Cache-Control', 'no-store');
-    return res.json({
+    const documents = [...articles.rows, ...pages.rows];
+    const report = analyzeOnPageSeo(documents, owned.rows[0].url);
+    const generatedAt = new Date().toISOString();
+    const contentHash = sha256(documents.map(item =>
+      [item.content_type, item.id, item.title, item.url, item.content_html, item.content_text].join('\\u001f')
+    ).join('\\u001e'));
+    const saved = {
       blog: { id: owned.rows[0].id, name: owned.rows[0].name, url: owned.rows[0].url },
-      generatedAt: new Date().toISOString(),
+      generatedAt,
+      contentHash,
+      engine: 'deterministic_professional_audit',
       readOnly: true,
       ...report
+    };
+    await query(
+      `INSERT INTO analysis_runs(user_id,blog_id,result) VALUES($1,$2,$3)`,
+      [req.user.id, blogId, JSON.stringify(saved)]
+    );
+    await audit(req.user.id, 'professional_content_audit_completed', {
+      blogId, checked: report.checked, issueCount: report.issueCount, contentHash
     });
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json(saved);
   } catch (error) {
     next(error);
   }
