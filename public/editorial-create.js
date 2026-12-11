@@ -615,7 +615,7 @@
             $('contentType').value = detail.draft.content_type;
             $('blogSelect').value = detail.draft.blog_id;
             $('claudeResponse').value = JSON.stringify(detail.draft.content_json, null, 2);
-            $('customCss').value = detail.draft.custom_css || '';
+            $('customCss').value = detail.draft.custom_css || '';\n            $('customCssPosition').value = detail.draft.custom_css_position || 'final';
             $('customJs').value = detail.draft.custom_js || '';
             $('htmlDocument').value = detail.draft.rendered_html || '';
             validatedContent = detail.draft.content_json;
@@ -669,7 +669,7 @@
           preserveLegacyAssets = Boolean(snapshot.custom_css || snapshot.custom_js);
           $('contentType').value = snapshot.content_type || 'article';
           $('claudeResponse').value = JSON.stringify(snapshot.content_json, null, 2);
-          $('customCss').value = snapshot.custom_css || '';
+          $('customCss').value = snapshot.custom_css || '';\n          $('customCssPosition').value = snapshot.custom_css_position || 'final';
           $('customJs').value = snapshot.custom_js || '';
           $('htmlDocument').value = snapshot.rendered_html || '';
           validatedContent = snapshot.content_json;
@@ -691,13 +691,16 @@
     $('saveEditorialDraft').disabled = true;
     $('draftSaveStatus').textContent = 'Salvando rascunho privado…';
     try {
-      const payload = { blogId, content: validatedContent, assetLibraryVersionId: previewAssetLibraryVersionId, assetLibraryVersionSelected: true, htmlArchitectureVersionId: previewHtmlArchitectureVersionId };
-      // Legacy CSS/JS are sent only when editing an older draft that already had them.
-      // New drafts use the shared, version-pinned global library exclusively.
-      if (preserveLegacyAssets) {
-        payload.customCss = $('customCss').value;
-        payload.customJs = $('customJs').value;
-      }
+      const payload = {
+        blogId, content: validatedContent,
+        assetLibraryVersionId: previewAssetLibraryVersionId,
+        assetLibraryVersionSelected: true,
+        htmlArchitectureVersionId: previewHtmlArchitectureVersionId,
+        customCss: $('customCss').value,
+        customCssPosition: $('customCssPosition').value
+      };
+      // JavaScript stays global. Only preserve the legacy per-draft JS for older drafts.
+      if (preserveLegacyAssets && $('customJs').value) payload.customJs = $('customJs').value;
       const data = currentDraftId
         ? await api('/editorial/drafts/' + encodeURIComponent(currentDraftId), payload, 'PUT')
         : await api('/editorial/drafts', payload);
@@ -725,7 +728,7 @@
       $('exportCss').value = data.bundle.css || '';
       $('exportJs').value = data.bundle.js || '';
       $('editorialExportPanel').hidden = false;
-      $('editorialExportStatus').textContent = 'Pacote pronto. Biblioteca global v' + (data.bundle.asset_library_version_no || 'não vinculada') + '. HTML, CSS e JavaScript permanecem separados; nenhum código foi executado e nada foi publicado.';
+      $('editorialExportStatus').textContent = 'Pacote pronto. Biblioteca global v' + (data.bundle.asset_library_version_no || 'não vinculada') + '. O CSS específico foi posicionado como ' + (data.bundle.draft_css_position || 'final') + ' dentro do HTML; o CSS/JavaScript global continuam separados. Nada foi publicado.';
     } catch (error) {
       $('editorialExportStatus').textContent = error.message;
     } finally { button.disabled = false; }
