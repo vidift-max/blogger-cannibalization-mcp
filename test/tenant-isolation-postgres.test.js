@@ -39,6 +39,37 @@ test('PostgreSQL isolates Blogger catalog and reusable HTML architecture by user
         (82001, 71002, 'blog-b-1', 'B Blog One', 'https://b-one.example.invalid')
     `);
     await client.query(`
+      INSERT INTO editorial_selected_blogs(user_id,blog_id) VALUES
+        (71001,81001),(71002,82001)
+    `);
+    const initialSelections = await client.query(
+      'SELECT user_id,blog_id FROM editorial_selected_blogs ORDER BY user_id'
+    );
+    assert.deepEqual(initialSelections.rows.map(row => [row.user_id, row.blog_id]), [
+      [71001, 81001], [71002, 82001]
+    ]);
+
+    await client.query(`
+      INSERT INTO editorial_selected_blogs(user_id,blog_id) VALUES(71001,81002)
+      ON CONFLICT(user_id) DO UPDATE SET blog_id=EXCLUDED.blog_id,updated_at=now()
+    `);
+    const switched = await client.query(
+      'SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$1',
+      [71001]
+    );
+    assert.equal(switched.rows.length, 1);
+    assert.equal(switched.rows[0].blog_id, 81002);
+    await assert.rejects(
+      client.query('INSERT INTO editorial_selected_blogs(user_id,blog_id) VALUES($1,$2)', [71001, 82001]),
+      /foreign key/i
+    );
+    const tenantBSelection = await client.query(
+      'SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$1',
+      [71002]
+    );
+    assert.equal(tenantBSelection.rows[0].blog_id, 82001);
+
+    await client.query(`
       INSERT INTO posts (id, user_id, blog_id, blogger_post_id, title) VALUES
         (91001, 71001, 81001, 'post-a1', 'A private article'),
         (91002, 71001, 81002, 'post-a2', 'A second blog article'),
