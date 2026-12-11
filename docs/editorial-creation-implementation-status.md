@@ -81,3 +81,14 @@ Este documento separa funcionalidades existentes de requisitos ainda pendentes. 
 - Foram acrescentados testes para distinguir dependências externas, dicas de classes e regras responsivas CSS efetivamente presentes no HTML.
 - Limitação importante: HTML-only não permite reconstruir breakpoints definidos em arquivos CSS externos nem o comportamento interno de bibliotecas JavaScript externas. A arquitetura final deve sinalizar essas dependências para revisão, em vez de alegar fidelidade que não foi verificada.
 - Estes testes foram adicionados ao repositório, mas ainda não há confirmação de execução local/CI para este novo commit.
+
+
+## Atualização — tokenizer e mapeamento de slots de imagem
+
+- A captura agora usa tokenizer que respeita aspas ao localizar o fim de uma tag; um caractere `>` dentro de atributo entre aspas não encerra a tag prematuramente.
+- Conteúdo interno de script/style/iframe e outros elementos bloqueados é ignorado como texto bruto até o fechamento correspondente; marcação que pareça HTML dentro de JavaScript não vira elemento estrutural.
+- O inventário reconhece controles semânticos adicionais (formulário, botão, select, textarea, fieldset e relacionados).
+- Cada imagem reconhecida recebe caminho estrutural estável, ordem, classes seguras dos ancestrais, dimensões numéricas, loading, decoding e fetchpriority. URLs, ALT e texto não entram no slot.
+- Hero só é classificado quando há sinal explícito (classe de Hero/featured/main-image, fetchpriority high ou data-editorial-slot permitido). A primeira imagem não classificada depois de um Hero reconhecido é marcada como candidata inline, não como certeza. Sem sinal de Hero, nenhuma imagem é promovida silenciosamente.
+- Testes adicionados para atributo contendo `>`, marcação falsa dentro de script, posição exata de imagens e ausência de inferência indevida de Hero.
+- Ainda é necessário validar a montagem real desses caminhos no renderer e revisar HTML malformado/auto-fechamento de elementos em casos reais. Não há confirmação de execução local/CI neste commit.
