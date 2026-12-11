@@ -423,7 +423,11 @@
           li.appendChild(document.createTextNode(issue.recommendation));
           list.appendChild(li);
         }
-        card.appendChild(list);
+        const issueDetails = document.createElement('details');
+        const issueSummary = document.createElement('summary');
+        issueSummary.textContent = 'Examinar detalhes dos ' + item.issueCount + ' alertas';
+        issueDetails.append(issueSummary, list);
+        card.appendChild(issueDetails);
         const correctionPanel = document.createElement('section');
         correctionPanel.className = 'card';
         correctionPanel.style.marginTop = '12px';
