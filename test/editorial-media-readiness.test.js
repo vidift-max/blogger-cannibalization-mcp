@@ -84,3 +84,14 @@ test('image upload UI requires a saved draft and explicit inline slot confirmati
   assert.match(script, /form\.append\('slotConfirmed'/);
   assert.match(script, /Imagem armazenada e vinculada ao rascunho/);
 });
+
+
+test('media upload sanitizes image metadata and requires a saved draft attachment', async () => {
+  const routes = await readFile(new URL('../src/editorial-media-routes.js', import.meta.url), 'utf8');
+  assert.match(routes, /toFormat\(metadata\.format\)\.toBuffer/);
+  assert.match(routes, /metadata\.pages && metadata\.pages > 1/);
+  assert.match(routes, /editorial_image_animation_not_supported/);
+  assert.match(routes, /editorial_media_draft_required/);
+  assert.match(routes, /body: image\.buffer/);
+  assert.match(routes, /image\.byteSize, image\.width, image\.height/);
+});
