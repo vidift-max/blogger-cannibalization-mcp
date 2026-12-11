@@ -380,6 +380,8 @@ async function runEnabledFeedChecks(userId, onlyBlogId = null) {
   const enabled = await query(
     `SELECT b.id, b.name
      FROM blogs b
+     JOIN editorial_selected_blogs selected
+       ON selected.user_id=b.user_id AND selected.blog_id=b.id
      JOIN LATERAL (
        SELECT event_type
        FROM audit_events
@@ -389,7 +391,8 @@ async function runEnabledFeedChecks(userId, onlyBlogId = null) {
        ORDER BY created_at DESC, id DESC
        LIMIT 1
      ) setting ON setting.event_type='feed_monitoring_enabled'
-     WHERE b.user_id=$1 AND ($2::bigint IS NULL OR b.id=$2)
+     WHERE b.user_id=$1 AND b.id=selected.blog_id
+       AND ($2::bigint IS NULL OR b.id=$2)
      ORDER BY b.id`,
     [userId, onlyBlogId]
   );
@@ -452,18 +455,33 @@ const bloggerSync = createBloggerSyncService({
 });
 
 export async function refreshBloggerCatalog(userId, bloggerBlogId = null) {
-  const result = bloggerBlogId
-    ? await bloggerSync.syncBlog(userId, bloggerBlogId)
-    : await bloggerSync.syncAllBlogs(userId);
-  let feedCheckBlogId = null;
-  if (bloggerBlogId) {
+  // Scheduled refreshes must never fan out across every Blogger in the account.
+  // With no explicit Blogger ID, resolve the one persisted selection and fail closed.
+  let targetBlogId = bloggerBlogId;
+  let selectedLocalBlogId = null;
+  if (!targetBlogId) {
+    const selected = await query(
+      `SELECT b.id, b.blogger_blog_id
+       FROM editorial_selected_blogs s
+       JOIN blogs b ON b.id=s.blog_id AND b.user_id=s.user_id
+       WHERE s.user_id=$1
+       LIMIT 1`,
+      [userId]
+    );
+    if (!selected.rowCount) {
+      return { skipped: true, reason: 'selected_blog_required', successful_blogs: 0, failed_blogs: 0 };
+    }
+    targetBlogId = selected.rows[0].blogger_blog_id;
+    selectedLocalBlogId = selected.rows[0].id;
+  } else {
     const selected = await query(
       'SELECT id FROM blogs WHERE user_id=$1 AND blogger_blog_id=$2',
-      [userId, bloggerBlogId]
+      [userId, targetBlogId]
     );
-    feedCheckBlogId = selected.rows[0]?.id || null;
+    selectedLocalBlogId = selected.rows[0]?.id || null;
   }
-  await runEnabledFeedChecks(userId, feedCheckBlogId);
+  const result = await bloggerSync.syncBlog(userId, targetBlogId);
+  if (selectedLocalBlogId) await runEnabledFeedChecks(userId, selectedLocalBlogId);
   return result;
 }
 
