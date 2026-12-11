@@ -96,7 +96,7 @@ test('media upload sanitizes image metadata and requires a saved draft attachmen
 });
 
 
-test('media asset deletion is owner-scoped and removes the durable object before metadata', async () => {
+test('media asset deletion is owner- and selected-blog-scoped and preserves deleting state after remote deletion', async () => {
   const routes = await readFile(new URL('../src/editorial-media-routes.js', import.meta.url), 'utf8');
   const ui = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
   assert.match(routes, /delete\('\/assets\/:assetId', currentUser, requireCsrf/);
