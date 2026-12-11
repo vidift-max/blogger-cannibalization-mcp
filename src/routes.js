@@ -3798,8 +3798,11 @@ router.post('/editorial/html-architecture', currentUser, requireCsrf, async (req
     const architecture = extractEditorialArchitecture({ html: req.body?.html, contentType: req.body?.contentType });
     const extractedAssets = extractEmbeddedEditorialAssets({ html: req.body?.html });
     const hasEmbeddedAssets = Boolean(extractedAssets.css || extractedAssets.js);
-    const assetValidation = hasEmbeddedAssets
-      ? validateGlobalEditorialAssets({ css: extractedAssets.css, js: extractedAssets.js, design_tokens: {} })
+    const cssValidation = extractedAssets.css
+      ? validateGlobalEditorialAssets({ css: extractedAssets.css, js: '', design_tokens: {} })
+      : { valid: true, errors: [], assets: { css: '', js: '', design_tokens: {} } };
+    const jsValidation = extractedAssets.js
+      ? validateGlobalEditorialAssets({ css: '', js: extractedAssets.js, design_tokens: {} })
       : { valid: true, errors: [], assets: { css: '', js: '', design_tokens: {} } };
     client = await pool.connect();
     await client.query('BEGIN');
@@ -3815,24 +3818,38 @@ router.post('/editorial/html-architecture', currentUser, requireCsrf, async (req
     );
     let savedAssets = null;
     let assetSaveWarning = null;
-    if (hasEmbeddedAssets && assetValidation.valid) {
+    if (hasEmbeddedAssets) {
       const librarySchema = await client.query("SELECT to_regclass('public.editorial_asset_library_versions') IS NOT NULL AS ready");
       if (librarySchema.rows[0]?.ready) {
         await client.query("SELECT pg_advisory_xact_lock(hashtext('editorial-asset-library'), hashtext($1))", [String(req.user.id)]);
-        await client.query('UPDATE editorial_asset_library_versions SET is_active=FALSE WHERE user_id=$1 AND is_active=TRUE', [req.user.id]);
-        const library = await client.query(
-          `INSERT INTO editorial_asset_library_versions(user_id,version_no,css,js,design_tokens,is_active)
-           SELECT $1,COALESCE(MAX(version_no),0)+1,$2,$3,'{}'::jsonb,TRUE
-           FROM editorial_asset_library_versions WHERE user_id=$1
-           RETURNING id,version_no,is_active,created_at`,
-          [req.user.id, assetValidation.assets.css, assetValidation.assets.js]
+        const currentLibrary = await client.query(
+          'SELECT css,js,design_tokens FROM editorial_asset_library_versions WHERE user_id=$1 AND is_active=TRUE LIMIT 1 FOR UPDATE',
+          [req.user.id]
         );
-        savedAssets = library.rows[0] || null;
+        const previous = currentLibrary.rows[0] || { css: '', js: '', design_tokens: {} };
+        const cssAccepted = Boolean(extractedAssets.css) && cssValidation.valid;
+        const jsAccepted = Boolean(extractedAssets.js) && jsValidation.valid;
+        if (cssAccepted || jsAccepted) {
+          const nextCss = cssAccepted ? cssValidation.assets.css : previous.css || '';
+          const nextJs = jsAccepted ? jsValidation.assets.js : previous.js || '';
+          const tokens = previous.design_tokens || {};
+          await client.query('UPDATE editorial_asset_library_versions SET is_active=FALSE WHERE user_id=$1 AND is_active=TRUE', [req.user.id]);
+          const library = await client.query(
+            `INSERT INTO editorial_asset_library_versions(user_id,version_no,css,js,design_tokens,is_active)
+             SELECT $1,COALESCE(MAX(version_no),0)+1,$2,$3,$4::jsonb,TRUE
+             FROM editorial_asset_library_versions WHERE user_id=$1
+             RETURNING id,version_no,is_active,created_at`,
+            [req.user.id, nextCss, nextJs, JSON.stringify(tokens)]
+          );
+          savedAssets = library.rows[0] || null;
+        }
+        const rejected = [];
+        if (extractedAssets.css && !cssValidation.valid) rejected.push('CSS: ' + cssValidation.errors.join(', '));
+        if (extractedAssets.js && !jsValidation.valid) rejected.push('JavaScript: ' + jsValidation.errors.join(', '));
+        if (rejected.length) assetSaveWarning = 'Parte dos códigos extraídos ficou fora da biblioteca por segurança: ' + rejected.join('; ') + '. A arquitetura foi salva; revise os campos globais.';
       } else {
         assetSaveWarning = 'Biblioteca global indisponível: migração de CSS/JavaScript pendente.';
       }
-    } else if (hasEmbeddedAssets) {
-      assetSaveWarning = 'CSS/JavaScript extraídos, mas não foram ativados porque falharam na validação de segurança: ' + assetValidation.errors.join(', ') + '. A arquitetura foi salva; revise os campos globais antes de salvar esses arquivos.';
     }
     await client.query('COMMIT');
     res.setHeader('Cache-Control', 'no-store');
