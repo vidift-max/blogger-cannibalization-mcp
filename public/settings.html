@@ -49,6 +49,12 @@ Permitir conexão de plataformas de IA
 <h3>Plataformas autorizadas</h3><div id="mcpConnections" class="muted" aria-live="polite">Carregando conexões…</div>
 <p class="muted">A autorização também precisa ser concluída dentro de cada plataforma de IA. O endereço, sozinho, não concede acesso. O monitoramento automático do feed é uma função separada da conexão MCP.</p>
 </section>
+<section class="card" id="aiEditorialReview">
+<h2>Revisão assistida por ChatGPT e Claude</h2>
+<p class="muted">Os relatórios técnicos são gerados e salvos pela plataforma para o blog ativo. O seletor de corretor ChatGPT/Claude e a execução de correções por IA ainda dependem de uma conexão autenticada e de ferramentas de escrita com escopo restrito. Não confunda o endereço MCP com uma conexão concluída.</p>
+<div class="muted" role="status">MCP editorial atual: somente leitura. Nenhuma ferramenta de correção ou publicação está autorizada por esta integração.</div>
+<p class="muted">Quando a integração de correção estiver disponível, cada documento usará o mesmo relatório salvo, permitirá escolher o corretor e exibirá a comparação antes de qualquer aprovação. Nenhuma chave de API será usada sem autorização explícita.</p>
+</section>
 <section class="card"><h2>Sincronização automática</h2>
 <p class="muted">A rotina diária do catálogo está preparada no GitHub Actions. Ela só será considerada ativa após a confirmação dos secrets EDITORIAL_SYNC_URL e EDITORIAL_SYNC_TOKEN e de uma execução agendada bem-sucedida.</p>
 <div id="scheduleStatus" class="muted">Automação preparada; ativação ainda não confirmada.</div>
