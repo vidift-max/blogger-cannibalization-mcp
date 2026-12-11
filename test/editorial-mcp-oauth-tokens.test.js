@@ -59,12 +59,12 @@ test('refresh rotates tokens and binds new tokens to the same grant family', asy
     token_hash: 'e'.repeat(64), family_id: 'f2e9d9aa-34c1-4e50-8d34-9d1bba5f8a22',
     user_id: '42', client_id: clientId, blog_id: '9',
     scope: 'editorial:catalog:read', resource, expires_at: new Date(Date.now() + 86400000),
-    consumed_at: null, revoked_at: null
+    consumed_at: null, revoked_at: null, selection_valid: true
   };
   const store = createEditorialMcpTokenStore({
     async query(sql, values) {
       calls.push({ sql, values });
-      if (sql.includes('SELECT token_hash,family_id')) return { rowCount: 1, rows: [refreshGrant] };
+      if (sql.includes('SELECT r.token_hash,r.family_id')) return { rowCount: 1, rows: [refreshGrant] };
       return { rowCount: 1, rows: [{ token_hash: values[3] }] };
     }
   });
@@ -87,7 +87,7 @@ test('reuse of a consumed refresh token revokes its complete family', async () =
   const store = createEditorialMcpTokenStore({
     async query(sql, values) {
       calls.push({ sql, values });
-      if (sql.includes('SELECT token_hash,family_id')) return { rowCount: 1, rows: [refreshGrant] };
+      if (sql.includes('SELECT r.token_hash,r.family_id')) return { rowCount: 1, rows: [refreshGrant] };
       return { rowCount: 1, rows: [] };
     }
   });
