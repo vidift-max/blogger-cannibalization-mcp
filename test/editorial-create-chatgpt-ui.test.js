@@ -309,8 +309,9 @@ test('articles and pages use the shared Blogger shell orange plus instead of dup
   const createScript = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
   assert.match(shell, /class="bc-fab"/);
   assert.match(shellCss, /background:var\(--bc-orange\)/);
-  assert.match(shell, /editorial-create\.html\?type=article/);
-  assert.match(shell, /editorial-create\.html\?type=page/);
+  assert.match(shell, /path === '\/articles\.html' \? 'article' : 'page'/);
+  assert.match(shell, /searchParams\.set\('type',createType\)/);
+  assert.doesNotMatch(shell, /bc-fab-menu|Nova postagem|Nova página/);
   assert.doesNotMatch(articles, /quickCreateToggle|quick-create-fab/);
   assert.doesNotMatch(pages, /quickCreateToggle|quick-create-fab/);
   assert.doesNotMatch(articles, /Criar conteúdo com Claude/);
@@ -325,8 +326,9 @@ test('shared Blogger floating plus opens article/page creation from the editoria
   const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
   assert.match(html, /blogger-shell\.css/);
   assert.match(html, /blogger-shell\.js/);
-  assert.match(shell, /\/editorial-create\.html\?type=article/);
-  assert.match(shell, /\/editorial-create\.html\?type=page/);
+  assert.match(shell, /const createType = path === '\/articles\.html' \? 'article' : 'page'/);
+  assert.match(shell, /searchParams\.set\('type',createType\)/);
+  assert.doesNotMatch(shell, /bc-fab-menu|aria-controls="bcCreateMenu"/);
   assert.match(shellCss, /\.bc-fab-wrap\{position:fixed;left:auto;right:24px;bottom:24px/);
   assert.match(script, /new URLSearchParams\(window\.location\.search\)\.get\('type'\)/);
   assert.ok(html.indexOf('id="chatgptPromptPanel"') < html.indexOf('id="briefPanel"'));
