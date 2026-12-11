@@ -143,7 +143,7 @@ test('architecture analysis summarizes detected features without retaining templ
   assert.match(script, /\['has_quiz', 'quiz'\]/);
   assert.match(script, /\['has_interactive_scripts', 'scripts interativos'\]/);
   assert.match(script, /\['has_responsive_rules', 'regras responsivas'\]/);
-  assert.match(script, /Nenhum texto editorial, código, link ou URL do modelo foi armazenado/);
+  assert.match(script, /O texto editorial e o HTML original não são armazenados/);
 });
 test('ChatGPT prompt generation and copying are blocked until feed monitoring is active', async () => {
   const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
