@@ -298,3 +298,14 @@ Este documento separa funcionalidades existentes de requisitos ainda pendentes. 
 - Confirmado no `package.json` e `package-lock.json`: não há decoder de imagem (`sharp`, `jimp`, `pngjs`, `jpeg-js` ou equivalente). Não foi adicionada dependência sem poder atualizar e validar o lockfile e os binários no ambiente Node 22.
 - A migration 024 permanece pendente em produção; bucket R2, credenciais e domínio HTTPS customizado continuam sem configuração. O endpoint de upload real ainda não existe e o readiness permanece `ready:false`.
 - Teste estático cobre a separação dos dois campos, restrição de formatos/tamanho e bloqueio até todos os requisitos estarem prontos. Não houve upload real, URL pública, alteração de storage, migration, merge ou deploy.
+
+
+## Upload seguro de mídia — endpoint e integração de exportação implementados na branch de desenvolvimento
+
+- Foi implementado `POST /api/editorial/media/upload`, com sessão autenticada, CSRF, seleção persistida do Blogger, validação de ownership do rascunho e multipart em memória limitado a 10 MB/um arquivo.
+- O servidor ignora MIME/extensão declarados pelo cliente: confere assinatura binária JPEG/PNG/WebP, exige decodificação real com Sharp, valida formato/dimensões/pixels e força leitura dos pixels antes do upload. Sem Sharp, o endpoint retorna 503 e o readiness informa bloqueio; não há fallback permissivo.
+- O objeto usa chave aleatória por usuário/blog, PUT assinado no R2, URL HTTPS do domínio customizado configurado e metadados no banco. Se a persistência falhar após PUT, tenta remover o objeto remoto.
+- A migration 029 adiciona `slot_confirmed`, exigindo confirmação explícita do usuário para usar um candidato de posição intermediária. A interface só permite envio após salvar o rascunho, preencher ALT e, para imagem intermediária, confirmar a posição.
+- O pacote de exportação recupera o último asset pronto de cada slot do mesmo usuário/blog/rascunho e reconstrói o HTML pela arquitetura fixada. Se o slot estrutural não puder ser resolvido sem ambiguidade, a exportação é bloqueada com erro explícito.
+- Bloqueio restante: Sharp não está no `package.json`/`package-lock.json`; a tentativa de consultar o registry npm expirou nesta sessão. Não alterei o lockfile manualmente nem declarei o decodificador pronto. R2, domínio customizado e migrations 024/029 também continuam pendentes de configuração/aprovação. O readiness permanece `ready:false` até tudo estar instalado e configurado.
+- Testes estáticos foram adicionados para autenticação, CSRF, limite multipart, assinatura/decode, ownership do Blogger, limpeza de objeto, confirmação do slot e integração com exportação. CI ainda precisa executar e passar; não houve upload real, merge, deploy ou alteração de produção.
