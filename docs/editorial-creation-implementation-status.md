@@ -249,3 +249,13 @@ Este documento separa funcionalidades existentes de requisitos ainda pendentes. 
 - Confirmado que `sync_runs` armazena e a ferramenta consulta `status`, `started_at`, `finished_at`, `posts_seen`, `pages_seen`, `error_message`.
 - Próxima implementação obrigatória: persistir Blogger selecionado por usuário, endpoint seguro de seleção, integração com a tela de criação e validação de token que exige concessão.blog_id = selected_blog_id atual; divergência deve exigir nova autorização, nunca trocar silenciosamente o blog do token.
 - Não foram aplicadas migrations, nem feito merge/deploy/alteração em produção. A conexão MCP continua não liberada para clientes externos.
+
+
+## Blogger selecionado persistente — implementação em desenvolvimento
+
+- Criada migration 027 com tabela `editorial_selected_blogs`, uma seleção por usuário e FK composta que impede vincular blog de outra conta.
+- `GET /api/blogs` devolve a seleção salva; `PUT /api/blogs/selected` exige sessão + CSRF e verifica ownership.
+- A mudança de Blogger revoga access/refresh tokens dos outros blogs. O resource server também compara o blog do token com o blog selecionado em cada chamada. A troca de volta não restaura grants antigos.
+- A tela Criação com Claude restaura a seleção persistida; qualquer mudança é salva no servidor antes de continuar. A tela OAuth só permite aprovar o Blogger atualmente selecionado e revalida isso no POST.
+- Teste estático novo cobre migration, ownership/CSRF, revogação, validação de token, consentimento e UI.
+- Migration 027 ainda não aplicada em produção. Nenhum merge, deploy, migração de produção ou conexão externa foi feito.
