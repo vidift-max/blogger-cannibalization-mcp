@@ -2124,7 +2124,8 @@ router.get('/editorial/drafts/:id/export', currentUser, async (req, res, next) =
     const id = parsePositiveBigIntId(req.params.id);
     if (!id) return res.status(400).json({ error: 'invalid_draft_id' });
     const result = await query(
-      `SELECT d.id,d.content_type,d.title,d.slug_suggestion,d.rendered_html,
+      `SELECT d.id,d.blog_id,d.content_type,d.title,d.slug_suggestion,d.rendered_html,
+              d.content_json,d.html_architecture_version_id,
               d.custom_css,d.custom_js,d.custom_css_position,d.asset_library_version_id
        FROM editorial_drafts d
        WHERE d.id=$1 AND d.user_id=$2`,
@@ -2132,6 +2133,42 @@ router.get('/editorial/drafts/:id/export', currentUser, async (req, res, next) =
     );
     if (!result.rowCount) return res.status(404).json({ error: 'editorial_draft_not_found' });
     const draft = result.rows[0];
+    let architecture = null;
+    if (draft.html_architecture_version_id) {
+      const pinnedArchitecture = await query(
+        `SELECT id,version_no,content_type,structure,inventory
+         FROM editorial_html_architecture_versions
+         WHERE id=$1 AND user_id=$2`,
+        [draft.html_architecture_version_id, req.user.id]
+      );
+      if (!pinnedArchitecture.rowCount) return res.status(409).json({ error: 'pinned_html_architecture_unavailable' });
+      architecture = pinnedArchitecture.rows[0];
+    }
+    const mediaResult = await query(
+      `SELECT DISTINCT ON (slot) id,slot,public_url,mime_type,width,height,alt_text,slot_confirmed
+       FROM editorial_media_assets
+       WHERE user_id=$1 AND blog_id=$2 AND draft_id=$3 AND status='ready'
+       ORDER BY slot,created_at DESC,id DESC`,
+      [req.user.id, draft.blog_id, id]
+    );
+    const mediaAssets = {};
+    for (const media of mediaResult.rows) {
+      mediaAssets[media.slot] = {
+        assetId: 'media_asset_' + media.id,
+        publicUrl: media.public_url,
+        alt: media.alt_text,
+        width: media.width,
+        height: media.height,
+        slotConfirmed: media.slot_confirmed === true
+      };
+    }
+    if (Object.keys(mediaAssets).length) {
+      const rebuilt = buildEditorialDraft(draft.content_json, { architecture, mediaAssets });
+      if (rebuilt.mediaWarnings.length) {
+        return res.status(409).json({ error: 'editorial_media_slot_not_resolved', warnings: rebuilt.mediaWarnings });
+      }
+      draft.rendered_html = rebuilt.renderedHtml;
+    }
     let assets = null;
     if (draft.asset_library_version_id) {
       const pinned = await query(
