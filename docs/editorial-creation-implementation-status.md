@@ -239,3 +239,13 @@ Este documento separa funcionalidades existentes de requisitos ainda pendentes. 
 - Houve duas falhas transitórias anteriores nesta rodada: declaração duplicada de variável e teste unitário que importava o banco sem DATABASE_URL. Ambas foram corrigidas; a execução mais recente da suíte passou.
 - **Ainda não liberado:** confirmar a conclusão de todos os workflows no commit final; validar compatibilidade do transporte com ChatGPT/Claude; fechar o comportamento de troca do Blogger ativo; configurar a resource URL no ambiente certo; testar fluxo OAuth ponta a ponta e conexões reais.
 - Nenhuma migration 025/026 aplicada em produção, nenhum deploy ou merge. O PR #164 continua Draft.
+
+
+## Auditoria de seleção Blogger e sincronização MCP — 11/12/2026
+
+- Confirmado no head de desenvolvimento: consentimento OAuth vincula a concessão a um único `blog_id`, com ownership validado; porém não há nesta branch estado persistido inequívoco do Blogger atualmente selecionado pela Central Editorial, nem endpoint de seleção. `GET /blogs` apenas lista/sincroniza blogs Google.
+- O branch padrão contém referência a `blogs.is_active`, mas essa coluna não consta da migration inicial nem das migrations 025/026 do branch de desenvolvimento. Não assumir que a coluna existe nem portar a consulta isolada.
+- Confirmado `src/blogger-sync.js`: retorno de `syncBlog` inclui `total_blogs`, `successful_blogs`, `failed_blogs`, `results[]`, com `status: 'success'` por Blogger. A verificação `syncComplete` do servidor MCP corresponde ao contrato real.
+- Confirmado que `sync_runs` armazena e a ferramenta consulta `status`, `started_at`, `finished_at`, `posts_seen`, `pages_seen`, `error_message`.
+- Próxima implementação obrigatória: persistir Blogger selecionado por usuário, endpoint seguro de seleção, integração com a tela de criação e validação de token que exige concessão.blog_id = selected_blog_id atual; divergência deve exigir nova autorização, nunca trocar silenciosamente o blog do token.
+- Não foram aplicadas migrations, nem feito merge/deploy/alteração em produção. A conexão MCP continua não liberada para clientes externos.
