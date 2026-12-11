@@ -181,3 +181,9 @@ Este documento separa funcionalidades existentes de requisitos ainda pendentes. 
 - Testes adicionados em `test/editorial-mcp-oauth-consent.test.js`; incluído `node --check` do módulo em `npm run check`.
 - **Ainda não é um fluxo OAuth utilizável:** não há endpoints HTTP nem interface de consentimento, troca de code por tokens, refresh rotation, revogação, validação bearer ou ferramentas MCP vinculadas ao grant. O MCP segue fail-closed.
 - CI não retornou workflows nem status para o SHA consultado nesta verificação; testes não foram executados localmente. Migrations 025/026 não aplicadas; sem deploy ou merge.
+
+## Correção de CI — tokenizer da arquitetura HTML
+
+- A execução de CI do commit anterior falhou em `npm run check` antes de iniciar `npm test`: `src/editorial-html-architecture.js` continha uma expressão regular inválida na detecção de tags bloqueadas auto-fechadas.
+- Corrigida a expressão para detectar corretamente `/>` com `/\\/\\s*>$/` no código JavaScript.
+- Correção commitada na branch de desenvolvimento; a CI do novo commit foi iniciada e ainda precisa concluir. Não marcar o conjunto de testes como aprovado antes do resultado final.
