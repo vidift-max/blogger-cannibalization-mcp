@@ -187,3 +187,11 @@ Este documento separa funcionalidades existentes de requisitos ainda pendentes. 
 - A execução de CI do commit anterior falhou em `npm run check` antes de iniciar `npm test`: `src/editorial-html-architecture.js` continha uma expressão regular inválida na detecção de tags bloqueadas auto-fechadas.
 - Corrigida a expressão para detectar corretamente `/>` com `/\\/\\s*>$/` no código JavaScript.
 - Correção commitada na branch de desenvolvimento; a CI do novo commit foi iniciada e ainda precisa concluir. Não marcar o conjunto de testes como aprovado antes do resultado final.
+
+## Correções após a primeira execução de testes OAuth
+
+- A primeira CI após a correção sintática do tokenizer passou por `npm run check`, mas revelou testes inconsistentes e dois defeitos nos helpers recém-adicionados.
+- Corrigido o regex de ID positivo no store de consentimento (escape duplicado).
+- Ajustado `verifyEditorialMcpPkce` para retornar `false` quando challenge/método são inválidos, mantendo a função de validação explícita lançando erro para entradas inválidas.
+- Atualizado o teste do endpoint MCP para refletir o comportamento deliberado atual: retorna 503 `editorial_mcp_not_configured` mesmo se as antigas credenciais globais estiverem definidas. O token global não reativa o serviço.
+- A CI do commit com essas correções está em execução; não há confirmação de aprovação ainda. O teste `test/claude-editorial.test.js` também terminou com sinal de processo na execução anterior e precisa ser observado na nova rodada, sem presumir que seja resolvido pelos ajustes OAuth.
