@@ -112,8 +112,11 @@ A funcionalidade só pode ser marcada como concluída depois de existir rota rea
 ## Regra de posicionamento de CSS e JavaScript (obrigatória)
 
 - O padrão de montagem/exportação mantém o HTML do conteúdo primeiro e os recursos técnicos globais no final: CSS global no final do pacote HTML e JavaScript global depois do CSS, também no final. Nunca inserir CSS ou JavaScript no início por padrão.
-- A interface oferece uma preferência explícita para a posição do CSS, apresentada como opções mutuamente exclusivas (radio/caixa de seleção única): `Início do HTML`, `Embaixo do Hero` e `Final do HTML`. A opção inicial e o fallback são `Final do HTML`.
-- A preferência é persistida no rascunho e na versão exportada; deve ser validada no servidor, não apenas no navegador. Rascunhos antigos sem preferência usam `Final do HTML`.
+- A interface oferece uma caixa opcional de CSS específico do artigo/página, separado do CSS global compartilhado. Esse CSS adicional não é enviado ao Claude. O CSS global da biblioteca permanece instalado uma única vez no tema Blogger e não é duplicado em cada postagem.
+- A preferência de posição do CSS específico oferece `Início do HTML`, `Embaixo do Hero` e `Final do HTML`. O padrão e fallback são `Final do HTML`.
+- A preferência é persistida no rascunho e no snapshot de versão, validada no servidor e aplicada no HTML exportado. Rascunhos antigos sem preferência usam `Final do HTML`.
+- `Embaixo do Hero` exige um elemento Hero explicitamente marcado no HTML. Sem Hero confirmado, a exportação falha com uma mensagem clara; não desloca o CSS silenciosamente para outro lugar.
+- O JavaScript continua na biblioteca global compartilhada, depois do CSS global, e não possui seletor de posição por artigo.
 - JavaScript permanece no final do HTML, após o CSS, por padrão e não recebe seletor de posição nesta etapa. Scripts globais devem manter carregamento deferido/idempotente e não podem ser movidos para antes da marcação que utilizam.
 - A opção `Embaixo do Hero` só é aplicável quando o slot Hero existe e está identificado na arquitetura. Se não houver Hero, desabilitar essa opção e explicar o motivo; nunca deslocar o CSS silenciosamente para outro local.
 - A opção `Início do HTML` só pode ser aplicada ao ponto de inserção definido pelo renderizador, sem quebrar a ordem do documento nem duplicar estilos. A montagem deve manter uma única inclusão da biblioteca global.
