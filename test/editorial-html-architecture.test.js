@@ -137,7 +137,7 @@ test('distinguishes external CSS and JavaScript dependencies from inspected sour
   assert.equal(result.inventory.has_explicit_responsive_css, false);
   assert.equal(result.inventory.has_responsive_rules, false);
   assert.equal(result.inventory.css_and_js_dependency_contents_inspected, false);
-  assert.doesNotMatch(JSON.stringify(result), /private\\.example|theme\\.css|widget\\.js|Private heading/);
+  assert.doesNotMatch(JSON.stringify(result), /private\.example|theme\.css|widget\.js|Private heading/);
 });
 
 test('recognizes inline responsive CSS as observed evidence without persisting its source', () => {
