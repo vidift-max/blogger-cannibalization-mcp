@@ -10,6 +10,7 @@ import { authorizeEditorialMcpRequest, editorialMcpUserId } from './editorial-mc
 import { migrationControlRouter } from './migration-control.js';
 import { dataExportRouter, closeLegacyExportPool } from './data-export.js';
 import { editorialMediaRouter } from './editorial-media-routes.js';
+import { createEditorialMcpOAuthRouter } from './editorial-mcp-oauth-routes.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -41,6 +42,16 @@ app.use('/api', (req, res, next) => {
   if (count > 120) return res.status(429).json({ error: 'rate_limit_exceeded' });
   next();
 });
+app.use('/oauth', (req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const key = `oauth:${req.ip}:${Math.floor(Date.now() / 60000)}`;
+  const count = (buckets.get(key) || 0) + 1;
+  buckets.set(key, count);
+  if (buckets.size > 5000) buckets.clear();
+  if (count > 30) return res.status(429).json({ error: 'oauth_rate_limit_exceeded' });
+  next();
+});
+app.use(createEditorialMcpOAuthRouter());
 app.use(express.static('public'));
 // Render liveness check: this endpoint must not depend on external services.
 // Database availability is reported separately by /readyz.
