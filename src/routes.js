@@ -455,33 +455,25 @@ const bloggerSync = createBloggerSyncService({
 });
 
 export async function refreshBloggerCatalog(userId, bloggerBlogId = null) {
-  // Scheduled refreshes must never fan out across every Blogger in the account.
-  // With no explicit Blogger ID, resolve the one persisted selection and fail closed.
-  let targetBlogId = bloggerBlogId;
-  let selectedLocalBlogId = null;
-  if (!targetBlogId) {
-    const selected = await query(
-      `SELECT b.id, b.blogger_blog_id
-       FROM editorial_selected_blogs s
-       JOIN blogs b ON b.id=s.blog_id AND b.user_id=s.user_id
-       WHERE s.user_id=$1
-       LIMIT 1`,
-      [userId]
-    );
-    if (!selected.rowCount) {
-      return { skipped: true, reason: 'selected_blog_required', successful_blogs: 0, failed_blogs: 0 };
-    }
-    targetBlogId = selected.rows[0].blogger_blog_id;
-    selectedLocalBlogId = selected.rows[0].id;
-  } else {
-    const selected = await query(
-      'SELECT id FROM blogs WHERE user_id=$1 AND blogger_blog_id=$2',
-      [userId, targetBlogId]
-    );
-    selectedLocalBlogId = selected.rows[0]?.id || null;
+  // Every sync path, including MCP and manual single-blog sync, must obey
+  // the account's persisted single-Blogger selection.
+  const selected = await query(
+    `SELECT b.id, b.blogger_blog_id
+     FROM editorial_selected_blogs s
+     JOIN blogs b ON b.id=s.blog_id AND b.user_id=s.user_id
+     WHERE s.user_id=$1
+     LIMIT 1`,
+    [userId]
+  );
+  if (!selected.rowCount) {
+    return { skipped: true, reason: 'selected_blog_required', successful_blogs: 0, failed_blogs: 0 };
   }
-  const result = await bloggerSync.syncBlog(userId, targetBlogId);
-  if (selectedLocalBlogId) await runEnabledFeedChecks(userId, selectedLocalBlogId);
+  const selectedBlog = selected.rows[0];
+  if (bloggerBlogId && String(bloggerBlogId) !== String(selectedBlog.blogger_blog_id)) {
+    return { skipped: true, reason: 'selected_blog_mismatch', successful_blogs: 0, failed_blogs: 0 };
+  }
+  const result = await bloggerSync.syncBlog(userId, selectedBlog.blogger_blog_id);
+  await runEnabledFeedChecks(userId, selectedBlog.id);
   return result;
 }
 
