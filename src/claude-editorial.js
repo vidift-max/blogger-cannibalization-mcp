@@ -158,8 +158,8 @@ function applyEditorialArchitectureToHtml(html, architecture) {
         : [];
       const attributes = {};
       for (const [key, value] of Object.entries(node.attributes || {})) {
-        if (['role','data-component','data-layout','data-editorial-component','data-editorial-root'].includes(key)
-          && typeof value === 'string' && /^[a-zA-Z0-9 _-]{1,80}$/.test(value)) attributes[key] = value;
+        if (['role','data-component','data-layout','data-editorial-component','data-editorial-root','data-editorial-inline-style'].includes(key)
+          && typeof value === 'string' && (key === 'data-editorial-inline-style' ? /^s[1-9][0-9]{0,4}$/.test(value) : /^[a-zA-Z0-9 _-]{1,80}$/.test(value))) attributes[key] = value;
       }
       if (classes.length || Object.keys(attributes).length) {
         if (!byTag.has(node.tag)) byTag.set(node.tag, []);
