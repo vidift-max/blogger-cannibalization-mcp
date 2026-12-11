@@ -327,7 +327,7 @@ test('shared Blogger floating plus opens article/page creation from the editoria
   assert.match(html, /blogger-shell\.js/);
   assert.match(shell, /\/editorial-create\.html\?type=article/);
   assert.match(shell, /\/editorial-create\.html\?type=page/);
-  assert.match(shellCss, /\.bc-fab-wrap\{position:fixed;left:24px;right:auto;bottom:24px/);
+  assert.match(shellCss, /\.bc-fab-wrap\{position:fixed;left:auto;right:24px;bottom:24px/);
   assert.match(script, /new URLSearchParams\(window\.location\.search\)\.get\('type'\)/);
   assert.ok(html.indexOf('id="chatgptPromptPanel"') < html.indexOf('id="briefPanel"'));
 });
