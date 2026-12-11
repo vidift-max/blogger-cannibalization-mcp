@@ -56,3 +56,27 @@ test('does not flag short-content threshold as a Google requirement', () => {
   const issue = report.results[0].issues.find(item => item.code === 'short_content_review');
   assert.match(issue.recommendation, /não é uma exigência do Google/i);
 });
+
+
+test('detects structural HTML, truncated scripts, and invalid JSON-LD', () => {
+  const html = '<div><h1>Main title</h1><h3>Skipped level</h3><script>const broken = true;<script type="application/ld+json">{ invalid json }</script><a>Missing destination</a>';
+  const report = analyzeOnPageSeo([{
+    id: 13,
+    content_type: 'article',
+    title: 'A sufficiently descriptive technical article title',
+    content_text: 'Useful content '.repeat(30),
+    content_html: html
+  }], 'https://example.com');
+  const codes = report.results[0].issues.map(issue => issue.code);
+  assert.ok(codes.includes('heading_hierarchy'));
+  assert.ok(codes.includes('possibly_truncated_script'));
+  assert.ok(codes.includes('invalid_json_ld'));
+  assert.ok(codes.includes('anchor_without_href'));
+});
+
+test('does not infer a missing H1 when the synchronized HTML is empty', () => {
+  const report = analyzeOnPageSeo([{
+    id: 14, content_type: 'article', title: '', content_text: '', content_html: ''
+  }], 'https://example.com');
+  assert.deepEqual(report.results[0].issues.map(issue => issue.code), ['missing_title', 'empty_content']);
+});
