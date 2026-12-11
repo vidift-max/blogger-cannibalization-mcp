@@ -37,11 +37,20 @@
 <div id="ga4PropertyMappings" class="muted" aria-live="polite"></div>
 <p class="muted">Mesmo com a permissão Analytics, cada blog precisa ter uma propriedade GA4 vinculada e acessível à mesma conta Google. Nenhuma visualização será exibida até essa associação ser confirmada.</p>
 </section>
-<section class="card"><h2>Conexão com o GPT-6 (MCP editorial)</h2>
-<p class="muted">A ponte consulta o catálogo editorial sem publicar ou editar artigos. O status abaixo verifica somente se o servidor está configurado; não revela tokens ou credenciais.</p>
+<section class="card"><h2>Conectar plataformas de IA (MCP editorial)</h2>
+<p class="muted">Permita que clientes MCP compatíveis, como ChatGPT e Claude, consultem somente o Blogger que você escolher durante a autorização. A conexão é somente leitura: não publica, edita ou exclui conteúdo.</p>
 <div id="mcpStatus" class="muted" role="status" aria-live="polite">Verificando servidor MCP…</div>
-<div id="mcpOwner" class="muted"></div>
-<p class="muted">A ativação exige um token Bearer configurado no Render e o ID do usuário proprietário. Depois, o endpoint ainda precisa ser cadastrado e autorizado como integração MCP compatível com o ChatGPT.</p>
+<label style="display:flex;align-items:center;gap:12px;margin:18px 0;font-weight:600">
+<input id="mcpExternalEnabled" type="checkbox" style="width:22px;height:22px">
+Permitir conexão de plataformas de IA
+</label>
+<button id="saveMcpExternalEnabled" type="button">Salvar preferência de conexão</button>
+<p id="mcpConnectionSettingStatus" class="muted" role="status" aria-live="polite">A conexão permanece desativada até você ativá-la.</p>
+<label for="mcpEndpoint">Endereço MCP (quando o serviço estiver pronto)</label>
+<input id="mcpEndpoint" readonly value="https://blogger-cannibalization-ai.onrender.com/mcp" style="width:100%;padding:12px;border:1px solid #d0d5dd;border-radius:8px">
+<button id="copyMcpEndpoint" type="button" class="secondary-button">Copiar endereço MCP</button>
+<h3>Plataformas autorizadas</h3><div id="mcpConnections" class="muted" aria-live="polite">Carregando conexões…</div>
+<p class="muted">A autorização também precisa ser concluída dentro de cada plataforma de IA. O endereço, sozinho, não concede acesso. O monitoramento automático do feed é uma função separada da conexão MCP.</p>
 </section>
 <section class="card"><h2>Sincronização automática</h2>
 <p class="muted">A rotina diária do catálogo está preparada no GitHub Actions. Ela só será considerada ativa após a confirmação dos secrets EDITORIAL_SYNC_URL e EDITORIAL_SYNC_TOKEN e de uma execução agendada bem-sucedida.</p>
