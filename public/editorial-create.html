@@ -115,6 +115,35 @@
     <button id="refreshClaudeBriefWithChatGpt" type="button" class="secondary-button">Atualizar briefing do Claude com a resposta do ChatGPT</button>
     <p id="chatgptResearchResultStatus" class="status" role="status" aria-live="polite">A resposta só será incorporada quando você tocar no botão. Ela não será executada como código nem publicada.</p>
   </section>
+  <section class="card editorial-card" id="editorialMediaPanel">
+    <h2>Imagens do artigo ou página</h2>
+    <p class="muted">Envie imagens separadamente para cada posição. O Hero e a imagem intermediária têm arquivos, textos ALT e estados independentes. Nenhuma imagem será publicada automaticamente.</p>
+    <div class="media-upload-grid">
+      <section class="media-upload-slot" aria-labelledby="heroUploadHeading">
+        <h3 id="heroUploadHeading">1. Imagem Hero</h3>
+        <label for="heroImageFile">Escolher arquivo do tablet</label>
+        <input id="heroImageFile" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" disabled>
+        <label for="heroImageAlt">Texto alternativo (ALT)</label>
+        <input id="heroImageAlt" type="text" maxlength="500" placeholder="Descreva objetivamente a imagem Hero" disabled>
+        <p id="heroImageFileStatus" class="status" role="status" aria-live="polite">Upload indisponível até concluir os requisitos de armazenamento seguro.</p>
+        <button id="uploadHeroImage" type="button" disabled>Enviar imagem Hero</button>
+      </section>
+      <section class="media-upload-slot" aria-labelledby="inlineUploadHeading">
+        <h3 id="inlineUploadHeading">2. Imagem intermediária</h3>
+        <label for="inlineImageFile">Escolher arquivo do tablet</label>
+        <input id="inlineImageFile" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" disabled>
+        <label for="inlineImageAlt">Texto alternativo (ALT)</label>
+        <input id="inlineImageAlt" type="text" maxlength="500" placeholder="Descreva objetivamente a imagem intermediária" disabled>
+        <p id="inlineImageFileStatus" class="status" role="status" aria-live="polite">Upload indisponível até concluir os requisitos de armazenamento seguro.</p>
+        <button id="uploadInlineImage" type="button" disabled>Enviar imagem intermediária</button>
+      </section>
+    </div>
+    <div class="media-readiness">
+      <strong>Verificação do serviço de imagens</strong>
+      <p id="mediaReadinessStatus" class="status" role="status" aria-live="polite">Verificando os requisitos…</p>
+      <button id="refreshMediaReadiness" type="button" class="secondary-button">Verificar novamente</button>
+    </div>
+  </section>
   <section class="card editorial-card">
     <h2>4. Receber a resposta do Claude</h2>
     <p class="muted">Depois que Claude devolver o JSON, cole a resposta completa aqui. A validação não publica nem salva no Blogger.</p>
