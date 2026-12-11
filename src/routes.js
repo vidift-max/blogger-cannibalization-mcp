@@ -1550,7 +1550,7 @@ router.patch('/editorial/research-sessions/:id', currentUser, requireCsrf, async
     const claudePrompt = typeof req.body?.claudePrompt === 'string' ? req.body.claudePrompt : '';
     const blogId = String(req.body?.blogId ?? '').trim();
     if (!sessionId) return res.status(400).json({ error: 'invalid_research_session_id' });
-    if (!/^[1-9]\\d*$/.test(blogId)) return res.status(400).json({ error: 'blog_selection_required' });
+    if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'blog_selection_required' });
     if (research.length > 12000 || claudePrompt.length > 50000) return res.status(400).json({ error: 'research_session_content_too_large' });
     const status = claudePrompt.trim() ? 'claude_brief_ready' : research.trim() ? 'research_received' : 'prompt_prepared';
     const saved = await query(
