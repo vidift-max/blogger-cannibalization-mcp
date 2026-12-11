@@ -369,7 +369,7 @@ export function buildEditorialDraft(content, { architecture = null, mediaAssets 
       mediaWarnings.push(requestedRole + '_slot_invalid');
       return;
     }
-    const markedHtml = rendered.html.replace('<figure data-editorial-media>', '<figure data-editorial-media data-editorial-asset-id="' + escapeHtml(String(asset.assetId)) + '">');
+    const markedHtml = rendered.html.replace('<figure data-editorial-media>', '<figure data-editorial-media data-editorial-slot="' + (requestedRole === 'hero' ? 'hero' : 'inline') + '" data-editorial-asset-id="' + escapeHtml(String(asset.assetId)) + '">');
     imageInsertions.push({ path: resolved.slot.path, html: markedHtml, position });
   };
   addManagedAsset(mediaAssets?.hero, 'hero', 'before');
