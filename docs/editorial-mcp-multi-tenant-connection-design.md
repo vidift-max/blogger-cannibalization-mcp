@@ -124,3 +124,13 @@ O código atual possui `MCP_EDITORIAL_TOKEN` e `MCP_EDITORIAL_USER_ID` globais e
 - Criada migração aditiva `026_editorial_mcp_authorization_requests.sql` para requisições de consentimento de curta duração, vinculadas a usuário, sessão (hash), cliente e Blogger; segredo da transação e sessão ficam apenas como hashes. O Blogger pode permanecer nulo até o usuário escolhê-lo na tela de consentimento.
 - A revisão da API da plataforma não encontrou, nas rotas de catálogo atuais da branch, uma API inequívoca que exponha o Blogger ativo persistido para ser consumido pelo OAuth. Por isso, a tela de consentimento deve exigir que o usuário escolha um Blogger de sua própria conta, validar ownership no servidor e vincular a concessão a esse único blog. Não aceitar `blog_id` sem validação e não presumir que a lista `GET /blogs` representa um Blogger ativo.
 - A rota de autorização, a tela/POST de consentimento, a emissão/consumo atômico do código, token/refresh/revogação, verificação bearer e integração ao MCP ainda não foram implementadas. O MCP continua fail-closed.
+
+## Implementação incremental — armazenamento do consentimento
+
+- Adicionado `src/editorial-mcp-oauth-consent.js`, uma camada de persistência isolada para requisições de consentimento vinculadas a `user_id + session_hash + client_id`.
+- A criação valida PKCE S256, scopes read-only, resource HTTPS exato e redirect URI presente na allowlist registrada do cliente. O toggle `external_connections_enabled` precisa estar ativo antes de criar uma requisição.
+- O segredo opaco da transação é retornado uma única vez ao chamador; somente seu SHA-256 é persistido. A leitura da pendência exige o mesmo usuário e hash da sessão do navegador, pendência não consumida, não expirada e toggle ainda ativo.
+- A aprovação é uma única instrução SQL com CTE: consome a pendência e insere o authorization code hash somente se a sessão/usuário correspondem, o toggle continua ativo e o Blogger escolhido pertence ao mesmo usuário. O código opaco é retornado uma única vez; o banco recebe somente o hash.
+- Testes em `test/editorial-mcp-oauth-consent.test.js` cobrem os vínculos, validações, toggle, ownership e consumo/emissão atômicos.
+- Limite explícito: isso é somente a camada de armazenamento/consentimento. Ainda não existem endpoints HTTP, tela mobile-first de escolha do Blogger, emissão de tokens, refresh rotation, revogação, resource-server bearer ou integração request-scoped com as ferramentas MCP. O MCP permanece desativado/fail-closed.
+- Nenhum teste foi executado localmente nesta etapa; a CI deve ser consultada pelo SHA após o push. A migration 025/026 não foi aplicada em produção.
