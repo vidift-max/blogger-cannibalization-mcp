@@ -162,7 +162,7 @@ test('tokenizes quoted greater-than attributes and skips markup-looking script c
   assert.equal(result.inventory.image_slots[0].height, 630);
   assert.equal(result.inventory.image_slots[0].loading, 'eager');
   assert.equal(result.inventory.image_slots[1].role, 'inline_candidate');
-  assert.doesNotMatch(JSON.stringify(result), /private\\.example|hero\\.webp|fake\\.jpg|Private image description|fake-hero/);
+  assert.doesNotMatch(JSON.stringify(result), /private\.example|hero\.webp|fake\.jpg|Private image description|fake-hero/);
 });
 
 test('keeps image positions structural and does not guess a Hero when no explicit signal exists', () => {
@@ -173,5 +173,5 @@ test('keeps image positions structural and does not guess a Hero when no explici
   assert.equal(result.inventory.image_count, 2);
   assert.deepEqual(result.inventory.image_slots.map(slot => slot.role), ['unassigned', 'unassigned']);
   assert.deepEqual(result.inventory.image_slots.map(slot => slot.path), [[0, 1], [0, 2, 0]]);
-  assert.doesNotMatch(JSON.stringify(result.inventory.image_slots), /private\\.example|a\\.jpg|b\\.jpg|Private intro/);
+  assert.doesNotMatch(JSON.stringify(result.inventory.image_slots), /private\.example|a\.jpg|b\.jpg|Private intro/);
 });
