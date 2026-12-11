@@ -86,7 +86,7 @@ test('reuse of a consumed refresh token revokes its complete family', async () =
     token_hash: 'e'.repeat(64), family_id: 'f2e9d9aa-34c1-4e50-8d34-9d1bba5f8a22',
     user_id: '42', client_id: clientId, blog_id: '9',
     scope: 'editorial:catalog:read', resource, expires_at: new Date(Date.now() + 86400000),
-    consumed_at: new Date(), revoked_at: null
+    consumed_at: new Date(), revoked_at: null, selection_valid: true
   };
   const store = createEditorialMcpTokenStore({
     async query(sql, values) {
