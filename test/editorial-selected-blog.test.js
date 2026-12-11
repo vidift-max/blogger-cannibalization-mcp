@@ -72,3 +72,17 @@ test('automatic feed monitoring is restricted to the one persisted selected Blog
   assert.match(refresh, /bloggerSync\.syncBlog\(userId, selectedBlog\.blogger_blog_id\)/);
   assert.doesNotMatch(refresh, /syncAllBlogs/);
 });
+
+test('manual single-blog and sync-all endpoints both honor the saved Blogger selection', () => {
+  const routes = read('../src/routes.js');
+  const singleStart = routes.indexOf("'/blogs/:blogId/sync'");
+  const allStart = routes.indexOf("'/blogs/sync-all'");
+  const statusStart = routes.indexOf("router.get('/sync/status'");
+  const single = routes.slice(singleStart, allStart);
+  const all = routes.slice(allStart, statusStart);
+  assert.match(single, /refreshBloggerCatalog\(req\.user\.id, owned\.rows\[0\]\.blogger_blog_id\)/);
+  assert.match(single, /status\(409\)/);
+  assert.match(all, /refreshBloggerCatalog\(req\.user\.id\)/);
+  assert.match(all, /status\(409\)/);
+  assert.doesNotMatch(single + all, /bloggerSync\.syncAllBlogs/);
+});
