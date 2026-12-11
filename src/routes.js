@@ -3764,16 +3764,19 @@ const editorialArchitectureSchemaReady = async () => {
 router.get('/editorial/html-architecture', currentUser, async (req, res, next) => {
   try {
     if (!await editorialArchitectureSchemaReady()) return res.status(503).json({ error: 'editorial_html_architecture_migration_pending' });
+    const selected = await query('SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$1 LIMIT 1', [req.user.id]);
+    if (!selected.rowCount) return res.status(409).json({ error: 'editorial_selected_blog_required' });
+    const blogId = selected.rows[0].blog_id;
     const [active, versions] = await Promise.all([
       query(`SELECT id,version_no,content_type,structure,inventory,structure_sha256,created_at
-             FROM editorial_html_architecture_versions WHERE user_id=$1 AND is_active=TRUE
-             ORDER BY CASE content_type WHEN 'article' THEN 1 WHEN 'page' THEN 2 ELSE 3 END`, [req.user.id]),
+             FROM editorial_html_architecture_versions WHERE user_id=$1 AND blog_id=$2 AND is_active=TRUE
+             ORDER BY CASE content_type WHEN 'article' THEN 1 WHEN 'page' THEN 2 ELSE 3 END`, [req.user.id, blogId]),
       query(`SELECT id,version_no,content_type,is_active,created_at
-             FROM editorial_html_architecture_versions WHERE user_id=$1
-             ORDER BY version_no DESC LIMIT 20`, [req.user.id])
+             FROM editorial_html_architecture_versions WHERE user_id=$1 AND blog_id=$2
+             ORDER BY version_no DESC LIMIT 20`, [req.user.id, blogId])
     ]);
     res.setHeader('Cache-Control', 'no-store');
-    return res.json({ active: active.rows[0] || null, active_by_scope: Object.fromEntries(active.rows.map(row => [row.content_type, row])), versions: versions.rows, source_html_stored: false, sharedAcrossConnectedBlogs: true });
+    return res.json({ active: active.rows[0] || null, active_by_scope: Object.fromEntries(active.rows.map(row => [row.content_type, row])), versions: versions.rows, source_html_stored: false, sharedAcrossConnectedBlogs: false });
   } catch (error) { next(error); }
 });
 
@@ -3794,6 +3797,9 @@ router.post('/editorial/html-architecture', currentUser, requireCsrf, async (req
   let client;
   try {
     if (!await editorialArchitectureSchemaReady()) return res.status(503).json({ error: 'editorial_html_architecture_migration_pending' });
+    const selected = await query('SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$1 LIMIT 1', [req.user.id]);
+    if (!selected.rowCount) return res.status(409).json({ error: 'editorial_selected_blog_required' });
+    const blogId = selected.rows[0].blog_id;
     // Re-extract on the server; never trust a structure sent by the browser.
     const architecture = extractEditorialArchitecture({ html: req.body?.html, contentType: req.body?.contentType });
     const extractedAssets = extractEmbeddedEditorialAssets({ html: req.body?.html });
@@ -3807,14 +3813,14 @@ router.post('/editorial/html-architecture', currentUser, requireCsrf, async (req
     client = await pool.connect();
     await client.query('BEGIN');
     await client.query("SELECT pg_advisory_xact_lock(hashtext('editorial-html-architecture'), hashtext($1))", [String(req.user.id)]);
-    await client.query('UPDATE editorial_html_architecture_versions SET is_active=FALSE WHERE user_id=$1 AND content_type=$2 AND is_active=TRUE', [req.user.id, architecture.content_type]);
+    await client.query('UPDATE editorial_html_architecture_versions SET is_active=FALSE WHERE user_id=$1 AND blog_id=$2 AND content_type=$3 AND is_active=TRUE', [req.user.id, blogId, architecture.content_type]);
     const saved = await client.query(
       `INSERT INTO editorial_html_architecture_versions
-         (user_id,version_no,content_type,structure,inventory,structure_sha256,is_active)
-       SELECT $1,COALESCE(MAX(version_no),0)+1,$2,$3::jsonb,$4::jsonb,$5,TRUE
-       FROM editorial_html_architecture_versions WHERE user_id=$1
+         (user_id,blog_id,version_no,content_type,structure,inventory,structure_sha256,is_active)
+       SELECT $1,$2,COALESCE(MAX(version_no),0)+1,$3,$4::jsonb,$5::jsonb,$6,TRUE
+       FROM editorial_html_architecture_versions WHERE user_id=$1 AND blog_id=$2
        RETURNING id,version_no,content_type,structure,inventory,structure_sha256,is_active,created_at`,
-      [req.user.id, architecture.content_type, JSON.stringify(architecture.structure), JSON.stringify(architecture.inventory), architecture.structure_sha256]
+      [req.user.id, blogId, architecture.content_type, JSON.stringify(architecture.structure), JSON.stringify(architecture.inventory), architecture.structure_sha256]
     );
     let savedAssets = null;
     let assetSaveWarning = null;
@@ -3823,8 +3829,8 @@ router.post('/editorial/html-architecture', currentUser, requireCsrf, async (req
       if (librarySchema.rows[0]?.ready) {
         await client.query("SELECT pg_advisory_xact_lock(hashtext('editorial-asset-library'), hashtext($1))", [String(req.user.id)]);
         const currentLibrary = await client.query(
-          'SELECT css,js,design_tokens FROM editorial_asset_library_versions WHERE user_id=$1 AND is_active=TRUE LIMIT 1 FOR UPDATE',
-          [req.user.id]
+          'SELECT css,js,design_tokens FROM editorial_asset_library_versions WHERE user_id=$1 AND blog_id=$2 AND is_active=TRUE LIMIT 1 FOR UPDATE',
+          [req.user.id, blogId]
         );
         const previous = currentLibrary.rows[0] || { css: '', js: '', design_tokens: {} };
         const cssAccepted = Boolean(extractedAssets.css) && cssValidation.valid;
@@ -3833,20 +3839,20 @@ router.post('/editorial/html-architecture', currentUser, requireCsrf, async (req
           const nextCss = cssAccepted ? cssValidation.assets.css : previous.css || '';
           const nextJs = jsAccepted ? jsValidation.assets.js : previous.js || '';
           const tokens = previous.design_tokens || {};
-          await client.query('UPDATE editorial_asset_library_versions SET is_active=FALSE WHERE user_id=$1 AND is_active=TRUE', [req.user.id]);
+          await client.query('UPDATE editorial_asset_library_versions SET is_active=FALSE WHERE user_id=$1 AND blog_id=$2 AND is_active=TRUE', [req.user.id, blogId]);
           const library = await client.query(
-            `INSERT INTO editorial_asset_library_versions(user_id,version_no,css,js,design_tokens,is_active)
-             SELECT $1,COALESCE(MAX(version_no),0)+1,$2,$3,$4::jsonb,TRUE
-             FROM editorial_asset_library_versions WHERE user_id=$1
+            `INSERT INTO editorial_asset_library_versions(user_id,blog_id,version_no,css,js,design_tokens,is_active)
+             SELECT $1,$2,COALESCE(MAX(version_no),0)+1,$3,$4,$5::jsonb,TRUE
+             FROM editorial_asset_library_versions WHERE user_id=$1 AND blog_id=$2
              RETURNING id,version_no,is_active,created_at`,
-            [req.user.id, nextCss, nextJs, JSON.stringify(tokens)]
+            [req.user.id, blogId, nextCss, nextJs, JSON.stringify(tokens)]
           );
           savedAssets = library.rows[0] || null;
         }
         const rejected = [];
         if (extractedAssets.css && !cssValidation.valid) rejected.push('CSS: ' + cssValidation.errors.join(', '));
         if (extractedAssets.js && !jsValidation.valid) rejected.push('JavaScript: ' + jsValidation.errors.join(', '));
-        if (rejected.length) assetSaveWarning = 'Parte dos códigos extraídos ficou fora da biblioteca por segurança: ' + rejected.join('; ') + '. A arquitetura foi salva; revise os campos globais.';
+        if (rejected.length) assetSaveWarning = 'Parte dos códigos extraídos ficou fora da biblioteca por segurança: ' + rejected.join('; ') + '. A arquitetura foi salva; revise o modelo importado.';
       } else {
         assetSaveWarning = 'Biblioteca global indisponível: migração de CSS/JavaScript pendente.';
       }
@@ -3861,7 +3867,7 @@ router.post('/editorial/html-architecture', currentUser, requireCsrf, async (req
       source_html_stored: false,
       source_text_stored: false,
       source_code_stored: false,
-      message: 'Arquitetura salva. Blocos incorporados foram extraídos automaticamente; CSS/JavaScript só entram na biblioteca global quando passam na validação. Arquivos externos não são baixados.'
+      message: 'Arquitetura salva. Blocos incorporados foram extraídos automaticamente; CSS/JavaScript só entram na biblioteca global quando passam na validação. Arquivos externos não são baixados automaticamente.'
     });
   } catch (error) {
     await client?.query('ROLLBACK').catch(() => {});
@@ -3876,20 +3882,23 @@ router.get('/editorial/asset-library', currentUser, async (req, res, next) => {
   try {
     const schema = await query("SELECT to_regclass('public.editorial_asset_library_versions') IS NOT NULL AS ready");
     if (!schema.rows[0]?.ready) return res.status(503).json({ error: 'editorial_asset_library_migration_pending' });
+    const selected = await query('SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$1 LIMIT 1', [req.user.id]);
+    if (!selected.rowCount) return res.status(409).json({ error: 'editorial_selected_blog_required' });
+    const selectedBlogId = selected.rows[0].blog_id;
     const active = await query(
       `SELECT id,version_no,css,js,design_tokens,created_at
        FROM editorial_asset_library_versions
-       WHERE user_id=$1 AND is_active=TRUE LIMIT 1`,
-      [req.user.id]
+       WHERE user_id=$1 AND blog_id=$2 AND is_active=TRUE LIMIT 1`,
+      [req.user.id, selectedBlogId]
     );
     const history = await query(
       `SELECT id,version_no,is_active,created_at
-       FROM editorial_asset_library_versions WHERE user_id=$1
+       FROM editorial_asset_library_versions WHERE user_id=$1 AND blog_id=$2
        ORDER BY version_no DESC LIMIT 20`,
-      [req.user.id]
+      [req.user.id, selectedBlogId]
     );
     res.setHeader('Cache-Control', 'no-store');
-    return res.json({ active: active.rows[0] || null, versions: history.rows, sharedAcrossConnectedBlogs: true, executionEnabled: false });
+    return res.json({ active: active.rows[0] || null, versions: history.rows, sharedAcrossConnectedBlogs: false, executionEnabled: false });
   } catch (error) { next(error); }
 });
 
