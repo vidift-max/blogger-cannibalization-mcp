@@ -16,8 +16,6 @@ BEGIN
   END IF;
 END $body$;
 
-CREATE UNIQUE INDEX IF NOT EXISTS blogs_id_user_id_key ON blogs(id,user_id);
-
 ALTER TABLE editorial_html_architecture_versions
   DROP CONSTRAINT IF EXISTS editorial_html_architecture_versions_user_id_version_no_key;
 ALTER TABLE editorial_html_architecture_versions
