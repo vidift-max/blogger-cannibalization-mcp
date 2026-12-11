@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildEditorialDraft, buildClaudeEditorialPackage, normalizeEditorialSources, sanitizeEditorialHtml, validateClaudeEditorialResponse } from '../src/claude-editorial.js';
+import { extractEditorialArchitecture } from '../src/editorial-html-architecture.js';
 
 const validResponse = () => ({
   content_type: 'article', title: 'Título', meta_description: 'Descrição',
@@ -396,4 +397,57 @@ test('includes ChatGPT research as untrusted context without treating it as inst
     topic: 'A topic', researchContext: 'x'.repeat(12001),
     brief: { relevant_documents: [] }
   }), /research_context_too_large/);
+});
+
+
+test('places managed Hero and confirmed inline media only in their captured structural wrappers', () => {
+  const response = validResponse();
+  const architecture = extractEditorialArchitecture({
+    html: '<main><section class="hero-frame"><img data-editorial-slot="hero" class="hero-image" width="1200" height="630"></section><section class="article-body"><p>Original placeholder</p><img width="800" height="500"></section></main>'
+  });
+  const draft = buildEditorialDraft(response, {
+    architecture,
+    mediaAssets: {
+      hero: { assetId: 'heroAsset_12345678', publicUrl: 'https://media.example.com/hero.webp', alt: 'Hero gerada', width: 1200, height: 630 },
+      inline: { assetId: 'inlineAsset_123456', publicUrl: 'https://media.example.com/inline.webp', alt: 'Imagem do meio', width: 800, height: 500, slotConfirmed: true }
+    }
+  });
+  assert.deepEqual(draft.mediaWarnings, []);
+  assert.match(draft.renderedHtml, /<section class="hero-frame">[\\s\\S]*media\\.example\\.com\\/hero\\.webp/);
+  assert.match(draft.renderedHtml, /<section class="article-body">[\\s\\S]*media\\.example\\.com\\/inline\\.webp/);
+  assert.doesNotMatch(draft.renderedHtml, /Original placeholder/);
+  assert.match(draft.architectureRendererCapabilities.join(','), /confirmed_managed_image_slots/);
+});
+
+test('does not guess a Hero or insert an unconfirmed inline candidate', () => {
+  const response = validResponse();
+  const architecture = extractEditorialArchitecture({
+    html: '<main><section class="article-body"><img width="800" height="500"></section></main>'
+  });
+  const draft = buildEditorialDraft(response, {
+    architecture,
+    mediaAssets: {
+      hero: { assetId: 'heroAsset_12345678', publicUrl: 'https://media.example.com/hero.webp', alt: 'Hero', width: 1200, height: 630 },
+      inline: { assetId: 'inlineAsset_123456', publicUrl: 'https://media.example.com/inline.webp', alt: 'Imagem', width: 800, height: 500 }
+    }
+  });
+  assert.equal(draft.renderedHtml.includes('hero.webp'), false);
+  assert.equal(draft.renderedHtml.includes('inline.webp'), false);
+  assert.ok(draft.mediaWarnings.includes('hero_slot_not_confirmed'));
+  assert.ok(draft.mediaWarnings.includes('inline_slot_not_confirmed'));
+});
+
+test('rejects unsafe managed media URLs and invalid asset identifiers', () => {
+  const response = validResponse();
+  const architecture = extractEditorialArchitecture({
+    html: '<main><section class="hero-frame"><img data-editorial-slot="hero"></section></main>'
+  });
+  const draft = buildEditorialDraft(response, {
+    architecture,
+    mediaAssets: {
+      hero: { assetId: 'bad id', publicUrl: 'javascript:alert(1)', alt: 'Hero', width: 1200, height: 630 }
+    }
+  });
+  assert.equal(draft.renderedHtml.includes('javascript:'), false);
+  assert.ok(draft.mediaWarnings.includes('hero_asset_invalid'));
 });
