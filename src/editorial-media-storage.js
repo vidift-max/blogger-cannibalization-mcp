@@ -58,8 +58,8 @@ export function editorialMediaPublicUrl(config, objectKey) {
 
 export function signEditorialMediaRequest({ config, method, objectKey, contentType = 'application/octet-stream', body = Buffer.alloc(0), now = new Date() }) {
   const key = safeObjectKey(objectKey);
-  const dateStamp = now.toISOString().replace(/[:-]|\\.\\d{3}/g, '').slice(0, 8);
-  const amzDate = now.toISOString().replace(/[:-]|\\.\\d{3}/g, '');
+  const dateStamp = now.toISOString().replace(/[:-]|\.\d{3}/g, '').slice(0, 8);
+  const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, '');
   const host = config.accountId + '.r2.cloudflarestorage.com';
   const canonicalUri = '/' + encodePathSegment(config.bucket) + '/' + key.split('/').map(encodePathSegment).join('/');
   const payloadHash = sha256(body);
@@ -72,7 +72,7 @@ export function signEditorialMediaRequest({ config, method, objectKey, contentTy
   };
   const signedHeaders = Object.keys(headers).sort().join(';');
   const canonicalHeaders = Object.keys(headers).sort()
-    .map(name => name + ':' + String(headers[name]).trim().replace(/\\s+/g, ' ') + '\\n').join('');
+    .map(name => name + ':' + String(headers[name]).trim().replace(/\s+/g, ' ') + '\n').join('');
   const canonicalRequest = [
     String(method).toUpperCase(),
     canonicalUri,
@@ -80,14 +80,14 @@ export function signEditorialMediaRequest({ config, method, objectKey, contentTy
     canonicalHeaders,
     signedHeaders,
     payloadHash
-  ].join('\\n');
+  ].join('\n');
   const scope = dateStamp + '/auto/s3/aws4_request';
   const stringToSign = [
     'AWS4-HMAC-SHA256',
     amzDate,
     scope,
     sha256(canonicalRequest)
-  ].join('\\n');
+  ].join('\n');
   const dateKey = hmac('AWS4' + config.secretAccessKey, dateStamp);
   const regionKey = hmac(dateKey, 'auto');
   const serviceKey = hmac(regionKey, 's3');
