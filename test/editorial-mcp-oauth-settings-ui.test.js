@@ -29,4 +29,7 @@ test('connection settings and revocation endpoints are session and CSRF protecte
   assert.match(routes, /router\.post\('\/oauth\/settings', authenticateUser, requireCsrf,/);
   assert.match(routes, /router\.delete\('\/oauth\/connections\/:clientId', authenticateUser, requireCsrf,/);
   assert.match(routes, /WHERE user_id=\$1 AND client_id=\$2/);
+  assert.match(routes, /FROM editorial_mcp_refresh_tokens WHERE user_id=\$1/);
+  assert.match(routes, /active_refresh_tokens/);
+  assert.match(script, /active_refresh_tokens/);
 });
