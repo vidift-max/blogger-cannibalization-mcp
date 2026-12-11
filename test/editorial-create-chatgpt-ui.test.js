@@ -212,3 +212,25 @@ test('offers one action to copy both generated prompts in clearly separated bloc
   assert.ok(script.includes('navigator.clipboard.writeText(combined)'));
   assert.ok(script.includes('updateCombinedPromptCopyState()'));
 });
+
+
+test('ChatGPT research prompts and pasted results are persisted in private per-Blogger sessions', async () => {
+  const html = await readFile(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
+  const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  const routes = await readFile(new URL('../src/routes.js', import.meta.url), 'utf8');
+  const migration = await readFile(new URL('../db/migrations/023_editorial_research_sessions.sql', import.meta.url), 'utf8');
+  assert.match(html, /id="openChatGptResearch"/);
+  assert.match(html, /id="researchSessionHistory"/);
+  assert.match(script, /\/editorial\/research-sessions/);
+  assert.match(script, /currentResearchSessionId/);
+  assert.match(script, /loadResearchSessionHistory/);
+  assert.match(script, /chatgptResult: researchContext/);
+  assert.match(script, /claudePrompt: pkg\.prompt_for_claude/);
+  assert.match(routes, /WHERE user_id=\$1 AND blog_id=\$2 ORDER BY updated_at DESC LIMIT 30/);
+  assert.match(routes, /WHERE id=\$4 AND user_id=\$5 RETURNING id::text,status,updated_at/);
+  assert.match(migration, /REFERENCES app_users\(id\)/);
+  assert.match(migration, /REFERENCES blogs\(id\)/);
+  assert.match(migration, /chatgpt_prompt TEXT NOT NULL/);
+  assert.match(migration, /chatgpt_result TEXT NOT NULL/);
+  assert.match(migration, /claude_prompt TEXT NOT NULL/);
+});
