@@ -805,7 +805,8 @@
           css_char_count: pendingExtractedAssets.css_char_count,
           js_char_count: pendingExtractedAssets.js_char_count,
           external_css_requires_manual_source: pendingExtractedAssets.external_css_requires_manual_source,
-          external_js_requires_manual_source: pendingExtractedAssets.external_js_requires_manual_source
+          external_js_requires_manual_source: pendingExtractedAssets.external_js_requires_manual_source,
+          inline_style_attributes_detected: pendingExtractedAssets.inline_style_attributes_detected
         } : null,
         structure_preview: architecture.structure.slice(0, 12),
         structure_sha256: architecture.structure_sha256,
@@ -832,10 +833,13 @@
       const externalWarning = pendingExtractedAssets && (pendingExtractedAssets.external_css_requires_manual_source || pendingExtractedAssets.external_js_requires_manual_source)
         ? 'O HTML também referencia arquivos externos; por segurança, eles não são baixados automaticamente. '
         : '';
+      const inlineStyleWarning = pendingExtractedAssets?.inline_style_attributes_detected
+        ? 'Há atributos style= em elementos; eles são sinalizados, mas ainda não são convertidos em CSS global. '
+        : '';
       status.textContent = 'Estrutura examinada: ' + architecture.inventory.element_count + ' elementos e ' +
         architecture.inventory.detected_components.length + ' classes de componentes reconhecidas. ' +
         (detectedFeatures.length ? 'Recursos identificados: ' + detectedFeatures.join(', ') + '. ' : 'Nenhum recurso opcional foi identificado. ') +
-        extractedSummary + externalWarning + 'O texto editorial e o HTML original não são armazenados.';
+        extractedSummary + externalWarning + inlineStyleWarning + 'O texto editorial e o HTML original não são armazenados.';
     } catch (error) {
       status.textContent = error.message;
     } finally {
@@ -869,6 +873,9 @@
       }
       if (data.extractedAssetsSummary?.externalCss || data.extractedAssetsSummary?.externalJs) {
         assetStatus += ' Arquivos externos não foram baixados automaticamente.';
+      }
+      if (data.extractedAssetsSummary?.inlineStyleAttributes) {
+        assetStatus += ' Alguns atributos style= foram identificados, mas ainda não convertidos em CSS global.';
       }
       status.textContent = 'Arquitetura v' + data.active.version_no + ' salva e compartilhada.' + assetStatus + ' HTML original e textos editoriais não foram armazenados.';
       await loadHtmlArchitecture();
