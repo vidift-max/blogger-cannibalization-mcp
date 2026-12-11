@@ -227,7 +227,7 @@ test('ChatGPT research prompts and pasted results are persisted in private per-B
   assert.match(script, /chatgptResult: researchContext/);
   assert.match(script, /claudePrompt: pkg\.prompt_for_claude/);
   assert.match(routes, /WHERE user_id=\$1 AND blog_id=\$2 ORDER BY updated_at DESC LIMIT 30/);
-  assert.match(routes, /WHERE id=\$4 AND user_id=\$5 RETURNING id::text,status,updated_at/);
+  assert.match(routes, /WHERE id=\$4 AND user_id=\$5 AND blog_id=\$6 RETURNING id::text,status,updated_at/);
   assert.match(migration, /REFERENCES app_users\(id\)/);
   assert.match(migration, /REFERENCES blogs\(id\)/);
   assert.match(migration, /chatgpt_prompt TEXT NOT NULL/);
