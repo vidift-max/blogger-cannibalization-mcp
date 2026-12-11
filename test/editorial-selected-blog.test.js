@@ -86,3 +86,16 @@ test('manual single-blog and sync-all endpoints both honor the saved Blogger sel
   assert.match(all, /status\(409\)/);
   assert.doesNotMatch(single + all, /bloggerSync\.syncAllBlogs/);
 });
+
+test('feed monitoring status and toggle endpoints reject a Blogger that is not selected', () => {
+  const routes = read('../src/routes.js');
+  const statusStart = routes.indexOf("router.get('/blogs/:blogId/feed-monitor'");
+  const toggleStart = routes.indexOf("router.post('/blogs/:blogId/feed-monitor'");
+  const shareStart = routes.indexOf("'/blogs/:blogId/share-feed'");
+  const status = routes.slice(statusStart, toggleStart);
+  const toggle = routes.slice(toggleStart, shareStart);
+  assert.match(status, /JOIN editorial_selected_blogs selected/);
+  assert.match(status, /blog_not_selected/);
+  assert.match(toggle, /JOIN editorial_selected_blogs selected/);
+  assert.match(toggle, /blog_not_selected/);
+});
