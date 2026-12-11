@@ -30,7 +30,7 @@ A tela de pesquisa permanece separada: prompt pontual, abrir IA, executar pesqui
 
 ## Modelo de autorização
 
-Implementar OAuth 2.1 Authorization Code + PKCE S256 para o servidor MCP, seguindo a especificação MCP Authorization e requisitos de clientes suportados:
+Implementar OAuth 2.1 Authorization Code + PKCE S256 para o servidor MCP, seguindo a especificação MCP Authorization e requisitos de clientes suportados. A dependência atualmente registrada no projeto é `@modelcontextprotocol/sdk` 1.32.2; exemplos/documentação da linha SDK v2 e pacotes separados (`@modelcontextprotocol/server`, `@modelcontextprotocol/express`) não podem ser copiados como se estivessem disponíveis nessa versão. Antes de integrar middleware OAuth do SDK, confirmar os exports e a compatibilidade exata da versão instalada. A primeira implementação deve manter o resource server fechado até que a verificação de token esteja integrada e testada.
 
 - Resource server MCP verifica assinatura, issuer, audience/resource, exp/nbf, scopes, client e revogação em toda requisição.
 - Authorization server publica discovery metadata e Protected Resource Metadata; implementar endpoints de authorization, token, revocation e JWKS/discovery conforme necessário.
@@ -45,11 +45,11 @@ Implementar OAuth 2.1 Authorization Code + PKCE S256 para o servidor MCP, seguin
 ## Isolamento multi-tenant e Blogger ativo
 
 - Identidade do usuário vem exclusivamente do token OAuth validado no servidor; nunca de `user_id`, `blog_id` ou cabeçalho informado livremente pelo cliente.
-- Em cada chamada, consultar o Blogger ativo salvo na conta autenticada e confirmar que pertence ao mesmo user_id.
+- A concessão OAuth fica vinculada ao `blog_id` selecionado e confirmado na tela de consentimento; a identidade do usuário vem exclusivamente do token validado.
+- Em cada chamada, validar que o Blogger vinculado à concessão ainda pertence ao mesmo `user_id` e continua sendo o Blogger ativo salvo. Se o usuário trocar o Blogger ativo, a conexão antiga deixa de servir conteúdo e exige nova autorização explícita para o novo Blogger.
 - As ferramentas MCP não listam nem pesquisam todos os blogs da conta. Não expor ferramenta `list_blogs` no escopo de IA.
-- Todas as consultas exigem `user_id` e `active_blog_id` no backend; as tabelas/joins confirmam ambos.
+- Todas as consultas exigem `user_id` e `blog_id` derivados da concessão; nunca aceitar IDs de usuário/blog fornecidos livremente nos argumentos das ferramentas.
 - Se não houver Blogger ativo, monitoramento desativado, autorização Blogger expirada ou sincronização incompleta, responder com estado explícito e não retornar conteúdo de outro blog.
-- Se o usuário trocar o Blogger ativo na aplicação, as próximas chamadas passam a usar o novo Blogger ativo, sem permitir que a IA escolha um ID arbitrário.
 - Troca de Blogger e revogação são auditadas. Não compartilhar cache entre usuários ou blogs; chaves de cache incluem user_id + blog_id.
 
 ## Ferramentas MCP permitidas na primeira versão
@@ -104,3 +104,13 @@ O código atual possui `MCP_EDITORIAL_TOKEN` e `MCP_EDITORIAL_USER_ID` globais e
 - Conexão é feita uma vez por cliente IA, não por artigo; reconexão só se revogada/expirada ou exigida pelo provedor.
 - A interface não afirma “conectado” sem prova de autorização válida.
 - A alternativa manual de prompt + contexto continua disponível quando MCP não for compatível.
+
+
+## Decisões técnicas registradas — preparação OAuth
+
+- O projeto usa atualmente `@modelcontextprotocol/sdk` 1.32.2 no lockfile. A documentação atual da linha v2 não é prova de que os mesmos helpers/exportações estejam presentes na linha v1.32.2; não adicionar imports de pacotes separados sem confirmar a compatibilidade.
+- A tabela de grants 025 vincula authorization code, refresh token e access token a `user_id + client_id + blog_id`. O comportamento documentado foi alinhado a esse vínculo: a troca do Blogger ativo exige nova autorização para evitar troca silenciosa de escopo de dados.
+- Tokens opacos com alta entropia e hash SHA-256 no banco são a estratégia inicial considerada. O resource server deverá consultar e validar hash, expiração, revogação, audience/resource e scopes em cada requisição; não confiar apenas em decodificação local.
+- Helpers puros de validação PKCE S256, URI de redirect exata, resource exato, scopes read-only e token opaco foram adicionados em `src/editorial-mcp-oauth-primitives.js`, com testes em `test/editorial-mcp-oauth-primitives.test.js`. Eles ainda não constituem um Authorization Server e não habilitam o MCP.
+- A revisão encontrou uma referência indefinida `env` no teste de origem de `test/editorial-mcp-auth.test.js`; corrigida para `legacyEnv`.
+- Ainda faltam: descoberta OAuth/Protected Resource Metadata, cadastro/validação de cliente (incluindo CIMD/DCR conforme compatibilidade), consentimento com sessão e CSRF, emissão/consumo atômico de authorization code, endpoint token, refresh rotation/reuse detection, revogação, verificação bearer no MCP, refatoração de todas as ferramentas para blog único e testes de integração.
