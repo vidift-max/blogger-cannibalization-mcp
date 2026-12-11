@@ -73,12 +73,16 @@ export function createEditorialMcpTokenStore({ query }) {
       const familyId = randomUUID();
       const issued = await query(
         `WITH consumed AS (
-           UPDATE editorial_mcp_authorization_codes
+           UPDATE editorial_mcp_authorization_codes AS current_code
            SET consumed_at=now()
-           WHERE code_hash=$1 AND client_id=$2 AND redirect_uri=$3
-             AND resource=$4 AND consumed_at IS NULL AND expires_at>now()
-             AND code_challenge=$5 AND code_challenge_method='S256'
-           RETURNING user_id,client_id,blog_id,scope,resource
+           WHERE current_code.code_hash=$1 AND current_code.client_id=$2 AND current_code.redirect_uri=$3
+             AND current_code.resource=$4 AND current_code.consumed_at IS NULL AND current_code.expires_at>now()
+             AND current_code.code_challenge=$5 AND current_code.code_challenge_method='S256'
+             AND EXISTS (SELECT 1 FROM editorial_selected_blogs selected
+               WHERE selected.user_id=current_code.user_id AND selected.blog_id=current_code.blog_id)
+             AND EXISTS (SELECT 1 FROM editorial_mcp_user_settings settings
+               WHERE settings.user_id=current_code.user_id AND settings.external_connections_enabled=TRUE)
+           RETURNING current_code.user_id,current_code.client_id,current_code.blog_id,current_code.scope,current_code.resource
          ), access AS (
            INSERT INTO editorial_mcp_access_tokens
              (token_hash,family_id,user_id,client_id,blog_id,scope,resource,expires_at)
@@ -134,11 +138,17 @@ export function createEditorialMcpTokenStore({ query }) {
       const pair = makeTokenPair();
       const rotated = await query(
         `WITH consumed AS (
-           UPDATE editorial_mcp_refresh_tokens
+           UPDATE editorial_mcp_refresh_tokens AS current_refresh
            SET consumed_at=now()
-           WHERE token_hash=$1 AND client_id=$2 AND resource=$3
-             AND consumed_at IS NULL AND revoked_at IS NULL AND expires_at>now()
-           RETURNING family_id,user_id,client_id,blog_id,scope,resource
+           WHERE current_refresh.token_hash=$1 AND current_refresh.client_id=$2 AND current_refresh.resource=$3
+             AND current_refresh.consumed_at IS NULL AND current_refresh.revoked_at IS NULL
+             AND current_refresh.expires_at>now()
+             AND EXISTS (SELECT 1 FROM editorial_selected_blogs selected
+               WHERE selected.user_id=current_refresh.user_id AND selected.blog_id=current_refresh.blog_id)
+             AND EXISTS (SELECT 1 FROM editorial_mcp_user_settings settings
+               WHERE settings.user_id=current_refresh.user_id AND settings.external_connections_enabled=TRUE)
+           RETURNING current_refresh.family_id,current_refresh.user_id,current_refresh.client_id,
+                     current_refresh.blog_id,current_refresh.scope,current_refresh.resource
          ), access AS (
            INSERT INTO editorial_mcp_access_tokens
              (token_hash,family_id,user_id,client_id,blog_id,scope,resource,expires_at)
