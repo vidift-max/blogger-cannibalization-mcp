@@ -119,7 +119,7 @@ test('refresh token is permanently revoked after the user selects another Blogge
   );
   assert.equal(calls.length, 3);
   assert.ok(calls.slice(1).every(call => call.values[0] === staleGrant.family_id));
-  assert.ok(calls.slice(1).every(call => /family_id=\\$1/.test(call.sql)));
+  assert.ok(calls.slice(1).every(call => /family_id=\$1/.test(call.sql)));
 });
 
 test('access validation enforces resource and every required scope', async () => {
