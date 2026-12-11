@@ -80,6 +80,9 @@ test('image upload UI requires a saved draft and explicit inline slot confirmati
   assert.match(script, /inlineImageSlotConfirmed.*checked/);
   assert.match(script, /\/api\/editorial\/media\/upload/);
   assert.match(script, /form\.append\('draftId', currentDraftId\)/);
+  const selectionInvalidation = script.slice(script.indexOf('function invalidateEditorialSelectionState'), script.indexOf("$('chatgptResearchResult').addEventListener"));
+  assert.match(selectionInvalidation, /currentDraftId = null/);
+  assert.doesNotMatch(selectionInvalidation, /if \(!hasGeneratedState\) return/);
   assert.match(script, /form\.append\('slotConfirmed'/);
   assert.match(script, /Imagem armazenada e vinculada ao rascunho/);
 });
