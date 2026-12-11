@@ -104,12 +104,12 @@ Sair
   <p id="overview-status" class="status" role="status" aria-live="polite"></p>
 </section>
 
-<section class="card" id="crossBlogSection" hidden>
-  <h2>Análise cruzada (opcional)</h2>
-  <p class="muted">Compara artigos de blogs diferentes somente quando você solicitar, para localizar possíveis disputas de intenção de busca. Relatório somente de leitura: nada será alterado ou publicado.</p>
-  <button id="runCrossBlog" type="button">Comparar artigos entre os blogs</button>
-  <p id="crossBlogStatus" class="status" role="status" aria-live="polite"></p>
-  <div id="crossBlogResults"></div>
+<section class="card" id="cannibalizationExam">
+  <h2>Examinar e corrigir canibalização</h2>
+  <p class="muted">Examina somente o blog ativo selecionado acima. Identifica artigos que podem disputar a mesma intenção de busca e prepara uma análise para orientar as correções.</p>
+  <button id="runCannibalizationExam" type="button">Examinar blog ativo</button>
+  <p id="cannibalizationExamStatus" class="status" role="status" aria-live="polite">Selecione um blog ativo antes de iniciar o exame.</p>
+  <p class="muted">As correções podem ser preparadas automaticamente como propostas. Nenhum artigo ou página será alterado ou publicado no Blogger sem sua aprovação explícita.</p>
 </section>
 
 <div id="blogs"></div>
@@ -218,7 +218,6 @@ document.querySelector('#load').onclick=async()=>{
       ? 'Blog ativo: '+selectedBlog.name+'. Artigos, Páginas e monitoramento usarão somente este blog.'
       : 'Nenhum blog ativo. Escolha um abaixo antes de abrir Artigos ou Páginas.';
     document.querySelector('#overviewStats').hidden=false;
-    document.querySelector('#crossBlogSection').hidden=data.blogs.length<2;
     document.querySelector('#overviewBlogs').textContent=String(data.blogs.length);
     try {
       const sync=await api('/sync/status');
@@ -347,33 +346,24 @@ document.querySelector('#load').onclick=async()=>{
 };
 
 
-document.querySelector('#runCrossBlog').onclick=async()=>{
-  const button=document.querySelector('#runCrossBlog');
-  const status=document.querySelector('#crossBlogStatus');
-  const results=document.querySelector('#crossBlogResults');
+document.querySelector('#runCannibalizationExam').onclick=async()=>{
+  const button=document.querySelector('#runCannibalizationExam');
+  const status=document.querySelector('#cannibalizationExamStatus');
+  const blogId=document.querySelector('#activeBlogSelect').value;
+  if(!blogId){
+    status.textContent='Selecione primeiro um único blog ativo na Visão geral.';
+    return;
+  }
   button.disabled=true;
-  status.textContent='Comparando o catálogo sincronizado dos blogs. Aguarde…';
-  results.innerHTML='';
+  status.textContent='Sincronizando o catálogo do blog ativo…';
   try{
-    const report=await api('/analysis/cross-blog',{method:'POST'});
-    status.textContent=report.findings_count
-      ? report.findings_count+' possível(is) conflito(s) encontrado(s) em '+report.articles+' artigos de '+report.blog_count+' blogs.'
-      : 'Nenhum possível conflito textual entre blogs diferentes foi encontrado em '+report.articles+' artigos.';
-    const items=report.findings.slice(0,100);
-    results.innerHTML=items.map(item=>{
-      const a=item.posts[0], b=item.posts[1];
-      return '<article class="blog"><b>'+esc(item.risk||'SINAL')+' · '+Math.round(item.score*100)+'% de similaridade</b>'+
-        '<p><b>'+esc(a.blog_name)+'</b>: '+esc(a.title)+'</p>'+
-        '<p><b>'+esc(b.blog_name)+'</b>: '+esc(b.title)+'</p>'+
-        '<p class="muted">Termos compartilhados: '+esc((item.shared_terms||[]).join(', ')||'—')+'</p>'+
-        '<p class="muted">'+esc(item.recommendation||'Revise os dados antes de decidir.')+'</p></article>';
-    }).join('');
-    if(report.findings_count>items.length){
-      results.insertAdjacentHTML('beforeend','<p class="muted">Exibindo os primeiros '+items.length+' de '+report.findings_count+' resultados.</p>');
-    }
-    results.insertAdjacentHTML('beforeend','<p class="muted">'+esc(report.note||'Relatório somente de leitura.')+'</p>');
+    const sync=await api('/blogs/'+encodeURIComponent(blogId)+'/sync',{method:'POST'});
+    status.textContent='Catálogo sincronizado. Examinando possíveis conflitos dentro deste blog…';
+    const analysis=await api('/blogs/'+encodeURIComponent(blogId)+'/analyze',{method:'POST'});
+    sessionStorage.setItem('bloggerSeoAnalysis',JSON.stringify({analysis,sync,blogId}));
+    window.location.href='/analysis.html';
   }catch(error){
-    status.textContent='Não foi possível concluir a análise: '+error.message;
+    status.textContent='Não foi possível concluir o exame: '+error.message;
   }finally{
     button.disabled=false;
   }
