@@ -10,9 +10,9 @@ test('article and page architectures keep independent active versions with exact
   const saveHandler = routes.slice(saveStart, saveEnd);
   assert.match(saveHandler, /blog_id=\$2 AND content_type=\$3 AND is_active=TRUE/);
   assert.match(saveHandler, /architecture\.content_type/);
-  assert.match(migration, /DROP INDEX IF EXISTS editorial_html_architecture_one_active_per_user/);
-  assert.match(migration, /ON editorial_html_architecture_versions\(user_id, content_type\)/);
-  assert.match(migration, /WHERE is_active = TRUE/);
+  assert.match(migration, /DROP INDEX IF EXISTS editorial_html_architecture_one_active_per_scope/);
+  assert.match(migration, /ON editorial_html_architecture_versions\(user_id,blog_id,content_type\)/);
+  assert.match(migration, /WHERE is_active=TRUE AND blog_id IS NOT NULL/);
   assert.match(routes, /ORDER BY \(content_type=\$2\) DESC,version_no DESC LIMIT 1/);
 });
 
