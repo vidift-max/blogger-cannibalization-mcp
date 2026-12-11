@@ -2,7 +2,9 @@
   const $ = id => document.getElementById(id);
   function updateCombinedPromptCopyState() {
     const button = $('copyBothPrompts');
-    if (button) button.disabled = !($('claudePrompt')?.value.trim() && $('chatgptPrompt')?.value.trim());
+    const research = $('chatgptResearchResult')?.value.trim() || '';
+    const researchIsInClaudeBrief = !research || research === claudeBriefResearchSnapshot;
+    if (button) button.disabled = !($('claudePrompt')?.value.trim() && $('chatgptPrompt')?.value.trim() && researchIsInClaudeBrief);
   }
   let validatedContent = null;
   let currentDraftId = null;
@@ -13,6 +15,7 @@
   let knownBlogs = [];
   let feedMonitorReady = false;
   let currentResearchSessionId = null;
+  let claudeBriefResearchSnapshot = '';
   const csrf = () => {
     const match = document.cookie.match(/(?:^|; )csrf=([^;]*)/);
     return match ? decodeURIComponent(match[1]) : '';
@@ -141,6 +144,7 @@
     $('htmlDocument').value = '';
     $('validationPreview').hidden = true;
   }
+  $('chatgptResearchResult').addEventListener('input', updateCombinedPromptCopyState);
   $('blogSelect').addEventListener('change', () => {
     // A prompt, research response or preview belongs to exactly one selected Blogger.
     invalidateEditorialSelectionState('Blogger alterado.');
@@ -391,6 +395,7 @@
       });
       const pkg = data.package;
       $('claudePrompt').value = pkg.prompt_for_claude;
+      claudeBriefResearchSnapshot = researchContext.trim();
       updateCombinedPromptCopyState();
       $('catalogSummary').textContent = data.catalog.documents + ' conteúdos analisados somente em ' + data.catalog.selected_blog.name + '. Fontes externas verificadas: ' + pkg.external_sources.length + '. Contexto do ChatGPT: ' + (pkg.chatgpt_research_context ? 'incluído para verificação' : 'não fornecido') + '.';
       $('briefSummary').replaceChildren();
@@ -410,6 +415,7 @@
       $('packageStatus').textContent = data.editorial_warning;
       if (currentResearchSessionId) {
         await api('/editorial/research-sessions/' + encodeURIComponent(currentResearchSessionId), {
+          blogId: $('blogSelect').value,
           chatgptResult: researchContext,
           claudePrompt: pkg.prompt_for_claude
         }, 'PATCH');
