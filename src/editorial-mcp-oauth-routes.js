@@ -13,7 +13,7 @@ const OAUTH_ERROR_STATUS = {
   server_error: 500
 };
 
-function sendOAuthError(res, error, status) {
+function escapeHtml(value) {\n  return String(value ?? '').replace(/[&<>\"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' })[char]);\n}\n\nfunction sendOAuthError(res, error, status) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Pragma', 'no-cache');
   return res.status(status || OAUTH_ERROR_STATUS[error] || 400)
@@ -59,13 +59,36 @@ export function createEditorialMcpOAuthRouter({ resourceUrl = process.env.EDITOR
           'SELECT id,name,url FROM blogs WHERE user_id=$1 ORDER BY name ASC',
           [req.user.id]
         );
-        return res.status(200).json({
-          consent_required: true,
-          transaction: pending.transaction,
-          expires_in: pending.expiresInSeconds,
-          client: { client_id: client.client_id, client_name: client.client_name },
-          blogs: blogs.rows
-        });
+        const options = blogs.rows.map(blog =>
+          '<option value="' + escapeHtml(blog.id) + '">' +
+          escapeHtml(blog.name || blog.url || ('Blogger ' + blog.id)) +
+          (blog.url ? ' — ' + escapeHtml(blog.url) : '') + '</option>'
+        ).join('');
+        const html = `<!doctype html><html lang="pt-BR"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Autorizar plataforma de IA</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:24px;background:#f6f7f9;color:#202124;font:16px system-ui,sans-serif}
+main{max-width:620px;margin:5vh auto;background:#fff;border:1px solid #e5e7eb;border-radius:16px;padding:24px}
+h1{font-size:24px;margin:0 0 12px}p{line-height:1.55;color:#4b5563}
+label{display:block;font-weight:600;margin:22px 0 8px}select{width:100%;padding:14px;border:1px solid #c9cdd3;border-radius:9px;font-size:16px;background:#fff}
+button{margin-top:18px;padding:14px 18px;border:0;border-radius:9px;background:#f57c24;color:#fff;font-weight:700;font-size:16px;width:100%}
+small{display:block;color:#667085;margin-top:14px;line-height:1.5}.scope{padding:12px;background:#f8fafc;border-radius:9px}
+</style><main><h1>Autorizar conexão com ${escapeHtml(client.client_name)}</h1>
+<p>Escolha <strong>um único Blogger</strong> para esta conexão. A plataforma de IA terá somente as permissões de leitura descritas abaixo.</p>
+<form method="post" action="/oauth/authorize/approve">
+<input type="hidden" name="transaction" value="${escapeHtml(pending.transaction)}">
+<input type="hidden" name="_csrf" id="csrfToken">
+<label for="blog_id">Blogger que poderá ser consultado</label>
+<select id="blog_id" name="blog_id" required>${options || '<option value="">Nenhum Blogger disponível</option>'}</select>
+<div class="scope"><strong>Permissões solicitadas</strong><p>Leitura do catálogo editorial e do estado de sincronização. Não permite publicar, editar, excluir ou alterar configurações do Blogger.</p></div>
+<button type="submit" ${blogs.rows.length ? '' : 'disabled'}>Aprovar conexão</button>
+<small>A autorização expira se não for concluída em 10 minutos. Você poderá revogar a conexão nas configurações da aplicação.</small>
+</form></main><script>
+const match=document.cookie.match(/(?:^|; )csrf=([^;]*)/);
+document.getElementById('csrfToken').value=match?decodeURIComponent(match[1]):'';
+</script></html>`;
+        return res.status(200).type('html').send(html);
       } catch (error) {
         const code = error?.message === 'external_connections_disabled'
           ? 'access_denied' : 'invalid_request';
