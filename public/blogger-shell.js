@@ -39,6 +39,7 @@
     shell.append(sidebar,workspace);
     workspace.append(top,area);
     area.append(content);
+    if (path === '/articles.html' || path === '/pages.html') {
     const fabWrap=document.createElement('div');
     fabWrap.className='bc-fab-wrap';
     fabWrap.innerHTML='<div class="bc-fab-menu" id="bcCreateMenu" role="group" aria-label="Criar conteúdo" hidden><a href="/editorial-create.html?type=article"><span aria-hidden="true">▤</span>Nova postagem</a><a href="/editorial-create.html?type=page"><span aria-hidden="true">▧</span>Nova página</a></div><button class="bc-fab" type="button" aria-label="Criar conteúdo" aria-expanded="false" aria-controls="bcCreateMenu">+</button>';
@@ -70,6 +71,7 @@
     document.addEventListener('keydown',event=>{
       if(event.key==='Escape' && !fabMenu.hidden){closeFab();fab.focus();}
     });
+    }
     const menu=top.querySelector('.bc-menu');
     const closeMenu=()=>{
       shell.classList.remove('bc-menu-open');
