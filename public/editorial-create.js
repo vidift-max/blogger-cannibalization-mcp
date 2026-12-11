@@ -135,7 +135,6 @@
     $('contentType').value = session.content_type || 'article';
     const savedDateMode = selections.dateMode || selections.date_mode || 'today';
     $('researchDateMode').value = savedDateMode === 'specific' ? 'range' : savedDateMode;
-    $('researchDate').value = '';
     $('researchDateStart').value = selections.dateStart || selections.date_start || '';
     $('researchDateEnd').value = selections.dateEnd || selections.date_end || '';
     updateResearchDateVisibility();
