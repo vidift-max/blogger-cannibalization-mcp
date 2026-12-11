@@ -457,14 +457,22 @@ const bloggerSync = createBloggerSyncService({
 export async function refreshBloggerCatalog(userId, bloggerBlogId = null) {
   // Every sync path, including MCP and manual single-blog sync, must obey
   // the account's persisted single-Blogger selection.
-  const selected = await query(
-    `SELECT b.id, b.blogger_blog_id
-     FROM editorial_selected_blogs s
-     JOIN blogs b ON b.id=s.blog_id AND b.user_id=s.user_id
-     WHERE s.user_id=$1
-     LIMIT 1`,
-    [userId]
-  );
+  let selected;
+  try {
+    selected = await query(
+      `SELECT b.id, b.blogger_blog_id
+       FROM editorial_selected_blogs s
+       JOIN blogs b ON b.id=s.blog_id AND b.user_id=s.user_id
+       WHERE s.user_id=$1
+       LIMIT 1`,
+      [userId]
+    );
+  } catch (error) {
+    if (error?.code === '42P01') {
+      return { skipped: true, reason: 'selected_blog_schema_pending', successful_blogs: 0, failed_blogs: 0 };
+    }
+    throw error;
+  }
   if (!selected.rowCount) {
     return { skipped: true, reason: 'selected_blog_required', successful_blogs: 0, failed_blogs: 0 };
   }
