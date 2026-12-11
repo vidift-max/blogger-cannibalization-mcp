@@ -169,7 +169,7 @@ export function createEditorialMcpTokenStore({ query }) {
       );
       if (!found.rowCount) return null;
       const grant = found.rows[0];
-      const scopes = new Set(String(grant.scope || '').split(/\\s+/).filter(Boolean));
+      const scopes = new Set(String(grant.scope || '').split(/\s+/).filter(Boolean));
       if (requiredScopes.some(scope => !scopes.has(scope))) return null;
       return {
         userId: String(grant.user_id),
