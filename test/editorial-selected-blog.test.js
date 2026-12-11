@@ -67,6 +67,8 @@ test('automatic feed monitoring is restricted to the one persisted selected Blog
   const refresh = routes.slice(routes.indexOf('export async function refreshBloggerCatalog'), routes.indexOf('/*', routes.indexOf('export async function refreshBloggerCatalog')));
   assert.match(refresh, /FROM editorial_selected_blogs s[\s\S]*JOIN blogs b ON b\.id=s\.blog_id AND b\.user_id=s\.user_id/);
   assert.match(refresh, /selected_blog_required/);
+  assert.match(refresh, /selected_blog_schema_pending/);
+  assert.match(refresh, /error\?\.code === '42P01'/);
   assert.match(refresh, /selected_blog_mismatch/);
   assert.match(refresh, /String\(bloggerBlogId\) !== String\(selectedBlog\.blogger_blog_id\)/);
   assert.match(refresh, /bloggerSync\.syncBlog\(userId, selectedBlog\.blogger_blog_id\)/);
@@ -98,4 +100,6 @@ test('feed monitoring status and toggle endpoints reject a Blogger that is not s
   assert.match(status, /blog_not_selected/);
   assert.match(toggle, /JOIN editorial_selected_blogs selected/);
   assert.match(toggle, /blog_not_selected/);
+  assert.match(status, /selected_blog_schema_pending/);
+  assert.match(toggle, /selected_blog_schema_pending/);
 });
