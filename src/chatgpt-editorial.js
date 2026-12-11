@@ -1,10 +1,12 @@
-const DATE_MODES = new Set(['today', 'yesterday', 'specific']);
+const DATE_MODES = new Set(['today', 'yesterday', 'specific', 'range']);
 const CONTENT_TYPES = new Set(['news', 'analysis', 'report', 'guide', 'explainer', 'review']);
 const clean = (value, max = 160) => String(value ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, max);
 
 export function buildChatGptEditorialPrompt(input = {}) {
   const dateMode = DATE_MODES.has(input.dateMode) ? input.dateMode : 'today';
   const requestedDate = clean(input.date, 10);
+  const dateStart = clean(input.dateStart, 10);
+  const dateEnd = clean(input.dateEnd, 10);
   if (dateMode === 'specific') {
     const parsedDate = new Date(requestedDate + 'T00:00:00.000Z');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(requestedDate) ||
@@ -12,6 +14,10 @@ export function buildChatGptEditorialPrompt(input = {}) {
         parsedDate.toISOString().slice(0, 10) !== requestedDate) {
       throw new Error('specific_date_required');
     }
+  }
+  if (dateMode === 'range') {
+    const validDate = value => { const parsed = new Date(value + 'T00:00:00.000Z'); return /^\\d{4}-\\d{2}-\\d{2}$/.test(value) && !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value; };
+    if (!validDate(dateStart) || !validDate(dateEnd) || dateStart > dateEnd) throw new Error('date_range_required');
   }
   const language = clean(input.language || 'English', 60);
   const category = clean(input.category || 'News', 100);
@@ -23,12 +29,14 @@ export function buildChatGptEditorialPrompt(input = {}) {
   if (!blogId || !blogName) throw new Error('blog_selection_required');
   const topic = clean(input.topic || '', 500);
   const extra = clean(input.extraInstructions || '', 1200);
-  const dateInstruction = dateMode === 'today'
+  const dateInstruction = dateMode === 'range'
+    ? 'Use only stories published or clearly updated from ' + dateStart + ' through ' + dateEnd + ' inclusive. State each publication date, distinguish it from event date, and exclude items outside this interval.'
+    : dateMode === 'today'
     ? 'Use the current date at the time of research; state the exact calendar date and timezone used.'
     : dateMode === 'yesterday'
       ? 'Use yesterday relative to the current date at the time of research; state the exact calendar date and timezone used.'
       : 'Use only stories published on or clearly updated on ' + requestedDate + '; state the publication date and distinguish it from event date.';
-  const metadata = { topic_or_question: topic || null, selected_blogger: { id: blogId, name: blogName, url: blogUrl || null }, date_mode: dateMode, specific_date: dateMode === 'specific' ? requestedDate : null, language, category, content_type: contentType, market, extra_instructions: extra || null };
+  const metadata = { topic_or_question: topic || null, selected_blogger: { id: blogId, name: blogName, url: blogUrl || null }, date_mode: dateMode, specific_date: dateMode === 'specific' ? requestedDate : null, date_start: dateMode === 'range' ? dateStart : null, date_end: dateMode === 'range' ? dateEnd : null, language, category, content_type: contentType, market, extra_instructions: extra || null };
   const prompt = [
     '# EDITORIAL RESEARCH — CHATGPT',
     'You are the editorial research and anti-cannibalization analyst for the user’s Blogger SEO Intelligence workspace.',
