@@ -36,7 +36,7 @@ test('MCP accepts only POST and configured browser origins', () => {
     ...legacyEnv, MCP_EDITORIAL_ALLOWED_ORIGINS: 'https://trusted.example'
   }), true);
   assert.equal(isEditorialMcpOriginAllowed('https://other.example', {
-    ...env, MCP_EDITORIAL_ALLOWED_ORIGINS: 'https://trusted.example'
+    ...legacyEnv, MCP_EDITORIAL_ALLOWED_ORIGINS: 'https://trusted.example'
   }), false);
 });
 
