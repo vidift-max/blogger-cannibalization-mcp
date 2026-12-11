@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 
 test('article and page architectures keep independent active versions with exact-scope precedence', async () => {
   const routes = await readFile(new URL('../src/routes.js', import.meta.url), 'utf8');
-  const migration = await readFile(new URL('../db/migrations/022_editorial_html_architecture_scopes.sql', import.meta.url), 'utf8');
+  const migration = await readFile(new URL('../db/migrations/030_editorial_assets_per_blog.sql', import.meta.url), 'utf8');
   const saveStart = routes.indexOf("router.post('/editorial/html-architecture',");
   const saveEnd = routes.indexOf("// Shared account-wide CSS/JavaScript library", saveStart);
   const saveHandler = routes.slice(saveStart, saveEnd);
