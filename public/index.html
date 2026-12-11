@@ -92,6 +92,9 @@ Sair
 
 <section class="card" id="overviewStats" hidden>
   <h2>Visão geral</h2>
+  <label for="activeBlogSelect"><strong>Blog ativo</strong></label>
+  <select id="activeBlogSelect" style="display:block;width:100%;max-width:520px;padding:12px;margin:8px 0"><option value="">Selecione um blog para carregar</option></select>
+  <p id="activeBlogStatus" class="status" role="status" aria-live="polite">Selecione um único blog. Artigos, Páginas e monitoramento usarão somente essa seleção.</p>
   <div class="overview-grid">
     <div class="overview-stat"><strong id="overviewBlogs">0</strong><span>Blogs conectados</span></div>
     <div class="overview-stat"><strong id="overviewArticles">—</strong><span>Artigos na última sincronização</span></div>
@@ -104,7 +107,7 @@ Sair
 
 <section class="card" id="crossBlogSection" hidden>
   <h2>Análise cruzada dos nove blogs</h2>
-  <p class="muted">Compara artigos de blogs diferentes para localizar possíveis disputas de intenção de busca. Relatório somente de leitura: nada será alterado ou publicado.</p>
+  <p class="muted">Compara artigos de blogs diferentes somente quando você solicitar, para localizar possíveis disputas de intenção de busca. Relatório somente de leitura: nada será alterado ou publicado.</p>
   <button id="runCrossBlog" type="button">Comparar artigos entre os blogs</button>
   <p id="crossBlogStatus" class="status" role="status" aria-live="polite"></p>
   <div id="crossBlogResults"></div>
