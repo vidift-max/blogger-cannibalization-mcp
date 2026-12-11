@@ -211,6 +211,7 @@ test('extracts embedded CSS and inline JavaScript separately without fetching ex
     <script src="https://cdn.example/widget.js"></script>
     <script>document.querySelector('.sample');</script>
     <script type="application/ld+json">{"@type":"Article","headline":"Private title"}</script>
+    <script type="text/template">not executable template content</script>
   `;
   const assets = extractEmbeddedEditorialAssets({ html });
   assert.equal(assets.css_block_count, 1);
@@ -221,5 +222,5 @@ test('extracts embedded CSS and inline JavaScript separately without fetching ex
   assert.equal(assets.external_js_requires_manual_source, true);
   assert.equal(assets.external_resources_fetched, false);
   assert.equal(assets.source_code_stored, false);
-  assert.doesNotMatch(assets.js, /Private title|application\/ld\+json/);
+  assert.doesNotMatch(assets.js, /Private title|application\/ld\+json|not executable template content/);
 });
