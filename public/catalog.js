@@ -447,6 +447,7 @@
         const openAssistant = document.createElement('button');
         openAssistant.type='button'; openAssistant.textContent='Abrir ferramenta escolhida'; openAssistant.hidden=true;
         const correctedLabel = document.createElement('label');
+        correctedLabel.hidden=true;
         correctedLabel.textContent='Cole aqui o HTML corrigido recebido do assistente';
         const corrected = document.createElement('textarea');
         corrected.rows=10; corrected.style.width='100%'; corrected.hidden=true;
