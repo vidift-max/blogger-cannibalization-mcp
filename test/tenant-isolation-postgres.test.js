@@ -24,7 +24,12 @@ test('PostgreSQL isolates Blogger catalog and reusable HTML architecture by user
       .sort();
     assert.ok(migrations.length >= 21, 'all current schema migrations must be included');
     for (const file of migrations) {
-      await client.query(await readFile(join(migrationDir, file), 'utf8'));
+      try {
+        await client.query(await readFile(join(migrationDir, file), 'utf8'));
+      } catch (error) {
+        error.message = 'Migration ' + file + ' failed: ' + error.message;
+        throw error;
+      }
     }
     const cssPlacementSchema = await client.query(
       `SELECT column_default,is_nullable FROM information_schema.columns
