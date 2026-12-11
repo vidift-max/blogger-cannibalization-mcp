@@ -84,22 +84,28 @@ editorialMediaRouter.get('/readiness', async (req, res) => {
     if (!session.rowCount) return res.status(401).json({ error: 'session_expired' });
 
     const migration = await pool.query(
-      `SELECT 1 FROM information_schema.tables
-       WHERE table_schema=current_schema()
-         AND table_name='editorial_media_assets'`
+      `SELECT
+         EXISTS (SELECT 1 FROM information_schema.tables
+                 WHERE table_schema=current_schema() AND table_name='editorial_media_assets') AS table_ready,
+         EXISTS (SELECT 1 FROM information_schema.columns
+                 WHERE table_schema=current_schema() AND table_name='editorial_media_assets'
+                   AND column_name='slot_confirmed') AS slot_confirmation_ready`
     );
+    const mediaSchemaReady = migration.rows[0]?.table_ready === true &&
+      migration.rows[0]?.slot_confirmation_ready === true;
     const storageConfigured = Boolean(getEditorialMediaStorageConfig());
     const imageDecoder = Boolean(await decoder());
     const checks = {
       authenticated: true,
-      mediaSchema: migration.rowCount > 0,
+      mediaSchema: mediaSchemaReady,
       r2Configuration: storageConfigured,
       imageDecoder,
       uploadEndpoint: true,
       durablePublicUrl: storageConfigured
     };
     const blockers = [
-      ...(checks.mediaSchema ? [] : ['migration_024_not_applied']),
+      ...(migration.rows[0]?.table_ready ? [] : ['migration_024_not_applied']),
+      ...(migration.rows[0]?.slot_confirmation_ready ? [] : ['migration_029_not_applied']),
       ...(checks.r2Configuration ? [] : ['r2_not_configured']),
       ...(checks.imageDecoder ? [] : ['image_decoder_not_installed'])
     ];
