@@ -206,3 +206,22 @@ Em 11/12/2026, foi adicionada à branch `feat/chatgpt-editorial-template-archite
 - As rotas de discovery não bastam para declarar prontidão. Também faltam teste ponta a ponta de autorização/token/refresh/revogação e teste real de cliente externo.
 - As migrações OAuth 025/026 continuam pendentes de aprovação/aplicação no banco de produção. Não executar automaticamente.
 - Nenhum deploy, merge, conexão real externa ou acesso de produção foi feito por esta implementação.
+
+
+## Auditoria de seleção ativa do Blogger e contrato de sincronização (11/12/2026)
+
+A inspeção do head da branch de desenvolvimento confirmou que o consentimento grava o `blog_id` escolhido e que o token store valida ownership por `blogs.id + blogs.user_id`, mas **não existe nesta branch uma fonte persistida de Blogger ativo**: `GET /blogs` apenas sincroniza/lista os blogs da conta; não há rota de seleção nem coluna de seleção encontrada nas migrations 001–026. Portanto, não é seguro tratar a seleção feita na tela OAuth como se fosse a seleção ativa da Central Editorial.
+
+A pesquisa no branch padrão encontrou código em `refreshBloggerCatalog` que consulta `blogs.is_active`, mas essa coluna não está na migration inicial nem nas migrations OAuth 025/026 do head de desenvolvimento. Não copiar essa referência isoladamente: sem migration e fluxo de escrita correspondentes, ela pode causar erro de coluna inexistente.
+
+Contrato confirmado em `src/blogger-sync.js`: `syncBlog(userId, bloggerBlogId)` retorna `total_blogs`, `discovered_blogs`, `successful_blogs`, `failed_blogs` e `results[]`; cada resultado bem-sucedido usa `status: 'success'`, `posts_seen` e `pages_seen`. O teste `syncComplete` do MCP usa corretamente esse formato. A tabela `sync_runs` é gravada com `status`, `started_at`, `finished_at`, `posts_seen`, `pages_seen` e `error_message`, que correspondem à consulta da ferramenta de status.
+
+### Gate obrigatório antes de liberar a conexão
+
+1. Implementar uma fonte única persistida de Blogger selecionado por usuário (com ownership e unicidade por usuário), sem depender de estado local do navegador nem de uma coluna presumida.
+2. Criar endpoint autenticado/CSRF para selecionar um Blogger, e devolver o selecionado no GET de blogs/estado da Central Editorial.
+3. Fazer a troca do Blogger invalidar a concessão MCP antiga para uso (retornar erro de reautorização), sem trocar o `blog_id` dentro de um token já emitido.
+4. Atualizar o token validator para comparar o `blog_id` da concessão com o Blogger atualmente selecionado; testar troca, usuário diferente, blog de outro usuário, toggle desabilitado e token revogado.
+5. Integrar a interface de criação para persistir a seleção ao trocar o Blogger e manter fallback seguro quando não houver seleção.
+
+Até esses itens e migrations novas serem revisados/testados, manter o MCP externo bloqueado. Nenhuma migration, deploy ou alteração em produção foi feita nesta auditoria.
