@@ -96,3 +96,15 @@ test('Blogger-style floating create action is scoped to article and page screens
   assert.match(css, /padding-bottom:96px/);
   assert.match(css, /prefers-reduced-motion:reduce/);
 });
+
+test('overview replaces cross-blog comparison with an active-blog cannibalization exam', async () => {
+  const index = await read('../public/index.html');
+  assert.ok(index.includes('id="cannibalizationExam"'));
+  assert.ok(index.includes('id="runCannibalizationExam"'));
+  assert.ok(index.includes('Examinar blog ativo'));
+  assert.ok(index.includes("document.querySelector('#activeBlogSelect').value"));
+  assert.ok(index.includes("'/blogs/'+encodeURIComponent(blogId)+'/analyze'"));
+  assert.ok(!index.includes('crossBlogSection'));
+  assert.ok(!index.includes('/analysis/cross-blog'));
+  assert.ok(index.includes('sem sua aprovação explícita'));
+});
