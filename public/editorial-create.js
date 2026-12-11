@@ -33,8 +33,14 @@
       const response = await fetch('/mcp/health', { cache: 'no-store' });
       if (!response.ok) return;
       const health = await response.json();
-      if (health.configured === true) container.hidden = false;
-    } catch {}
+      const status = $('editorialMcpStatus');
+      if (status) status.textContent = health.configured === true
+        ? 'Serviço MCP configurado. A autorização/conexão com o ChatGPT ainda precisa estar concluída.'
+        : 'Endereço disponível para copiar, mas o serviço MCP ainda não está configurado.';
+    } catch {
+      const status = $('editorialMcpStatus');
+      if (status) status.textContent = 'Não foi possível verificar agora se o serviço MCP está configurado. Você ainda pode copiar o endereço.';
+    }
   }
   showEditorialMcpLinkWhenReady();
   $('copyEditorialMcpEndpoint')?.addEventListener('click', async () => {
@@ -43,12 +49,14 @@
     try {
       await navigator.clipboard.writeText(link.href);
       $('copyEditorialMcpEndpoint').textContent = 'Copiado';
+      if ($('editorialMcpStatus')) $('editorialMcpStatus').textContent = 'Endereço copiado. Abra o ChatGPT, cole-o na conversa e siga as instruções de conexão MCP.';
     } catch {
       const range = document.createRange();
       range.selectNodeContents(link);
       const selection = window.getSelection();
       selection.removeAllRanges();
       selection.addRange(range);
+      if ($('editorialMcpStatus')) $('editorialMcpStatus').textContent = 'Selecione o endereço acima e use Copiar no menu do tablet; depois cole-o na conversa do ChatGPT.';
     }
   });
   const csrf = () => {
@@ -125,8 +133,9 @@
     const selections = session.selections || {};
     $('topic').value = session.topic || '';
     $('contentType').value = session.content_type || 'article';
-    $('researchDateMode').value = selections.dateMode || selections.date_mode || 'today';
-    $('researchDate').value = selections.date || selections.specific_date || '';
+    const savedDateMode = selections.dateMode || selections.date_mode || 'today';
+    $('researchDateMode').value = savedDateMode === 'specific' ? 'range' : savedDateMode;
+    $('researchDate').value = '';
     $('researchDateStart').value = selections.dateStart || selections.date_start || '';
     $('researchDateEnd').value = selections.dateEnd || selections.date_end || '';
     updateResearchDateVisibility();
@@ -252,7 +261,7 @@
       $('generateChatGptPrompt').disabled = true;
     }
   });
-  for (const id of ['topic','contentType','researchDateMode','researchDate','researchDateStart','researchDateEnd','researchLanguage','researchCategory','researchContentType','researchMarket','researchExtra']) {
+  for (const id of ['topic','contentType','researchDateMode','researchDateStart','researchDateEnd','researchLanguage','researchCategory','researchContentType','researchMarket','researchExtra']) {
     const control = $(id);
     control.addEventListener(control.tagName === 'SELECT' || control.type === 'date' ? 'change' : 'input', () => {
       invalidateEditorialSelectionState('As opções de pesquisa foram alteradas.');
@@ -403,7 +412,6 @@
 
   function updateResearchDateVisibility() {
     const mode = $('researchDateMode').value;
-    $('specificDateWrap').hidden = mode !== 'specific';
     $('dateRangeStartWrap').hidden = mode !== 'range';
     $('dateRangeEndWrap').hidden = mode !== 'range';
   }
@@ -425,7 +433,6 @@
         blogUrl: selectedBlogOption.dataset.blogUrl || '',
         topic: $('topic').value.trim(),
         dateMode: $('researchDateMode').value,
-        date: $('researchDate').value,
         dateStart: $('researchDateStart').value,
         dateEnd: $('researchDateEnd').value,
         language: $('researchLanguage').value,
@@ -444,7 +451,6 @@
         chatgptPrompt: data.prompt_for_chatgpt,
         selections: {
           dateMode: $('researchDateMode').value,
-          date: $('researchDate').value,
           dateStart: $('researchDateStart').value,
           dateEnd: $('researchDateEnd').value,
           language: $('researchLanguage').value,
