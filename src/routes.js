@@ -2507,7 +2507,7 @@ router.get('/blogs', currentUser, async (req, res, next) => {
 router.put('/blogs/selected', currentUser, requireCsrf, async (req, res, next) => {
   try {
     const blogId = String(req.body?.blogId || '');
-    if (!/^[1-9]\\d*$/.test(blogId)) {
+    if (!/^[1-9]\d*$/.test(blogId)) {
       return res.status(400).json({ error: 'invalid_blog_id' });
     }
     const owned = await query(
