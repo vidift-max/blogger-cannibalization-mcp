@@ -827,6 +827,8 @@
           js_char_count: pendingExtractedAssets.js_char_count,
           external_css_requires_manual_source: pendingExtractedAssets.external_css_requires_manual_source,
           external_js_requires_manual_source: pendingExtractedAssets.external_js_requires_manual_source,
+          external_css_count: pendingExtractedAssets.external_css_count,
+          external_js_count: pendingExtractedAssets.external_js_count,
           inline_style_attributes_detected: pendingExtractedAssets.inline_style_attributes_detected,
           inline_style_rule_count: pendingExtractedAssets.inline_style_rule_count
         } : null,
@@ -853,7 +855,7 @@
         ? pendingExtractedAssets.css_block_count + ' blocos CSS e ' + pendingExtractedAssets.js_block_count + ' blocos JavaScript incorporados extraídos automaticamente. '
         : '';
       const externalWarning = pendingExtractedAssets && (pendingExtractedAssets.external_css_requires_manual_source || pendingExtractedAssets.external_js_requires_manual_source)
-        ? 'O HTML também referencia arquivos externos; por segurança, eles não são baixados automaticamente. '
+        ? 'Dependências externas detectadas: ' + pendingExtractedAssets.external_css_count + ' arquivo(s) CSS e ' + pendingExtractedAssets.external_js_count + ' JavaScript. Elas não foram incorporadas; por segurança, não baixamos nem executamos recursos externos automaticamente. A fidelidade visual/interativa pode ficar incompleta. '
         : '';
       const inlineStyleWarning = pendingExtractedAssets?.inline_style_attributes_detected
         ? 'Atributos style= foram convertidos em regras CSS globais vinculadas aos elementos estruturais. '
