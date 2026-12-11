@@ -104,9 +104,18 @@ export function extractEditorialArchitecture(input = {}) {
   const hasQuiz = /(?:quiz|question-card|answer-option|quiz-container)/i.test(markupAndStyles)
     || /(?:quiz|question|correctAnswer|score|submitAnswer)/i.test(scriptAttributes + ' ' + scriptBodies);
   const hasInteractiveScripts = executableScriptBlocks.length > 0;
-  const hasResponsiveCss = /@media\s*\(/i.test(html)
-    || /(?:\b(?:col|grid|flex|responsive|mobile|tablet|desktop)[-_])/i.test(html)
-    || /(?:display\s*:\s*(?:grid|flex)|grid-template-columns)/i.test(html);
+  // Distinguish observed CSS rules from class-name hints. External resources are
+  // recorded only as dependency flags; their contents are never fetched or retained.
+  const hasInlineStyleBlocks = /<style\\b[^>]*>[\\s\\S]*?<\\/style\\s*>/i.test(html);
+  const hasExternalStylesheets = /<link\\b(?=[^>]*\\brel\\s*=\\s*(?:["']stylesheet["']|stylesheet\\b))[^>]*>/i.test(html);
+  const hasExplicitResponsiveCss = /@media\\s*\\(/i.test(html);
+  const hasResponsiveClassHints = /(?:\\b(?:col|grid|flex|responsive|mobile|tablet|desktop)[-_])/i.test(html);
+  const hasLayoutCssHints = /(?:display\\s*:\\s*(?:grid|flex)|grid-template-columns)/i.test(html);
+  const externalScriptBlocks = [...html.matchAll(/<script\\b([^>]*)>/gi)]
+    .filter(match => /\\bsrc\\s*=/i.test(match[1] || ''));
+  const inlineExecutableScriptBlocks = executableScriptBlocks
+    .filter(match => !/\\bsrc\\s*=/i.test(match[1] || ''));
+  const hasResponsiveCss = hasExplicitResponsiveCss;
   const hasHeroImage = /<img\b[^>]*(?:fetchpriority\s*=\s*["']?high|class\s*=\s*["'][^"']*(?:hero|featured|main-image))/i.test(html)
     || /(?:hero|featured)[-_]?(?:image|img)/i.test(html);
   const components = new Set();
@@ -140,7 +149,15 @@ export function extractEditorialArchitecture(input = {}) {
       has_carousel: hasCarousel,
       has_quiz: hasQuiz,
       has_interactive_scripts: hasInteractiveScripts,
+      has_inline_executable_scripts: inlineExecutableScriptBlocks.length > 0,
+      has_external_script_dependencies: externalScriptBlocks.length > 0,
+      has_inline_style_blocks: hasInlineStyleBlocks,
+      has_external_stylesheet_dependencies: hasExternalStylesheets,
+      has_explicit_responsive_css: hasExplicitResponsiveCss,
+      has_responsive_class_hints: hasResponsiveClassHints,
+      has_layout_css_hints: hasLayoutCssHints,
       has_responsive_rules: hasResponsiveCss,
+      css_and_js_dependency_contents_inspected: false,
       source_code_stored: false,
       source_urls_stored: false
     },
