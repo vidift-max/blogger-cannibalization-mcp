@@ -203,7 +203,7 @@ test('changing the selected Blogger clears prompts, research context and preview
 
 test('changing topic, content type or research filters invalidates stale ChatGPT results', async () => {
   const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
-  assert.match(script, /for (const id of ['topic','contentType','researchDateMode','researchDate','researchDateStart','researchDateEnd','researchLanguage','researchCategory','researchContentType','researchMarket','researchExtra'])/);
+  assert.match(script, /for \(const id of \['topic','contentType','researchDateMode','researchDate','researchDateStart','researchDateEnd','researchLanguage','researchCategory','researchContentType','researchMarket','researchExtra'\]\)/);
   assert.match(script, /invalidateEditorialSelectionState\('As opções de pesquisa foram alteradas\.'\)/);
 });
 
