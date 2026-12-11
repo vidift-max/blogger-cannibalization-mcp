@@ -424,6 +424,68 @@
           list.appendChild(li);
         }
         card.appendChild(list);
+        const correctionPanel = document.createElement('section');
+        correctionPanel.className = 'card';
+        correctionPanel.style.marginTop = '12px';
+        const correctionHeading = document.createElement('h4');
+        correctionHeading.textContent = 'Preparar correção assistida';
+        const correctionNote = document.createElement('p');
+        correctionNote.className = 'muted';
+        correctionNote.textContent = 'Escolha ChatGPT ou Claude. A plataforma prepara o diagnóstico e o HTML original para você enviar à ferramenta usando sua própria conta. Não há conexão automática de IA nesta etapa.';
+        const engine = document.createElement('select');
+        engine.setAttribute('aria-label','Corretor de IA');
+        for (const [value,label] of [['chatgpt','ChatGPT'],['claude','Claude']]) {
+          const option = document.createElement('option'); option.value=value; option.textContent=label; engine.appendChild(option);
+        }
+        const prepare = document.createElement('button');
+        prepare.type='button'; prepare.textContent='Preparar prompt para correção';
+        const prompt = document.createElement('textarea');
+        prompt.rows=8; prompt.style.width='100%'; prompt.hidden=true;
+        prompt.setAttribute('aria-label','Prompt com diagnóstico e HTML original');
+        const copyPrompt = document.createElement('button');
+        copyPrompt.type='button'; copyPrompt.textContent='Copiar prompt'; copyPrompt.hidden=true;
+        const openAssistant = document.createElement('button');
+        openAssistant.type='button'; openAssistant.textContent='Abrir ferramenta escolhida'; openAssistant.hidden=true;
+        const correctedLabel = document.createElement('label');
+        correctedLabel.textContent='Cole aqui o HTML corrigido recebido do assistente';
+        const corrected = document.createElement('textarea');
+        corrected.rows=10; corrected.style.width='100%'; corrected.hidden=true;
+        const saveProposal = document.createElement('button');
+        saveProposal.type='button'; saveProposal.textContent='Salvar como proposta com backup'; saveProposal.hidden=true;
+        const correctionStatus = document.createElement('p');
+        correctionStatus.className='muted'; correctionStatus.setAttribute('role','status');
+        prepare.addEventListener('click', async () => {
+          prepare.disabled=true; correctionStatus.textContent='Carregando o HTML original do documento…';
+          try {
+            const source=await api('/audit/document/'+encodeURIComponent(item.contentType==='page'?'page':'article')+'/'+encodeURIComponent(item.id));
+            const findings=item.issues.map(issue=>'- '+issue.priority+' | '+issue.diagnosis+': '+issue.recommendation).join('\\n');
+            prompt.value='Você é um especialista sênior em SEO técnico, acessibilidade, HTML e edição editorial para Blogger.\\n'+
+              'Corrija somente os problemas diagnosticados abaixo no documento. Preserve integralmente o conteúdo, fatos, links úteis, identidade visual, layout, CSS e JavaScript que não precisem de correção. Não invente fontes, dados, schema ou afirmações. Não remova seções sem justificativa.\\n'+
+              'Blog: '+source.blog+'\\nTipo: '+source.contentType+'\\nTítulo: '+source.title+'\\nURL: '+source.url+'\\n\\nDIAGNÓSTICO:\\n'+findings+
+              '\\n\\nRetorne exclusivamente o HTML completo corrigido, sem Markdown, explicações ou cercas de código. Não publique nem altere o Blogger.\\n\\nHTML ORIGINAL:\\n'+source.html;
+            prompt.hidden=false; copyPrompt.hidden=false; openAssistant.hidden=false; corrected.hidden=false;
+            correctedLabel.hidden=false; saveProposal.hidden=false;
+            openAssistant.onclick=()=>window.open(engine.value==='claude'?'https://claude.ai/new':'https://chatgpt.com/','_blank','noopener');
+            correctionStatus.textContent='Prompt preparado. Copie-o, abra o assistente, peça a correção e cole o HTML completo no campo abaixo.';
+          } catch(error) { correctionStatus.textContent='Não foi possível preparar a correção: '+error.message; }
+          finally { prepare.disabled=false; }
+        });
+        copyPrompt.addEventListener('click', async () => {
+          try { await navigator.clipboard.writeText(prompt.value); correctionStatus.textContent='Prompt copiado.'; }
+          catch { prompt.focus(); prompt.select(); correctionStatus.textContent='Selecione e copie o texto do prompt manualmente.'; }
+        });
+        saveProposal.addEventListener('click', async () => {
+          if (!corrected.value.trim()) { correctionStatus.textContent='Cole o HTML corrigido antes de salvar.'; return; }
+          saveProposal.disabled=true;
+          try {
+            const endpoint=item.contentType==='page'?'/pages/'+encodeURIComponent(item.id)+'/proposals':'/posts/'+encodeURIComponent(item.id)+'/proposals';
+            const saved=await api(endpoint,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({html:corrected.value})});
+            correctionStatus.textContent='Proposta salva com backup. Nada foi publicado no Blogger. Revise a proposta na área de propostas antes de qualquer aprovação.';
+          } catch(error) { correctionStatus.textContent='Não foi possível salvar a proposta: '+error.message; }
+          finally { saveProposal.disabled=false; }
+        });
+        correctionPanel.append(correctionHeading,correctionNote,engine,prepare,prompt,copyPrompt,openAssistant,correctedLabel,corrected,saveProposal,correctionStatus);
+        card.appendChild(correctionPanel);
         results.appendChild(card);
       }
       status.textContent = 'Auditoria concluída. Foram verificados ' + report.checked +
