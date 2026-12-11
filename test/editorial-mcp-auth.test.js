@@ -30,9 +30,9 @@ test('legacy global MCP credentials are rejected until per-user OAuth exists', (
 test('MCP accepts only POST and configured browser origins', () => {
   assert.equal(isEditorialMcpMethodAllowed('POST'), true);
   assert.equal(isEditorialMcpMethodAllowed('GET'), false);
-  assert.equal(isEditorialMcpOriginAllowed('', env), true);
+  assert.equal(isEditorialMcpOriginAllowed('', legacyEnv), true);
   assert.equal(isEditorialMcpOriginAllowed('https://trusted.example', {
-    ...env, MCP_EDITORIAL_ALLOWED_ORIGINS: 'https://trusted.example'
+    ...legacyEnv, MCP_EDITORIAL_ALLOWED_ORIGINS: 'https://trusted.example'
   }), true);
   assert.equal(isEditorialMcpOriginAllowed('https://other.example', {
     ...env, MCP_EDITORIAL_ALLOWED_ORIGINS: 'https://trusted.example'
