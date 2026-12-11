@@ -2509,7 +2509,7 @@ router.get('/audit/document/:contentType/:documentId', currentUser, async (req, 
     const row = result.rows[0];
     const contentHash = sha256([
       contentType, row.id, row.title, row.url, row.content_html, row.content_text
-    ].join('\\u001f'));
+    ].join('\u001f'));
     return res.json({
       id: String(row.id),
       contentType,
@@ -2543,7 +2543,7 @@ router.get('/audit/ai-review/:contentType/:documentId', currentUser, async (req,
     );
     if (!document.rowCount) return res.status(404).json({ error: 'document_not_found_or_not_in_active_blog' });
     const row = document.rows[0];
-    const contentHash = sha256([contentType,row.id,row.title,row.url,row.content_html,row.content_text].join('\\u001f'));
+    const contentHash = sha256([contentType,row.id,row.title,row.url,row.content_html,row.content_text].join('\u001f'));
     const saved = await query(
       `SELECT result FROM analysis_runs
        WHERE user_id=$1 AND blog_id=$2
@@ -2583,7 +2583,7 @@ router.post('/audit/ai-review', currentUser, requireCsrf, async (req, res, next)
     );
     if (!document.rowCount) return res.status(404).json({ error:'document_not_found_or_not_in_active_blog' });
     const row = document.rows[0];
-    const currentHash = sha256([contentType,row.id,row.title,row.url,row.content_html,row.content_text].join('\\u001f'));
+    const currentHash = sha256([contentType,row.id,row.title,row.url,row.content_html,row.content_text].join('\u001f'));
     if (currentHash !== contentHash) {
       return res.status(409).json({ error:'document_changed_since_ai_review', message:'O conteúdo mudou desde que o prompt foi preparado. Gere uma nova auditoria antes de salvar este relatório.' });
     }
