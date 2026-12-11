@@ -58,6 +58,8 @@ test('HTML model extraction is automatic and no manual CSS, JavaScript or design
   const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
   const routes = await readFile(new URL('../src/routes.js', import.meta.url), 'utf8');
   assert.match(html, /id="htmlArchitectureSource"/);
+  assert.match(html, /id="htmlArchitectureType" type="hidden"/);
+  assert.doesNotMatch(html, /Onde reutilizar esta arquitetura|<select id="htmlArchitectureType"/);
   assert.match(html, /Extrair estrutura automaticamente/);
   assert.match(html, /Salvar estrutura extraída/);
   assert.match(html, /economizar tokens no Claude, ChatGPT ou outra IA/i);
