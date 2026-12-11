@@ -8,6 +8,7 @@
   }
   let validatedContent = null;
   let currentDraftId = null;
+  let mediaServiceReady = false;
   let previewAssetLibraryVersionId = null;
   let previewHtmlArchitectureVersionId = null;
   let preserveLegacyAssets = false;
@@ -624,6 +625,7 @@
             $('previewPanel').hidden = true;
             $('validateResponse').click();
             await loadEditorialDraftVersions(currentDraftId);
+      updateMediaUploadButtons();
             window.scrollTo({ top: $('claudeResponse').getBoundingClientRect().top + window.scrollY - 20, behavior: 'smooth' });
           } catch (error) { $('draftSaveStatus').textContent = error.message; }
         });
@@ -941,6 +943,63 @@
     finally { $('saveGlobalAssets').disabled = false; }
   });
 
+  function updateMediaUploadButtons() {
+    const selectedBlog = Boolean($('blogSelect')?.value);
+    const savedDraft = Boolean(currentDraftId);
+    const heroFile = $('heroImageFile')?.files?.[0];
+    const inlineFile = $('inlineImageFile')?.files?.[0];
+    if ($('uploadHeroImage')) $('uploadHeroImage').disabled =
+      !mediaServiceReady || !selectedBlog || !savedDraft || !heroFile || !$('heroImageAlt').value.trim();
+    if ($('uploadInlineImage')) $('uploadInlineImage').disabled =
+      !mediaServiceReady || !selectedBlog || !savedDraft || !inlineFile ||
+      !$('inlineImageAlt').value.trim() || !$('inlineImageSlotConfirmed').checked;
+  }
+  async function uploadEditorialMedia(slot) {
+    const isHero = slot === 'hero';
+    const fileInput = $(isHero ? 'heroImageFile' : 'inlineImageFile');
+    const altInput = $(isHero ? 'heroImageAlt' : 'inlineImageAlt');
+    const status = $(isHero ? 'heroImageFileStatus' : 'inlineImageFileStatus');
+    const button = $(isHero ? 'uploadHeroImage' : 'uploadInlineImage');
+    const file = fileInput.files?.[0];
+    const blogId = $('blogSelect')?.value;
+    if (!currentDraftId) { status.textContent = 'Salve primeiro o rascunho privado; depois envie a imagem para ele.'; return; }
+    if (!blogId || !file || !altInput.value.trim()) { status.textContent = 'Selecione o Blogger, o arquivo e preencha o texto ALT.'; return; }
+    if (!isHero && !$('inlineImageSlotConfirmed').checked) { status.textContent = 'Confirme a posição da imagem intermediária antes de enviar.'; return; }
+    const form = new FormData();
+    form.append('file', file);
+    form.append('slot', slot);
+    form.append('blogId', blogId);
+    form.append('draftId', currentDraftId);
+    form.append('altText', altInput.value.trim());
+    form.append('slotConfirmed', String(!isHero && $('inlineImageSlotConfirmed').checked));
+    button.disabled = true;
+    status.textContent = 'Validando os bytes e enviando para armazenamento durável…';
+    try {
+      const response = await fetch('/api/editorial/media/upload', {
+        method: 'POST', credentials: 'same-origin', cache: 'no-store',
+        headers: { 'x-csrf-token': csrf() }, body: form
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || data.error || 'Não foi possível enviar a imagem.');
+      const asset = data.asset;
+      status.replaceChildren();
+      const summary = document.createElement('span');
+      summary.textContent = 'Imagem armazenada e vinculada ao rascunho. ' +
+        asset.width + ' × ' + asset.height + ' px · ' + Math.ceil(asset.byte_size / 1024) + ' KB. ';
+      const link = document.createElement('a');
+      link.href = asset.public_url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = 'Abrir imagem';
+      status.append(summary, link);
+      fileInput.value = '';
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      updateMediaUploadButtons();
+    }
+  }
+
   async function refreshEditorialMediaReadiness() {
     const status = $('mediaReadinessStatus');
     if (!status) return;
@@ -966,6 +1025,7 @@
         checks.mediaSchema === true && checks.r2Configuration === true &&
         checks.imageDecoder === true && checks.uploadEndpoint === true &&
         checks.durablePublicUrl === true;
+      mediaServiceReady = ready;
       const names = {
         migration_024_not_applied: 'migration de mídia ainda não aplicada',
         r2_not_configured: 'armazenamento durável e domínio HTTPS ainda não configurados',
@@ -1009,9 +1069,15 @@
         return;
       }
       $(statusId).textContent = file.name + ' selecionado (' + Math.ceil(file.size / 1024) + ' KB). A validação definitiva ocorre no servidor.';
-      $(buttonId).disabled = true;
+      updateMediaUploadButtons();
     });
   }
+  $('heroImageAlt')?.addEventListener('input', updateMediaUploadButtons);
+  $('inlineImageAlt')?.addEventListener('input', updateMediaUploadButtons);
+  $('inlineImageSlotConfirmed')?.addEventListener('change', updateMediaUploadButtons);
+  $('blogSelect')?.addEventListener('change', updateMediaUploadButtons);
+  $('uploadHeroImage')?.addEventListener('click', () => uploadEditorialMedia('hero'));
+  $('uploadInlineImage')?.addEventListener('click', () => uploadEditorialMedia('inline'));
   $('refreshMediaReadiness')?.addEventListener('click', refreshEditorialMediaReadiness);
   refreshEditorialMediaReadiness();
 
