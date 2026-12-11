@@ -154,3 +154,14 @@ O código atual possui `MCP_EDITORIAL_TOKEN` e `MCP_EDITORIAL_USER_ID` globais e
 - O teste de tokens verifica o JOIN de settings/ownership e a resposta nula quando o banco não retorna concessão elegível.
 - Isto fortalece o resource-server store, mas ainda não conecta o validador ao transporte MCP. A rota `/mcp` permanece fail-closed; não interpretar esta alteração como conexão funcional.
 - Alterações de código e testes estão na branch de desenvolvimento; nenhum teste local foi executado nesta etapa e a CI ainda precisa ser observada para os commits atuais.
+
+
+## Continuação — revogação completa por família e revisão da sessão (dezembro/2026)
+
+- A revogação OAuth agora trata access token e refresh token como credenciais da mesma família. Revogar um access token localiza seu `family_id` e revoga também todos os refresh tokens e access tokens associados, impedindo que um refresh token sobrevivente emita um novo access token após a revogação.
+- Teste dedicado cobre a revogação da família a partir de um access token.
+- Revisão das rotas de autenticação confirmou que `currentUser` valida o cookie de sessão `sid`, verifica `user_sessions.id_hash` e define `req.user` e `req.sessionHash`; `requireCsrf` compara o token CSRF apresentado com o hash da sessão.
+- A implementação atual mantém esses middlewares privados em `routes.js`; o roteador OAuth ainda não recebe esses middlewares e não tem endpoint de autorização/consentimento. A próxima integração deve reutilizar os middlewares existentes por injeção/exportação controlada, sem duplicar validação de sessão ou criar um mecanismo paralelo.
+- A lista `GET /blogs` consulta a conta Blogger e sincroniza a lista de blogs para o usuário autenticado; não representa por si só um Blogger ativo selecionado. O consentimento continuará exigindo escolha explícita de um único blog e validação de ownership na consulta de aprovação.
+- O endpoint MCP existente ainda usa a autorização legada, não o contexto do token OAuth. Não anunciar a conexão como funcional antes de trocar o transporte para um contexto request-scoped derivado exclusivamente do Bearer token.
+- A CI não retornou execuções para o head desta alteração durante a verificação. Os testes novos ainda não foram confirmados por execução; não há declaração de aprovação.
