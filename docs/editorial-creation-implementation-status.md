@@ -114,3 +114,12 @@ Este documento separa funcionalidades existentes de requisitos ainda pendentes. 
 - Foram adicionados testes para associação Hero/inline, confirmação de candidato, ausência de inferência de Hero e rejeição de identificadores/URLs inválidos.
 - Limite atual: ainda não existe tabela de assets, rota real de upload, validação dos bytes/MIME, associação durável por `user_id + blog_id + draft_id`, nem interface das duas caixas. O backend ainda precisa buscar os registros persistidos e passá-los a `buildEditorialDraft` na criação, atualização, validação e reabertura do rascunho.
 - Os arquivos alterados foram commitados na branch de desenvolvimento. A execução dos testes e o CI ainda precisam ser confirmados; nenhum armazenamento foi ativado e nenhuma migração foi aplicada.
+
+## Atualização — preparação do armazenamento de mídia
+
+- Corrigida a canonicalização SigV4 do adaptador R2: timestamp AWS sem milissegundos, normalização de espaços em cabeçalhos e separadores de linhas reais no request canônico. O timestamp exato agora tem uma asserção de teste.
+- Adicionada a migração `024_editorial_media_assets.sql` na branch de desenvolvimento. Ela registra assets por usuário e Blogger, permite associação posterior ao rascunho, limita formatos a JPEG/PNG/WebP, registra dimensões, tamanho, ALT, SHA-256, chave e URL públicas e aplica chaves estrangeiras compostas para impedir cruzamento de proprietário/Blogger/rascunho.
+- A migração 024 é apenas código versionado. Não foi executada em Neon nem em produção.
+- O adaptador R2 continua desativado enquanto não houver bucket, credenciais e domínio HTTPS customizado configurados. Nenhum arquivo foi enviado e nenhuma URL pública foi criada.
+- Ainda faltam validação/decodificação real dos bytes de imagem, endpoints multipart com autorização/quotas, gravação coordenada em R2 + banco, associação de assets aos drafts, interface das duas caixas e integração dos assets ao ciclo de preview/salvamento/reabertura.
+- Não considerar o upload pronto para teste de ponta a ponta. O teste do adaptador e a suíte completa ainda precisam ser executados em ambiente Node compatível.
