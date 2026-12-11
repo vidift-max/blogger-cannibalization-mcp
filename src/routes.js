@@ -2575,10 +2575,19 @@ router.get('/blogs/:blogId/feed-monitor', currentUser, async (req, res, next) =>
       return res.status(400).json({ error: 'invalid_blog_id' });
     }
     const owned = await query(
-      'SELECT id,name FROM blogs WHERE id=$1 AND user_id=$2',
+      `SELECT b.id,b.name
+       FROM blogs b
+       JOIN editorial_selected_blogs selected
+         ON selected.user_id=b.user_id AND selected.blog_id=b.id
+       WHERE b.id=$1 AND b.user_id=$2`,
       [req.params.blogId, req.user.id]
     );
-    if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
+    if (!owned.rowCount) {
+      const exists = await query('SELECT 1 FROM blogs WHERE id=$1 AND user_id=$2', [req.params.blogId, req.user.id]);
+      return exists.rowCount
+        ? res.status(409).json({ error: 'blog_not_selected' })
+        : res.status(404).json({ error: 'blog_not_found' });
+    }
     const state = await query(
       `SELECT event_type, created_at FROM audit_events
        WHERE user_id=$1 AND details->>'blogId'=$2
@@ -2610,10 +2619,19 @@ router.post('/blogs/:blogId/feed-monitor', currentUser, requireCsrf, async (req,
     const enabled = req.body?.enabled;
     if (typeof enabled !== 'boolean') return res.status(400).json({ error: 'enabled_boolean_required' });
     const owned = await query(
-      'SELECT id FROM blogs WHERE id=$1 AND user_id=$2',
+      `SELECT b.id
+       FROM blogs b
+       JOIN editorial_selected_blogs selected
+         ON selected.user_id=b.user_id AND selected.blog_id=b.id
+       WHERE b.id=$1 AND b.user_id=$2`,
       [req.params.blogId, req.user.id]
     );
-    if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
+    if (!owned.rowCount) {
+      const exists = await query('SELECT 1 FROM blogs WHERE id=$1 AND user_id=$2', [req.params.blogId, req.user.id]);
+      return exists.rowCount
+        ? res.status(409).json({ error: 'blog_not_selected' })
+        : res.status(404).json({ error: 'blog_not_found' });
+    }
     await audit(req.user.id, enabled ? 'feed_monitoring_enabled' : 'feed_monitoring_disabled', {
       blogId: String(req.params.blogId),
       source: 'user_toggle'
