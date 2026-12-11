@@ -2192,6 +2192,9 @@ router.get('/editorial/drafts/:id/export', currentUser, async (req, res, next) =
     if (error.message === 'editorial_css_below_hero_requires_hero') {
       return res.status(409).json({ error: 'editorial_css_below_hero_requires_hero', message: 'A opção Embaixo do Hero exige uma imagem Hero confirmada neste rascunho. Escolha Final do HTML ou adicione/ confirme o Hero.' });
     }
+    if (error?.code === '42P01' || error?.code === '42703') {
+      return res.status(503).json({ error: 'editorial_media_schema_pending' });
+    }
     next(error);
   }
 });
