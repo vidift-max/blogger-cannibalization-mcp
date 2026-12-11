@@ -15,39 +15,26 @@
     <a class="secondary-button" href="/articles.html">Voltar aos artigos</a>
   </header>
   <section class="card editorial-card" id="htmlArchitectureLibrary">
-    <h2>1. Importar HTML completo do artigo ou página modelo</h2>
-    <p class="muted">Cole o HTML completo de um artigo ou página do próprio Blogger. O sistema examina automaticamente a estrutura, identifica estilos e scripts incorporados, detecta referências a arquivos CSS/JS externos e mapeia componentes e posições. Você não precisa separar nem copiar CSS e JavaScript em caixas individuais. O modelo não deve conter conteúdo privado que não queira processar.</p>
+    <h2>Modelo estrutural do seu artigo ou página</h2>
+    <p class="muted">Copie do Blogger o HTML completo de um artigo ou página que represente o visual que deseja reutilizar e cole na caixa abaixo. O sistema identifica automaticamente a arquitetura, os estilos CSS, os scripts JavaScript, o Hero, os componentes e o layout responsivo. Depois, salva somente a estrutura reutilizável — sem guardar o texto editorial, links ou imagens particulares do exemplo. Isso evita reconstruir o layout em cada criação e ajuda a economizar tokens no Claude, ChatGPT ou outra IA.</p>
     <label for="htmlArchitectureType">Onde reutilizar esta arquitetura</label>
     <select id="htmlArchitectureType">
       <option value="both">Artigos e páginas</option>
       <option value="article">Somente artigos</option>
       <option value="page">Somente páginas</option>
     </select>
-    <label for="htmlArchitectureSource">Cole aqui o HTML completo do seu modelo</label>
+    <label for="htmlArchitectureSource">1. Cole aqui o HTML completo do seu modelo</label>
     <textarea id="htmlArchitectureSource" rows="12" spellcheck="false" placeholder="Cole aqui o HTML completo do artigo ou da página que servirá como modelo estrutural."></textarea>
     <div class="architecture-actions">
-      <button id="analyzeHtmlArchitecture" type="button" class="secondary-button">Identificar arquitetura automaticamente</button>
-      <button id="saveHtmlArchitecture" type="button" disabled>Salvar arquitetura reutilizável</button>
+      <button id="analyzeHtmlArchitecture" type="button" class="secondary-button">Extrair estrutura automaticamente</button>
+      <button id="saveHtmlArchitecture" type="button" disabled>Salvar estrutura extraída</button>
     </div>
     <p id="htmlArchitectureStatus" class="status" role="status" aria-live="polite">A análise separa automaticamente CSS e JavaScript incorporados. Arquivos externos são identificados, mas não baixados automaticamente. O HTML original e o texto editorial não são salvos.</p>
     <div id="htmlArchitecturePreview" class="architecture-preview" hidden>
-      <h3>O que será salvo</h3>
+      <h3>2. Estrutura identificada — pronta para salvar</h3>
       <pre id="htmlArchitectureInventory" class="validation-preview"></pre>
     </div>
     <div id="htmlArchitectureHistory" class="draft-list" aria-live="polite"></div>
-  </section>
-  <section class="card editorial-card" id="globalAssetLibrary">
-    <h2>2. Biblioteca global de CSS e JavaScript extraídos</h2>
-    <p class="muted">Biblioteca global compartilhada por todos os artigos e páginas. Ao importar um HTML modelo, o sistema extrai automaticamente os blocos CSS e JavaScript incorporados e tenta salvá-los aqui junto com a arquitetura. Você não precisa copiar esses códigos do Claude nem separá-los manualmente. Códigos que não passam na validação ficam fora da biblioteca ativa.</p>
-    <label for="globalCss">CSS global compartilhado</label>
-    <textarea id="globalCss" rows="8" spellcheck="false" placeholder="O CSS extraído do HTML modelo aparecerá aqui automaticamente"></textarea>
-    <label for="globalJs">JavaScript global compartilhado</label>
-    <textarea id="globalJs" rows="8" spellcheck="false" placeholder="O JavaScript extraído do HTML modelo aparecerá aqui automaticamente"></textarea>
-    <label for="globalDesignTokens">Tokens visuais por blog (JSON opcional)</label>
-    <textarea id="globalDesignTokens" rows="4" spellcheck="false" placeholder='{"accent":"#2457a6","radius":"12px"}'></textarea>
-    <button id="saveGlobalAssets" type="button">Salvar revisão manual da biblioteca (opcional)</button>
-    <p id="globalAssetStatus" class="status" role="status" aria-live="polite">Carregando versão compartilhada…</p>
-    <div id="globalAssetHistory" class="draft-list" aria-live="polite"></div>
   </section>
   <section class="card editorial-card">
     <h2>1. Definir a pauta</h2>
