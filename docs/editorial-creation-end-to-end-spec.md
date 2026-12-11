@@ -32,6 +32,9 @@ Extrair e normalizar:
 - classes estruturais e atributos seguros necessários ao layout;
 - slots de conteúdo e regras de distribuição;
 - imagens: posição, papel, proporção, dimensões, srcset/sizes como padrão de comportamento, lazy/eager e prioridade, sem reter URLs originais;
+- mapear cada imagem por caminho estrutural e ordem; classificar Hero apenas com sinal explícito e marcar a primeira imagem posterior não classificada como candidata à imagem inline, exigindo revisão quando o papel não for inequívoco;
+- manter dimensões, loading, decoding e fetchpriority quando presentes; nunca persistir src, srcset, sizes, ALT ou texto editorial;
+- tratar marcação que apareça dentro de script/style como conteúdo bloqueado, nunca como nós HTML reais; o tokenizer deve respeitar aspas ao localizar o fim das tags;
 - responsividade: breakpoints e regras de adaptação, sem reter CSS bruto;
 - componentes: carrossel, quiz, abas, chips, disclosure, calculadora, FAQ, sumário, tabelas, galeria e demais padrões reconhecidos;
 - requisitos e dependências de JavaScript, sem reter scripts nem executá-los;
