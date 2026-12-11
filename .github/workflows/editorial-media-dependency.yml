@@ -47,3 +47,36 @@ jobs:
           else
             echo "package-lock.json is already synchronized."
           fi
+
+  tenant-postgres-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: tenant_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d tenant_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      TENANT_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/tenant_test
+    steps:
+      - name: Checkout development branch
+        uses: actions/checkout@v4
+        with:
+          ref: feat/chatgpt-editorial-template-architecture
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Run tenant isolation PostgreSQL integration
+        run: node --test test/tenant-isolation-postgres.test.js
