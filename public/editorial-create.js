@@ -941,6 +941,80 @@
     finally { $('saveGlobalAssets').disabled = false; }
   });
 
+  async function refreshEditorialMediaReadiness() {
+    const status = $('mediaReadinessStatus');
+    if (!status) return;
+    status.textContent = 'Verificando autenticação, banco, armazenamento e decodificador…';
+    const controls = [
+      'heroImageFile', 'heroImageAlt', 'uploadHeroImage',
+      'inlineImageFile', 'inlineImageAlt', 'uploadInlineImage'
+    ];
+    controls.forEach(id => { if ($(id)) $(id).disabled = true; });
+    try {
+      const response = await fetch('/api/editorial/media/readiness', {
+        credentials: 'same-origin', cache: 'no-store'
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        status.textContent = response.status === 401
+          ? 'Entre novamente na plataforma para verificar o serviço de imagens.'
+          : 'Não foi possível verificar o serviço de imagens. Tente novamente mais tarde.';
+        return;
+      }
+      const checks = data.checks || {};
+      const ready = data.ready === true && checks.authenticated === true &&
+        checks.mediaSchema === true && checks.r2Configuration === true &&
+        checks.imageDecoder === true && checks.uploadEndpoint === true &&
+        checks.durablePublicUrl === true;
+      const names = {
+        migration_024_not_applied: 'migration de mídia ainda não aplicada',
+        r2_not_configured: 'armazenamento durável e domínio HTTPS ainda não configurados',
+        image_decoder_not_installed: 'decodificador real de imagens ainda não instalado',
+        upload_endpoint_not_implemented: 'endpoint seguro de upload ainda não implementado'
+      };
+      const blockers = (data.blockers || []).map(item => names[item] || 'requisito pendente');
+      status.textContent = ready
+        ? 'Serviço de imagens pronto. Cada posição continuará com upload e metadados independentes.'
+        : 'Uploads continuam bloqueados com segurança. Pendências: ' + (blockers.join('; ') || 'verificação incompleta') + '.';
+      controls.forEach(id => { if ($(id)) $(id).disabled = !ready; });
+      for (const [fileId, statusId, buttonId] of [
+        ['heroImageFile', 'heroImageFileStatus', 'uploadHeroImage'],
+        ['inlineImageFile', 'inlineImageFileStatus', 'uploadInlineImage']
+      ]) {
+        const file = $(fileId)?.files?.[0];
+        if ($(statusId) && !ready) $(statusId).textContent = 'Upload bloqueado: o serviço ainda não passou por todas as verificações.';
+        if (file && ready && $(statusId)) $(statusId).textContent = file.name + ' selecionado. O envio ainda depende da confirmação do formulário.';
+        if ($(buttonId)) $(buttonId).disabled = !ready || !file;
+      }
+    } catch {
+      status.textContent = 'Falha ao consultar o serviço. Os campos permanecem bloqueados.';
+    }
+  }
+  for (const [fileId, altId, statusId, buttonId] of [
+    ['heroImageFile', 'heroImageAlt', 'heroImageFileStatus', 'uploadHeroImage'],
+    ['inlineImageFile', 'inlineImageAlt', 'inlineImageFileStatus', 'uploadInlineImage']
+  ]) {
+    $(fileId)?.addEventListener('change', () => {
+      const file = $(fileId).files?.[0];
+      if (!file) {
+        $(statusId).textContent = 'Nenhum arquivo selecionado.';
+        $(buttonId).disabled = true;
+        return;
+      }
+      const allowed = ['image/jpeg', 'image/png', 'image/webp'];
+      if (!allowed.includes(file.type) || file.size <= 0 || file.size > 10 * 1024 * 1024) {
+        $(statusId).textContent = 'Arquivo não aceito na seleção: use JPG, PNG ou WebP de até 10 MB.';
+        $(fileId).value = '';
+        $(buttonId).disabled = true;
+        return;
+      }
+      $(statusId).textContent = file.name + ' selecionado (' + Math.ceil(file.size / 1024) + ' KB). A validação definitiva ocorre no servidor.';
+      $(buttonId).disabled = true;
+    });
+  }
+  $('refreshMediaReadiness')?.addEventListener('click', refreshEditorialMediaReadiness);
+  refreshEditorialMediaReadiness();
+
   loadGlobalAssetLibrary();
   loadHtmlArchitecture();
   loadBlogs();
