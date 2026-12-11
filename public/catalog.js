@@ -432,15 +432,31 @@
         correctionPanel.className = 'card';
         correctionPanel.style.marginTop = '12px';
         const correctionHeading = document.createElement('h4');
-        correctionHeading.textContent = 'Preparar correção assistida';
+        correctionHeading.textContent = 'Revisão aprofundada e correção assistida';
         const correctionNote = document.createElement('p');
         correctionNote.className = 'muted';
-        correctionNote.textContent = 'Escolha ChatGPT ou Claude. A plataforma prepara o diagnóstico e o HTML original para você enviar à ferramenta usando sua própria conta. Não há conexão automática de IA nesta etapa.';
+        correctionNote.textContent = 'Primeiro, você pode pedir uma auditoria editorial aprofundada ao ChatGPT ou Claude. Depois salve o relatório aqui; ele será incluído no pedido de correção sem repetir a análise.';
         const engine = document.createElement('select');
         engine.setAttribute('aria-label','Corretor de IA');
         for (const [value,label] of [['chatgpt','ChatGPT'],['claude','Claude']]) {
           const option = document.createElement('option'); option.value=value; option.textContent=label; engine.appendChild(option);
         }
+        const deepAuditButton = document.createElement('button');
+        deepAuditButton.type='button'; deepAuditButton.textContent='Preparar auditoria aprofundada com IA';
+        const aiAuditPrompt = document.createElement('textarea');
+        aiAuditPrompt.rows=9; aiAuditPrompt.style.width='100%'; aiAuditPrompt.hidden=true;
+        aiAuditPrompt.setAttribute('aria-label','Prompt de auditoria aprofundada');
+        const copyAiAuditPrompt = document.createElement('button');
+        copyAiAuditPrompt.type='button'; copyAiAuditPrompt.textContent='Copiar prompt de auditoria'; copyAiAuditPrompt.hidden=true;
+        const openAiAuditAssistant = document.createElement('button');
+        openAiAuditAssistant.type='button'; openAiAuditAssistant.textContent='Abrir ChatGPT ou Claude'; openAiAuditAssistant.hidden=true;
+        const aiReviewLabel = document.createElement('label');
+        aiReviewLabel.textContent='Cole aqui o relatório de auditoria recebido do assistente';
+        aiReviewLabel.hidden=true;
+        const aiReviewText = document.createElement('textarea');
+        aiReviewText.rows=8; aiReviewText.style.width='100%'; aiReviewText.hidden=true;
+        const saveAiReview = document.createElement('button');
+        saveAiReview.type='button'; saveAiReview.textContent='Salvar relatório de auditoria IA'; saveAiReview.hidden=true;
         const prepare = document.createElement('button');
         prepare.type='button'; prepare.textContent='Preparar prompt para correção';
         const prompt = document.createElement('textarea');
@@ -459,18 +475,61 @@
         saveProposal.type='button'; saveProposal.textContent='Salvar como proposta com backup'; saveProposal.hidden=true;
         const correctionStatus = document.createElement('p');
         correctionStatus.className='muted'; correctionStatus.setAttribute('role','status');
-        prepare.addEventListener('click', async () => {
-          prepare.disabled=true; correctionStatus.textContent='Carregando o HTML original do documento…';
+        let sourceDocument=null;
+        const documentType=item.contentType==='page'?'page':'article';
+        const documentPath='/audit/document/'+encodeURIComponent(documentType)+'/'+encodeURIComponent(item.id);
+        async function loadSourceDocument() {
+          if (!sourceDocument) sourceDocument=await api(documentPath);
+          return sourceDocument;
+        }
+        function assistantUrl() { return engine.value==='claude'?'https://claude.ai/new':'https://chatgpt.com/'; }
+        deepAuditButton.addEventListener('click', async () => {
+          deepAuditButton.disabled=true; correctionStatus.textContent='Carregando o documento para auditoria aprofundada…';
           try {
-            const source=await api('/audit/document/'+encodeURIComponent(item.contentType==='page'?'page':'article')+'/'+encodeURIComponent(item.id));
+            const source=await loadSourceDocument();
+            const findings=item.issues.map(issue=>'- '+issue.priority+' | '+issue.diagnosis+': '+issue.recommendation).join('\\n');
+            aiAuditPrompt.value='Atue como auditor editorial e técnico sênior especializado em Blogger, SEO, acessibilidade e qualidade de conteúdo. Faça uma AUDITORIA, não reescreva o documento.\\n'+
+              'Examine título, intenção de busca, clareza, completude, estrutura H1-H6, links internos/externos, imagens e alt, acessibilidade, HTML, CSS/JavaScript embutidos, scripts incompletos, JSON-LD/Schema e possíveis riscos de canibalização ou repetição. Separe fatos verificáveis de hipóteses. Não invente dados, fontes, links ou schema.\\n'+
+              'Blog: '+source.blog+'\\nTipo: '+source.contentType+'\\nTítulo: '+source.title+'\\nURL: '+source.url+'\\n\\nSINAIS JÁ DETECTADOS PELA PLATAFORMA:\\n'+findings+
+              '\\n\\nRetorne um relatório organizado por prioridade (crítica, alta, média, baixa), com evidência, trecho/elemento afetado, explicação e correção recomendada. Se não houver evidência suficiente, marque como hipótese. Não publique nem modifique o Blogger.\\n\\nHTML ORIGINAL:\\n'+source.html;
+            aiAuditPrompt.hidden=false; copyAiAuditPrompt.hidden=false; openAiAuditAssistant.hidden=false;
+            aiReviewLabel.hidden=false; aiReviewText.hidden=false; saveAiReview.hidden=false;
+            correctionStatus.textContent='Prompt de auditoria pronto. Copie, abra o assistente escolhido, execute a auditoria e cole o relatório no campo abaixo para salvá-lo.';
+          } catch(error) { correctionStatus.textContent='Não foi possível preparar a auditoria: '+error.message; }
+          finally { deepAuditButton.disabled=false; }
+        });
+        copyAiAuditPrompt.addEventListener('click', async () => {
+          try { await navigator.clipboard.writeText(aiAuditPrompt.value); correctionStatus.textContent='Prompt de auditoria copiado.'; }
+          catch { aiAuditPrompt.focus(); aiAuditPrompt.select(); correctionStatus.textContent='Selecione e copie o prompt manualmente.'; }
+        });
+        openAiAuditAssistant.addEventListener('click', () => window.open(assistantUrl(),'_blank','noopener'));
+        saveAiReview.addEventListener('click', async () => {
+          if (!aiReviewText.value.trim()) { correctionStatus.textContent='Cole o relatório da IA antes de salvar.'; return; }
+          saveAiReview.disabled=true;
+          try {
+            const source=await loadSourceDocument();
+            const saved=await api('/audit/ai-review',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({
+              contentType:documentType,documentId:String(item.id),provider:engine.value,contentHash:source.contentHash,reviewText:aiReviewText.value
+            })});
+            correctionStatus.textContent='Relatório de '+(engine.value==='claude'?'Claude':'ChatGPT')+' salvo para esta versão do documento. Ele será reutilizado no pedido de correção.';
+          } catch(error) { correctionStatus.textContent='Não foi possível salvar o relatório: '+error.message; }
+          finally { saveAiReview.disabled=false; }
+        });
+        prepare.addEventListener('click', async () => {
+          prepare.disabled=true; correctionStatus.textContent='Carregando diagnóstico, relatório salvo e HTML original…';
+          try {
+            const source=await loadSourceDocument();
+            const aiSaved=await api('/audit/ai-review/'+encodeURIComponent(documentType)+'/'+encodeURIComponent(item.id));
+            const aiReview=aiSaved.found&&aiSaved.review?aiSaved.review.reviewText:'Nenhum relatório aprofundado de IA foi salvo para esta versão. Use primeiro a auditoria aprofundada se desejar.';
             const findings=item.issues.map(issue=>'- '+issue.priority+' | '+issue.diagnosis+': '+issue.recommendation).join('\\n');
             prompt.value='Você é um especialista sênior em SEO técnico, acessibilidade, HTML e edição editorial para Blogger.\\n'+
               'Corrija somente os problemas diagnosticados abaixo no documento. Preserve integralmente o conteúdo, fatos, links úteis, identidade visual, layout, CSS e JavaScript que não precisem de correção. Não invente fontes, dados, schema ou afirmações. Não remova seções sem justificativa.\\n'+
-              'Blog: '+source.blog+'\\nTipo: '+source.contentType+'\\nTítulo: '+source.title+'\\nURL: '+source.url+'\\n\\nDIAGNÓSTICO:\\n'+findings+
-              '\\n\\nRetorne exclusivamente o HTML completo corrigido, sem Markdown, explicações ou cercas de código. Não publique nem altere o Blogger.\\n\\nHTML ORIGINAL:\\n'+source.html;
+              'Blog: '+source.blog+'\\nTipo: '+source.contentType+'\\nTítulo: '+source.title+'\\nURL: '+source.url+'\\n\\nDIAGNÓSTICO TÉCNICO:\\n'+findings+
+              '\\n\\nRELATÓRIO APROFUNDADO SALVO (se disponível):\\n'+aiReview+
+              '\\n\\nRetorne exclusivamente o HTML completo corrigido, sem Markdown, explicações ou cercas de código. Corrija apenas problemas comprovados, preserve fatos, fontes, links e identidade visual. Não publique nem altere o Blogger.\\n\\nHTML ORIGINAL:\\n'+source.html;
             prompt.hidden=false; copyPrompt.hidden=false; openAssistant.hidden=false; corrected.hidden=false;
             correctedLabel.hidden=false; saveProposal.hidden=false;
-            openAssistant.onclick=()=>window.open(engine.value==='claude'?'https://claude.ai/new':'https://chatgpt.com/','_blank','noopener');
+            openAssistant.onclick=()=>window.open(assistantUrl(),'_blank','noopener');
             correctionStatus.textContent='Prompt preparado. Copie-o, abra o assistente, peça a correção e cole o HTML completo no campo abaixo.';
           } catch(error) { correctionStatus.textContent='Não foi possível preparar a correção: '+error.message; }
           finally { prepare.disabled=false; }
@@ -489,7 +548,7 @@
           } catch(error) { correctionStatus.textContent='Não foi possível salvar a proposta: '+error.message; }
           finally { saveProposal.disabled=false; }
         });
-        correctionPanel.append(correctionHeading,correctionNote,engine,prepare,prompt,copyPrompt,openAssistant,correctedLabel,corrected,saveProposal,correctionStatus);
+        correctionPanel.append(correctionHeading,correctionNote,engine,deepAuditButton,aiAuditPrompt,copyAiAuditPrompt,openAiAuditAssistant,aiReviewLabel,aiReviewText,saveAiReview,prepare,prompt,copyPrompt,openAssistant,correctedLabel,corrected,saveProposal,correctionStatus);
         card.appendChild(correctionPanel);
         results.appendChild(card);
       }
