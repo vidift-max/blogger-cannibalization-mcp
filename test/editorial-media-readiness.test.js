@@ -8,6 +8,8 @@ test('media readiness is authenticated, private, and reports every missing prere
   assert.match(source, /expires_at>now\(\)/);
   assert.match(source, /Cache-Control', 'no-store, private'/);
   assert.match(source, /editorial_media_assets/);
+  assert.match(source, /slot_confirmation_ready/);
+  assert.match(source, /migration_029_not_applied/);
   assert.match(source, /imageDecoder,/);
   assert.match(source, /uploadEndpoint: true/);
   assert.match(source, /editorial_image_decoder_unavailable/);
