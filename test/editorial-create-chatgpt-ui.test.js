@@ -353,3 +353,22 @@ test('MCP endpoint is shown above the ChatGPT prompt only when health reports co
   assert.doesNotMatch(settings, /id="mcpEndpoint"|id="copyMcpEndpoint"|Endereço MCP/);
   assert.doesNotMatch(settingsScript, /copyMcpEndpoint|mcpEndpoint/);
 });
+
+
+test('research setup provides inclusive date ranges and a broad news category list', async () => {
+  const html = await readFile(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
+  const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  const routes = await readFile(new URL('../src/routes.js', import.meta.url), 'utf8');
+  const builder = await readFile(new URL('../src/chatgpt-editorial.js', import.meta.url), 'utf8');
+  assert.match(html, /value="range">Período — data inicial até data final/);
+  assert.match(html, /id="researchDateStart" type="date"/);
+  assert.match(html, /id="researchDateEnd" type="date"/);
+  assert.match(html, /<select id="researchCategory">/);
+  for (const category of ['Politics &amp; Government','Technology','Health &amp; Medicine','Sports','Other News']) assert.ok(html.includes(category));
+  assert.match(script, /dateStart: \$\('researchDateStart'\)\.value/);
+  assert.match(script, /dateEnd: \$\('researchDateEnd'\)\.value/);
+  assert.match(routes, /dateStart: req\.body\?\.dateStart/);
+  assert.match(routes, /dateEnd: req\.body\?\.dateEnd/);
+  assert.match(builder, /date_range_required/);
+  assert.match(builder, /inclusive/);
+});
