@@ -144,7 +144,7 @@ function extractInlineStyleRules(html) {
       if (declarations && declarations.length <= 2000) rules.push('[data-editorial-inline-style=\"' + id + '\"]{' + declarations + '}');
     }
   }
-  return { css: rules.join('\\n'), count: rules.length };
+  return { css: rules.join('\n'), count: rules.length };
 }
 export function extractEmbeddedEditorialAssets(input = {}) {
   const html = typeof input.html === 'string' ? input.html : '';
@@ -207,7 +207,7 @@ export function extractEmbeddedEditorialAssets(input = {}) {
     }
     cursor = closePattern.lastIndex;
   }
-  const css = [...cssBlocks, inlineStyles.css].filter(Boolean).join('\\n\\n');
+  const css = [...cssBlocks, inlineStyles.css].filter(Boolean).join('\n\n');
   const js = jsBlocks.join('\\n\\n');
   return {
     css,
