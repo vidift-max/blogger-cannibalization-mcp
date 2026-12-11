@@ -106,15 +106,15 @@ export function extractEditorialArchitecture(input = {}) {
   const hasInteractiveScripts = executableScriptBlocks.length > 0;
   // Distinguish observed CSS rules from class-name hints. External resources are
   // recorded only as dependency flags; their contents are never fetched or retained.
-  const hasInlineStyleBlocks = /<style\\b[^>]*>[\\s\\S]*?<\\/style\\s*>/i.test(html);
-  const hasExternalStylesheets = /<link\\b(?=[^>]*\\brel\\s*=\\s*(?:["']stylesheet["']|stylesheet\\b))[^>]*>/i.test(html);
-  const hasExplicitResponsiveCss = /@media\\s*\\(/i.test(html);
-  const hasResponsiveClassHints = /(?:\\b(?:col|grid|flex|responsive|mobile|tablet|desktop)[-_])/i.test(html);
-  const hasLayoutCssHints = /(?:display\\s*:\\s*(?:grid|flex)|grid-template-columns)/i.test(html);
-  const externalScriptBlocks = [...html.matchAll(/<script\\b([^>]*)>/gi)]
-    .filter(match => /\\bsrc\\s*=/i.test(match[1] || ''));
+  const hasInlineStyleBlocks = /<style\b[^>]*>[\s\S]*?<\/style\s*>/i.test(html);
+  const hasExternalStylesheets = /<link\b(?=[^>]*\brel\s*=\s*(?:["']stylesheet["']|stylesheet\b))[^>]*>/i.test(html);
+  const hasExplicitResponsiveCss = /@media\s*\(/i.test(html);
+  const hasResponsiveClassHints = /(?:\b(?:col|grid|flex|responsive|mobile|tablet|desktop)[-_])/i.test(html);
+  const hasLayoutCssHints = /(?:display\s*:\s*(?:grid|flex)|grid-template-columns)/i.test(html);
+  const externalScriptBlocks = [...html.matchAll(/<script\b([^>]*)>/gi)]
+    .filter(match => /\bsrc\s*=/i.test(match[1] || ''));
   const inlineExecutableScriptBlocks = executableScriptBlocks
-    .filter(match => !/\\bsrc\\s*=/i.test(match[1] || ''));
+    .filter(match => !/\bsrc\s*=/i.test(match[1] || ''));
   const hasResponsiveCss = hasExplicitResponsiveCss;
   const hasHeroImage = /<img\b[^>]*(?:fetchpriority\s*=\s*["']?high|class\s*=\s*["'][^"']*(?:hero|featured|main-image))/i.test(html)
     || /(?:hero|featured)[-_]?(?:image|img)/i.test(html);
