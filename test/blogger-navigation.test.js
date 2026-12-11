@@ -22,6 +22,15 @@ test('articles and pages use distinct catalog types and screens', async () => {
   assert.ok(script.includes("'/catalog?'"));
 });
 
+test('article and page catalogs refuse to auto-select or load every connected Blogger', async () => {
+  const script = await read('../public/catalog.js');
+  assert.match(script, /data\.selectedBlogId \? String\(data\.selectedBlogId\) : null/);
+  assert.match(script, /if \(!activeBlog\)/);
+  assert.match(script, /Nenhum blog ativo/);
+  assert.match(script, /const blogId = selectedBlogId/);
+  assert.doesNotMatch(script, /await loadItems\(\);\s*\n\s*}\s*\n\s*function renderBloggerPageviews/);
+});
+
 test('advanced SEO tools are grouped in settings, not primary navigation', async () => {
   const [shell, settings] = await Promise.all([
     read('../public/blogger-shell.js'),
@@ -34,13 +43,17 @@ test('advanced SEO tools are grouped in settings, not primary navigation', async
   assert.ok(settings.includes('Propostas e backups'));
 });
 
-test('overview exposes nine-blog sync metrics without auto-publishing', async () => {
+test('overview requires one active Blogger and limits dashboard metrics to that selection', async () => {
   const index = await read('../public/index.html');
   for (const id of ['overviewBlogs', 'overviewArticles', 'overviewPages', 'overviewLastSync']) {
     assert.ok(index.includes(id), `missing overview metric: ${id}`);
   }
-  assert.ok(index.includes('/blogs/sync-all'));
-  assert.ok(index.includes('Nenhum artigo foi publicado'));
+  assert.ok(index.includes('id="activeBlogSelect"'));
+  assert.ok(index.includes('id="activeBlogStatus"'));
+  assert.ok(index.includes("api('/blogs/selected'"));
+  assert.ok(!index.includes('sync-all'));
+  assert.ok(index.includes('Somente este blog') || index.includes('somente este blog'));
+
 });
 
 test('settings reports MCP readiness without exposing credentials', async () => {
