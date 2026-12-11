@@ -21,6 +21,31 @@
   if (['article', 'page'].includes(requestedCreateType) && $('contentType')) {
     $('contentType').value = requestedCreateType;
   }
+  async function showEditorialMcpLinkWhenReady() {
+    const container = $('editorialMcpLink');
+    if (!container) return;
+    try {
+      const response = await fetch('/mcp/health', { cache: 'no-store' });
+      if (!response.ok) return;
+      const health = await response.json();
+      if (health.configured === true) container.hidden = false;
+    } catch {}
+  }
+  showEditorialMcpLinkWhenReady();
+  $('copyEditorialMcpEndpoint')?.addEventListener('click', async () => {
+    const link = $('editorialMcpEndpoint');
+    if (!link) return;
+    try {
+      await navigator.clipboard.writeText(link.href);
+      $('copyEditorialMcpEndpoint').textContent = 'Copiado';
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(link);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+  });
   const csrf = () => {
     const match = document.cookie.match(/(?:^|; )csrf=([^;]*)/);
     return match ? decodeURIComponent(match[1]) : '';
