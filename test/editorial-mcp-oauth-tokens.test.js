@@ -159,3 +159,25 @@ test('disabling external connections immediately makes existing access tokens un
   assert.equal(validated, null);
   assert.match(sqlSeen, /external_connections_enabled=TRUE/);
 });
+
+test('revoking an access token also revokes its refresh-token family', async () => {
+  const calls = [];
+  const familyId = 'a9bdbfc8-9c4b-42ad-9b8d-44f3a3e0d217';
+  const store = createEditorialMcpTokenStore({
+    async query(sql, values) {
+      calls.push({ sql, values });
+      if (sql.includes('SELECT family_id FROM editorial_mcp_refresh_tokens')) {
+        return { rowCount: 0, rows: [] };
+      }
+      if (sql.includes('SELECT family_id FROM editorial_mcp_access_tokens')) {
+        return { rowCount: 1, rows: [{ family_id: familyId }] };
+      }
+      return { rowCount: 1, rows: [] };
+    }
+  });
+  assert.equal(await store.revokeToken({ token: accessToken, clientId }), true);
+  assert.equal(calls.length, 4);
+  assert.ok(calls.slice(2).every(call => call.values[0] === familyId));
+  assert.ok(calls.some(call => /UPDATE editorial_mcp_refresh_tokens/.test(call.sql)));
+  assert.ok(calls.some(call => /UPDATE editorial_mcp_access_tokens/.test(call.sql)));
+});
