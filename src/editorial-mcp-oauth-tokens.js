@@ -166,6 +166,8 @@ export function createEditorialMcpTokenStore({ query }) {
          JOIN editorial_mcp_user_settings s
            ON s.user_id=a.user_id AND s.external_connections_enabled=TRUE
          JOIN blogs b ON b.id=a.blog_id AND b.user_id=a.user_id
+         JOIN editorial_selected_blogs selected
+           ON selected.user_id=a.user_id AND selected.blog_id=a.blog_id
          WHERE a.token_hash=$1 AND a.revoked_at IS NULL AND a.expires_at>now()
            AND a.resource=$2 LIMIT 1`,
         [tokenHash, resource]
