@@ -2506,18 +2506,109 @@ router.get('/audit/document/:contentType/:documentId', currentUser, async (req, 
     );
     if (!result.rowCount) return res.status(404).json({ error: 'document_not_found_or_not_in_active_blog' });
     res.setHeader('Cache-Control', 'no-store');
+    const row = result.rows[0];
+    const contentHash = sha256([
+      contentType, row.id, row.title, row.url, row.content_html, row.content_text
+    ].join('\\u001f'));
     return res.json({
-      id: String(result.rows[0].id),
+      id: String(row.id),
       contentType,
-      title: result.rows[0].title,
-      url: result.rows[0].url,
-      blog: result.rows[0].blog_name,
-      html: result.rows[0].content_html || '',
-      text: result.rows[0].content_text || ''
+      title: row.title,
+      url: row.url,
+      blog: row.blog_name,
+      contentHash,
+      html: row.content_html || '',
+      text: row.content_text || ''
     });
   } catch (error) {
     next(error);
   }
+});
+
+router.get('/audit/ai-review/:contentType/:documentId', currentUser, async (req, res, next) => {
+  try {
+    const contentType = String(req.params.contentType || '');
+    const documentId = parsePositiveBigIntId(req.params.documentId);
+    if (!['article','page'].includes(contentType) || !documentId) {
+      return res.status(400).json({ error: 'invalid_audit_document' });
+    }
+    const table = contentType === 'article' ? 'posts' : 'pages';
+    const document = await query(
+      `SELECT d.id,d.title,d.url,d.content_html,d.content_text,d.blog_id
+       FROM ${table} d
+       JOIN editorial_selected_blogs selected
+         ON selected.user_id=d.user_id AND selected.blog_id=d.blog_id
+       WHERE d.id=$1 AND d.user_id=$2`,
+      [documentId, req.user.id]
+    );
+    if (!document.rowCount) return res.status(404).json({ error: 'document_not_found_or_not_in_active_blog' });
+    const row = document.rows[0];
+    const contentHash = sha256([contentType,row.id,row.title,row.url,row.content_html,row.content_text].join('\\u001f'));
+    const saved = await query(
+      `SELECT result FROM analysis_runs
+       WHERE user_id=$1 AND blog_id=$2
+         AND result->>'engine'='manual_ai_review'
+         AND result->>'documentId'=$3
+         AND result->>'contentHash'=$4
+       ORDER BY id DESC LIMIT 1`,
+      [req.user.id, row.blog_id, String(row.id), contentHash]
+    );
+    res.setHeader('Cache-Control','no-store');
+    return res.json(saved.rowCount ? { found:true, review:saved.rows[0].result } : { found:false, contentHash });
+  } catch (error) { next(error); }
+});
+
+router.post('/audit/ai-review', currentUser, requireCsrf, async (req, res, next) => {
+  try {
+    const contentType = String(req.body?.contentType || '');
+    const documentId = parsePositiveBigIntId(req.body?.documentId);
+    const provider = String(req.body?.provider || '');
+    const reviewText = String(req.body?.reviewText || '').trim();
+    const contentHash = String(req.body?.contentHash || '');
+    if (!['article','page'].includes(contentType) || !documentId ||
+        !['chatgpt','claude'].includes(provider) ||
+        !reviewText || reviewText.length > 50000 ||
+        !/^[a-f0-9]{64}$/i.test(contentHash)) {
+      return res.status(400).json({ error:'invalid_ai_review_payload' });
+    }
+    const table = contentType === 'article' ? 'posts' : 'pages';
+    const document = await query(
+      `SELECT d.id,d.title,d.url,d.content_html,d.content_text,d.blog_id,b.name AS blog_name
+       FROM ${table} d
+       JOIN blogs b ON b.id=d.blog_id AND b.user_id=d.user_id
+       JOIN editorial_selected_blogs selected
+         ON selected.user_id=d.user_id AND selected.blog_id=d.blog_id
+       WHERE d.id=$1 AND d.user_id=$2`,
+      [documentId, req.user.id]
+    );
+    if (!document.rowCount) return res.status(404).json({ error:'document_not_found_or_not_in_active_blog' });
+    const row = document.rows[0];
+    const currentHash = sha256([contentType,row.id,row.title,row.url,row.content_html,row.content_text].join('\\u001f'));
+    if (currentHash !== contentHash) {
+      return res.status(409).json({ error:'document_changed_since_ai_review', message:'O conteúdo mudou desde que o prompt foi preparado. Gere uma nova auditoria antes de salvar este relatório.' });
+    }
+    const saved = {
+      engine:'manual_ai_review',
+      provider,
+      documentId:String(row.id),
+      documentType:contentType,
+      documentTitle:row.title,
+      blogId:String(row.blog_id),
+      blogName:row.blog_name,
+      contentHash,
+      reviewText,
+      savedAt:new Date().toISOString()
+    };
+    await query(
+      'INSERT INTO analysis_runs(user_id,blog_id,result) VALUES($1,$2,$3)',
+      [req.user.id,row.blog_id,JSON.stringify(saved)]
+    );
+    await audit(req.user.id,'manual_ai_review_saved',{
+      blogId:String(row.blog_id),documentId:String(row.id),contentType,provider,contentHash
+    });
+    res.setHeader('Cache-Control','no-store');
+    return res.status(201).json({ok:true,review:saved,message:'Relatório de IA salvo para este documento e versão do conteúdo.'});
+  } catch (error) { next(error); }
 });
 
 router.post('/audit/on-page', currentUser, requireCsrf, async (req, res, next) => {
