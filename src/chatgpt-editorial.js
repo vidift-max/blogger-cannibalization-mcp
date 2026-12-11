@@ -16,7 +16,7 @@ export function buildChatGptEditorialPrompt(input = {}) {
     }
   }
   if (dateMode === 'range') {
-    const validDate = value => { const parsed = new Date(value + 'T00:00:00.000Z'); return /^\\d{4}-\\d{2}-\\d{2}$/.test(value) && !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value; };
+    const validDate = value => { const parsed = new Date(value + 'T00:00:00.000Z'); return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value; };
     if (!validDate(dateStart) || !validDate(dateEnd) || dateStart > dateEnd) throw new Error('date_range_required');
   }
   const language = clean(input.language || 'English', 60);
