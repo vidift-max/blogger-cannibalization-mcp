@@ -12,7 +12,7 @@ const ALLOWED_TAGS = new Set([
   'picture','img','source','ul','ol','li','dl','dt','dd',
   'table','caption','thead','tbody','tfoot','tr','th','td',
   'a','strong','em','b','i','small','mark','time','code','pre',
-  'br','hr','details','summary','address','button','form','label','select','option','textarea','fieldset','legend'
+  'br','hr','details','summary','address','button','form','label','input','select','option','textarea','fieldset','legend'
 ]);
 const COMPONENT_CLASS = /(?:^|[-_])(card|grid|row|column|col|hero|banner|toc|table|faq|accordion|tabs?|tab|carousel|slider|chip|badge|callout|quote|author|meta|related|sidebar|container|wrapper|button|cta|image|gallery|media|review|rating|pros|cons|step|timeline|notice|alert|disclosure)(?:$|[-_])/i;
 
