@@ -61,8 +61,8 @@ test('global asset library is populated from the imported HTML model instead of 
   assert.match(html, /id="globalJs"/);
   assert.match(html, /não precisa copiar esses códigos do Claude/i);
   assert.doesNotMatch(html, /id="prepareGlobalAssetsPrompt"/);
-  assert.match(script, /pendingExtractedAssets = data\\.extractedAssets/);
-  assert.match(script, /data\\.globalAssets\\?\\.saved/);
+  assert.match(script, /pendingExtractedAssets = data\.extractedAssets/);
+  assert.match(script, /data\.globalAssets\?\.saved/);
   assert.doesNotMatch(script, /prepareGlobalAssetsPrompt/);
   assert.match(routes, /extractEmbeddedEditorialAssets/);
   assert.match(routes, /INSERT INTO editorial_asset_library_versions/);
