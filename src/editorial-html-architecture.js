@@ -129,6 +129,7 @@ export function extractEmbeddedEditorialAssets(input = {}) {
   const rawTextTags = new Set(['script','style','textarea','title','xmp','noembed','noframes']);
   let externalCssRequiresManualSource = false;
   let externalJsRequiresManualSource = false;
+  let inlineStyleAttributesDetected = false;
   let cursor = 0;
   while (cursor < html.length) {
     const open = html.indexOf('<', cursor);
@@ -156,6 +157,7 @@ export function extractEmbeddedEditorialAssets(input = {}) {
     }
     const tag = match[1].toLowerCase();
     const attributes = token.slice(match[0].length, -1);
+    if (/\\bstyle\\s*=/.test(attributes)) inlineStyleAttributesDetected = true;
     if (tag === 'link' && /\brel\s*=\s*["']?stylesheet\b/i.test(attributes)) externalCssRequiresManualSource = true;
     if (tag === 'script' && /\bsrc\s*=/i.test(attributes)) externalJsRequiresManualSource = true;
     if (!rawTextTags.has(tag) || /\/\s*>$/.test(token)) {
@@ -189,6 +191,7 @@ export function extractEmbeddedEditorialAssets(input = {}) {
     js_char_count: js.length,
     external_css_requires_manual_source: externalCssRequiresManualSource,
     external_js_requires_manual_source: externalJsRequiresManualSource,
+    inline_style_attributes_detected: inlineStyleAttributesDetected,
     source_code_stored: false,
     external_resources_fetched: false
   };
