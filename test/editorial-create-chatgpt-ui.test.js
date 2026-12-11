@@ -284,9 +284,9 @@ test('preview applies the selected per-draft CSS position without executing Java
 });
 
 
-test('HTML model import extracts embedded CSS and JavaScript automatically into the shared library flow', () => {
-  const html = readFileSync(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
-  const js = readFileSync(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+test('HTML model import extracts embedded CSS and JavaScript automatically into the shared library flow', async () => {
+  const html = await readFile(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
+  const js = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
   assert.match(html, /o sistema extrai automaticamente os blocos CSS e JavaScript incorporados/i);
   assert.match(html, /não precisa copiar esses códigos do Claude/i);
   assert.match(js, /pendingExtractedAssets = data\.extractedAssets/);
