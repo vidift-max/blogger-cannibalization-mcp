@@ -302,7 +302,9 @@ export function buildEditorialDraft(content, { architecture = null, mediaAssets 
   const renderImage = (image, aboveFold = false) => {
     const rendered = renderResponsiveEditorialImage(image, { aboveFold });
     if (!rendered.valid) throw new Error('invalid_editorial_image');
-    return rendered.html;
+    return aboveFold
+      ? rendered.html.replace('<figure data-editorial-media>', '<figure data-editorial-media data-editorial-slot="hero">')
+      : rendered.html;
   };
   const openingImages = images.filter(image => !image.section_id)
     .sort((a, b) => (a.role === 'hero' ? -1 : 0) - (b.role === 'hero' ? -1 : 0));
