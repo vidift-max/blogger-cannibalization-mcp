@@ -2495,8 +2495,8 @@ router.post('/audit/on-page', currentUser, requireCsrf, async (req, res, next) =
     const report = analyzeOnPageSeo(documents, owned.rows[0].url);
     const generatedAt = new Date().toISOString();
     const contentHash = sha256(documents.map(item =>
-      [item.content_type, item.id, item.title, item.url, item.content_html, item.content_text].join('\\u001f')
-    ).join('\\u001e'));
+      [item.content_type, item.id, item.title, item.url, item.content_html, item.content_text].join('\u001f')
+    ).join('\u001e'));
     const saved = {
       blog: { id: owned.rows[0].id, name: owned.rows[0].name, url: owned.rows[0].url },
       generatedAt,
