@@ -274,7 +274,7 @@ const cookieOptions = {
   path: '/'
 };
 
-async function currentUser(req, res, next) {
+export async function currentUser(req, res, next) {
   try {
     const sid = req.cookies?.sid;
 
@@ -303,7 +303,7 @@ async function currentUser(req, res, next) {
   }
 }
 
-function requireCsrf(req, res, next) {
+export function requireCsrf(req, res, next) {
   const token = req.get('x-csrf-token') || req.body?._csrf;
 
   if (!token || !safeEqual(sha256(token), req.user.csrf_hash)) {
