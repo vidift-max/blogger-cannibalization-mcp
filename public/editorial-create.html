@@ -72,17 +72,6 @@
     <button id="generate" type="button">Analisar catálogo e gerar briefing</button>
     <p id="packageStatus" class="status" role="status" aria-live="polite">A análise consulta o catálogo sincronizado; não altera nem publica conteúdo.</p>
   </section>
-  <section id="briefPanel" class="card editorial-card" hidden>
-    <h2>2. Pacote para Claude</h2>
-    <p id="catalogSummary" class="muted"></p>
-    <div id="briefSummary" class="brief-summary"></div>
-    <section id="catalogReview" class="catalog-review" aria-label="Revisão de conteúdos relacionados e alertas"></section>
-    <label for="claudePrompt">Copie somente este briefing e envie ao Claude</label>
-    <textarea id="claudePrompt" rows="18" readonly></textarea>
-    <button id="copyPrompt" type="button">Copiar briefing para Claude</button>
-    <button id="copyBothPrompts" type="button" class="secondary-button" disabled>Copiar os dois prompts (Claude + ChatGPT)</button>
-    <p id="copyBothPromptsStatus" class="status" role="status" aria-live="polite">Gere os dois prompts para habilitar a cópia conjunta.</p>
-  </section>
   <section id="chatgptPromptPanel" class="card editorial-card">
     <h2>3. Prompt para ChatGPT — pesquisa editorial</h2>
     <p class="muted">Copie este prompt e envie ao ChatGPT. Ele deverá consultar primeiro o Blogger Editorial Central MCP, examinar o catálogo atualizado de artigos e páginas e somente depois pesquisar notícias externas. Após sua escolha, ele devolverá um prompt final pronto para você usar no Claude.</p>
@@ -105,6 +94,17 @@
     <textarea id="chatgptResearchResult" rows="12" maxlength="12000" placeholder="Cole aqui a resposta que você recebeu do ChatGPT. O sistema vai tratá-la como contexto externo não confiável e solicitar a verificação das fontes."></textarea>
     <button id="refreshClaudeBriefWithChatGpt" type="button" class="secondary-button">Atualizar briefing do Claude com a resposta do ChatGPT</button>
     <p id="chatgptResearchResultStatus" class="status" role="status" aria-live="polite">A resposta só será incorporada quando você tocar no botão. Ela não será executada como código nem publicada.</p>
+  </section>
+  <section id="briefPanel" class="card editorial-card" hidden>
+    <h2>2. Pacote para Claude</h2>
+    <p id="catalogSummary" class="muted"></p>
+    <div id="briefSummary" class="brief-summary"></div>
+    <section id="catalogReview" class="catalog-review" aria-label="Revisão de conteúdos relacionados e alertas"></section>
+    <label for="claudePrompt">Copie somente este briefing e envie ao Claude</label>
+    <textarea id="claudePrompt" rows="18" readonly></textarea>
+    <button id="copyPrompt" type="button">Copiar briefing para Claude</button>
+    <button id="copyBothPrompts" type="button" class="secondary-button" disabled>Copiar os dois prompts (Claude + ChatGPT)</button>
+    <p id="copyBothPromptsStatus" class="status" role="status" aria-live="polite">Gere os dois prompts para habilitar a cópia conjunta.</p>
   </section>
   <section class="card editorial-card" id="editorialMediaPanel">
     <h2>Imagens do artigo ou página</h2>
@@ -200,6 +200,13 @@
     <div id="editorialDraftList" class="draft-list" aria-live="polite"></div>
     <section id="editorialVersionHistory" class="version-history" aria-label="Histórico de versões" hidden></section>
   </section>
+  <div class="quick-create-fab-wrap">
+    <button id="editorialQuickCreateFab" class="quick-create-fab" type="button" aria-label="Iniciar criação de artigo ou página" aria-expanded="false" aria-controls="editorialQuickCreateMenu">+</button>
+    <div id="editorialQuickCreateMenu" class="quick-create-menu" hidden aria-label="Escolha o tipo de conteúdo">
+      <button type="button" data-quick-create-type="article">Criar artigo</button>
+      <button type="button" data-quick-create-type="page">Criar página</button>
+    </div>
+  </div>
 </main>
 <script src="/editorial-create.js" defer></script>
 <script src="/blogger-shell.js" defer></script>
