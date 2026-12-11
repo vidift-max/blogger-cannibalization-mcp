@@ -35,6 +35,8 @@ test('authorization code exchange validates PKCE and stores only token hashes', 
   assert.notEqual(calls[1].values[5], tokens.access_token);
   assert.notEqual(calls[1].values[6], tokens.refresh_token);
   assert.match(calls[1].sql, /consumed_at=now\(\)/);
+  assert.match(calls[1].sql, /editorial_selected_blogs selected/);
+  assert.match(calls[1].sql, /external_connections_enabled=TRUE/);
   assert.match(calls[1].sql, /family_id/);
 });
 
@@ -73,6 +75,8 @@ test('refresh rotates tokens and binds new tokens to the same grant family', asy
   assert.ok(tokens.refresh_token);
   assert.equal(tokens.scope, refreshGrant.scope);
   assert.match(calls[1].sql, /SET consumed_at=now\(\)/);
+  assert.match(calls[1].sql, /editorial_selected_blogs selected/);
+  assert.match(calls[1].sql, /external_connections_enabled=TRUE/);
   assert.match(calls[1].sql, /family_id/);
 });
 
