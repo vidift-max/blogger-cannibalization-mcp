@@ -1638,6 +1638,9 @@ router.post('/editorial/chatgpt-prompt', currentUser, requireCsrf, async (req, r
     res.setHeader('Cache-Control', 'no-store');
     return res.json(result);
   } catch (error) {
+    if (error.message === 'date_range_required') {
+      return res.status(400).json({ error: 'date_range_required', message: 'Escolha uma data inicial e uma data final válidas; a data final não pode ser anterior à inicial.' });
+    }
     if (error.message === 'specific_date_required') {
       return res.status(400).json({ error: 'specific_date_required', message: 'Escolha uma data válida para a pesquisa.' });
     }
