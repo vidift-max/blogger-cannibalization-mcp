@@ -142,7 +142,7 @@ export function sanitizeEditorialHtml(input) {
   });
 }
 
-const ARCHITECTURE_TAGS = new Set(['article','main','header','footer','nav','section','aside','div','span','h1','h2','h3','h4','h5','h6','p','blockquote','figure','figcaption','picture','img','source','ul','ol','li','dl','dt','dd','table','caption','thead','tbody','tfoot','tr','th','td','a','strong','em','b','i','small','mark','time','code','pre','br','hr','details','summary','address','button','form','label','select','option','textarea','fieldset','legend']);
+const ARCHITECTURE_TAGS = new Set(['article','main','header','footer','nav','section','aside','div','span','h1','h2','h3','h4','h5','h6','p','blockquote','figure','figcaption','picture','img','source','ul','ol','li','dl','dt','dd','table','caption','thead','tbody','tfoot','tr','th','td','a','strong','em','b','i','small','mark','time','code','pre','br','hr','details','summary','address','button','form','label','input','select','option','textarea','fieldset','legend']);
 
 export function applyEditorialArchitectureToHtml(html, architecture) {
   if (!architecture || !Array.isArray(architecture.structure)) return html;
