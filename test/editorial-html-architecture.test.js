@@ -224,6 +224,8 @@ test('extracts embedded CSS and inline JavaScript separately without fetching ex
   assert.match(assets.js, /querySelector/);
   assert.equal(assets.external_css_requires_manual_source, true);
   assert.equal(assets.external_js_requires_manual_source, true);
+  assert.equal(assets.external_css_count, 1);
+  assert.equal(assets.external_js_count, 1);
   assert.equal(assets.external_resources_fetched, false);
   assert.equal(assets.inline_style_attributes_detected, true);
   assert.equal(assets.source_code_stored, false);
