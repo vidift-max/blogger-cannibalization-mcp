@@ -146,3 +146,11 @@ O código atual possui `MCP_EDITORIAL_TOKEN` e `MCP_EDITORIAL_USER_ID` globais e
 - As rotas OAuth foram montadas em `src/index.js` com limite de 30 requisições por IP/minuto.
 - Limites atuais: ainda não há `/oauth/authorize`, tela de consentimento, OAuth discovery metadata, protected resource metadata ou conexão do bearer validado ao transporte MCP. Portanto o cliente ainda não consegue completar o fluxo de conexão. O resource URL precisa ser configurado explicitamente em `EDITORIAL_MCP_RESOURCE_URL`; sem ele, troca de tokens falha fechada.
 - Testes do store de tokens cobrem troca de código, PKCE incorreto, rotação, reutilização, validação de scopes/resource e revogação. CI ainda precisa executar.
+
+## Reforço de validação em tempo real — conexão habilitada e ownership
+
+- A validação de cada access token agora exige, além de hash válido, expiração, resource e scopes, uma linha ativa em `editorial_mcp_user_settings` com `external_connections_enabled=TRUE`.
+- A mesma consulta exige que o `blog_id` ainda pertença ao `user_id` da concessão por meio de JOIN com `blogs`. Se a conexão for desativada ou o vínculo de propriedade deixar de existir, o token existente deixa de validar imediatamente, sem esperar expirar.
+- O teste de tokens verifica o JOIN de settings/ownership e a resposta nula quando o banco não retorna concessão elegível.
+- Isto fortalece o resource-server store, mas ainda não conecta o validador ao transporte MCP. A rota `/mcp` permanece fail-closed; não interpretar esta alteração como conexão funcional.
+- Alterações de código e testes estão na branch de desenvolvimento; nenhum teste local foi executado nesta etapa e a CI ainda precisa ser observada para os commits atuais.
