@@ -1996,7 +1996,7 @@ router.put('/editorial/drafts/:id', currentUser, requireCsrf, async (req, res, n
          content_json=$6::jsonb,rendered_html=$7,sources=$8::jsonb,
          internal_link_suggestions=$9::jsonb,editorial_notes=$10::jsonb,
          custom_css=$11,custom_js=$12,custom_css_position=$13,updated_at=now()
-       WHERE id=$13 AND user_id=$14 AND status='draft'
+       WHERE id=$14 AND user_id=$15 AND status='draft'
        RETURNING id,blog_id,content_type,title,status,created_at,updated_at`,
       [draft.contentType,draft.title,draft.slugSuggestion,draft.metaDescription,draft.excerpt,
        JSON.stringify(draft.content),draft.renderedHtml,JSON.stringify(draft.sources),
