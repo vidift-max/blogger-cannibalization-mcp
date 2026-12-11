@@ -17,12 +17,13 @@ test('editorial creation screen presents ChatGPT research before the Claude brie
   assert.match(html, /PROMPT FINAL PARA CLAUDE|ChatGPT/);
   assert.match(html, /Monitoramento automático do feed/);
   assert.match(html, /Selecione o Blogger de destino/);
-  assert.match(html, /researchCategorySuggestions/);
+  assert.match(html, /<select id="researchCategory">/);
   assert.match(html, /chatgptResearchResult/);
   assert.match(html, /refreshClaudeBriefWithChatGpt/);
   assert.match(html, /value="Finance"/);
-  assert.match(html, /value="Games"/);
-  assert.match(html, /value="Other news"/);
+  assert.match(html, /value="Technology"/);
+  assert.match(html, /value="Politics &amp; Government"/);
+  assert.match(html, /value="Other News"/);
   assert.doesNotMatch(html, /Recomendação automática/);
   assert.match(html, /id="feedMonitorStatus"/);
   assert.match(html, /id="enableFeedMonitor"/);
@@ -343,7 +344,10 @@ test('MCP endpoint is shown above the ChatGPT prompt only when health reports co
   const settingsScript = await readFile(new URL('../public/settings.js', import.meta.url), 'utf8');
   const link = html.indexOf('id="editorialMcpLink"');
   const prompt = html.indexOf('id="chatgptPrompt"');
-  assert.ok(link >= 0 && link < prompt, 'MCP link must appear immediately above the ChatGPT prompt');
+  const researchHeading = html.indexOf('Preparar pesquisa externa para o ChatGPT');
+  const dateSelector = html.indexOf('id="researchDateMode"');
+  assert.ok(link > researchHeading && link < dateSelector, 'MCP link must appear directly below the external research heading');
+  assert.ok(link < prompt, 'MCP link must remain inside the editorial creation screen before the ChatGPT prompt');
   assert.match(html, /id="editorialMcpEndpoint" href="https:\/\/blogger-cannibalization-ai\.onrender\.com\/mcp"/);
   assert.match(script, /fetch\('\/mcp\/health'/);
   assert.match(script, /health\.configured === true/);
