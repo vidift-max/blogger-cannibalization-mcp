@@ -2493,8 +2493,8 @@ router.post('/audit/on-page', currentUser, requireCsrf, async (req, res, next) =
     ]);
     const documents = [...articles.rows, ...pages.rows];
     const contentHash = sha256(documents.map(item =>
-      [item.content_type, item.id, item.title, item.url, item.content_html, item.content_text].join('\\u001f')
-    ).join('\\u001e'));
+      [item.content_type, item.id, item.title, item.url, item.content_html, item.content_text].join('\u001f')
+    ).join('\u001e'));
     const cached = await query(
       `SELECT result FROM analysis_runs
        WHERE user_id=$1 AND blog_id=$2 AND result->>'contentHash'=$3
