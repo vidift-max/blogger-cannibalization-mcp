@@ -21,6 +21,11 @@
   if (['article', 'page'].includes(requestedCreateType) && $('contentType')) {
     $('contentType').value = requestedCreateType;
   }
+  if ($('htmlArchitectureType')) $('htmlArchitectureType').value = $('contentType')?.value === 'page' ? 'page' : 'article';
+  $('contentType')?.addEventListener('change', () => {
+    if ($('htmlArchitectureType')) $('htmlArchitectureType').value = $('contentType').value === 'page' ? 'page' : 'article';
+    if (typeof invalidateArchitectureAnalysis === 'function') invalidateArchitectureAnalysis();
+  });
   async function showEditorialMcpLinkWhenReady() {
     const container = $('editorialMcpLink');
     if (!container) return;
@@ -787,7 +792,6 @@
     $('htmlArchitecturePreview').hidden = true;
   }
   $('htmlArchitectureSource').addEventListener('input', invalidateArchitectureAnalysis);
-  $('htmlArchitectureType').addEventListener('change', invalidateArchitectureAnalysis);
 
   $('analyzeHtmlArchitecture').addEventListener('click', async () => {
     const status = $('htmlArchitectureStatus');
