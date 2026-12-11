@@ -165,3 +165,13 @@ O código atual possui `MCP_EDITORIAL_TOKEN` e `MCP_EDITORIAL_USER_ID` globais e
 - A lista `GET /blogs` consulta a conta Blogger e sincroniza a lista de blogs para o usuário autenticado; não representa por si só um Blogger ativo selecionado. O consentimento continuará exigindo escolha explícita de um único blog e validação de ownership na consulta de aprovação.
 - O endpoint MCP existente ainda usa a autorização legada, não o contexto do token OAuth. Não anunciar a conexão como funcional antes de trocar o transporte para um contexto request-scoped derivado exclusivamente do Bearer token.
 - A CI não retornou execuções para o head desta alteração durante a verificação. Os testes novos ainda não foram confirmados por execução; não há declaração de aprovação.
+
+## Endpoints de autorização por sessão — primeira integração
+
+- `currentUser` e `requireCsrf` agora são exportados de `routes.js` e injetados no roteador OAuth. A validação de sessão não foi duplicada: continua usando o cookie `sid`, o hash armazenado em `user_sessions` e o hash CSRF da mesma sessão.
+- `GET /oauth/authorize` exige sessão autenticada. Valida `response_type=code`, resource exato, cliente cadastrado, redirect URI registrada, PKCE S256 e scopes permitidos por meio de `createEditorialMcpConsentStore`. Cria transação de consentimento vinculada ao usuário e ao hash da sessão e retorna os Blogger daquele usuário para a interface de escolha.
+- `POST /oauth/authorize/approve` exige a mesma sessão e CSRF. O consent store consome a transação atomicamente, verifica que o Blogger pertence ao usuário e emite código de uso único vinculado a cliente, redirect URI, resource e PKCE. O servidor redireciona somente para a redirect URI validada e inclui code/state.
+- A lista de Blogger retornada é limitada por `WHERE user_id=$1`; o blog escolhido é novamente validado na aprovação. Nenhum `user_id` do corpo ou querystring é aceito como identidade.
+- Os endpoints estão preparados para a interface de consentimento, mas a experiência visual ainda não foi construída. O GET retorna dados JSON, não uma página de consentimento pronta. Não anunciar como fluxo completo de conexão até criar a UI, metadata/discovery e integrar o Bearer token ao transporte MCP.
+- A conexão permanece desabilitada por padrão; `createRequest` falha quando `external_connections_enabled` não está habilitado.
+- As migrations 025/026 continuam pendentes em produção; endpoints não devem ser habilitados em produção até revisar/aplicar migrations em ambiente autorizado e executar teste de ponta a ponta.
