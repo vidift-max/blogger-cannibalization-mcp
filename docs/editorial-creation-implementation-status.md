@@ -266,3 +266,12 @@ Este documento separa funcionalidades existentes de requisitos ainda pendentes. 
 - A rotação de refresh token agora exige que a seleção atual ainda corresponda ao Blogger do grant e que o opt-in externo permaneça ligado; divergência revoga a família inteira.
 - A troca de authorization code para tokens revalida seleção e opt-in dentro da própria instrução SQL que consome o código, evitando emitir tokens para uma autorização que ficou obsoleta durante o consentimento.
 - Desativar “Permitir conexão de plataformas de IA” revoga access e refresh tokens existentes, além de bloquear novas validações. Reativar o toggle exige uma nova autorização.
+
+### Monitoramento automático do feed — seleção única e isolamento por conta
+
+- `refreshBloggerCatalog(userId)` agora resolve `editorial_selected_blogs` e sincroniza somente o Blogger salvo; se não houver seleção, retorna `selected_blog_required` sem executar sincronização ampla.
+- `runEnabledFeedChecks` faz JOIN obrigatório com `editorial_selected_blogs`; mesmo a ação manual de sincronizar todos os catálogos não executa análise de monitoramento nos blogs não selecionados.
+- O endpoint interno agendado `POST /internal/editorial-sync` usa segredo dedicado `EDITORIAL_SYNC_TOKEN`, comparação em tempo constante via hash, e não depende do legado `MCP_EDITORIAL_TOKEN` / `MCP_EDITORIAL_USER_ID`.
+- O endpoint encontra apenas contas com Blogger selecionado, credencial Blogger existente e evento de monitoramento mais recente igual a `feed_monitoring_enabled`; processa contas sequencialmente e retorna somente totais agregados, sem IDs de usuários.
+- Testes estáticos adicionados para seleção única, bloqueio sem seleção, autenticação dedicada e filtro de monitoramento ligado.
+- A migration 027 continua necessária em produção. O endpoint responderá indisponibilidade enquanto a tabela não existir; nenhuma migration ou implantação foi executada.
