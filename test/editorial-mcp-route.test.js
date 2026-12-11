@@ -80,7 +80,7 @@ test('MCP endpoint rejects untrusted origins before bearer auth', async () => {
   });
 });
 
-test('MCP endpoint rejects missing and invalid bearer tokens', async () => {
+test('MCP endpoint remains disabled even when legacy global credentials are configured', async () => {
   await withEnv({
     MCP_EDITORIAL_TOKEN: 'secret',
     MCP_EDITORIAL_USER_ID: '42',
@@ -89,8 +89,8 @@ test('MCP endpoint rejects missing and invalid bearer tokens', async () => {
     for (const headers of [{}, { authorization: 'Bearer invalid' }]) {
       const res = response();
       await handleEditorialMcp({ method: 'POST', headers, body: {} }, res);
-      assert.equal(res.statusCode, 401);
-      assert.equal(res.headers['WWW-Authenticate'], 'Bearer');
+      assert.equal(res.statusCode, 503);
+      assert.deepEqual(res.body, { error: 'editorial_mcp_not_configured' });
     }
   });
 });
