@@ -1,6 +1,6 @@
 import { validateEditorialComponents, renderEditorialComponents } from './editorial-components.js';
 import { renderResponsiveEditorialImage, normalizeEditorialImage } from './editorial-media.js';
-import { formatEditorialArchitectureOutline, deriveEditorialLayoutPlan } from './editorial-html-architecture.js';
+import { formatEditorialArchitectureOutline, deriveEditorialLayoutPlan, resolveEditorialArchitectureImageSlot } from './editorial-html-architecture.js';
 
 const ALLOWED_TAGS = new Set(['p','h2','h3','h4','ul','ol','li','strong','em','b','i','blockquote','a','table','thead','tbody','tr','th','td','br','hr']);
 const BLOCKED_TAG = /<\/?([a-z][a-z0-9:-]*)\b[^>]*>/gi;
@@ -197,11 +197,11 @@ function applyEditorialArchitectureToHtml(html, architecture) {
 
 const LAYOUT_WRAPPER_TAGS = new Set(['div','main','section','aside','__article__']);
 
-function renderEditorialLayout(blocks, architecture, articleOpening) {
+function renderEditorialLayout(blocks, architecture, articleOpening, imageInsertions = []) {
   const source = Array.isArray(architecture?.structure) ? architecture.structure : [];
   const wrappers = [];
   let visited = 0;
-  const collect = (nodes, output, depth = 0) => {
+  const collect = (nodes, output, depth = 0, parentPath = []) => {
     if (!Array.isArray(nodes) || depth > 40) return;
     for (const node of nodes) {
       if (++visited > 3000 || !node || typeof node !== 'object') break;
@@ -263,7 +263,7 @@ function renderEditorialLayout(blocks, architecture, articleOpening) {
     cursor += take;
     remainingWeight -= weight;
   }
-  const safeAttrs = node => {
+  const pathStartsWith = (path, prefix) => prefix.length <= path.length && prefix.every((part, index) => path[index] === part);\n  for (const insertion of imageInsertions) {\n    const target = leaves.filter(leaf => pathStartsWith(insertion.path, leaf.sourcePath || []))\n      .sort((a, b) => (b.sourcePath || []).length - (a.sourcePath || []).length)[0];\n    if (!target) continue;\n    const current = assignments.get(target) || [];\n    assignments.set(target, insertion.position === 'before' ? [insertion.html, ...current] : [...current, insertion.html]);\n  }\n  const safeAttrs = node => {
     const classes = [...new Set((Array.isArray(node.classes) ? node.classes : [])
       .filter(value => typeof value === 'string' && /^[a-zA-Z_][a-zA-Z0-9_-]{0,63}$/.test(value)))].slice(0, 24);
     const attrs = Object.entries(node.attributes || {}).filter(([key, value]) =>
@@ -284,7 +284,7 @@ function renderEditorialLayout(blocks, architecture, articleOpening) {
   return wrappers.map(renderNode).join('\n');
 }
 
-export function buildEditorialDraft(content, { architecture = null } = {}) {
+export function buildEditorialDraft(content, { architecture = null, mediaAssets = {} } = {}) {
   const validation = validateClaudeEditorialResponse(content);
   if (!validation.valid) throw new Error('invalid_editorial_content');
   const value = validation.content;
@@ -327,7 +327,7 @@ export function buildEditorialDraft(content, { architecture = null } = {}) {
   ].filter(Boolean);
   const decoratedBlocks = editorialBlocks.map(block => applyEditorialArchitectureToHtml(block, architecture));
   const articleRoot = applyEditorialArchitectureToHtml('<article data-editorial-root>', architecture);
-  const layoutHtml = renderEditorialLayout(decoratedBlocks, architecture, articleRoot);
+  const mediaWarnings = [];\n  const imageInsertions = [];\n  const addManagedAsset = (asset, requestedRole, position) => {\n    if (!asset) return;\n    if (!asset || typeof asset !== 'object' || !/^[a-zA-Z0-9_-]{8,128}$/.test(String(asset.assetId || ''))) {\n      mediaWarnings.push(requestedRole + '_asset_invalid');\n      return;\n    }\n    const image = { src: asset.publicUrl, alt: cleanText(asset.alt, 500), width: asset.width, height: asset.height, role: requestedRole === 'hero' ? 'hero' : 'content' };\n    const rendered = renderResponsiveEditorialImage(image, { aboveFold: requestedRole === 'hero' });\n    if (!rendered.valid) { mediaWarnings.push(requestedRole + '_asset_invalid'); return; }\n    const slots = architecture?.inventory?.image_slots;\n    const candidates = Array.isArray(slots) ? slots.filter(slot => requestedRole === 'hero'\n      ? slot.role === 'hero'\n      : slot.role === 'inline' || (slot.role === 'inline_candidate' && asset.slotConfirmed === true)) : [];\n    if (candidates.length !== 1) {\n      mediaWarnings.push(candidates.length ? requestedRole + '_slot_ambiguous' : requestedRole + '_slot_not_confirmed');\n      return;\n    }\n    const resolved = resolveEditorialArchitectureImageSlot(architecture.structure, candidates[0]);\n    if (!resolved.valid) { mediaWarnings.push(requestedRole + '_slot_invalid'); return; }\n    imageInsertions.push({ path: resolved.slot.path, html: rendered.html, position });\n  };\n  addManagedAsset(mediaAssets.hero, 'hero', 'before');\n  addManagedAsset(mediaAssets.inline, 'inline', 'after');\n  const layoutHtml = renderEditorialLayout(decoratedBlocks, architecture, articleRoot, imageInsertions);
   const renderedHtml = layoutHtml;
   return {
     contentType: value.content_type,
@@ -338,7 +338,7 @@ export function buildEditorialDraft(content, { architecture = null } = {}) {
     renderedHtml,
     architectureVersion: architecture?.version_no ?? null,
     architectureLayoutPlan: architecture ? (architecture.inventory?.layout_plan || deriveEditorialLayoutPlan(architecture.structure || [])) : [],
-    architectureRendererCapabilities: architecture ? ['nested_layout_wrappers', 'safe_classes_and_attributes', 'editorial_blocks_distributed_across_layout_slots'] : [],
+    architectureRendererCapabilities: architecture ? ['nested_layout_wrappers', 'safe_classes_and_attributes', 'editorial_blocks_distributed_across_layout_slots', 'confirmed_managed_image_slots'] : [],\n    mediaWarnings,
     sources,
     internalLinkSuggestions: Array.isArray(value.internal_link_suggestions) ? value.internal_link_suggestions.slice(0, 100) : [],
     editorialNotes: Array.isArray(value.editorial_notes) ? value.editorial_notes.slice(0, 100) : [],
