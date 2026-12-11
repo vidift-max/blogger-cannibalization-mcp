@@ -39,3 +39,45 @@ test('editorial media UI keeps Hero and inline upload controls independent and f
   assert.match(script, /image\/webp/);
   assert.match(script, /controls\.forEach\(id => \{ if \(\$\(id\)\) \$\(id\)\.disabled = !ready; \}\)/);
 });
+
+
+test('media upload endpoint validates authenticated selected-blog ownership, bytes, and durable storage', async () => {
+  const routes = await readFile(new URL('../src/editorial-media-routes.js', import.meta.url), 'utf8');
+  const storage = await readFile(new URL('../src/editorial-media-storage.js', import.meta.url), 'utf8');
+  assert.match(routes, /currentUser, requireCsrf, parseMediaUpload/);
+  assert.match(routes, /multer\.memoryStorage\(\)/);
+  assert.match(routes, /fileSize: MAX_BYTES/);
+  assert.match(routes, /sniffImageMime/);
+  assert.match(routes, /await image\.stats\(\)/);
+  assert.match(routes, /limitInputPixels: MAX_PIXELS/);
+  assert.match(routes, /editorial_selected_blogs/);
+  assert.match(routes, /WHERE id=\$1 AND user_id=\$2 AND blog_id=\$3/);
+  assert.match(routes, /putEditorialMediaObject/);
+  assert.match(routes, /deleteEditorialMediaObject/);
+  assert.match(routes, /slot_confirmed/);
+  assert.match(storage, /export async function deleteEditorialMediaObject/);
+  assert.doesNotMatch(routes, /req\.body\?\.userId|req\.body\?\.user_id/);
+});
+
+test('media export rebuilds the saved draft with only its latest confirmed per-slot assets', async () => {
+  const routes = await readFile(new URL('../src/routes.js', import.meta.url), 'utf8');
+  const migration = await readFile(new URL('../db/migrations/029_editorial_media_slot_confirmation.sql', import.meta.url), 'utf8');
+  assert.match(routes, /SELECT DISTINCT ON \(slot\)/);
+  assert.match(routes, /draft_id=\$3 AND status='ready'/);
+  assert.match(routes, /slotConfirmed: media\.slot_confirmed === true/);
+  assert.match(routes, /buildEditorialDraft\(draft\.content_json, \{ architecture, mediaAssets \}\)/);
+  assert.match(routes, /editorial_media_slot_not_resolved/);
+  assert.match(migration, /slot_confirmed BOOLEAN NOT NULL DEFAULT FALSE/);
+});
+
+test('image upload UI requires a saved draft and explicit inline slot confirmation', async () => {
+  const html = await readFile(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
+  const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  assert.match(html, /id="inlineImageSlotConfirmed"/);
+  assert.match(script, /Salve primeiro o rascunho privado/);
+  assert.match(script, /inlineImageSlotConfirmed.*checked/);
+  assert.match(script, /\/api\/editorial\/media\/upload/);
+  assert.match(script, /form\.append\('draftId', currentDraftId\)/);
+  assert.match(script, /form\.append\('slotConfirmed'/);
+  assert.match(script, /Imagem armazenada e vinculada ao rascunho/);
+});
