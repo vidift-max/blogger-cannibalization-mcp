@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { extractEditorialArchitecture, formatEditorialArchitectureOutline } from '../src/editorial-html-architecture.js';
+import { extractEditorialArchitecture, formatEditorialArchitectureOutline, resolveEditorialArchitectureImageSlot } from '../src/editorial-html-architecture.js';
 
 test('extracts semantic structure and components without editorial text or source attributes', () => {
   const result = extractEditorialArchitecture({
@@ -174,4 +174,31 @@ test('keeps image positions structural and does not guess a Hero when no explici
   assert.deepEqual(result.inventory.image_slots.map(slot => slot.role), ['unassigned', 'unassigned']);
   assert.deepEqual(result.inventory.image_slots.map(slot => slot.path), [[0, 1], [0, 2, 0]]);
   assert.doesNotMatch(JSON.stringify(result.inventory.image_slots), /private\.example|a\.jpg|b\.jpg|Private intro/);
+});
+
+
+test('resolves captured image slots only to the exact img node and safe metadata', () => {
+  const architecture = extractEditorialArchitecture({
+    html: '<main><section class="hero-frame"><img class="hero-image" data-editorial-slot="hero" width="1200" height="630" loading="eager" src="https://private.example/hero.webp"></section><section><img class="body-image" width="800" height="500" src="https://private.example/body.webp"></section></main>'
+  });
+  const [hero, inline] = architecture.inventory.image_slots;
+  const resolvedHero = resolveEditorialArchitectureImageSlot(architecture.structure, hero);
+  const resolvedInline = resolveEditorialArchitectureImageSlot(architecture.structure, inline);
+  assert.equal(resolvedHero.valid, true);
+  assert.equal(resolvedHero.slot.role, 'hero');
+  assert.deepEqual(resolvedHero.slot.path, hero.path);
+  assert.equal(resolvedHero.slot.attributes.width, 1200);
+  assert.equal(resolvedHero.slot.attributes.loading, 'eager');
+  assert.equal(resolvedInline.valid, true);
+  assert.equal(resolvedInline.slot.role, 'inline_candidate');
+  assert.doesNotMatch(JSON.stringify([resolvedHero, resolvedInline]), /private\\.example|hero\\.webp|body\\.webp/);
+});
+
+test('rejects stale, invalid, and non-image architecture slot paths without fallback', () => {
+  const architecture = extractEditorialArchitecture({ html: '<main><p>Private</p><img src="https://private.example/image.webp"></main>' });
+  const slot = architecture.inventory.image_slots[0];
+  assert.equal(resolveEditorialArchitectureImageSlot(architecture.structure, { ...slot, path: [99] }).valid, false);
+  assert.equal(resolveEditorialArchitectureImageSlot(architecture.structure, { ...slot, path: [0, 0] }).valid, false);
+  assert.equal(resolveEditorialArchitectureImageSlot(architecture.structure, { ...slot, path: [0, 1], role: 'script' }).valid, false);
+  assert.equal(resolveEditorialArchitectureImageSlot(architecture.structure, { ...slot, path: [0, -1] }).valid, false);
 });
