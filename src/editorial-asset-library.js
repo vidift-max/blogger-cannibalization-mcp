@@ -45,6 +45,22 @@ export function validateGlobalEditorialAssets(input = {}) {
   return { valid: errors.length === 0, errors, assets: errors.length ? null : { css, js, design_tokens: Object.fromEntries(Object.entries(tokens).map(([key, value]) => [key, typeof value === 'number' ? value : cleanText(value, 200)])) } };
 }
 
+export function applyEditorialDraftCss(html, css, position = 'final') {
+  if (typeof html !== 'string' || typeof css !== 'string') throw new Error('invalid_editorial_draft_css');
+  const normalizedPosition = ['start', 'below_hero', 'final'].includes(position) ? position : 'final';
+  if (!css.trim()) return { html, position: normalizedPosition };
+  const validation = validateGlobalEditorialAssets({ css });
+  if (!validation.valid) throw new Error('invalid_editorial_draft_css:' + validation.errors.join(','));
+  const style = '<style data-editorial-draft-css>\\n' + css + '\\n</style>';
+  if (normalizedPosition === 'start') return { html: style + '\\n' + html, position: normalizedPosition };
+  if (normalizedPosition === 'below_hero') {
+    const hero = /<figure\\b(?=[^>]*data-editorial-slot=["']hero["'])[^>]*>[\\s\\S]*?<\\/figure\\s*>/i;
+    if (!hero.test(html)) throw new Error('editorial_css_below_hero_requires_hero');
+    return { html: html.replace(hero, match => match + '\\n' + style), position: normalizedPosition };
+  }
+  return { html: html + '\\n' + style, position: normalizedPosition };
+}
+
 /**
  * Builds a manual handoff bundle for a private draft. Assets stay separate:
  * HTML belongs in the Blogger post/page editor; CSS and JS are installed once
@@ -67,15 +83,17 @@ export function buildEditorialExportBundle({ draft, assets = null } = {}) {
   });
   if (!legacy.valid) throw new Error('invalid_legacy_draft_assets:' + legacy.errors.join(','));
   const tokenCss = renderEditorialDesignTokens(global.assets.design_tokens);
-  const css = [global.assets.css, tokenCss, legacy.assets.css].filter(Boolean).join('\n');
+  const css = [global.assets.css, tokenCss].filter(Boolean).join('\n');
+  const positionedDraft = applyEditorialDraftCss(draft.rendered_html, legacy.assets.css, draft.custom_css_position || 'final');
   const js = [global.assets.js, legacy.assets.js].filter(Boolean).join('\n');
   return {
     content_type: draft.content_type === 'page' ? 'page' : 'article',
     title: cleanText(draft.title, 500),
     slug_suggestion: cleanText(draft.slug_suggestion, 200),
-    html: draft.rendered_html,
+    html: positionedDraft.html,
     css,
     js,
+    draft_css_position: positionedDraft.position,
     asset_library_version_id: assets?.id || null,
     asset_library_version_no: assets?.version_no || null,
     installation: {
