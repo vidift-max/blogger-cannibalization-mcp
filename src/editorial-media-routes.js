@@ -119,6 +119,7 @@ editorialMediaRouter.post('/upload', currentUser, requireCsrf, parseMediaUpload,
   const blogId = String(req.body?.blogId || '');
   const draftId = req.body?.draftId ? String(req.body.draftId) : null;
   const altText = typeof req.body?.altText === 'string' ? req.body.altText.trim() : '';
+  const slotConfirmed = slot === 'inline' && req.body?.slotConfirmed === 'true';
   if (!['hero', 'inline'].includes(slot)) return res.status(400).json({ error: 'editorial_media_slot_invalid' });
   if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'editorial_media_blog_required' });
   if (draftId && !/^[1-9]\d*$/.test(draftId)) return res.status(400).json({ error: 'editorial_media_draft_invalid' });
@@ -173,11 +174,11 @@ editorialMediaRouter.post('/upload', currentUser, requireCsrf, parseMediaUpload,
     const inserted = await pool.query(
       `INSERT INTO editorial_media_assets
         (user_id, blog_id, draft_id, slot, object_key, public_url, mime_type,
-         byte_size, width, height, alt_text, sha256, status)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'ready')
-       RETURNING id, slot, public_url, mime_type, byte_size, width, height, alt_text, created_at`,
+         byte_size, width, height, alt_text, sha256, slot_confirmed, status)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'ready')
+       RETURNING id, slot, public_url, mime_type, byte_size, width, height, alt_text, slot_confirmed, created_at`,
       [userId, blogId, draftId, slot, objectKey, storageResult.publicUrl, image.mimeType,
-       req.file.size, image.width, image.height, altText, digest]
+       req.file.size, image.width, image.height, altText, digest, slotConfirmed]
     );
     return res.status(201).json({ asset: inserted.rows[0] });
   } catch (error) {
