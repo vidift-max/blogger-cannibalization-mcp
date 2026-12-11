@@ -272,6 +272,52 @@ export function extractEditorialArchitecture(input = {}) {
   };
 }
 
+
+/**
+ * Resolve a previously captured image slot against the saved structure.
+ * A stale, malformed, or tampered path never falls back to another image.
+ */
+export function resolveEditorialArchitectureImageSlot(structure, slot) {
+  if (!Array.isArray(structure) || !slot || !Array.isArray(slot.path) ||
+      slot.path.length < 1 || slot.path.length > MAX_DEPTH ||
+      !slot.path.every(index => Number.isInteger(index) && index >= 0 && index < MAX_NODES)) {
+    return { valid: false, error: 'invalid_editorial_image_slot' };
+  }
+  let nodes = structure;
+  let node = null;
+  for (const index of slot.path) {
+    if (!Array.isArray(nodes) || index >= nodes.length) {
+      return { valid: false, error: 'editorial_image_slot_not_found' };
+    }
+    node = nodes[index];
+    if (!node || typeof node !== 'object') {
+      return { valid: false, error: 'editorial_image_slot_not_found' };
+    }
+    nodes = node.children;
+  }
+  if (node.tag !== 'img') {
+    return { valid: false, error: 'editorial_image_slot_target_mismatch' };
+  }
+  const allowedRoles = new Set(['hero', 'inline', 'inline_candidate', 'unassigned']);
+  if (slot.role !== undefined && !allowedRoles.has(slot.role)) {
+    return { valid: false, error: 'invalid_editorial_image_slot_role' };
+  }
+  return {
+    valid: true,
+    slot: {
+      path: [...slot.path],
+      role: slot.role || 'unassigned',
+      tag: 'img',
+      classes: Array.isArray(node.classes) ? node.classes.slice(0, 12) : [],
+      attributes: Object.fromEntries(
+        Object.entries(node.attributes || {}).filter(([key]) =>
+          ['width','height','loading','decoding','fetchpriority','editorial_slot'].includes(key)
+        )
+      )
+    }
+  };
+}
+
 export function deriveEditorialLayoutPlan(structure, options = {}) {
   const maxNodes = Math.min(120, Math.max(10, Number(options.maxNodes) || 80));
   const plan = [];
