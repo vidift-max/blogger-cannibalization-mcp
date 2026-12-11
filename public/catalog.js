@@ -389,7 +389,7 @@
         '. Diagnóstico somente de leitura; nenhuma publicação foi alterada.';
       summary.appendChild(generated);
 
-      const filtered = report.results.filter(item => item.issueCount > 0);
+      const filtered = report.results;
       if (!filtered.length) {
         const clean = document.createElement('p');
         clean.textContent = 'Nenhum alerta encontrado nos conteúdos sincronizados.';
@@ -414,6 +414,12 @@
         detail.className = 'muted';
         detail.textContent = item.wordCount + ' palavras · ' + item.issueCount + ' alerta(s)';
         card.appendChild(detail);
+        const documentDetails = document.createElement('details');
+        const documentSummary = document.createElement('summary');
+        documentSummary.textContent = item.issueCount > 0
+          ? 'Abrir diagnóstico e revisão assistida'
+          : 'Sem alertas automáticos — abrir auditoria aprofundada';
+        documentDetails.appendChild(documentSummary);
         const list = document.createElement('ul');
         for (const issue of item.issues) {
           const li = document.createElement('li');
@@ -423,11 +429,18 @@
           li.appendChild(document.createTextNode(issue.recommendation));
           list.appendChild(li);
         }
-        const issueDetails = document.createElement('details');
-        const issueSummary = document.createElement('summary');
-        issueSummary.textContent = 'Examinar detalhes dos ' + item.issueCount + ' alertas';
-        issueDetails.append(issueSummary, list);
-        card.appendChild(issueDetails);
+        if (item.issueCount > 0) {
+          const issueDetails = document.createElement('details');
+          const issueSummary = document.createElement('summary');
+          issueSummary.textContent = 'Examinar detalhes dos ' + item.issueCount + ' alertas';
+          issueDetails.append(issueSummary, list);
+          documentDetails.appendChild(issueDetails);
+        } else {
+          const clean = document.createElement('p');
+          clean.className='muted';
+          clean.textContent='A camada técnica automática não encontrou alertas neste documento. A auditoria aprofundada por IA ainda pode identificar pontos editoriais ou contextuais.';
+          documentDetails.appendChild(clean);
+        }
         const correctionPanel = document.createElement('section');
         correctionPanel.className = 'card';
         correctionPanel.style.marginTop = '12px';
@@ -549,7 +562,8 @@
           finally { saveProposal.disabled=false; }
         });
         correctionPanel.append(correctionHeading,correctionNote,engine,deepAuditButton,aiAuditPrompt,copyAiAuditPrompt,openAiAuditAssistant,aiReviewLabel,aiReviewText,saveAiReview,prepare,prompt,copyPrompt,openAssistant,correctedLabel,corrected,saveProposal,correctionStatus);
-        card.appendChild(correctionPanel);
+        documentDetails.appendChild(correctionPanel);
+        card.appendChild(documentDetails);
         results.appendChild(card);
       }
       status.textContent = 'Auditoria concluída. Foram verificados ' + report.checked +
