@@ -104,8 +104,9 @@ export function analyzeOnPageSeo(items, blogUrl) {
     if (headings.some((level,index)=>index>0 && level-headings[index-1]>1)) {
       add('heading_hierarchy','BAIXA','Possível salto na hierarquia de subtítulos','Revisar a sequência H2/H3/H4 para que a estrutura seja lógica e acessível.');
     }
-    const scriptOpenCount = (html.match(/<script\\b/gi) || []).length;
-    const scriptCloseCount = (html.match(/<\\/script\\s*>/gi) || []).length;
+    const normalizedHtmlForScripts = html.toLowerCase();
+    const scriptOpenCount = normalizedHtmlForScripts.split('<script').length - 1;
+    const scriptCloseCount = normalizedHtmlForScripts.split('</script').length - 1;
     if (scriptOpenCount > scriptCloseCount) {
       add('possibly_truncated_script','ALTA','Bloco de JavaScript possivelmente incompleto','Inspecionar o HTML original: foram detectadas mais aberturas de script do que fechamentos correspondentes.');
     }
