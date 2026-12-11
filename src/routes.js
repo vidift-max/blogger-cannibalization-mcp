@@ -3856,7 +3856,7 @@ router.post('/editorial/html-architecture', currentUser, requireCsrf, async (req
     return res.status(201).json({
       ok: true,
       active: saved.rows[0],
-      extractedAssetsSummary: { cssBlocks: extractedAssets.css_block_count, jsBlocks: extractedAssets.js_block_count, externalCss: extractedAssets.external_css_requires_manual_source, externalJs: extractedAssets.external_js_requires_manual_source },
+      extractedAssetsSummary: { cssBlocks: extractedAssets.css_block_count, jsBlocks: extractedAssets.js_block_count, externalCss: extractedAssets.external_css_requires_manual_source, externalJs: extractedAssets.external_js_requires_manual_source, inlineStyleAttributes: extractedAssets.inline_style_attributes_detected },
       globalAssets: savedAssets ? { saved: true, version_no: savedAssets.version_no } : { saved: false, warning: assetSaveWarning },
       source_html_stored: false,
       source_text_stored: false,
