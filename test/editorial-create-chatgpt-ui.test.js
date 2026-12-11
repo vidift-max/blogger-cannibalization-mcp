@@ -245,3 +245,19 @@ test('research session updates require the same selected Blogger and stale Claud
   assert.ok(script.includes("research === claudeBriefResearchSnapshot"));
   assert.ok(script.includes("$('chatgptResearchResult').addEventListener('input', updateCombinedPromptCopyState)"));
 });
+
+
+test('saved research can be reopened only under the selected Blogger', async () => {
+  const html = await readFile(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
+  const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  const routes = await readFile(new URL('../src/routes.js', import.meta.url), 'utf8');
+  assert.match(html, /id="researchSessionHistory"/);
+  assert.ok(script.includes('Reabrir esta pesquisa'));
+  assert.ok(script.includes('restoreResearchSession'));
+  assert.ok(script.includes('session.chatgpt_prompt'));
+  assert.ok(script.includes('session.chatgpt_result'));
+  assert.ok(script.includes('session.claude_prompt'));
+  assert.ok(script.includes("String(session.blog_id) !== String(blogId)"));
+  assert.ok(routes.includes('WHERE id=$1 AND user_id=$2 AND blog_id=$3 LIMIT 1'));
+  assert.ok(routes.includes('chatgpt_prompt,chatgpt_result,claude_prompt'));
+});
