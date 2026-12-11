@@ -39,6 +39,7 @@
       <label class="topic-field">Assunto ou pergunta<input id="topic" maxlength="500" placeholder="Ex.: Como comparar contas digitais sem tarifas" required></label>
     </div>
     <h3>Preparar pesquisa externa para o ChatGPT</h3>
+    <div id="editorialMcpLink" class="muted" hidden><a id="editorialMcpEndpoint" href="https://blogger-cannibalization-ai.onrender.com/mcp" target="_blank" rel="noopener noreferrer">https://blogger-cannibalization-ai.onrender.com/mcp</a> <button id="copyEditorialMcpEndpoint" type="button" class="secondary-button" aria-label="Copiar endereço MCP">Copiar endereço MCP</button></div>
     <div class="editorial-form editorial-research-options">
       <label>Período da notícia<select id="researchDateMode"><option value="today">Hoje</option><option value="yesterday">Ontem</option><option value="specific">Data específica</option><option value="range">Período — data inicial até data final</option></select></label>
       <label id="specificDateWrap" hidden>Data específica<input id="researchDate" type="date"></label>
@@ -55,7 +56,6 @@
     <p class="muted">Use este campo somente para acrescentar fontes que já foram verificadas. A pesquisa principal será preparada no prompt para ChatGPT abaixo. Aceitamos até 20 fontes HTTPS.</p>
     <button id="generate" type="button">Analisar catálogo e gerar briefing</button>
     <p id="packageStatus" class="status" role="status" aria-live="polite">A análise consulta o catálogo sincronizado; não altera nem publica conteúdo.</p>
-    <div id="editorialMcpLink" class="muted" hidden><a id="editorialMcpEndpoint" href="https://blogger-cannibalization-ai.onrender.com/mcp" target="_blank" rel="noopener noreferrer">https://blogger-cannibalization-ai.onrender.com/mcp</a> <button id="copyEditorialMcpEndpoint" type="button" class="secondary-button" aria-label="Copiar endereço MCP">Copiar endereço MCP</button></div>
   </section>
   <section id="chatgptPromptPanel" class="card editorial-card">
     <h2>3. Prompt para ChatGPT — pesquisa editorial</h2>
