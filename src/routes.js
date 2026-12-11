@@ -1623,6 +1623,8 @@ router.post('/editorial/chatgpt-prompt', currentUser, requireCsrf, async (req, r
     const result = buildChatGptEditorialPrompt({
       dateMode: req.body?.dateMode,
       date: req.body?.date,
+      dateStart: req.body?.dateStart,
+      dateEnd: req.body?.dateEnd,
       language: req.body?.language,
       category: req.body?.category,
       contentType: req.body?.researchContentType,
