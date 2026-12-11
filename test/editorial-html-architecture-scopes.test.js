@@ -40,8 +40,12 @@ test('architecture history API exposes every active scope and UI renders each on
   assert.match(ui, /for \(const item of activeArchitectures\)/);
 });
 
-test('global asset library explains automatic extraction when no architecture has been saved', async () => {
+test('HTML import UI no longer exposes manual global asset fields', async () => {
+  const html = await readFile(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
   const ui = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
-  assert.match(ui, /Importe um HTML modelo para extrair automaticamente os blocos CSS e JavaScript incorporados/);
-  assert.doesNotMatch(ui, /buildGlobalAssetsClaudePrompt/);
+  assert.match(html, /Modelo estrutural do seu artigo ou página/);
+  assert.match(html, /Extrair estrutura automaticamente/);
+  assert.match(html, /Salvar estrutura extraída/);
+  assert.doesNotMatch(html, /id="globalAssetLibrary"|id="globalCss"|id="globalJs"|id="globalDesignTokens"/);
+  assert.doesNotMatch(ui, /\$\('globalCss'\)|\$\('globalJs'\)|\$\('globalDesignTokens'\)|loadGlobalAssetLibrary/);
 });
