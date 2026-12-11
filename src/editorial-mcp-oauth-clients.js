@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { isExactRegisteredRedirectUri } from './editorial-mcp-oauth-primitives.js';
 
 const ALLOWED_GRANTS = new Set(['authorization_code', 'refresh_token']);
@@ -8,10 +9,7 @@ function validateClientMetadata(client) {
   if (!client || typeof client !== 'object' || Array.isArray(client)) {
     throw new Error('invalid_client_metadata');
   }
-  const clientId = String(client.client_id || '');
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(clientId)) {
-    throw new Error('invalid_client_id');
-  }
+  const clientId = randomUUID();
   if (client.token_endpoint_auth_method !== 'none') {
     throw new Error('public_clients_only');
   }
@@ -36,10 +34,18 @@ function validateClientMetadata(client) {
   }
   const name = String(client.client_name || 'MCP client').trim().slice(0, 200);
   if (!name) throw new Error('invalid_client_name');
+  let clientUri = null;
+  if (client.client_uri != null) {
+    try {
+      const parsed = new URL(String(client.client_uri));
+      if (parsed.protocol !== 'https:' || parsed.username || parsed.password) throw new Error();
+      clientUri = parsed.toString();
+    } catch { throw new Error('invalid_client_uri'); }
+  }
   return {
     client_id: clientId,
     client_name: name,
-    client_uri: typeof client.client_uri === 'string' ? client.client_uri : null,
+    client_uri: clientUri,
     redirect_uris: [...client.redirect_uris],
     registration_source: 'dynamic',
     metadata: {
