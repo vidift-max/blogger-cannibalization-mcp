@@ -203,24 +203,25 @@ function renderEditorialLayout(blocks, architecture, articleOpening, imageInsert
   let visited = 0;
   const collect = (nodes, output, depth = 0, parentPath = []) => {
     if (!Array.isArray(nodes) || depth > 40) return;
-    for (const node of nodes) {
+    for (const [index, node] of nodes.entries()) {
       if (++visited > 3000 || !node || typeof node !== 'object') break;
+      const sourcePath = [...parentPath, index];
       if (node.tag === 'article') {
-        const wrapper = { tag: '__article__', classes: [], attributes: {}, children: [] };
+        const wrapper = { tag: '__article__', classes: [], attributes: {}, children: [], sourcePath };
         output.push(wrapper);
-        collect(node.children, wrapper.children, depth + 1);
+        collect(node.children, wrapper.children, depth + 1, sourcePath);
       } else if (LAYOUT_WRAPPER_TAGS.has(node.tag)) {
-        const wrapper = { tag: node.tag, classes: node.classes || [], attributes: node.attributes || {}, children: [] };
+        const wrapper = { tag: node.tag, classes: node.classes || [], attributes: node.attributes || {}, children: [], sourcePath };
         output.push(wrapper);
-        collect(node.children, wrapper.children, depth + 1);
+        collect(node.children, wrapper.children, depth + 1, sourcePath);
       } else {
-        collect(node.children, output, depth + 1);
+        collect(node.children, output, depth + 1, sourcePath);
       }
     }
   };
   collect(source, wrappers);
   const hasArticleSlot = nodes => nodes.some(node => node.tag === '__article__' || hasArticleSlot(node.children));
-  if (!hasArticleSlot(wrappers)) wrappers.unshift({ tag: '__article__', classes: [], attributes: {}, children: wrappers.splice(0) });
+  if (!hasArticleSlot(wrappers)) wrappers.unshift({ tag: '__article__', classes: [], attributes: {}, children: wrappers.splice(0), sourcePath: [] });
   const leaves = [];
   const sidebarLeaves = [];
   const findLeaves = (nodes, insideSidebar = false, inheritedWeight = 1) => {
@@ -263,7 +264,16 @@ function renderEditorialLayout(blocks, architecture, articleOpening, imageInsert
     cursor += take;
     remainingWeight -= weight;
   }
-  const pathStartsWith = (path, prefix) => prefix.length <= path.length && prefix.every((part, index) => path[index] === part);\n  for (const insertion of imageInsertions) {\n    const target = leaves.filter(leaf => pathStartsWith(insertion.path, leaf.sourcePath || []))\n      .sort((a, b) => (b.sourcePath || []).length - (a.sourcePath || []).length)[0];\n    if (!target) continue;\n    const current = assignments.get(target) || [];\n    assignments.set(target, insertion.position === 'before' ? [insertion.html, ...current] : [...current, insertion.html]);\n  }\n  const safeAttrs = node => {
+  const pathStartsWith = (path, prefix) => prefix.length <= path.length && prefix.every((part, index) => path[index] === part);
+  for (const insertion of imageInsertions) {
+    const target = leaves
+      .filter(leaf => pathStartsWith(insertion.path, leaf.sourcePath || []))
+      .sort((a, b) => (b.sourcePath || []).length - (a.sourcePath || []).length)[0];
+    if (!target) continue;
+    const current = assignments.get(target) || [];
+    assignments.set(target, insertion.position === 'before' ? [insertion.html, ...current] : [...current, insertion.html]);
+  }
+  const safeAttrs = node => {
     const classes = [...new Set((Array.isArray(node.classes) ? node.classes : [])
       .filter(value => typeof value === 'string' && /^[a-zA-Z_][a-zA-Z0-9_-]{0,63}$/.test(value)))].slice(0, 24);
     const attrs = Object.entries(node.attributes || {}).filter(([key, value]) =>
@@ -283,7 +293,6 @@ function renderEditorialLayout(blocks, architecture, articleOpening, imageInsert
   };
   return wrappers.map(renderNode).join('\n');
 }
-
 export function buildEditorialDraft(content, { architecture = null, mediaAssets = {} } = {}) {
   const validation = validateClaudeEditorialResponse(content);
   if (!validation.valid) throw new Error('invalid_editorial_content');
@@ -327,7 +336,44 @@ export function buildEditorialDraft(content, { architecture = null, mediaAssets 
   ].filter(Boolean);
   const decoratedBlocks = editorialBlocks.map(block => applyEditorialArchitectureToHtml(block, architecture));
   const articleRoot = applyEditorialArchitectureToHtml('<article data-editorial-root>', architecture);
-  const mediaWarnings = [];\n  const imageInsertions = [];\n  const addManagedAsset = (asset, requestedRole, position) => {\n    if (!asset) return;\n    if (!asset || typeof asset !== 'object' || !/^[a-zA-Z0-9_-]{8,128}$/.test(String(asset.assetId || ''))) {\n      mediaWarnings.push(requestedRole + '_asset_invalid');\n      return;\n    }\n    const image = { src: asset.publicUrl, alt: cleanText(asset.alt, 500), width: asset.width, height: asset.height, role: requestedRole === 'hero' ? 'hero' : 'content' };\n    const rendered = renderResponsiveEditorialImage(image, { aboveFold: requestedRole === 'hero' });\n    if (!rendered.valid) { mediaWarnings.push(requestedRole + '_asset_invalid'); return; }\n    const slots = architecture?.inventory?.image_slots;\n    const candidates = Array.isArray(slots) ? slots.filter(slot => requestedRole === 'hero'\n      ? slot.role === 'hero'\n      : slot.role === 'inline' || (slot.role === 'inline_candidate' && asset.slotConfirmed === true)) : [];\n    if (candidates.length !== 1) {\n      mediaWarnings.push(candidates.length ? requestedRole + '_slot_ambiguous' : requestedRole + '_slot_not_confirmed');\n      return;\n    }\n    const resolved = resolveEditorialArchitectureImageSlot(architecture.structure, candidates[0]);\n    if (!resolved.valid) { mediaWarnings.push(requestedRole + '_slot_invalid'); return; }\n    imageInsertions.push({ path: resolved.slot.path, html: rendered.html, position });\n  };\n  addManagedAsset(mediaAssets.hero, 'hero', 'before');\n  addManagedAsset(mediaAssets.inline, 'inline', 'after');\n  const layoutHtml = renderEditorialLayout(decoratedBlocks, architecture, articleRoot, imageInsertions);
+  const mediaWarnings = [];
+  const imageInsertions = [];
+  const addManagedAsset = (asset, requestedRole, position) => {
+    if (!asset) return;
+    if (typeof asset !== 'object' || !/^[a-zA-Z0-9_-]{8,128}$/.test(String(asset.assetId || ''))) {
+      mediaWarnings.push(requestedRole + '_asset_invalid');
+      return;
+    }
+    const image = {
+      src: asset.publicUrl,
+      alt: cleanText(asset.alt, 500),
+      width: asset.width,
+      height: asset.height,
+      role: requestedRole === 'hero' ? 'hero' : 'content'
+    };
+    const rendered = renderResponsiveEditorialImage(image, { aboveFold: requestedRole === 'hero' });
+    if (!rendered.valid) {
+      mediaWarnings.push(requestedRole + '_asset_invalid');
+      return;
+    }
+    const slots = architecture?.inventory?.image_slots;
+    const candidates = Array.isArray(slots) ? slots.filter(slot => requestedRole === 'hero'
+      ? slot.role === 'hero'
+      : slot.role === 'inline' || (slot.role === 'inline_candidate' && asset.slotConfirmed === true)) : [];
+    if (candidates.length !== 1) {
+      mediaWarnings.push(candidates.length ? requestedRole + '_slot_ambiguous' : requestedRole + '_slot_not_confirmed');
+      return;
+    }
+    const resolved = resolveEditorialArchitectureImageSlot(architecture.structure, candidates[0]);
+    if (!resolved.valid) {
+      mediaWarnings.push(requestedRole + '_slot_invalid');
+      return;
+    }
+    imageInsertions.push({ path: resolved.slot.path, html: rendered.html, position });
+  };
+  addManagedAsset(mediaAssets.hero, 'hero', 'before');
+  addManagedAsset(mediaAssets.inline, 'inline', 'after');
+  const layoutHtml = renderEditorialLayout(decoratedBlocks, architecture, articleRoot, imageInsertions);
   const renderedHtml = layoutHtml;
   return {
     contentType: value.content_type,
@@ -338,7 +384,8 @@ export function buildEditorialDraft(content, { architecture = null, mediaAssets 
     renderedHtml,
     architectureVersion: architecture?.version_no ?? null,
     architectureLayoutPlan: architecture ? (architecture.inventory?.layout_plan || deriveEditorialLayoutPlan(architecture.structure || [])) : [],
-    architectureRendererCapabilities: architecture ? ['nested_layout_wrappers', 'safe_classes_and_attributes', 'editorial_blocks_distributed_across_layout_slots', 'confirmed_managed_image_slots'] : [],\n    mediaWarnings,
+    architectureRendererCapabilities: architecture ? ['nested_layout_wrappers', 'safe_classes_and_attributes', 'editorial_blocks_distributed_across_layout_slots', 'confirmed_managed_image_slots'] : [],
+    mediaWarnings,
     sources,
     internalLinkSuggestions: Array.isArray(value.internal_link_suggestions) ? value.internal_link_suggestions.slice(0, 100) : [],
     editorialNotes: Array.isArray(value.editorial_notes) ? value.editorial_notes.slice(0, 100) : [],
