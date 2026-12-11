@@ -1,32 +1,44 @@
 (() => {
   const status = document.getElementById('mcpStatus');
-  const owner = document.getElementById('mcpOwner');
 
   async function loadMcpStatus() {
     try {
       const response = await fetch('/mcp/health', { cache: 'no-store' });
       if (!response.ok) throw new Error('health_unavailable');
       const data = await response.json();
-      status.textContent = data.configured
-        ? 'Servidor MCP configurado e online. Falta confirmar o cadastro e a autorização da conexão no ChatGPT.'
-        : 'Servidor MCP online, mas ainda não configurado. A conexão com o GPT-6 permanece inativa.';
+      status.textContent = data.configured ? 'Servidor MCP configurado; o uso externo ainda depende da conclusão e publicação aprovada do fluxo OAuth.' : 'Servidor MCP online, mas o transporte OAuth/MCP ainda não está pronto para uso externo.';
       status.style.color = data.configured ? '#027a48' : '#b54708';
-    } catch {
-      status.textContent = 'Não foi possível verificar o servidor MCP.';
-      status.style.color = '#b42318';
-    }
-
+    } catch { status.textContent = 'Não foi possível verificar o servidor MCP.'; status.style.color = '#b42318'; }
+  }
+  const mcpCsrf = () => { const item = document.cookie.split('; ').find(value => value.startsWith('csrf=')); return item ? decodeURIComponent(item.slice(5)) : ''; };
+  async function mcpRequest(path, options = {}) {
+    const headers = { ...(options.headers || {}) };
+    if (options.method && options.method !== 'GET') headers['x-csrf-token'] = mcpCsrf();
+    if (options.body) headers['content-type'] = 'application/json';
+    const response = await fetch(path, { credentials: 'same-origin', cache: 'no-store', ...options, headers });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Não foi possível concluir a operação.');
+    return data;
+  }
+  async function loadMcpSettings() {
+    const toggle = document.getElementById('mcpExternalEnabled'); const message = document.getElementById('mcpConnectionSettingStatus');
+    if (!toggle) return;
+    try { const data = await mcpRequest('/oauth/settings'); toggle.checked = data.enabled === true; if (message) message.textContent = data.enabled ? 'Conexões externas permitidas. Cada plataforma ainda precisa da sua própria autorização.' : 'Conexões externas desativadas.'; }
+    catch { if (message) message.textContent = 'Não foi possível carregar a preferência. A migration OAuth pode estar pendente.'; toggle.disabled = true; }
+  }
+  async function loadMcpConnections() {
+    const root = document.getElementById('mcpConnections'); if (!root) return; root.replaceChildren();
     try {
-      const response = await fetch('/api/me', {
-        credentials: 'same-origin',
-        cache: 'no-store'
-      });
-      if (!response.ok) return;
-      const data = await response.json();
-      owner.textContent = 'ID numérico da conta proprietária: ' + data.user.id;
-    } catch {
-      owner.textContent = 'Entre na aplicação para consultar o ID da conta proprietária.';
-    }
+      const data = await mcpRequest('/oauth/connections');
+      if (!data.connections?.length) { root.textContent = 'Nenhuma plataforma autorizada por enquanto.'; return; }
+      for (const connection of data.connections) {
+        const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid #eee';
+        const label = document.createElement('span'); label.textContent = connection.client_name + ' — ' + connection.active_access_tokens + ' token(s) de acesso e ' + (connection.active_refresh_tokens || 0) + ' token(s) de renovação ativos';
+        const revoke = document.createElement('button'); revoke.type = 'button'; revoke.textContent = 'Revogar'; revoke.className = 'secondary-button';
+        revoke.addEventListener('click', async () => { if (!window.confirm('Revogar todos os tokens desta plataforma nesta conta?')) return; revoke.disabled = true; try { await mcpRequest('/oauth/connections/' + encodeURIComponent(connection.client_id), { method: 'DELETE' }); await loadMcpConnections(); } catch (error) { label.textContent = error.message; revoke.disabled = false; } });
+        row.append(label, revoke); root.appendChild(row);
+      }
+    } catch { root.textContent = 'Não foi possível carregar conexões. A estrutura OAuth pode ainda não estar disponível neste ambiente.'; }
   }
 
   async function loadMigrationStatus() {
@@ -45,7 +57,7 @@
         button.hidden = true;
         return;
       }
-      if (data.proposalLifecycleReady && data.internalPageLabelsReady && data.ga4PageviewsReady && data.searchConsoleIndexingReady && data.searchConsoleInspectionErrorsReady && data.onPageAuditRunsReady && data.searchConsoleRedirectDiagnosticsReady && data.indexingRecoveryReady && data.indexingRemediationActionsReady && data.pagespeedReportsReady && data.proposalBackupIntegrityReady && data.pagespeedBatchesReady && data.pageProposalBackupsReady && data.catalogSchemaReconciliationReady && data.editorialDraftsReady && data.editorialDraftAssetsReady && data.editorialGlobalAssetLibraryReady) {
+      if (data.proposalLifecycleReady && data.internalPageLabelsReady && data.ga4PageviewsReady && data.searchConsoleIndexingReady && data.searchConsoleInspectionErrorsReady && data.onPageAuditRunsReady && data.searchConsoleRedirectDiagnosticsReady && data.indexingRecoveryReady && data.indexingRemediationActionsReady && data.pagespeedReportsReady && data.proposalBackupIntegrityReady && data.pagespeedBatchesReady && data.pageProposalBackupsReady && data.catalogSchemaReconciliationReady && data.editorialDraftsReady && data.editorialDraftAssetsReady && data.editorialGlobalAssetLibraryReady && data.editorialHtmlArchitectureReady && data.editorialDraftArchitecturePinReady && data.editorialHtmlArchitectureScopesReady && data.editorialResearchSessionsReady && data.editorialMediaAssetsReady && data.editorialMcpOauthGrantsReady && data.editorialMcpAuthorizationRequestsReady && data.editorialSelectedBlogReady && data.editorialDraftCssPositionReady && data.editorialMediaSlotConfirmationReady) {
         message.textContent = 'Estrutura atualizada. Biblioteca editorial, HTML, CSS, JavaScript e histórico de versões estão prontos.';
         button.hidden = true;
         return;
@@ -78,7 +90,7 @@
                       ? 'A estrutura para guardar HTML, CSS e JavaScript separados e o histórico de versões está pendente (migração 018). Ela altera somente o banco de dados; não modifica nem publica conteúdo no Blogger.'
                     : !data.editorialGlobalAssetLibraryReady
                       ? 'A biblioteca global compartilhada de CSS e JavaScript está pendente (migração 019). Ela cria somente o armazenamento versionado da biblioteca e a referência da versão usada por cada rascunho; não altera artigos, páginas ou temas publicados.'
-                    : 'Há migrações estruturais pendentes: ' + [['010_indexing_recovery.sql', data.indexingRecoveryReady], ['011_indexing_remediation_actions.sql', data.indexingRemediationActionsReady], ['012_pagespeed_reports.sql', data.pagespeedReportsReady], ['013_proposal_backup_integrity.sql', data.proposalBackupIntegrityReady], ['014_pagespeed_batches.sql', data.pagespeedBatchesReady], ['015_page_proposal_backups.sql', data.pageProposalBackupsReady], ['016_catalog_schema_reconciliation.sql', data.catalogSchemaReconciliationReady], ['017_editorial_drafts.sql', data.editorialDraftsReady], ['018_editorial_draft_assets.sql', data.editorialDraftAssetsReady], ['019_editorial_global_asset_library.sql', data.editorialGlobalAssetLibraryReady]].filter(([, ready]) => ready === false).map(([name]) => name).join(', ') + '. Elas criam estruturas internas no banco, sem alterar artigos, páginas, tema, anúncios, URLs ou redirecionamentos.';
+                    : 'Há migrações estruturais pendentes: ' + [['010_indexing_recovery.sql', data.indexingRecoveryReady], ['011_indexing_remediation_actions.sql', data.indexingRemediationActionsReady], ['012_pagespeed_reports.sql', data.pagespeedReportsReady], ['013_proposal_backup_integrity.sql', data.proposalBackupIntegrityReady], ['014_pagespeed_batches.sql', data.pagespeedBatchesReady], ['015_page_proposal_backups.sql', data.pageProposalBackupsReady], ['016_catalog_schema_reconciliation.sql', data.catalogSchemaReconciliationReady], ['017_editorial_drafts.sql', data.editorialDraftsReady], ['018_editorial_draft_assets.sql', data.editorialDraftAssetsReady], ['019_editorial_global_asset_library.sql', data.editorialGlobalAssetLibraryReady], ['020_editorial_html_architecture.sql', data.editorialHtmlArchitectureReady], ['021_editorial_draft_architecture_pin.sql', data.editorialDraftArchitecturePinReady], ['022_editorial_html_architecture_scopes.sql', data.editorialHtmlArchitectureScopesReady], ['023_editorial_research_sessions.sql', data.editorialResearchSessionsReady], ['024_editorial_media_assets.sql', data.editorialMediaAssetsReady], ['025_editorial_mcp_oauth_grants.sql', data.editorialMcpOauthGrantsReady], ['026_editorial_mcp_authorization_requests.sql', data.editorialMcpAuthorizationRequestsReady], ['027_editorial_selected_blog.sql', data.editorialSelectedBlogReady], ['028_editorial_draft_css_position.sql', data.editorialDraftCssPositionReady], ['029_editorial_media_slot_confirmation.sql', data.editorialMediaSlotConfirmationReady]].filter(([, ready]) => ready === false).map(([name]) => name).join(', ') + '. Elas criam estruturas internas no banco, sem alterar artigos, páginas, tema, anúncios, URLs ou redirecionamentos.';
       button.hidden = false;
       button.onclick = async () => {
         if (!window.confirm('Confirma aplicar as migrações estruturais pendentes no banco configurado para esta aplicação? Confirme que existe um backup recente. Nenhum artigo, página, tema, anúncio ou URL será publicado ou modificado.')) return;
@@ -329,7 +341,16 @@
     });
   }
 
-  if (status && owner) loadMcpStatus();
+  if (status) loadMcpStatus();
+  loadMcpSettings();
+  loadMcpConnections();
+  document.getElementById('saveMcpExternalEnabled')?.addEventListener('click', async event => {
+    const button = event.currentTarget; const toggle = document.getElementById('mcpExternalEnabled'); const message = document.getElementById('mcpConnectionSettingStatus'); button.disabled = true;
+    try { const data = await mcpRequest('/oauth/settings', { method: 'POST', body: JSON.stringify({ enabled: toggle.checked }) }); message.textContent = data.enabled ? 'Conexões externas ativadas. Cada plataforma deve ser autorizada separadamente.' : 'Conexões externas desativadas. Tokens existentes deixam de ser aceitos imediatamente.'; message.style.color = '#027a48'; }
+    catch (error) { message.textContent = error.message + ' A migration OAuth pode estar pendente.'; message.style.color = '#b42318'; }
+    finally { button.disabled = false; }
+  });
+  document.getElementById('copyMcpEndpoint')?.addEventListener('click', async () => { const field = document.getElementById('mcpEndpoint'); try { await navigator.clipboard.writeText(field.value); } catch { field.select(); document.execCommand('copy'); } });
   loadMigrationStatus();
   loadGoogleScopeStatus();
 })();

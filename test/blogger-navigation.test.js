@@ -50,9 +50,11 @@ test('settings reports MCP readiness without exposing credentials', async () => 
   ]);
   assert.ok(settings.includes('settings.js'));
   assert.ok(script.includes('/mcp/health'));
-  assert.ok(script.includes('/api/me'));
+  assert.ok(script.includes('/oauth/settings'));
+  assert.ok(script.includes('loadMcpSettings'));
   assert.ok(script.includes('data.configured'));
-  assert.ok(script.includes('ID numérico da conta proprietária'));
+  assert.ok(!script.includes('MCP_EDITORIAL_TOKEN'));
+  assert.ok(!script.includes('MCP_EDITORIAL_USER_ID'));
   assert.ok(settings.includes('EDITORIAL_SYNC_URL'));
   assert.ok(settings.includes('EDITORIAL_SYNC_TOKEN'));
 });
@@ -62,4 +64,27 @@ test('public dashboard no longer exposes development database migration controls
   assert.ok(!index.includes('apply-migration'));
   assert.ok(!index.includes('migration-card'));
   assert.ok(!index.includes('Aplicar migração editorial'));
+});
+
+
+test('Blogger-style floating create action offers article and page and preserves selected blog', async () => {
+  const shell = await read('../public/blogger-shell.js');
+  const create = await read('../public/editorial-create.js');
+  const css = await read('../public/blogger-shell.css');
+  assert.match(shell, /className='bc-fab-wrap'/);
+  assert.match(shell, /class="bc-fab"[^>]*>\+/);
+  assert.match(shell, /editorial-create\.html\?type=article/);
+  assert.match(shell, /editorial-create\.html\?type=page/);
+  assert.match(shell, /aria-expanded/);
+  assert.match(shell, /closeFab=\(\)=>\{[^}]*aria-label','Criar conteúdo'/);
+  assert.match(shell, /aria-label',opening\?'Fechar opções de criação':'Criar conteúdo'/);
+  assert.match(shell, /aria-controls="bcCreateMenu"/);
+  assert.match(shell, /event\.key==='Escape'/);
+  assert.match(shell, /destination\.searchParams\.set\('blogId',selectedBlog\.value\)/);
+  assert.match(create, /get\('blogId'\)/);
+  assert.match(create, /knownBlogs\.some\(blog => String\(blog\.id\) === requestedBlogId\)/);
+  assert.match(create, /get\('type'\)/);
+  assert.match(css, /\.bc-fab-wrap\{position:fixed/);
+  assert.match(css, /padding-bottom:96px/);
+  assert.match(css, /prefers-reduced-motion:reduce/);
 });

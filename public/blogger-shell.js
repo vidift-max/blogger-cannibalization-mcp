@@ -39,6 +39,37 @@
     shell.append(sidebar,workspace);
     workspace.append(top,area);
     area.append(content);
+    const fabWrap=document.createElement('div');
+    fabWrap.className='bc-fab-wrap';
+    fabWrap.innerHTML='<div class="bc-fab-menu" id="bcCreateMenu" role="group" aria-label="Criar conteúdo" hidden><a href="/editorial-create.html?type=article"><span aria-hidden="true">▤</span>Nova postagem</a><a href="/editorial-create.html?type=page"><span aria-hidden="true">▧</span>Nova página</a></div><button class="bc-fab" type="button" aria-label="Criar conteúdo" aria-expanded="false" aria-controls="bcCreateMenu">+</button>';
+    shell.append(fabWrap);
+    const fab=fabWrap.querySelector('.bc-fab');
+    const fabMenu=fabWrap.querySelector('.bc-fab-menu');
+    const closeFab=()=>{fabMenu.hidden=true;fab.setAttribute('aria-expanded','false');fab.setAttribute('aria-label','Criar conteúdo');};
+    fab.addEventListener('click',()=>{
+      const opening=fabMenu.hidden;
+      fabMenu.hidden=!opening;
+      fab.setAttribute('aria-expanded',String(opening));
+      fab.setAttribute('aria-label',opening?'Fechar opções de criação':'Criar conteúdo');
+    });
+    fabMenu.querySelectorAll('a').forEach(link=>link.addEventListener('click',event=>{
+      const selectedBlog=document.querySelector('#blogSelect');
+      if(selectedBlog?.value){
+        event.preventDefault();
+        const destination=new URL(link.href,window.location.origin);
+        destination.searchParams.set('blogId',selectedBlog.value);
+        closeFab();
+        window.location.assign(destination.href);
+        return;
+      }
+      closeFab();
+    }));
+    document.addEventListener('click',event=>{
+      if(!fabWrap.contains(event.target)) closeFab();
+    });
+    document.addEventListener('keydown',event=>{
+      if(event.key==='Escape' && !fabMenu.hidden){closeFab();fab.focus();}
+    });
     const menu=top.querySelector('.bc-menu');
     const closeMenu=()=>{
       shell.classList.remove('bc-menu-open');

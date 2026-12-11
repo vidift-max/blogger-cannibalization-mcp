@@ -17,13 +17,14 @@ import {
 import { refreshBloggerCatalog } from './routes.js';
 
 const MAX_RESULTS = 20;
+const EXPECTED_EDITORIAL_BLOGS = 9;
 
-async function loadCorpus(userId) {
+async function loadCorpus(userId, selectedBlogId = null) {
   const blogsResult = await dbQuery(
     `SELECT id, blogger_blog_id, name, url, synced_at, sync_status,
             last_successful_sync_at, last_sync_error
-     FROM blogs WHERE user_id=$1 ORDER BY name ASC`,
-    [userId]
+     FROM blogs WHERE user_id=$1 AND ($2::bigint IS NULL OR id=$2::bigint) ORDER BY name ASC`,
+    [userId, selectedBlogId]
   );
   const blogs = blogsResult.rows;
   const ids = blogs.map(blog => blog.id);
@@ -112,12 +113,25 @@ async function assertBloggerSyncSchemaReady() {
   }
 }
 
-async function refreshAndLoadCorpus(userId) {
+async function refreshAndLoadCorpus(userId, selectedBlogId = null) {
   // The editorial gate refreshes Blogger immediately before making a decision.
   // If Blogger cannot be reached, the tool fails closed instead of treating
   // stale data as a safe opportunity.
-  const sync = await refreshBloggerCatalog(userId);
-  const loaded = await loadCorpus(userId);
+  let refreshTarget = null;
+  if (selectedBlogId != null) {
+    const selected = await dbQuery(
+      'SELECT blogger_blog_id FROM blogs WHERE user_id=$1 AND id=$2',
+      [userId, selectedBlogId]
+    );
+    if (!selected.rowCount || !selected.rows[0].blogger_blog_id) {
+      const error = new Error('selected_blog_not_found');
+      error.code = 'EDITORIAL_SELECTED_BLOG_NOT_FOUND';
+      throw error;
+    }
+    refreshTarget = String(selected.rows[0].blogger_blog_id);
+  }
+  const sync = await refreshBloggerCatalog(userId, refreshTarget);
+  const loaded = await loadCorpus(userId, selectedBlogId);
   return { ...loaded, sync, refreshed_at: new Date().toISOString() };
 }
 
@@ -129,9 +143,17 @@ function corpusFreshness(blogs) {
   return { status: 'fresh', max_age_seconds: 86400 };
 }
 
-export function syncMatchesCatalog(sync, blogs) {
-  const expected = blogs.length;
-  return Number(sync?.discovered_blogs) === expected
+export function syncMatchesCatalog(sync, blogs, selectedBlogId = null) {
+  if (selectedBlogId != null) {
+    return Array.isArray(blogs) && blogs.length === 1 &&
+      String(blogs[0].id) === String(selectedBlogId) &&
+      Number(sync?.total_blogs) === 1 && Number(sync?.successful_blogs) === 1 &&
+      Number(sync?.failed_blogs || 0) === 0 &&
+      Array.isArray(sync?.results) && sync.results.length === 1 && sync.results[0].status === 'success';
+  }
+  const expected = EXPECTED_EDITORIAL_BLOGS;
+  return Array.isArray(blogs) && blogs.length === expected
+    && Number(sync?.discovered_blogs) === expected
     && Number(sync?.total_blogs) === expected
     && Number(sync?.successful_blogs) === expected
     && Number(sync?.failed_blogs || 0) === 0;
@@ -152,7 +174,7 @@ function createServer() {
     { name: 'blogger-editorial-central', version: '2.1.0' },
     {
       capabilities: { tools: {} },
-      instructions: 'MANDATORY EDITORIAL RULE: Before researching, browsing for, selecting, or drafting any finance/business news story for the connected Blogger blogs, call get_editorial_brief first. That tool refreshes the connected Blogger catalog, then reports existing articles/pages, overlap, occupied topics, and differentiated angles. Do not begin external news research if refresh fails, any connected blog is missing from the current Blogger discovery, any blog sync fails, freshness is stale/unknown, or editorial_decision_safe is false. Never claim the feed was checked unless this tool returned successfully in the current request.'
+      instructions: 'MANDATORY EDITORIAL RULE: Before researching, browsing for, selecting, or drafting any story, call get_editorial_brief with the internal blog_id explicitly selected by the user. That tool refreshes and analyzes only that Blogger’s articles and pages. Do not begin external research if the selected blog is missing, its refresh fails, its catalog is stale/unknown, or editorial_decision_safe is false. Never substitute the nine-blog corpus for the selected blog’s corpus. Never claim the feed was checked unless this tool returned successfully in the current request.'
     }
   );
 
@@ -214,6 +236,7 @@ function createServer() {
       query: text,
       refreshed_at,
       total_blogs: blogs.length,
+      selected_blog: blogs[0] ? { id: String(blogs[0].id), name: blogs[0].name, url: blogs[0].url } : null,
       corpus_size: corpus.length,
       freshness: corpusFreshness(blogs),
       matches: matches.map(match => ({
@@ -323,11 +346,11 @@ function createServer() {
 
   server.registerTool('get_editorial_brief', {
     title: 'Get a complete editorial brief',
-    description: 'MANDATORY PRE-SEARCH GATE: call this tool before researching or selecting any finance/business news story. It refreshes all connected Blogger blogs first, then reports existing coverage, cannibalization risks, occupied topics, and safe differentiated angles. If refresh fails, any connected blog is missing from the current Blogger discovery, any blog sync fails, or freshness is not fresh, do not proceed with external news research.',
-    inputSchema: { query: z.string().min(1).max(500), title: z.string().max(300).optional() }
-  }, async ({ query: queryText, title }) => {
+    description: 'MANDATORY PRE-SEARCH GATE: requires the selected Blogger blog_id. Refreshes only that blog and analyzes only its existing articles and pages. If the selected blog is missing, refresh fails, or freshness is not fresh, do not proceed with external news research.',
+    inputSchema: { blog_id: z.string().min(1).max(200), query: z.string().min(1).max(500), title: z.string().max(300).optional() }
+  }, async ({ blog_id, query: queryText, title }) => {
     const userId = editorialMcpUserId();
-    const { blogs, corpus, refreshed_at, sync } = await refreshAndLoadCorpus(userId);
+    const { blogs, corpus, refreshed_at, sync } = await refreshAndLoadCorpus(userId, blog_id);
     const freshness = corpusFreshness(blogs);
     return result({
       total_blogs: blogs.length,
@@ -341,9 +364,10 @@ function createServer() {
       },
       must_check_before_external_news_research: true,
       freshness,
-      editorial_decision_safe: freshness.status === 'fresh' && syncMatchesCatalog(sync, blogs),
-      sync_complete: syncMatchesCatalog(sync, blogs),
-      warning: syncMatchesCatalog(sync, blogs) ? editorialUseWarning(freshness.status) : 'Blogger catalog sync is incomplete. Do not start external news research.',
+      editorial_decision_safe: freshness.status === 'fresh' && syncMatchesCatalog(sync, blogs, blog_id),
+      sync_complete: syncMatchesCatalog(sync, blogs, blog_id),
+      selected_blog: blogs[0] ? { id: String(blogs[0].id), name: blogs[0].name, url: blogs[0].url } : null,
+      warning: syncMatchesCatalog(sync, blogs, blog_id) ? editorialUseWarning(freshness.status) : 'Selected Blogger catalog sync is incomplete. Do not start external news research.',
       brief: buildEditorialBrief({ corpus, query: queryText, sourceTitle: title || '', limit: 12 })
     });
   });

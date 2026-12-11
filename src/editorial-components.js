@@ -29,14 +29,17 @@ export function validateEditorialComponents(input) {
       if (component.items.some(card => !card.title || !card.text)) errors.push('incomplete_carousel_card_' + index);
     } else if (item.type === 'quiz') {
       component.question = clean(item.question, 500);
+      if (!Array.isArray(item.options) || item.options.length < 2 || item.options.length > 6) errors.push('invalid_quiz_' + index);
       component.options = Array.isArray(item.options) ? item.options.slice(0, 6).map(v => clean(v, 300)) : [];
       component.correct_index = item.correct_index;
       component.explanation = clean(item.explanation, 1500);
       if (!component.question || component.options.length < 2 || component.options.length > 6 || component.options.some(v => !v) || !Number.isInteger(component.correct_index) || component.correct_index < 0 || component.correct_index >= component.options.length) errors.push('invalid_quiz_' + index);
     } else if (item.type === 'tabs') {
+      if (!Array.isArray(item.items) || item.items.length < 2 || item.items.length > 8) errors.push('invalid_tabs_' + index);
       component.items = Array.isArray(item.items) ? item.items.slice(0, 8).map(tab => ({ title: clean(tab?.title, 160), text: clean(tab?.text, 1600) })) : [];
       if (component.items.length < 2 || component.items.length > 8 || component.items.some(tab => !tab.title || !tab.text)) errors.push('invalid_tabs_' + index);
     } else if (item.type === 'chips') {
+      if (!Array.isArray(item.items) || item.items.length < 1 || item.items.length > 20) errors.push('invalid_chips_' + index);
       component.items = Array.isArray(item.items) ? item.items.slice(0, 20).map(v => clean(v, 100)) : [];
       if (!component.items.length || component.items.length > 20 || component.items.some(v => !v)) errors.push('invalid_chips_' + index);
     } else if (item.type === 'disclosure') {

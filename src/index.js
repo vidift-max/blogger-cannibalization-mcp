@@ -1,14 +1,21 @@
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import { pool } from './db.js';
-import { getTokenEncryptionKey } from './security.js';
+import { getTokenEncryptionKey, sha256, safeEqual } from './security.js';
 import { inspectEncryptedSecret } from './oauth-diagnostics.js';
-import { router } from './routes.js';
+import { router, currentUser, requireCsrf } from './routes.js';
 import { handleEditorialMcp, handleReadOnlyEditorialFeed, getEditorialMcpConfig } from './editorial-mcp.js';
 import { refreshBloggerCatalog } from './routes.js';
 import { authorizeEditorialMcpRequest, editorialMcpUserId } from './editorial-mcp-auth.js';
 import { migrationControlRouter } from './migration-control.js';
 import { dataExportRouter, closeLegacyExportPool } from './data-export.js';
+import { editorialMediaRouter } from './editorial-media-routes.js';
+import { createEditorialMcpOAuthRouter } from './editorial-mcp-oauth-routes.js';
+import { createEditorialMcpBearerAuth } from './editorial-mcp-oauth-resource-auth.js';
+import { createEditorialMcpTokenStore } from './editorial-mcp-oauth-tokens.js';
+import { handleOAuthEditorialMcp } from './editorial-mcp-oauth-server.js';
+import { buildEditorialMcpMetadata } from './editorial-mcp-oauth-metadata.js';
+import { query as dbQuery } from './db.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -40,6 +47,16 @@ app.use('/api', (req, res, next) => {
   if (count > 120) return res.status(429).json({ error: 'rate_limit_exceeded' });
   next();
 });
+app.use('/oauth', (req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const key = `oauth:${req.ip}:${Math.floor(Date.now() / 60000)}`;
+  const count = (buckets.get(key) || 0) + 1;
+  buckets.set(key, count);
+  if (buckets.size > 5000) buckets.clear();
+  if (count > 30) return res.status(429).json({ error: 'oauth_rate_limit_exceeded' });
+  next();
+});
+app.use(createEditorialMcpOAuthRouter({ authenticateUser: currentUser, requireCsrf }));
 app.use(express.static('public'));
 // Render liveness check: this endpoint must not depend on external services.
 // Database availability is reported separately by /readyz.
@@ -48,6 +65,21 @@ app.get('/readyz', async (_req, res) => {
   try { await pool.query('SELECT 1'); res.json({ ok: true, database: true }); }
   catch { res.status(503).json({ ok: false, database: false }); }
 });
+if (editorialMcpResourceUrl) {
+  try {
+    const metadata = buildEditorialMcpMetadata(editorialMcpResourceUrl);
+    app.get('/.well-known/oauth-authorization-server', (_req, res) => {
+      res.setHeader('Cache-Control', 'public, max-age=300');
+      res.json(metadata.authorizationServer);
+    });
+    app.get(metadata.protectedResourcePath, (_req, res) => {
+      res.setHeader('Cache-Control', 'public, max-age=300');
+      res.json(metadata.protectedResource);
+    });
+  } catch (error) {
+    console.error('[editorial-mcp-metadata]', error?.message || 'metadata_invalid');
+  }
+}
 app.get('/mcp/health', (_req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
@@ -67,7 +99,18 @@ app.all('/feed/editorial', (req, res, next) => {
   if (count > 10) return res.status(429).json({ error: 'feed_rate_limit_exceeded' });
   next();
 }, handleReadOnlyEditorialFeed);
-app.post('/mcp', handleEditorialMcp);
+const editorialMcpResourceUrl = String(process.env.EDITORIAL_MCP_RESOURCE_URL || '').trim();
+const editorialMcpTokenStore = createEditorialMcpTokenStore({ query: dbQuery });
+const editorialMcpBearerAuth = editorialMcpResourceUrl
+  ? createEditorialMcpBearerAuth({
+      resourceUrl: editorialMcpResourceUrl,
+      validateAccessToken: args => editorialMcpTokenStore.validateAccessToken(args)
+    })
+  : (_req, res) => {
+      res.setHeader('WWW-Authenticate', 'Bearer');
+      res.status(503).json({ error: 'editorial_mcp_resource_not_configured' });
+    };
+app.post('/mcp', editorialMcpBearerAuth, handleOAuthEditorialMcp);
 app.use('/internal/migrations', migrationControlRouter);
 app.use('/internal/data-export', dataExportRouter);
 app.use('/internal/editorial-sync', (req, res, next) => {
@@ -79,19 +122,55 @@ app.use('/internal/editorial-sync', (req, res, next) => {
   next();
 });
 app.post('/internal/editorial-sync', async (req, res) => {
-  if (!authorizeEditorialMcpRequest(req)) {
+  const expectedToken = String(process.env.EDITORIAL_SYNC_TOKEN || '');
+  const authorization = req.get('authorization') || '';
+  const match = authorization.match(/^Bearer ([A-Za-z0-9._~-]{32,})$/);
+  if (!expectedToken || !match || !safeEqual(sha256(match[1]), sha256(expectedToken))) {
     res.setHeader('WWW-Authenticate', 'Bearer');
     return res.status(401).json({ error: 'unauthorized' });
   }
-  const userId = editorialMcpUserId();
-  if (!userId) return res.status(503).json({ error: 'editorial_sync_not_configured' });
   try {
-    const result = await refreshBloggerCatalog(userId);
+    // The scheduler operates only on accounts with feed monitoring enabled
+    // and a persisted, owned single-Blogger selection.
+    const eligible = await dbQuery(
+      `SELECT DISTINCT b.user_id, b.blogger_blog_id AS selected_blogger_blog_id
+       FROM editorial_selected_blogs s
+       JOIN blogs b ON b.id=s.blog_id AND b.user_id=s.user_id
+       JOIN oauth_tokens ot ON ot.user_id=b.user_id AND ot.encrypted_refresh_token IS NOT NULL
+       JOIN LATERAL (
+         SELECT event_type
+         FROM audit_events
+         WHERE user_id=b.user_id
+           AND details->>'blogId'=b.id::text
+           AND event_type IN ('feed_monitoring_enabled','feed_monitoring_disabled')
+         ORDER BY created_at DESC, id DESC
+         LIMIT 1
+       ) setting ON setting.event_type='feed_monitoring_enabled'
+       ORDER BY b.user_id`
+    );
+    const results = [];
+    for (const row of eligible.rows) {
+      try {
+        const result = await refreshBloggerCatalog(String(row.user_id), String(row.selected_blogger_blog_id));
+        results.push({ ok: !result?.skipped, result });
+      } catch (error) {
+        console.error('[scheduled-editorial-sync-user]', error?.message || 'sync_failed');
+        results.push({ ok: false });
+      }
+    }
     res.setHeader('Cache-Control', 'no-store');
-    res.json(result);
+    return res.json({
+      ok: results.every(item => item.ok),
+      eligible_accounts: eligible.rowCount,
+      successful_accounts: results.filter(item => item.ok).length,
+      failed_accounts: results.filter(item => !item.ok).length
+    });
   } catch (error) {
+    if (error?.code === '42P01') {
+      return res.status(503).json({ error: 'selected_blog_schema_pending' });
+    }
     console.error('[scheduled-editorial-sync]', error?.message || 'sync_failed');
-    res.status(500).json({ error: 'editorial_sync_failed' });
+    return res.status(500).json({ error: 'editorial_sync_failed' });
   }
 });
 
@@ -138,6 +217,7 @@ app.post('/internal/oauth-diagnostics', async (req, res) => {
   }
 });
 
+app.use('/api/editorial/media', editorialMediaRouter);
 app.use('/api', router);
 app.use((err, _req, res, _next) => {
   console.error('[request]', err.message);

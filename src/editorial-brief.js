@@ -7,16 +7,17 @@ function buildEditorialBrief({ corpus, query, sourceTitle = '', limit = 8 }) {
   const analysisContext = selectEditorialContext(corpus, searchText,
     Math.max(12, Math.min(Number(limit) || 8, 20)));
 
-  const relevantIds = new Set(
-    analysisContext.filter(item => item.document_type === 'article').map(item => String(item.id))
-  );
-  const displayedArticleIds = new Set(
-    context.filter(item => item.document_type === 'article').map(item => String(item.id))
-  );
-  const relevantArticles = corpus.filter(item =>
-    (item.document_type || 'article') === 'article' && relevantIds.has(String(item.id))
-  );
-  const findings = analyzePosts(relevantArticles)
+  const documentKey = item => String(item.document_type || 'article') + ':' + String(item.id);
+  const relevantIds = new Set(analysisContext.map(documentKey));
+  const displayedDocumentIds = new Set(context.map(documentKey));
+  // Compare both articles and pages; prefix internal IDs because posts/pages
+  // may have overlapping numeric primary keys in separate database tables.
+  const relevantDocuments = corpus.filter(item => relevantIds.has(documentKey(item)));
+  const analysisDocuments = relevantDocuments.map(item => ({
+    ...item, source_id: item.id, id: documentKey(item)
+  }));
+  const analysisDocumentMap = new Map(analysisDocuments.map(item => [String(item.id), item]));
+  const findings = analyzePosts(analysisDocuments)
     .filter(finding =>
       (finding.posts || []).some(post => relevantIds.has(String(post.id)))
     )
@@ -32,9 +33,9 @@ function buildEditorialBrief({ corpus, query, sourceTitle = '', limit = 8 }) {
       topics: finding.shared_topics || [],
       different_topics: finding.different_topics || [],
       posts: (finding.posts || []).map(post => {
-        const document = corpus.find(item => String(item.id) === String(post.id));
+        const document = analysisDocumentMap.get(String(post.id));
         return {
-          id: String(post.id),
+          id: String(document?.source_id ?? post.id),
           blog_id: document?.blog_id == null ? null : String(document.blog_id),
           blog_name: document?.blog_name || '',
           blog_url: document?.blog_url || '',
@@ -48,8 +49,9 @@ function buildEditorialBrief({ corpus, query, sourceTitle = '', limit = 8 }) {
   const highRiskDocuments = [...new Set(
     findings
       .filter(finding => finding.risk === 'HIGH')
-      .flatMap(finding => (finding.posts || []).map(post => String(post.id)))
-      .filter(id => displayedArticleIds.has(id))
+      .flatMap(finding => (finding.posts || []).map(post => documentKey(post)))
+      .filter(key => displayedDocumentIds.has(key))
+      .map(key => String(analysisDocumentMap.get(key)?.source_id ?? key))
   )];
 
   const occupiedTopics = [

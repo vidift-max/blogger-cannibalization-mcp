@@ -43,7 +43,9 @@ import { createPageSpeedRouter } from './pagespeed-routes.js';
 import { createPageProposalsRouter } from './page-proposals.js';
 import { buildClaudeEditorialPackage, buildEditorialDraft, normalizeEditorialSources, validateClaudeEditorialResponse } from './claude-editorial.js';
 import { assessEditorialCatalogReadiness } from './editorial-readiness.js';
-import { validateGlobalEditorialAssets, renderEditorialDesignTokens } from './editorial-asset-library.js';
+import { validateGlobalEditorialAssets, renderEditorialDesignTokens, buildEditorialExportBundle, applyEditorialDraftCss } from './editorial-asset-library.js';
+import { buildChatGptEditorialPrompt } from './chatgpt-editorial.js';
+import { extractEditorialArchitecture, extractEmbeddedEditorialAssets } from './editorial-html-architecture.js';
 
 export const router = express.Router();
 
@@ -272,7 +274,7 @@ const cookieOptions = {
   path: '/'
 };
 
-async function currentUser(req, res, next) {
+export async function currentUser(req, res, next) {
   try {
     const sid = req.cookies?.sid;
 
@@ -301,7 +303,7 @@ async function currentUser(req, res, next) {
   }
 }
 
-function requireCsrf(req, res, next) {
+export function requireCsrf(req, res, next) {
   const token = req.get('x-csrf-token') || req.body?._csrf;
 
   if (!token || !safeEqual(sha256(token), req.user.csrf_hash)) {
@@ -378,6 +380,8 @@ async function runEnabledFeedChecks(userId, onlyBlogId = null) {
   const enabled = await query(
     `SELECT b.id, b.name
      FROM blogs b
+     JOIN editorial_selected_blogs selected
+       ON selected.user_id=b.user_id AND selected.blog_id=b.id
      JOIN LATERAL (
        SELECT event_type
        FROM audit_events
@@ -387,21 +391,34 @@ async function runEnabledFeedChecks(userId, onlyBlogId = null) {
        ORDER BY created_at DESC, id DESC
        LIMIT 1
      ) setting ON setting.event_type='feed_monitoring_enabled'
-     WHERE b.user_id=$1 AND ($2::bigint IS NULL OR b.id=$2)
+     WHERE b.user_id=$1 AND b.id=selected.blog_id
+       AND ($2::bigint IS NULL OR b.id=$2)
      ORDER BY b.id`,
     [userId, onlyBlogId]
   );
   const results = [];
   for (const blog of enabled.rows) {
-    const posts = await query(
-      `SELECT id,title,url,content_html,content_text
+    const documents = await query(
+      `SELECT id,title,url,content_html,content_text,'article' AS document_type
        FROM posts
        WHERE user_id=$1 AND blog_id=$2
-       ORDER BY id`,
+       UNION ALL
+       SELECT id,title,url,content_html,content_text,'page' AS document_type
+       FROM pages
+       WHERE user_id=$1 AND blog_id=$2
+       ORDER BY document_type,id`,
       [userId, blog.id]
     );
-    const findings = analyzePosts(posts.rows);
-    const articles = posts.rows.length;
+    // Posts and pages use separate tables and may share numeric IDs.
+    // Prefix IDs before pairwise analysis so findings never conflate documents.
+    const analysisDocuments = documents.rows.map(item => ({
+      ...item,
+      id: item.document_type + ':' + String(item.id)
+    }));
+    const findings = analyzePosts(analysisDocuments);
+    const articles = documents.rows.filter(item => item.document_type === 'article').length;
+    const pages = documents.rows.filter(item => item.document_type === 'page').length;
+    const totalDocuments = documents.rows.length;
     await query(
       `INSERT INTO analysis_runs(user_id,blog_id,result)
        VALUES($1,$2,$3)`,
@@ -410,15 +427,19 @@ async function runEnabledFeedChecks(userId, onlyBlogId = null) {
         monitored: true,
         source: 'feed_sync',
         articles,
+        pages,
+        totalDocuments,
         checked_at: new Date().toISOString()
       })]
     );
     await audit(userId, 'feed_monitoring_check', {
       blogId: String(blog.id),
       articles,
+      pages,
+      totalDocuments,
       findings: findings.length
     });
-    results.push({ blogId: blog.id, articles, findings: findings.length });
+    results.push({ blogId: blog.id, articles, pages, totalDocuments, findings: findings.length });
   }
   return results;
 }
@@ -434,10 +455,33 @@ const bloggerSync = createBloggerSyncService({
 });
 
 export async function refreshBloggerCatalog(userId, bloggerBlogId = null) {
-  const result = bloggerBlogId
-    ? await bloggerSync.syncBlog(userId, bloggerBlogId)
-    : await bloggerSync.syncAllBlogs(userId);
-  await runEnabledFeedChecks(userId, null);
+  // Every sync path, including MCP and manual single-blog sync, must obey
+  // the account's persisted single-Blogger selection.
+  let selected;
+  try {
+    selected = await query(
+      `SELECT b.id, b.blogger_blog_id
+       FROM editorial_selected_blogs s
+       JOIN blogs b ON b.id=s.blog_id AND b.user_id=s.user_id
+       WHERE s.user_id=$1
+       LIMIT 1`,
+      [userId]
+    );
+  } catch (error) {
+    if (error?.code === '42P01') {
+      return { skipped: true, reason: 'selected_blog_schema_pending', successful_blogs: 0, failed_blogs: 0 };
+    }
+    throw error;
+  }
+  if (!selected.rowCount) {
+    return { skipped: true, reason: 'selected_blog_required', successful_blogs: 0, failed_blogs: 0 };
+  }
+  const selectedBlog = selected.rows[0];
+  if (bloggerBlogId && String(bloggerBlogId) !== String(selectedBlog.blogger_blog_id)) {
+    return { skipped: true, reason: 'selected_blog_mismatch', successful_blogs: 0, failed_blogs: 0 };
+  }
+  const result = await bloggerSync.syncBlog(userId, selectedBlog.blogger_blog_id);
+  await runEnabledFeedChecks(userId, selectedBlog.id);
   return result;
 }
 
@@ -1105,7 +1149,10 @@ router.post(
         [blogId, req.user.id]
       );
       if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
-      const result = await bloggerSync.syncBlog(req.user.id, owned.rows[0].blogger_blog_id);
+      const result = await refreshBloggerCatalog(req.user.id, owned.rows[0].blogger_blog_id);
+      if (result?.skipped) {
+        return res.status(409).json({ error: result.reason || 'selected_blog_required' });
+      }
       await audit(req.user.id, 'single_blog_synced', {
         blogId: String(blogId),
         successfulBlogs: result.successful_blogs,
@@ -1125,15 +1172,17 @@ router.post(
   requireCsrf,
   async (req, res, next) => {
     try {
-      const result = await bloggerSync.syncAllBlogs(req.user.id);
-      const feedChecks = await runEnabledFeedChecks(req.user.id);
-      await audit(req.user.id, 'all_blogs_synced', {
+      const result = await refreshBloggerCatalog(req.user.id);
+      if (result?.skipped) {
+        return res.status(409).json({ error: result.reason || 'selected_blog_required' });
+      }
+      await audit(req.user.id, 'selected_blog_synced', {
         totalBlogs: result.total_blogs,
         successfulBlogs: result.successful_blogs,
         failedBlogs: result.failed_blogs
       });
       res.setHeader('Cache-Control', 'no-store');
-      res.json({ ...result, feedChecks });
+      return res.json(result);
     } catch (e) {
       next(e);
     }
@@ -1473,14 +1522,140 @@ router.get('/integrations/blogger/pageviews', currentUser, async (req, res, next
   }
 });
 
-// Editorial handoff: builds a Claude-ready brief from the authenticated user's nine-blog corpus.
+
+// Private research-session history, strictly scoped to the authenticated user and one owned Blogger.
+router.get('/editorial/research-sessions', currentUser, async (req, res, next) => {
+  try {
+    const blogId = String(req.query?.blogId ?? '').trim();
+    if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'blog_selection_required' });
+    const owned = await query('SELECT id FROM blogs WHERE user_id=$1 AND id=$2', [req.user.id, blogId]);
+    if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
+    const result = await query(
+      `SELECT id::text,blog_id::text,topic,content_type,selections,status,created_at,updated_at
+       FROM editorial_research_sessions
+       WHERE user_id=$1 AND blog_id=$2 ORDER BY updated_at DESC LIMIT 30`,
+      [req.user.id, blogId]
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ sessions: result.rows });
+  } catch (error) { next(error); }
+});
+
+router.get('/editorial/research-sessions/:id', currentUser, async (req, res, next) => {
+  try {
+    const sessionId = parsePositiveBigIntId(req.params.id);
+    const blogId = String(req.query?.blogId ?? '').trim();
+    if (!sessionId) return res.status(400).json({ error: 'invalid_research_session_id' });
+    if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'blog_selection_required' });
+    const result = await query(
+      `SELECT id::text,blog_id::text,topic,content_type,selections,chatgpt_prompt,chatgpt_result,claude_prompt,status,created_at,updated_at
+       FROM editorial_research_sessions
+       WHERE id=$1 AND user_id=$2 AND blog_id=$3 LIMIT 1`,
+      [sessionId, req.user.id, blogId]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: 'research_session_not_found' });
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ session: result.rows[0] });
+  } catch (error) { next(error); }
+});
+
+router.post('/editorial/research-sessions', currentUser, requireCsrf, async (req, res, next) => {
+  try {
+    const blogId = String(req.body?.blogId ?? '').trim();
+    const topic = String(req.body?.topic ?? '').trim().slice(0, 500);
+    const contentType = String(req.body?.contentType ?? 'article');
+    const prompt = typeof req.body?.chatgptPrompt === 'string' ? req.body.chatgptPrompt : '';
+    const selections = req.body?.selections && typeof req.body.selections === 'object' && !Array.isArray(req.body.selections)
+      ? req.body.selections : {};
+    if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'blog_selection_required' });
+    if (!['article','page'].includes(contentType)) return res.status(400).json({ error: 'invalid_content_type' });
+    if (!prompt.trim() || prompt.length > 30000) return res.status(400).json({ error: 'invalid_chatgpt_prompt' });
+    const owned = await query('SELECT id FROM blogs WHERE user_id=$1 AND id=$2', [req.user.id, blogId]);
+    if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
+    const saved = await query(
+      `INSERT INTO editorial_research_sessions
+       (user_id,blog_id,topic,content_type,selections,chatgpt_prompt)
+       VALUES ($1,$2,$3,$4,$5::jsonb,$6) RETURNING id::text,status,created_at`,
+      [req.user.id, blogId, topic, contentType, JSON.stringify(selections), prompt]
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(201).json({ session: saved.rows[0] });
+  } catch (error) { next(error); }
+});
+
+router.patch('/editorial/research-sessions/:id', currentUser, requireCsrf, async (req, res, next) => {
+  try {
+    const sessionId = parsePositiveBigIntId(req.params.id);
+    const research = typeof req.body?.chatgptResult === 'string' ? req.body.chatgptResult : '';
+    const claudePrompt = typeof req.body?.claudePrompt === 'string' ? req.body.claudePrompt : '';
+    const blogId = String(req.body?.blogId ?? '').trim();
+    if (!sessionId) return res.status(400).json({ error: 'invalid_research_session_id' });
+    if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'blog_selection_required' });
+    if (research.length > 12000 || claudePrompt.length > 50000) return res.status(400).json({ error: 'research_session_content_too_large' });
+    const status = claudePrompt.trim() ? 'claude_brief_ready' : research.trim() ? 'research_received' : 'prompt_prepared';
+    const saved = await query(
+      `UPDATE editorial_research_sessions
+       SET chatgpt_result=$1,claude_prompt=$2,status=$3,updated_at=now()
+       WHERE id=$4 AND user_id=$5 AND blog_id=$6 RETURNING id::text,status,updated_at`,
+      [research, claudePrompt, status, sessionId, req.user.id, blogId]
+    );
+    if (!saved.rowCount) return res.status(404).json({ error: 'research_session_not_found' });
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ session: saved.rows[0] });
+  } catch (error) { next(error); }
+});
+
+// ChatGPT prepares the external-news research prompt; it does not call a paid API.
+router.post('/editorial/chatgpt-prompt', currentUser, requireCsrf, async (req, res, next) => {
+  try {
+    const requestedBlogId = String(req.body?.blogId ?? '').trim();
+    if (!/^[1-9]\d*$/.test(requestedBlogId)) {
+      return res.status(400).json({ error: 'blog_selection_required', message: 'Selecione o Blogger de destino antes de preparar o prompt.' });
+    }
+    const selectedBlog = await query(
+      'SELECT id,name,url FROM blogs WHERE user_id=$1 AND id=$2',
+      [req.user.id, requestedBlogId]
+    );
+    if (!selectedBlog.rowCount) {
+      return res.status(404).json({ error: 'blog_not_found', message: 'O Blogger selecionado não pertence à sua conta ou não está conectado.' });
+    }
+    const blog = selectedBlog.rows[0];
+    const result = buildChatGptEditorialPrompt({
+      dateMode: req.body?.dateMode,
+      date: req.body?.date,
+      language: req.body?.language,
+      category: req.body?.category,
+      contentType: req.body?.researchContentType,
+      market: req.body?.market,
+      topic: req.body?.topic,
+      extraInstructions: req.body?.extraInstructions,
+      blogId: String(blog.id),
+      blogName: blog.name,
+      blogUrl: blog.url
+    });
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json(result);
+  } catch (error) {
+    if (error.message === 'specific_date_required') {
+      return res.status(400).json({ error: 'specific_date_required', message: 'Escolha uma data válida para a pesquisa.' });
+    }
+    if (error.message === 'blog_selection_required') {
+      return res.status(400).json({ error: 'blog_selection_required', message: 'Selecione o Blogger de destino antes de preparar o prompt.' });
+    }
+    next(error);
+  }
+});
+
+// Editorial handoff: builds a Claude-ready brief from only the explicitly selected Blogger.
 router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, res, next) => {
   try {
     const topic = String(req.body?.topic || '').trim().slice(0, 500);
     const contentType = String(req.body?.contentType || 'article');
     const requestedBlogId = req.body?.blogId ? String(req.body.blogId) : '';
     if (!topic) return res.status(400).json({ error: 'topic_required' });
+    if (typeof req.body?.researchContext === 'string' && req.body.researchContext.length > 12000) return res.status(400).json({ error: 'research_context_too_large', message: 'O resultado do ChatGPT deve ter no máximo 12.000 caracteres.' });
     if (!['article', 'page'].includes(contentType)) return res.status(400).json({ error: 'invalid_content_type' });
+    if (!/^[1-9]\d*$/.test(requestedBlogId)) return res.status(400).json({ error: 'blog_selection_required', message: 'Selecione o Blogger de destino antes de preparar o briefing.' });
 
     const blogsResult = await query(
       'SELECT id,name,url,sync_status,last_successful_sync_at,last_sync_posts_count,last_sync_pages_count FROM blogs WHERE user_id=$1 ORDER BY name',
@@ -1496,14 +1671,69 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
     try { sources = normalizeEditorialSources(req.body?.sources ?? []); }
     catch (error) { return res.status(400).json({ error: error.message || 'invalid_sources' }); }
 
-    const readiness = assessEditorialCatalogReadiness(blogs);
+    const readiness = assessEditorialCatalogReadiness([targetBlog], { expectedBlogs: 1 });
     if (!readiness.ready) {
       return res.status(409).json({
         error: 'editorial_catalog_not_ready',
-        message: readiness.connected_blogs !== readiness.expected_blogs
-          ? 'Conecte os nove blogs antes de preparar o briefing editorial.'
-          : 'O catálogo de um ou mais blogs está desatualizado. Sincronize os nove blogs antes de preparar o briefing.',
+        message: 'O catálogo do Blogger selecionado está desatualizado. Sincronize esse blog antes de preparar o briefing.',
         catalog: readiness
+      });
+    }
+
+    // Enforce the feed-monitoring gate only for the selected Blogger. Other blogs remain independent.
+    const monitorResult = await query(
+      `SELECT b.id,b.name,
+              CASE WHEN setting.event_type='feed_monitoring_enabled' THEN setting.created_at ELSE NULL END AS enabled_at,
+              checked.created_at AS checked_at,
+              checked.details AS check_details
+       FROM blogs b
+       LEFT JOIN LATERAL (
+         SELECT event_type,created_at
+         FROM audit_events
+         WHERE user_id=b.user_id AND details->>'blogId'=b.id::text
+           AND event_type IN ('feed_monitoring_enabled','feed_monitoring_disabled')
+         ORDER BY created_at DESC,id DESC LIMIT 1
+       ) setting ON TRUE
+       LEFT JOIN LATERAL (
+         SELECT created_at,details
+         FROM audit_events
+         WHERE user_id=b.user_id AND details->>'blogId'=b.id::text
+           AND event_type='feed_monitoring_check'
+         ORDER BY created_at DESC,id DESC LIMIT 1
+       ) checked ON TRUE
+       WHERE b.user_id=$1 AND b.id=$2
+       ORDER BY b.id`,
+      [req.user.id, targetBlog.id]
+    );
+    const monitoredBlogs = monitorResult.rows;
+    const monitoringReady = monitoredBlogs.length === 1 &&
+      monitoredBlogs.every(blog => {
+        if (!blog.enabled_at || !blog.checked_at ||
+            new Date(blog.checked_at).getTime() < new Date(blog.enabled_at).getTime()) return false;
+        const details = blog.check_details || {};
+        const articles = Number(details.articles);
+        const pages = Number(details.pages);
+        const total = Number(details.totalDocuments);
+        return Number.isInteger(articles) && articles >= 0 &&
+          Number.isInteger(pages) && pages >= 0 &&
+          Number.isInteger(total) && total === articles + pages;
+      });
+    if (!monitoringReady) {
+      const pending = monitoredBlogs.filter(blog => {
+        if (!blog.enabled_at || !blog.checked_at ||
+            new Date(blog.checked_at).getTime() < new Date(blog.enabled_at).getTime()) return true;
+        const details = blog.check_details || {};
+        const articles = Number(details.articles);
+        const pages = Number(details.pages);
+        const total = Number(details.totalDocuments);
+        return !Number.isInteger(articles) || articles < 0 ||
+          !Number.isInteger(pages) || pages < 0 ||
+          !Number.isInteger(total) || total !== articles + pages;
+      }).map(blog => ({ id: String(blog.id), name: blog.name }));
+      return res.status(409).json({
+        error: 'editorial_feed_monitoring_not_ready',
+        message: 'Ative o Monitoramento automático do feed e conclua a análise inicial no Blogger selecionado antes de preparar o pacote para Claude.',
+        monitoring: { expected_blogs: 1, monitored_blogs: monitoredBlogs.length, blogs_pending: pending }
       });
     }
 
@@ -1511,15 +1741,15 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
       `SELECT p.id::text AS id,p.blog_id::text AS blog_id,b.name AS blog_name,b.url AS blog_url,
               p.title,p.url,p.content_html,p.updated_at,p.labels,'article'::text AS document_type
        FROM posts p JOIN blogs b ON b.id=p.blog_id AND b.user_id=p.user_id
-       WHERE p.user_id=$1
+       WHERE p.user_id=$1 AND p.blog_id=$2
        UNION ALL
        SELECT pg.id::text AS id,pg.blog_id::text AS blog_id,b.name AS blog_name,b.url AS blog_url,
               pg.title,pg.url,pg.content_html,pg.updated_at,pg.labels,'page'::text AS document_type
        FROM pages pg JOIN blogs b ON b.id=pg.blog_id AND b.user_id=pg.user_id
-       WHERE pg.user_id=$1
+       WHERE pg.user_id=$1 AND pg.blog_id=$2
        ORDER BY updated_at DESC NULLS LAST
        LIMIT 5000`,
-      [req.user.id]
+      [req.user.id, targetBlog.id]
     );
     const corpus = corpusResult.rows.map(item => ({
       ...item,
@@ -1528,12 +1758,25 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
     }));
     const { buildEditorialBrief } = await import('./editorial-brief.js');
     const brief = buildEditorialBrief({ corpus, query: topic, limit: 20 });
-    const pkg = buildClaudeEditorialPackage({ topic, contentType, targetBlog, blogs, brief, sources });
+    let architecture = null;
+    const architectureSchema = await query("SELECT to_regclass('public.editorial_html_architecture_versions') IS NOT NULL AS ready");
+    if (architectureSchema.rows[0]?.ready) {
+      const activeArchitecture = await query(
+        `SELECT version_no,content_type,structure,inventory
+         FROM editorial_html_architecture_versions
+         WHERE user_id=$1 AND is_active=TRUE
+           AND content_type IN ('both',$2)
+         ORDER BY (content_type=$2) DESC,version_no DESC LIMIT 1`,
+        [req.user.id, contentType]
+      );
+      architecture = activeArchitecture.rows[0] || null;
+    }
+    const pkg = buildClaudeEditorialPackage({ topic, contentType, targetBlog, blogs: [targetBlog], brief, sources, architecture, researchContext: req.body?.researchContext });
     res.setHeader('Cache-Control', 'no-store');
     return res.json({
       package: pkg,
-      catalog: { blogs: blogs.length, documents: corpus.length, blogs_needing_sync: readiness.blogs_needing_sync, sync: readiness.sync },
-      editorial_warning: 'Os nove blogs estão sincronizados nos últimos 7 dias. Revise os conteúdos relacionados antes de enviar ao Claude.'
+      catalog: { blogs: 1, selected_blog: { id: String(targetBlog.id), name: targetBlog.name, url: targetBlog.url }, documents: corpus.length, blogs_needing_sync: readiness.blogs_needing_sync, sync: readiness.sync },
+      editorial_warning: 'A análise considera somente artigos e páginas do Blogger selecionado. Revise os conteúdos relacionados antes de enviar ao Claude.'
     });
   } catch (error) { next(error); }
 });
@@ -1543,9 +1786,36 @@ router.post('/editorial/validate-claude-response', currentUser, requireCsrf, asy
     const result = validateClaudeEditorialResponse(req.body?.response);
     res.setHeader('Cache-Control', 'no-store');
     if (!result.valid) return res.status(422).json(result);
-    const preview = buildEditorialDraft(result.content);
     const draftId = req.body?.draftId == null ? null : parsePositiveBigIntId(req.body.draftId);
     if (req.body?.draftId != null && !draftId) return res.status(400).json({ error: 'invalid_draft_id' });
+    let architecture = null;
+    if (draftId) {
+      const pinnedArchitecture = await query('SELECT a.id,a.version_no,a.content_type,a.structure,a.inventory FROM editorial_drafts d LEFT JOIN editorial_html_architecture_versions a ON a.id=d.html_architecture_version_id AND a.user_id=d.user_id WHERE d.id=$1 AND d.user_id=$2', [draftId, req.user.id]);
+      if (!pinnedArchitecture.rowCount) return res.status(404).json({ error: 'editorial_draft_not_found' });
+      architecture = pinnedArchitecture.rows[0]?.id ? pinnedArchitecture.rows[0] : null;
+    } else {
+      const activeArchitecture = await query('SELECT id,version_no,content_type,structure,inventory FROM editorial_html_architecture_versions WHERE user_id=$1 AND is_active=TRUE AND content_type IN (\'both\',$2) ORDER BY (content_type=$2) DESC,version_no DESC LIMIT 1', [req.user.id, result.content.content_type]);
+      architecture = activeArchitecture.rows[0] || null;
+    }
+    const preview = buildEditorialDraft(result.content, { architecture });
+    const customCss = typeof req.body?.customCss === 'string' ? req.body.customCss : '';
+    const customCssPosition = req.body?.customCssPosition ?? 'final';
+    if (!['start', 'below_hero', 'final'].includes(customCssPosition)) {
+      return res.status(400).json({ error: 'invalid_editorial_css_position' });
+    }
+    if (customCss.length > 50000) return res.status(400).json({ error: 'editorial_css_too_large' });
+    let positionedPreview;
+    try {
+      positionedPreview = applyEditorialDraftCss(preview.renderedHtml, customCss, customCssPosition);
+    } catch (error) {
+      if (String(error?.message).startsWith('editorial_css_below_hero_requires_hero')) {
+        return res.status(409).json({ error: 'editorial_css_below_hero_requires_hero', message: 'A opção Embaixo do Hero exige uma imagem Hero identificada e confirmada na arquitetura deste conteúdo.' });
+      }
+      if (String(error?.message).startsWith('invalid_editorial_draft_css')) {
+        return res.status(422).json({ error: 'invalid_editorial_draft_css', message: 'O CSS específico não passou pela validação de segurança.' });
+      }
+      throw error;
+    }
     let library = null;
     if (draftId) {
       const pinned = await query(
@@ -1573,14 +1843,17 @@ router.post('/editorial/validate-claude-response', currentUser, requireCsrf, asy
       preview: {
         title: preview.title,
         contentType: preview.contentType,
-        renderedHtml: preview.renderedHtml,
+        renderedHtml: positionedPreview.html,
+        customCssPosition: positionedPreview.position,
         structuredData: preview.structuredData,
         metaDescription: preview.metaDescription,
         excerpt: preview.excerpt,
         globalCss: cssValidation.assets.css,
         designTokensCss: renderEditorialDesignTokens(library?.design_tokens || {}),
         assetLibraryVersionId: library?.id || null,
-        assetLibraryVersionNo: library?.version_no || null
+        assetLibraryVersionNo: library?.version_no || null,
+        htmlArchitectureVersionId: architecture?.id || null,
+        htmlArchitectureVersionNo: architecture?.version_no || null
       }
     });
   } catch (error) { next(error); }
@@ -1594,8 +1867,10 @@ async function requireEditorialDraftSchema(res) {
     to_regclass('public.editorial_draft_versions') IS NOT NULL AS versions_ready,
     EXISTS(SELECT 1 FROM information_schema.columns
       WHERE table_schema='public' AND table_name='editorial_drafts' AND column_name='custom_css') AS assets_ready,
-    EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='editorial_drafts' AND column_name='asset_library_version_id') AS library_ready`);
-  if (result.rows[0]?.ready === true && result.rows[0]?.versions_ready === true && result.rows[0]?.assets_ready === true && result.rows[0]?.library_ready === true) return true;
+    EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='editorial_drafts' AND column_name='asset_library_version_id') AS library_ready,
+    EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='editorial_drafts' AND column_name='html_architecture_version_id') AS architecture_ready,
+    EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='editorial_drafts' AND column_name='custom_css_position') AS css_position_ready`);
+  if (result.rows[0]?.ready === true && result.rows[0]?.versions_ready === true && result.rows[0]?.assets_ready === true && result.rows[0]?.library_ready === true && result.rows[0]?.architecture_ready === true && result.rows[0]?.css_position_ready === true) return true;
   res.status(503).json({
     error: 'editorial_drafts_migration_pending',
     message: 'A biblioteca de rascunhos ainda está sendo preparada. Nenhum conteúdo foi salvo.'
@@ -1612,10 +1887,14 @@ router.post('/editorial/drafts', currentUser, requireCsrf, async (req, res, next
     if (!blogId) return res.status(400).json({ error: 'valid_blog_id_required' });
     const validation = validateClaudeEditorialResponse(req.body?.content);
     if (!validation.valid) return res.status(422).json({ error: 'invalid_editorial_content', details: validation.errors });
-    const draft = buildEditorialDraft(validation.content);
+    let draft = null;
     const customCss = typeof req.body?.customCss === 'string' ? req.body.customCss : '';
     const customJs = typeof req.body?.customJs === 'string' ? req.body.customJs : '';
+    const customCssPosition = req.body?.customCssPosition ?? 'final';
+    if (!['start', 'below_hero', 'final'].includes(customCssPosition)) return res.status(400).json({ error: 'invalid_editorial_css_position' });
     if (customCss.length > 50000) return res.status(400).json({ error: 'editorial_css_too_large' });
+    const customCssValidation = validateGlobalEditorialAssets({ css: customCss });
+    if (!customCssValidation.valid) return res.status(422).json({ error: 'invalid_editorial_css', details: customCssValidation.errors });
     if (customJs.length > 30000) return res.status(400).json({ error: 'editorial_js_too_large' });
 
     client = await pool.connect();
@@ -1645,23 +1924,32 @@ router.post('/editorial/drafts', currentUser, requireCsrf, async (req, res, next
     }
     const libraryVersionId = selectedLibrary.rows[0]?.id || null;
     const libraryVersionNo = selectedLibrary.rows[0]?.version_no || null;
+    const requestedArchitectureVersionId = req.body?.htmlArchitectureVersionId == null ? null : parsePositiveBigIntId(req.body.htmlArchitectureVersionId);
+    if (req.body?.htmlArchitectureVersionId != null && !requestedArchitectureVersionId) { await client.query('ROLLBACK'); transactionOpen = false; return res.status(400).json({ error: 'invalid_html_architecture_version_id' }); }
+    const selectedArchitecture = requestedArchitectureVersionId ? await client.query('SELECT id,version_no,content_type,structure,inventory FROM editorial_html_architecture_versions WHERE user_id=$1 AND id=$2 AND content_type IN (\'both\',$3)', [req.user.id, requestedArchitectureVersionId, validation.content.content_type]) : { rows: [], rowCount: 0 };
+    if (requestedArchitectureVersionId && !selectedArchitecture.rowCount) { await client.query('ROLLBACK'); transactionOpen = false; return res.status(409).json({ error: 'html_architecture_version_not_available' }); }
+    const architecture = selectedArchitecture.rows[0] || null;
+    draft = buildEditorialDraft(validation.content, { architecture });
+    const architectureVersionId = architecture?.id || null;
+    const architectureVersionNo = architecture?.version_no || null;
     const saved = await client.query(
       `INSERT INTO editorial_drafts(
          user_id,blog_id,content_type,title,slug_suggestion,meta_description,excerpt,
-         content_json,rendered_html,sources,internal_link_suggestions,editorial_notes,custom_css,custom_js,asset_library_version_id
-       ) VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10::jsonb,$11::jsonb,$12::jsonb,$13,$14,$15)
-       RETURNING id,blog_id,content_type,title,status,asset_library_version_id,created_at,updated_at`,
+         content_json,rendered_html,sources,internal_link_suggestions,editorial_notes,custom_css,custom_js,custom_css_position,asset_library_version_id,html_architecture_version_id
+       ) VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10::jsonb,$11::jsonb,$12::jsonb,$13,$14,$15,$16,$17)
+       RETURNING id,blog_id,content_type,title,status,asset_library_version_id,html_architecture_version_id,created_at,updated_at`,
       [req.user.id, blogId, draft.contentType, draft.title, draft.slugSuggestion,
        draft.metaDescription, draft.excerpt, JSON.stringify(draft.content), draft.renderedHtml,
        JSON.stringify(draft.sources), JSON.stringify(draft.internalLinkSuggestions),
-       JSON.stringify(draft.editorialNotes), customCss, customJs, libraryVersionId]
+       JSON.stringify(draft.editorialNotes), customCss, customJs, customCssPosition, libraryVersionId, architectureVersionId]
     );
     const initialSnapshot = {
       content_type: draft.contentType, title: draft.title, slug_suggestion: draft.slugSuggestion,
       meta_description: draft.metaDescription, excerpt: draft.excerpt,
       content_json: draft.content, rendered_html: draft.renderedHtml,
-      custom_css: customCss, custom_js: customJs,
+      custom_css: customCss, custom_js: customJs, custom_css_position: customCssPosition,
       asset_library_version_id: libraryVersionId, asset_library_version_no: libraryVersionNo,
+      html_architecture_version_id: architectureVersionId, html_architecture_version_no: architectureVersionNo,
       sources: draft.sources,
       internal_link_suggestions: draft.internalLinkSuggestions, editorial_notes: draft.editorialNotes
     };
@@ -1698,41 +1986,53 @@ router.put('/editorial/drafts/:id', currentUser, requireCsrf, async (req, res, n
     if (!id) return res.status(400).json({ error: 'invalid_draft_id' });
     const validation = validateClaudeEditorialResponse(req.body?.content);
     if (!validation.valid) return res.status(422).json({ error: 'invalid_editorial_content', details: validation.errors });
-    const draft = buildEditorialDraft(validation.content);
+    let draft = null;
     const customCss = typeof req.body?.customCss === 'string' ? req.body.customCss : '';
     const customJs = typeof req.body?.customJs === 'string' ? req.body.customJs : '';
+    const customCssPosition = req.body?.customCssPosition ?? 'final';
+    if (!['start', 'below_hero', 'final'].includes(customCssPosition)) return res.status(400).json({ error: 'invalid_editorial_css_position' });
     if (customCss.length > 50000) return res.status(400).json({ error: 'editorial_css_too_large' });
+    const customCssValidation = validateGlobalEditorialAssets({ css: customCss });
+    if (!customCssValidation.valid) return res.status(422).json({ error: 'invalid_editorial_css', details: customCssValidation.errors });
     if (customJs.length > 30000) return res.status(400).json({ error: 'editorial_js_too_large' });
 
     client = await pool.connect();
     await client.query('BEGIN');
     transactionOpen = true;
     const owned = await client.query(
-      "SELECT id,asset_library_version_id FROM editorial_drafts WHERE id=$1 AND user_id=$2 AND status='draft' FOR UPDATE",
+      "SELECT id,asset_library_version_id,html_architecture_version_id FROM editorial_drafts WHERE id=$1 AND user_id=$2 AND status='draft' FOR UPDATE",
       [id, req.user.id]
     );
     if (!owned.rowCount) {
       await client.query('ROLLBACK'); transactionOpen = false;
       return res.status(404).json({ error: 'editorial_draft_not_found' });
     }
+    let architecture = null;
+    if (owned.rows[0].html_architecture_version_id) {
+      const pinnedArchitecture = await client.query('SELECT id,version_no,content_type,structure,inventory FROM editorial_html_architecture_versions WHERE id=$1 AND user_id=$2 AND content_type IN (\'both\',$3)', [owned.rows[0].html_architecture_version_id, req.user.id, validation.content.content_type]);
+      if (!pinnedArchitecture.rowCount) { await client.query('ROLLBACK'); transactionOpen = false; return res.status(409).json({ error: 'pinned_html_architecture_scope_mismatch' }); }
+      architecture = pinnedArchitecture.rows[0];
+    }
+    draft = buildEditorialDraft(validation.content, { architecture });
     const updated = await client.query(
       `UPDATE editorial_drafts SET
          content_type=$1,title=$2,slug_suggestion=$3,meta_description=$4,excerpt=$5,
          content_json=$6::jsonb,rendered_html=$7,sources=$8::jsonb,
          internal_link_suggestions=$9::jsonb,editorial_notes=$10::jsonb,
-         custom_css=$11,custom_js=$12,updated_at=now()
-       WHERE id=$13 AND user_id=$14 AND status='draft'
+         custom_css=$11,custom_js=$12,custom_css_position=$13,updated_at=now()
+       WHERE id=$14 AND user_id=$15 AND status='draft'
        RETURNING id,blog_id,content_type,title,status,created_at,updated_at`,
       [draft.contentType,draft.title,draft.slugSuggestion,draft.metaDescription,draft.excerpt,
        JSON.stringify(draft.content),draft.renderedHtml,JSON.stringify(draft.sources),
        JSON.stringify(draft.internalLinkSuggestions),JSON.stringify(draft.editorialNotes),
-       customCss,customJs,id,req.user.id]
+       customCss,customJs,customCssPosition,id,req.user.id]
     );
     const snapshot = {
       content_type:draft.contentType,title:draft.title,slug_suggestion:draft.slugSuggestion,
       meta_description:draft.metaDescription,excerpt:draft.excerpt,content_json:draft.content,
-      rendered_html:draft.renderedHtml,custom_css:customCss,custom_js:customJs,
+      rendered_html:draft.renderedHtml,custom_css:customCss,custom_js:customJs,custom_css_position:customCssPosition,
       asset_library_version_id:owned.rows[0].asset_library_version_id,
+      html_architecture_version_id:owned.rows[0].html_architecture_version_id,
       sources:draft.sources,internal_link_suggestions:draft.internalLinkSuggestions,
       editorial_notes:draft.editorialNotes
     };
@@ -1764,7 +2064,7 @@ router.get('/editorial/drafts', currentUser, async (req, res, next) => {
   try {
     if (!await requireEditorialDraftSchema(res)) return;
     const result = await query(
-      `SELECT d.id,d.blog_id,b.name AS blog_name,d.content_type,d.title,d.status,
+      `SELECT d.id,d.blog_id,b.name AS blog_name,d.content_type,d.title,d.status,d.html_architecture_version_id,
               d.created_at,d.updated_at
        FROM editorial_drafts d JOIN blogs b ON b.id=d.blog_id AND b.user_id=d.user_id
        WHERE d.user_id=$1 AND d.status='draft'
@@ -1806,7 +2106,7 @@ router.get('/editorial/drafts/:id', currentUser, async (req, res, next) => {
     const result = await query(
       `SELECT d.id,d.blog_id,b.name AS blog_name,b.url AS blog_url,d.content_type,d.title,
               d.slug_suggestion,d.meta_description,d.excerpt,d.content_json,d.rendered_html,
-              d.sources,d.internal_link_suggestions,d.editorial_notes,d.custom_css,d.custom_js,d.asset_library_version_id,d.status,d.created_at,d.updated_at
+              d.sources,d.internal_link_suggestions,d.editorial_notes,d.custom_css,d.custom_js,d.custom_css_position,d.asset_library_version_id,d.html_architecture_version_id,d.status,d.created_at,d.updated_at
        FROM editorial_drafts d JOIN blogs b ON b.id=d.blog_id AND b.user_id=d.user_id
        WHERE d.id=$1 AND d.user_id=$2`,
       [id, req.user.id]
@@ -1815,6 +2115,106 @@ router.get('/editorial/drafts/:id', currentUser, async (req, res, next) => {
     res.setHeader('Cache-Control', 'no-store');
     return res.json({ draft: result.rows[0] });
   } catch (error) { next(error); }
+});
+
+// Read-only manual export bundle. It never calls Blogger or publishes content.
+router.get('/editorial/drafts/:id/export', currentUser, async (req, res, next) => {
+  try {
+    if (!await requireEditorialDraftSchema(res)) return;
+    const id = parsePositiveBigIntId(req.params.id);
+    if (!id) return res.status(400).json({ error: 'invalid_draft_id' });
+    const result = await query(
+      `SELECT d.id,d.blog_id,d.content_type,d.title,d.slug_suggestion,d.rendered_html,
+              d.content_json,d.html_architecture_version_id,
+              d.custom_css,d.custom_js,d.custom_css_position,d.asset_library_version_id
+       FROM editorial_drafts d
+       WHERE d.id=$1 AND d.user_id=$2`,
+      [id, req.user.id]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: 'editorial_draft_not_found' });
+    const draft = result.rows[0];
+    let architecture = null;
+    if (draft.html_architecture_version_id) {
+      const pinnedArchitecture = await query(
+        `SELECT id,version_no,content_type,structure,inventory
+         FROM editorial_html_architecture_versions
+         WHERE id=$1 AND user_id=$2`,
+        [draft.html_architecture_version_id, req.user.id]
+      );
+      if (!pinnedArchitecture.rowCount) return res.status(409).json({ error: 'pinned_html_architecture_unavailable' });
+      architecture = pinnedArchitecture.rows[0];
+    }
+    let mediaResult = { rows: [] };
+    try {
+      mediaResult = await query(
+        `SELECT DISTINCT ON (slot) id,slot,public_url,mime_type,width,height,alt_text,slot_confirmed
+         FROM editorial_media_assets
+         WHERE user_id=$1 AND blog_id=$2 AND draft_id=$3 AND status='ready'
+         ORDER BY slot,created_at DESC,id DESC`,
+        [req.user.id, draft.blog_id, id]
+      );
+    } catch (mediaSchemaError) {
+      if (mediaSchemaError?.code === '42P01') {
+        mediaResult = { rows: [] };
+      } else if (mediaSchemaError?.code === '42703') {
+        const legacyMedia = await query(
+          `SELECT DISTINCT ON (slot) id,slot,public_url,mime_type,width,height,alt_text
+           FROM editorial_media_assets
+           WHERE user_id=$1 AND blog_id=$2 AND draft_id=$3 AND status='ready'
+           ORDER BY slot,created_at DESC,id DESC`,
+          [req.user.id, draft.blog_id, id]
+        );
+        mediaResult = { rows: legacyMedia.rows.map(asset => ({ ...asset, slot_confirmed: false })) };
+      } else {
+        throw mediaSchemaError;
+      }
+    }
+    const mediaAssets = {};
+    for (const media of mediaResult.rows) {
+      mediaAssets[media.slot] = {
+        assetId: 'media_asset_' + media.id,
+        publicUrl: media.public_url,
+        alt: media.alt_text,
+        width: media.width,
+        height: media.height,
+        slotConfirmed: media.slot_confirmed === true
+      };
+    }
+    if (Object.keys(mediaAssets).length) {
+      const rebuilt = buildEditorialDraft(draft.content_json, { architecture, mediaAssets });
+      if (rebuilt.mediaWarnings.length) {
+        return res.status(409).json({ error: 'editorial_media_slot_not_resolved', warnings: rebuilt.mediaWarnings });
+      }
+      draft.rendered_html = rebuilt.renderedHtml;
+    }
+    let assets = null;
+    if (draft.asset_library_version_id) {
+      const pinned = await query(
+        `SELECT id,version_no,css,js,design_tokens
+         FROM editorial_asset_library_versions
+         WHERE id=$1 AND user_id=$2`,
+        [draft.asset_library_version_id, req.user.id]
+      );
+      if (!pinned.rowCount) return res.status(409).json({ error: 'pinned_asset_library_version_unavailable' });
+      assets = pinned.rows[0];
+    }
+    const bundle = buildEditorialExportBundle({ draft, assets });
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ ok: true, bundle });
+  } catch (error) {
+    if (String(error.message || '').startsWith('invalid_pinned_global_assets:') ||
+        String(error.message || '').startsWith('invalid_legacy_draft_assets:') ||
+        String(error.message || '').startsWith('invalid_editorial_draft_css:')) {
+      return res.status(409).json({ error: 'editorial_export_assets_invalid', message: error.message });
+    }
+    if (error.message === 'editorial_css_below_hero_requires_hero') {
+      return res.status(409).json({ error: 'editorial_css_below_hero_requires_hero', message: 'A opção Embaixo do Hero exige uma imagem Hero confirmada neste rascunho. Escolha Final do HTML ou adicione/ confirme o Hero.' });
+    }
+    if (error?.code === '42P01' || error?.code === '42703') {
+      return res.status(503).json({ error: 'editorial_media_schema_pending' });
+    }
+    next(error);
+  }
 });
 
 router.get('/catalog', currentUser, async (req, res, next) => {
@@ -2188,36 +2588,79 @@ router.get('/blogs', currentUser, async (req, res, next) => {
     const saved = [];
 
     for (const b of blogs) {
-      const r = await query(
-        `INSERT INTO blogs(
-          user_id,
-          blogger_blog_id,
-          name,
-          url
-        )
-        VALUES($1,$2,$3,$4)
-        ON CONFLICT(user_id,blogger_blog_id)
-        DO UPDATE SET
-          name=EXCLUDED.name,
-          url=EXCLUDED.url
-        RETURNING id,blogger_blog_id,name,url`,
-        [
-          req.user.id,
-          b.blogger_blog_id,
-          b.name,
-          b.url
-        ]
+      const result = await query(
+        `INSERT INTO blogs(user_id,blogger_blog_id,name,url)
+         VALUES($1,$2,$3,$4)
+         ON CONFLICT(user_id,blogger_blog_id)
+         DO UPDATE SET name=EXCLUDED.name,url=EXCLUDED.url
+         RETURNING id,blogger_blog_id,name,url`,
+        [req.user.id, b.blogger_blog_id, b.name, b.url]
       );
-
-      saved.push(r.rows[0]);
+      saved.push(result.rows[0]);
     }
 
-    res.json({ blogs: saved });
-  } catch (e) {
-    next(e);
+    const selected = await query(
+      'SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$1 LIMIT 1',
+      [req.user.id]
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({
+      blogs: saved,
+      selectedBlogId: selected.rows[0]?.blog_id ? String(selected.rows[0].blog_id) : null
+    });
+  } catch (error) {
+    if (error.code === '42P01') {
+      return res.status(503).json({ error: 'selected_blog_schema_pending' });
+    }
+    next(error);
   }
 });
 
+router.put('/blogs/selected', currentUser, requireCsrf, async (req, res, next) => {
+  try {
+    const blogId = String(req.body?.blogId || '');
+    if (!/^[1-9]\d*$/.test(blogId)) {
+      return res.status(400).json({ error: 'invalid_blog_id' });
+    }
+    const owned = await query(
+      'SELECT id FROM blogs WHERE id=$1 AND user_id=$2 LIMIT 1',
+      [blogId, req.user.id]
+    );
+    if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
+
+    const selected = await query(
+      `INSERT INTO editorial_selected_blogs(user_id,blog_id)
+       VALUES($1,$2)
+       ON CONFLICT(user_id) DO UPDATE
+       SET blog_id=EXCLUDED.blog_id,updated_at=now()
+       RETURNING blog_id`,
+      [req.user.id, blogId]
+    );
+
+    // Revoke old-blog grants permanently. Token validation also compares the
+    // current selection, so a selection change fails closed immediately.
+    await query(
+      `UPDATE editorial_mcp_refresh_tokens
+       SET revoked_at=COALESCE(revoked_at,now())
+       WHERE user_id=$1 AND blog_id<>$2 AND revoked_at IS NULL`,
+      [req.user.id, blogId]
+    );
+    await query(
+      `UPDATE editorial_mcp_access_tokens
+       SET revoked_at=COALESCE(revoked_at,now())
+       WHERE user_id=$1 AND blog_id<>$2 AND revoked_at IS NULL`,
+      [req.user.id, blogId]
+    );
+
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ selectedBlogId: String(selected.rows[0].blog_id), reauthorizationRequiredForPreviousBlog: true });
+  } catch (error) {
+    if (error.code === '42P01') {
+      return res.status(503).json({ error: 'selected_blog_schema_pending' });
+    }
+    next(error);
+  }
+});
 
 
 /*
@@ -2230,10 +2673,19 @@ router.get('/blogs/:blogId/feed-monitor', currentUser, async (req, res, next) =>
       return res.status(400).json({ error: 'invalid_blog_id' });
     }
     const owned = await query(
-      'SELECT id,name FROM blogs WHERE id=$1 AND user_id=$2',
+      `SELECT b.id,b.name
+       FROM blogs b
+       JOIN editorial_selected_blogs selected
+         ON selected.user_id=b.user_id AND selected.blog_id=b.id
+       WHERE b.id=$1 AND b.user_id=$2`,
       [req.params.blogId, req.user.id]
     );
-    if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
+    if (!owned.rowCount) {
+      const exists = await query('SELECT 1 FROM blogs WHERE id=$1 AND user_id=$2', [req.params.blogId, req.user.id]);
+      return exists.rowCount
+        ? res.status(409).json({ error: 'blog_not_selected' })
+        : res.status(404).json({ error: 'blog_not_found' });
+    }
     const state = await query(
       `SELECT event_type, created_at FROM audit_events
        WHERE user_id=$1 AND details->>'blogId'=$2
@@ -2254,7 +2706,10 @@ router.get('/blogs/:blogId/feed-monitor', currentUser, async (req, res, next) =>
       lastChangedAt: state.rows[0]?.created_at || null,
       lastCheck: lastCheck.rows[0] || null
     });
-  } catch (e) { next(e); }
+  } catch (e) {
+    if (e?.code === '42P01') return res.status(503).json({ error: 'selected_blog_schema_pending' });
+    next(e);
+  }
 });
 
 router.post('/blogs/:blogId/feed-monitor', currentUser, requireCsrf, async (req, res, next) => {
@@ -2265,10 +2720,19 @@ router.post('/blogs/:blogId/feed-monitor', currentUser, requireCsrf, async (req,
     const enabled = req.body?.enabled;
     if (typeof enabled !== 'boolean') return res.status(400).json({ error: 'enabled_boolean_required' });
     const owned = await query(
-      'SELECT id FROM blogs WHERE id=$1 AND user_id=$2',
+      `SELECT b.id
+       FROM blogs b
+       JOIN editorial_selected_blogs selected
+         ON selected.user_id=b.user_id AND selected.blog_id=b.id
+       WHERE b.id=$1 AND b.user_id=$2`,
       [req.params.blogId, req.user.id]
     );
-    if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
+    if (!owned.rowCount) {
+      const exists = await query('SELECT 1 FROM blogs WHERE id=$1 AND user_id=$2', [req.params.blogId, req.user.id]);
+      return exists.rowCount
+        ? res.status(409).json({ error: 'blog_not_selected' })
+        : res.status(404).json({ error: 'blog_not_found' });
+    }
     await audit(req.user.id, enabled ? 'feed_monitoring_enabled' : 'feed_monitoring_disabled', {
       blogId: String(req.params.blogId),
       source: 'user_toggle'
@@ -2279,7 +2743,10 @@ router.post('/blogs/:blogId/feed-monitor', currentUser, requireCsrf, async (req,
     res.json({ enabled, checks, message: enabled
       ? 'Monitoramento ativado. A análise será repetida nas próximas sincronizações do Blogger.'
       : 'Monitoramento pausado. Nenhuma nova análise automática será iniciada.' });
-  } catch (e) { next(e); }
+  } catch (e) {
+    if (e?.code === '42P01') return res.status(503).json({ error: 'selected_blog_schema_pending' });
+    next(e);
+  }
 });
 
 /*
@@ -2345,114 +2812,7 @@ router.get(
 );
 
 
-router.post(
-  '/blogs/:blogId/sync',
-  currentUser,
-  requireCsrf,
-  async (req, res, next) => {
-    try {
-      const owned = await query(
-        `SELECT id,blogger_blog_id
-         FROM blogs
-         WHERE id=$1 AND user_id=$2`,
-        [
-          req.params.blogId,
-          req.user.id
-        ]
-      );
-
-      if (!owned.rowCount) {
-        return res.status(404).json({
-          error: 'blog_not_found'
-        });
-      }
-
-      const auth = await authForUser(req.user.id);
-
-      const posts = await listPosts(
-        auth,
-        owned.rows[0].blogger_blog_id
-      );
-
-      const client = await pool.connect();
-
-      try {
-        await client.query('BEGIN');
-
-        for (const p of posts) {
-          await client.query(
-            `INSERT INTO posts(
-              user_id,
-              blog_id,
-              blogger_post_id,
-              title,
-              url,
-              content_html,
-              content_text,
-              labels,
-              updated_at
-            )
-            VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)
-            ON CONFLICT(
-              user_id,
-              blog_id,
-              blogger_post_id
-            )
-            DO UPDATE SET
-              title=EXCLUDED.title,
-              url=EXCLUDED.url,
-              content_html=EXCLUDED.content_html,
-              content_text=EXCLUDED.content_text,
-              labels=EXCLUDED.labels,
-              updated_at=EXCLUDED.updated_at`,
-            [
-              req.user.id,
-              owned.rows[0].id,
-              p.blogger_post_id,
-              p.title,
-              p.url,
-              p.content_html,
-              stripHtml(p.content_html),
-              p.labels,
-              p.updated_at
-            ]
-          );
-        }
-
-        await client.query(
-          `UPDATE blogs
-           SET synced_at=now()
-           WHERE id=$1 AND user_id=$2`,
-          [
-            owned.rows[0].id,
-            req.user.id
-          ]
-        );
-
-        await client.query('COMMIT');
-      } catch (e) {
-        await client.query('ROLLBACK');
-        throw e;
-      } finally {
-        client.release();
-      }
-
-      const feedChecks = await runEnabledFeedChecks(req.user.id, owned.rows[0].id);
-
-      await audit(req.user.id, 'blog_synced', {
-        blogId: owned.rows[0].id,
-        posts: posts.length
-      });
-
-      res.json({
-        synced: posts.length
-      });
-    } catch (e) {
-      next(e);
-    }
-  }
-);
-
+// Legacy duplicate /blogs/:blogId/sync handler removed; all sync requests use the selected-blog guarded route above.
 
 // Read-only, tenant-scoped cross-blog analysis. No Blogger content is modified.
 router.post(
@@ -3393,6 +3753,123 @@ router.post(
     }
   }
 );
+
+
+const editorialArchitectureSchemaReady = async () => {
+  const result = await query("SELECT to_regclass('public.editorial_html_architecture_versions') IS NOT NULL AS ready");
+  return Boolean(result.rows[0]?.ready);
+};
+
+// Read the active structure and its version history; source HTML is never returned or stored.
+router.get('/editorial/html-architecture', currentUser, async (req, res, next) => {
+  try {
+    if (!await editorialArchitectureSchemaReady()) return res.status(503).json({ error: 'editorial_html_architecture_migration_pending' });
+    const [active, versions] = await Promise.all([
+      query(`SELECT id,version_no,content_type,structure,inventory,structure_sha256,created_at
+             FROM editorial_html_architecture_versions WHERE user_id=$1 AND is_active=TRUE
+             ORDER BY CASE content_type WHEN 'article' THEN 1 WHEN 'page' THEN 2 ELSE 3 END`, [req.user.id]),
+      query(`SELECT id,version_no,content_type,is_active,created_at
+             FROM editorial_html_architecture_versions WHERE user_id=$1
+             ORDER BY version_no DESC LIMIT 20`, [req.user.id])
+    ]);
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ active: active.rows[0] || null, active_by_scope: Object.fromEntries(active.rows.map(row => [row.content_type, row])), versions: versions.rows, source_html_stored: false, sharedAcrossConnectedBlogs: true });
+  } catch (error) { next(error); }
+});
+
+router.post('/editorial/html-architecture/analyze', currentUser, requireCsrf, async (req, res, next) => {
+  try {
+    const result = extractEditorialArchitecture({ html: req.body?.html, contentType: req.body?.contentType });
+    const extractedAssets = extractEmbeddedEditorialAssets({ html: req.body?.html });
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ architecture: result, extractedAssets, message: 'Estrutura e blocos CSS/JavaScript incorporados extraídos em memória. O HTML original e os textos editoriais não foram armazenados.' });
+  } catch (error) {
+    const known = ['html_template_required','html_template_too_large','html_template_too_many_elements','html_template_too_deep'];
+    if (known.includes(error.message)) return res.status(400).json({ error: error.message });
+    next(error);
+  }
+});
+
+router.post('/editorial/html-architecture', currentUser, requireCsrf, async (req, res, next) => {
+  let client;
+  try {
+    if (!await editorialArchitectureSchemaReady()) return res.status(503).json({ error: 'editorial_html_architecture_migration_pending' });
+    // Re-extract on the server; never trust a structure sent by the browser.
+    const architecture = extractEditorialArchitecture({ html: req.body?.html, contentType: req.body?.contentType });
+    const extractedAssets = extractEmbeddedEditorialAssets({ html: req.body?.html });
+    const hasEmbeddedAssets = Boolean(extractedAssets.css || extractedAssets.js);
+    const cssValidation = extractedAssets.css
+      ? validateGlobalEditorialAssets({ css: extractedAssets.css, js: '', design_tokens: {} })
+      : { valid: true, errors: [], assets: { css: '', js: '', design_tokens: {} } };
+    const jsValidation = extractedAssets.js
+      ? validateGlobalEditorialAssets({ css: '', js: extractedAssets.js, design_tokens: {} })
+      : { valid: true, errors: [], assets: { css: '', js: '', design_tokens: {} } };
+    client = await pool.connect();
+    await client.query('BEGIN');
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('editorial-html-architecture'), hashtext($1))", [String(req.user.id)]);
+    await client.query('UPDATE editorial_html_architecture_versions SET is_active=FALSE WHERE user_id=$1 AND content_type=$2 AND is_active=TRUE', [req.user.id, architecture.content_type]);
+    const saved = await client.query(
+      `INSERT INTO editorial_html_architecture_versions
+         (user_id,version_no,content_type,structure,inventory,structure_sha256,is_active)
+       SELECT $1,COALESCE(MAX(version_no),0)+1,$2,$3::jsonb,$4::jsonb,$5,TRUE
+       FROM editorial_html_architecture_versions WHERE user_id=$1
+       RETURNING id,version_no,content_type,structure,inventory,structure_sha256,is_active,created_at`,
+      [req.user.id, architecture.content_type, JSON.stringify(architecture.structure), JSON.stringify(architecture.inventory), architecture.structure_sha256]
+    );
+    let savedAssets = null;
+    let assetSaveWarning = null;
+    if (hasEmbeddedAssets) {
+      const librarySchema = await client.query("SELECT to_regclass('public.editorial_asset_library_versions') IS NOT NULL AS ready");
+      if (librarySchema.rows[0]?.ready) {
+        await client.query("SELECT pg_advisory_xact_lock(hashtext('editorial-asset-library'), hashtext($1))", [String(req.user.id)]);
+        const currentLibrary = await client.query(
+          'SELECT css,js,design_tokens FROM editorial_asset_library_versions WHERE user_id=$1 AND is_active=TRUE LIMIT 1 FOR UPDATE',
+          [req.user.id]
+        );
+        const previous = currentLibrary.rows[0] || { css: '', js: '', design_tokens: {} };
+        const cssAccepted = Boolean(extractedAssets.css) && cssValidation.valid;
+        const jsAccepted = Boolean(extractedAssets.js) && jsValidation.valid;
+        if (cssAccepted || jsAccepted) {
+          const nextCss = cssAccepted ? cssValidation.assets.css : previous.css || '';
+          const nextJs = jsAccepted ? jsValidation.assets.js : previous.js || '';
+          const tokens = previous.design_tokens || {};
+          await client.query('UPDATE editorial_asset_library_versions SET is_active=FALSE WHERE user_id=$1 AND is_active=TRUE', [req.user.id]);
+          const library = await client.query(
+            `INSERT INTO editorial_asset_library_versions(user_id,version_no,css,js,design_tokens,is_active)
+             SELECT $1,COALESCE(MAX(version_no),0)+1,$2,$3,$4::jsonb,TRUE
+             FROM editorial_asset_library_versions WHERE user_id=$1
+             RETURNING id,version_no,is_active,created_at`,
+            [req.user.id, nextCss, nextJs, JSON.stringify(tokens)]
+          );
+          savedAssets = library.rows[0] || null;
+        }
+        const rejected = [];
+        if (extractedAssets.css && !cssValidation.valid) rejected.push('CSS: ' + cssValidation.errors.join(', '));
+        if (extractedAssets.js && !jsValidation.valid) rejected.push('JavaScript: ' + jsValidation.errors.join(', '));
+        if (rejected.length) assetSaveWarning = 'Parte dos códigos extraídos ficou fora da biblioteca por segurança: ' + rejected.join('; ') + '. A arquitetura foi salva; revise os campos globais.';
+      } else {
+        assetSaveWarning = 'Biblioteca global indisponível: migração de CSS/JavaScript pendente.';
+      }
+    }
+    await client.query('COMMIT');
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(201).json({
+      ok: true,
+      active: saved.rows[0],
+      extractedAssetsSummary: { cssBlocks: extractedAssets.css_block_count, jsBlocks: extractedAssets.js_block_count, externalCss: extractedAssets.external_css_requires_manual_source, externalJs: extractedAssets.external_js_requires_manual_source, inlineStyleAttributes: extractedAssets.inline_style_attributes_detected },
+      globalAssets: savedAssets ? { saved: true, version_no: savedAssets.version_no } : { saved: false, warning: assetSaveWarning },
+      source_html_stored: false,
+      source_text_stored: false,
+      source_code_stored: false,
+      message: 'Arquitetura salva. Blocos incorporados foram extraídos automaticamente; CSS/JavaScript só entram na biblioteca global quando passam na validação. Arquivos externos não são baixados.'
+    });
+  } catch (error) {
+    await client?.query('ROLLBACK').catch(() => {});
+    const known = ['html_template_required','html_template_too_large','html_template_too_many_elements','html_template_too_deep'];
+    if (known.includes(error.message)) return res.status(400).json({ error: error.message });
+    next(error);
+  } finally { client?.release(); }
+});
 
 // Shared account-wide CSS/JavaScript library. Source remains inert; no execution or Blogger write occurs here.
 router.get('/editorial/asset-library', currentUser, async (req, res, next) => {

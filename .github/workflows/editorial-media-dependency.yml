@@ -1,0 +1,51 @@
+name: Resolve editorial media dependency lockfile
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feat/chatgpt-editorial-template-architecture
+    paths:
+      - package.json
+      - package-lock.json
+      - .github/workflows/editorial-media-dependency.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: editorial-media-dependency-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  lockfile-and-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout development branch
+        uses: actions/checkout@v4
+        with:
+          ref: feat/chatgpt-editorial-template-architecture
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Generate lockfile with npm
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Install exact locked dependencies including native Sharp binaries
+        run: npm ci --no-audit --no-fund
+      - name: Validate JavaScript syntax
+        run: npm run check
+      - name: Run complete test suite
+        run: npm test
+      - name: Commit generated lockfile only after all checks pass
+        run: |
+          if ! git diff --quiet -- package-lock.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package-lock.json
+            git commit -m "build(media): generate npm lockfile for Sharp"
+            git push origin HEAD:feat/chatgpt-editorial-template-architecture
+          else
+            echo "package-lock.json is already synchronized."
+          fi

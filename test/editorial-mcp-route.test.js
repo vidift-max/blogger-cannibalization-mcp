@@ -3,7 +3,20 @@ import assert from 'node:assert/strict';
 
 process.env.DATABASE_URL ||= 'postgres://test:test@127.0.0.1:5432/test';
 
-const { handleEditorialMcp } = await import('../src/editorial-mcp.js');
+const { handleEditorialMcp, syncMatchesCatalog } = await import('../src/editorial-mcp.js');
+
+test('MCP editorial catalog gate supports all blogs or one explicitly selected Blogger', () => {
+  const blogs = Array.from({ length: 9 }, (_, index) => ({ id: index + 1 }));
+  const completeSync = { discovered_blogs: 9, total_blogs: 9, successful_blogs: 9, failed_blogs: 0 };
+  assert.equal(syncMatchesCatalog(completeSync, blogs), true);
+  assert.equal(syncMatchesCatalog(completeSync, blogs.slice(0, 8)), false);
+  assert.equal(syncMatchesCatalog({ ...completeSync, successful_blogs: 8, failed_blogs: 1 }, blogs), false);
+  const selected = [{ id: 12 }];
+  const selectedSync = { total_blogs: 1, successful_blogs: 1, failed_blogs: 0, results: [{ status: 'success' }] };
+  assert.equal(syncMatchesCatalog(selectedSync, selected, '12'), true);
+  assert.equal(syncMatchesCatalog(selectedSync, selected, '13'), false);
+  assert.equal(syncMatchesCatalog(selectedSync, blogs, '12'), false);
+});
 
 function response() {
   return {
@@ -67,7 +80,7 @@ test('MCP endpoint rejects untrusted origins before bearer auth', async () => {
   });
 });
 
-test('MCP endpoint rejects missing and invalid bearer tokens', async () => {
+test('MCP endpoint remains disabled even when legacy global credentials are configured', async () => {
   await withEnv({
     MCP_EDITORIAL_TOKEN: 'secret',
     MCP_EDITORIAL_USER_ID: '42',
@@ -76,8 +89,8 @@ test('MCP endpoint rejects missing and invalid bearer tokens', async () => {
     for (const headers of [{}, { authorization: 'Bearer invalid' }]) {
       const res = response();
       await handleEditorialMcp({ method: 'POST', headers, body: {} }, res);
-      assert.equal(res.statusCode, 401);
-      assert.equal(res.headers['WWW-Authenticate'], 'Bearer');
+      assert.equal(res.statusCode, 503);
+      assert.deepEqual(res.body, { error: 'editorial_mcp_not_configured' });
     }
   });
 });

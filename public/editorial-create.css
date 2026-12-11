@@ -25,3 +25,45 @@
 .version-history-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px;border:1px solid #eaecf0;border-radius:8px;background:#fff}
 .version-history-item p{margin:0;font-size:13px;color:#475467}
 @media(max-width:600px){.version-history-item{align-items:flex-start;flex-direction:column}}
+
+.editorial-research-options{margin-top:10px;padding:14px;border:1px solid #d0d5dd;border-radius:10px;background:#f9fafb}
+.editorial-research-options label{min-width:0}
+.editorial-research-options input,.editorial-research-options select{width:100%;min-width:0;box-sizing:border-box;padding:11px;border:1px solid #d0d5dd;border-radius:8px;font:inherit;background:#fff}
+#chatgptPromptPanel{border-left:4px solid #12b76a}
+#chatgptPrompt{min-height:360px}
+@media(max-width:600px){.editorial-research-options{padding:10px}#chatgptPrompt{min-height:420px}}
+
+#htmlArchitectureLibrary select,#htmlArchitectureLibrary textarea{width:100%;box-sizing:border-box;margin:8px 0 14px;padding:12px;border:1px solid #d0d5dd;border-radius:9px;font:inherit;background:#fff}
+#htmlArchitectureLibrary textarea{font:12px/1.55 ui-monospace,monospace;min-height:220px;white-space:pre;tab-size:2}
+.architecture-actions{display:flex;gap:10px;flex-wrap:wrap}
+.architecture-preview{margin-top:14px;min-width:0}
+.architecture-preview pre{max-height:380px;overflow:auto;overflow-wrap:anywhere}
+#htmlArchitectureHistory{margin-top:12px;padding:10px;background:#f9fafb;border-radius:8px}
+@media(max-width:600px){.architecture-actions{display:grid;grid-template-columns:1fr}.architecture-actions button{width:100%}#htmlArchitectureLibrary textarea{min-height:180px}}
+
+/* Responsive preview viewport controls */
+.preview-toolbar>div{display:flex;gap:8px;flex-wrap:wrap}
+#editorialPreview{max-width:100%;box-sizing:border-box}
+@media(max-width:600px){.preview-toolbar>div{display:grid;grid-template-columns:1fr 1fr;width:100%}.preview-toolbar>div button{width:100%;padding:9px 8px;font-size:12px}}
+
+
+/* Independent Hero and inline media upload controls; remain disabled until server readiness is true. */
+.media-upload-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:16px 0}
+.media-upload-slot,.media-readiness{min-width:0;padding:16px;border:1px solid #d0d5dd;border-radius:10px;background:#f9fafb}
+.media-upload-slot h3{margin:0 0 12px;color:#101828}
+.media-upload-slot label{display:grid;gap:7px;margin:12px 0 6px;font-size:13px;font-weight:650;color:#344054}
+.media-upload-slot input[type=file],.media-upload-slot input[type=text]{width:100%;min-width:0;box-sizing:border-box;padding:10px;border:1px solid #d0d5dd;border-radius:8px;background:#fff;font:inherit}
+.media-upload-slot input:disabled,.media-upload-slot button:disabled{opacity:.55;cursor:not-allowed}
+.media-readiness{margin-top:14px}
+@media(max-width:680px){.media-upload-grid{grid-template-columns:1fr}.media-upload-slot{padding:13px}}
+
+.media-slot-confirm{display:flex!important;grid-template-columns:auto 1fr!important;align-items:flex-start;gap:9px!important;font-weight:500!important}.media-slot-confirm input{width:auto!important;margin-top:2px}
+
+
+/* Blogger-style floating create control on the editorial workspace. */
+.quick-create-fab-wrap{position:fixed;right:max(22px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));z-index:1000;display:grid;justify-items:end;gap:12px}
+.quick-create-fab{width:58px;height:58px;border:0;border-radius:50%;background:#f57c00;color:#fff;font-size:38px;line-height:1;box-shadow:0 5px 18px #0003;cursor:pointer}
+.quick-create-menu{display:grid;gap:8px;padding:10px;border:1px solid #eaecf0;border-radius:12px;background:#fff;box-shadow:0 8px 28px #0002}
+.quick-create-menu[hidden]{display:none}
+.quick-create-menu button{min-width:150px;border:0;border-radius:8px;padding:11px 14px;background:#fff7ed;color:#7c2d12;text-align:left;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.quick-create-menu button:focus-visible,.quick-create-fab:focus-visible{outline:3px solid #175cd3;outline-offset:3px}

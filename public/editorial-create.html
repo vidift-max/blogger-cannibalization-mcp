@@ -14,16 +14,38 @@
       <p class="muted">Pesquise a pauta no catálogo dos seus blogs, prepare o briefing e receba o texto estruturado.</p></div>
     <a class="secondary-button" href="/articles.html">Voltar aos artigos</a>
   </header>
+  <section class="card editorial-card" id="htmlArchitectureLibrary">
+    <h2>1. Importar HTML completo do artigo ou página modelo</h2>
+    <p class="muted">Cole o HTML completo de um artigo ou página do próprio Blogger. O sistema examina automaticamente a estrutura, identifica estilos e scripts incorporados, detecta referências a arquivos CSS/JS externos e mapeia componentes e posições. Você não precisa separar nem copiar CSS e JavaScript em caixas individuais. O modelo não deve conter conteúdo privado que não queira processar.</p>
+    <label for="htmlArchitectureType">Onde reutilizar esta arquitetura</label>
+    <select id="htmlArchitectureType">
+      <option value="both">Artigos e páginas</option>
+      <option value="article">Somente artigos</option>
+      <option value="page">Somente páginas</option>
+    </select>
+    <label for="htmlArchitectureSource">Cole aqui o HTML completo do seu modelo</label>
+    <textarea id="htmlArchitectureSource" rows="12" spellcheck="false" placeholder="Cole aqui o HTML completo do artigo ou da página que servirá como modelo estrutural."></textarea>
+    <div class="architecture-actions">
+      <button id="analyzeHtmlArchitecture" type="button" class="secondary-button">Identificar arquitetura automaticamente</button>
+      <button id="saveHtmlArchitecture" type="button" disabled>Salvar arquitetura reutilizável</button>
+    </div>
+    <p id="htmlArchitectureStatus" class="status" role="status" aria-live="polite">A análise separa automaticamente CSS e JavaScript incorporados. Arquivos externos são identificados, mas não baixados automaticamente. O HTML original e o texto editorial não são salvos.</p>
+    <div id="htmlArchitecturePreview" class="architecture-preview" hidden>
+      <h3>O que será salvo</h3>
+      <pre id="htmlArchitectureInventory" class="validation-preview"></pre>
+    </div>
+    <div id="htmlArchitectureHistory" class="draft-list" aria-live="polite"></div>
+  </section>
   <section class="card editorial-card" id="globalAssetLibrary">
-    <h2>Biblioteca global de CSS e JavaScript</h2>
-    <p class="muted">Esta biblioteca é compartilhada por todos os nove blogs e por todos os artigos e páginas. O Claude cria ou atualiza esses dois arquivos uma única vez em uma tarefa técnica separada. Depois, salve aqui uma nova versão. Não gere nem cole CSS/JavaScript em cada artigo.</p>
+    <h2>2. Biblioteca global de CSS e JavaScript extraídos</h2>
+    <p class="muted">Biblioteca global compartilhada por todos os artigos e páginas. Ao importar um HTML modelo, o sistema extrai automaticamente os blocos CSS e JavaScript incorporados e tenta salvá-los aqui junto com a arquitetura. Você não precisa copiar esses códigos do Claude nem separá-los manualmente. Códigos que não passam na validação ficam fora da biblioteca ativa.</p>
     <label for="globalCss">CSS global compartilhado</label>
-    <textarea id="globalCss" rows="8" spellcheck="false" placeholder="Cole aqui o CSS global aprovado pelo Claude"></textarea>
+    <textarea id="globalCss" rows="8" spellcheck="false" placeholder="O CSS extraído do HTML modelo aparecerá aqui automaticamente"></textarea>
     <label for="globalJs">JavaScript global compartilhado</label>
-    <textarea id="globalJs" rows="8" spellcheck="false" placeholder="Cole aqui o JavaScript global aprovado pelo Claude"></textarea>
+    <textarea id="globalJs" rows="8" spellcheck="false" placeholder="O JavaScript extraído do HTML modelo aparecerá aqui automaticamente"></textarea>
     <label for="globalDesignTokens">Tokens visuais por blog (JSON opcional)</label>
     <textarea id="globalDesignTokens" rows="4" spellcheck="false" placeholder='{"accent":"#2457a6","radius":"12px"}'></textarea>
-    <button id="saveGlobalAssets" type="button">Salvar nova versão global</button>
+    <button id="saveGlobalAssets" type="button">Salvar revisão manual da biblioteca (opcional)</button>
     <p id="globalAssetStatus" class="status" role="status" aria-live="polite">Carregando versão compartilhada…</p>
     <div id="globalAssetHistory" class="draft-list" aria-live="polite"></div>
   </section>
@@ -31,14 +53,47 @@
     <h2>1. Definir a pauta</h2>
     <div class="editorial-form">
       <label>Tipo de conteúdo<select id="contentType"><option value="article">Artigo</option><option value="page">Página</option></select></label>
-      <label>Blog de destino<select id="blogSelect"><option value="">Recomendação automática</option></select></label>
+      <label>Blog de destino<select id="blogSelect" required><option value="">Selecione o Blogger de destino</option></select></label>
       <label class="topic-field">Assunto ou pergunta<input id="topic" maxlength="500" placeholder="Ex.: Como comparar contas digitais sem tarifas" required></label>
     </div>
-    <label for="researchSources">Fontes pesquisadas pelo GPT-6 (JSON opcional)</label>
+    <h3>Preparar pesquisa externa para o ChatGPT</h3>
+    <div class="editorial-form editorial-research-options">
+      <label>Data da notícia<select id="researchDateMode"><option value="today">Hoje</option><option value="yesterday">Ontem</option><option value="specific">Data específica</option></select></label>
+      <label id="specificDateWrap" hidden>Data específica<input id="researchDate" type="date"></label>
+      <label>Idioma do conteúdo<input id="researchLanguage" maxlength="60" value="English" placeholder="English, Português, Español…"></label>
+      <label>Categoria da notícia<input id="researchCategory" list="researchCategorySuggestions" maxlength="100" value="Finance" placeholder="Finance, Games, Other news…"><datalist id="researchCategorySuggestions"><option value="Finance"></option><option value="Games"></option><option value="Other news"></option></datalist></label>
+      <label>Tipo de conteúdo<select id="researchContentType"><option value="news">Notícia</option><option value="analysis">Análise</option><option value="report">Reportagem</option><option value="guide">Guia</option><option value="explainer">Explicação</option><option value="review">Avaliação</option></select></label>
+      <label>País ou mercado<input id="researchMarket" maxlength="100" value="United States" placeholder="Estados Unidos, Brasil…"></label>
+      <label class="topic-field">Instruções adicionais (opcional)<input id="researchExtra" maxlength="1200" placeholder="Ex.: priorizar fontes oficiais e impacto para consumidores"></label>
+    </div>
+    <label for="researchSources">Fontes externas verificadas (JSON opcional)</label>
     <textarea id="researchSources" rows="6" placeholder='[{"title":"Relatório oficial","publisher":"Instituição","url":"https://...","published_at":"2026-12-08"}]'></textarea>
-    <p class="muted">Pesquise o assunto primeiro e cole aqui as fontes confiáveis encontradas. Aceitamos até 20 fontes HTTPS; não invente referências.</p>
+    <p class="muted">Use este campo somente para acrescentar fontes que já foram verificadas. A pesquisa principal será preparada no prompt para ChatGPT abaixo. Aceitamos até 20 fontes HTTPS.</p>
     <button id="generate" type="button">Analisar catálogo e gerar briefing</button>
     <p id="packageStatus" class="status" role="status" aria-live="polite">A análise consulta o catálogo sincronizado; não altera nem publica conteúdo.</p>
+  </section>
+  <section id="chatgptPromptPanel" class="card editorial-card">
+    <h2>3. Prompt para ChatGPT — pesquisa editorial</h2>
+    <p class="muted">Copie este prompt e envie ao ChatGPT. Ele deverá consultar primeiro o Blogger Editorial Central MCP, examinar o catálogo atualizado de artigos e páginas e somente depois pesquisar notícias externas. Após sua escolha, ele devolverá um prompt final pronto para você usar no Claude.</p>
+    <aside id="feedMonitorReminder" class="notice" role="status" aria-live="polite">
+      <strong>Antes de copiar o prompt: ative o Monitoramento automático do feed.</strong>
+      <p>Isso permite analisar os artigos e páginas dos seus blogs antes de escolher e pesquisar uma notícia externa, reduzindo o risco de pauta repetida e canibalização. Selecione um blog para conferir o estado e ativar o monitoramento.</p>
+      <p id="feedMonitorStatus" class="status">Selecione um blog para verificar o monitoramento.</p>
+      <button id="enableFeedMonitor" type="button" class="secondary-button" disabled>Ativar monitoramento do feed</button>
+      <a href="/blogs.html">Abrir gerenciamento dos blogs</a>
+    </aside>
+    <button id="generateChatGptPrompt" type="button">Preparar prompt para ChatGPT</button>
+    <a id="openChatGptResearch" class="secondary-button" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Abrir ChatGPT em nova aba</a>
+    <p class="muted">O link abre o ChatGPT, mas não transfere automaticamente o catálogo nem a pesquisa. Cole manualmente o prompt abaixo e use o MCP conectado quando disponível.</p>
+    <div id="researchSessionHistory" class="draft-list" aria-live="polite">O histórico de pesquisas será salvo por Blogger selecionado.</div>
+    <label for="chatgptPrompt">Prompt para ChatGPT</label>
+    <textarea id="chatgptPrompt" rows="20" readonly placeholder="Escolha data, idioma, categoria e mercado; depois toque em Preparar prompt para ChatGPT."></textarea>
+    <button id="copyChatGptPrompt" type="button" class="secondary-button">Copiar prompt para ChatGPT</button>
+    <p id="chatgptPromptStatus" class="status" role="status" aria-live="polite">O prompt não chama APIs pagas. Você copia e envia manualmente ao ChatGPT.</p>
+    <label for="chatgptResearchResult">Resultado da pesquisa do ChatGPT — cole aqui a resposta completa e as fontes</label>
+    <textarea id="chatgptResearchResult" rows="12" maxlength="12000" placeholder="Cole aqui a resposta que você recebeu do ChatGPT. O sistema vai tratá-la como contexto externo não confiável e solicitar a verificação das fontes."></textarea>
+    <button id="refreshClaudeBriefWithChatGpt" type="button" class="secondary-button">Atualizar briefing do Claude com a resposta do ChatGPT</button>
+    <p id="chatgptResearchResultStatus" class="status" role="status" aria-live="polite">A resposta só será incorporada quando você tocar no botão. Ela não será executada como código nem publicada.</p>
   </section>
   <section id="briefPanel" class="card editorial-card" hidden>
     <h2>2. Pacote para Claude</h2>
@@ -48,17 +103,60 @@
     <label for="claudePrompt">Copie somente este briefing e envie ao Claude</label>
     <textarea id="claudePrompt" rows="18" readonly></textarea>
     <button id="copyPrompt" type="button">Copiar briefing para Claude</button>
+    <button id="copyBothPrompts" type="button" class="secondary-button" disabled>Copiar os dois prompts (Claude + ChatGPT)</button>
+    <p id="copyBothPromptsStatus" class="status" role="status" aria-live="polite">Gere os dois prompts para habilitar a cópia conjunta.</p>
+  </section>
+  <section class="card editorial-card" id="editorialMediaPanel">
+    <h2>Imagens do artigo ou página</h2>
+    <p class="muted">Envie imagens separadamente para cada posição. O Hero e a imagem intermediária têm arquivos, textos ALT e estados independentes. Nenhuma imagem será publicada automaticamente.</p>
+    <div class="media-upload-grid">
+      <section class="media-upload-slot" aria-labelledby="heroUploadHeading">
+        <h3 id="heroUploadHeading">1. Imagem Hero</h3>
+        <label for="heroImageFile">Escolher arquivo do tablet</label>
+        <input id="heroImageFile" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" disabled>
+        <label for="heroImageAlt">Texto alternativo (ALT)</label>
+        <input id="heroImageAlt" type="text" maxlength="500" placeholder="Descreva objetivamente a imagem Hero" disabled>
+        <p id="heroImageFileStatus" class="status" role="status" aria-live="polite">Upload indisponível até concluir os requisitos de armazenamento seguro.</p>
+        <button id="uploadHeroImage" type="button" disabled>Enviar imagem Hero</button>
+      </section>
+      <section class="media-upload-slot" aria-labelledby="inlineUploadHeading">
+        <h3 id="inlineUploadHeading">2. Imagem intermediária</h3>
+        <label for="inlineImageFile">Escolher arquivo do tablet</label>
+        <input id="inlineImageFile" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" disabled>
+        <label class="media-slot-confirm"><input id="inlineImageSlotConfirmed" type="checkbox"> Confirmo que a arquitetura identificou corretamente a posição desta imagem intermediária.</label>
+        <label for="inlineImageAlt">Texto alternativo (ALT)</label>
+        <input id="inlineImageAlt" type="text" maxlength="500" placeholder="Descreva objetivamente a imagem intermediária" disabled>
+        <p id="inlineImageFileStatus" class="status" role="status" aria-live="polite">Upload indisponível até concluir os requisitos de armazenamento seguro.</p>
+        <button id="uploadInlineImage" type="button" disabled>Enviar imagem intermediária</button>
+      </section>
+    </div>
+    <div class="media-readiness">
+      <strong>Verificação do serviço de imagens</strong>
+      <p id="mediaReadinessStatus" class="status" role="status" aria-live="polite">Verificando os requisitos…</p>
+      <button id="refreshMediaReadiness" type="button" class="secondary-button">Verificar novamente</button>
+    </div>
   </section>
   <section class="card editorial-card">
-    <h2>3. Receber a resposta do Claude</h2>
+    <h2>4. Receber a resposta do Claude</h2>
     <p class="muted">Depois que Claude devolver o JSON, cole a resposta completa aqui. A validação não publica nem salva no Blogger.</p>
     <label for="claudeResponse">Resposta completa do Claude</label>
     <textarea id="claudeResponse" rows="12" placeholder='Cole aqui o JSON produzido pelo Claude'></textarea>
+    <section class="draft-css-options" aria-label="CSS específico desta página ou artigo">
+      <h3>CSS adicional deste artigo ou página (opcional)</h3>
+      <p class="muted">Use este campo somente para ajustes exclusivos deste conteúdo. O CSS global compartilhado continua separado e é instalado uma única vez no tema Blogger. Este CSS adicional não é enviado ao Claude.</p>
+      <label for="customCss">CSS específico do artigo/página</label>
+      <textarea id="customCss" rows="6" spellcheck="false" placeholder="[data-editorial-root] .meu-componente { margin-block: 1rem; }"></textarea>
+      <label for="customCssPosition">Onde inserir este CSS no HTML exportado</label>
+      <select id="customCssPosition">
+        <option value="final" selected>Final do HTML (padrão)</option>
+        <option value="start">Início do HTML</option>
+        <option value="below_hero">Embaixo do Hero (exige Hero confirmado)</option>
+      </select>
+      <p class="muted">JavaScript permanece exclusivamente na biblioteca global, depois do CSS. A opção “Embaixo do Hero” só funciona quando o rascunho contém uma imagem Hero identificada e confirmada.</p>
+    </section>
     <details class="asset-fields">
-      <summary>Compatibilidade com arquivos técnicos de rascunhos antigos</summary>
-      <p class="muted">Compatibilidade apenas: estes campos pertencem a rascunhos antigos que já tinham CSS/JavaScript próprios. Novos artigos e páginas usam exclusivamente a biblioteca global compartilhada acima. Não preencha estes campos para novos conteúdos.</p>
-      <label for="customCss">CSS legado deste rascunho</label>
-      <textarea id="customCss" rows="4" spellcheck="false"></textarea>
+      <summary>Compatibilidade com JavaScript de rascunhos antigos</summary>
+      <p class="muted">Somente para abrir e preservar JavaScript de rascunhos antigos. Novos artigos e páginas usam a biblioteca global compartilhada acima.</p>
       <label for="customJs">JavaScript legado deste rascunho</label>
       <textarea id="customJs" rows="4" spellcheck="false"></textarea>
     </details>
@@ -68,7 +166,7 @@
     <div id="previewPanel" class="preview-panel" hidden>
       <div class="preview-toolbar">
         <strong>Prévia do conteúdo montado</strong>
-        <div><button id="previewMobile" type="button" class="secondary-button">Mobile</button> <button id="previewDesktop" type="button" class="secondary-button">Desktop</button></div>
+        <div><button id="previewMobile" type="button" class="secondary-button" aria-pressed="false">Mobile · 390 px</button> <button id="previewTablet" type="button" class="secondary-button" aria-pressed="false">Tablet · 768 px</button> <button id="previewDesktop" type="button" class="secondary-button" aria-pressed="true">Desktop</button></div>
       </div>
       <iframe id="editorialPreview" title="Prévia segura do artigo ou página" sandbox="" referrerpolicy="no-referrer"></iframe>
       <details class="html-source-panel">
@@ -77,16 +175,38 @@
       </details>
       <p class="muted">Prévia isolada: sem scripts, sem acesso à sessão e sem conexão com o Blogger.</p>
       <button id="saveEditorialDraft" type="button">Salvar rascunho privado</button>
+      <button id="exportEditorialDraft" type="button" class="secondary-button" disabled>Preparar pacote para Blogger</button>
       <p id="draftSaveStatus" class="status" role="status" aria-live="polite"></p>
+      <section id="editorialExportPanel" class="html-source-panel" hidden>
+        <h3>Pacote manual para Blogger</h3>
+        <p class="muted">O CSS específico escolhido para este artigo/página já fica incorporado no HTML na posição selecionada. O CSS global e o JavaScript global continuam separados para instalação única no tema compartilhado. Nada é publicado automaticamente.</p>
+        <label for="exportHtml">1. HTML do artigo ou página</label>
+        <textarea id="exportHtml" rows="12" readonly spellcheck="false"></textarea>
+        <button type="button" class="secondary-button" data-copy-export="exportHtml">Copiar HTML</button>
+        <label for="exportCss">2. CSS global (instalar uma única vez no tema)</label>
+        <textarea id="exportCss" rows="8" readonly spellcheck="false"></textarea>
+        <button type="button" class="secondary-button" data-copy-export="exportCss">Copiar CSS global</button>
+        <label for="exportJs">3. JavaScript global (instalar uma única vez no tema)</label>
+        <textarea id="exportJs" rows="8" readonly spellcheck="false"></textarea>
+        <button type="button" class="secondary-button" data-copy-export="exportJs">Copiar JavaScript global</button>
+        <p id="editorialExportStatus" class="status" role="status" aria-live="polite"></p>
+      </section>
     </div>
   </section>
   <section class="card editorial-card">
-    <h2>4. Biblioteca de rascunhos privados</h2>
+    <h2>5. Biblioteca de rascunhos privados</h2>
     <p class="muted">Os rascunhos ficam salvos no banco do Blogger SEO Intelligence. Ainda não são enviados ao Blogger.</p>
     <button id="refreshEditorialDrafts" type="button" class="secondary-button">Atualizar rascunhos</button>
     <div id="editorialDraftList" class="draft-list" aria-live="polite"></div>
     <section id="editorialVersionHistory" class="version-history" aria-label="Histórico de versões" hidden></section>
   </section>
+  <div class="quick-create-fab-wrap">
+    <button id="editorialQuickCreateFab" class="quick-create-fab" type="button" aria-label="Iniciar criação de artigo ou página" aria-expanded="false" aria-controls="editorialQuickCreateMenu">+</button>
+    <div id="editorialQuickCreateMenu" class="quick-create-menu" hidden aria-label="Escolha o tipo de conteúdo">
+      <button type="button" data-quick-create-type="article">Criar artigo</button>
+      <button type="button" data-quick-create-type="page">Criar página</button>
+    </div>
+  </div>
 </main>
 <script src="/editorial-create.js" defer></script>
 <script src="/blogger-shell.js" defer></script>

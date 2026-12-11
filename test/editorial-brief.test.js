@@ -67,3 +67,20 @@ test('lista apenas documentos relevantes entre os IDs de alto risco', () => {
   assert.equal(typeof conflict.intent_difference, 'boolean');
   assert.deepEqual(result.high_risk_document_ids, ['10']);
 });
+
+test('detecta páginas repetidas e sobreposição entre artigo e página', () => {
+  const corpus = [
+    { id: 'p1', blog_id: '1', blog_name: 'Blog A', title: 'Best checking accounts with no fees', url: 'https://a.example/checking', document_type: 'page', content_text: 'Compare the best checking accounts with no monthly fees and minimum balance requirements.' },
+    { id: 'p2', blog_id: '2', blog_name: 'Blog B', title: 'Best checking accounts with no fees', url: 'https://b.example/checking', document_type: 'page', content_text: 'Compare the best checking accounts with no monthly fees and minimum balance requirements.' },
+    { id: 'a3', blog_id: '3', blog_name: 'Blog C', title: 'Checking accounts with no monthly fees', url: 'https://c.example/checking-guide', document_type: 'article', content_text: 'A guide to comparing checking accounts with no monthly fees.' }
+  ];
+  const result = buildEditorialBrief({ corpus, query: 'checking accounts no fees', limit: 20 });
+  assert.ok(result.cannibalization_findings.length > 0);
+  assert.ok(result.cannibalization_findings.some(finding =>
+    finding.posts.some(post => post.id === 'p1') && finding.posts.some(post => post.id === 'p2')
+  ));
+  assert.ok(result.cannibalization_findings.some(finding =>
+    finding.posts.some(post => post.id === 'p1' && post.document_type === 'page')
+      && finding.posts.some(post => post.id === 'a3' && post.document_type === 'article')
+  ));
+});
