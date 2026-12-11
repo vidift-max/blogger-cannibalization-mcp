@@ -275,3 +275,4 @@ Este documento separa funcionalidades existentes de requisitos ainda pendentes. 
 - O endpoint encontra apenas contas com Blogger selecionado, credencial Blogger existente e evento de monitoramento mais recente igual a `feed_monitoring_enabled`; processa contas sequencialmente e retorna somente totais agregados, sem IDs de usuários.
 - Testes estáticos adicionados para seleção única, bloqueio sem seleção, autenticação dedicada e filtro de monitoramento ligado.
 - A migration 027 continua necessária em produção. O endpoint responderá indisponibilidade enquanto a tabela não existir; nenhuma migration ou implantação foi executada.
+- Configuração pendente antes de ativar o agendamento: cadastrar no Render o segredo `EDITORIAL_SYNC_TOKEN` com exatamente o mesmo valor já configurado como secret no Worker Cloudflare. O segredo não deve ser colocado no GitHub, no código, em logs ou no navegador. A configuração não foi alterada nesta etapa.
