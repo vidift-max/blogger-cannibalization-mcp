@@ -21,24 +21,6 @@
   if (['article', 'page'].includes(requestedCreateType) && $('contentType')) {
     $('contentType').value = requestedCreateType;
   }
-  const quickCreateFab = $('editorialQuickCreateFab');
-  const quickCreateMenu = $('editorialQuickCreateMenu');
-  quickCreateFab?.addEventListener('click', () => {
-    const expanded = quickCreateFab.getAttribute('aria-expanded') === 'true';
-    quickCreateFab.setAttribute('aria-expanded', String(!expanded));
-    if (quickCreateMenu) quickCreateMenu.hidden = expanded;
-  });
-  quickCreateMenu?.addEventListener('click', event => {
-    const choice = event.target.closest('[data-quick-create-type]');
-    if (!choice) return;
-    const type = choice.dataset.quickCreateType;
-    if (!['article', 'page'].includes(type)) return;
-    $('contentType').value = type;
-    quickCreateMenu.hidden = true;
-    quickCreateFab?.setAttribute('aria-expanded', 'false');
-    $('htmlArchitectureLibrary')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    $('htmlArchitectureSource')?.focus({ preventScroll: true });
-  });
   const csrf = () => {
     const match = document.cookie.match(/(?:^|; )csrf=([^;]*)/);
     return match ? decodeURIComponent(match[1]) : '';
@@ -877,7 +859,7 @@
       if (data.extractedAssetsSummary?.inlineStyleAttributes) {
         assetStatus += ' Alguns atributos style= foram identificados, mas ainda não convertidos em CSS global.';
       }
-      status.textContent = 'Arquitetura v' + data.active.version_no + ' salva e compartilhada.' + assetStatus + ' HTML original e textos editoriais não foram armazenados.';
+      status.textContent = 'Arquitetura v' + data.active.version_no + ' salva somente para o Blogger selecionado.' + assetStatus + ' HTML original e textos editoriais não foram armazenados.';
       await loadHtmlArchitecture();
     } catch (error) {
       status.textContent = error.message;
@@ -900,7 +882,7 @@
           const active = document.createElement('p');
           const scopeLabel = item.content_type === 'both' ? 'artigos e páginas' : item.content_type === 'page' ? 'páginas' : 'artigos';
           active.textContent = 'Arquitetura ativa para ' + scopeLabel + ' · v' + item.version_no +
-            ' · ' + (item.inventory?.element_count || 0) + ' elementos. Compartilhada pelos blogs conectados.';
+            ' · ' + (item.inventory?.element_count || 0) + ' elementos. Salva somente para este Blogger.';
           history.appendChild(active);
         }
       } else {
