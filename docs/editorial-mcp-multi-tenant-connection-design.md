@@ -185,3 +185,24 @@ O código atual possui `MCP_EDITORIAL_TOKEN` e `MCP_EDITORIAL_USER_ID` globais e
 - A tela Configurações agora contém o toggle “Permitir conexão de plataformas de IA”, endereço MCP copiável, listagem e botão de revogação. A autorização dentro de cada plataforma permanece necessária e separada.
 - O endereço MCP exibido é informativo e ainda não deve ser usado para conexão externa. O endpoint `POST /mcp` ainda não valida tokens OAuth por requisição nem injeta contexto de usuário/blog autorizado nas ferramentas; o transporte MCP permanece bloqueado para clientes externos até essa integração.
 - A migration 025 continua pendente em produção. Em ambientes sem a tabela, a interface apresenta indisponibilidade em vez de simular conexão ativa. Não realizar deploy nem ativar serviços antes da integração do resource server e da validação completa.
+
+## Implementação de transporte OAuth MCP (branch de desenvolvimento)
+
+Em 11/12/2026, foi adicionada à branch `feat/chatgpt-editorial-template-architecture` uma implementação inicial, ainda não liberada para produção:
+
+- `POST /mcp` passa a exigir Bearer token validado no banco, com resource URL exata, usuário, cliente, Blogger e escopos derivados da concessão OAuth.
+- A autenticação da requisição cria um contexto imutável `req.editorialMcpAuth`; valores de `user_id`, `blog_id` ou `client_id` enviados pelo cliente não são usados como identidade.
+- O servidor OAuth MCP novo oferece somente ferramentas de leitura do Blogger vinculado à concessão: status, status de sincronização, resumo do catálogo, pesquisa, documento e briefing editorial. Nenhuma ferramenta recebe `blog_id` como argumento.
+- As consultas de artigos e páginas filtram simultaneamente por `user_id` e pelo único `blog_id` da concessão. A atualização do catálogo usa o ID Blogger dessa mesma concessão.
+- Foram adicionados builders e rotas de discovery para OAuth Authorization Server Metadata e Protected Resource Metadata, publicados somente quando `EDITORIAL_MCP_RESOURCE_URL` HTTPS estiver configurada.
+- O endpoint antigo multi-blog permanece no código histórico, mas não é mais montado em `POST /mcp`; a rota atual usa o middleware OAuth e o servidor de ferramentas restritas.
+- Testes específicos cobrem Bearer inválido, identidade imutável, rejeição de resource/escopo divergente, ausência de ferramentas multi-blog, montagem do middleware e metadados.
+
+### Limitações ainda abertas antes de habilitar clientes
+
+- A concessão permanece vinculada ao Blogger escolhido na tela OAuth; ainda é necessário confirmar a regra de bloqueio/reautorização quando o usuário altera o Blogger ativo na Central Editorial.
+- É necessário validar o formato real de retorno de sincronização e a compatibilidade do endpoint Streamable HTTP com cada cliente (ChatGPT, Claude e outros).
+- A URL pública final depende de configurar e validar `EDITORIAL_MCP_RESOURCE_URL` no ambiente correto; não usar o endereço ilustrativo como confirmação de disponibilidade.
+- As rotas de discovery não bastam para declarar prontidão. Também faltam teste ponta a ponta de autorização/token/refresh/revogação e teste real de cliente externo.
+- As migrações OAuth 025/026 continuam pendentes de aprovação/aplicação no banco de produção. Não executar automaticamente.
+- Nenhum deploy, merge, conexão real externa ou acesso de produção foi feito por esta implementação.
