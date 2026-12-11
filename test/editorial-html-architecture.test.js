@@ -207,9 +207,10 @@ test('rejects stale, invalid, and non-image architecture slot paths without fall
 test('extracts embedded CSS and inline JavaScript separately without fetching external dependencies', () => {
   const html = `
     <link rel="stylesheet" href="https://cdn.example/theme.css">
+    <!-- <style>.comment-only { display:none }</style> -->
     <style>.sample { display: grid; }</style>
     <script src="https://cdn.example/widget.js"></script>
-    <script>document.querySelector('.sample');</script>
+    <script>const example = '<style>.fake { display:none }</style>'; document.querySelector('.sample');</script>
     <script type="application/ld+json">{"@type":"Article","headline":"Private title"}</script>
     <script type="text/template">not executable template content</script>
   `;
