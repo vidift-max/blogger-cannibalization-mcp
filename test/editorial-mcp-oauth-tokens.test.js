@@ -97,6 +97,31 @@ test('reuse of a consumed refresh token revokes its complete family', async () =
   assert.ok(calls.slice(1).every(call => /family_id=\$1/.test(call.sql)));
 });
 
+test('refresh token is permanently revoked after the user selects another Blogger', async () => {
+  const calls = [];
+  const staleGrant = {
+    token_hash: 'e'.repeat(64), family_id: 'f2e9d9aa-34c1-4e50-8d34-9d1bba5f8a22',
+    user_id: '42', client_id: clientId, blog_id: '9',
+    scope: 'editorial:catalog:read', resource,
+    expires_at: new Date(Date.now() + 86400000),
+    consumed_at: null, revoked_at: null, selection_valid: false
+  };
+  const store = createEditorialMcpTokenStore({
+    async query(sql, values) {
+      calls.push({ sql, values });
+      if (sql.includes('SELECT r.token_hash,r.family_id')) return { rowCount: 1, rows: [staleGrant] };
+      return { rowCount: 1, rows: [] };
+    }
+  });
+  await assert.rejects(
+    store.refreshAccessToken({ refreshToken, clientId, resource }),
+    /invalid_grant/
+  );
+  assert.equal(calls.length, 3);
+  assert.ok(calls.slice(1).every(call => call.values[0] === staleGrant.family_id));
+  assert.ok(calls.slice(1).every(call => /family_id=\\$1/.test(call.sql)));
+});
+
 test('access validation enforces resource and every required scope', async () => {
   const accessGrant = {
     user_id: '42', client_id: clientId, blog_id: '9',
