@@ -79,8 +79,9 @@ function tokenizeHtml(source) {
   return tokens;
 }
 
-function parseAttributes(source) {
+function parseAttributes(source, inlineStyleId = null) {
   const result = {};
+  if (inlineStyleId) result['data-editorial-inline-style'] = inlineStyleId;
   const pattern = /([a-zA-Z_:][a-zA-Z0-9:._-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>\x60]+)))?/g;
   let match;
   while ((match = pattern.exec(source)) !== null) {
@@ -106,6 +107,8 @@ function parseAttributes(source) {
       result.fetchpriority = value.toLowerCase();
     } else if (name === 'data-editorial-slot' && ['hero','inline','secondary'].includes(value.toLowerCase())) {
       result.editorial_slot = value.toLowerCase();
+    } else if (name === 'data-editorial-inline-style' && /^s[1-9][0-9]{0,4}$/.test(value)) {
+      result['data-editorial-inline-style'] = value;
     } else if (name.startsWith('data-') && ['data-component','data-layout','data-editorial-component','data-editorial-root'].includes(name) && /^[a-zA-Z0-9 _-]{1,80}$/.test(value)) {
       result[name] = value;
     }
@@ -120,12 +123,36 @@ function parseAttributes(source) {
  * Extracted source is returned transiently for validation; it is not part of
  * the saved structure.
  */
+function extractInlineStyleRules(html) {
+  const rules = [];
+  let blockedTag = null;
+  let elementIndex = 0;
+  for (const token of tokenizeHtml(html)) {
+    if (token.startsWith('<!--') || token.startsWith('<!')) continue;
+    const closing = /^<\\//.test(token);
+    const tagMatch = token.match(/^<\\/?\\s*([a-zA-Z][a-zA-Z0-9:-]*)/);
+    if (!tagMatch) continue;
+    const tag = tagMatch[1].toLowerCase();
+    if (blockedTag) { if (closing && tag === blockedTag) blockedTag = null; continue; }
+    if (!closing && BLOCKED_CONTENT.has(tag)) { if (!VOID_TAGS.has(tag)) blockedTag = tag; continue; }
+    if (closing || !ALLOWED_TAGS.has(tag)) continue;
+    const attrSource = token.slice(tagMatch[0].length).replace(/\\/?\\s*>$/, '');
+    const styleMatch = attrSource.match(/\\bstyle\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s\"'=<>]+))/i);
+    const id = 's' + (++elementIndex);
+    if (styleMatch) {
+      const declarations = (styleMatch[1] ?? styleMatch[2] ?? styleMatch[3] ?? '').trim();
+      if (declarations && declarations.length <= 2000) rules.push('[data-editorial-inline-style=\"' + id + '\"]{' + declarations + '}');
+    }
+  }
+  return { css: rules.join('\\n'), count: rules.length };
+}
 export function extractEmbeddedEditorialAssets(input = {}) {
   const html = typeof input.html === 'string' ? input.html : '';
   if (!html.trim()) throw new Error('html_template_required');
   if (html.length > MAX_HTML_LENGTH) throw new Error('html_template_too_large');
   const cssBlocks = [];
   const jsBlocks = [];
+  const inlineStyles = extractInlineStyleRules(html);
   const rawTextTags = new Set(['script','style','textarea','title','xmp','noembed','noframes']);
   let externalCssRequiresManualSource = false;
   let externalJsRequiresManualSource = false;
@@ -180,12 +207,13 @@ export function extractEmbeddedEditorialAssets(input = {}) {
     }
     cursor = closePattern.lastIndex;
   }
-  const css = cssBlocks.join('\\n\\n');
+  const css = [...cssBlocks, inlineStyles.css].filter(Boolean).join('\\n\\n');
   const js = jsBlocks.join('\\n\\n');
   return {
     css,
     js,
-    css_block_count: cssBlocks.length,
+    css_block_count: cssBlocks.length + inlineStyles.count,
+    inline_style_rule_count: inlineStyles.count,
     js_block_count: jsBlocks.length,
     css_char_count: css.length,
     js_char_count: js.length,
@@ -207,6 +235,7 @@ export function extractEditorialArchitecture(input = {}) {
   const stack = [root];
   let nodeCount = 0;
   let blockedTag = null;
+  let inlineStyleElementIndex = 0;
   const tokens = tokenizeHtml(html);
 
   for (const token of tokens) {
@@ -235,7 +264,8 @@ export function extractEditorialArchitecture(input = {}) {
     if (stack.length > MAX_DEPTH) throw new Error('html_template_too_deep');
 
     const attrSource = token.slice(tagMatch[0].length).replace(/\/?\s*>$/, '');
-    const attributes = parseAttributes(attrSource);
+    const inlineStyleId = 's' + (++inlineStyleElementIndex);
+    const attributes = parseAttributes(attrSource, /\bstyle\s*=/.test(attrSource) ? inlineStyleId : null);
     const node = { tag, ...(attributes.classes ? { classes: attributes.classes } : {}), ...(Object.keys(attributes).some(key => key !== 'classes') ? { attributes: Object.fromEntries(Object.entries(attributes).filter(([key]) => key !== 'classes')) } : {}), children: [] };
     stack[stack.length - 1].children.push(node);
     if (!VOID_TAGS.has(tag) && !/\/\s*>$/.test(token)) stack.push(node);
