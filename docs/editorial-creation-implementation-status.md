@@ -195,3 +195,12 @@ Este documento separa funcionalidades existentes de requisitos ainda pendentes. 
 - Ajustado `verifyEditorialMcpPkce` para retornar `false` quando challenge/método são inválidos, mantendo a função de validação explícita lançando erro para entradas inválidas.
 - Atualizado o teste do endpoint MCP para refletir o comportamento deliberado atual: retorna 503 `editorial_mcp_not_configured` mesmo se as antigas credenciais globais estiverem definidas. O token global não reativa o serviço.
 - A CI do commit com essas correções está em execução; não há confirmação de aprovação ainda. O teste `test/claude-editorial.test.js` também terminou com sinal de processo na execução anterior e precisa ser observado na nova rodada, sem presumir que seja resolvido pelos ajustes OAuth.
+
+## Validação concluída — OAuth consent store e correções de testes
+
+- No commit de código `d0b67579392f0154939ccd8e141da019fd4598cb`, a CI `Editorial Central CI` concluiu com sucesso: `npm run check` e `npm test`.
+- Resultado reportado pelo runner Node: 344 testes descobertos, 341 aprovados, 0 falhas e 3 ignorados.
+- A integração PostgreSQL de isolamento de tenant também concluiu com sucesso.
+- Os workflows `Verified Database Export`, `Protected Export Validation`, `Docker Image Build` e `Dependency Security Audit` concluíram com sucesso nesse mesmo commit.
+- As falhas anteriores foram corrigidas: regex de ID no consent store, retorno booleano de PKCE inválido, expectativa do teste para o MCP fail-closed e duas regexes inválidas no teste de slots de imagem.
+- Isso valida a suíte automatizada da branch, não valida uma conexão real ChatGPT/Claude nem autoriza produção. OAuth HTTP completo e integração MCP request-scoped continuam pendentes.
