@@ -13,6 +13,7 @@
   let preserveLegacyAssets = false;
   let activeArchitectureSummary = null;
   let knownBlogs = [];
+  let persistedSelectedBlogId = null;
   let feedMonitorReady = false;
   let currentResearchSessionId = null;
   let claudeBriefResearchSnapshot = '';
@@ -201,13 +202,13 @@
     invalidateEditorialSelectionState('Blogger alterado.');
     const selectedBlogId = $('blogSelect').value;
     if (!selectedBlogId) {
-      refreshFeedMonitor();
-      loadResearchSessionHistory();
+      $('blogSelect').value = persistedSelectedBlogId || '';
       return;
     }
     $('feedMonitorStatus').textContent = 'Salvando Blogger selecionado…';
     try {
       await api('/blogs/selected', { blogId: selectedBlogId }, 'PUT');
+      persistedSelectedBlogId = selectedBlogId;
       await refreshFeedMonitor();
       await loadResearchSessionHistory();
     } catch (error) {
@@ -262,11 +263,13 @@
       const validRequested = requestedBlogId &&
         knownBlogs.some(blog => String(blog.id) === requestedBlogId);
       const savedBlogId = data.selectedBlogId == null ? '' : String(data.selectedBlogId);
+      persistedSelectedBlogId = savedBlogId || null;
       const desiredBlogId = validRequested ? requestedBlogId : savedBlogId;
       if (desiredBlogId && knownBlogs.some(blog => String(blog.id) === desiredBlogId)) {
         select.value = desiredBlogId;
         if (desiredBlogId !== savedBlogId) {
           await api('/blogs/selected', { blogId: desiredBlogId }, 'PUT');
+          persistedSelectedBlogId = desiredBlogId;
         }
       }
     } catch { $('packageStatus').textContent = 'Não foi possível carregar os blogs. Atualize a página e tente novamente.'; }
