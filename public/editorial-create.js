@@ -17,6 +17,28 @@
   let feedMonitorReady = false;
   let currentResearchSessionId = null;
   let claudeBriefResearchSnapshot = '';
+  const requestedCreateType = new URLSearchParams(window.location.search).get('type');
+  if (['article', 'page'].includes(requestedCreateType) && $('contentType')) {
+    $('contentType').value = requestedCreateType;
+  }
+  const quickCreateFab = $('editorialQuickCreateFab');
+  const quickCreateMenu = $('editorialQuickCreateMenu');
+  quickCreateFab?.addEventListener('click', () => {
+    const expanded = quickCreateFab.getAttribute('aria-expanded') === 'true';
+    quickCreateFab.setAttribute('aria-expanded', String(!expanded));
+    if (quickCreateMenu) quickCreateMenu.hidden = expanded;
+  });
+  quickCreateMenu?.addEventListener('click', event => {
+    const choice = event.target.closest('[data-quick-create-type]');
+    if (!choice) return;
+    const type = choice.dataset.quickCreateType;
+    if (!['article', 'page'].includes(type)) return;
+    $('contentType').value = type;
+    quickCreateMenu.hidden = true;
+    quickCreateFab?.setAttribute('aria-expanded', 'false');
+    $('htmlArchitectureLibrary')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    $('htmlArchitectureSource')?.focus({ preventScroll: true });
+  });
   const csrf = () => {
     const match = document.cookie.match(/(?:^|; )csrf=([^;]*)/);
     return match ? decodeURIComponent(match[1]) : '';
