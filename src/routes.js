@@ -2487,6 +2487,39 @@ router.get('/audit/latest', currentUser, async (req, res, next) => {
   }
 });
 
+router.get('/audit/document/:contentType/:documentId', currentUser, async (req, res, next) => {
+  try {
+    const contentType = String(req.params.contentType || '');
+    const documentId = parsePositiveBigIntId(req.params.documentId);
+    if (!['article','page'].includes(contentType) || !documentId) {
+      return res.status(400).json({ error: 'invalid_audit_document' });
+    }
+    const table = contentType === 'article' ? 'posts' : 'pages';
+    const result = await query(
+      `SELECT d.id,d.title,d.url,d.content_html,d.content_text,d.blog_id,b.name AS blog_name
+       FROM ${table} d
+       JOIN blogs b ON b.id=d.blog_id AND b.user_id=d.user_id
+       JOIN editorial_selected_blogs selected
+         ON selected.user_id=d.user_id AND selected.blog_id=d.blog_id
+       WHERE d.id=$1 AND d.user_id=$2`,
+      [documentId, req.user.id]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: 'document_not_found_or_not_in_active_blog' });
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({
+      id: String(result.rows[0].id),
+      contentType,
+      title: result.rows[0].title,
+      url: result.rows[0].url,
+      blog: result.rows[0].blog_name,
+      html: result.rows[0].content_html || '',
+      text: result.rows[0].content_text || ''
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.post('/audit/on-page', currentUser, requireCsrf, async (req, res, next) => {
   try {
     const blogId = String(req.body?.blogId || '');
