@@ -35,6 +35,36 @@
     if (!response.ok) throw new Error(data.message || data.error || 'Não foi possível verificar o monitoramento.');
     return data;
   }
+  async function loadResearchSessionHistory() {
+    const root = $('researchSessionHistory');
+    const blogId = $('blogSelect')?.value;
+    if (!root) return;
+    root.replaceChildren();
+    if (!blogId) { root.textContent = 'Selecione um Blogger para ver o histórico privado de pesquisas.'; return; }
+    try {
+      const response = await fetch('/api/editorial/research-sessions?blogId=' + encodeURIComponent(blogId), {
+        credentials: 'same-origin', cache: 'no-store'
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || data.error || 'Não foi possível carregar o histórico.');
+      const heading = document.createElement('strong');
+      heading.textContent = 'Histórico salvo deste Blogger (' + (data.sessions || []).length + ')';
+      root.appendChild(heading);
+      for (const session of (data.sessions || [])) {
+        const item = document.createElement('p');
+        const date = session.updated_at ? new Date(session.updated_at).toLocaleString() : '';
+        item.textContent = (session.topic || 'Pesquisa sem assunto') + ' — ' +
+          (session.content_type === 'page' ? 'Página' : 'Artigo') + ' — ' +
+          session.status + (date ? ' — ' + date : '');
+        root.appendChild(item);
+      }
+      if (!data.sessions?.length) {
+        const empty = document.createElement('p');
+        empty.textContent = 'Nenhuma pesquisa salva para este Blogger ainda.';
+        root.appendChild(empty);
+      }
+    } catch (error) { root.textContent = error.message; }
+  }
   async function refreshFeedMonitor() {
     const selectedBlogId = $('blogSelect').value;
     const status = $('feedMonitorStatus');
@@ -115,6 +145,7 @@
     // A prompt, research response or preview belongs to exactly one selected Blogger.
     invalidateEditorialSelectionState('Blogger alterado.');
     refreshFeedMonitor();
+    loadResearchSessionHistory();
   });
   for (const id of ['topic','contentType','researchDateMode','researchDate','researchLanguage','researchCategory','researchContentType','researchMarket','researchExtra']) {
     const control = $(id);
@@ -300,6 +331,7 @@
         }
       });
       currentResearchSessionId = savedSession.session?.id || null;
+      await loadResearchSessionHistory();
       status.textContent = 'Prompt pronto e salvo no histórico privado deste Blogger. Copie e envie ao ChatGPT. A consulta MCP continua limitada ao blog selecionado.';
     } catch (error) {
       status.textContent = error.message;
