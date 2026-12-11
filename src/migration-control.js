@@ -90,7 +90,8 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
              EXISTS(SELECT 1 FROM schema_migrations WHERE filename='026_editorial_mcp_authorization_requests.sql') AS editorialMcpAuthorizationRequestsReady,
              EXISTS(SELECT 1 FROM schema_migrations WHERE filename='027_editorial_selected_blog.sql') AS editorialSelectedBlogReady,
              EXISTS(SELECT 1 FROM schema_migrations WHERE filename='028_editorial_draft_css_position.sql') AS editorialDraftCssPositionReady,
-             EXISTS(SELECT 1 FROM schema_migrations WHERE filename='029_editorial_media_slot_confirmation.sql') AS editorialMediaSlotConfirmationReady`
+             EXISTS(SELECT 1 FROM schema_migrations WHERE filename='029_editorial_media_slot_confirmation.sql') AS editorialMediaSlotConfirmationReady,
+             EXISTS(SELECT 1 FROM schema_migrations WHERE filename='030_editorial_assets_per_blog.sql') AS editorial_assets_per_blog_ready`
         )
       : { rows: [{
           internal_page_labels_ready: false,
