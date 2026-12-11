@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -46,4 +47,18 @@ test('MCP freshness warns when the catalog is stale or unknown', () => {
   assert.equal(syncFreshness(null, now, 60).status, 'unknown');
   assert.match(editorialUseWarning('stale'), /stale/i);
   assert.match(editorialUseWarning('unknown'), /unknown/i);
+});
+
+test('MCP OAuth schema isolates grants by user, client and owned Blogger', () => {
+  const sql = readFileSync(new URL('../db/migrations/025_editorial_mcp_oauth_grants.sql', import.meta.url), 'utf8');
+  assert.match(sql, /editorial_mcp_user_settings/);
+  assert.match(sql, /external_connections_enabled BOOLEAN NOT NULL DEFAULT FALSE/);
+  assert.match(sql, /editorial_mcp_authorization_codes/);
+  assert.match(sql, /code_challenge_method TEXT NOT NULL CHECK \(code_challenge_method = 'S256'\)/);
+  assert.match(sql, /FOREIGN KEY \(blog_id, user_id\) REFERENCES blogs\(id, user_id\)/);
+  assert.match(sql, /editorial_mcp_refresh_tokens/);
+  assert.match(sql, /family_id UUID NOT NULL/);
+  assert.match(sql, /consumed_at TIMESTAMPTZ/);
+  assert.match(sql, /editorial_mcp_access_tokens/);
+  assert.doesNotMatch(sql, /access_token TEXT NOT NULL/);
 });
