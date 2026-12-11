@@ -1,6 +1,7 @@
 name: Resolve editorial media dependency lockfile
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - feat/chatgpt-editorial-template-architecture
@@ -13,7 +14,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: editorial-media-dependency-{{ github.ref }}
+  group: editorial-media-dependency-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
