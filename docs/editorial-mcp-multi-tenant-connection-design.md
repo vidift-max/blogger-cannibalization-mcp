@@ -235,3 +235,10 @@ Até esses itens e migrations novas serem revisados/testados, manter o MCP exter
 - A tela de criação restaura a seleção persistida e salva mudanças antes de liberar a análise. O link do botão flutuante pode solicitar outro Blogger, mas essa escolha passa pelo mesmo endpoint e validação.
 - A tela de consentimento OAuth pré-seleciona o Blogger ativo e a aprovação revalida que ele continua sendo o selecionado; mudança durante o consentimento invalida a aprovação.
 - A migration 027 ainda não foi aplicada em produção. Até ser aplicada em ambiente aprovado, as rotas falham de forma explícita e o MCP permanece bloqueado. Não há merge/deploy nem autorização externa efetiva.
+
+
+### Endurecimento adicional da seleção ativa
+
+- A rotação de refresh token agora exige que a seleção atual ainda corresponda ao Blogger do grant e que o opt-in externo permaneça ligado; divergência revoga a família inteira.
+- A troca de authorization code para tokens revalida seleção e opt-in dentro da própria instrução SQL que consome o código, evitando emitir tokens para uma autorização que ficou obsoleta durante o consentimento.
+- Desativar “Permitir conexão de plataformas de IA” revoga access e refresh tokens existentes, além de bloquear novas validações. Reativar o toggle exige uma nova autorização.
