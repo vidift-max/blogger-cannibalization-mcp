@@ -345,3 +345,25 @@ Este documento separa funcionalidades existentes de requisitos ainda pendentes. 
 - O código do endpoint multipart, sanitização, vinculação ao draft e exclusão segura está na branch, mas readiness permanece fechada até que migrations 024 e 029 estejam aplicadas no banco alvo e R2 + domínio HTTPS personalizado estejam configurados.
 - Não existe ainda limite agregado de armazenamento/operações que garanta ausência de cobrança no R2. Não ativar R2 até definir e aplicar limites compatíveis com o consumo total da conta; limite de 10 MB por arquivo não garante custo zero.
 - Nenhuma migration de produção, configuração de bucket/credenciais, deploy, merge ou publicação Blogger foi realizada.
+
+
+## Retificação de estado — upload de mídia (11/12/2026)
+
+Este bloco é a referência mais recente para as seções antigas deste documento que ainda descrevem upload como inexistente. As seções históricas acima foram mantidas para preservar o histórico, mas não representam o estado atual do código.
+
+- Implementados na branch de desenvolvimento: `GET /api/editorial/media/readiness`, `POST /api/editorial/media/upload` e `DELETE /api/editorial/media/assets/:assetId`.
+- Upload exige sessão autenticada, CSRF, Blogger atualmente selecionado, rascunho pertencente ao mesmo usuário/blog, ALT e arquivo. Limite por arquivo: 10 MiB. Aceita JPEG, PNG e WebP detectados por assinatura; Sharp decodifica e regrava a imagem antes do armazenamento.
+- O backend gera chave aleatória por usuário/blog, assina PUT/DELETE S3-compatible para R2 e só registra metadados após PUT bem-sucedido. Falha no INSERT tenta remover o objeto remoto. Exclusão mantém estado `deleting` se o objeto remoto foi removido mas a reconciliação no banco falhou.
+- Hero e imagem inline são slots independentes. Inline exige confirmação explícita. A migration 029 adiciona `slot_confirmed`.
+- A prontidão continua deliberadamente `ready:false` enquanto faltarem migrations 024/029, configuração R2 e domínio HTTPS público. O código não declara upload operacional sem esses requisitos.
+- Configuração esperada: `EDITORIAL_MEDIA_R2_ACCOUNT_ID`, `EDITORIAL_MEDIA_R2_BUCKET`, `EDITORIAL_MEDIA_R2_ACCESS_KEY_ID`, `EDITORIAL_MEDIA_R2_SECRET_ACCESS_KEY`, `EDITORIAL_MEDIA_PUBLIC_BASE_URL`. Não registrar valores secretos neste documento.
+- **Ainda não implementado:** quota agregada de armazenamento/operações, limites de consumo do bucket em nível de conta Cloudflare, alerta/pausa antes de exceder a franquia, nem teste ponta a ponta tablet → R2 → URL HTTPS → banco → prévia/exportação. O limite de 10 MiB por arquivo não evita cobrança por volume ou operações.
+- Dockerfile usa Node 22; o serviço Render de produção consultado está no plano Free, usa Docker e acompanha a branch `feat/editorial-central-nine-blogs`, não a branch de desenvolvimento. Nenhum deploy foi iniciado.
+- CI do commit `8f9f85115811a01d28ef1169c7dcc441f61e8ed5`: Editorial Central CI (push) e, no evento pull_request, Editorial Central CI, Verified Database Export, Protected Export Validation, Legacy PostgreSQL Restore Integration, Dependency Security Audit e Docker Image Build concluíram com sucesso. Isso confirma os workflows desse commit, não um teste de upload real em produção.
+- Migrations 024 e 029 permanecem sem aplicação em produção. Nenhum bucket/domínio/segredo foi criado ou configurado.
+
+## R2 — limite de custo e política de ativação
+
+A franquia pública consultada em 11/12/2026 para R2 Standard é 10 GB-mês, 1 milhão de operações Classe A e 10 milhões Classe B por mês; egress é gratuito. O uso acima da franquia é cobrado. A Cloudflare anunciou que novos contratos pay-as-you-go a partir de 01/01/2027 terão armazenamento Standard a US$ 0,0185/GB-mês. A franquia é da conta, não exclusiva deste aplicativo.
+
+Consequentemente, não existe garantia de custo zero apenas com quota local do aplicativo: outros buckets/projetos na mesma conta podem consumir a franquia, e leituras públicas de imagens também contam como operações. Antes de ativar R2, é necessário conhecer o consumo total da conta, implementar orçamento/limites e um mecanismo de pausa fail-closed; se não houver medição confiável da conta inteira, manter o upload desativado.
