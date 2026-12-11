@@ -46,7 +46,7 @@ test('PostgreSQL isolates Blogger catalog and reusable HTML architecture by user
       'SELECT user_id,blog_id FROM editorial_selected_blogs ORDER BY user_id'
     );
     assert.deepEqual(initialSelections.rows.map(row => [row.user_id, row.blog_id]), [
-      [71001, 81001], [71002, 82001]
+      ['71001', '81001'], ['71002', '82001']
     ]);
 
     await client.query(`
@@ -58,7 +58,7 @@ test('PostgreSQL isolates Blogger catalog and reusable HTML architecture by user
       [71001]
     );
     assert.equal(switched.rows.length, 1);
-    assert.equal(switched.rows[0].blog_id, 81002);
+    assert.equal(switched.rows[0].blog_id, '81002');
     await assert.rejects(
       client.query('INSERT INTO editorial_selected_blogs(user_id,blog_id) VALUES($1,$2)', [71001, 82001]),
       /foreign key/i
@@ -67,7 +67,7 @@ test('PostgreSQL isolates Blogger catalog and reusable HTML architecture by user
       'SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$1',
       [71002]
     );
-    assert.equal(tenantBSelection.rows[0].blog_id, 82001);
+    assert.equal(tenantBSelection.rows[0].blog_id, '82001');
 
     await client.query(`
       INSERT INTO posts (id, user_id, blog_id, blogger_post_id, title) VALUES
