@@ -148,3 +148,15 @@ Este documento separa funcionalidades existentes de requisitos ainda pendentes. 
 - Preparada a migração aditiva `db/migrations/025_editorial_mcp_oauth_grants.sql`: preferências de conexão por usuário, clientes MCP, códigos OAuth PKCE de uso único, tokens de acesso hash e refresh tokens rotativos/revogáveis; cada grant fica associado a `user_id + client_id + blog_id` com FK composta de ownership. Não aplicada em nenhum banco.
 - O autenticador legado foi alterado para rejeitar sempre `MCP_EDITORIAL_TOKEN` + `MCP_EDITORIAL_USER_ID` globais. O endpoint MCP fica deliberadamente indisponível até o fluxo OAuth multiusuário estar completo. Isso evita expor acidentalmente o catálogo de um único usuário para todos os clientes externos.
 - Atualizados testes para comprovar o bloqueio das credenciais globais e os requisitos essenciais do schema. Testes ainda não executados; a CI não foi consultada nesta etapa.
+
+
+## MCP OAuth — preparação técnica (continuação)
+
+- A branch de desenvolvimento recebeu helpers puros em `src/editorial-mcp-oauth-primitives.js` para aceitar exclusivamente os scopes de leitura `editorial:catalog:read` e `editorial:sync:read`, validar PKCE S256, comparar redirect URI exata registrada, validar resource HTTPS exato, gerar tokens opacos e armazenar apenas SHA-256, e interpretar Bearer tokens estritos.
+- Testes adicionados em `test/editorial-mcp-oauth-primitives.test.js`, incluindo vetor conhecido RFC 7636, rejeição de PKCE plain, redirect URI divergente, HTTP externo, scopes de escrita e tokens malformados.
+- Corrigida referência indefinida `env` em `test/editorial-mcp-auth.test.js` para `legacyEnv`.
+- `package.json` inclui verificação sintática do novo módulo. Os testes ainda não foram executados nesta sessão; nenhuma alegação de aprovação.
+- Revisão da versão: `package-lock.json` fixa `@modelcontextprotocol/sdk` 1.32.2. A API de autorização documentada na linha SDK v2/pacotes separados não deve ser presumida compatível. Confirmar exports reais antes de integrar helpers de servidor.
+- Decisão de isolamento: cada concessão OAuth fica vinculada ao Blogger selecionado no consentimento. Se o usuário trocar o Blogger ativo, a concessão anterior não troca de blog automaticamente; é necessário novo consentimento.
+- Os helpers são somente preparação de protocolo. O MCP permanece fail-closed; ainda não há Authorization Server funcional nem conexão OAuth pronta para clientes.
+- Nenhuma migração foi aplicada, nenhuma credencial R2/OAuth foi configurada, nenhum deploy ou merge foi realizado.
