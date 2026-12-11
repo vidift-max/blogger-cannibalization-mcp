@@ -773,6 +773,7 @@
   }
 
   let analyzedArchitectureReady = false;
+  let pendingExtractedAssets = null;
   function invalidateArchitectureAnalysis() {
     analyzedArchitectureReady = false;
     $('saveHtmlArchitecture').disabled = true;
@@ -792,9 +793,20 @@
         html, contentType: $('htmlArchitectureType').value
       });
       const architecture = data.architecture;
+      pendingExtractedAssets = data.extractedAssets || null;
+      if (pendingExtractedAssets?.css) $('globalCss').value = pendingExtractedAssets.css;
+      if (pendingExtractedAssets?.js) $('globalJs').value = pendingExtractedAssets.js;
       $('htmlArchitectureInventory').textContent = JSON.stringify({
         content_type: architecture.content_type,
         inventory: architecture.inventory,
+        extracted_assets: pendingExtractedAssets ? {
+          css_block_count: pendingExtractedAssets.css_block_count,
+          js_block_count: pendingExtractedAssets.js_block_count,
+          css_char_count: pendingExtractedAssets.css_char_count,
+          js_char_count: pendingExtractedAssets.js_char_count,
+          external_css_requires_manual_source: pendingExtractedAssets.external_css_requires_manual_source,
+          external_js_requires_manual_source: pendingExtractedAssets.external_js_requires_manual_source
+        } : null,
         structure_preview: architecture.structure.slice(0, 12),
         structure_sha256: architecture.structure_sha256,
         source_html_stored: false,
@@ -814,10 +826,16 @@
       const detectedFeatures = featureLabels
         .filter(([key]) => architecture.inventory[key] === true)
         .map(([, label]) => label);
+      const extractedSummary = pendingExtractedAssets
+        ? pendingExtractedAssets.css_block_count + ' blocos CSS e ' + pendingExtractedAssets.js_block_count + ' blocos JavaScript incorporados extraídos automaticamente. '
+        : '';
+      const externalWarning = pendingExtractedAssets && (pendingExtractedAssets.external_css_requires_manual_source || pendingExtractedAssets.external_js_requires_manual_source)
+        ? 'O HTML também referencia arquivos externos; por segurança, eles não são baixados automaticamente. '
+        : '';
       status.textContent = 'Estrutura examinada: ' + architecture.inventory.element_count + ' elementos e ' +
         architecture.inventory.detected_components.length + ' classes de componentes reconhecidas. ' +
         (detectedFeatures.length ? 'Recursos identificados: ' + detectedFeatures.join(', ') + '. ' : 'Nenhum recurso opcional foi identificado. ') +
-        'Nenhum texto editorial, código, link ou URL do modelo foi armazenado.';
+        extractedSummary + externalWarning + 'O texto editorial e o HTML original não são armazenados.';
     } catch (error) {
       status.textContent = error.message;
     } finally {
@@ -839,7 +857,20 @@
         contentType: $('htmlArchitectureType').value
       });
       analyzedArchitectureReady = false;
-      status.textContent = 'Arquitetura v' + data.active.version_no + ' salva e compartilhada. HTML original e textos editoriais não foram armazenados.';
+      pendingExtractedAssets = null;
+      let assetStatus = '';
+      if (data.globalAssets?.saved) {
+        assetStatus = ' CSS/JavaScript incorporados também foram salvos na biblioteca global v' + data.globalAssets.version_no + '.';
+        await loadGlobalAssetLibrary();
+      } else if (data.globalAssets?.warning) {
+        assetStatus = ' ' + data.globalAssets.warning;
+      } else if (data.extractedAssetsSummary?.cssBlocks || data.extractedAssetsSummary?.jsBlocks) {
+        assetStatus = ' Os blocos foram identificados, mas não houve nova versão global para salvar.';
+      }
+      if (data.extractedAssetsSummary?.externalCss || data.extractedAssetsSummary?.externalJs) {
+        assetStatus += ' Arquivos externos não foram baixados automaticamente.';
+      }
+      status.textContent = 'Arquitetura v' + data.active.version_no + ' salva e compartilhada.' + assetStatus + ' HTML original e textos editoriais não foram armazenados.';
       await loadHtmlArchitecture();
     } catch (error) {
       status.textContent = error.message;
