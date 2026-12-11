@@ -12,6 +12,7 @@
   let activeArchitectureSummary = null;
   let knownBlogs = [];
   let feedMonitorReady = false;
+  let currentResearchSessionId = null;
   const csrf = () => {
     const match = document.cookie.match(/(?:^|; )csrf=([^;]*)/);
     return match ? decodeURIComponent(match[1]) : '';
@@ -89,6 +90,7 @@
     );
     if (!hasGeneratedState) return;
     $('chatgptPrompt').value = '';
+    currentResearchSessionId = null;
     $('chatgptResearchResult').value = '';
     updateCombinedPromptCopyState();
     $('claudePrompt').value = '';
@@ -281,7 +283,24 @@
       });
       $('chatgptPrompt').value = data.prompt_for_chatgpt;
       updateCombinedPromptCopyState();
-      status.textContent = 'Prompt pronto. Copie e envie ao ChatGPT. O prompt exige consulta MCP somente ao Blogger selecionado antes de pesquisar notícias externas.';
+      currentResearchSessionId = null;
+      const savedSession = await api('/editorial/research-sessions', {
+        blogId: selectedBlogId,
+        topic: $('topic').value.trim(),
+        contentType: $('contentType').value,
+        chatgptPrompt: data.prompt_for_chatgpt,
+        selections: {
+          dateMode: $('researchDateMode').value,
+          date: $('researchDate').value,
+          language: $('researchLanguage').value,
+          category: $('researchCategory').value,
+          researchContentType: $('researchContentType').value,
+          market: $('researchMarket').value,
+          extraInstructions: $('researchExtra').value
+        }
+      });
+      currentResearchSessionId = savedSession.session?.id || null;
+      status.textContent = 'Prompt pronto e salvo no histórico privado deste Blogger. Copie e envie ao ChatGPT. A consulta MCP continua limitada ao blog selecionado.';
     } catch (error) {
       status.textContent = error.message;
     } finally {
@@ -357,7 +376,15 @@
       renderEditorialReview(pkg);
       $('briefPanel').hidden = false;
       $('packageStatus').textContent = data.editorial_warning;
-      if ($('chatgptResearchResultStatus')) $('chatgptResearchResultStatus').textContent = researchContext ? 'Resposta do ChatGPT incorporada ao briefing. Confirme as fontes e alegações antes de usar.' : 'Nenhuma resposta do ChatGPT foi fornecida; o briefing usa o catálogo e as fontes estruturadas.';
+      if (currentResearchSessionId) {
+        await api('/editorial/research-sessions/' + encodeURIComponent(currentResearchSessionId), {
+          chatgptResult: researchContext,
+          claudePrompt: pkg.prompt_for_claude
+        }, 'PATCH');
+      }
+      if ($('chatgptResearchResultStatus')) $('chatgptResearchResultStatus').textContent = researchContext
+        ? 'Resposta do ChatGPT incorporada ao briefing e salva no histórico privado. Confirme as fontes e alegações antes de usar.'
+        : 'Nenhuma resposta do ChatGPT foi fornecida; o briefing usa o catálogo e as fontes estruturadas.';
     } catch (error) {
       $('packageStatus').textContent = error.message;
     } finally { buttons.forEach(button => { if (button) button.disabled = false; }); }
