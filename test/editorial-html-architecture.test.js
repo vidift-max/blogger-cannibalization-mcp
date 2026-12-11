@@ -149,3 +149,29 @@ test('recognizes inline responsive CSS as observed evidence without persisting i
   assert.equal(result.inventory.has_responsive_rules, true);
   assert.doesNotMatch(JSON.stringify(result), /private-class|Private heading|max-width/);
 });
+
+
+test('tokenizes quoted greater-than attributes and skips markup-looking script contents', () => {
+  const result = extractEditorialArchitecture({
+    html: '<main><section class="layout > wide"><img class="hero-image" width="1200" height="630" loading="eager" src="https://private.example/hero.webp"><script>const fake = \'<img class="fake-hero" src="https://private.example/fake.jpg">\';</script><img class="body-image" width="800" height="500" alt="Private image description"></section></main>'
+  });
+  assert.equal(result.inventory.tag_counts.img, 2);
+  assert.equal(result.inventory.image_slots.length, 2);
+  assert.equal(result.inventory.image_slots[0].role, 'hero');
+  assert.equal(result.inventory.image_slots[0].width, 1200);
+  assert.equal(result.inventory.image_slots[0].height, 630);
+  assert.equal(result.inventory.image_slots[0].loading, 'eager');
+  assert.equal(result.inventory.image_slots[1].role, 'inline_candidate');
+  assert.doesNotMatch(JSON.stringify(result), /private\\.example|hero\\.webp|fake\\.jpg|Private image description|fake-hero/);
+});
+
+test('keeps image positions structural and does not guess a Hero when no explicit signal exists', () => {
+  const result = extractEditorialArchitecture({
+    html: '<article><p>Private intro</p><img src="https://private.example/a.jpg" width="640"><section><img src="https://private.example/b.jpg" loading="lazy"></section></article>'
+  });
+  assert.equal(result.inventory.has_hero_image, false);
+  assert.equal(result.inventory.image_count, 2);
+  assert.deepEqual(result.inventory.image_slots.map(slot => slot.role), ['unassigned', 'unassigned']);
+  assert.deepEqual(result.inventory.image_slots.map(slot => slot.path), [[0, 1], [0, 2, 0]]);
+  assert.doesNotMatch(JSON.stringify(result.inventory.image_slots), /private\\.example|a\\.jpg|b\\.jpg|Private intro/);
+});
