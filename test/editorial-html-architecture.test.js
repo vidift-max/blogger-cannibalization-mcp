@@ -241,7 +241,7 @@ test('converts inline style attributes into scoped CSS and structural markers wi
   assert.match(assets.css, /data-editorial-inline-style="s2"/);
   assert.match(serialized, /data-editorial-inline-style/);
   assert.doesNotMatch(serialized + assets.css, /Private title|Secret paragraph/);
-  assert.doesNotMatch(assets.css, /url\\s*\\(/i);
+  assert.doesNotMatch(assets.css, /url\s*\(/i);
 });
 
 
