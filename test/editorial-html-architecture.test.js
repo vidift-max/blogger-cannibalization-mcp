@@ -235,7 +235,7 @@ test('converts inline style attributes into scoped CSS and structural markers wi
   const assets = extractEmbeddedEditorialAssets({ html });
   const serialized = JSON.stringify(architecture.structure);
   assert.equal(assets.inline_style_rule_count, 2);
-  assert.match(assets.css, /\\[data-editorial-root\\] \\[data-editorial-inline-style="s1"\\]/);
+  assert.match(assets.css, /\[data-editorial-root\] \[data-editorial-inline-style="s1"\]/);
   assert.match(assets.css, /data-editorial-inline-style="s2"/);
   assert.match(serialized, /data-editorial-inline-style/);
   assert.doesNotMatch(serialized + assets.css, /Private title|Secret paragraph/);
