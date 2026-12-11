@@ -376,3 +376,14 @@ test('research setup provides inclusive date ranges and a broad news category li
   assert.match(builder, /date_range_required/);
   assert.match(builder, /inclusive/);
 });
+
+
+test('restores saved date range and research selections from backend metadata', async () => {
+  const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  assert.match(script, /selections\.date_mode/);
+  assert.match(script, /selections\.date_start/);
+  assert.match(script, /selections\.date_end/);
+  assert.match(script, /selections\.specific_date/);
+  assert.match(script, /selections\.content_type/);
+  assert.match(script, /selections\.extra_instructions/);
+});
