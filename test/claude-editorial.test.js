@@ -413,8 +413,8 @@ test('places managed Hero and confirmed inline media only in their captured stru
     }
   });
   assert.deepEqual(draft.mediaWarnings, []);
-  assert.match(draft.renderedHtml, /<section class="hero-frame">[\\s\\S]*media\\.example\\.com\\/hero\\.webp/);
-  assert.match(draft.renderedHtml, /<section class="article-body">[\\s\\S]*media\\.example\\.com\\/inline\\.webp/);
+  assert.match(draft.renderedHtml, /<section class="hero-frame">[\s\S]*media\.example\.com\/hero\.webp/);
+  assert.match(draft.renderedHtml, /<section class="article-body">[\s\S]*media\.example\.com\/inline\.webp/);
   assert.doesNotMatch(draft.renderedHtml, /Original placeholder/);
   assert.match(draft.architectureRendererCapabilities.join(','), /confirmed_managed_image_slots/);
 });
