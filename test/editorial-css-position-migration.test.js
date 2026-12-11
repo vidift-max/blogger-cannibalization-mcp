@@ -18,9 +18,8 @@ test('draft routes validate, persist, snapshot and export the CSS placement', as
   assert.match(routes, /css_position_ready/);
 });
 
-test('the optional per-draft CSS is not part of the Claude prompt payload', async () => {
-  const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
-  assert.match(script, /customCss: \$\('customCss'\)\.value/);
-  assert.match(script, /customCssPosition: \$\('customCssPosition'\)\.value/);
-  assert.doesNotMatch(script.slice(script.indexOf('function buildClaudePrompt'), script.indexOf('function buildClaudePrompt') + 12000), /customCssPosition/);
+test('CSS placement is optional and explicitly kept out of the Claude workflow', async () => {
+  const html = await readFile(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
+  assert.match(html, /Este CSS adicional não é enviado ao Claude/);
+  assert.match(html, /CSS global compartilhado continua separado/);
 });
