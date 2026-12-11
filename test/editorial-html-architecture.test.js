@@ -123,3 +123,29 @@ test('records responsive column counts and safe width/span hints without storing
   assert.equal(primary.grid_span_hint, 8);
   assert.doesNotMatch(JSON.stringify(result.inventory.layout_plan), /Private/);
 });
+
+
+test('distinguishes external CSS and JavaScript dependencies from inspected source code', () => {
+  const result = extractEditorialArchitecture({
+    html: '<main class="responsive-grid"><link rel="stylesheet" href="https://private.example/theme.css"><script src="https://private.example/widget.js"></script><h1>Private heading</h1></main>'
+  });
+  assert.equal(result.inventory.has_external_stylesheet_dependencies, true);
+  assert.equal(result.inventory.has_external_script_dependencies, true);
+  assert.equal(result.inventory.has_inline_style_blocks, false);
+  assert.equal(result.inventory.has_inline_executable_scripts, false);
+  assert.equal(result.inventory.has_responsive_class_hints, true);
+  assert.equal(result.inventory.has_explicit_responsive_css, false);
+  assert.equal(result.inventory.has_responsive_rules, false);
+  assert.equal(result.inventory.css_and_js_dependency_contents_inspected, false);
+  assert.doesNotMatch(JSON.stringify(result), /private\\.example|theme\\.css|widget\\.js|Private heading/);
+});
+
+test('recognizes inline responsive CSS as observed evidence without persisting its source', () => {
+  const result = extractEditorialArchitecture({
+    html: '<style>@media (max-width: 640px) { .private-class { display: grid; } }</style><main><h1>Private heading</h1></main>'
+  });
+  assert.equal(result.inventory.has_inline_style_blocks, true);
+  assert.equal(result.inventory.has_explicit_responsive_css, true);
+  assert.equal(result.inventory.has_responsive_rules, true);
+  assert.doesNotMatch(JSON.stringify(result), /private-class|Private heading|max-width/);
+});
