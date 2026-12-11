@@ -2144,13 +2144,31 @@ router.get('/editorial/drafts/:id/export', currentUser, async (req, res, next) =
       if (!pinnedArchitecture.rowCount) return res.status(409).json({ error: 'pinned_html_architecture_unavailable' });
       architecture = pinnedArchitecture.rows[0];
     }
-    const mediaResult = await query(
-      `SELECT DISTINCT ON (slot) id,slot,public_url,mime_type,width,height,alt_text,slot_confirmed
-       FROM editorial_media_assets
-       WHERE user_id=$1 AND blog_id=$2 AND draft_id=$3 AND status='ready'
-       ORDER BY slot,created_at DESC,id DESC`,
-      [req.user.id, draft.blog_id, id]
-    );
+    let mediaResult = { rows: [] };
+    try {
+      mediaResult = await query(
+        `SELECT DISTINCT ON (slot) id,slot,public_url,mime_type,width,height,alt_text,slot_confirmed
+         FROM editorial_media_assets
+         WHERE user_id=$1 AND blog_id=$2 AND draft_id=$3 AND status='ready'
+         ORDER BY slot,created_at DESC,id DESC`,
+        [req.user.id, draft.blog_id, id]
+      );
+    } catch (mediaSchemaError) {
+      if (mediaSchemaError?.code === '42P01') {
+        mediaResult = { rows: [] };
+      } else if (mediaSchemaError?.code === '42703') {
+        const legacyMedia = await query(
+          `SELECT DISTINCT ON (slot) id,slot,public_url,mime_type,width,height,alt_text
+           FROM editorial_media_assets
+           WHERE user_id=$1 AND blog_id=$2 AND draft_id=$3 AND status='ready'
+           ORDER BY slot,created_at DESC,id DESC`,
+          [req.user.id, draft.blog_id, id]
+        );
+        mediaResult = { rows: legacyMedia.rows.map(asset => ({ ...asset, slot_confirmed: false })) };
+      } else {
+        throw mediaSchemaError;
+      }
+    }
     const mediaAssets = {};
     for (const media of mediaResult.rows) {
       mediaAssets[media.slot] = {
