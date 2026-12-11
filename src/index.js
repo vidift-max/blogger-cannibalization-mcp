@@ -3,7 +3,7 @@ import cookieParser from 'cookie-parser';
 import { pool } from './db.js';
 import { getTokenEncryptionKey } from './security.js';
 import { inspectEncryptedSecret } from './oauth-diagnostics.js';
-import { router } from './routes.js';
+import { router, currentUser, requireCsrf } from './routes.js';
 import { handleEditorialMcp, handleReadOnlyEditorialFeed, getEditorialMcpConfig } from './editorial-mcp.js';
 import { refreshBloggerCatalog } from './routes.js';
 import { authorizeEditorialMcpRequest, editorialMcpUserId } from './editorial-mcp-auth.js';
@@ -51,7 +51,7 @@ app.use('/oauth', (req, res, next) => {
   if (count > 30) return res.status(429).json({ error: 'oauth_rate_limit_exceeded' });
   next();
 });
-app.use(createEditorialMcpOAuthRouter());
+app.use(createEditorialMcpOAuthRouter({ authenticateUser: currentUser, requireCsrf }));
 app.use(express.static('public'));
 // Render liveness check: this endpoint must not depend on external services.
 // Database availability is reported separately by /readyz.
