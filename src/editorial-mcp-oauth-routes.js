@@ -171,12 +171,21 @@ document.getElementById('csrfToken').value=match?decodeURIComponent(match[1]):''
     router.get('/oauth/connections', authenticateUser, async (req, res) => {
       try {
         const result = await query(
-          `SELECT c.client_id,c.client_name,
-             count(DISTINCT a.token_hash) FILTER (WHERE a.revoked_at IS NULL AND a.expires_at>now())::int AS active_access_tokens,
-             max(a.created_at) AS last_authorized_at
+          `WITH token_activity AS (
+             SELECT client_id,token_hash,created_at,expires_at,revoked_at,'access'::text AS token_kind
+             FROM editorial_mcp_access_tokens WHERE user_id=$1
+             UNION ALL
+             SELECT client_id,token_hash,created_at,expires_at,revoked_at,'refresh'::text AS token_kind
+             FROM editorial_mcp_refresh_tokens WHERE user_id=$1
+           )
+           SELECT c.client_id,c.client_name,
+             count(*) FILTER (WHERE t.token_kind='access' AND t.revoked_at IS NULL AND t.expires_at>now())::int AS active_access_tokens,
+             count(*) FILTER (WHERE t.token_kind='refresh' AND t.revoked_at IS NULL AND t.expires_at>now())::int AS active_refresh_tokens,
+             max(t.created_at) AS last_authorized_at
            FROM editorial_mcp_clients c
-           JOIN editorial_mcp_access_tokens a ON a.client_id=c.client_id AND a.user_id=$1
-           GROUP BY c.client_id,c.client_name ORDER BY max(a.created_at) DESC`,
+           JOIN token_activity t ON t.client_id=c.client_id
+           GROUP BY c.client_id,c.client_name
+           ORDER BY max(t.created_at) DESC`,
           [req.user.id]
         );
         return res.json({ connections: result.rows });
