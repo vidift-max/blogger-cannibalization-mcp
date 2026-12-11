@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 
 test('editorial creation screen presents ChatGPT research before the Claude briefing', async () => {
   const html = await readFile(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
+  const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
   const claude = html.indexOf('id="claudePrompt"');
   const chatgpt = html.indexOf('id="chatgptPrompt"');
   const researchResult = html.indexOf('id="chatgptResearchResult"');
@@ -21,7 +22,7 @@ test('editorial creation screen presents ChatGPT research before the Claude brie
   assert.match(html, /id="editorialMcpStatus"/);
   assert.match(html, /Monitoramento automático do feed/);
   assert.match(s, /health\.configured === true/);
-  assert.match(s, /cole-o na conversa do ChatGPT/);
+  assert.match(script, /cole-o na conversa do ChatGPT/);
   assert.match(s, /savedDateMode === 'specific' \? 'range'/);
   assert.match(html, /Selecione o Blogger de destino/);
   assert.match(html, /<select id="researchCategory">/);
