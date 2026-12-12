@@ -2382,7 +2382,7 @@ router.get('/integrations/corrections/overview', currentUser, async (req, res, n
         'SELECT id,url,strategy,report,created_at FROM pagespeed_reports WHERE user_id=$1 AND blog_id=$2 ORDER BY created_at DESC LIMIT 100',
         params
       ),
-      safeRows('SELECT id,result,created_at FROM analysis_runs WHERE user_id=$1 AND blog_id=$2 AND result ? 'findings' ORDER BY id DESC LIMIT 1', params)
+      safeRows("SELECT id,result,created_at FROM analysis_runs WHERE user_id=$1 AND blog_id=$2 AND result ? 'findings' ORDER BY id DESC LIMIT 1", params)
     ]);
     res.setHeader('Cache-Control', 'no-store');
     return res.json({
