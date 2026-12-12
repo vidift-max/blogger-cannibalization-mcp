@@ -104,6 +104,27 @@ export function analyzeOnPageSeo(items, blogUrl) {
     if (headings.some((level,index)=>index>0 && level-headings[index-1]>1)) {
       add('heading_hierarchy','BAIXA','Possível salto na hierarquia de subtítulos','Revisar a sequência H2/H3/H4 para que a estrutura seja lógica e acessível.');
     }
+    // Source-level CSS checks. These are conservative syntax signals; external stylesheets
+    // and the rendered cascade still require browser inspection.
+    const normalizedHtmlForStyles = html.toLowerCase();
+    const styleOpenCount = normalizedHtmlForStyles.split('<style').length - 1;
+    const styleCloseCount = normalizedHtmlForStyles.split('</style').length - 1;
+    if (styleOpenCount > styleCloseCount) {
+      add('possibly_truncated_style','ALTA','Bloco de CSS possivelmente incompleto','Inspecionar o HTML original: foi detectado um bloco <style> sem fechamento correspondente.');
+    }
+    const styleBlocks = [...html.matchAll(/<style\\b[^>]*>([\\s\\S]*?)<\\/style\\s*>/gi)];
+    for (const block of styleBlocks) {
+      const css = block[1]
+        .replace(/\\/\\*[\\s\\S]*?\\*\\//g, '')
+        .replace(/"(?:\\\\.|[^"\\\\])*"|'(?:\\\\.|[^'\\\\])*'/g, '');
+      const opens = (css.match(/\\{/g) || []).length;
+      const closes = (css.match(/\\}/g) || []).length;
+      if (opens !== closes) {
+        add('css_unbalanced_braces','ALTA','CSS com chaves possivelmente desbalanceadas','Conferir as regras do bloco CSS e parear cada chave de abertura com uma chave de fechamento antes de alterar o tema ou o artigo.');
+        break;
+      }
+    }
+
     const normalizedHtmlForScripts = html.toLowerCase();
     const scriptOpenCount = normalizedHtmlForScripts.split('<script').length - 1;
     const scriptCloseCount = normalizedHtmlForScripts.split('</script').length - 1;
