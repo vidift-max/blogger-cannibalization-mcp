@@ -54,11 +54,13 @@
       const data = await response.json();
       if (!data.authorized) {
         message.textContent = 'Atualização estrutural restrita à conta autorizada pelo servidor.';
+        message.style.color = '#b54708';
         button.hidden = true;
         return;
       }
       if (data.proposalLifecycleReady && data.internalPageLabelsReady && data.ga4PageviewsReady && data.searchConsoleIndexingReady && data.searchConsoleInspectionErrorsReady && data.onPageAuditRunsReady && data.searchConsoleRedirectDiagnosticsReady && data.indexingRecoveryReady && data.indexingRemediationActionsReady && data.pagespeedReportsReady && data.proposalBackupIntegrityReady && data.pagespeedBatchesReady && data.pageProposalBackupsReady && data.catalogSchemaReconciliationReady && data.editorialDraftsReady && data.editorialDraftAssetsReady && data.editorialGlobalAssetLibraryReady && data.editorialHtmlArchitectureReady && data.editorialDraftArchitecturePinReady && data.editorialHtmlArchitectureScopesReady && data.editorialResearchSessionsReady && data.editorialMediaAssetsReady && data.editorialMcpOauthGrantsReady && data.editorialMcpAuthorizationRequestsReady && data.editorialSelectedBlogReady && data.editorialDraftCssPositionReady && data.editorialMediaSlotConfirmationReady && data.editorialAssetsPerBlogReady && data.editorialAutoApplyQueueReady) {
         message.textContent = 'Estrutura atualizada. Biblioteca editorial, HTML, CSS, JavaScript e histórico de versões estão prontos.';
+        message.style.color = '#027a48';
         button.hidden = true;
         return;
       }
@@ -96,10 +98,12 @@
                       ? 'A fila persistente de aprovações individuais de correção está pendente (migração 031). Ela cria somente o controle interno de aprovações com prazo; não altera artigos ou páginas publicados.'
                     : 'Há migrações estruturais pendentes: ' + [['010_indexing_recovery.sql', data.indexingRecoveryReady], ['011_indexing_remediation_actions.sql', data.indexingRemediationActionsReady], ['012_pagespeed_reports.sql', data.pagespeedReportsReady], ['013_proposal_backup_integrity.sql', data.proposalBackupIntegrityReady], ['014_pagespeed_batches.sql', data.pagespeedBatchesReady], ['015_page_proposal_backups.sql', data.pageProposalBackupsReady], ['016_catalog_schema_reconciliation.sql', data.catalogSchemaReconciliationReady], ['017_editorial_drafts.sql', data.editorialDraftsReady], ['018_editorial_draft_assets.sql', data.editorialDraftAssetsReady], ['019_editorial_global_asset_library.sql', data.editorialGlobalAssetLibraryReady], ['020_editorial_html_architecture.sql', data.editorialHtmlArchitectureReady], ['021_editorial_draft_architecture_pin.sql', data.editorialDraftArchitecturePinReady], ['022_editorial_html_architecture_scopes.sql', data.editorialHtmlArchitectureScopesReady], ['023_editorial_research_sessions.sql', data.editorialResearchSessionsReady], ['024_editorial_media_assets.sql', data.editorialMediaAssetsReady], ['025_editorial_mcp_oauth_grants.sql', data.editorialMcpOauthGrantsReady], ['026_editorial_mcp_authorization_requests.sql', data.editorialMcpAuthorizationRequestsReady], ['027_editorial_selected_blog.sql', data.editorialSelectedBlogReady], ['028_editorial_draft_css_position.sql', data.editorialDraftCssPositionReady], ['029_editorial_media_slot_confirmation.sql', data.editorialMediaSlotConfirmationReady], ['030_editorial_assets_per_blog.sql', data.editorialAssetsPerBlogReady], ['031_editorial_auto_apply_queue.sql', data.editorialAutoApplyQueueReady]].filter(([, ready]) => ready === false).map(([name]) => name).join(', ') + '. Elas criam estruturas internas no banco, sem alterar artigos, páginas, tema, anúncios, URLs ou redirecionamentos.';
       button.hidden = false;
+      message.style.color = '#b54708';
       button.onclick = async () => {
         if (!window.confirm('Confirma aplicar as migrações estruturais pendentes no banco configurado para esta aplicação? Confirme que existe um backup recente. Nenhum artigo, página, tema, anúncio ou URL será publicado ou modificado.')) return;
         button.disabled = true;
         message.textContent = 'Aplicando atualização estrutural…';
+        message.style.color = '#667085';
         try {
           const csrf = document.cookie.split('; ').find(item => item.startsWith('csrf='));
           const token = csrf ? decodeURIComponent(csrf.slice(5)) : '';
@@ -114,14 +118,18 @@
           message.textContent = result.applied?.length
             ? 'Atualização concluída: ' + result.applied.join(', ')
             : 'Nenhuma migração pendente. Estrutura atualizada.';
+          message.style.color = '#027a48';
           button.hidden = true;
+          await loadMigrationStatus();
         } catch (error) {
           message.textContent = error.message;
+          message.style.color = '#b42318';
           button.disabled = false;
         }
       };
     } catch {
       message.textContent = 'Não foi possível verificar a estrutura do banco. Nenhuma migração foi executada.';
+      message.style.color = '#b42318';
       button.hidden = true;
     }
   }
