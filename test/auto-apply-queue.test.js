@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { processDueAutoApplyJobs } from '../src/auto-apply-processor.js';
+import { createProposalBackupIntegrityFields } from '../src/proposal-backup-integrity.js';
 
 const migration = readFileSync(new URL('../db/migrations/031_editorial_auto_apply_queue.sql', import.meta.url), 'utf8');
 const queueSource = readFileSync(new URL('../src/auto-apply-queue.js', import.meta.url), 'utf8');
@@ -48,4 +49,51 @@ test('processor exits cleanly when there are no due jobs', async () => {
   });
   assert.deepEqual(result, { claimed: 0, applied: 0, blocked: 0, failed: 0, uncertain: 0 });
   assert.ok(statements.some(sql => /LIMIT 1 FOR UPDATE SKIP LOCKED/.test(sql)));
+});
+
+test('processor applies only a matching approved article proposal and verifies read-back', async () => {
+  const original = '<p>Original body</p>';
+  const proposed = '<p>Corrected body</p>';
+  const hashes = createProposalBackupIntegrityFields(original, proposed);
+  const job = { id: 91, user_id: 7, blog_id: 12, document_type: 'article',
+    document_id: 33, proposal_id: 44, original_html_sha256: hashes.previousHtmlSha256 };
+  const proposal = { ...hashes, previous_html: original, proposed_html: proposed,
+    integrity_version: 1, blogger_post_id: 'post-33', title: 'Test article',
+    url: 'https://example.com/test', local_updated_at: null, blogger_blog_id: 'blog-12' };
+  let remoteHtml = original;
+  const claimStatements = [];
+  const finalStatements = [];
+  const claimClient = {
+    async query(sql) {
+      claimStatements.push(sql);
+      if (sql.includes('SELECT * FROM editorial_auto_apply_jobs')) return { rowCount: 1, rows: [job] };
+      if (sql.includes('SELECT pb.*')) return { rowCount: 1, rows: [proposal] };
+      if (sql.includes('UPDATE post_backups SET status=') && sql.includes('RETURNING id')) return { rowCount: 1, rows: [{ id: 44 }] };
+      return { rowCount: 1, rows: [] };
+    },
+    release() {}
+  };
+  const finalClient = {
+    async query(sql) {
+      finalStatements.push(sql);
+      if (sql.includes('UPDATE editorial_auto_apply_jobs SET status=') && sql.includes('RETURNING id')) return { rowCount: 1, rows: [{ id: 91 }] };
+      return { rowCount: 1, rows: [] };
+    },
+    release() {}
+  };
+  let connections = 0;
+  const pool = { async connect() { connections += 1; return connections === 1 ? claimClient : finalClient; } };
+  const result = await processDueAutoApplyJobs({
+    pool,
+    query: async () => ({ rowCount: 1, rows: [] }),
+    authForUser: async () => ({ userId: 7 }),
+    getPost: async () => ({ id: 'post-33', title: 'Test article', url: 'https://example.com/test', content: remoteHtml }),
+    updatePost: async (_auth, _blogId, _postId, html) => { remoteHtml = html; },
+    getPage: async () => null, updatePage: async () => {},
+    stripHtml: html => html.replace(/<[^>]+>/g, '')
+  });
+  assert.deepEqual(result, { claimed: 1, applied: 1, blocked: 0, failed: 0, uncertain: 0 });
+  assert.equal(remoteHtml, proposed);
+  assert.ok(claimStatements.some(sql => sql.includes('FOR UPDATE SKIP LOCKED')));
+  assert.ok(finalStatements.some(sql => sql.includes("status='applied'")));
 });
