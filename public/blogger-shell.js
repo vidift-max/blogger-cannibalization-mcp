@@ -26,7 +26,7 @@
       {href:'https://www.blogger.com/',label:'Ganhos',icon:'＄',external:true,hint:'Abre o Blogger oficial; selecione Ganhos no menu do blog.'},
       {href:'/theme.html#layout',label:'Esquema e gadgets',icon:'▦',match:p=>p==='/theme.html'&&location.hash==='#layout'},
       {href:'/blogger-settings.html',label:'Definições originais',icon:'⚙',match:p=>p==='/blogger-settings.html'},
-      {href:'/theme.html#html-root',label:'HTML/XML raiz',icon:'</>',match:p=>p==='/theme.html'&&location.hash==='#html-root'},
+      {href:'/theme.html#html-root',label:'HTML/XML raiz',icon:'&lt;/&gt;',match:p=>p==='/theme.html'&&location.hash==='#html-root'},
       {href:'#',label:'Ver blogue',icon:'↗',activeBlog:true}
     ];
     const shell=document.createElement('div');
