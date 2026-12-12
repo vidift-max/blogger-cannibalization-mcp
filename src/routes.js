@@ -2369,7 +2369,7 @@ router.get('/integrations/corrections/overview', currentUser, async (req, res, n
       }
     };
     const params = [req.user.id, blogId];
-    const [onPageRuns, recoveryRuns, inspections, pageSpeedReports] = await Promise.all([
+    const [onPageRuns, recoveryRuns, inspections, pageSpeedReports, cannibalizationRuns] = await Promise.all([
       safeRows('SELECT id,report,created_at FROM on_page_audit_runs WHERE user_id=$1 AND blog_id=$2 ORDER BY id DESC LIMIT 1', params),
       safeRows('SELECT id,report,created_at FROM indexing_recovery_runs WHERE user_id=$1 AND blog_id=$2 ORDER BY id DESC LIMIT 1', params),
       safeRows(
@@ -2381,7 +2381,8 @@ router.get('/integrations/corrections/overview', currentUser, async (req, res, n
       safeRows(
         'SELECT id,url,strategy,report,created_at FROM pagespeed_reports WHERE user_id=$1 AND blog_id=$2 ORDER BY created_at DESC LIMIT 100',
         params
-      )
+      ),
+      safeRows('SELECT id,result,created_at FROM analysis_runs WHERE user_id=$1 AND blog_id=$2 ORDER BY id DESC LIMIT 1', params)
     ]);
     res.setHeader('Cache-Control', 'no-store');
     return res.json({
@@ -2390,7 +2391,8 @@ router.get('/integrations/corrections/overview', currentUser, async (req, res, n
         onPage: onPageRuns[0] || null,
         recovery: recoveryRuns[0] || null,
         inspections,
-        pageSpeedReports
+        pageSpeedReports,
+        cannibalization: cannibalizationRuns[0] || null
       },
       generatedAt: new Date().toISOString(),
       readOnly: true
