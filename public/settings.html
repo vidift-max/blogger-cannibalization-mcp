@@ -64,6 +64,13 @@ Permitir conexão de plataformas de IA
 <p class="muted">A rotina diária do catálogo está preparada no GitHub Actions. Ela só será considerada ativa após a confirmação dos secrets EDITORIAL_SYNC_URL e EDITORIAL_SYNC_TOKEN e de uma execução agendada bem-sucedida.</p>
 <div id="scheduleStatus" class="muted">Automação preparada; ativação ainda não confirmada.</div>
 </section>
+<section class="card" id="databaseBackups">
+<h2>Backups do banco de dados</h2>
+<p class="muted">Crie uma cópia administrativa dos dados desta aplicação. O arquivo é preparado em segundo plano, validado (ZIP, JSONL, contagens e SHA-256) e só então o download é liberado. Esta exportação não substitui backups individuais de propostas nem inclui tokens OAuth ou sessões ativas.</p>
+<p class="muted">Disponível somente para a conta administrativa autorizada no servidor. Mantenha esta página aberta durante a preparação; o download pode ser repetido se a transferência for interrompida.</p>
+<a class="tile" style="display:inline-block;font-weight:700" href="/internal/data-export/download">Criar e baixar backup verificado</a>
+<p class="muted">O status final e a validação aparecem antes do início do download. Não aplique migrações até ter baixado e guardado uma cópia recente.</p>
+</section>
 <section class="card" id="migrationCard">
 <h2>Atualização estrutural segura</h2>
 <p class="muted">Verifica e aplica, quando necessário, as estruturas internas das propostas, integrações e da biblioteca editorial. Inclui a migração 018 para armazenar HTML e arquivos técnicos legados dos rascunhos e a migração 019 para a biblioteca global versionada de CSS/JavaScript compartilhada pelos nove blogs. Backups antigos permanecem como não verificados: o sistema não calcula hashes retroativos que poderiam mascarar corrupção. A operação só aparece para a conta autorizada e exige confirmação explícita. Nenhum artigo, página ou tema do Blogger é alterado ou publicado.</p>
