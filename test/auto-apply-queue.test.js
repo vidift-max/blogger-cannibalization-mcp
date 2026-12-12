@@ -91,7 +91,7 @@ test('processor applies only a matching approved article proposal and verifies r
     getPost: async () => ({ id: 'post-33', title: 'Test article', url: 'https://example.com/test', content: remoteHtml }),
     updatePost: async (_auth, _blogId, _postId, html) => { remoteHtml = html; },
     getPage: async () => null, updatePage: async () => {},
-    stripHtml: html => html.replace(/<[^>]+>/g, '')
+    stripHtml: html => html.replace(/<[^>]+>/g, ''), maxJobs: 1
   });
   assert.deepEqual(result, { claimed: 1, applied: 1, blocked: 0, failed: 0, uncertain: 0 });
   assert.equal(remoteHtml, proposed);
