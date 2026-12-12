@@ -32,6 +32,7 @@ export async function processDueAutoApplyJobs({
     let job = null;
     let row = null;
     let type = null;
+    let integrity = null;
     try {
       await client.query('BEGIN');
       const due = await client.query(
@@ -74,7 +75,7 @@ export async function processDueAutoApplyJobs({
         continue;
       }
       row = selected.rows[0];
-      const integrity = verifyProposalBackupIntegrity(row);
+      integrity = verifyProposalBackupIntegrity(row);
       if (!integrity.valid || integrity.previousHash !== job.original_html_sha256) {
         await client.query(
           `UPDATE editorial_auto_apply_jobs SET status='blocked',failure_code='backup_integrity_mismatch',
