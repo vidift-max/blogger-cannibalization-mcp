@@ -112,13 +112,13 @@ export function analyzeOnPageSeo(items, blogUrl) {
     if (styleOpenCount > styleCloseCount) {
       add('possibly_truncated_style','ALTA','Bloco de CSS possivelmente incompleto','Inspecionar o HTML original: foi detectado um bloco <style> sem fechamento correspondente.');
     }
-    const styleBlocks = [...html.matchAll(/<style\\b[^>]*>([\\s\\S]*?)<\\/style\\s*>/gi)];
+    const styleBlocks = [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi)];
     for (const block of styleBlocks) {
       const css = block[1]
-        .replace(/\\/\\*[\\s\\S]*?\\*\\//g, '')
-        .replace(/"(?:\\\\.|[^"\\\\])*"|'(?:\\\\.|[^'\\\\])*'/g, '');
-      const opens = (css.match(/\\{/g) || []).length;
-      const closes = (css.match(/\\}/g) || []).length;
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, '');
+      const opens = (css.match(/\{/g) || []).length;
+      const closes = (css.match(/\}/g) || []).length;
       if (opens !== closes) {
         add('css_unbalanced_braces','ALTA','CSS com chaves possivelmente desbalanceadas','Conferir as regras do bloco CSS e parear cada chave de abertura com uma chave de fechamento antes de alterar o tema ou o artigo.');
         break;
