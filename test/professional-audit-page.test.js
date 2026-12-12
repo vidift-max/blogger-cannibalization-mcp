@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 const html = readFileSync(new URL('../public/professional-audit.html', import.meta.url), 'utf8');
-const inlineScripts = [...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/gi)].map(match => match[1]);
+const inlineScripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)].map(match => match[1]);
 
 test('professional audit page has syntactically valid inline JavaScript', () => {
   assert.ok(inlineScripts.length > 0, 'expected an inline application script');
