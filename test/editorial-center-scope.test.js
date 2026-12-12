@@ -139,3 +139,17 @@ test('Editorial Center routes static-page findings to the matching individual pa
   assert.ok(pageEditor.includes("pages.find(p=>p.url===requestedUrl)"));
   assert.ok(pageEditor.includes("$('page').value=String(match.id)"));
 });
+
+
+test('article batch preparation excludes static pages and offers their individual correction links', async () => {
+  const script = await read('../public/corrections-center.js');
+  const start = script.indexOf('  async function createReviewBatch(){');
+  const end = script.indexOf('  function downloadPlan(){', start);
+  const block = script.slice(start, end);
+  assert.ok(block.includes("chosen.filter(item=>item.contentType==='article')"));
+  assert.ok(block.includes("chosen.filter(item=>item.contentType==='page')"));
+  assert.ok(block.includes('if(!articleItems.length)'));
+  assert.ok(block.includes("target.searchParams.set('pageUrl',item.url)"));
+  assert.ok(block.includes('articleItems.map(item=>item.url)'));
+  assert.ok(!block.includes('chosen.map(item=>item.url)'));
+});
