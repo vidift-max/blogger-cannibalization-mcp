@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Relatório profissional — Blogger SEO Intelligence</title>
+<link rel="stylesheet" href="/blogger-shell.css">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f7fa;color:#202938;font-family:Arial,sans-serif}.wrap{max-width:1100px;margin:auto;padding:20px}.card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:18px;margin:14px 0}.muted{color:#64748b;font-size:13px}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}.stat{background:#f1f5f9;border-radius:9px;padding:14px}.stat strong{display:block;font-size:24px}.document{border:1px solid #e2e8f0;border-radius:10px;padding:16px;margin:12px 0}.issue{background:#fff7ed;border-left:4px solid #ea580c;padding:12px;margin:10px 0;border-radius:6px}.clean{background:#f0fdf4;border-left:4px solid #16a34a;padding:12px;margin:10px 0;border-radius:6px}button,a.action{display:inline-block;border:0;border-radius:8px;background:#175cd3;color:white;padding:11px 15px;text-decoration:none;font-weight:600}button.secondary{background:#64748b}.status{padding:12px;background:#eff6ff;border-radius:8px;white-space:pre-wrap}.error{background:#fef2f2;color:#991b1b}@media(max-width:600px){.wrap{padding:12px}.card{padding:14px}}
+</style>
+</head>
+<body>
+<main class="wrap">
+<header class="card"><h1>Relatório profissional de auditoria</h1><p class="muted">Diagnóstico técnico dos artigos e páginas do blog selecionado. Esta página é somente de leitura: não altera nem publica conteúdo no Blogger.</p><a class="action" id="back" href="/articles.html">← Voltar para Artigos</a></header>
+<div id="status" class="status" role="status" aria-live="polite">Carregando o relatório salvo…</div>
+<section id="summary" class="card" hidden></section>
+<section id="results" class="card" hidden><h2>Documentos e recomendações</h2><div id="documents"></div></section>
+</main>
+<script>
+(async()=>{
+ const $=id=>document.getElementById(id);
+ const params=new URLSearchParams(location.search);
+ const blogId=params.get('blogId')||'';
+ if(!/^[1-9]\\d*$/.test(blogId)){ $('status').textContent='Blog inválido. Volte para Artigos e selecione o blog ativo.'; $('status').classList.add('error'); return; }
+ $('back').href='/articles.html';
+ try{
+  const response=await fetch('/audit/latest?blogId='+encodeURIComponent(blogId),{credentials:'same-origin',cache:'no-store'});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.message||data.error||'Falha ao recuperar relatório.');
+  if(!data.found||!data.report)throw new Error('Ainda não existe relatório salvo. Volte para Artigos e execute a auditoria profissional.');
+  const report=data.report;
+  $('status').textContent='Relatório carregado. Nenhuma alteração foi feita no Blogger.';
+  const summary=$('summary');summary.hidden=false;
+  const h=document.createElement('h2');h.textContent=(report.blog?.name||'Blog selecionado')+' — resumo';summary.appendChild(h);
+  const stats=document.createElement('div');stats.className='stats';
+  for(const [n,label] of [[report.checked||0,'Conteúdos verificados'],[report.articles||0,'Artigos'],[report.pages||0,'Páginas'],[report.issueCount||0,'Alertas']]){
+   const box=document.createElement('div');box.className='stat';const strong=document.createElement('strong');strong.textContent=String(n);const span=document.createElement('span');span.textContent=label;box.append(strong,span);stats.appendChild(box);
+  }
+  summary.appendChild(stats);
+  const time=document.createElement('p');time.className='muted';time.textContent='Executado em '+(report.generatedAt?new Date(report.generatedAt).toLocaleString('pt-BR'):'data não informada')+'. Motor: '+(report.engine||'auditoria profissional')+'.';summary.appendChild(time);
+  const root=$('documents');$('results').hidden=false;
+  const docs=Array.isArray(report.results)?report.results:[];
+  if(!docs.length){const p=document.createElement('p');p.textContent='Nenhum alerta encontrado nos documentos verificados.';root.appendChild(p);}
+  for(const item of docs){
+   const card=document.createElement('article');card.className='document';
+   const title=document.createElement('h3');title.textContent=(item.contentType==='page'?'Página: ':'Artigo: ')+(item.title||'Sem título');card.appendChild(title);
+   if(item.url){const a=document.createElement('a');a.href=item.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Abrir documento publicado';card.appendChild(a);}
+   const meta=document.createElement('p');meta.className='muted';meta.textContent=(item.wordCount||0)+' palavras · '+(item.issueCount||0)+' alerta(s)';card.appendChild(meta);
+   const issues=Array.isArray(item.issues)?item.issues:[];
+   if(!issues.length){const clean=document.createElement('div');clean.className='clean';clean.textContent='Nenhum alerta técnico automático identificado neste documento.';card.appendChild(clean);}
+   for(const issue of issues){
+    const box=document.createElement('div');box.className='issue';
+    const strong=document.createElement('strong');strong.textContent=(issue.priority||'Revisar')+' — '+(issue.diagnosis||'Ponto de atenção');box.appendChild(strong);
+    const p=document.createElement('p');p.textContent=issue.recommendation||'Revisar o documento manualmente.';box.appendChild(p);
+    if(issue.evidence){const evidence=document.createElement('p');evidence.className='muted';evidence.textContent='Evidência: '+issue.evidence;box.appendChild(evidence);}
+    card.appendChild(box);
+   }
+   root.appendChild(card);
+  }
+ }catch(error){$('status').textContent=error.message;$('status').classList.add('error');}
+})();
+</script>
+<script src="/blogger-shell.js"></script>
+</body>
+</html>
