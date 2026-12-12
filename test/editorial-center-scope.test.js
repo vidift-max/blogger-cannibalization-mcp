@@ -56,3 +56,16 @@ test('creation stays outside the Editorial Center navigation', async () => {
   assert.ok(!creation.includes('CENTRAL EDITORIAL'));
   assert.ok(center.includes('Central Editorial'));
 });
+
+test('Editorial Center invokes the real active-blog SEO audit endpoint and limits initial display', async () => {
+  const [script, html, routes] = await Promise.all([
+    read('../public/corrections-center.js'),
+    read('../public/corrections-center.html'),
+    read('../src/routes.js')
+  ]);
+  assert.ok(script.includes("fetch('/api/audit/on-page'"));
+  assert.ok(!script.includes('/api/integrations/search-console/on-page-audit'));
+  assert.ok(routes.includes("router.post('/audit/on-page'"));
+  assert.ok(script.includes('visible.slice(0,5)'));
+  assert.ok(html.includes('id="showAllIssues"'));
+});
