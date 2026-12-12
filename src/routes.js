@@ -3147,112 +3147,87 @@ router.post(
   requireCsrf,
   async (req, res, next) => {
     try {
-      const r = await query(
-        `SELECT
-          p.id,
-          p.title,
-          p.url,
-          p.content_html,
-          p.content_text
-         FROM posts p
-         JOIN blogs b ON b.id=p.blog_id
-         WHERE p.blog_id=$1
-           AND p.user_id=$2
-           AND b.user_id=$2`,
-        [
-          req.params.blogId,
-          req.user.id
-        ]
+      const blogId = String(req.params.blogId || '');
+      if (!/^[1-9]\\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
+      const active = await query(
+        `SELECT b.id
+         FROM blogs b
+         JOIN editorial_selected_blogs selected
+           ON selected.user_id=b.user_id AND selected.blog_id=b.id
+         WHERE b.id=$1 AND b.user_id=$2
+         LIMIT 1`,
+        [blogId, req.user.id]
       );
-
-      if (!r.rowCount) {
-        const exists = await query(
-          `SELECT 1
-           FROM blogs
-           WHERE id=$1 AND user_id=$2`,
-          [
-            req.params.blogId,
-            req.user.id
-          ]
-        );
-
-        if (!exists.rowCount) {
-          return res.status(404).json({
-            error: 'blog_not_found'
+      if (!active.rowCount) {
+        const exists = await query('SELECT 1 FROM blogs WHERE id=$1 AND user_id=$2', [blogId, req.user.id]);
+        return exists.rowCount
+          ? res.status(409).json({ error: 'blog_not_selected' })
+          : res.status(404).json({ error: 'blog_not_found' });
+      }
+      const result = await query(
+        `SELECT 'article:'||p.id::text AS id,p.id AS source_id,'article' AS content_type,
+                p.title,p.url,p.content_html,p.content_text
+         FROM posts p
+         WHERE p.blog_id=$1 AND p.user_id=$2 AND p.availability_status='available'
+         UNION ALL
+         SELECT 'page:'||pg.id::text AS id,pg.id AS source_id,'page' AS content_type,
+                pg.title,pg.url,pg.content_html,pg.content_text
+         FROM pages pg
+         WHERE pg.blog_id=$1 AND pg.user_id=$2 AND pg.availability_status='available'
+         ORDER BY content_type,id
+         LIMIT 4001`,
+        [blogId, req.user.id]
+      );
+      if (result.rowCount > 4000) {
+        return res.status(413).json({
+          error: 'active_blog_catalog_too_large',
+          limit: 4000,
+          message: 'O catálogo deste blog ultrapassou o limite seguro. Nenhuma análise parcial foi executada.'
+        });
+      }
+      const findings = analyzePosts(result.rows);
+      const problemsByDocument = new Map(result.rows.map(item => [String(item.id), []]));
+      for (const finding of findings) {
+        for (const document of finding.posts || []) {
+          const target = problemsByDocument.get(String(document.id));
+          if (!target) continue;
+          target.push({
+            type: finding.classification === 'sinal_fraco' ? 'sinal_fraco' : 'possivel_conflito',
+            risk: finding.risk,
+            score: finding.score,
+            relatedDocument: (finding.posts || []).find(item => String(item.id) !== String(document.id)) || null,
+            sharedTerms: finding.shared_terms || [],
+            sharedPhrases: finding.shared_phrases || [],
+            recommendation: finding.recommendation
           });
         }
       }
-
-      const findings = analyzePosts(r.rows);
-
-      const problemsByPost = new Map(
-        r.rows.map(p => [String(p.id), []])
-      );
-
-      for (const f of findings) {
-        for (const p of f.posts || []) {
-          const target =
-            problemsByPost.get(String(p.id));
-
-          if (target) {
-            target.push({
-              type: f.classification === 'sinal_fraco'
-                ? 'sinal_fraco'
-                : 'possivel_conflito',
-              risk: f.risk,
-              score: f.score,
-              relatedArticle:
-                (f.posts || []).filter(
-                  x => String(x.id) !== String(p.id)
-                )[0] || null,
-              sharedTerms: f.shared_terms || [],
-              recommendation: f.recommendation
-            });
-          }
-        }
-      }
-
-      const articles = r.rows.map(p => ({
-        id: p.id,
-        title: p.title,
-        url: p.url,
-        content_html: p.content_html || '',
-        problems:
-          problemsByPost.get(String(p.id)) || []
+      const documents = result.rows.map(item => ({
+        id: item.source_id,
+        documentKey: item.id,
+        contentType: item.content_type,
+        title: item.title,
+        url: item.url,
+        content_html: item.content_html || '',
+        problems: problemsByDocument.get(String(item.id)) || []
       }));
-
       await query(
-        `INSERT INTO analysis_runs(
-          user_id,
-          blog_id,
-          result
-        )
-        VALUES($1,$2,$3)`,
-        [
-          req.user.id,
-          req.params.blogId,
-          JSON.stringify({
-            findings,
-            articles
-          })
-        ]
+        `INSERT INTO analysis_runs(user_id,blog_id,result) VALUES($1,$2,$3)`,
+        [req.user.id, blogId, JSON.stringify({ findings, documents, articles: documents.filter(item => item.contentType === 'article'), pages: documents.filter(item => item.contentType === 'page') })]
       );
-
       await audit(req.user.id, 'analysis_run', {
-        blogId: req.params.blogId,
-        findings: findings.length
+        blogId, articles: documents.filter(item => item.contentType === 'article').length,
+        pages: documents.filter(item => item.contentType === 'page').length, findings: findings.length
       });
-
-      res.json({
-        posts: r.rowCount,
+      res.setHeader('Cache-Control', 'no-store');
+      return res.json({
+        articles: documents.filter(item => item.contentType === 'article').length,
+        pages: documents.filter(item => item.contentType === 'page').length,
+        documents: documents.length,
         findings,
-        articles,
-        note:
-          'Similaridade textual é um indício, não prova de canibalização. Valide intenção de busca e dados do Search Console.'
+        note: 'Similaridade textual é um indício, não prova de canibalização. Artigos e páginas foram comparados somente dentro do blog ativo; valide intenção de busca e dados do Search Console.'
       });
-    } catch (e) {
-      next(e);
-    }
+    } catch (error) { next(error); }
   }
 );
 
