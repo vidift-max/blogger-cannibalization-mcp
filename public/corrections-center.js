@@ -60,7 +60,7 @@
           code:'cannibalization:'+related.map(item=>String(item.id)).sort().join(':'),
           title:'Possível conflito entre conteúdos: '+(document.title||document.url),
           area:'Canibalização e intenção de busca',
-          priority:pair.classification==='possivel_conflito'?'high':'medium',
+          priority:String(pair.risk||'').toUpperCase()==='HIGH'||pair.classification==='canibalizacao_provavel'?'high':'medium',
           risk:pair.risk,
           action:pair.recommendation||'Comparar intenção de busca, conteúdo e dados do Search Console antes de decidir.',
           reason:'Sinal de similaridade entre "'+(related[0]?.title||'conteúdo')+'" e "'+(related[1]?.title||'conteúdo relacionado')+'". Similaridade é indício, não prova de canibalização.',
@@ -190,12 +190,12 @@
   }
   async function loadSelectedBlog(){
     if(!blogSelect.value)return;
-    $('status').textContent='Reunindo auditoria SEO, Search Console, indexação e PageSpeed…';
+    $('status').textContent='Reunindo canibalização, auditoria SEO, Search Console, indexação e PageSpeed…';
     try{
       overview=await getJson('/api/integrations/corrections/overview?blogId='+encodeURIComponent(blogSelect.value));
       findings=normalizeOverview(overview);selected.clear();renderSummary();render();
       const s=overview.sources||{};
-      const sources=[s.onPage?'SEO on-page':'SEO on-page ainda não executado',s.recovery?'relatório de indexação':'relatório de indexação ainda não executado',(s.inspections||[]).length+' inspeções Search Console',(s.pageSpeedReports||[]).length+' auditorias PageSpeed'];
+      const sources=[s.cannibalization?'canibalização':'canibalização ainda não executada',s.onPage?'SEO on-page':'SEO on-page ainda não executado',s.recovery?'relatório de indexação':'relatório de indexação ainda não executado',(s.inspections||[]).length+' inspeções Search Console',(s.pageSpeedReports||[]).length+' auditorias PageSpeed'];
       $('status').textContent=findings.length+' problemas consolidados. Fontes: '+sources.join(' · ')+'. Todos os dados são somente leitura nesta etapa.';
       $('status').className='muted';
     }catch(error){$('status').textContent=error.message;$('status').className='muted warn';}
@@ -254,7 +254,7 @@
   $('runCannibalization').addEventListener('click',async()=>{
     if(!blogSelect.value)return;
     const button=$('runCannibalization');button.disabled=true;
-    $('status').textContent='Comparando os artigos do único blog ativo. Isso é um sinal de similaridade, não uma confirmação automática de canibalização…';
+    $('status').textContent='Comparando artigos e páginas do único blog ativo. Isso é um sinal de similaridade, não uma confirmação automática de canibalização…';
     try{
       const cookie=document.cookie.split('; ').find(v=>v.startsWith('csrf='));
       const token=cookie?decodeURIComponent(cookie.slice(5)):'';
