@@ -24,7 +24,9 @@ test('shared issue visuals distinguish pending and verified states', async () =>
 
 test('a document is green only when it has at least one issue and every issue is resolved', async () => {
   const script = await read('../public/issue-visuals.js');
-  assert.match(script, /issues\.length > 0 && issues\.every\(issue => issue && issue\.state === 'resolved'\)/);
+  assert.match(script, /issues\.every\(issue => issue && issue\.state === 'resolved'\)/);
+  assert.match(script, /options\.auditComplete === true/);
   assert.match(script, /bc-document-resolved/);
   assert.match(script, /bc-document-pending/);
+  assert.match(script, /bc-document-unverified/);
 });
