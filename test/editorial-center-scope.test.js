@@ -95,3 +95,14 @@ test('cannibalization risk is mapped to the correct editorial priority and inclu
   assert.ok(script.includes('Comparando artigos e páginas do único blog ativo.'));
   assert.ok(script.includes("String(document.id).startsWith('page:')?'page':'article'"));
 });
+
+
+test('article proposal detail and rejection are restricted to the currently selected Blogger', async () => {
+  const source = await read('../src/zip-import.js');
+  const detail = source.slice(source.indexOf("'/proposals/:id'"), source.indexOf("'/proposals/:id/reject'"));
+  const reject = source.slice(source.indexOf("'/proposals/:id/reject'"));
+  assert.ok(detail.includes('JOIN editorial_selected_blogs selected'));
+  assert.ok(detail.includes('selected.user_id=p.user_id AND selected.blog_id=p.blog_id'));
+  assert.ok(reject.includes('JOIN editorial_selected_blogs selected'));
+  assert.ok(reject.includes('pb.post_id=p.id'));
+});
