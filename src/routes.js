@@ -2323,16 +2323,23 @@ router.get('/catalog', currentUser, async (req, res, next) => {
 
 
 
-// Read-only aggregation endpoint for the Central de Correções.
+// The Editorial Center is scoped to exactly one persisted active Blogger.
 router.get('/integrations/corrections/blogs', currentUser, async (req, res, next) => {
   try {
     const result = await query(
-      'SELECT id,name,url FROM blogs WHERE user_id=$1 ORDER BY name',
+      `SELECT b.id,b.name,b.url
+       FROM editorial_selected_blogs selected
+       JOIN blogs b ON b.id=selected.blog_id AND b.user_id=selected.user_id
+       WHERE selected.user_id=$1
+       LIMIT 1`,
       [req.user.id]
     );
     res.setHeader('Cache-Control', 'no-store');
-    return res.json({ blogs: result.rows });
-  } catch (error) { next(error); }
+    return res.json({ blogs: result.rows, selectedBlogId: result.rows[0]?.id ? String(result.rows[0].id) : null });
+  } catch (error) {
+    if (error?.code === '42P01') return res.status(503).json({ error: 'selected_blog_schema_pending' });
+    next(error);
+  }
 });
 
 router.get('/integrations/corrections/overview', currentUser, async (req, res, next) => {
@@ -2340,10 +2347,19 @@ router.get('/integrations/corrections/overview', currentUser, async (req, res, n
     const blogId = String(req.query.blogId || '');
     if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
     const owned = await query(
-      'SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2',
+      `SELECT b.id,b.name,b.url
+       FROM editorial_selected_blogs selected
+       JOIN blogs b ON b.id=selected.blog_id AND b.user_id=selected.user_id
+       WHERE b.id=$1 AND b.user_id=$2 AND selected.user_id=$2
+       LIMIT 1`,
       [blogId, req.user.id]
     );
-    if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
+    if (!owned.rowCount) {
+      const exists = await query('SELECT 1 FROM blogs WHERE id=$1 AND user_id=$2', [blogId, req.user.id]);
+      return exists.rowCount
+        ? res.status(409).json({ error: 'blog_not_selected' })
+        : res.status(404).json({ error: 'blog_not_found' });
+    }
 
     const safeRows = async (sql, params) => {
       try { return (await query(sql, params)).rows; }
@@ -2398,10 +2414,19 @@ router.post('/integrations/corrections/prepare-batch', currentUser, requireCsrf,
       return res.status(400).json({ error: 'invalid_urls', message: 'Selecione de 1 a 100 URLs válidas.' });
     }
     const owned = await query(
-      'SELECT id,name FROM blogs WHERE id=$1 AND user_id=$2',
+      `SELECT b.id,b.name
+       FROM editorial_selected_blogs selected
+       JOIN blogs b ON b.id=selected.blog_id AND b.user_id=selected.user_id
+       WHERE b.id=$1 AND b.user_id=$2 AND selected.user_id=$2
+       LIMIT 1`,
       [blogId, req.user.id]
     );
-    if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
+    if (!owned.rowCount) {
+      const exists = await query('SELECT 1 FROM blogs WHERE id=$1 AND user_id=$2', [blogId, req.user.id]);
+      return exists.rowCount
+        ? res.status(409).json({ error: 'blog_not_selected' })
+        : res.status(404).json({ error: 'blog_not_found' });
+    }
     const matched = await query(
       `SELECT id,url,content_html FROM posts
        WHERE user_id=$1 AND blog_id=$2 AND url=ANY($3::text[])
