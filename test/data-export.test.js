@@ -312,3 +312,14 @@ test('legacy export uses an authenticated background job and preserves the valid
   assert.ok(source.includes('window.location.assign(downloadUrl)'));
   assert.ok(source.includes("credentials:'same-origin'"));
 });
+
+
+test('primary database backup is generated as a validated background job with retryable download', () => {
+  assert.ok(source.includes("dataExportRouter.get('/download', authorizeExport, startDatabaseExport)"));
+  assert.ok(source.includes("dataExportRouter.get('/download/status/:jobId', authorizeExport"));
+  assert.ok(source.includes("dataExportRouter.get('/download/file/:jobId', authorizeExport"));
+  assert.ok(source.includes('renderDatabaseExportProgressPage'));
+  assert.ok(source.includes('preserveArchive: true'));
+  assert.ok(source.includes('activeDatabaseExportJob'));
+  assert.ok(source.includes('cleanupDatabaseExportJob'));
+});
