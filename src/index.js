@@ -1,11 +1,13 @@
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import { pool } from './db.js';
-import { getTokenEncryptionKey, sha256, safeEqual } from './security.js';
+import { getTokenEncryptionKey, sha256, safeEqual, stripHtml } from './security.js';
 import { inspectEncryptedSecret } from './oauth-diagnostics.js';
-import { router, currentUser, requireCsrf } from './routes.js';
+import { router, currentUser, requireCsrf, authForUser } from './routes.js';
 import { handleEditorialMcp, handleReadOnlyEditorialFeed, getEditorialMcpConfig } from './editorial-mcp.js';
 import { refreshBloggerCatalog } from './routes.js';
+import { getPost, updatePost, getPage, updatePage } from './blogger.js';
+import { processDueAutoApplyJobs } from './auto-apply-processor.js';
 import { authorizeEditorialMcpRequest, editorialMcpUserId } from './editorial-mcp-auth.js';
 import { migrationControlRouter } from './migration-control.js';
 import { dataExportRouter, closeLegacyExportPool } from './data-export.js';
@@ -171,6 +173,30 @@ app.post('/internal/editorial-sync', async (req, res) => {
     }
     console.error('[scheduled-editorial-sync]', error?.message || 'sync_failed');
     return res.status(500).json({ error: 'editorial_sync_failed' });
+  }
+});
+
+app.post('/internal/auto-apply-due', async (req, res) => {
+  const expectedToken = String(process.env.EDITORIAL_SYNC_TOKEN || '');
+  const authorization = req.get('authorization') || '';
+  const match = authorization.match(/^Bearer ([A-Za-z0-9._~-]{32,})$/);
+  if (!expectedToken || !match || !safeEqual(sha256(match[1]), sha256(expectedToken))) {
+    res.setHeader('WWW-Authenticate', 'Bearer');
+    return res.status(401).json({ error: 'unauthorized' });
+  }
+  const rateKey = `auto-apply-due:${req.ip}:${Math.floor(Date.now() / 60000)}`;
+  const attempts = (buckets.get(rateKey) || 0) + 1;
+  buckets.set(rateKey, attempts);
+  if (attempts > 3) return res.status(429).json({ error: 'auto_apply_processor_rate_limited' });
+  try {
+    const result = await processDueAutoApplyJobs({
+      pool, query: dbQuery, authForUser, getPost, updatePost, getPage, updatePage, stripHtml
+    });
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ ok: true, ...result });
+  } catch (error) {
+    console.error('[auto-apply-processor]', error?.message || 'processor_failed');
+    return res.status(500).json({ error: 'auto_apply_processor_failed' });
   }
 });
 
