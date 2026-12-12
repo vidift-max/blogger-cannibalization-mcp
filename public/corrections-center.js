@@ -149,7 +149,8 @@
     const filter=filterSelect.value;
     const visible=findings.filter(x=>filter==='all'||(filter==='safe'?x.automatic:filter==='manual'?!x.automatic:filter==='high'?(x.priority==='high'||x.priority==='critical'):filter==='performance'?x.code.startsWith('pagespeed:'):filter==='seo'?x.sources.has('Auditoria SEO'):filter==='indexing'?(x.sources.has('Search Console')||x.area.toLowerCase().includes('index')):x.priority===filter));
     if(!visible.length){const empty=document.createElement('div');empty.className='empty';empty.textContent=findings.length?'Nenhum problema corresponde a este filtro.':'Não há achados salvos. Execute as auditorias SEO, Search Console e PageSpeed para preencher a central.';root.append(empty);}
-    const displayed=showAllFindings?visible:visible.slice(0,5);\n    displayed.forEach(item=>{
+    const displayed=showAllFindings?visible:visible.slice(0,5);
+    displayed.forEach(item=>{
       const card=document.createElement('article');card.className='issue';
       if(window.BloggerIssueVisuals) window.BloggerIssueVisuals.mark(card,{id:item.key,state:'pending',label:'Problema pendente: '+item.title});
       const head=document.createElement('div');head.className='issue-head';
@@ -248,7 +249,8 @@
     chosen.forEach((item,index)=>{lines.push((index+1)+'. '+item.title,'URL: '+item.url,'Fontes: '+[...item.sources].join(', '),'Prioridade: '+item.priority,'Causa: '+item.reason,'Recomendação: '+item.action,'Passos:');guide(item).forEach((step,n)=>lines.push('  '+(n+1)+'. '+step));lines.push('');});
     const blob=new Blob([lines.join('\n')],{type:'text/plain;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='plano-correcoes-blogger.txt';a.click();URL.revokeObjectURL(url);
   }
-  $('refresh').addEventListener('click',loadSelectedBlog);blogSelect.addEventListener('change',loadSelectedBlog);filterSelect.addEventListener('change',()=>{showAllFindings=false;render();});\n  $('showAllIssues')?.addEventListener('click',()=>{showAllFindings=!showAllFindings;render();});
+  $('refresh').addEventListener('click',loadSelectedBlog);blogSelect.addEventListener('change',loadSelectedBlog);filterSelect.addEventListener('change',()=>{showAllFindings=false;render();});
+  $('showAllIssues')?.addEventListener('click',()=>{showAllFindings=!showAllFindings;render();});
   $('runCannibalization').addEventListener('click',async()=>{
     if(!blogSelect.value)return;
     const button=$('runCannibalization');button.disabled=true;
