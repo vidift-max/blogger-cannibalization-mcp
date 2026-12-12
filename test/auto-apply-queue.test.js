@@ -63,10 +63,11 @@ test('processor applies only a matching approved article proposal and verifies r
   let remoteHtml = original;
   const claimStatements = [];
   const finalStatements = [];
+  let dueReturned = false;
   const claimClient = {
     async query(sql) {
       claimStatements.push(sql);
-      if (sql.includes('SELECT * FROM editorial_auto_apply_jobs')) return { rowCount: 1, rows: [job] };
+      if (sql.includes('SELECT * FROM editorial_auto_apply_jobs')) { if (dueReturned) return { rowCount: 0, rows: [] }; dueReturned = true; return { rowCount: 1, rows: [job] }; }
       if (sql.includes('SELECT pb.*')) return { rowCount: 1, rows: [proposal] };
       if (sql.includes('UPDATE post_backups SET status=') && sql.includes('RETURNING id')) return { rowCount: 1, rows: [{ id: 44 }] };
       return { rowCount: 1, rows: [] };
