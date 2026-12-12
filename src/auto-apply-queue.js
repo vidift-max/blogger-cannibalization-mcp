@@ -46,8 +46,7 @@ export function createAutoApplyQueueRouter({ query, currentUser, requireCsrf }) 
          VALUES($1,$2,$3,$4,$5,$6,now(),now()+interval '5 minutes')
          RETURNING id,status,approved_at,due_at`,
         [req.user.id, backup.blog_id, type, documentId, proposalId, backup.previous_html_sha256]);
-      res.setHeader('Cache-Control', 'no-store');
-      return res.status(201).json({
+      await query(\n        `INSERT INTO audit_events(user_id,event_type,details) VALUES($1,'proposal_auto_apply_scheduled',$2)`,\n        [req.user.id, JSON.stringify({ jobId: String(inserted.rows[0].id), proposalId: String(proposalId), documentId: String(documentId), documentType: type })]);\n      res.setHeader('Cache-Control', 'no-store');\n      return res.status(201).json({
         ok: true,
         job: inserted.rows[0],
         message: 'Autorização individual registrada. A contagem de cinco minutos usa o horário do servidor; o cancelamento permanece disponível até o processador assumir o trabalho.'
@@ -75,8 +74,7 @@ export function createAutoApplyQueueRouter({ query, currentUser, requireCsrf }) 
         error: 'auto_apply_not_cancellable',
         message: 'O agendamento não está mais aguardando; confira o estado antes de qualquer nova ação.'
       });
-      res.setHeader('Cache-Control', 'no-store');
-      return res.json({ ok: true, job: result.rows[0] });
+      await query(\n        `INSERT INTO audit_events(user_id,event_type,details) VALUES($1,'proposal_auto_apply_cancelled',$2)`,\n        [req.user.id, JSON.stringify({ jobId: String(jobId) })]);\n      res.setHeader('Cache-Control', 'no-store');\n      return res.json({ ok: true, job: result.rows[0] });
     } catch (error) {
       if (error?.code === '42P01') return res.status(503).json({ error: 'auto_apply_migration_pending' });
       next(error);
