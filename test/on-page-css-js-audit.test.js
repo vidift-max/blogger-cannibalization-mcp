@@ -26,3 +26,11 @@ test('continues to flag an unclosed JavaScript script block', () => {
   const issues = audit('<script>const value = 1;');
   assert.ok(issues.some(issue => issue.code === 'possibly_truncated_script'));
 });
+
+test('SEO findings include bounded HTML evidence for image and script diagnostics', () => {
+  const imageIssues = audit('<img src="hero.jpg">').filter(issue => issue.code === 'images_missing_alt');
+  assert.ok(imageIssues[0]?.evidence?.[0]?.snippet.includes('<img'));
+  assert.ok(imageIssues[0].evidence[0].snippet.length <= 500);
+  const scriptIssues = audit('<script>const value = 1;').filter(issue => issue.code === 'possibly_truncated_script');
+  assert.ok(scriptIssues[0]?.evidence?.[0]?.snippet.includes('<script'));
+});
