@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { processDueAutoApplyJobs } from '../src/auto-apply-processor.js';
 import { createProposalBackupIntegrityFields } from '../src/proposal-backup-integrity.js';
+import { validateLivePageIdentity } from '../src/page-identity.js';
+import { validatePageContentIdentity } from '../src/page-content-identity.js';
 
 const migration = readFileSync(new URL('../db/migrations/031_editorial_auto_apply_queue.sql', import.meta.url), 'utf8');
 const queueSource = readFileSync(new URL('../src/auto-apply-queue.js', import.meta.url), 'utf8');
@@ -131,6 +133,10 @@ test('processor applies a matching approved page proposal and verifies Blogger r
   const proposal = { ...hashes, previous_html: original, proposed_html: proposed, integrity_version: 1,
     blogger_page_id: 'page-55', title: 'About', url: 'https://example.com/p/about.html',
     local_updated_at: null, availability_status: 'available', blogger_blog_id: 'blog-12' };
+  const catalogIdentity = { blogger_page_id:'page-55', title:'About', url:'https://example.com/p/about.html', content_html:original, availability_status:'available' };
+  const liveIdentity = { id:'page-55', title:'About', url:'https://example.com/p/about.html', content:original };
+  assert.equal(validateLivePageIdentity(catalogIdentity,liveIdentity).matches,true);
+  assert.equal(validatePageContentIdentity(catalogIdentity,liveIdentity).matches,true);
   let remoteHtml = original;
   const finalStatements=[]; const queryCalls=[]; let pageWrites=0;
   let dueReturned = false;
