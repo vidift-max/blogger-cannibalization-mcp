@@ -67,7 +67,7 @@
           date:cannibalizationRow?.created_at,
           source:'Análise de canibalização',
           evidence:[...(pair.shared_terms||[]),...(pair.shared_phrases||[])].slice(0,10),
-          contentType:'article'
+          contentType:String(document.id).startsWith('page:')?'page':'article'
         });
       }
     }
