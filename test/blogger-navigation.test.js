@@ -4,11 +4,20 @@ import { readFile } from 'node:fs/promises';
 
 const read = path => readFile(new URL(path, import.meta.url), 'utf8');
 
-test('primary navigation exposes exactly the five agreed Blogger areas', async () => {
+test('existing five workspace areas remain above a separated Blogger-native section', async () => {
   const shell = await read('../public/blogger-shell.js');
   const labels = ['Visão geral', 'Artigos', 'Páginas', 'Tema', 'Configurações'];
-  for (const label of labels) assert.ok(shell.includes(`label:'${label}'`), `missing nav item: ${label}`);
-  assert.equal((shell.match(/label:'/g) || []).length, 5);
+  for (const label of labels) assert.ok(shell.includes(`label:'${label}'`), `missing primary nav item: ${label}`);
+  assert.ok(shell.includes('Painel Blogger original'));
+  assert.ok(shell.includes('Áreas originais do Blogger'));
+  assert.ok(shell.includes('bc-nav-divider'));
+  for (const label of ['Estatísticas', 'Comentários', 'Ganhos', 'Esquema e gadgets', 'Definições originais', 'HTML/XML raiz', 'Ver blogue']) {
+    assert.ok(shell.includes(`label:'${label}'`), `missing Blogger-native area: ${label}`);
+  }
+  assert.ok(shell.includes('Ferramentas inteligentes'));
+  assert.ok(shell.includes('/api/blogs'));
+  assert.ok(shell.includes('data.selectedBlogId'));
+  assert.ok(shell.includes('blog.url'));
 });
 
 test('articles and pages use distinct catalog types and screens', async () => {
@@ -107,4 +116,15 @@ test('overview replaces cross-blog comparison with an active-blog cannibalizatio
   assert.ok(!index.includes('crossBlogSection'));
   assert.ok(!index.includes('/analysis/cross-blog'));
   assert.ok(index.includes('sem sua aprovação explícita'));
+});
+
+
+test('theme page exposes layout/gadgets and root HTML/XML without pretending the Blogger API can edit them', async () => {
+  const theme = await read('../public/theme.html');
+  assert.ok(theme.includes('id="layout"'));
+  assert.ok(theme.includes('Esquema do Blogger e gadgets'));
+  assert.ok(theme.includes('id="html-root"'));
+  assert.ok(theme.includes('HTML/XML raiz do tema'));
+  assert.ok(theme.includes('não oferece operações completas'));
+  assert.ok(theme.includes('Nenhuma alteração no tema'));
 });
