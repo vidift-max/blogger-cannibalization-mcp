@@ -24,7 +24,7 @@
  if(!/^[1-9]\\d*$/.test(blogId)){ $('status').textContent='Blog inválido. Volte para Artigos e selecione o blog ativo.'; $('status').classList.add('error'); return; }
  $('back').href='/articles.html';
  try{
-  const response=await fetch('/audit/latest?blogId='+encodeURIComponent(blogId),{credentials:'same-origin',cache:'no-store'});
+  const response=await fetch('/api/audit/latest?blogId='+encodeURIComponent(blogId),{credentials:'same-origin',cache:'no-store'});
   const data=await response.json();
   if(!response.ok)throw new Error(data.message||data.error||'Falha ao recuperar relatório.');
   if(!data.found||!data.report)throw new Error('Ainda não existe relatório salvo. Volte para Artigos e execute a auditoria profissional.');
