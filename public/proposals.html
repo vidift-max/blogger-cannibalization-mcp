@@ -111,6 +111,7 @@ const $ = id => document.getElementById(id);
 let currentProposal = null;
 let proposals = [];
 let autoApplyTimer = null;
+let autoApplyPoller = null;
 let activeAutoApplyJob = null;
 
 function csrfToken() {
@@ -255,6 +256,7 @@ async function loadAutoApplyStatus() {
   const panel = $('autoApplyPanel'), status = $('autoApplyStatus');
   const schedule = $('scheduleAutoApply'), cancel = $('cancelAutoApply');
   if (autoApplyTimer) { clearInterval(autoApplyTimer); autoApplyTimer = null; }
+  if (autoApplyPoller) { clearInterval(autoApplyPoller); autoApplyPoller = null; }
   activeAutoApplyJob = null; panel.classList.remove('hidden');
   schedule.classList.add('hidden'); cancel.classList.add('hidden');
   status.textContent = 'Consultando o estado do agendamento…';
@@ -271,13 +273,25 @@ async function loadAutoApplyStatus() {
     }
     if (job.status === 'scheduled') {
       cancel.classList.remove('hidden');
+      const refreshAfterDeadline = async () => {
+        try {
+          const latestResponse = await fetch('/api/auto-apply?documentType=article&documentId=' + encodeURIComponent(currentProposal.post_id), {credentials:'same-origin',cache:'no-store'});
+          const latest = await latestResponse.json();
+          const current = (latest.jobs || [])[0];
+          if (current && current.status !== 'scheduled') await loadAutoApplyStatus();
+        } catch {}
+      };
       const tick = () => {
         const remaining = Math.max(0, Math.ceil((new Date(job.due_at).getTime() - Date.now()) / 1000));
-        status.textContent = remaining > 0
-          ? 'Correção autorizada individualmente. Tempo restante: ' + Math.floor(remaining/60) + ':' + String(remaining%60).padStart(2,'0') + '. Você ainda pode cancelar.'
-          : 'Os cinco minutos terminaram. O processador verificará o artigo antes de aplicar a correção.';
+        if (remaining > 0) {
+          status.textContent = 'Correção autorizada individualmente. Tempo restante: ' + Math.floor(remaining/60) + ':' + String(remaining%60).padStart(2,'0') + '. Você ainda pode cancelar.';
+        } else {
+          status.textContent = 'Os cinco minutos terminaram. O processador está verificando o artigo antes de aplicar a correção.';
+          if (autoApplyTimer) { clearInterval(autoApplyTimer); autoApplyTimer = null; }
+          if (!autoApplyPoller) autoApplyPoller = setInterval(refreshAfterDeadline, 5000);
+        }
       };
-      tick(); autoApplyTimer = setInterval(tick, 1000);
+      tick(); if (new Date(job.due_at).getTime() > Date.now()) autoApplyTimer = setInterval(tick, 1000);
     } else if (job.status === 'applying') {
       status.textContent = 'O processador assumiu a tarefa. A verificação do conteúdo original e a releitura após gravação estão em andamento. O cancelamento não está mais disponível.';
     } else if (job.status === 'applied') {
