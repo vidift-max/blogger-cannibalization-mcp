@@ -17,10 +17,11 @@
       {href:'/',label:'Visão geral',icon:'▦',match:p=>p==='/'||p==='/index.html'},
       {href:'/articles.html',label:'Artigos',icon:'▤',match:p=>p==='/articles.html'},
       {href:'/pages.html',label:'Páginas',icon:'▧',match:p=>p==='/pages.html'},
-      {href:'/theme.html',label:'Tema',icon:'◈',match:p=>p==='/theme.html'},
       {href:'/settings.html',label:'Configurações',icon:'⚙',match:p=>p==='/settings.html'||['/analysis.html','/corrections.html','/proposals.html'].includes(p)}
     ];
     const nativeItems = [
+      {href:'https://www.blogger.com/',label:'Artigos (Blogger)',icon:'▤',external:true,hint:'Abre o Blogger oficial para criar, editar e gerenciar postagens.'},
+      {href:'https://www.blogger.com/',label:'Páginas (Blogger)',icon:'▧',external:true,hint:'Abre o Blogger oficial para criar, editar e gerenciar páginas.'},
       {href:'/articles.html#bloggerViews',label:'Estatísticas',icon:'▥',match:p=>p==='/articles.html'&&location.hash==='#bloggerViews'},
       {href:'https://www.blogger.com/',label:'Comentários',icon:'▤',external:true,hint:'Abre o Blogger oficial; selecione Comentários no menu do blog.'},
       {href:'https://www.blogger.com/',label:'Ganhos',icon:'＄',external:true,hint:'Abre o Blogger oficial; selecione Ganhos no menu do blog.'},
@@ -58,8 +59,7 @@
       '<div class="bc-nav-divider" role="separator"></div>'+
       '<div class="bc-caption">Ferramentas inteligentes</div>'+
       '<nav class="bc-nav" aria-label="Ferramentas inteligentes">'+
-      '<a href="/corrections-center.html"><span class="bc-nav-icon">◉</span><span>Central de Correções</span></a>'+
-      '<a href="/editorial-create.html"><span class="bc-nav-icon">✎</span><span>Central Editorial</span></a>'+
+      '<a href="/corrections-center.html"><span class="bc-nav-icon">◉</span><span>Central Editorial</span></a>'+
       '</nav>'+
       '<div class="bc-sidebar-note">O painel mantém as áreas conhecidas do Blogger e acrescenta ferramentas de análise. Recursos que a API não permite controlar abrem o Blogger oficial; nenhuma alteração é feita sem autorização.</div>';
     const workspace=document.createElement('div');
@@ -68,7 +68,7 @@
     top.className='bc-topbar';
     const label=items.find(item=>item.match(path))?.label||
       nativeItems.find(item=>item.match?.(path))?.label||
-      (path==='/blogger-settings.html'?'Definições originais':'Central editorial');
+      (path==='/blogger-settings.html'?'Configurações originais':path==='/corrections-center.html'?'Central Editorial':path==='/editorial-create.html'?'Criação de conteúdo':'Painel Blogger');
     top.innerHTML='<button class="bc-menu" type="button" aria-label="Abrir menu" aria-expanded="false">☰</button><div class="bc-context"><strong>'+label+'</strong><br>Central editorial Blogger</div><div class="bc-context">SEO Intelligence</div>';
     const area=document.createElement('div');
     area.className='bc-content';
