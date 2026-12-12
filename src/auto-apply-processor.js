@@ -13,10 +13,14 @@ function identityMatches(type, row, live) {
   const base = validateLivePageIdentity({
     blogger_page_id: row.blogger_page_id, title: row.title, url: row.url
   }, live);
-  return base.matches && validatePageContentIdentity({
+  const content = validatePageContentIdentity({
     blogger_page_id: row.blogger_page_id, title: row.title, url: row.url,
     content_html: row.previous_html, availability_status: 'available'
-  }, live).matches;
+  }, live);
+  if (!base.matches || !content.matches) {
+    console.error('[auto-apply-page-identity-mismatch]', base.reason || 'identity_ok', content.reason || 'content_identity_ok');
+  }
+  return base.matches && content.matches;
 }
 
 export async function processDueAutoApplyJobs({
