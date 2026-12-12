@@ -138,23 +138,25 @@ test('processor applies a matching approved page proposal and verifies Blogger r
   assert.equal(validateLivePageIdentity(catalogIdentity,liveIdentity).matches,true);
   assert.equal(validatePageContentIdentity(catalogIdentity,liveIdentity).matches,true);
   let remoteHtml = original;
-  const finalStatements=[]; const queryCalls=[]; let pageWrites=0;
   let dueReturned = false;
   const claimClient = { async query(sql) {
     if (sql.includes('SELECT * FROM editorial_auto_apply_jobs')) { if (dueReturned) return {rowCount:0,rows:[]}; dueReturned=true; return {rowCount:1,rows:[job]}; }
     if (sql.includes('SELECT pb.*')) return {rowCount:1,rows:[proposal]};
     return {rowCount:1,rows:[]};
   }, release(){} };
-  const finalClient = { async query(sql) { finalStatements.push(sql); if (sql.includes('UPDATE editorial_auto_apply_jobs SET status=') && sql.includes('RETURNING id')) return {rowCount:1,rows:[{id:92}]}; return {rowCount:1,rows:[]}; }, release(){} };
+  const finalClient = { async query(sql) {
+    if (sql.includes('UPDATE editorial_auto_apply_jobs SET status=') && sql.includes('RETURNING id')) return {rowCount:1,rows:[{id:92}]};
+    return {rowCount:1,rows:[]};
+  }, release(){} };
   let connections=0;
   const pool={async connect(){connections++;return connections===1?claimClient:finalClient;}};
   const result=await processDueAutoApplyJobs({
-    pool, query:async(sql,params)=>{queryCalls.push({sql,params});return {rowCount:1,rows:[]};}, authForUser:async()=>({userId:7}),
+    pool, query:async()=>({rowCount:1,rows:[]}), authForUser:async()=>({userId:7}),
     getPost:async()=>null, updatePost:async()=>{},
     getPage:async()=>({id:'page-55',title:'About',url:'https://example.com/p/about.html',content:remoteHtml}),
-    updatePage:async(_auth,_blog,_page,html)=>{pageWrites++;remoteHtml=html;},
+    updatePage:async(_auth,_blog,_page,html)=>{remoteHtml=html;},
     stripHtml:html=>html.replace(/<[^>]+>/g,''), maxJobs:1
   });
-  assert.ok(result.applied===1, 'page processor diagnostics: '+JSON.stringify({result,queryCalls,finalStatements,pageWrites,remoteHtml}));
+  assert.deepEqual(result,{claimed:1,applied:1,blocked:0,failed:0,uncertain:0});
   assert.equal(remoteHtml,proposed);
 });
