@@ -60,3 +60,5 @@ body{padding:0!important;margin:0!important;background:var(--bc-bg)!important;co
 @media(prefers-reduced-motion:reduce){.bc-issue-dot[data-state="pending"]{animation:none}}
 
 .bc-document-unverified{outline:1px dashed rgba(102,112,133,.45);outline-offset:4px;border-radius:8px}
+
+.bc-nav-external{margin-left:auto;font-size:10px;font-weight:600;color:#8a9199;white-space:nowrap}
