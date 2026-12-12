@@ -22,13 +22,13 @@
     const nativeItems = [
       {href:'https://www.blogger.com/',label:'Artigos (Blogger)',icon:'▤',external:true,hint:'Abre o Blogger oficial para criar, editar e gerenciar postagens.'},
       {href:'https://www.blogger.com/',label:'Páginas (Blogger)',icon:'▧',external:true,hint:'Abre o Blogger oficial para criar, editar e gerenciar páginas.'},
-      {href:'/articles.html#bloggerViews',label:'Estatísticas',icon:'▥',match:p=>p==='/articles.html'&&location.hash==='#bloggerViews'},
+      {href:'https://www.blogger.com/',label:'Estatísticas',icon:'▥',external:true,hint:'Abre o Blogger oficial; selecione Estatísticas no menu do blog.'},
       {href:'https://www.blogger.com/',label:'Comentários',icon:'▤',external:true,hint:'Abre o Blogger oficial; selecione Comentários no menu do blog.'},
       {href:'https://www.blogger.com/',label:'Ganhos',icon:'＄',external:true,hint:'Abre o Blogger oficial; selecione Ganhos no menu do blog.'},
       {href:'/theme.html#layout',label:'Esquema e gadgets',icon:'▦',match:p=>p==='/theme.html'&&location.hash==='#layout'},
-      {href:'/blogger-settings.html',label:'Definições originais',icon:'⚙',match:p=>p==='/blogger-settings.html'},
+      {href:'/blogger-settings.html',label:'Configurações originais',icon:'⚙',match:p=>p==='/blogger-settings.html'},
       {href:'/theme.html#html-root',label:'HTML/XML raiz',icon:'&lt;/&gt;',match:p=>p==='/theme.html'&&location.hash==='#html-root'},
-      {href:'#',label:'Ver blogue',icon:'↗',activeBlog:true}
+      {href:'#',label:'Ver blog',icon:'↗',activeBlog:true}
     ];
     const shell=document.createElement('div');
     shell.className='bc-shell';
