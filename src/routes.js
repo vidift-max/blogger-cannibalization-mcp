@@ -3679,18 +3679,15 @@ router.get(
 
 /*
  * ============================================================
- * APROVAÇÃO MANUAL DE PROPOSTA
+ * BLOQUEIO DE APROVAÇÃO IMEDIATA (COMPATIBILIDADE)
  * ============================================================
  *
- * IMPORTANTE:
- * Esta é a única parte que efetivamente envia uma alteração
- * ao Blogger.
+ * A rota antiga permanece registrada para devolver um erro claro
+ * a clientes desatualizados. Ela nunca grava no Blogger.
  *
- * Continua exigindo:
- * - usuário autenticado;
- * - CSRF;
- * - proposta pendente;
- * - confirmação explícita através da ação de aprovação.
+ * A única escrita automática permitida passa pelo processador
+ * durável da fila individual, após cinco minutos, conferência do
+ * conteúdo original e releitura de confirmação no Blogger.
  * ============================================================
  */
 
