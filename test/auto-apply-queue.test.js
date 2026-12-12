@@ -7,6 +7,9 @@ import { createProposalBackupIntegrityFields } from '../src/proposal-backup-inte
 const migration = readFileSync(new URL('../db/migrations/031_editorial_auto_apply_queue.sql', import.meta.url), 'utf8');
 const queueSource = readFileSync(new URL('../src/auto-apply-queue.js', import.meta.url), 'utf8');
 const pageSource = readFileSync(new URL('../public/professional-audit.html', import.meta.url), 'utf8');
+const afSource = readFileSync(new URL('../public/page-corrections.html', import.meta.url), 'utf8');
+const articleRoutes = readFileSync(new URL('../src/routes.js', import.meta.url), 'utf8');
+const pageRoutes = readFileSync(new URL('../src/page-proposals.js', import.meta.url), 'utf8');
 const workerSource = readFileSync(new URL('../cloudflare/editorial-sync/wrangler.toml', import.meta.url), 'utf8');
 
 test('queue schema persists ownership, five-minute delay, cancellation and due index', () => {
@@ -97,4 +100,24 @@ test('processor applies only a matching approved article proposal and verifies r
   assert.equal(remoteHtml, proposed);
   assert.ok(claimStatements.some(sql => sql.includes('FOR UPDATE SKIP LOCKED')));
   assert.ok(finalStatements.some(sql => sql.includes("status='applied'")));
+});
+
+
+test('article and page review screens schedule per-document five-minute jobs with cancellation', () => {
+  const articleReview = readFileSync(new URL('../public/proposals.html', import.meta.url), 'utf8');
+  assert.match(articleReview, /auto-apply\/article\//);
+  assert.match(articleReview, /auto-apply\?documentType=article/);
+  assert.match(articleReview, /Cancelar edição agendada/);
+  assert.match(articleReview, /Tempo restante:/);
+  assert.match(afSource, /auto-apply\/page\//);
+  assert.match(afSource, /auto-apply\?documentType=page/);
+  assert.match(afSource, /Cancelar agendamento/);
+});
+
+
+test('legacy immediate approval endpoints cannot bypass the five-minute queue', () => {
+  assert.match(articleRoutes, /five_minute_schedule_required/);
+  assert.match(pageRoutes, /five_minute_schedule_required/);
+  assert.doesNotMatch(articleRoutes.slice(articleRoutes.indexOf("'/proposals/:id/approve'"), articleRoutes.indexOf("'/proposals/:id/restore'")), /updatePost\(/);
+  assert.doesNotMatch(pageRoutes.slice(pageRoutes.indexOf("'/page-proposals/:id/approve'"), pageRoutes.indexOf("'/page-proposals/:id/restore'")), /updatePage\(/);
 });
