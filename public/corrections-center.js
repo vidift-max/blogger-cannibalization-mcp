@@ -172,6 +172,13 @@
       if(item.evidence.length){const evidence=document.createElement('div');evidence.className='evidence-list';const label=document.createElement('p');label.className='muted';label.textContent='Evidências encontradas no conteúdo sincronizado:';evidence.append(label);item.evidence.slice(0,5).forEach((entry,index)=>{if(entry&&typeof entry==='object'&&entry.snippet){const detail=document.createElement('p');detail.className='muted';detail.textContent=entry.detail||'Trecho identificado';const snippet=document.createElement('pre');snippet.className='evidence-snippet';snippet.textContent=entry.snippet;if(window.BloggerIssueVisuals)window.BloggerIssueVisuals.mark(snippet,{id:item.key+':evidence:'+index,state:'pending',label:'Trecho de evidência pendente de correção e verificação'});evidence.append(detail,snippet);}else{const detail=document.createElement('p');detail.className='muted';detail.textContent=typeof entry==='string'?entry:entry.detail||entry.source||JSON.stringify(entry);evidence.append(detail);}});content.append(evidence);}
       const guideBox=document.createElement('div');guideBox.className='guide';const strong=document.createElement('strong');strong.textContent='Como resolver profissionalmente';guideBox.append(strong);const list=document.createElement('ol');guide(item).forEach(step=>{const li=document.createElement('li');li.textContent=step;list.append(li)});guideBox.append(list);content.append(guideBox);
       const link=document.createElement('p');const a=document.createElement('a');a.href=item.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Abrir página publicada';link.append(a);content.append(link);
+      if(item.contentType==='page'){
+        const pageLink=document.createElement('p');const editor=document.createElement('a');
+        const target=new URL('/page-corrections.html',location.origin);
+        target.searchParams.set('blogId',blogSelect.value);target.searchParams.set('pageUrl',item.url);
+        editor.href=target.pathname+target.search;editor.textContent='Abrir correção individual desta página';
+        pageLink.append(editor);content.append(pageLink);
+      }
       head.append(check,content);card.append(head);root.append(card);
     });
     updateSelected();
