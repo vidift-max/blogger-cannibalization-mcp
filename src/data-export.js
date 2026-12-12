@@ -32,6 +32,7 @@ export const dataExportRouter = express.Router();
 // compression work on Render's small free instance.
 let exportInProgress = false;
 let activeLegacyExportJob = null;
+let activeDatabaseExportJob = null;
 const LEGACY_EXPORT_JOB_TTL_MS = 30 * 60 * 1000;
 // Fetch bounded pages to avoid one database round-trip per exported row.
 const PAGE_SIZE = 10;
@@ -523,7 +524,7 @@ async function streamDatabaseExport(req, res, next, exportPool, { preserveArchiv
 }
 
 
-dataExportRouter.get('/download', authorizeExport, (req, res, next) =>
+dataExportRouter.get('/download-stream', authorizeExport, (req, res, next) =>
   streamDatabaseExport(req, res, next, pool)
 );
 
@@ -613,6 +614,97 @@ dataExportRouter.get('/legacy-download/file/:jobId', authorizeExport, async (req
     await pipeline(createReadStream(job.archivePath), res);
     console.info('[data-export-job]', JSON.stringify({ event: 'download_completed', job_id: job.id, archive_bytes: job.fileInfo.size }));
     await cleanupLegacyExportJob(job);
+  } catch (error) {
+    job.downloadInProgress = false;
+    console.error('[data-export-job]', JSON.stringify({ event: 'download_interrupted', job_id: job.id, error: error?.message || 'download_failed' }));
+    if (!res.destroyed && !res.headersSent) next(error);
+  }
+});
+
+function renderDatabaseExportProgressPage(jobId) {
+  const statusUrl = `/internal/data-export/download/status/${jobId}`;
+  const downloadUrl = `/internal/data-export/download/file/${jobId}`;
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive"><title>Preparando backup</title>
+<style>body{font:16px system-ui,sans-serif;max-width:620px;margin:12vh auto;padding:24px;color:#172033;background:#f6f8fb}main{background:white;padding:28px;border-radius:16px;box-shadow:0 8px 32px #17203312}h1{font-size:1.35rem}#state{font-weight:600}progress{width:100%;height:14px}small{color:#667085}</style></head>
+<body><main><h1>Preparando seu backup PostgreSQL</h1><p id="state">A exportação começou. Esta página pode permanecer aberta.</p>
+<progress id="bar" max="12" value="0"></progress><p id="detail">Gerando e verificando o arquivo ZIP.</p>
+<small>O download só será liberado depois da validação de integridade. Não atualize a página repetidamente.</small></main>
+<script>
+const statusUrl=${JSON.stringify(statusUrl)},downloadUrl=${JSON.stringify(downloadUrl)};let downloading=false;
+async function poll(){try{const response=await fetch(statusUrl,{cache:'no-store',credentials:'same-origin'});if(!response.ok)throw new Error('Não foi possível consultar o andamento ('+response.status+').');const job=await response.json();const phase=job.progress?.phase||job.status;document.getElementById('state').textContent=job.status==='ready'?'Backup validado. Iniciando download…':job.status==='failed'?'A exportação falhou.':'Exportação em andamento…';document.getElementById('detail').textContent=phase+(job.progress?.table?' — '+job.progress.table:'')+(job.progress?.current_entry?' — '+job.progress.current_entry:'');document.getElementById('bar').value=Math.min(12,job.progress?.completed_entries||0);if(job.status==='ready'&&!downloading){downloading=true;window.location.assign(downloadUrl);return;}if(job.status==='failed'){document.getElementById('detail').textContent='Não foi possível gerar o backup. Código: '+(job.error||'backup_generation_failed');return;}}catch(error){document.getElementById('detail').textContent=error.message;}setTimeout(poll,3000);}poll();
+</script></body></html>`;
+}
+
+
+async function cleanupDatabaseExportJob(job) {
+  if (job.cleanupTimer) clearTimeout(job.cleanupTimer);
+  if (job.tempDir) {
+    try { await rm(job.tempDir, { recursive: true, force: true }); } catch (error) {
+      console.error('[data-export-job-cleanup]', error?.message || 'cleanup_failed');
+    }
+  }
+  if (job.lockHeld) { job.lockHeld = false; exportInProgress = false; }
+  if (activeDatabaseExportJob === job) activeDatabaseExportJob = null;
+}
+
+
+async function startDatabaseExport(req, res) {
+  
+  if (activeDatabaseExportJob && ['running', 'ready'].includes(activeDatabaseExportJob.status)) {
+    return res.status(200).type('html').send(renderDatabaseExportProgressPage(activeDatabaseExportJob.id));
+  }
+  if (exportInProgress) { res.setHeader('Retry-After', '15'); return res.status(429).json({ error: 'export_already_in_progress', retry_after_seconds: 15 }); }
+  const job = { id: randomUUID(), status: 'running', createdAt: new Date().toISOString(), progress: { phase: 'queued', elapsed_ms: 0 }, error: null, archivePath: null, tempDir: null, fileInfo: null, validation: null, lockHeld: false, downloadInProgress: false, cleanupTimer: null };
+  activeDatabaseExportJob = job;
+  const workerResponse = new PassThrough();
+  workerResponse.statusCode = 200;
+  workerResponse.status = code => { workerResponse.statusCode = code; return workerResponse; };
+  workerResponse.setHeader = () => workerResponse;
+  workerResponse.json = body => { workerResponse.payload = body; workerResponse.end(); return workerResponse; };
+  void (async () => {
+    let forwardedError = null;
+    try {
+      await streamDatabaseExport({ exportUserId: req.exportUserId }, workerResponse, error => { forwardedError = error; }, pool, { preserveArchive: true, onProgress: event => { job.progress = event; } });
+      if (forwardedError) throw forwardedError;
+      if (workerResponse.payload) throw new Error(workerResponse.payload.error || 'export_failed');
+      if (!workerResponse.archiveResult) throw new Error('export_archive_not_ready');
+      Object.assign(job, workerResponse.archiveResult); job.status = 'ready'; job.lockHeld = true;
+      job.progress = { ...job.progress, phase: 'ready' };
+      console.info('[data-export-job]', JSON.stringify({ event: 'ready', job_id: job.id, archive_bytes: job.fileInfo.size, tables: job.validation.tables, rows: job.validation.totalRows }));
+      scheduleLegacyExportCleanup(job);
+    } catch (error) {
+      job.status = 'failed'; job.error = 'backup_generation_failed'; job.progress = { ...job.progress, phase: 'failed' };
+      console.error('[data-export-job]', JSON.stringify({ event: 'failed', job_id: job.id, error: error?.message || 'unknown_export_error' }));
+      scheduleLegacyExportCleanup(job);
+    } finally { if (!workerResponse.writableEnded) workerResponse.end(); }
+  })();
+  return res.status(202).type('html').send(renderDatabaseExportProgressPage(job.id));
+}
+
+
+
+dataExportRouter.get('/download', authorizeExport, startDatabaseExport);
+dataExportRouter.get('/download/status/:jobId', authorizeExport, (req, res) => {
+  const job = activeDatabaseExportJob;
+  if (!job || req.params.jobId !== job.id) return res.status(404).json({ error: 'export_job_not_found' });
+  return res.json({ id: job.id, status: job.status, created_at: job.createdAt, progress: job.progress, error: job.error });
+});
+dataExportRouter.get('/download/file/:jobId', authorizeExport, async (req, res, next) => {
+  const job = activeDatabaseExportJob;
+  if (!job || req.params.jobId !== job.id) return res.status(404).json({ error: 'export_job_not_found' });
+  if (job.status !== 'ready' || !job.archivePath || !job.fileInfo) return res.status(409).json({ error: 'export_job_not_ready' });
+  if (job.downloadInProgress) return res.status(409).json({ error: 'export_download_in_progress' });
+  job.downloadInProgress = true;
+  res.setHeader('Content-Type', 'application/zip');
+  res.setHeader('Content-Disposition', `attachment; filename="blogger-db-export-${new Date().toISOString().replace(/[:.]/g, '-')}.zip"`);
+  res.setHeader('Content-Length', String(job.fileInfo.size));
+  res.setHeader('X-Export-Format', 'jsonl-v1'); res.setHeader('X-Export-Validated', 'true');
+  res.setHeader('X-Export-Table-Count', String(job.validation.tables)); res.setHeader('X-Export-Row-Count', String(job.validation.totalRows));
+  try {
+    await pipeline(createReadStream(job.archivePath), res);
+    console.info('[data-export-job]', JSON.stringify({ event: 'download_completed', job_id: job.id, archive_bytes: job.fileInfo.size }));
+    await cleanupDatabaseExportJob(job);
   } catch (error) {
     job.downloadInProgress = false;
     console.error('[data-export-job]', JSON.stringify({ event: 'download_interrupted', job_id: job.id, error: error?.message || 'download_failed' }));
