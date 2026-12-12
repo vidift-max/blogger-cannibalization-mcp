@@ -44,18 +44,28 @@ export default {
     return jsonResponse({ error: "not_found" }, 404);
   },
   scheduled(controller, env, ctx) {
-    const startedAt = Date.now();
-    const task = (async () => {
-      const result = await runAutoApply(env);
-      console.log(JSON.stringify({ event: "auto_apply_processor_completed", cron: controller.cron ?? null, status: result.status }));
-      if (controller.cron === DAILY_SYNC_CRON) {
-        const sync = await runEditorialSync(env);
-        console.log(JSON.stringify({ event: "editorial_catalog_sync_completed", cron: controller.cron, status: sync.status, durationMs: Date.now() - startedAt }));
-      }
-    })().catch(error => {
-      console.error(JSON.stringify({ event: "editorial_scheduled_task_failed", cron: controller.cron ?? null, error: error?.message || "scheduled_task_failed" }));
-      throw error;
-    });
-    ctx.waitUntil(task);
+    const cron = controller.cron ?? null;
+    const tasks = [
+      runAutoApply(env).then(result => {
+        console.log(JSON.stringify({ event: "auto_apply_processor_completed", cron, status: result.status }));
+      }).catch(error => {
+        console.error(JSON.stringify({ event: "auto_apply_processor_failed", cron, error: error?.message || "auto_apply_failed" }));
+      })
+    ];
+
+    // Keep the daily catalog sync independent: an auto-apply failure must not
+    // prevent the separately scheduled editorial catalog refresh from running.
+    if (cron === DAILY_SYNC_CRON) {
+      const startedAt = Date.now();
+      tasks.push(
+        runEditorialSync(env).then(result => {
+          console.log(JSON.stringify({ event: "editorial_catalog_sync_completed", cron, status: result.status, durationMs: Date.now() - startedAt }));
+        }).catch(error => {
+          console.error(JSON.stringify({ event: "editorial_catalog_sync_failed", cron, error: error?.message || "editorial_sync_failed", durationMs: Date.now() - startedAt }));
+        })
+      );
+    }
+
+    ctx.waitUntil(Promise.all(tasks));
   }
 };
