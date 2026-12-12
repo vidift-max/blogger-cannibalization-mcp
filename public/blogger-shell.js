@@ -44,7 +44,8 @@
       const external = item.external ? ' target="_blank" rel="noopener noreferrer"' : '';
       const active = item.activeBlog ? ' data-bc-active-blog aria-disabled="true"' : '';
       const title = item.hint ? ' title="'+item.hint+'"' : '';
-      return '<a href="'+item.href+'"'+external+active+title+'><span class="bc-nav-icon">'+item.icon+'</span><span>'+item.label+'</span></a>';
+      const suffix = item.external ? '<small class="bc-nav-external">Blogger</small>' : '';
+      return '<a href="'+item.href+'"'+external+active+title+'><span class="bc-nav-icon">'+item.icon+'</span><span>'+item.label+'</span>'+suffix+'</a>';
     };
     sidebar.innerHTML =
       '<div class="bc-brand"><span class="bc-brand-mark">B</span><span>Blogger<br>SEO Intelligence</span></div>'+
@@ -82,8 +83,13 @@
         .then(response=>response.ok?response.json():Promise.reject(new Error('active_blog_unavailable')))
         .then(data=>{
           const blog=(data.blogs||[]).find(item=>String(item.id)===String(data.selectedBlogId||''));
-          if(blog?.url){
-            activeBlogLink.href=blog.url;
+          let publicUrl=null;
+          try {
+            const parsed=new URL(blog?.url||'');
+            if(parsed.protocol==='https:'||parsed.protocol==='http:') publicUrl=parsed.href;
+          } catch {}
+          if(publicUrl){
+            activeBlogLink.href=publicUrl;
             activeBlogLink.target='_blank';
             activeBlogLink.rel='noopener noreferrer';
             activeBlogLink.removeAttribute('aria-disabled');
