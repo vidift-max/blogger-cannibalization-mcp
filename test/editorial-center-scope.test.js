@@ -106,3 +106,21 @@ test('article proposal detail and rejection are restricted to the currently sele
   assert.ok(reject.includes('JOIN editorial_selected_blogs selected'));
   assert.ok(reject.includes('pb.post_id=p.id'));
 });
+
+
+test('on-page audit rejects blogs outside the authenticated user active selection before reading content', async () => {
+  const routes = await read('../src/routes.js');
+  const start = routes.indexOf("router.post('/audit/on-page'");
+  const end = routes.indexOf("router.post('/pages/:pageId/labels'", start);
+  const block = routes.slice(start, end);
+  assert.ok(block.includes('currentUser, requireCsrf'));
+  assert.ok(block.includes('JOIN editorial_selected_blogs selected'));
+  assert.ok(block.includes('selected.user_id=b.user_id AND selected.blog_id=b.id'));
+  assert.ok(block.includes('WHERE b.id=$1 AND b.user_id=$2'));
+  assert.ok(block.includes("error: 'blog_not_selected'"));
+  assert.ok(block.includes("error: 'blog_not_found'"));
+  assert.ok(block.includes('FROM posts WHERE user_id=$1 AND blog_id=$2'));
+  assert.ok(block.includes('FROM pages WHERE user_id=$1 AND blog_id=$2'));
+  assert.ok(block.indexOf('JOIN editorial_selected_blogs') < block.indexOf('FROM posts WHERE'));
+  assert.ok(block.includes('readOnly: true'));
+});
