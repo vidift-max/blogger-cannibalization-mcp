@@ -40,3 +40,9 @@ body{padding:0!important;margin:0!important;background:var(--bc-bg)!important;co
 .bc-fab-menu a span{width:20px;text-align:center;color:var(--bc-orange);font-size:18px}
 @media(max-width:640px){.bc-fab-wrap{left:auto;right:17px;bottom:max(18px,env(safe-area-inset-bottom));gap:10px}.bc-fab{width:56px;height:56px}.bc-fab-menu{min-width:178px}}
 @media(prefers-reduced-motion:reduce){.bc-fab{transition:none}}
+
+/* Clear visual separation between the existing workspace and Blogger-native areas. */
+.bc-nav-divider{height:1px;background:var(--bc-line);margin:17px 8px 13px}
+.bc-nav[aria-label="Áreas originais do Blogger"] a{font-weight:550}
+.bc-nav a[aria-disabled="true"]{opacity:.58;cursor:not-allowed}
+.bc-nav a[aria-disabled="true"]:hover{background:transparent;color:#4d5359}
