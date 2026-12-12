@@ -47,8 +47,10 @@ import { assessEditorialCatalogReadiness } from './editorial-readiness.js';
 import { validateGlobalEditorialAssets, renderEditorialDesignTokens, buildEditorialExportBundle, applyEditorialDraftCss } from './editorial-asset-library.js';
 import { buildChatGptEditorialPrompt } from './chatgpt-editorial.js';
 import { extractEditorialArchitecture, extractEmbeddedEditorialAssets } from './editorial-html-architecture.js';
+import { createAutoApplyQueueRouter } from './auto-apply-queue.js';
 
 export const router = express.Router();
+router.use('/auto-apply', createAutoApplyQueueRouter({ query, currentUser, requireCsrf }));
 
 const SESSION_MS = 14 * 24 * 60 * 60 * 1000;
 
