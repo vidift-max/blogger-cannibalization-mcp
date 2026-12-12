@@ -177,83 +177,8 @@ export function createPageProposalsRouter({ pool, query, currentUser, requireCsr
     }catch(error){next(error);}
   });
 
-  router.post('/page-proposals/:id/approve', currentUser, requireCsrf, async(req,res,next)=>{
-    let row=null, claimed=false, remoteWriteStarted=false;
-    try{
-      if(!await requirePageBackupSchema(res)) return;
-      const id=parsePositiveBigIntId(req.params.id);
-      if(!id) return res.status(400).json({error:'invalid_proposal_id'});
-      const client=await pool.connect();
-      try{
-        await client.query('BEGIN');
-        const selected=await client.query(
-          `SELECT pb.*,p.blogger_page_id,p.title,p.url,p.updated_at AS local_updated_at,b.blogger_blog_id
-           FROM page_backups pb JOIN pages p ON p.id=pb.page_id JOIN blogs b ON b.id=p.blog_id
-           JOIN editorial_selected_blogs selected ON selected.user_id=p.user_id AND selected.blog_id=p.blog_id
-           WHERE pb.id=$1 AND pb.user_id=$2 AND p.user_id=$2 AND b.user_id=$2
-           FOR UPDATE OF pb,p`,[id,req.user.id]);
-        if(!selected.rowCount){await client.query('ROLLBACK');return res.status(404).json({error:'page_proposal_not_found'});}
-        row=selected.rows[0];
-        if(row.status!=='pending'){await client.query('ROLLBACK');return res.status(409).json({error:'page_proposal_not_pending',status:row.status});}
-        const integrity=verifyProposalBackupIntegrity(row);
-        if(!integrity.valid){await client.query('ROLLBACK');return res.status(409).json({error:'page_backup_integrity_invalid',message:'Integridade SHA-256 inválida. Nenhuma alteração foi enviada.'});}
-        const claim=await client.query(`UPDATE page_backups SET status='applying' WHERE id=$1 AND user_id=$2 AND status='pending' RETURNING id`,[id,req.user.id]);
-        if(!claim.rowCount){await client.query('ROLLBACK');return res.status(409).json({error:'page_proposal_not_pending'});}
-        claimed=true; await client.query('COMMIT');
-      }finally{client.release();}
-
-      const auth=await authForUser(req.user.id);
-      const live=await getPage(auth,row.blogger_blog_id,row.blogger_page_id);
-      const payloadIdentity=validatePagePayload({
-        blogger_page_id:row.blogger_page_id,title:row.title,url:row.url
-      },live);
-      if(!payloadIdentity.matches){
-        await query(`UPDATE page_backups SET status='pending' WHERE id=$1 AND user_id=$2 AND status='applying'`,[id,req.user.id]);claimed=false;
-        return res.status(409).json({error:'page_content_mismatch',reason:payloadIdentity.reason,message:payloadIdentity.message||'A identidade ou o conteúdo da página mudou. Publicação bloqueada.'});
-      }
-      const same=compareProposalRemoteHtml(live?.content,row.previous_html);
-      const timestampChanged=row.local_updated_at&&live?.updated&&new Date(row.local_updated_at).getTime()!==new Date(live.updated).getTime();
-      if(!same.matches||timestampChanged){
-        await query(`UPDATE page_backups SET status='pending' WHERE id=$1 AND user_id=$2 AND status='applying'`,[id,req.user.id]);claimed=false;
-        return res.status(same.reason==='content_unavailable'?502:409).json({error:'blogger_page_changed',message:'A página publicada mudou desde o backup. Nenhuma alteração foi enviada; sincronize e gere uma nova proposta.'});
-      }
-      remoteWriteStarted=true;
-      await updatePage(auth,row.blogger_blog_id,row.blogger_page_id,row.proposed_html);
-      const verified=await getPage(auth,row.blogger_blog_id,row.blogger_page_id);
-      if(verified?.content!==row.proposed_html){
-        await query(`UPDATE page_backups SET status='verification_failed' WHERE id=$1 AND user_id=$2 AND status='applying'`,[id,req.user.id]);claimed=false;
-        await audit(req.user.id,'page_proposal_verification_failed',{proposalId:String(id),pageId:String(row.page_id)});
-        return res.status(502).json({error:'blogger_page_verification_failed',message:'O Blogger aceitou a solicitação, mas a leitura posterior não confirmou igualdade exata. A proposta foi marcada para verificação manual; não tente publicar novamente sem conferir a página.'});
-      }
-      const finalizeClient=await pool.connect();
-      try{
-        await finalizeClient.query('BEGIN');
-        await finalizeClient.query(`UPDATE pages SET content_html=$1,content_text=$2,updated_at=COALESCE($3,updated_at),content_hash=$4
-          WHERE id=$5 AND user_id=$6`,[row.proposed_html,stripHtml(row.proposed_html),verified.updated||null,integrity.proposedHash,row.page_id,req.user.id]);
-        const finalized=await finalizeClient.query(`UPDATE page_backups SET status='applied',applied_at=now() WHERE id=$1 AND user_id=$2 AND status='applying' RETURNING id`,[id,req.user.id]);
-        if(!finalized.rowCount)throw new Error('page_proposal_state_transition_lost_after_remote_apply');
-        await finalizeClient.query('COMMIT');
-        await audit(req.user.id,'page_proposal_applied',{proposalId:String(id),pageId:String(row.page_id)});
-      }catch(error){await finalizeClient.query('ROLLBACK');throw error;}
-      finally{finalizeClient.release();}
-      claimed=false;
-      return res.json({ok:true,backupId:id,verified:true});
-    }catch(error){
-      if(claimed&&!remoteWriteStarted&&row?.id){
-        try{await query(`UPDATE page_backups SET status='pending' WHERE id=$1 AND user_id=$2 AND status='applying'`,[row.id,req.user.id]);}catch{}
-      } else if(claimed&&remoteWriteStarted&&row?.id){
-        // Once a remote write may have started, never return the proposal to pending automatically.
-        // Force a fresh manual read of the Blogger page before any retry.
-        try{
-          await query(`UPDATE page_backups SET status='verification_failed' WHERE id=$1 AND user_id=$2 AND status='applying'`,[row.id,req.user.id]);
-          await audit(req.user.id,'page_proposal_write_outcome_uncertain',{proposalId:String(row.id),pageId:String(row.page_id)});
-        }catch{}
-      }
-      next(error);
-    }
-  });
-
-  router.post('/page-proposals/:id/restore', currentUser, requireCsrf, async(req,res,next)=>{
+  router.post('/page-proposals/:id/approve', currentUser, requireCsrf, (_req,res) => res.status(409).json({error:'five_minute_schedule_required',message:'A aprovação imediata foi desativada. Autorize a correção individual pela fila de cinco minutos; ela só será aplicada após nova conferência da página.'}));
+router.post('/page-proposals/:id/restore', currentUser, requireCsrf, async(req,res,next)=>{
     let row=null,claimed=false,writeStarted=false;
     try{
       if(!await requirePageBackupSchema(res)) return;
