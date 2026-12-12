@@ -89,6 +89,13 @@
             if(parsed.protocol==='https:'||parsed.protocol==='http:') publicUrl=parsed.href;
           } catch {}
           if(publicUrl){
+            const nativePosts=sidebar.querySelector('a[title*="criar, editar e gerenciar postagens"]');
+            const nativePages=sidebar.querySelector('a[title*="criar, editar e gerenciar páginas"]');
+            const bloggerId=String(blog?.blogger_blog_id||'');
+            if(/^\\d+$/.test(bloggerId)){
+              if(nativePosts)nativePosts.href='https://www.blogger.com/blog/posts/'+encodeURIComponent(bloggerId);
+              if(nativePages)nativePages.href='https://www.blogger.com/blog/pages/'+encodeURIComponent(bloggerId);
+            }
             activeBlogLink.href=publicUrl;
             activeBlogLink.target='_blank';
             activeBlogLink.rel='noopener noreferrer';
