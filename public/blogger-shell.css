@@ -46,3 +46,15 @@ body{padding:0!important;margin:0!important;background:var(--bc-bg)!important;co
 .bc-nav[aria-label="Áreas originais do Blogger"] a{font-weight:550}
 .bc-nav a[aria-disabled="true"]{opacity:.58;cursor:not-allowed}
 .bc-nav a[aria-disabled="true"]:hover{background:transparent;color:#4d5359}
+
+/* Shared issue status language: translucent red until verified, translucent green afterwards. */
+.bc-issue-region{position:relative;padding-right:24px!important;border-radius:4px;transition:background-color .18s,border-color .18s}
+.bc-issue-region[data-bc-issue-state="pending"]{background:rgba(217,45,32,.12)!important;outline:1px solid rgba(217,45,32,.42);outline-offset:2px}
+.bc-issue-region[data-bc-issue-state="resolved"]{background:rgba(18,183,106,.12)!important;outline:1px solid rgba(18,183,106,.42);outline-offset:2px}
+.bc-issue-dot{position:absolute;right:5px;top:5px;width:10px;height:10px;border-radius:50%;display:inline-block;z-index:2}
+.bc-issue-dot[data-state="pending"]{background:#d92d20;box-shadow:0 0 0 3px rgba(217,45,32,.14);animation:bc-issue-pulse 1.15s ease-in-out infinite}
+.bc-issue-dot[data-state="resolved"]{background:#12b76a;box-shadow:0 0 0 3px rgba(18,183,106,.14);animation:none}
+.bc-document-pending{outline:2px solid rgba(217,45,32,.45);outline-offset:4px;border-radius:8px}
+.bc-document-resolved{background:rgba(18,183,106,.08)!important;outline:2px solid rgba(18,183,106,.48);outline-offset:4px;border-radius:8px}
+@keyframes bc-issue-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.38;transform:scale(.82)}}
+@media(prefers-reduced-motion:reduce){.bc-issue-dot[data-state="pending"]{animation:none}}
