@@ -177,7 +177,7 @@
   }
   function updateSelected(){$('selectedCount').textContent=selected.size;$('prepare').disabled=selected.size===0;}
   async function loadReports(){
-    $('status').textContent='Carregando todos os blogs e fontes de diagnóstico…';
+    $('status').textContent='Carregando o blog ativo e suas fontes de diagnóstico…';
     try{
       const data=await getJson('/api/integrations/corrections/blogs');blogs=data.blogs||[];
       blogSelect.replaceChildren();
