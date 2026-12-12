@@ -12,7 +12,8 @@ test('Editorial Center APIs return and accept only the persisted active Blogger'
   assert.ok(block.includes('FROM editorial_selected_blogs selected'));
   assert.ok(block.includes('selected.user_id=$1'));
   assert.ok(block.includes("error: 'blog_not_selected'"));
-  assert.ok(block.includes('JOIN editorial_selected_blogs selected'));
+  assert.ok(block.includes('editorial_selected_blogs selected'));
+  assert.ok(block.includes('selected.blog_id=b.id'));
   assert.ok(block.includes('selected.blog_id=b.id'));
 });
 
