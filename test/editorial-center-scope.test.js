@@ -124,3 +124,18 @@ test('on-page audit rejects blogs outside the authenticated user active selectio
   assert.ok(block.indexOf('JOIN editorial_selected_blogs') < block.indexOf('FROM posts WHERE'));
   assert.ok(block.includes('readOnly: true'));
 });
+
+
+test('Editorial Center routes static-page findings to the matching individual page editor', async () => {
+  const [center, pageEditor] = await Promise.all([
+    read('../public/corrections-center.js'),
+    read('../public/page-corrections.html')
+  ]);
+  assert.ok(center.includes("if(item.contentType==='page')"));
+  assert.ok(center.includes("target.searchParams.set('blogId',blogSelect.value)"));
+  assert.ok(center.includes("target.searchParams.set('pageUrl',item.url)"));
+  assert.ok(center.includes("editor.textContent='Abrir correção individual desta página'"));
+  assert.ok(pageEditor.includes("new URLSearchParams(location.search).get('pageUrl')"));
+  assert.ok(pageEditor.includes("pages.find(p=>p.url===requestedUrl)"));
+  assert.ok(pageEditor.includes("$('page').value=String(match.id)"));
+});
