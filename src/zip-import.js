@@ -476,6 +476,8 @@ export function createZipImportRouter({
              p.url
            FROM post_backups pb
            JOIN posts p ON p.id=pb.post_id
+           JOIN editorial_selected_blogs selected
+             ON selected.user_id=p.user_id AND selected.blog_id=p.blog_id
            WHERE pb.id=$1
              AND pb.user_id=$2
              AND p.user_id=$2`,
@@ -505,12 +507,17 @@ export function createZipImportRouter({
         if (!proposalId) return res.status(400).json({ error: 'invalid_proposal_id' });
 
         const result = await query(
-          `UPDATE post_backups
+          `UPDATE post_backups pb
            SET status='rejected'
-           WHERE id=$1
-             AND user_id=$2
-             AND status='pending'
-           RETURNING id,status`,
+           FROM posts p
+           JOIN editorial_selected_blogs selected
+             ON selected.user_id=p.user_id AND selected.blog_id=p.blog_id
+           WHERE pb.post_id=p.id
+             AND pb.id=$1
+             AND pb.user_id=$2
+             AND p.user_id=$2
+             AND pb.status='pending'
+           RETURNING pb.id,pb.status`,
           [proposalId, req.user.id]
         );
 
