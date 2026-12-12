@@ -11,7 +11,7 @@ test('shared issue visuals distinguish pending and verified states', async () =>
     read('../public/blogger-shell.js')
   ]);
   assert.ok(script.includes("new Set(['pending', 'resolved'])"));
-  assert.ok(script.includes("data.bcIssueState = normalized"));
+  assert.ok(script.includes("element.dataset.bcIssueState = normalized"));
   assert.ok(script.includes("dot.dataset.state = normalized"));
   assert.ok(script.includes("issue.state === 'resolved'"));
   assert.ok(script.includes("issues.length > 0"));
