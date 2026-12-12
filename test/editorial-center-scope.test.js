@@ -86,3 +86,12 @@ test('cannibalization endpoint accepts positive numeric local blog IDs', async (
   assert.match(block, /if \(!\/\^\[1-9\]\\d\*\$\//);
   assert.ok(!block.includes('\\\\d*'), 'the regex must not match a literal backslash-d');
 });
+
+
+test('cannibalization risk is mapped to the correct editorial priority and includes page documents', async () => {
+  const script = await read('../public/corrections-center.js');
+  assert.ok(script.includes("priority:String(pair.risk||'').toUpperCase()==='HIGH'||pair.classification==='canibalizacao_provavel'?'high':'medium'"));
+  assert.ok(script.includes("s.cannibalization?'canibalização':'canibalização ainda não executada'"));
+  assert.ok(script.includes('Comparando artigos e páginas do único blog ativo.'));
+  assert.ok(script.includes("String(document.id).startsWith('page:')?'page':'article'"));
+});
