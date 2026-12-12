@@ -189,6 +189,7 @@ export async function processDueAutoApplyJobs({
         finalClient.release();
       }
     } catch (error) {
+      console.error('[auto-apply-job-failed]', String(error?.message || error?.name || 'processing_failed').slice(0, 240));
       const uncertain = remoteWriteStarted;
       await query(
         `UPDATE ${proposalTable} SET status=$1 WHERE id=$2 AND user_id=$3 AND status='applying'`,
