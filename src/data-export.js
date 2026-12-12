@@ -535,11 +535,11 @@ function renderLegacyExportProgressPage(jobId) {
 <meta name="robots" content="noindex,nofollow,noarchive"><title>Preparando backup</title>
 <style>body{font:16px system-ui,sans-serif;max-width:620px;margin:12vh auto;padding:24px;color:#172033;background:#f6f8fb}main{background:white;padding:28px;border-radius:16px;box-shadow:0 8px 32px #17203312}h1{font-size:1.35rem}#state{font-weight:600}progress{width:100%;height:14px}small{color:#667085}</style></head>
 <body><main><h1>Preparando seu backup PostgreSQL</h1><p id="state">A exportação começou. Esta página pode permanecer aberta.</p>
-<progress id="bar" max="12" value="0"></progress><p id="detail">Gerando e verificando o arquivo ZIP.</p>
+<progress id="bar" max="14" value="0"></progress><p id="detail">Gerando e verificando o arquivo ZIP.</p>
 <small>O download só será liberado depois da validação de integridade. Não atualize a página repetidamente.</small></main>
 <script>
 const statusUrl=${JSON.stringify(statusUrl)},downloadUrl=${JSON.stringify(downloadUrl)};let downloading=false;
-async function poll(){try{const response=await fetch(statusUrl,{cache:'no-store',credentials:'same-origin'});if(!response.ok)throw new Error('Não foi possível consultar o andamento ('+response.status+').');const job=await response.json();const phase=job.progress?.phase||job.status;document.getElementById('state').textContent=job.status==='ready'?'Backup validado. Iniciando download…':job.status==='failed'?'A exportação falhou.':'Exportação em andamento…';document.getElementById('detail').textContent=phase+(job.progress?.table?' — '+job.progress.table:'')+(job.progress?.current_entry?' — '+job.progress.current_entry:'');document.getElementById('bar').value=Math.min(12,job.progress?.completed_entries||0);if(job.status==='ready'&&!downloading){downloading=true;window.location.assign(downloadUrl);return;}if(job.status==='failed'){document.getElementById('detail').textContent='Não foi possível gerar o backup. Código: '+(job.error||'backup_generation_failed');return;}}catch(error){document.getElementById('detail').textContent=error.message;}setTimeout(poll,3000);}poll();
+async function poll(){try{const response=await fetch(statusUrl,{cache:'no-store',credentials:'same-origin'});if(!response.ok)throw new Error('Não foi possível consultar o andamento ('+response.status+').');const job=await response.json();const phase=job.progress?.phase||job.status;document.getElementById('state').textContent=job.status==='ready'?'Backup validado. Iniciando download…':job.status==='failed'?'A exportação falhou.':'Exportação em andamento…';document.getElementById('detail').textContent=phase+(job.progress?.table?' — '+job.progress.table:'')+(job.progress?.current_entry?' — '+job.progress.current_entry:'');document.getElementById('bar').value=Math.min(14,job.progress?.completed_entries||0);if(job.status==='ready'&&!downloading){downloading=true;window.location.assign(downloadUrl);return;}if(job.status==='failed'){document.getElementById('detail').textContent='Não foi possível gerar o backup. Código: '+(job.error||'backup_generation_failed');return;}}catch(error){document.getElementById('detail').textContent=error.message;}setTimeout(poll,3000);}poll();
 </script></body></html>`;
 }
 
@@ -583,11 +583,11 @@ async function startLegacyExport(req, res) {
       Object.assign(job, workerResponse.archiveResult); job.status = 'ready'; job.lockHeld = true;
       job.progress = { ...job.progress, phase: 'ready' };
       console.info('[data-export-job]', JSON.stringify({ event: 'ready', job_id: job.id, archive_bytes: job.fileInfo.size, tables: job.validation.tables, rows: job.validation.totalRows }));
-      scheduleLegacyExportCleanup(job);
+      scheduleDatabaseExportCleanup(job);
     } catch (error) {
       job.status = 'failed'; job.error = 'backup_generation_failed'; job.progress = { ...job.progress, phase: 'failed' };
       console.error('[data-export-job]', JSON.stringify({ event: 'failed', job_id: job.id, error: error?.message || 'unknown_export_error' }));
-      scheduleLegacyExportCleanup(job);
+      scheduleDatabaseExportCleanup(job);
     } finally { if (!workerResponse.writableEnded) workerResponse.end(); }
   })();
   return res.status(202).type('html').send(renderLegacyExportProgressPage(job.id));
@@ -649,6 +649,12 @@ async function cleanupDatabaseExportJob(job) {
 }
 
 
+function scheduleDatabaseExportCleanup(job) {
+  if (job.cleanupTimer) clearTimeout(job.cleanupTimer);
+  job.cleanupTimer = setTimeout(() => { void cleanupDatabaseExportJob(job); }, LEGACY_EXPORT_JOB_TTL_MS);
+  job.cleanupTimer.unref?.();
+}
+
 async function startDatabaseExport(req, res) {
   
   if (activeDatabaseExportJob && ['running', 'ready'].includes(activeDatabaseExportJob.status)) {
@@ -672,11 +678,11 @@ async function startDatabaseExport(req, res) {
       Object.assign(job, workerResponse.archiveResult); job.status = 'ready'; job.lockHeld = true;
       job.progress = { ...job.progress, phase: 'ready' };
       console.info('[data-export-job]', JSON.stringify({ event: 'ready', job_id: job.id, archive_bytes: job.fileInfo.size, tables: job.validation.tables, rows: job.validation.totalRows }));
-      scheduleLegacyExportCleanup(job);
+      scheduleDatabaseExportCleanup(job);
     } catch (error) {
       job.status = 'failed'; job.error = 'backup_generation_failed'; job.progress = { ...job.progress, phase: 'failed' };
       console.error('[data-export-job]', JSON.stringify({ event: 'failed', job_id: job.id, error: error?.message || 'unknown_export_error' }));
-      scheduleLegacyExportCleanup(job);
+      scheduleDatabaseExportCleanup(job);
     } finally { if (!workerResponse.writableEnded) workerResponse.end(); }
   })();
   return res.status(202).type('html').send(renderDatabaseExportProgressPage(job.id));
