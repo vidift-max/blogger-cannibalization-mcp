@@ -19,7 +19,8 @@ test('existing five workspace areas remain above a separated Blogger-native sect
   assert.ok(shell.includes('Central Editorial'));
   assert.ok(shell.includes("href=\"/corrections-center.html\""));
   assert.ok(!shell.includes("href=\"/editorial-create.html\"><span class=\"bc-nav-icon\">✎</span><span>Central Editorial"));
-  assert.ok(shell.includes('/api/blogs'));
+  assert.ok(shell.includes('/api/integrations/corrections/blogs'));
+  assert.ok(!shell.includes("fetch('/api/blogs'"), 'navigation must not refresh the full Blogger account catalog');
   assert.ok(shell.includes('data.selectedBlogId'));
   assert.ok(shell.includes("new URL(blog?.url||'')"));
   assert.match(shell, /if\(\/\^\\d\+\$\/\.test\(bloggerId\)\)/, 'Blogger IDs must be matched as decimal digits, not a literal backslash-d sequence');
