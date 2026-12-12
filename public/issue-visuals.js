@@ -28,15 +28,20 @@
     return setState(element, issue.state, issue.label || 'Trecho com problema');
   }
 
-  function setDocumentState(element, issues) {
+  function setDocumentState(element, issues, options = {}) {
     if (!(element instanceof Element) || !Array.isArray(issues)) {
       throw new TypeError('Informe o documento e a lista de problemas verificados.');
     }
-    const allResolved = issues.length > 0 && issues.every(issue => issue && issue.state === 'resolved');
-    element.dataset.bcDocumentState = allResolved ? 'resolved' : 'pending';
-    element.classList.toggle('bc-document-resolved', allResolved);
-    element.classList.toggle('bc-document-pending', !allResolved);
-    return allResolved;
+    const allResolved = issues.every(issue => issue && issue.state === 'resolved');
+    const verifiedEmptyAudit = issues.length === 0 && options.auditComplete === true;
+    const resolved = allResolved && (issues.length > 0 || verifiedEmptyAudit);
+    const pending = issues.length > 0 && !allResolved;
+    const state = resolved ? 'resolved' : pending ? 'pending' : 'unverified';
+    element.dataset.bcDocumentState = state;
+    element.classList.toggle('bc-document-resolved', resolved);
+    element.classList.toggle('bc-document-pending', pending);
+    element.classList.toggle('bc-document-unverified', state === 'unverified');
+    return resolved;
   }
 
   function clear(element) {
