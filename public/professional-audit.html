@@ -21,7 +21,7 @@
  const $=id=>document.getElementById(id);
  const params=new URLSearchParams(location.search);
  const blogId=params.get('blogId')||'';
- if(!/^[1-9]\\d*$/.test(blogId)){ $('status').textContent='Blog inválido. Volte para Artigos e selecione o blog ativo.'; $('status').classList.add('error'); return; }
+ if(!/^[1-9]\d*$/.test(blogId)){ $('status').textContent='Blog inválido. Volte para Artigos e selecione o blog ativo.'; $('status').classList.add('error'); return; }
  $('back').href='/articles.html';
  try{
   const response=await fetch('/api/audit/latest?blogId='+encodeURIComponent(blogId),{credentials:'same-origin',cache:'no-store'});
