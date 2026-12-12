@@ -5,6 +5,13 @@
       document.querySelector('div.container') ||
       document.querySelector('body > main');
     if (!content) return;
+    if (!window.BloggerIssueVisuals && !document.querySelector('script[data-bc-issue-visuals]')) {
+      const visualScript=document.createElement('script');
+      visualScript.src='/issue-visuals.js';
+      visualScript.async=true;
+      visualScript.dataset.bcIssueVisuals='true';
+      document.head.append(visualScript);
+    }
     const path = location.pathname;
     const items = [
       {href:'/',label:'Visão geral',icon:'▦',match:p=>p==='/'||p==='/index.html'},
