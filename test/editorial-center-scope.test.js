@@ -73,6 +73,6 @@ test('Editorial Center invokes the real active-blog SEO audit endpoint and limit
 test('Editorial Center displays bounded source snippets and calls the correct SEO audit route', async () => {
   const script = await read('../public/corrections-center.js');
   assert.ok(script.includes('evidence:issue.evidence||[]'));
-  assert.ok(script.includes('[x.detail,x.snippet].filter(Boolean).join'));
+  assert.ok(script.includes("[x.detail,x.snippet].filter(Boolean).join(': ')"));
   assert.ok(script.includes("fetch('/api/audit/on-page'"));
 });
