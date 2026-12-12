@@ -17,7 +17,7 @@ test('existing five workspace areas remain above a separated Blogger-native sect
   assert.ok(shell.includes('Ferramentas inteligentes'));
   assert.ok(shell.includes('/api/blogs'));
   assert.ok(shell.includes('data.selectedBlogId'));
-  assert.ok(shell.includes('blog.url'));
+  assert.ok(shell.includes("new URL(blog?.url||'')"));
 });
 
 test('articles and pages use distinct catalog types and screens', async () => {
