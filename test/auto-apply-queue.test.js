@@ -121,3 +121,33 @@ test('legacy immediate approval endpoints cannot bypass the five-minute queue', 
   assert.doesNotMatch(articleRoutes.slice(articleRoutes.indexOf("'/proposals/:id/approve'"), articleRoutes.indexOf("'/proposals/:id/restore'")), /updatePost\(/);
   assert.doesNotMatch(pageRoutes.slice(pageRoutes.indexOf("'/page-proposals/:id/approve'"), pageRoutes.indexOf("'/page-proposals/:id/restore'")), /updatePage\(/);
 });
+
+
+test('processor applies a matching approved page proposal and verifies Blogger read-back', async () => {
+  const original = '<p>Original static page</p>';
+  const proposed = '<p>Corrected static page</p>';
+  const hashes = createProposalBackupIntegrityFields(original, proposed);
+  const job = { id: 92, user_id: 7, blog_id: 12, document_type: 'page', document_id: 55, proposal_id: 66, original_html_sha256: hashes.previousHtmlSha256 };
+  const proposal = { ...hashes, previous_html: original, proposed_html: proposed, integrity_version: 1,
+    blogger_page_id: 'page-55', title: 'About', url: 'https://example.com/p/about.html',
+    local_updated_at: null, availability_status: 'available', blogger_blog_id: 'blog-12' };
+  let remoteHtml = original;
+  let dueReturned = false;
+  const claimClient = { async query(sql) {
+    if (sql.includes('SELECT * FROM editorial_auto_apply_jobs')) { if (dueReturned) return {rowCount:0,rows:[]}; dueReturned=true; return {rowCount:1,rows:[job]}; }
+    if (sql.includes('SELECT pb.*')) return {rowCount:1,rows:[proposal]};
+    return {rowCount:1,rows:[]};
+  }, release(){} };
+  const finalClient = { async query(sql) { if (sql.includes('UPDATE editorial_auto_apply_jobs SET status=') && sql.includes('RETURNING id')) return {rowCount:1,rows:[{id:92}]}; return {rowCount:1,rows:[]}; }, release(){} };
+  let connections=0;
+  const pool={async connect(){connections++;return connections===1?claimClient:finalClient;}};
+  const result=await processDueAutoApplyJobs({
+    pool, query:async()=>({rowCount:1,rows:[]}), authForUser:async()=>({userId:7}),
+    getPost:async()=>null, updatePost:async()=>{},
+    getPage:async()=>({id:'page-55',title:'About',url:'https://example.com/p/about.html',content:remoteHtml}),
+    updatePage:async(_auth,_blog,_page,html)=>{remoteHtml=html;},
+    stripHtml:html=>html.replace(/<[^>]+>/g,''), maxJobs:1
+  });
+  assert.deepEqual(result,{claimed:1,applied:1,blocked:0,failed:0,uncertain:0});
+  assert.equal(remoteHtml,proposed);
+});
