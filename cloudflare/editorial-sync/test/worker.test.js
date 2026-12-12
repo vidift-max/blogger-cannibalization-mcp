@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker, { runEditorialSync, validateSyncUrl } from "../src/index.js";
+import worker, { runEditorialSync, runAutoApply, validateSyncUrl } from "../src/index.js";
 
 const syncUrl = "https://blogger-cannibalization-ai.onrender.com/internal/editorial-sync";
 const env = {
@@ -76,21 +76,21 @@ test("sync fails closed on a non-success response", async () => {
   );
 });
 
-test("scheduled handler invokes the configured endpoint", async () => {
+test("auto-apply uses the dedicated internal endpoint", async () => {\n  let captured;\n  const result = await runAutoApply(env, async (url, options) => { captured = { url, options }; return new Response("{}", { status: 200 }); });\n  assert.equal(captured.url, "https://blogger-cannibalization-ai.onrender.com/internal/auto-apply-due");\n  assert.equal(captured.options.method, "POST");\n  assert.equal(captured.options.headers.Authorization, `Bearer ${env.EDITORIAL_SYNC_TOKEN}`);\n  assert.deepEqual(result, { status: 200 });\n});\n\ntest("scheduled handler invokes the configured endpoint", async () => {
   const originalFetch = globalThis.fetch;
   let called = false;
   let scheduledTask;
 
   globalThis.fetch = async (url, options) => {
     called = true;
-    assert.equal(url, syncUrl);
+    assert.equal(url, "https://blogger-cannibalization-ai.onrender.com/internal/auto-apply-due");
     assert.equal(options.method, "POST");
     return new Response("{}", { status: 200 });
   };
 
   try {
     worker.scheduled(
-      { cron: "17 8 * * *" },
+      { cron: "* * * * *" },
       env,
       { waitUntil(promise) { scheduledTask = promise; } }
     );
