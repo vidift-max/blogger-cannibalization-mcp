@@ -22,7 +22,7 @@ test('shared issue visuals distinguish pending and verified states', async () =>
   assert.ok(shell.includes('/issue-visuals.js'));
 });
 
-test('a document is green only when it has at least one issue and every issue is resolved', async () => {
+test('a document is green only after all findings are verified or a completed audit finds none', async () => {
   const script = await read('../public/issue-visuals.js');
   assert.match(script, /issues\.every\(issue => issue && issue\.state === 'resolved'\)/);
   assert.match(script, /options\.auditComplete === true/);
