@@ -22,6 +22,7 @@ test('existing five workspace areas remain above a separated Blogger-native sect
   assert.ok(shell.includes('/api/blogs'));
   assert.ok(shell.includes('data.selectedBlogId'));
   assert.ok(shell.includes("new URL(blog?.url||'')"));
+  assert.match(shell, /if\(\/\^\\d\+\$\/\.test\(bloggerId\)\)/, 'Blogger IDs must be matched as decimal digits, not a literal backslash-d sequence');
 });
 
 test('articles and pages use distinct catalog types and screens', async () => {
