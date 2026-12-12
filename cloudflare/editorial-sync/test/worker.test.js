@@ -106,3 +106,35 @@ test("daily catalog sync still runs when auto-apply returns HTTP 401", async () 
     assert.deepEqual(calls.sort(), [autoUrl, syncUrl].sort());
   } finally { globalThis.fetch = originalFetch; }
 });
+
+test("daily auto-apply failure does not block catalog sync", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  let scheduledTask;
+  globalThis.fetch = async url => {
+    calls.push(url);
+    return new Response("{}", { status: url === autoUrl ? 401 : 200 });
+  };
+  try {
+    worker.scheduled({ cron: "17 8 * * *" }, env, { waitUntil(promise) { scheduledTask = promise; } });
+    await scheduledTask;
+    assert.equal(calls.includes(autoUrl), true);
+    assert.equal(calls.includes(syncUrl), true);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("daily catalog sync failure does not reject the scheduled task", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  let scheduledTask;
+  globalThis.fetch = async url => {
+    calls.push(url);
+    return new Response("{}", { status: url === syncUrl ? 503 : 200 });
+  };
+  try {
+    worker.scheduled({ cron: "17 8 * * *" }, env, { waitUntil(promise) { scheduledTask = promise; } });
+    await assert.doesNotReject(scheduledTask);
+    assert.equal(calls.includes(autoUrl), true);
+    assert.equal(calls.includes(syncUrl), true);
+  } finally { globalThis.fetch = originalFetch; }
+});
