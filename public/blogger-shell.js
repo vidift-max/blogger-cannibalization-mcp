@@ -79,7 +79,7 @@
 
     const activeBlogLink=sidebar.querySelector('[data-bc-active-blog]');
     if(activeBlogLink){
-      fetch('/api/blogs',{credentials:'same-origin',cache:'no-store'})
+      fetch('/api/integrations/corrections/blogs',{credentials:'same-origin',cache:'no-store'})
         .then(response=>response.ok?response.json():Promise.reject(new Error('active_blog_unavailable')))
         .then(data=>{
           const blog=(data.blogs||[]).find(item=>String(item.id)===String(data.selectedBlogId||''));
