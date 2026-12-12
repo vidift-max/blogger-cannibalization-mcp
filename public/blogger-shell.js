@@ -13,6 +13,15 @@
       {href:'/theme.html',label:'Tema',icon:'◈',match:p=>p==='/theme.html'},
       {href:'/settings.html',label:'Configurações',icon:'⚙',match:p=>p==='/settings.html'||['/analysis.html','/corrections.html','/proposals.html'].includes(p)}
     ];
+    const nativeItems = [
+      {href:'/articles.html#bloggerViews',label:'Estatísticas',icon:'▥',match:p=>p==='/articles.html'&&location.hash==='#bloggerViews'},
+      {href:'https://www.blogger.com/',label:'Comentários',icon:'▤',external:true,hint:'Abre o Blogger oficial; selecione Comentários no menu do blog.'},
+      {href:'https://www.blogger.com/',label:'Ganhos',icon:'＄',external:true,hint:'Abre o Blogger oficial; selecione Ganhos no menu do blog.'},
+      {href:'/theme.html#layout',label:'Esquema e gadgets',icon:'▦',match:p=>p==='/theme.html'&&location.hash==='#layout'},
+      {href:'/blogger-settings.html',label:'Definições originais',icon:'⚙',match:p=>p==='/blogger-settings.html'},
+      {href:'/theme.html#html-root',label:'HTML/XML raiz',icon:'</>',match:p=>p==='/theme.html'&&location.hash==='#html-root'},
+      {href:'#',label:'Ver blogue',icon:'↗',activeBlog:true}
+    ];
     const shell=document.createElement('div');
     shell.className='bc-shell';
     const sidebar=document.createElement('aside');
@@ -24,14 +33,34 @@
       const list = saved && saved.analysis && Array.isArray(saved.analysis.articles) ? saved.analysis.articles : [];
       issueCount = list.reduce((sum, article) => sum + (Array.isArray(article.problems) ? article.problems.length : 0), 0);
     } catch {}
-    sidebar.innerHTML='<div class="bc-brand"><span class="bc-brand-mark">B</span><span>Blogger<br>SEO Intelligence</span></div><div class="bc-caption">Espaço de trabalho</div><nav class="bc-nav" aria-label="Navegação principal">'+
-      items.map(item=>'<a href="'+item.href+'" '+(item.match(path)?'aria-current="page"':'')+'><span class="bc-nav-icon">'+item.icon+'</span><span>'+item.label+'</span>'+(item.href==='/analysis.html' && issueCount ? '<span class="bc-alert-count" aria-label="'+issueCount+' alertas">'+issueCount+'</span>' : '')+'</a>').join('')+
-      '</nav><div class="bc-sidebar-note">Ferramentas para organizar, analisar e revisar o conteúdo dos seus blogs. As alterações só seguem para o Blogger após sua aprovação.</div>';
+    const linkMarkup = item => {
+      const external = item.external ? ' target="_blank" rel="noopener noreferrer"' : '';
+      const active = item.activeBlog ? ' data-bc-active-blog aria-disabled="true"' : '';
+      const title = item.hint ? ' title="'+item.hint+'"' : '';
+      return '<a href="'+item.href+'"'+external+active+title+'><span class="bc-nav-icon">'+item.icon+'</span><span>'+item.label+'</span></a>';
+    };
+    sidebar.innerHTML =
+      '<div class="bc-brand"><span class="bc-brand-mark">B</span><span>Blogger<br>SEO Intelligence</span></div>'+
+      '<div class="bc-caption">Espaço de trabalho</div>'+
+      '<nav class="bc-nav" aria-label="Navegação principal">'+
+      items.map(item=>'<a href="'+item.href+'" '+(item.match(path)?'aria-current="page"':'')+'><span class="bc-nav-icon">'+item.icon+'</span><span>'+item.label+'</span>'+(item.label==='Artigos'&&issueCount?' <span class="bc-alert-count" aria-label="'+issueCount+' alertas">'+issueCount+'</span>':'')+'</a>').join('')+
+      '</nav><div class="bc-nav-divider" role="separator"></div>'+
+      '<div class="bc-caption">Painel Blogger original</div>'+
+      '<nav class="bc-nav" aria-label="Áreas originais do Blogger">'+nativeItems.map(linkMarkup).join('')+'</nav>'+
+      '<div class="bc-nav-divider" role="separator"></div>'+
+      '<div class="bc-caption">Ferramentas inteligentes</div>'+
+      '<nav class="bc-nav" aria-label="Ferramentas inteligentes">'+
+      '<a href="/corrections-center.html"><span class="bc-nav-icon">◉</span><span>Central de Correções</span></a>'+
+      '<a href="/editorial-create.html"><span class="bc-nav-icon">✎</span><span>Central Editorial</span></a>'+
+      '</nav>'+
+      '<div class="bc-sidebar-note">O painel mantém as áreas conhecidas do Blogger e acrescenta ferramentas de análise. Recursos que a API não permite controlar abrem o Blogger oficial; nenhuma alteração é feita sem autorização.</div>';
     const workspace=document.createElement('div');
     workspace.className='bc-workspace';
     const top=document.createElement('div');
     top.className='bc-topbar';
-    const label=items.find(item=>item.match(path))?.label||'Central editorial';
+    const label=items.find(item=>item.match(path))?.label||
+      nativeItems.find(item=>item.match?.(path))?.label||
+      (path==='/blogger-settings.html'?'Definições originais':'Central editorial');
     top.innerHTML='<button class="bc-menu" type="button" aria-label="Abrir menu" aria-expanded="false">☰</button><div class="bc-context"><strong>'+label+'</strong><br>Central editorial Blogger</div><div class="bc-context">SEO Intelligence</div>';
     const area=document.createElement('div');
     area.className='bc-content';
@@ -39,21 +68,40 @@
     shell.append(sidebar,workspace);
     workspace.append(top,area);
     area.append(content);
+
+    const activeBlogLink=sidebar.querySelector('[data-bc-active-blog]');
+    if(activeBlogLink){
+      fetch('/api/blogs',{credentials:'same-origin',cache:'no-store'})
+        .then(response=>response.ok?response.json():Promise.reject(new Error('active_blog_unavailable')))
+        .then(data=>{
+          const blog=(data.blogs||[]).find(item=>String(item.id)===String(data.selectedBlogId||''));
+          if(blog?.url){
+            activeBlogLink.href=blog.url;
+            activeBlogLink.target='_blank';
+            activeBlogLink.rel='noopener noreferrer';
+            activeBlogLink.removeAttribute('aria-disabled');
+            activeBlogLink.title='Abrir '+(blog.name||'o blog')+' em uma nova aba';
+          }else{
+            activeBlogLink.title='Selecione um blog ativo na Visão geral para abrir o site.';
+          }
+        }).catch(()=>{activeBlogLink.title='Não foi possível identificar o blog ativo. Abra a Visão geral e selecione um blog.';});
+    }
+
     if (path === '/articles.html' || path === '/pages.html') {
-    const fabWrap=document.createElement('div');
-    fabWrap.className='bc-fab-wrap';
-    const createType = path === '/articles.html' ? 'article' : 'page';
-    const createLabel = createType === 'article' ? 'Criar novo artigo' : 'Criar nova página';
-    fabWrap.innerHTML='<button class="bc-fab" type="button" aria-label="'+createLabel+'">+</button>';
-    shell.append(fabWrap);
-    const fab=fabWrap.querySelector('.bc-fab');
-    fab.addEventListener('click',()=>{
-      const destination=new URL('/editorial-create.html',window.location.origin);
-      destination.searchParams.set('type',createType);
-      const selectedBlog=document.querySelector('#blogSelect');
-      if(selectedBlog?.value) destination.searchParams.set('blogId',selectedBlog.value);
-      window.location.assign(destination.href);
-    });
+      const fabWrap=document.createElement('div');
+      fabWrap.className='bc-fab-wrap';
+      const createType = path === '/articles.html' ? 'article' : 'page';
+      const createLabel = createType === 'article' ? 'Criar novo artigo' : 'Criar nova página';
+      fabWrap.innerHTML='<button class="bc-fab" type="button" aria-label="'+createLabel+'">+</button>';
+      shell.append(fabWrap);
+      const fab=fabWrap.querySelector('.bc-fab');
+      fab.addEventListener('click',()=>{
+        const destination=new URL('/editorial-create.html',window.location.origin);
+        destination.searchParams.set('type',createType);
+        const selectedBlog=document.querySelector('#blogSelect');
+        if(selectedBlog?.value) destination.searchParams.set('blogId',selectedBlog.value);
+        window.location.assign(destination.href);
+      });
     }
     const menu=top.querySelector('.bc-menu');
     const closeMenu=()=>{
@@ -67,7 +115,13 @@
       menu.setAttribute('aria-label',open?'Fechar menu':'Abrir menu');
     });
     sidebar.querySelectorAll('.bc-nav a').forEach(link=>{
-      link.addEventListener('click',()=>{if(window.innerWidth<=640) closeMenu();});
+      link.addEventListener('click',event=>{
+        if(link.hasAttribute('data-bc-active-blog')&&link.getAttribute('aria-disabled')==='true'){
+          event.preventDefault();
+          return;
+        }
+        if(window.innerWidth<=640) closeMenu();
+      });
     });
     document.addEventListener('click',event=>{
       if(window.innerWidth<=640 && shell.classList.contains('bc-menu-open') &&
