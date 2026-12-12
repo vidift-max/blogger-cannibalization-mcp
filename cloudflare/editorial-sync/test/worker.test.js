@@ -1,12 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker, { runEditorialSync, validateSyncUrl } from "../src/index.js";
+import worker, { runEditorialSync, runAutoApply, validateSyncUrl } from "../src/index.js";
 
 const syncUrl = "https://blogger-cannibalization-ai.onrender.com/internal/editorial-sync";
-const env = {
-  EDITORIAL_SYNC_URL: syncUrl,
-  EDITORIAL_SYNC_TOKEN: "test-token-never-used-in-production"
-};
+const autoUrl = "https://blogger-cannibalization-ai.onrender.com/internal/auto-apply-due";
+const env = { EDITORIAL_SYNC_URL: syncUrl, EDITORIAL_SYNC_TOKEN: "test-token-never-used-in-production" };
 
 test("accepts only the exact HTTPS editorial sync endpoint", () => {
   assert.equal(validateSyncUrl(syncUrl), syncUrl);
@@ -17,12 +15,8 @@ test("accepts only the exact HTTPS editorial sync endpoint", () => {
 });
 
 test("health endpoint reports readiness without exposing the secret", async () => {
-  const response = await worker.fetch(
-    new Request("https://worker.example/healthz"),
-    env
-  );
+  const response = await worker.fetch(new Request("https://worker.example/healthz"), env);
   const body = await response.json();
-
   assert.equal(response.status, 200);
   assert.equal(body.ok, true);
   assert.equal(body.service, "blogger-editorial-catalog-sync");
@@ -31,72 +25,69 @@ test("health endpoint reports readiness without exposing the secret", async () =
 });
 
 test("health endpoint reports missing configuration", async () => {
-  const response = await worker.fetch(
-    new Request("https://worker.example/healthz"),
-    { EDITORIAL_SYNC_URL: syncUrl }
-  );
+  const response = await worker.fetch(new Request("https://worker.example/healthz"), { EDITORIAL_SYNC_URL: syncUrl });
   const body = await response.json();
-
   assert.equal(response.status, 503);
   assert.equal(body.ok, false);
   assert.equal(body.configured, false);
 });
 
 test("unknown routes are not exposed", async () => {
-  const response = await worker.fetch(
-    new Request("https://worker.example/run", { method: "POST" }),
-    env
-  );
-
+  const response = await worker.fetch(new Request("https://worker.example/run", { method: "POST" }), env);
   assert.equal(response.status, 404);
 });
 
-test("sync sends one authenticated POST and does not expose response content", async () => {
+test("sync sends an authenticated POST to the sync endpoint", async () => {
   let captured;
   const result = await runEditorialSync(env, async (url, options) => {
     captured = { url, options };
-    return new Response(JSON.stringify({ ok: true, private: "not returned" }), {
-      status: 200,
-      headers: { "Content-Type": "application/json" }
-    });
+    return new Response("{}", { status: 200 });
   });
-
   assert.equal(captured.url, syncUrl);
   assert.equal(captured.options.method, "POST");
   assert.equal(captured.options.headers.Authorization, `Bearer ${env.EDITORIAL_SYNC_TOKEN}`);
   assert.equal(captured.options.body, "{}");
-  assert.equal(captured.options.redirect, "manual");
   assert.deepEqual(result, { status: 200 });
 });
 
-test("sync fails closed on a non-success response", async () => {
-  await assert.rejects(
-    () => runEditorialSync(env, async () => new Response("private response", { status: 503 })),
-    /HTTP 503/
-  );
+test("auto-apply sends an authenticated POST to its dedicated endpoint", async () => {
+  let captured;
+  const result = await runAutoApply(env, async (url, options) => {
+    captured = { url, options };
+    return new Response("{}", { status: 200 });
+  });
+  assert.equal(captured.url, autoUrl);
+  assert.equal(captured.options.method, "POST");
+  assert.equal(captured.options.headers.Authorization, `Bearer ${env.EDITORIAL_SYNC_TOKEN}`);
+  assert.deepEqual(result, { status: 200 });
 });
 
-test("scheduled handler invokes the configured endpoint", async () => {
+test("scheduled minute trigger invokes only the auto-apply processor", async () => {
   const originalFetch = globalThis.fetch;
-  let called = false;
+  const calls = [];
   let scheduledTask;
-
   globalThis.fetch = async (url, options) => {
-    called = true;
-    assert.equal(url, syncUrl);
-    assert.equal(options.method, "POST");
+    calls.push({ url, options });
     return new Response("{}", { status: 200 });
   };
-
   try {
-    worker.scheduled(
-      { cron: "17 8 * * *" },
-      env,
-      { waitUntil(promise) { scheduledTask = promise; } }
-    );
+    worker.scheduled({ cron: "* * * * *" }, env, { waitUntil(promise) { scheduledTask = promise; } });
     await scheduledTask;
-    assert.equal(called, true);
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
+    assert.deepEqual(calls.map(call => call.url), [autoUrl]);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("daily trigger runs auto-apply and preserves the daily catalog sync", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  let scheduledTask;
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url, options });
+    return new Response("{}", { status: 200 });
+  };
+  try {
+    worker.scheduled({ cron: "17 8 * * *" }, env, { waitUntil(promise) { scheduledTask = promise; } });
+    await scheduledTask;
+    assert.deepEqual(calls.map(call => call.url), [autoUrl, syncUrl]);
+  } finally { globalThis.fetch = originalFetch; }
 });

@@ -28,6 +28,7 @@ import {
 import { analyzePosts, analyzeCrossBlogPosts } from './analysis.js';
 import { extractHeroImageUrl } from './hero-image.js';
 import { analyzeOnPageSeo } from './on-page-audit.js';
+import { proposeArticleCorrections, inspectAutomaticCorrectionCandidates } from './automatic-correction-rules.js';
 import { countChangedSections } from './diff-count.js';
 import { createBloggerSyncService } from './blogger-sync.js';
 import { transitionProposalStatus, compareProposalRemoteHtml } from './proposal-lifecycle.js';
@@ -46,8 +47,10 @@ import { assessEditorialCatalogReadiness } from './editorial-readiness.js';
 import { validateGlobalEditorialAssets, renderEditorialDesignTokens, buildEditorialExportBundle, applyEditorialDraftCss } from './editorial-asset-library.js';
 import { buildChatGptEditorialPrompt } from './chatgpt-editorial.js';
 import { extractEditorialArchitecture, extractEmbeddedEditorialAssets } from './editorial-html-architecture.js';
+import { createAutoApplyQueueRouter } from './auto-apply-queue.js';
 
 export const router = express.Router();
+router.use('/auto-apply', createAutoApplyQueueRouter({ query, currentUser, requireCsrf }));
 
 const SESSION_MS = 14 * 24 * 60 * 60 * 1000;
 
@@ -313,7 +316,7 @@ export function requireCsrf(req, res, next) {
   next();
 }
 
-async function authForUser(userId) {
+export async function authForUser(userId) {
   const r = await query(
     'SELECT * FROM oauth_tokens WHERE user_id=$1',
     [userId]
@@ -2608,6 +2611,46 @@ router.post('/audit/ai-review', currentUser, requireCsrf, async (req, res, next)
     });
     res.setHeader('Cache-Control','no-store');
     return res.status(201).json({ok:true,review:saved,message:'Relatório de IA salvo para este documento e versão do conteúdo.'});
+  } catch (error) { next(error); }
+});
+
+router.post('/posts/:postId/generate', currentUser, requireCsrf, async (req, res, next) => {
+  try {
+    const postId = parsePositiveBigIntId(req.params.postId);
+    if (!postId) return res.status(400).json({ error: 'invalid_post_id' });
+    const selected = await query(
+      `SELECT p.id,p.title,p.url,p.blogger_post_id,p.content_html,b.blogger_blog_id
+       FROM posts p
+       JOIN blogs b ON b.id=p.blog_id AND b.user_id=p.user_id
+       JOIN editorial_selected_blogs active ON active.user_id=p.user_id AND active.blog_id=p.blog_id
+       WHERE p.id=$1 AND p.user_id=$2`,
+      [postId, req.user.id]
+    );
+    if (!selected.rowCount) return res.status(404).json({ error: 'post_not_found_or_not_in_active_blog' });
+    const post = selected.rows[0];
+    const auth = await authForUser(req.user.id);
+    const live = await getPost(auth, post.blogger_blog_id, post.blogger_post_id);
+    if (!live || String(live.id) !== String(post.blogger_post_id) ||
+        String(live.title || '') !== String(post.title || '') ||
+        String(live.url || '') !== String(post.url || '')) {
+      return res.status(409).json({ error: 'post_identity_mismatch', message: 'A identidade do artigo no Blogger não corresponde ao catálogo. Sincronize antes de gerar a proposta.' });
+    }
+    if (!compareProposalRemoteHtml(live.content || '', post.content_html || '').matches) {
+      return res.status(409).json({ error: 'post_sync_stale', message: 'O HTML publicado difere do catálogo sincronizado. A geração foi bloqueada; sincronize o blog e tente novamente.' });
+    }
+    const generated = proposeArticleCorrections(live.content || '');
+    if (!generated.changed) return res.status(422).json({
+      error: 'no_safe_rule_match',
+      message: 'Nenhuma regra automática conservadora encontrou correspondência. Nenhum conteúdo foi alterado.',
+      diagnostics: inspectAutomaticCorrectionCandidates(live.content || '').diagnostics
+    });
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({
+      ok: true, html: generated.html, changes: generated.changes,
+      article: { id: String(post.id), title: live.title, url: live.url },
+      rules: generated.rules, requiresReview: true, published: false,
+      message: 'Prévia automática criada. Nada foi salvo nem publicado no Blogger.'
+    });
   } catch (error) { next(error); }
 });
 

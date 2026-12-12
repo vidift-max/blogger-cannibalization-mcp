@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Relatório profissional — Blogger SEO Intelligence</title>
+<link rel="stylesheet" href="/blogger-shell.css">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f7fa;color:#202938;font-family:Arial,sans-serif}.wrap{max-width:1100px;margin:auto;padding:20px}.card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:18px;margin:14px 0}.muted{color:#64748b;font-size:13px}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}.stat{background:#f1f5f9;border-radius:9px;padding:14px}.stat strong{display:block;font-size:24px}.document{border:1px solid #e2e8f0;border-radius:10px;padding:16px;margin:12px 0}.issue{background:#fff7ed;border-left:4px solid #ea580c;padding:12px;margin:10px 0;border-radius:6px}.clean{background:#f0fdf4;border-left:4px solid #16a34a;padding:12px;margin:10px 0;border-radius:6px}button,a.action{display:inline-block;border:0;border-radius:8px;background:#175cd3;color:white;padding:11px 15px;text-decoration:none;font-weight:600}button.secondary{background:#64748b}.status{padding:12px;background:#eff6ff;border-radius:8px;white-space:pre-wrap}.error{background:#fef2f2;color:#991b1b}@media(max-width:600px){.wrap{padding:12px}.card{padding:14px}}
+</style>
+</head>
+<body>
+<main class="wrap">
+<header class="card"><h1>Relatório profissional de auditoria</h1><p class="muted">Diagnóstico técnico dos artigos e páginas do blog selecionado. Esta página é somente de leitura: não altera nem publica conteúdo no Blogger.</p><a class="action" id="back" href="/articles.html">← Voltar para Artigos</a></header>
+<div id="status" class="status" role="status" aria-live="polite">Carregando o relatório salvo…</div>
+<section id="summary" class="card" hidden></section>
+<section id="results" class="card" hidden><h2>Documentos e recomendações</h2><div id="documents"></div></section>
+</main>
+<script>
+(async()=>{
+ const $=id=>document.getElementById(id);
+ const params=new URLSearchParams(location.search);
+ const blogId=params.get('blogId')||'';
+ if(!/^[1-9]\d*$/.test(blogId)){ $('status').textContent='Blog inválido. Volte para Artigos e selecione o blog ativo.'; $('status').classList.add('error'); return; }
+ $('back').href='/articles.html';
+ try{
+  const response=await fetch('/api/audit/latest?blogId='+encodeURIComponent(blogId),{credentials:'same-origin',cache:'no-store'});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.message||data.error||'Falha ao recuperar relatório.');
+  if(!data.found||!data.report)throw new Error('Ainda não existe relatório salvo. Volte para Artigos e execute a auditoria profissional.');
+  const report=data.report;
+  $('status').textContent='Relatório carregado. Nenhuma alteração foi feita no Blogger.';
+  const summary=$('summary');summary.hidden=false;
+  const h=document.createElement('h2');h.textContent=(report.blog?.name||'Blog selecionado')+' — resumo';summary.appendChild(h);
+  const stats=document.createElement('div');stats.className='stats';
+  for(const [n,label] of [[report.checked||0,'Conteúdos verificados'],[report.articles||0,'Artigos'],[report.pages||0,'Páginas'],[report.issueCount||0,'Alertas']]){
+   const box=document.createElement('div');box.className='stat';const strong=document.createElement('strong');strong.textContent=String(n);const span=document.createElement('span');span.textContent=label;box.append(strong,span);stats.appendChild(box);
+  }
+  summary.appendChild(stats);
+  const time=document.createElement('p');time.className='muted';time.textContent='Executado em '+(report.generatedAt?new Date(report.generatedAt).toLocaleString('pt-BR'):'data não informada')+'. Motor: '+(report.engine||'auditoria profissional')+'.';summary.appendChild(time);
+  const root=$('documents');$('results').hidden=false;
+  const docs=Array.isArray(report.results)?report.results:[];
+  if(!docs.length){const p=document.createElement('p');p.textContent='Nenhum alerta encontrado nos documentos verificados.';root.appendChild(p);}
+  for(const item of docs){
+   const card=document.createElement('article');card.className='document';
+   const title=document.createElement('h3');title.textContent=(item.contentType==='page'?'Página: ':'Artigo: ')+(item.title||'Sem título');card.appendChild(title);
+   if(item.url){const a=document.createElement('a');a.href=item.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Abrir documento publicado';card.appendChild(a);}
+   const meta=document.createElement('p');meta.className='muted';meta.textContent=(item.wordCount||0)+' palavras · '+(item.issueCount||0)+' alerta(s)';card.appendChild(meta);
+   const issues=Array.isArray(item.issues)?item.issues:[];
+   if(!issues.length){const clean=document.createElement('div');clean.className='clean';clean.textContent='Nenhum alerta técnico automático identificado neste documento.';card.appendChild(clean);}
+   if(!issues.length){
+    const aiBox=document.createElement('section');aiBox.className='document';
+    const aiHeading=document.createElement('h4');aiHeading.textContent='Verificação aprofundada opcional com IA';aiBox.appendChild(aiHeading);
+    const provider=document.createElement('select');provider.setAttribute('aria-label','Assistente da primeira verificação');
+    for(const [value,label] of [['chatgpt','ChatGPT'],['claude','Claude']]){const option=document.createElement('option');option.value=value;option.textContent=label;provider.appendChild(option);}
+    const openProvider=document.createElement('a');openProvider.href='https://chatgpt.com/';openProvider.target='_blank';openProvider.rel='noopener noreferrer';openProvider.textContent='Abrir ChatGPT';
+    provider.addEventListener('change',()=>{openProvider.href=provider.value==='claude'?'https://claude.ai/new':'https://chatgpt.com/';openProvider.textContent='Abrir '+(provider.value==='claude'?'Claude':'ChatGPT');});
+    const prepare=document.createElement('button');prepare.type='button';prepare.textContent='Preparar auditoria aprofundada com IA';
+    const prompt=document.createElement('textarea');prompt.rows=8;prompt.style.width='100%';prompt.hidden=true;
+    const copy=document.createElement('button');copy.type='button';copy.textContent='Copiar prompt';copy.hidden=true;
+    const reportLabel=document.createElement('label');reportLabel.textContent='Cole o relatório produzido pelo assistente';reportLabel.hidden=true;
+    const reportText=document.createElement('textarea');reportText.rows=7;reportText.style.width='100%';reportText.hidden=true;
+    const save=document.createElement('button');save.type='button';save.textContent='Salvar auditoria IA';save.hidden=true;
+    const aiStatus=document.createElement('p');aiStatus.className='muted';aiStatus.setAttribute('role','status');
+    const aiApi=async(path,options={})=>{const csrf=(document.cookie.match(/(?:^|; )csrf=([^;]*)/)||[])[1];const response=await fetch('/api'+path,{credentials:'same-origin',cache:'no-store',...options,headers:{...(options.headers||{}),...(options.method&&options.method!=='GET'?{'x-csrf-token':decodeURIComponent(csrf||'')}: {})}});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.message||data.error||'Falha na solicitação.');return data;};
+    prepare.addEventListener('click',async()=>{prepare.disabled=true;try{const type=item.contentType==='page'?'page':'article';const source=await aiApi('/audit/document/'+type+'/'+encodeURIComponent(item.id));prompt.value='Faça uma auditoria aprofundada e independente de SEO, qualidade editorial, acessibilidade e HTML. A auditoria automática inicial não identificou alertas neste documento, mas verifique se há problemas reais ou riscos que passaram despercebidos. Separe evidências comprovadas de hipóteses; não declare canibalização sem comparar intenção e conteúdo; não invente dados nem recomende alterações sem justificativa. Retorne gravidade, evidência, impacto, recomendação e validação. Não publique nem edite o Blogger.\nAssistente: '+provider.value+'\nBlog: '+source.blog+'\nDocumento: '+source.title+'\nURL: '+source.url+'\nHTML original completo:\n'+source.html;prompt.dataset.hash=source.contentHash;prompt.dataset.type=type;prompt.dataset.id=source.id;prompt.hidden=false;copy.hidden=false;reportLabel.hidden=false;reportText.hidden=false;save.hidden=false;aiStatus.textContent='Prompt pronto. Execute no assistente selecionado e cole o relatório para salvá-lo.';}catch(error){aiStatus.textContent=error.message;}finally{prepare.disabled=false;}});
+    copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(prompt.value);aiStatus.textContent='Prompt copiado.';}catch{prompt.focus();prompt.select();aiStatus.textContent='Selecione e copie o prompt manualmente.';}});
+    save.addEventListener('click',async()=>{if(!reportText.value.trim()){aiStatus.textContent='Cole o relatório antes de salvar.';return;}save.disabled=true;try{const result=await aiApi('/audit/ai-review',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({contentType:prompt.dataset.type,documentId:prompt.dataset.id,provider:provider.value,contentHash:prompt.dataset.hash,reviewText:reportText.value})});aiStatus.textContent='Auditoria IA salva para este documento e versão.';}catch(error){aiStatus.textContent=error.message;}finally{save.disabled=false;}});
+    aiBox.append(provider,document.createElement('br'),openProvider,document.createElement('br'),prepare,prompt,copy,reportLabel,reportText,save,aiStatus);card.appendChild(aiBox);
+   }
+   if(issues.length){
+    const detail=document.createElement('details');const summaryLine=document.createElement('summary');summaryLine.textContent='Ver detalhes e proposta de correção';detail.appendChild(summaryLine);
+    for(const issue of issues){const box=document.createElement('div');box.className='issue';const strong=document.createElement('strong');strong.textContent=(issue.priority||'Revisar')+' — '+(issue.diagnosis||'Ponto de atenção');box.appendChild(strong);const p=document.createElement('p');p.textContent=issue.recommendation||'Revisar o documento manualmente.';box.appendChild(p);detail.appendChild(box);}
+    card.appendChild(detail);
+    const controls=document.createElement('section');controls.className='document';
+    const auditLabel=document.createElement('label');auditLabel.textContent='Assistente da primeira verificação: ';
+    const auditProvider=document.createElement('select');auditProvider.setAttribute('aria-label','Assistente da primeira verificação');
+    const correctionLabel=document.createElement('label');correctionLabel.textContent='Assistente da correção: ';
+    const correctionProvider=document.createElement('select');correctionProvider.setAttribute('aria-label','Assistente da correção');
+    for(const select of [auditProvider,correctionProvider])for(const [value,label] of [['chatgpt','ChatGPT'],['claude','Claude']]){const option=document.createElement('option');option.value=value;option.textContent=label;select.appendChild(option);}
+    const auditLink=document.createElement('a');auditLink.href='https://chatgpt.com/';auditLink.target='_blank';auditLink.rel='noopener noreferrer';auditLink.textContent='Abrir ChatGPT para auditoria';
+    const correctionLink=document.createElement('a');correctionLink.href='https://chatgpt.com/';correctionLink.target='_blank';correctionLink.rel='noopener noreferrer';correctionLink.textContent='Abrir ChatGPT para correção';
+    const prepareAudit=document.createElement('button');prepareAudit.type='button';prepareAudit.className='secondary';prepareAudit.textContent='Preparar auditoria aprofundada com IA';
+    const auditPrompt=document.createElement('textarea');auditPrompt.rows=8;auditPrompt.style.width='100%';auditPrompt.hidden=true;auditPrompt.setAttribute('aria-label','Prompt de auditoria aprofundada');
+    const copyAuditPrompt=document.createElement('button');copyAuditPrompt.type='button';copyAuditPrompt.textContent='Copiar prompt de auditoria';copyAuditPrompt.hidden=true;
+    const auditReportLabel=document.createElement('label');auditReportLabel.textContent='Cole aqui o relatório completo devolvido pelo assistente';auditReportLabel.hidden=true;
+    const auditReport=document.createElement('textarea');auditReport.rows=8;auditReport.style.width='100%';auditReport.hidden=true;
+    const saveAuditReport=document.createElement('button');saveAuditReport.type='button';saveAuditReport.textContent='Salvar relatório desta auditoria';saveAuditReport.hidden=true;
+    auditProvider.addEventListener('change',()=>{auditLink.href=auditProvider.value==='claude'?'https://claude.ai/new':'https://chatgpt.com/';auditLink.textContent='Abrir '+(auditProvider.value==='claude'?'Claude':'ChatGPT')+' para auditoria';});
+    correctionProvider.addEventListener('change',()=>{correctionLink.href=correctionProvider.value==='claude'?'https://claude.ai/new':'https://chatgpt.com/';correctionLink.textContent='Abrir '+(correctionProvider.value==='claude'?'Claude':'ChatGPT')+' para correção';});
+    const prepare=document.createElement('button');prepare.type='button';prepare.textContent='Corrigir automaticamente';
+    const prompt=document.createElement('textarea');prompt.rows=9;prompt.style.width='100%';prompt.hidden=true;prompt.setAttribute('aria-label','Prompt de correção');
+    const copy=document.createElement('button');copy.type='button';copy.textContent='Copiar prompt';copy.hidden=true;
+    const correctedLabel=document.createElement('label');correctedLabel.textContent='Cole o HTML completo corrigido para salvar como proposta';correctedLabel.hidden=true;
+    const corrected=document.createElement('textarea');corrected.rows=10;corrected.style.width='100%';corrected.hidden=true;
+    const save=document.createElement('button');save.type='button';save.textContent='Salvar proposta com backup SHA-256';save.hidden=true;
+    const approvalPanel=document.createElement('section');approvalPanel.className='document';approvalPanel.hidden=true;
+    const approvalLabel=document.createElement('label');approvalLabel.textContent='Aprovar edição automática deste documento após 5 minutos ';
+    const approvalCheckbox=document.createElement('input');approvalCheckbox.type='checkbox';approvalCheckbox.checked=false;
+    approvalLabel.appendChild(approvalCheckbox);
+    const approvalStatus=document.createElement('p');approvalStatus.className='muted';approvalStatus.setAttribute('role','status');
+    const cancelApproval=document.createElement('button');cancelApproval.type='button';cancelApproval.textContent='Cancelar edição agendada';cancelApproval.hidden=true;
+    approvalPanel.append(approvalLabel,approvalStatus,cancelApproval);
+    let activeApprovalJob=null;let countdownHandle=null;let approvalPollHandle=null;
+    function showCountdown(job){activeApprovalJob=job;cancelApproval.hidden=job.status!=='scheduled';approvalCheckbox.checked=job.status==='scheduled';approvalCheckbox.disabled=job.status!=='cancelled';approvalStatus.textContent='Edição autorizada individualmente. ';if(countdownHandle)clearInterval(countdownHandle);const render=()=>{const remaining=Math.max(0,new Date(job.due_at).getTime()-Date.now());if(job.status==='scheduled'){approvalStatus.textContent=remaining>0?'Edição agendada para este documento. Tempo restante: '+Math.floor(remaining/60000)+' min '+Math.floor((remaining%60000)/1000)+' s. O servidor mantém o agendamento mesmo se esta página for fechada.':'Prazo de cinco minutos concluído; aguardando o processador seguro do servidor.';}else{approvalStatus.textContent='Estado da edição: '+job.status+(job.failure_code?' — '+job.failure_code:'');}};render();if(job.status==='scheduled'){countdownHandle=setInterval(render,1000);if(!approvalPollHandle)approvalPollHandle=setInterval(async()=>{if(!activeApprovalJob||activeApprovalJob.status!=='scheduled'){clearInterval(approvalPollHandle);approvalPollHandle=null;return;}try{const state=await api('/auto-apply?documentType='+(item.contentType==='page'?'page':'article')+'&documentId='+encodeURIComponent(item.id));const latest=(state.jobs||[]).find(entry=>String(entry.id)===String(activeApprovalJob.id));if(latest&&latest.status!==activeApprovalJob.status){if(approvalPollHandle){clearInterval(approvalPollHandle);approvalPollHandle=null;}showCountdown(latest);}}catch{}},10000);}else if(approvalPollHandle){clearInterval(approvalPollHandle);approvalPollHandle=null;}}
+    approvalCheckbox.addEventListener('change',async()=>{if(!approvalCheckbox.checked)return;if(!activeProposalId){approvalCheckbox.checked=false;approvalStatus.textContent='Salve primeiro uma proposta com backup SHA-256.';return;}approvalCheckbox.disabled=true;try{const scheduled=await api('/auto-apply/'+(item.contentType==='page'?'page':'article')+'/'+encodeURIComponent(activeProposalId)+'/schedule',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({documentId:String(item.id)})});showCountdown(scheduled.job);}catch(error){approvalCheckbox.checked=false;approvalCheckbox.disabled=false;approvalStatus.textContent='Agendamento recusado: '+error.message;}});
+    cancelApproval.addEventListener('click',async()=>{if(!activeApprovalJob?.id)return;cancelApproval.disabled=true;try{await api('/auto-apply/'+encodeURIComponent(activeApprovalJob.id)+'/cancel',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({})});if(countdownHandle)clearInterval(countdownHandle);activeApprovalJob={...activeApprovalJob,status:'cancelled'};approvalCheckbox.checked=false;approvalCheckbox.disabled=false;cancelApproval.hidden=true;approvalStatus.textContent='Edição agendada cancelada. Nenhuma alteração foi enviada ao Blogger.';}catch(error){approvalStatus.textContent='Não foi possível cancelar: '+error.message;}finally{cancelApproval.disabled=false;}});
+    let activeProposalId=null;
+    const status=document.createElement('p');status.className='muted';status.setAttribute('role','status');
+    const api=async(path,options={})=>{const csrf=(document.cookie.match(/(?:^|; )csrf=([^;]*)/)||[])[1];const response=await fetch('/api'+path,{credentials:'same-origin',cache:'no-store',...options,headers:{...(options.headers||{}),...(options.method&&options.method!=='GET'?{'x-csrf-token':decodeURIComponent(csrf||'')}: {})}});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.message||data.error||'Falha na solicitação.');return data;};
+    prepareAudit.addEventListener('click',async()=>{prepareAudit.disabled=true;status.textContent='Preparando o material original e o diagnóstico para o assistente escolhido…';try{const type=item.contentType==='page'?'page':'article';const source=await api('/audit/document/'+type+'/'+encodeURIComponent(item.id));const provider=auditProvider.value;const findingText=issues.map(x=>'- '+x.priority+' | '+x.diagnosis+' | '+x.recommendation).join('\n');auditPrompt.value='Atue como auditor sênior de SEO técnico, conteúdo, acessibilidade e Blogger. Faça uma análise aprofundada e baseada somente nas evidências fornecidas. Separe: (1) problemas comprovados; (2) riscos que precisam de verificação; (3) itens sem problema. Para cada achado, informe gravidade, evidência literal, impacto provável, recomendação específica e como validar. Não trate risco como canibalização confirmada; não recomende excluir, redirecionar ou alterar sem prova. Preserve fatos e não invente fontes. Não publique nem edite o Blogger. Retorne um relatório estruturado em português.\nAssistente selecionado: '+provider+'\nBlog: '+source.blog+'\nDocumento: '+source.title+'\nURL: '+source.url+'\nAlertas determinísticos iniciais:\n'+findingText+'\nHTML original completo:\n'+source.html;auditPrompt.dataset.contentHash=source.contentHash;auditPrompt.dataset.contentType=type;auditPrompt.dataset.documentId=source.id;auditPrompt.hidden=false;copyAuditPrompt.hidden=false;auditReportLabel.hidden=false;auditReport.hidden=false;saveAuditReport.hidden=false;status.textContent='Prompt pronto. Abra '+(provider==='claude'?'Claude':'ChatGPT')+', cole o prompt, execute a análise e depois cole o relatório completo no campo abaixo.';}catch(error){status.textContent='Não foi possível preparar a auditoria: '+error.message;}finally{prepareAudit.disabled=false;}});
+    copyAuditPrompt.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(auditPrompt.value);status.textContent='Prompt de auditoria copiado.';}catch{auditPrompt.focus();auditPrompt.select();status.textContent='Selecione e copie o prompt manualmente.';}});
+    saveAuditReport.addEventListener('click',async()=>{if(!auditReport.value.trim()){status.textContent='Cole o relatório produzido pelo assistente antes de salvar.';return;}saveAuditReport.disabled=true;try{const saved=await api('/audit/ai-review',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({contentType:auditPrompt.dataset.contentType,documentId:auditPrompt.dataset.documentId,provider:auditProvider.value,contentHash:auditPrompt.dataset.contentHash,reviewText:auditReport.value})});status.textContent='Auditoria aprofundada salva para este documento e esta versão do conteúdo. '+(saved.review?.provider||'Assistente')+'.';}catch(error){status.textContent='Não foi possível salvar a auditoria: '+error.message;}finally{saveAuditReport.disabled=false;}});
+
+    prepare.addEventListener('click',async()=>{
+     prepare.disabled=true;status.textContent='Verificando a versão publicada e procurando uma correção técnica segura…';
+     try{
+      const type=item.contentType==='page'?'page':'article';
+      const generated=await api(type==='page'?'/pages/'+encodeURIComponent(item.id)+'/generate':'/posts/'+encodeURIComponent(item.id)+'/generate',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({})});
+      const endpoint=type==='page'?'/pages/'+encodeURIComponent(item.id)+'/proposals':'/posts/'+encodeURIComponent(item.id)+'/proposals';
+      const saved=await api(endpoint,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({html:generated.html})});activeProposalId=saved.proposal?.id||null;approvalPanel.hidden=false;
+      status.textContent='Correção técnica preparada e proposta '+(saved.proposal?.id||'salva')+' criada com backup. Regras: '+(generated.rules||[]).join(', ')+'. Nada foi publicado no Blogger.';
+     }catch(autoError){
+      if(/difere do catálogo|identidade|sincronize|não corresponde/i.test(autoError.message)){status.textContent='Correção bloqueada por segurança: '+autoError.message;prepare.disabled=false;return;}
+      try{
+       const type=item.contentType==='page'?'page':'article';
+       const source=await api('/audit/document/'+type+'/'+encodeURIComponent(item.id));
+       const findings=issues.map(x=>'- '+x.priority+' | '+x.diagnosis+': '+x.recommendation).join('\n');
+       prompt.value='Assistente selecionado para correção: '+correctionProvider.value+'. Atue como especialista sênior em Blogger, SEO técnico, acessibilidade e HTML. Corrija somente os problemas comprovados. Preserve fatos, links úteis, estrutura, identidade visual, CSS e JavaScript não relacionados. Não invente dados, fontes ou schema. Retorne somente o HTML completo corrigido, sem Markdown. Não publique nem altere o Blogger.\nBlog: '+source.blog+'\nDocumento: '+source.title+'\nURL: '+source.url+'\nDiagnóstico:\n'+findings+'\nHTML original:\n'+source.html;
+       prompt.hidden=false;copy.hidden=false;correctedLabel.hidden=false;corrected.hidden=false;save.hidden=false;
+       status.textContent='Nenhuma regra técnica automática segura se aplicou. O assistente escolhido poderá preparar uma proposta manual; cole o HTML completo abaixo para salvar com backup. Motivo: '+autoError.message;
+      }catch(error){status.textContent='Não foi possível preparar a correção: '+error.message;}
+     }finally{prepare.disabled=false;}
+    });
+    copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(prompt.value);status.textContent='Prompt copiado.';}catch{prompt.focus();prompt.select();status.textContent='Selecione e copie o prompt manualmente.';}});
+    save.addEventListener('click',async()=>{if(!corrected.value.trim()){status.textContent='Cole o HTML corrigido antes de salvar.';return;}save.disabled=true;try{const type=item.contentType==='page'?'page':'article';const endpoint=type==='page'?'/pages/'+encodeURIComponent(item.id)+'/proposals':'/posts/'+encodeURIComponent(item.id)+'/proposals';const result=await api(endpoint,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({html:corrected.value})});activeProposalId=result.proposal?.id||null;approvalPanel.hidden=false;status.textContent='Proposta '+(activeProposalId||'salva')+' criada com backup. O Blogger não foi alterado; a publicação exige autorização individual separada.';}catch(error){status.textContent='Não foi possível salvar a proposta: '+error.message;}finally{save.disabled=false;}});
+    controls.append(auditLabel,auditProvider,document.createElement('br'),auditLink,document.createElement('br'),prepareAudit,auditPrompt,copyAuditPrompt,auditReportLabel,auditReport,saveAuditReport,document.createElement('hr'),correctionLabel,correctionProvider,document.createElement('br'),correctionLink,document.createElement('br'),prepare,prompt,copy,correctedLabel,corrected,save,approvalPanel,status);
+    const mcp=document.createElement('p');mcp.className='muted';mcp.textContent='MCP disponível no aplicativo (somente leitura): '+location.origin+'/mcp. A conexão OAuth direta com ChatGPT ou Claude ainda precisa ser configurada e validada; selecionar um assistente não significa que ele já esteja conectado.';
+    const copyMcp=document.createElement('button');copyMcp.type='button';copyMcp.className='secondary';copyMcp.textContent='Copiar endereço MCP';copyMcp.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(location.origin+'/mcp');status.textContent='Endereço MCP copiado. O servidor atual permanece somente leitura.';}catch{status.textContent='Endereço MCP: '+location.origin+'/mcp';}});
+    controls.append(mcp,copyMcp);card.appendChild(controls);
+    api('/auto-apply?documentType='+(item.contentType==='page'?'page':'article')+'&documentId='+encodeURIComponent(item.id)).then(data=>{const latest=(data.jobs||[])[0];if(latest){approvalPanel.hidden=false;activeProposalId=latest.proposal_id;showCountdown(latest);}}).catch(()=>{});
+   }
+   root.appendChild(card);
+  }
+ }catch(error){$('status').textContent=error.message;$('status').classList.add('error');}
+})();
+</script>
+<script src="/blogger-shell.js"></script>
+</body>
+</html>
