@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const read = path => readFile(new URL(path, import.meta.url), 'utf8');
+
+test('Editorial Center APIs return and accept only the persisted active Blogger', async () => {
+  const routes = await read('../src/routes.js');
+  const start = routes.indexOf("router.get('/integrations/corrections/blogs'");
+  const end = routes.indexOf("router.post('/integrations/corrections/prepare-batch'", start);
+  const block = routes.slice(start, end);
+  assert.ok(block.includes('JOIN editorial_selected_blogs'));
+  assert.ok(block.includes('selected.user_id=$1'));
+  assert.ok(block.includes("error: 'blog_not_selected'"));
+  assert.ok(block.includes('JOIN editorial_selected_blogs selected'));
+  assert.ok(block.includes('selected.blog_id=b.id'));
+});
+
+test('cannibalization examination compares articles and pages from the active blog only', async () => {
+  const routes = await read('../src/routes.js');
+  const start = routes.indexOf("'/blogs/:blogId/analyze'");
+  const end = routes.indexOf('DOWNLOAD DE TODOS OS ARTIGOS', start);
+  const block = routes.slice(start, end);
+  assert.ok(block.includes('JOIN editorial_selected_blogs'));
+  assert.ok(block.includes("SELECT 'article:'||p.id::text"));
+  assert.ok(block.includes("SELECT 'page:'||pg.id::text"));
+  assert.ok(block.includes('FROM posts p'));
+  assert.ok(block.includes('FROM pages pg'));
+  assert.ok(block.includes('Similaridade textual é um indício'));
+});
+
+test('Editorial Center displays cannibalization findings and never marks unverified findings green', async () => {
+  const [script, visuals, html] = await Promise.all([
+    read('../public/corrections-center.js'),
+    read('../public/issue-visuals.js'),
+    read('../public/corrections-center.html')
+  ]);
+  assert.ok(script.includes('sources.cannibalization'));
+  assert.ok(script.includes('Análise de canibalização'));
+  assert.ok(script.includes("state:'pending'"));
+  assert.ok(visuals.includes("normalized === 'resolved' ? 'Problema corrigido e verificado'"));
+  assert.ok(html.includes('id="runCannibalization"'));
+  assert.ok(html.includes('id="runSeo"'));
+});
+
+test('creation stays outside the Editorial Center navigation', async () => {
+  const [shell, creation, center] = await Promise.all([
+    read('../public/blogger-shell.js'),
+    read('../public/editorial-create.html'),
+    read('../public/corrections-center.html')
+  ]);
+  assert.ok(shell.includes('Central Editorial'));
+  assert.ok(shell.includes('/corrections-center.html'));
+  assert.ok(creation.includes('Criação inteligente de artigos e páginas'));
+  assert.ok(!creation.includes('CENTRAL EDITORIAL'));
+  assert.ok(center.includes('Central Editorial'));
+});
