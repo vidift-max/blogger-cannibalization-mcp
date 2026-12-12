@@ -33,7 +33,7 @@ export async function processDueAutoApplyJobs({
       const due = await client.query(
         `SELECT * FROM editorial_auto_apply_jobs
          WHERE status='scheduled' AND due_at<=now()
-         ORDER BY due_at,id FOR UPDATE SKIP LOCKED LIMIT 1`
+         ORDER BY due_at,id LIMIT 1 FOR UPDATE SKIP LOCKED`
       );
       if (!due.rowCount) {
         await client.query('COMMIT');
