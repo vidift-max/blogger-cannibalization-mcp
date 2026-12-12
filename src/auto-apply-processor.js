@@ -20,10 +20,10 @@ function identityMatches(type, row, live) {
 }
 
 export async function processDueAutoApplyJobs({
-  pool, query, authForUser, getPost, updatePost, getPage, updatePage, stripHtml
+  pool, query, authForUser, getPost, updatePost, getPage, updatePage, stripHtml, maxJobs = 10
 }) {
   const summary = { claimed: 0, applied: 0, blocked: 0, failed: 0, uncertain: 0 };
-  for (let count = 0; count < 10; count += 1) {
+  for (let count = 0; count < Math.min(10, Math.max(0, Number(maxJobs) || 0)); count += 1) {
     const client = await pool.connect();
     let job = null;
     let row = null;
