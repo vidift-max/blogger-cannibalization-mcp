@@ -3737,6 +3737,13 @@ router.post(
         await client.query('ROLLBACK');
         return res.status(409).json({ error: 'proposal_not_pending', status: row.status });
       }
+      // Toda aprovação de correção deve passar pela fila individual de cinco minutos.
+      // Esta rota antiga nunca pode publicar imediatamente nem contornar o cancelamento.
+      await client.query('ROLLBACK');
+      return res.status(409).json({
+        error: 'five_minute_schedule_required',
+        message: 'A aprovação imediata foi desativada. Agende a correção individualmente na Central e aguarde os cinco minutos; você poderá cancelar nesse período.'
+      });
       const backupIntegrity = verifyProposalBackupIntegrity(row);
       if (!backupIntegrity.valid) {
         await client.query('ROLLBACK');
