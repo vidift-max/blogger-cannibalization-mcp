@@ -3148,7 +3148,7 @@ router.post(
   async (req, res, next) => {
     try {
       const blogId = String(req.params.blogId || '');
-      if (!/^[1-9]\\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
+      if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
       const active = await query(
         `SELECT b.id
          FROM blogs b
