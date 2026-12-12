@@ -77,3 +77,12 @@ test('Editorial Center displays bounded source snippets and calls the correct SE
   assert.ok(script.includes('snippet.textContent=entry.snippet'));
   assert.ok(script.includes("fetch('/api/audit/on-page'"));
 });
+
+test('cannibalization endpoint accepts positive numeric local blog IDs', async () => {
+  const routes = await read('../src/routes.js');
+  const start = routes.indexOf("'/blogs/:blogId/analyze'");
+  const end = routes.indexOf('DOWNLOAD DE TODOS OS ARTIGOS', start);
+  const block = routes.slice(start, end);
+  assert.match(block, /if \(!\/\^\[1-9\]\\d\*\$\//);
+  assert.ok(!block.includes('\\\\d*'), 'the regex must not match a literal backslash-d');
+});
