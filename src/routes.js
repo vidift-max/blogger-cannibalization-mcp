@@ -316,7 +316,7 @@ export function requireCsrf(req, res, next) {
   next();
 }
 
-async function authForUser(userId) {
+export async function authForUser(userId) {
   const r = await query(
     'SELECT * FROM oauth_tokens WHERE user_id=$1',
     [userId]
