@@ -47,7 +47,7 @@
         url:page.url,code:issue.code,title:issue.diagnosis||issue.code,area:'SEO on-page',
         priority:priorityValue(issue.priority||'BAIXA'),
         action:issue.recommendation,reason:issue.diagnosis,date:onPageRow?.created_at,
-        source:'Auditoria SEO',contentType:page.contentType
+        source:'Auditoria SEO',contentType:page.contentType,evidence:issue.evidence||[]
       });
     }
     const cannibalizationRow=sources.cannibalization;
