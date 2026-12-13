@@ -49,7 +49,7 @@
     };
     const statusText = code => ({
       LIVE: 'Publicado', DRAFT: 'Rascunho', SCHEDULED: 'Programado',
-      PUBLISHED: 'Publicado', NEEDS_APPROVAL: 'Aguardando aprovação', SPAM: 'Spam'
+      PUBLISHED: 'Publicado', PENDING: 'Aguardando aprovação', NEEDS_APPROVAL: 'Aguardando aprovação', SPAM: 'Spam', EMPTIED: 'Conteúdo removido'
     }[String(code || '').toUpperCase()] || String(code || '—'));
 
     const renderList = (config, data) => {
