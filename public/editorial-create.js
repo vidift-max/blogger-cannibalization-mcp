@@ -659,6 +659,8 @@
     const list = $('editorialDraftList');
     list.textContent = 'Carregando rascunhos…';
     try {
+      const selectedBlogId = $('blogSelect')?.value;
+      if (!selectedBlogId) { list.textContent = 'Selecione o Blogger ativo para consultar somente os rascunhos dele.'; return; }
       const response = await fetch('/api/editorial/drafts', { credentials: 'same-origin', cache: 'no-store' });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.message || data.error || 'Não foi possível carregar a biblioteca.');
@@ -1135,5 +1137,4 @@
 
   loadHtmlArchitecture();
   loadBlogs();
-  loadEditorialDrafts();
 })();
