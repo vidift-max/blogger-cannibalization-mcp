@@ -92,6 +92,11 @@
     workspace.append(top,area);
     area.append(content);
 
+    const profileStatus=document.createElement('span');
+    profileStatus.className='bc-profile-status';
+    profileStatus.setAttribute('role','status');
+    profileStatus.setAttribute('aria-live','polite');
+    top.append(profileStatus);
     const activeBlogLink=sidebar.querySelector('[data-bc-active-blog]');
     if(activeBlogLink){
       fetch('/api/integrations/corrections/blogs',{credentials:'same-origin',cache:'no-store'})
@@ -120,6 +125,26 @@
             activeBlogLink.rel='noopener noreferrer';
             activeBlogLink.removeAttribute('aria-disabled');
             activeBlogLink.title='Abrir '+(blog.name||'o blog')+' em uma nova aba';
+            const profileCsrf=()=>{const item=document.cookie.split('; ').find(value=>value.startsWith('csrf='));return item?decodeURIComponent(item.slice(5)):'';};
+            const profileRequest=async(url,options={})=>{
+              const headers={...(options.headers||{})};
+              if(options.method&&options.method!=='GET')headers['x-csrf-token']=profileCsrf();
+              if(options.body)headers['content-type']='application/json';
+              const response=await fetch(url,{credentials:'same-origin',cache:'no-store',...options,headers});
+              const result=await response.json().catch(()=>({}));
+              if(!response.ok)throw new Error(result.message||result.error||'profile_setup_failed');
+              return result;
+            };
+            profileRequest('/api/blogs/'+encodeURIComponent(blog.id)+'/profile')
+              .then(async profile=>{
+                if(profile.profile){profileStatus.textContent='Perfil global do blog carregado';return;}
+                profileStatus.textContent='Preparando o perfil: sincronizando artigos e páginas…';
+                await profileRequest('/api/blogs/'+encodeURIComponent(blog.id)+'/sync',{method:'POST',body:'{}'});
+                profileStatus.textContent='Examinando idioma, nicho, público e conteúdo…';
+                await profileRequest('/api/blogs/'+encodeURIComponent(blog.id)+'/profile/scan',{method:'POST',body:'{}'});
+                profileStatus.textContent='Perfil global criado. Revise e confirme em Configurações.';
+              })
+              .catch(error=>{profileStatus.textContent=error.message==='blog_profile_migration_pending'?'Atualização estrutural necessária para criar o perfil.':'Perfil ainda não preparado. Abra Configurações → Perfil global do blog para continuar.';});
           }else{
             activeBlogLink.title='Selecione um blog ativo na Visão geral para abrir o site.';
           }
