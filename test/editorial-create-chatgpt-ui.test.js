@@ -12,11 +12,13 @@ test('editorial creation screen presents ChatGPT research before the Claude brie
   assert.ok(chatgpt >= 0 && claude > chatgpt, 'ChatGPT research must precede the Claude briefing');
   assert.ok(researchResult > chatgpt && refreshClaude > researchResult && refreshClaude < claude,
     'the ChatGPT answer box and Claude refresh action must follow the ChatGPT prompt');
-  for (const id of ['researchDateMode', 'researchDateStart', 'researchDateEnd', 'researchLanguage', 'researchCategory', 'researchContentType', 'researchMarket', 'generateChatGptPrompt']) {
+  for (const id of ['researchDateMode', 'researchSpecificDate', 'researchDateStart', 'researchDateEnd', 'researchLanguage', 'researchCategory', 'researchContentType', 'researchMarket', 'generateChatGptPrompt']) {
     assert.match(html, new RegExp('id="' + id + '"'));
   }
   assert.match(html, /PROMPT FINAL PARA CLAUDE|ChatGPT/);
-  assert.doesNotMatch(html, /value="specific"|specificDateWrap|id="researchDate"/);
+  assert.match(html, /value="specific">Uma data específica/);
+  assert.match(html, /id="specificDateWrap"/);
+  assert.match(html, /Data de referência para pesquisar artigos externos/);
   assert.match(html, /id="editorialMcpEndpoint"/);
   assert.match(html, /id="copyEditorialMcpEndpoint"/);
   assert.match(html, /id="editorialMcpStatus"/);
@@ -372,6 +374,8 @@ test('research setup provides inclusive date ranges and a broad news category li
   const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
   const routes = await readFile(new URL('../src/routes.js', import.meta.url), 'utf8');
   const builder = await readFile(new URL('../src/chatgpt-editorial.js', import.meta.url), 'utf8');
+  assert.match(html, /value="specific">Uma data específica/);
+  assert.match(html, /id="researchSpecificDate" type="date"/);
   assert.match(html, /value="range">Período — data inicial até data final/);
   assert.match(html, /id="researchDateStart" type="date"/);
   assert.match(html, /id="researchDateEnd" type="date"/);
