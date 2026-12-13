@@ -458,6 +458,57 @@ const bloggerSync = createBloggerSyncService({
   stripHtml
 });
 
+async function refreshGlobalBlogProfile(userId, blogId) {
+  try {
+    const blogResult=await query(
+      \`SELECT id,name,url,blogger_blog_id FROM blogs WHERE id=$1 AND user_id=$2\`,
+      [blogId,userId]);
+    if(!blogResult.rowCount)return {skipped:true,reason:'blog_not_owned'};
+    const blog=blogResult.rows[0];
+    const docs=await query(
+      \`SELECT 'article:'||id::text AS id,title,
+              LEFT(COALESCE(NULLIF(content_text,''),content_html,''),6000) AS content_text,updated_at
+       FROM posts WHERE user_id=$1 AND blog_id=$2 AND availability_status='available'
+       UNION ALL
+       SELECT 'page:'||id::text AS id,title,
+              LEFT(COALESCE(NULLIF(content_text,''),content_html,''),6000) AS content_text,updated_at
+       FROM pages WHERE user_id=$1 AND blog_id=$2 AND availability_status='available'
+       ORDER BY id LIMIT 4001\`,
+      [userId,blogId]);
+    if(docs.rowCount>4000)return {skipped:true,reason:'catalog_too_large'};
+    let metadata=blog;
+    try{
+      const auth=await authForUser(userId);
+      const detail=await google.blogger({version:'v3',auth}).blogs.get({blogId:blog.blogger_blog_id});
+      metadata={...blog,description:detail.data?.description||'',locale:detail.data?.locale||null};
+    }catch(error){console.warn('[blog-profile-metadata-unavailable]',error?.code||error?.message||'unknown');}
+    const inferred=inferBlogProfile(docs.rows,metadata);
+    const fingerprint=sha256(docs.rows.map(item=>[
+      item.id,item.title||'',item.updated_at?new Date(item.updated_at).toISOString():'',
+      sha256(String(item.content_text||''))
+    ].join('|')).join('\n'));
+    await query(
+      \`INSERT INTO editorial_blog_profiles
+        (user_id,blog_id,detected_profile,evidence,source_fingerprint,scan_status,confidence,scanned_documents,last_scanned_at)
+       VALUES($1,$2,$3::jsonb,$4::jsonb,$5,$6,$7,$8,now())
+       ON CONFLICT(user_id,blog_id) DO UPDATE SET
+         detected_profile=EXCLUDED.detected_profile,evidence=EXCLUDED.evidence,
+         source_fingerprint=EXCLUDED.source_fingerprint,scan_status=EXCLUDED.scan_status,
+         confidence=EXCLUDED.confidence,scanned_documents=EXCLUDED.scanned_documents,
+         last_scanned_at=now(),updated_at=now()\`,
+      [userId,blogId,JSON.stringify(inferred),JSON.stringify(inferred.evidence),fingerprint,
+       docs.rowCount?'ready':'partial',inferred.confidence,docs.rowCount]);
+    await audit(userId,'editorial_blog_profile_refreshed',{
+      blogId:String(blogId),documents:docs.rowCount,language:inferred.language,niche:inferred.niche
+    });
+    return {ok:true,documents:docs.rowCount,profile:inferred};
+  }catch(error){
+    if(error?.code==='42P01')return {skipped:true,reason:'profile_migration_pending'};
+    console.warn('[blog-profile-refresh-failed]',error?.code||error?.message||'unknown');
+    return {skipped:true,reason:'profile_refresh_failed'};
+  }
+}
+
 export async function refreshBloggerCatalog(userId, bloggerBlogId = null) {
   // Every sync path, including MCP and manual single-blog sync, must obey
   // the account's persisted single-Blogger selection.
@@ -486,6 +537,7 @@ export async function refreshBloggerCatalog(userId, bloggerBlogId = null) {
   }
   const result = await bloggerSync.syncBlog(userId, selectedBlog.blogger_blog_id);
   await runEnabledFeedChecks(userId, selectedBlog.id);
+  await refreshGlobalBlogProfile(userId, selectedBlog.id);
   return result;
 }
 
@@ -3152,7 +3204,7 @@ router.post('/blogs/:blogId/profile/scan', currentUser, requireCsrf, async(req,r
     const saved = await query(
       `INSERT INTO editorial_blog_profiles
         (user_id,blog_id,detected_profile,evidence,source_fingerprint,scan_status,confidence,scanned_documents,last_scanned_at)
-       VALUES($1,$2,$3::jsonb,$4::jsonb,$5,'ready',$6,$7,now())
+       VALUES($1,$2,$3::jsonb,$4::jsonb,$5,$8,$6,$7,now())
        ON CONFLICT(user_id,blog_id) DO UPDATE SET
          detected_profile=EXCLUDED.detected_profile,
          evidence=EXCLUDED.evidence,
@@ -3160,7 +3212,7 @@ router.post('/blogs/:blogId/profile/scan', currentUser, requireCsrf, async(req,r
          scan_status='ready',confidence=EXCLUDED.confidence,
          scanned_documents=EXCLUDED.scanned_documents,last_scanned_at=now(),updated_at=now()
        RETURNING detected_profile,confirmed_profile,evidence,confidence,scanned_documents,last_scanned_at,confirmed_at`,
-      [req.user.id,blog.id,JSON.stringify(inferred),JSON.stringify(inferred.evidence),fingerprint,inferred.confidence,documents.rowCount]
+      [req.user.id,blog.id,JSON.stringify(inferred),JSON.stringify(inferred.evidence),fingerprint,inferred.confidence,documents.rowCount?'ready':'partial',documents.rowCount]
     );
     await audit(req.user.id,'editorial_blog_profile_scanned',{
       blogId:String(blog.id),documents:documents.rowCount,
