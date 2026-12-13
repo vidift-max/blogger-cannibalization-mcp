@@ -259,3 +259,17 @@ test('article proposals can be manually revised in-platform before individual ap
   assert.ok(proposals.includes('await openProposal(result.proposal.id)'));
   assert.ok(proposals.includes('currentProposal.status !== \'pending\''));
 });
+
+test('original Blogger panel offers one centralized sign-in and explains return to the native menu', async () => {
+  const shell = await read('../public/blogger-shell.js');
+  const css = await read('../public/blogger-shell.css');
+  assert.ok(shell.includes('data-bc-blogger-login'));
+  assert.ok(shell.includes('Entrar no Blogger'));
+  assert.ok(shell.includes("window.open('https://www.blogger.com/','bloggerOriginal')"));
+  assert.ok(shell.includes('volte para esta aba'));
+  assert.ok(shell.includes('bloggerLoginStatus'));
+  assert.ok(shell.includes('Permita pop-ups'));
+  assert.ok(shell.includes("window.open(link.href,'bloggerOriginal')"), 'all native sections must reuse the same Blogger tab');
+  assert.match(css, /\.bc-blogger-login-button/);
+  assert.match(css, /\.bc-blogger-login-help/);
+});
