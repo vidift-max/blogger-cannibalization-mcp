@@ -1,7 +1,7 @@
 (() => {
   const $ = id => document.getElementById(id);
   const blogSelect = $('blogSelect'), filterSelect = $('filterSelect');
-  let findings = [], selected = new Set(), blogs = [], overview = null, issueStates = [], showAllFindings = false;
+  let findings = [], selected = new Set(), blogs = [], overview = null, issueStates = [], showAllFindings = false, showAllResolved = false, issueStatesTruncated = false;
   const priorityRank = {critical:0,high:1,medium:2,low:3};
   const priorityValue = value => { const key=String(value||'low').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''); return ({critica:'critical',alta:'high',media:'medium',baixa:'low'})[key]||key; };
   const parseReport = value => {
@@ -188,7 +188,7 @@
     const resolved=issueStates.filter(entry=>entry.state==='resolved'&&entry.source==='on_page'&&!activeKeys.has(entry.document_url+'::'+entry.issue_code));
     if(resolved.length){
       const heading=document.createElement('h3');heading.textContent='Correções verificadas';root.append(heading);
-      resolved.slice(0,30).forEach(entry=>{
+      resolved.slice(0,showAllResolved?resolved.length:30).forEach(entry=>{
         const card=document.createElement('article');card.className='issue';
         const title=document.createElement('h3');title.textContent='Resolvido e verificado: '+(entry.title||entry.issue_code);card.append(title);
         const url=document.createElement('p');url.className='muted';url.textContent=(entry.document_url||'Documento')+' · '+entry.document_type;card.append(url);
@@ -196,6 +196,10 @@
         if(window.BloggerIssueVisuals&&markerCount<5){window.BloggerIssueVisuals.mark(card,{id:'resolved:'+entry.id,state:'resolved',label:'Correção verificada: '+entry.title,title:entry.title,reason:state.textContent,action:'Execute uma nova auditoria se o conteúdo mudar.',url:entry.document_url});markerCount++;}
         root.append(card);
       });
+      if(resolved.length>30&&!showAllResolved){
+        const more=document.createElement('button');more.type='button';more.className='secondary';more.textContent='Mostrar todas as '+resolved.length+' correções verificadas';more.addEventListener('click',()=>{showAllResolved=true;render();});root.append(more);
+      }
+      if(issueStatesTruncated){const note=document.createElement('p');note.className='muted';note.textContent='O histórico contém mais de 5.000 estados; a lista exibida está limitada. Os problemas pendentes continuam disponíveis nos relatórios completos.';root.append(note);}
     }
     updateSelected();
   }
@@ -218,7 +222,7 @@
       overview=await getJson('/api/integrations/corrections/overview?blogId='+encodeURIComponent(blogSelect.value));
       try{
         const lifecycle=await getJson('/api/blogs/'+encodeURIComponent(blogSelect.value)+'/issues');
-        issueStates=Array.isArray(lifecycle.issues)?lifecycle.issues:[];
+        issueStates=Array.isArray(lifecycle.issues)?lifecycle.issues:[];issueStatesTruncated=Boolean(lifecycle.truncated);
       }catch(lifecycleError){issueStates=[];}
       findings=normalizeOverview(overview);selected.clear();renderSummary();render();
       const s=overview.sources||{};
