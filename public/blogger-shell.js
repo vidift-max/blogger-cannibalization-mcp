@@ -95,7 +95,7 @@
                 posts:'posts',pages:'pages',stats:'stats/week',comments:'comments',
                 earnings:'earnings',layout:'layout',theme:'themes',settings:'settings','theme-html':'themes/edit'
               };
-              sidebar.querySelectorAll('[data-bc-blogger-route]').forEach(link=>{
+              document.querySelectorAll('[data-bc-blogger-route]').forEach(link=>{
                 const route=routes[link.dataset.bcBloggerRoute];
                 if(route)link.href='https://www.blogger.com/blog/'+route+'/'+encodeURIComponent(bloggerId);
               });
