@@ -136,3 +136,6 @@ body{padding:0!important;margin:0!important;background:var(--bc-bg)!important;co
 .bc-native-setting{padding:8px 0;border-bottom:1px solid #edf0f2;overflow-wrap:anywhere}
 .bc-native-muted{font-size:13px;color:#687078;margin:7px 0}
 @media(max-width:640px){.bc-native-header{padding:18px}.bc-native-item{padding:15px}.bc-native-item-top{display:block}.bc-native-status{display:inline-block;margin:4px 0}}
+
+.bc-native-blog-frame{display:block;width:100%;height:min(78vh,900px);min-height:480px;border:1px solid var(--bc-line);border-radius:14px;background:#fff}
+@media(max-width:640px){.bc-native-blog-frame{height:72vh;min-height:420px}}
