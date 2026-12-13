@@ -73,8 +73,8 @@
         (item.submenu?'<div class="bc-subnav" aria-label="Opções de '+item.label+'">'+item.submenu.map(([href,label])=>'<a href="'+href+'">'+label+'</a>').join('')+'</div>':'')
       ).join('')+
       '</nav><div class="bc-nav-divider" role="separator"></div>'+
-      '<div class="bc-caption">Painel integrado do Blogger</div>'+
-      '<nav class="bc-nav" aria-label="Painel integrado do Blogger">'+nativeItems.map(linkMarkup).join('')+'</nav>'+
+      '<div class="bc-caption">Painel Blogger original</div>'+
+      '<nav class="bc-nav" aria-label="Áreas originais do Blogger">'+nativeItems.map(linkMarkup).join('')+'</nav>'+
       '<div class="bc-nav-divider" role="separator"></div>'+
       '<div class="bc-sidebar-note">As áreas do Blogger que ainda dependem da interface oficial estão identificadas como atalhos externos. Estamos preparando a integração interna por etapas. Nenhum conteúdo é alterado ou publicado sem autorização.</div>';
     const workspace=document.createElement('div');
