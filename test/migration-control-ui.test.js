@@ -62,3 +62,12 @@ test('migration status tracks all editorial migrations through 030 in API and se
     assert.ok(settingsScript.includes(migration), `settings UI must identify ${migration}`);
   }
 });
+
+test('migration readiness includes global Blogger profiles and verified editorial issue lifecycle', async () => {
+  const source = await read('../src/migration-control.js');
+  assert.ok(source.includes("filename='032_editorial_blog_profiles.sql'"));
+  assert.ok(source.includes("filename='033_editorial_issue_states.sql'"));
+  assert.ok(source.includes('editorialBlogProfilesReady'));
+  assert.ok(source.includes('editorialIssueStatesReady'));
+  assert.ok(source.includes('!editorialBlogProfilesReady || !editorialIssueStatesReady'));
+});
