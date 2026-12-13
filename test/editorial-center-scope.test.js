@@ -27,6 +27,10 @@ test('cannibalization examination compares articles and pages from the active bl
   assert.ok(block.includes("SELECT 'page:'||pg.id::text"));
   assert.ok(block.includes('FROM posts p'));
   assert.ok(block.includes('FROM pages pg'));
+  assert.ok(block.includes('const articleDocuments = documents.filter(item => item.contentType === \'article\')'));
+  assert.ok(block.includes('articles: articleDocuments'));
+  assert.ok(block.includes('pages: pageDocuments'));
+  assert.ok(block.includes('posts: articleDocuments.length'));
   assert.ok(block.includes('Similaridade textual é um indício'));
 });
 
