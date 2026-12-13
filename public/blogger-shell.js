@@ -20,7 +20,7 @@
       {href:'/corrections-center.html',label:'Inteligência Editorial',icon:'⌕',match:p=>['/analysis.html','/professional-audit.html','/cross-blog-analysis.html'].includes(p),
         submenu:[['/articles.html#auditTitle','Análise profunda de artigos'],['/pages.html#auditTitle','Análise específica de páginas'],['/analysis.html','Canibalização e oportunidades'],['/analysis.html#feedMonitorCard','Monitoramento do feed']]},
       {href:'/theme.html',label:'Inteligência Técnica',icon:'⌘',match:p=>p==='/theme.html'||p==='/blogger-settings.html',
-        submenu:[['/theme.html#themeAudit','Auditoria de tema e estrutura'],['/theme.html#html-root','HTML/XML raiz'],['/blogger-settings.html','Configurações e domínio']]},
+        submenu:[['/theme.html#themeAudit','Auditoria de tema e estrutura'],['/theme.html#html-root','HTML/XML raiz'],['/domain-guide.html','Assistente de domínio e HTTPS'],['/blogger-settings.html','Configurações do Blogger']]},
       {href:'/corrections-center.html',label:'Central de Correções',icon:'✓',match:p=>['/corrections-center.html','/corrections.html','/proposals.html','/page-corrections.html'].includes(p),
         submenu:[['/corrections-center.html','Problemas identificados'],['/proposals.html','Propostas, aprovações e backups'],['/page-corrections.html','Correções de páginas']]},
       {href:'/performance.html',label:'Google PageSpeed',icon:'◷',match:p=>p==='/performance.html',
