@@ -190,8 +190,7 @@
           frame.src = publicUrl;
           frame.loading = 'lazy';
           frame.referrerPolicy = 'no-referrer';
-          frame.setAttribute('sandbox', 'allow-scripts allow-forms allow-popups');
-          frame.setAttribute('allow', 'fullscreen');
+          frame.setAttribute('sandbox', '');
           area.append(header, frame, el('p', 'bc-native-note', 'O blog é exibido em uma área isolada. Se o próprio site bloquear incorporação por política de segurança, o navegador poderá impedir a pré-visualização; a plataforma não contorna essa proteção.'));
         } else if (config.endpoint === 'stats' || config.endpoint === 'settings') {
           const selected = await api('/api/integrations/corrections/blogs');
