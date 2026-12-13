@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import vm from 'node:vm';
 
 const read = path => readFile(new URL(path, import.meta.url), 'utf8');
 
@@ -180,4 +181,19 @@ test('proposal review opens the requested individual proposal automatically', as
   assert.ok(proposals.includes("get('proposalId')"));
   assert.ok(proposals.includes('await openProposal(requestedProposalId)'));
   assert.ok(proposals.includes("history.replaceState({}, '', '/proposals.html')"));
+});
+
+
+test('inline browser scripts for analysis and proposal review parse successfully', async () => {
+  const [analysis, proposals] = await Promise.all([
+    read('../public/analysis.html'),
+    read('../public/proposals.html')
+  ]);
+  for (const [name, html] of [['analysis', analysis], ['proposals', proposals]]) {
+    const scripts = [...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)]
+      .map(match => match[1].trim())
+      .filter(Boolean);
+    assert.ok(scripts.length, name + ' should contain an inline script');
+    for (const source of scripts) assert.doesNotThrow(() => new vm.Script(source), name + ' inline script must parse');
+  }
 });
