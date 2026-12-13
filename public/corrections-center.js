@@ -219,65 +219,6 @@
     });
     $('workPlan').scrollIntoView({behavior:'smooth',block:'start'});
   }
-  async function createReviewBatch(){
-    const chosen=selectedItems();
-    if(!chosen.length)return;
-    const articleItems=chosen.filter(item=>item.contentType==='article');
-    const pageItems=chosen.filter(item=>item.contentType==='page');
-    const button=$('createBatch');
-    if(!articleItems.length){
-      const area=$('batchResult');area.replaceChildren();
-      const message=document.createElement('p');
-      message.textContent='A seleção não contém artigos identificados com segurança para lote. Páginas estáticas devem seguir o fluxo individual, sem misturar os dois tipos de conteúdo.';
-      area.append(message);
-      pageItems.forEach(item=>{
-        const link=document.createElement('a');const target=new URL('/page-corrections.html',location.origin);
-        target.searchParams.set('blogId',blogSelect.value);target.searchParams.set('pageUrl',item.url);
-        link.href=target.pathname+target.search;link.textContent='Abrir correção individual: '+item.title;
-        const row=document.createElement('p');row.append(link);area.append(row);
-      });
-      area.scrollIntoView({behavior:'smooth',block:'center'});
-      return;
-    }
-    button.disabled=true;
-    $('batchResult').textContent='Conferindo somente artigos identificados no catálogo e criando lote protegido…';
-    try{
-      const cookie=document.cookie.split('; ').find(v=>v.startsWith('csrf='));
-      const token=cookie?decodeURIComponent(cookie.slice(5)):'';
-      const response=await fetch('/api/integrations/corrections/prepare-batch',{
-        method:'POST',credentials:'same-origin',
-        headers:{'Content-Type':'application/json','x-csrf-token':token},
-        body:JSON.stringify({blogId:blogSelect.value,urls:[...new Set(articleItems.map(item=>item.url))]})
-      });
-      const result=await response.json().catch(()=>({}));
-      if(!response.ok)throw new Error(result.message||result.error||'Não foi possível criar o lote.');
-      const area=$('batchResult');area.replaceChildren();
-      const summary=document.createElement('p');
-      summary.textContent='Lote de revisão #'+result.batch.id+' criado com '+result.added+' artigo(s). O HTML original foi preservado; nenhuma correção foi enviada ao Blogger.';
-      area.append(summary);
-      const link=document.createElement('a');link.href='/corrections.html?blogId='+encodeURIComponent(blogSelect.value);
-      link.textContent='Abrir lotes de correção';area.append(link);
-      if(pageItems.length){
-        const note=document.createElement('p');note.className='muted';
-        note.textContent=pageItems.length+' página(s) não foram incluídas no lote de artigos; cada uma deve ser tratada individualmente.';
-        area.append(note);
-        pageItems.forEach(item=>{
-          const target=new URL('/page-corrections.html',location.origin);
-          target.searchParams.set('blogId',blogSelect.value);target.searchParams.set('pageUrl',item.url);
-          const row=document.createElement('p'),pageLink=document.createElement('a');
-          pageLink.href=target.pathname+target.search;pageLink.textContent='Abrir correção individual: '+item.title;
-          row.append(pageLink);area.append(row);
-        });
-      }
-      if(result.unsupportedUrls?.length){
-        const note=document.createElement('p');note.className='muted';
-        note.textContent=result.unsupportedUrls.length+' URL(s) não corresponderam exatamente a artigos sincronizados e ficaram fora do lote.';
-        area.append(note);
-      }
-      area.scrollIntoView({behavior:'smooth',block:'center'});
-    }catch(error){$('batchResult').textContent='Não foi possível criar o lote: '+error.message;}
-    finally{button.disabled=false;}
-  }
   function downloadPlan(){
     const chosen=selectedItems();if(!chosen.length)return;
     const lines=['PLANO DE CORREÇÕES — BLOGGER SEO INTELLIGENCE','Blog: '+(blogSelect.selectedOptions[0]?.textContent||''),'Gerado em: '+new Date().toLocaleString('pt-BR'),'','Este plano é orientativo. Nenhuma alteração foi enviada ao Blogger.',''];
@@ -304,6 +245,6 @@
   $('selectVisible').addEventListener('click',()=>{const filter=filterSelect.value;findings.filter(x=>filter==='all'||(filter==='safe'?x.automatic:filter==='manual'?!x.automatic:filter==='high'?(x.priority==='high'||x.priority==='critical'):filter==='performance'?x.code.startsWith('pagespeed:'):filter==='seo'?x.sources.has('Auditoria SEO'):filter==='indexing'?(x.sources.has('Search Console')||x.area.toLowerCase().includes('index')):x.priority===filter)).forEach(x=>selected.add(x.key));render();});
   $('clearSelection').addEventListener('click',()=>{selected.clear();render();});
   $('selectSafe').addEventListener('click',()=>{findings.filter(x=>x.automatic).forEach(x=>selected.add(x.key));render();});
-  $('prepare').addEventListener('click',preparePlan);$('downloadPlan').addEventListener('click',downloadPlan);$('createBatch').addEventListener('click',createReviewBatch);
+  $('prepare').addEventListener('click',preparePlan);$('downloadPlan').addEventListener('click',downloadPlan);
   loadReports();
 })();
