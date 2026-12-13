@@ -19,18 +19,18 @@
       {href:'/corrections-center.html',label:'Auditoria SEO',icon:'⌕',match:p=>['/corrections-center.html','/corrections.html','/analysis.html','/proposals.html','/professional-audit.html','/page-corrections.html'].includes(p)},
       {href:'/performance.html',label:'Google PageSpeed',icon:'◷',match:p=>p==='/performance.html'},
       {href:'/indexing.html',label:'Google Search Console',icon:'◎',match:p=>p==='/indexing.html'},
-      {href:'/indexing.html',label:'Monetização e AdSense',icon:'＄',match:p=>p==='/indexing.html'&&location.hash==='#adsenseMonitoringToggle'},
+      {href:'/indexing.html#adsenseMonitoringToggle',label:'Monetização e AdSense',icon:'＄',match:p=>p==='/indexing.html'&&location.hash==='#adsenseMonitoringToggle'},
       {href:'/settings.html',label:'Configurações',icon:'⚙',match:p=>p==='/settings.html'}
     ];
     const nativeItems = [
-      {href:'https://www.blogger.com/',label:'Artigos (Blogger)',icon:'▤',external:true,bloggerRoute:'posts',hint:'Abre as postagens do Blogger selecionado.'},
+      {href:'https://www.blogger.com/',label:'Artigos',icon:'▤',external:true,bloggerRoute:'posts',hint:'Abre as postagens do Blogger selecionado.'},
       {href:'https://www.blogger.com/',label:'Estatísticas',icon:'▥',external:true,bloggerRoute:'stats',hint:'Abre as estatísticas do Blogger selecionado.'},
       {href:'https://www.blogger.com/',label:'Comentários',icon:'▤',external:true,bloggerRoute:'comments',hint:'Abre os comentários do Blogger selecionado.'},
       {href:'https://www.blogger.com/',label:'Ganhos',icon:'＄',external:true,bloggerRoute:'earnings',hint:'Abre a área de ganhos do Blogger selecionado.'},
-      {href:'https://www.blogger.com/',label:'Páginas (Blogger)',icon:'▧',external:true,bloggerRoute:'pages',hint:'Abre as páginas do Blogger selecionado.'},
+      {href:'https://www.blogger.com/',label:'Páginas',icon:'▧',external:true,bloggerRoute:'pages',hint:'Abre as páginas do Blogger selecionado.'},
       {href:'https://www.blogger.com/',label:'Esquema e gadgets',icon:'▦',external:true,bloggerRoute:'layout',hint:'Abre o esquema e os gadgets do Blogger selecionado.'},
-      {href:'https://www.blogger.com/',label:'Tema (Blogger)',icon:'◈',external:true,bloggerRoute:'theme',hint:'Abre a área de temas do Blogger selecionado.'},
-      {href:'https://www.blogger.com/',label:'Configurações originais',icon:'⚙',external:true,bloggerRoute:'settings',hint:'Abre as configurações originais do Blogger selecionado.'},
+      {href:'https://www.blogger.com/',label:'Tema',icon:'◈',external:true,bloggerRoute:'theme',hint:'Abre a área de temas do Blogger selecionado.'},
+      {href:'https://www.blogger.com/',label:'Configurações do Blogger',icon:'⚙',external:true,bloggerRoute:'settings',hint:'Abre as configurações originais do Blogger selecionado.'},
       {href:'https://www.blogger.com/',label:'HTML/XML raiz',icon:'&lt;/&gt;',external:true,bloggerRoute:'theme-html',hint:'Abre o editor de tema HTML/XML do Blogger selecionado.'},
       {href:'#',label:'Ver blog',icon:'↗',activeBlog:true}
     ];
