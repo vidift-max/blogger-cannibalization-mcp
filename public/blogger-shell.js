@@ -59,8 +59,10 @@
       '<nav class="bc-nav" aria-label="Menu principal SEO Intelligence">'+
       items.map(item=>'<a href="'+item.href+'" '+(item.match(path)?'aria-current="page"':'')+'><span class="bc-nav-icon">'+item.icon+'</span><span>'+item.label+'</span></a>'+
         (item.label==='Central Editorial'?'<div class="bc-subnav" aria-label="Opções da Central Editorial"><a href="/editorial-create.html">Criação com Claude</a><a href="/editorial-create.html#htmlArchitectureLibrary">Biblioteca de arquiteturas</a><a href="/editorial-create.html#editorialDraftList">Histórico de rascunhos</a></div>':'')+
-        (item.label==='Auditoria SEO'?'<div class="bc-subnav" aria-label="Ferramentas de Auditoria SEO"><a href="/articles.html#auditTitle">Auditoria de artigos</a><a href="/pages.html">Auditoria de páginas</a><a href="/corrections-center.html">Problemas e correções</a><a href="/proposals.html">Propostas e aprovações</a></div>':'')+
-        (item.label==='Google Search Console'?'<div class="bc-subnav" aria-label="Ferramentas do Google Search Console"><a href="/indexing.html">Indexação e inspeção de URLs</a><a href="/indexing.html#sitemap">Sitemap e rastreamento</a></div>':'')
+        (item.label==='Auditoria SEO'?'<div class="bc-subnav" aria-label="Ferramentas de Auditoria SEO"><a href="/articles.html#auditTitle">Auditoria de artigos</a><a href="/pages.html#auditTitle">Auditoria de páginas</a><a href="/corrections-center.html">Problemas e correções</a><a href="/proposals.html">Propostas e aprovações</a></div>':'')+
+        (item.label==='Google PageSpeed'?'<div class="bc-subnav" aria-label="Ferramentas do Google PageSpeed"><a href="/performance.html#mobileRun">Análise para celular</a><a href="/performance.html#desktopRun">Análise para computador</a></div>':'')+
+        (item.label==='Google Search Console'?'<div class="bc-subnav" aria-label="Ferramentas do Google Search Console"><a href="/indexing.html">Visão de indexação</a><a href="/indexing.html#inspectButton">Inspeção de URL</a><a href="/indexing.html#sitemapButton">Sitemap e rastreamento</a></div>':'')+
+        (item.label==='Monetização e AdSense'?'<div class="bc-subnav" aria-label="Ferramentas de Monetização e AdSense"><a href="/indexing.html#adsenseMonitoringToggle">Monitoramento AdSense</a><a href="/indexing.html#adsenseSafeModeToggle">Modo de segurança</a></div>':'')
       ).join('')+
       '</nav><div class="bc-nav-divider" role="separator"></div>'+
       '<div class="bc-caption">Painel integrado do Blogger</div>'+
