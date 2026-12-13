@@ -55,7 +55,7 @@ test('advanced SEO tools are grouped in settings, not primary navigation', async
   assert.ok(!shell.includes("label:'Análise SEO'"));
   assert.ok(!shell.includes("label:'Lotes de correção'"));
   assert.ok(settings.includes('Análise SEO'));
-  assert.ok(settings.includes('Lotes de correção'));
+  assert.ok(!settings.includes('Lotes de correção'), 'batch workflow must be removed from settings');
   assert.ok(settings.includes('Propostas e backups'));
 });
 
@@ -143,4 +143,25 @@ test('Blogger-native statistics opens the official Blogger panel instead of a lo
   assert.ok(shell.includes("{href:'https://www.blogger.com/',label:'Estatísticas',icon:'▥',external:true"));
   assert.ok(shell.includes("label:'Configurações originais'"));
   assert.ok(shell.includes("label:'Ver blog'"));
+});
+
+
+test('ZIP import and correction batch controls are removed from the direct Blogger editorial workflow', async () => {
+  const [analysis, center, centerScript, settings] = await Promise.all([
+    read('../public/analysis.html'),
+    read('../public/corrections-center.html'),
+    read('../public/corrections-center.js'),
+    read('../public/settings.html')
+  ]);
+  for (const text of [analysis, center, centerScript, settings]) {
+    assert.ok(!/Importar ZIP corrigido|Enviar ZIP e preparar correções|import-corrections|Lotes de correção|Lotes de artigos|createReviewBatch|createBatch|batch-controls|prepare-batch/i.test(text));
+  }
+  assert.ok(analysis.includes('Baixar todos os artigos'), 'read-only export remains available');
+});
+
+test('mobile menu clearly exposes the separated Blogger-native panel', async () => {
+  const shell = await read('../public/blogger-shell.js');
+  assert.ok(shell.includes('Painel Blogger original'));
+  assert.ok(shell.includes('aria-label="Abrir menu com painel Blogger original"'));
+  assert.ok(shell.includes('☰ Menu'));
 });
