@@ -146,6 +146,9 @@ test('theme page exposes layout/gadgets and root HTML/XML without pretending the
   assert.ok(theme.includes('não oferece operações completas'));
   assert.ok(theme.includes('Nenhuma alteração no tema'));
   assert.ok(theme.includes('id="themeXmlInput"'));
+  assert.ok(theme.includes('data-bc-blogger-route="layout"'));
+  assert.ok(theme.includes('data-bc-blogger-route="theme-html"'));
+  assert.ok(shell.includes("document.querySelectorAll('[data-bc-blogger-route]')"));
   assert.ok(theme.includes('id="runThemeAudit"'));
   assert.ok(theme.includes('type="module" src="/theme-audit.js"'));
   assert.ok(theme.includes('não é enviado ao servidor'));
