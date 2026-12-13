@@ -92,7 +92,7 @@
  async function load(){
   $('status').textContent='Consultando a conta Blogger…';
   try{
-   const data=await request('/integrations/corrections/blogs');
+   const data=await request('/api/integrations/corrections/blogs');
    blogs=Array.isArray(data.blogs)?data.blogs:[];
    select.replaceChildren();
    if(!blogs.length){select.disabled=true;$('status').textContent='Nenhum blog ativo selecionado. Volte à Visão geral e escolha um único blog antes de consultar as configurações originais.';return;}
