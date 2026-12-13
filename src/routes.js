@@ -2662,6 +2662,34 @@ router.post('/posts/:postId/generate', currentUser, requireCsrf, async (req, res
   } catch (error) { next(error); }
 });
 
+function attachSameTypeCannibalizationIssues(report,documents,contentType){
+  const findings=analyzePosts(documents);
+  const byId=new Map((report.results||[]).map(item=>[String(item.id),item]));
+  for(const finding of findings){
+    const pair=finding.posts||[];
+    for(const document of pair){
+      const target=byId.get(String(document.id));
+      if(!target)continue;
+      const related=pair.find(item=>String(item.id)!==String(document.id));
+      if(!related)continue;
+      target.issues.push({
+        code:contentType+'_intent_overlap_'+String(related.id),
+        priority:finding.risk==='HIGH'?'ALTA':'MÉDIA',
+        diagnosis:'Possível sobreposição de intenção com '+(contentType==='page'?'outra página':'outro artigo')+': '+(related.title||'sem título'),
+        recommendation:finding.recommendation,
+        evidence:[{
+          detail:'Comparação de intenção e conteúdo',
+          snippet:'Similaridade de título: '+finding.title_similarity+'; similaridade de conteúdo: '+finding.body_similarity+'; termos compartilhados: '+(finding.shared_terms||[]).join(', ')+'.'
+        }],
+        relatedDocument:related
+      });
+      target.issueCount=target.issues.length;
+    }
+  }
+  report.issueCount=(report.results||[]).reduce((sum,item)=>sum+(item.issues||[]).length,0);
+  return findings;
+}
+
 async function persistEditorialIssueStates(userId,blogId,contentType,report,contentHash) {
   const auditedDocuments=(report.results||[]).map(item=>({
     document_type:item.contentType,
@@ -2681,7 +2709,7 @@ async function persistEditorialIssueStates(userId,blogId,contentType,report,cont
     await query(
       `INSERT INTO editorial_issue_states
         (user_id,blog_id,document_type,document_id,document_url,issue_code,source,title,priority,state,evidence,source_fingerprint,first_seen_at,last_seen_at,updated_at)
-       SELECT $1,$2,x.document_type,x.document_id,x.document_url,x.issue_code,'on_page',x.title,x.priority,'pending',x.evidence,$4,now(),now(),now()
+       SELECT $1,$2,x.document_type,x.document_id,x.document_url,x.issue_code,'editorial_audit',x.title,x.priority,'pending',x.evidence,$4,now(),now(),now()
        FROM jsonb_to_recordset($3::jsonb) AS x(
          document_type text,document_id text,document_url text,issue_code text,title text,priority text,evidence jsonb
        )
@@ -2696,7 +2724,7 @@ async function persistEditorialIssueStates(userId,blogId,contentType,report,cont
     await query(
       `UPDATE editorial_issue_states existing
        SET state='resolved',resolved_at=now(),verified_at=now(),source_fingerprint=$6,updated_at=now()
-       WHERE existing.user_id=$1 AND existing.blog_id=$2 AND existing.source='on_page'
+       WHERE existing.user_id=$1 AND existing.blog_id=$2 AND existing.source='editorial_audit'
          AND existing.document_type=ANY($3::text[]) AND existing.state='pending'
          AND EXISTS(
            SELECT 1 FROM jsonb_to_recordset($4::jsonb) doc(document_type text,document_id text,document_url text)
@@ -2768,8 +2796,11 @@ router.post('/audit/on-page', currentUser, requireCsrf, async (req, res, next) =
     }catch(profileError){if(profileError?.code!=='42P01')throw profileError;}
     const articleReport=articles.rows.length?analyzeOnPageSeo(articles.rows,owned.rows[0].url,profileContext):{checked:0,articles:0,pages:0,issueCount:0,results:[],profileContext};
     const pageReport=pages.rows.length?analyzePageEditorialQuality(pages.rows,profileContext):{checked:0,articles:0,pages:0,issueCount:0,results:[],profileContext};
+    const articleCannibalization=articles.rows.length?attachSameTypeCannibalizationIssues(articleReport,articles.rows,'article'):[];
+    const pageCannibalization=pages.rows.length?attachSameTypeCannibalizationIssues(pageReport,pages.rows,'page'):[];
     const report={
       profileContext,
+      cannibalization:{articles:articleCannibalization,pages:pageCannibalization},
       checked:articleReport.checked+pageReport.checked,
       articles:articleReport.articles,
       pages:pageReport.pages,
@@ -3405,7 +3436,13 @@ router.post(
           message: 'O catálogo deste blog ultrapassou o limite seguro. Nenhuma análise parcial foi executada.'
         });
       }
-      const findings = analyzePosts(result.rows);
+      const allFindings=analyzePosts(result.rows);
+      const articleIds=new Set(result.rows.filter(item=>item.content_type==='article').map(item=>String(item.id)));
+      const pageIds=new Set(result.rows.filter(item=>item.content_type==='page').map(item=>String(item.id)));
+      const articleFindings=allFindings.filter(finding=>(finding.posts||[]).length>0&&finding.posts.every(item=>articleIds.has(String(item.id))));
+      const pageFindings=allFindings.filter(finding=>(finding.posts||[]).length>0&&finding.posts.every(item=>pageIds.has(String(item.id))));
+      const crossTypeFindings=allFindings.filter(finding=>(finding.posts||[]).some(item=>articleIds.has(String(item.id)))&&(finding.posts||[]).some(item=>pageIds.has(String(item.id))));
+      const findings=[...articleFindings,...pageFindings];
       const problemsByDocument = new Map(result.rows.map(item => [String(item.id), []]));
       for (const finding of findings) {
         for (const document of finding.posts || []) {
@@ -3434,11 +3471,11 @@ router.post(
       }));
       await query(
         `INSERT INTO analysis_runs(user_id,blog_id,result) VALUES($1,$2,$3)`,
-        [req.user.id, blogId, JSON.stringify({ findings, documents, articles: documents.filter(item => item.contentType === 'article'), pages: documents.filter(item => item.contentType === 'page') })]
+        [req.user.id, blogId, JSON.stringify({ findings, crossTypeFindings, documents, articles: documents.filter(item => item.contentType === 'article'), pages: documents.filter(item => item.contentType === 'page') })]
       );
       await audit(req.user.id, 'analysis_run', {
         blogId, articles: documents.filter(item => item.contentType === 'article').length,
-        pages: documents.filter(item => item.contentType === 'page').length, findings: findings.length
+        pages: documents.filter(item => item.contentType === 'page').length, findings: findings.length,crossTypeFindings:crossTypeFindings.length
       });
       const articleDocuments = documents.filter(item => item.contentType === 'article');
       // Page content is reviewed through the dedicated page workflow; keep this session payload compact.
