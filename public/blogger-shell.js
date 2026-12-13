@@ -64,7 +64,7 @@
       '</nav><div class="bc-nav-divider" role="separator"></div>'+
       '<div class="bc-caption">Painel Blogger original</div>'+
       '<div class="bc-blogger-login">'+
-        '<p class="bc-blogger-login-help" role="status">Entre na plataforma com a conta Google que administra o blog. A autorização acontece no login da plataforma; depois, os menus consultam o blog selecionado aqui, sem novo login por menu.</p>'+
+        '<p class="bc-blogger-login-help" role="status">Conecte sua conta Google à plataforma uma única vez. Depois, os menus consultam o blog selecionado aqui, sem pedir um novo login a cada clique.</p>'+
       '</div>'+
       '<nav class="bc-nav" aria-label="Áreas originais do Blogger">'+nativeItems.map(item=>linkMarkup(item)+(item.submenu?'<div class="bc-subnav" aria-label="Opções de '+item.label+'">'+item.submenu.map(linkMarkup).join('')+'</div>':'')).join('')+'</nav>'+
       '<div class="bc-nav-divider" role="separator"></div>'+
