@@ -213,7 +213,7 @@ test('changing the selected Blogger clears prompts, research context and preview
 
 test('changing topic, content type or research filters invalidates stale ChatGPT results', async () => {
   const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
-  assert.match(script, /for \(const id of \['topic','contentType','researchDateMode','researchDateStart','researchDateEnd','researchLanguage','researchCategory','researchContentType','researchMarket','researchExtra'\]\)/);
+  assert.match(script, /for \(const id of \['topic','contentType','researchDateMode','researchSpecificDate','researchDateStart','researchDateEnd','researchLanguage','researchCategory','researchContentType','researchMarket','researchExtra'\]\)/);
   assert.match(script, /invalidateEditorialSelectionState\('As opções de pesquisa foram alteradas\.'\)/);
 });
 
@@ -405,11 +405,12 @@ test('restores saved date range and research selections from backend metadata', 
 
 test('specific external research date is saved and restored with the private research session', async () => {
   const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  const builder = await readFile(new URL('../src/chatgpt-editorial.js', import.meta.url), 'utf8');
   assert.match(script, /'researchSpecificDate'/);
   assert.match(script, /date: \$\('researchSpecificDate'\)\.value/);
   assert.match(script, /\$\('researchSpecificDate'\)\.value = selections\.date/);
-  assert.match(script, /dateInstruction/);
-  assert.match(script, /Use only stories published on or clearly updated on/);
+  assert.match(builder, /dateInstruction/);
+  assert.match(builder, /Use only stories published on or clearly updated on/);
 });
 
 test('draft lists, versions, detail, export and architecture remain scoped to the active Blogger', async () => {
