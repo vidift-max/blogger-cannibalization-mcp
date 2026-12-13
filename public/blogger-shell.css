@@ -98,3 +98,6 @@ body{padding:0!important;margin:0!important;background:var(--bc-bg)!important;co
 .bc-issue-panel-description,.bc-issue-panel-recommendation{margin:0 0 10px}
 .bc-issue-panel-link{display:inline-block;color:#b95510;font-weight:700}
 @media(max-width:640px){.bc-issue-panel{right:10px;bottom:10px;width:calc(100vw - 20px)}}
+
+.bc-profile-status{display:inline-block;max-width:300px;font-size:11px;line-height:1.35;color:#667085;text-align:right}
+@media(max-width:640px){.bc-profile-status{max-width:160px;font-size:10px}}
