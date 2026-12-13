@@ -37,5 +37,6 @@ test('unsupported Blogger-native areas remain inside the workspace and explain A
   assert.ok(workspace.includes('A API oficial do Blogger não disponibiliza'));
   assert.ok(workspace.includes('A API oficial do Blogger não oferece'));
   assert.ok(workspace.includes('Nenhuma alteração foi feita'));
-  assert.ok(workspace.includes("frame.setAttribute('sandbox'"));
+  assert.ok(workspace.includes("frame.setAttribute('sandbox', '')"));
+  assert.ok(!workspace.includes("frame.setAttribute('allow'"));
 });
