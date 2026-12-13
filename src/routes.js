@@ -3489,7 +3489,8 @@ router.post(
         pageCount: pageDocuments.length,
         documents: documents.length,
         findings,
-        note: 'Similaridade textual é um indício, não prova de canibalização. Artigos e páginas foram comparados somente dentro do blog ativo; valide intenção de busca e dados do Search Console.'
+        crossTypeFindings,
+        note: 'Artigos são comparados com artigos e páginas com páginas. Sinais entre artigo e página ficam separados como possíveis conflitos entre formatos; similaridade textual não prova canibalização. Valide intenção de busca e dados do Search Console.'
       });
     } catch (error) { next(error); }
   }
