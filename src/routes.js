@@ -3490,7 +3490,7 @@ router.post(
         documents: documents.length,
         findings,
         crossTypeFindings,
-        note: 'Artigos são comparados com artigos e páginas com páginas. Sinais entre artigo e página ficam separados como possíveis conflitos entre formatos; similaridade textual não prova canibalização. Valide intenção de busca e dados do Search Console.'
+        note: 'Similaridade textual é um indício, não prova de canibalização. Artigos são comparados com artigos e páginas com páginas. Sinais entre artigo e página ficam separados como possíveis conflitos entre formatos; valide intenção de busca e dados do Search Console.'
       });
     } catch (error) { next(error); }
   }
