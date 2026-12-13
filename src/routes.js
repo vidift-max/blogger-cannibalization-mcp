@@ -2675,7 +2675,9 @@ router.post('/audit/on-page', currentUser, requireCsrf, async (req, res, next) =
       [blogId,req.user.id]);
     if(!owned.rowCount){
       const exists=await query('SELECT 1 FROM blogs WHERE id=$1 AND user_id=$2',[blogId,req.user.id]);
-      return exists.rowCount?res.status(409).json({error:'blog_not_selected'}):res.status(404).json({error:'blog_not_found'});
+      return exists.rowCount
+        ? res.status(409).json({ error: 'blog_not_selected' })
+        : res.status(404).json({ error: 'blog_not_found' });
     }
     const [articles,pages]=await Promise.all([
       contentType==='page'?Promise.resolve({rows:[]}):query(
