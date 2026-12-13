@@ -1778,11 +1778,11 @@ router.post('/editorial/validate-claude-response', currentUser, requireCsrf, asy
     if (req.body?.draftId != null && !draftId) return res.status(400).json({ error: 'invalid_draft_id' });
     let architecture = null;
     if (draftId) {
-      const pinnedArchitecture = await query('SELECT a.id,a.version_no,a.content_type,a.structure,a.inventory FROM editorial_drafts d LEFT JOIN editorial_html_architecture_versions a ON a.id=d.html_architecture_version_id AND a.user_id=d.user_id WHERE d.id=$1 AND d.user_id=$2', [draftId, req.user.id]);
+      const pinnedArchitecture = await query('SELECT a.id,a.version_no,a.content_type,a.structure,a.inventory FROM editorial_drafts d LEFT JOIN editorial_html_architecture_versions a ON a.id=d.html_architecture_version_id AND a.user_id=d.user_id AND a.blog_id=d.blog_id WHERE d.id=$1 AND d.user_id=$2 AND d.blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$2 LIMIT 1)', [draftId, req.user.id]);
       if (!pinnedArchitecture.rowCount) return res.status(404).json({ error: 'editorial_draft_not_found' });
       architecture = pinnedArchitecture.rows[0]?.id ? pinnedArchitecture.rows[0] : null;
     } else {
-      const activeArchitecture = await query('SELECT id,version_no,content_type,structure,inventory FROM editorial_html_architecture_versions WHERE user_id=$1 AND is_active=TRUE AND content_type IN (\'both\',$2) ORDER BY (content_type=$2) DESC,version_no DESC LIMIT 1', [req.user.id, result.content.content_type]);
+      const activeArchitecture = await query('SELECT id,version_no,content_type,structure,inventory FROM editorial_html_architecture_versions WHERE user_id=$1 AND blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$1 LIMIT 1) AND is_active=TRUE AND content_type IN (\'both\',$2) ORDER BY (content_type=$2) DESC,version_no DESC LIMIT 1', [req.user.id, result.content.content_type]);
       architecture = activeArchitecture.rows[0] || null;
     }
     const preview = buildEditorialDraft(result.content, { architecture });
@@ -2141,7 +2141,7 @@ router.get('/editorial/drafts/:id/export', currentUser, async (req, res, next) =
       const pinnedArchitecture = await query(
         `SELECT id,version_no,content_type,structure,inventory
          FROM editorial_html_architecture_versions
-         WHERE id=$1 AND user_id=$2 AND blog_id=$3 AND blog_id=$3`,
+         WHERE id=$1 AND user_id=$2 AND blog_id=$3`,
         [draft.html_architecture_version_id, req.user.id, draft.blog_id]
       );
       if (!pinnedArchitecture.rowCount) return res.status(409).json({ error: 'pinned_html_architecture_unavailable' });
