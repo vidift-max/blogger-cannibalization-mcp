@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS editorial_issue_states (
   document_id TEXT NOT NULL,
   document_url TEXT NOT NULL DEFAULT '',
   issue_code TEXT NOT NULL,
-  source TEXT NOT NULL DEFAULT 'on_page',
+  source TEXT NOT NULL DEFAULT 'editorial_audit',
   title TEXT NOT NULL DEFAULT '',
   priority TEXT NOT NULL DEFAULT 'low',
   state TEXT NOT NULL DEFAULT 'pending' CHECK (state IN ('pending','resolved')),
