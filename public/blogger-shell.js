@@ -175,12 +175,10 @@
       if(!bloggerLoginPendingReturn || bloggerLoginReturnHandled || document.visibilityState==='hidden') return;
       bloggerLoginReturnHandled=true;
       bloggerLoginPendingReturn=false;
-      // The user's return to this app tab is the safest completion signal available:
-      // Google sign-in state itself is cross-origin and cannot be inspected here.
-      try { if(bloggerLoginWindow && !bloggerLoginWindow.closed) bloggerLoginWindow.close(); } catch {}
-      bloggerLoginWindow=null;
+      // Returning to the app is not proof of authentication. Keep the exact
+      // Blogger window alive so every native menu uses the same signed-in context.
       sidebar.dataset.bcBloggerLoginReturned='true';
-      if(bloggerLoginStatus) bloggerLoginStatus.textContent='Você voltou à plataforma. A janela de login foi fechada quando o navegador permitiu. Agora escolha qualquer menu do Blogger original; os atalhos reutilizam a mesma janela e a sessão Google, se ainda estiver válida.';
+      if(bloggerLoginStatus) bloggerLoginStatus.textContent='Você voltou à plataforma. A janela do Blogger continua aberta. Toque em qualquer menu original; ele será carregado nessa mesma janela, mantendo a sessão do Google.';
     };
     // Browsers do not expose Blogger's cross-origin sign-in state. Detect the
     // user's first return to this tab instead of guessing or forcing a redirect.
@@ -196,13 +194,30 @@
       if(opened){
         bloggerLoginWindow=opened;
         try{opened.opener=null;}catch{}
-        if(bloggerLoginStatus) bloggerLoginStatus.textContent='Faça login normalmente no Google/Blogger. A plataforma permanece aberta. Ao voltar para esta aba, ela reconhecerá seu retorno uma vez e você poderá escolher os menus.';
+        if(bloggerLoginStatus) bloggerLoginStatus.textContent='Faça login normalmente no Google/Blogger. Não feche essa janela: volte à plataforma e escolha um menu; ele será aberto na mesma janela e na mesma sessão.';
       }else{
         bloggerLoginPendingReturn=false;
         if(bloggerLoginStatus) bloggerLoginStatus.textContent='O navegador bloqueou a nova aba. Permita pop-ups para este site e toque novamente em Entrar no Blogger.';
       }
     });
-    // Reuse one named Blogger tab for every native section after authentication.
+    // Keep and navigate the same WindowProxy used for sign-in. This avoids
+    // closing the authenticated context and then creating a fresh login flow.
+    const navigateBloggerWindow=destination=>{
+      try {
+        if(bloggerLoginWindow && !bloggerLoginWindow.closed){
+          bloggerLoginWindow.location.href=destination;
+          bloggerLoginWindow.focus();
+          return true;
+        }
+      } catch {}
+      const opened=window.open(destination,'bloggerOriginal','popup=yes,width=1100,height=800,resizable=yes,scrollbars=yes');
+      if(opened){
+        bloggerLoginWindow=opened;
+        try{opened.opener=null;}catch{}
+        return true;
+      }
+      return false;
+    };
     sidebar.querySelectorAll('[data-bc-original-link], [data-bc-active-blog]').forEach(link=>{
       link.addEventListener('click',event=>{
         if(link.getAttribute('aria-disabled')==='true' || !link.href || link.getAttribute('href')==='#'){
@@ -210,8 +225,9 @@
           return;
         }
         event.preventDefault();
-        const opened=window.open(link.href,'bloggerOriginal','popup=yes,width=1100,height=800,resizable=yes,scrollbars=yes');
-        if(opened){try{opened.opener=null;}catch{}}
+        if(!navigateBloggerWindow(link.href) && bloggerLoginStatus){
+          bloggerLoginStatus.textContent='O navegador bloqueou a abertura do Blogger. Permita pop-ups para este site e toque novamente no menu.';
+        }
       });
     });
     const menu=top.querySelector('.bc-menu');
