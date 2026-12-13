@@ -14,5 +14,5 @@ test('corrections center links article and page findings to their real correctio
   assert.match(script,/new URL\('\/page-corrections\.html'/);
   assert.match(script,/Abrir correção individual desta página/);
   assert.match(page,/Preparar checklist selecionado/);
-  assert.match(page,/auditoria individual/);
+  assert.match(page,/opção individual/);
 });
