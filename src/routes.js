@@ -3116,10 +3116,15 @@ router.post(
         blogId, articles: documents.filter(item => item.contentType === 'article').length,
         pages: documents.filter(item => item.contentType === 'page').length, findings: findings.length
       });
+      const articleDocuments = documents.filter(item => item.contentType === 'article');
+      const pageDocuments = documents.filter(item => item.contentType === 'page');
       res.setHeader('Cache-Control', 'no-store');
       return res.json({
-        articles: documents.filter(item => item.contentType === 'article').length,
-        pages: documents.filter(item => item.contentType === 'page').length,
+        posts: articleDocuments.length,
+        articles: articleDocuments,
+        pages: pageDocuments,
+        articleCount: articleDocuments.length,
+        pageCount: pageDocuments.length,
         documents: documents.length,
         findings,
         note: 'Similaridade textual é um indício, não prova de canibalização. Artigos e páginas foram comparados somente dentro do blog ativo; valide intenção de busca e dados do Search Console.'
