@@ -31,6 +31,61 @@ test('PostgreSQL isolates Blogger catalog and reusable HTML architecture by user
         throw error;
       }
     }
+    // Assert that every newer tenant-owned subsystem has a database-enforced
+    // composite (blog_id,user_id) ownership FK, not only application filters.
+    const ownershipConstraints = await client.query(
+      `SELECT constraint_info.conname
+       FROM pg_constraint constraint_info
+       JOIN pg_class relation_info ON relation_info.oid=constraint_info.conrelid
+       JOIN pg_namespace namespace_info ON namespace_info.oid=relation_info.relnamespace
+       WHERE namespace_info.nspname=$1 AND constraint_info.contype='f'`,
+      [schema]
+    );
+    const enforcedOwnership = new Set(ownershipConstraints.rows.map(row => row.conname));
+    for (const constraint of [
+      'editorial_selected_blogs_owner_fk',
+      'editorial_html_architecture_blog_owner_fk',
+      'editorial_asset_library_blog_owner_fk',
+      'editorial_media_assets_blog_owner_fk',
+      'editorial_media_assets_draft_owner_fk',
+      'editorial_mcp_code_blog_owner_fk',
+      'editorial_mcp_refresh_blog_owner_fk',
+      'editorial_mcp_access_blog_owner_fk',
+      'editorial_mcp_request_blog_owner_fk',
+      'editorial_auto_apply_blog_owner_fk',
+      'editorial_blog_profiles_blog_owner_fk',
+      'editorial_issue_states_blog_owner_fk',
+      'posts_blog_owner_fk',
+      'pages_blog_owner_fk',
+      'post_backups_post_owner_fk',
+      'page_backups_page_owner_fk',
+      'analysis_runs_blog_owner_fk',
+      'sync_runs_blog_owner_fk',
+      'correction_batches_blog_owner_fk',
+      'correction_batch_items_batch_owner_fk',
+      'correction_batch_items_post_owner_fk',
+      'correction_batch_items_proposal_owner_fk',
+      'indexing_remediation_blog_owner_fk',
+      'ga4_pageview_cache_blog_owner_fk',
+      'search_console_inspections_blog_owner_fk',
+      'on_page_audit_runs_blog_owner_fk',
+      'search_console_redirect_blog_owner_fk',
+      'indexing_recovery_settings_blog_owner_fk',
+      'indexing_recovery_runs_blog_owner_fk',
+      'pagespeed_reports_blog_owner_fk',
+      'pagespeed_batches_blog_owner_fk',
+      'pagespeed_batch_items_batch_owner_fk',
+      'pagespeed_batch_items_report_owner_fk',
+      'editorial_research_sessions_blog_owner_fk',
+      'editorial_drafts_blog_owner_fk',
+      'editorial_draft_versions_draft_owner_fk',
+      'editorial_drafts_asset_library_owner_fk',
+      'editorial_drafts_architecture_owner_fk'
+    ]) {
+      assert.ok(enforcedOwnership.has(constraint),
+        'database must enforce tenant ownership through ' + constraint);
+    }
+
     const cssPlacementSchema = await client.query(
       `SELECT column_default,is_nullable FROM information_schema.columns
        WHERE table_schema=$1 AND table_name='editorial_drafts' AND column_name='custom_css_position'`,
@@ -93,6 +148,85 @@ test('PostgreSQL isolates Blogger catalog and reusable HTML architecture by user
         (93001, 71001, 81001, 'page-a1', 'A private page'),
         (94001, 71002, 82001, 'page-b1', 'B private page')
     `);
+    await client.query(`
+      INSERT INTO correction_batches(id,user_id,blog_id,name)
+      VALUES(99001,71001,81001,'A private correction batch')
+    `);
+    await assert.rejects(
+      client.query(`INSERT INTO correction_batch_items(batch_id,post_id)
+        VALUES(99001,92001)`),
+      /foreign key/i
+    );
+    await assert.rejects(
+      client.query(`INSERT INTO sync_runs(user_id,blog_id,status)
+        VALUES(71001,82001,'running')`),
+      /foreign key/i
+    );
+    await assert.rejects(
+      client.query(`INSERT INTO indexing_recovery_runs(user_id,blog_id,report)
+        VALUES(71001,82001,'{}'::jsonb)`),
+      /foreign key/i
+    );
+    await assert.rejects(
+      client.query(`INSERT INTO ga4_pageview_cache(user_id,blog_id,content_type,page_path,
+        page_views,period_start,period_end)
+        VALUES(71001,82001,'articles','/private',1,CURRENT_DATE,CURRENT_DATE)`),
+      /foreign key/i
+    );
+    await assert.rejects(
+      client.query(`INSERT INTO editorial_research_sessions(user_id,blog_id,content_type,chatgpt_prompt)
+        VALUES(71001,82001,'article','private prompt')`),
+      /foreign key/i
+    );
+    // Deliberately attempt cross-tenant ownership mismatches. The database,
+    // not only route-level WHERE clauses, must reject every write.
+    await assert.rejects(
+      client.query(`INSERT INTO posts(user_id,blog_id,blogger_post_id,title)
+        VALUES(71001,82001,'cross-tenant-post','must be rejected')`),
+      /foreign key/i
+    );
+    await assert.rejects(
+      client.query(`INSERT INTO pages(user_id,blog_id,blogger_page_id,title)
+        VALUES(71001,82001,'cross-tenant-page','must be rejected')`),
+      /foreign key/i
+    );
+    await assert.rejects(
+      client.query(`INSERT INTO analysis_runs(user_id,blog_id,result)
+        VALUES(71001,82001,'{}'::jsonb)`),
+      /foreign key/i
+    );
+    await assert.rejects(
+      client.query(`INSERT INTO post_backups(user_id,post_id,previous_html,proposed_html)
+        VALUES(71001,92001,'original','proposal')`),
+      /foreign key/i
+    );
+    await assert.rejects(
+      client.query(`INSERT INTO page_backups(user_id,page_id,previous_html,proposed_html,
+        previous_html_sha256,proposed_html_sha256)
+        VALUES(71001,94001,'original','proposal',repeat('a',64),repeat('b',64))`),
+      /foreign key/i
+    );
+    await assert.rejects(
+      client.query(`INSERT INTO correction_batches(user_id,blog_id,name)
+        VALUES(71001,82001,'cross-tenant batch')`),
+      /foreign key/i
+    );
+    await assert.rejects(
+      client.query(`INSERT INTO editorial_drafts(user_id,blog_id,content_type,title,content_json,rendered_html)
+        VALUES(71001,82001,'article','cross-tenant draft','{}'::jsonb,'<p>private</p>')`),
+      /foreign key/i
+    );
+    await assert.rejects(
+      client.query(`INSERT INTO search_console_inspections(user_id,blog_id,url,site_url)
+        VALUES(71001,82001,'https://b-one.example.invalid/x','https://b-one.example.invalid/')`),
+      /foreign key/i
+    );
+    await assert.rejects(
+      client.query(`INSERT INTO pagespeed_batches(user_id,blog_id,total_items)
+        VALUES(71001,82001,1)`),
+      /foreign key/i
+    );
+
     await client.query(`
       INSERT INTO editorial_html_architecture_versions
         (id, user_id, blog_id, version_no, content_type, structure, structure_sha256, is_active)
