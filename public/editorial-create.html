@@ -50,9 +50,9 @@
       <label>País ou mercado<input id="researchMarket" maxlength="100" value="United States" placeholder="Estados Unidos, Brasil…"></label>
       <label class="topic-field">Instruções adicionais (opcional)<input id="researchExtra" maxlength="1200" placeholder="Ex.: priorizar fontes oficiais e impacto para consumidores"></label>
     </div>
-    <label for="researchSources">Fontes externas verificadas (JSON opcional)</label>
-    <textarea id="researchSources" rows="6" placeholder='[{"title":"Relatório oficial","publisher":"Instituição","url":"https://...","published_at":"2026-12-08"}]'></textarea>
-    <p class="muted">Use este campo somente para acrescentar fontes que já foram verificadas. A pesquisa principal será preparada no prompt para ChatGPT abaixo. Aceitamos até 20 fontes HTTPS.</p>
+    <label for="researchSources">Fontes externas verificadas (opcional)</label>
+    <textarea id="researchSources" rows="6" placeholder="https://www.gov.br/fonte-oficial&#10;https://www.banco-central.gov.br/relatorio"></textarea>
+    <p class="muted">Cole até 20 URLs HTTPS, uma por linha. Se preferir, também pode usar a lista JSON estruturada. Acrescente somente fontes que já foram verificadas.</p>
     <button id="generate" type="button">Analisar catálogo e gerar briefing</button>
     <p id="packageStatus" class="status" role="status" aria-live="polite">A análise consulta o catálogo sincronizado; não altera nem publica conteúdo.</p>
   </section>
