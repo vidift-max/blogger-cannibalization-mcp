@@ -1026,7 +1026,9 @@ router.get('/integrations/google/analytics/properties', currentUser, async (req,
 router.get('/integrations/google/analytics/blogs', currentUser, async (req, res, next) => {
   try {
     const result = await query(
-      'SELECT id,name,url,ga4_property_id FROM blogs WHERE user_id=$1 ORDER BY name',
+      `SELECT b.id,b.name,b.url,b.ga4_property_id FROM blogs b
+       JOIN editorial_selected_blogs selected ON selected.user_id=b.user_id AND selected.blog_id=b.id
+       WHERE b.user_id=$1 ORDER BY b.name`,
       [req.user.id]
     );
     res.setHeader('Cache-Control', 'no-store');
@@ -1060,7 +1062,9 @@ router.put('/integrations/google/analytics/blogs/:blogId', currentUser, requireC
       }
     }
     const updated = await query(
-      'UPDATE blogs SET ga4_property_id=$1 WHERE id=$2 AND user_id=$3 RETURNING id,ga4_property_id',
+      `UPDATE blogs SET ga4_property_id=$1 WHERE id=$2 AND user_id=$3
+       AND id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$3 LIMIT 1)
+       RETURNING id,ga4_property_id`,
       [propertyId, blogId, req.user.id]
     );
     await query('DELETE FROM ga4_pageview_cache WHERE blog_id=$1 AND user_id=$2', [blogId, req.user.id])
@@ -1211,7 +1215,9 @@ async function loadGa4PageviewsForPeriod(userId, blogId, type, {
   let blog;
   try {
     const result = await query(
-      'SELECT ga4_property_id FROM blogs WHERE id=$1 AND user_id=$2',
+      `SELECT b.ga4_property_id FROM blogs b
+       JOIN editorial_selected_blogs selected ON selected.user_id=b.user_id AND selected.blog_id=b.id
+       WHERE b.id=$1 AND b.user_id=$2`,
       [blogId, userId]
     );
     blog = result.rows[0];
