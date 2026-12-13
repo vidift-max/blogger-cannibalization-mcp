@@ -401,3 +401,25 @@ test('restores saved date range and research selections from backend metadata', 
   assert.match(script, /selections\.content_type/);
   assert.match(script, /selections\.extra_instructions/);
 });
+
+
+test('specific external research date is saved and restored with the private research session', async () => {
+  const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  assert.match(script, /'researchSpecificDate'/);
+  assert.match(script, /date: \$\('researchSpecificDate'\)\.value/);
+  assert.match(script, /\$\('researchSpecificDate'\)\.value = selections\.date/);
+  assert.match(script, /dateInstruction/);
+  assert.match(script, /Use only stories published on or clearly updated on/);
+});
+
+test('draft lists, versions, detail, export and architecture remain scoped to the active Blogger', async () => {
+  const routes = await readFile(new URL('../src/routes.js', import.meta.url), 'utf8');
+  const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  assert.match(routes, /editorial_blog_not_active/);
+  assert.match(routes, /WHERE user_id=\$1 AND blog_id=\$3 AND is_active=TRUE/);
+  assert.match(routes, /WHERE user_id=\$1 AND id=\$2 AND blog_id=\$3 AND content_type IN/);
+  assert.match(routes, /WHERE id=\$1 AND user_id=\$2 AND blog_id=\$3 AND content_type IN/);
+  assert.match(routes, /d\.blog_id=\(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=\$1 LIMIT 1\)/);
+  assert.match(routes, /d\.blog_id=\(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=\$2 LIMIT 1\)/);
+  assert.match(script, /await loadEditorialDrafts\(\)/);
+});
