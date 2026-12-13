@@ -15,12 +15,22 @@
     const path = location.pathname;
     const items = [
       {href:'/',label:'Visão geral',icon:'▦',match:p=>p==='/'||p==='/index.html'},
-      {href:'/editorial-create.html',label:'Central Editorial',icon:'◉',match:p=>p==='/editorial-create.html'},
-      {href:'/corrections-center.html',label:'Auditoria SEO',icon:'⌕',match:p=>['/corrections-center.html','/corrections.html','/analysis.html','/proposals.html','/professional-audit.html','/page-corrections.html'].includes(p)},
-      {href:'/performance.html',label:'Google PageSpeed',icon:'◷',match:p=>p==='/performance.html'},
-      {href:'/indexing.html',label:'Google Search Console',icon:'◎',match:p=>p==='/indexing.html'},
-      {href:'/indexing.html#adsenseMonitoringToggle',label:'Monetização e AdSense',icon:'＄',match:p=>p==='/indexing.html'&&location.hash==='#adsenseMonitoringToggle'},
-      {href:'/settings.html',label:'Configurações',icon:'⚙',match:p=>p==='/settings.html'}
+      {href:'/editorial-create.html',label:'Central Editorial',icon:'◉',match:p=>p==='/editorial-create.html',
+        submenu:[['/editorial-create.html','Criação com Claude'],['/editorial-create.html#htmlArchitectureLibrary','Biblioteca de arquiteturas'],['/editorial-create.html#editorialDraftList','Histórico de rascunhos']]},
+      {href:'/corrections-center.html',label:'Inteligência Editorial',icon:'⌕',match:p=>['/corrections-center.html','/corrections.html','/analysis.html','/professional-audit.html','/page-corrections.html'].includes(p),
+        submenu:[['/articles.html#auditTitle','Análise profunda de artigos'],['/pages.html#auditTitle','Análise específica de páginas'],['/analysis.html','Canibalização e oportunidades'],['/analysis.html#feedMonitorCard','Monitoramento do feed']]},
+      {href:'/theme.html',label:'Inteligência Técnica',icon:'⌘',match:p=>p==='/theme.html'||p==='/blogger-settings.html',
+        submenu:[['/theme.html#themeAudit','Auditoria de tema e estrutura'],['/theme.html#html-root','HTML/XML raiz'],['/blogger-settings.html','Configurações e domínio']]},
+      {href:'/corrections-center.html',label:'Central de Correções',icon:'✓',match:p=>['/corrections-center.html','/proposals.html'].includes(p),
+        submenu:[['/corrections-center.html','Problemas identificados'],['/proposals.html','Propostas, aprovações e backups'],['/page-corrections.html','Correções de páginas']]},
+      {href:'/performance.html',label:'Google PageSpeed',icon:'◷',match:p=>p==='/performance.html',
+        submenu:[['/performance.html#mobileRun','Análise para celular'],['/performance.html#desktopRun','Análise para computador']]},
+      {href:'/indexing.html',label:'Google Search Console',icon:'◎',match:p=>p==='/indexing.html',
+        submenu:[['/indexing.html','Visão de indexação'],['/indexing.html#inspectButton','Inspeção de URL'],['/indexing.html#sitemapButton','Sitemap e rastreamento']]},
+      {href:'/indexing.html#adsenseMonitoringToggle',label:'Monetização e AdSense',icon:'＄',match:p=>p==='/indexing.html'&&location.hash.startsWith('#adsense'),
+        submenu:[['/indexing.html#adsenseMonitoringToggle','Monitoramento AdSense'],['/indexing.html#adsenseSafeModeToggle','Modo de segurança']]},
+      {href:'/settings.html',label:'Configurações',icon:'⚙',match:p=>p==='/settings.html',
+        submenu:[['/settings.html','Preferências e integrações'],['/blogger-settings.html','Perfil e configurações do Blogger']]}
     ];
     const nativeItems = [
       {href:'/articles.html',label:'Artigos',icon:'▤',match:p=>p==='/articles.html',hint:'Gerencia os artigos do blog ativo dentro da plataforma.'},
@@ -60,11 +70,7 @@
       '<div class="bc-caption">Blogger SEO Intelligence</div>'+
       '<nav class="bc-nav" aria-label="Menu principal SEO Intelligence">'+
       items.map(item=>'<a href="'+item.href+'" '+(item.match(path)?'aria-current="page"':'')+'><span class="bc-nav-icon">'+item.icon+'</span><span>'+item.label+'</span></a>'+
-        (item.label==='Central Editorial'?'<div class="bc-subnav" aria-label="Opções da Central Editorial"><a href="/editorial-create.html">Criação com Claude</a><a href="/editorial-create.html#htmlArchitectureLibrary">Biblioteca de arquiteturas</a><a href="/editorial-create.html#editorialDraftList">Histórico de rascunhos</a></div>':'')+
-        (item.label==='Auditoria SEO'?'<div class="bc-subnav" aria-label="Ferramentas de Auditoria SEO"><a href="/articles.html#auditTitle">Auditoria de artigos</a><a href="/pages.html#auditTitle">Auditoria de páginas</a><a href="/corrections-center.html">Problemas e correções</a><a href="/proposals.html">Propostas e aprovações</a></div>':'')+
-        (item.label==='Google PageSpeed'?'<div class="bc-subnav" aria-label="Ferramentas do Google PageSpeed"><a href="/performance.html#mobileRun">Análise para celular</a><a href="/performance.html#desktopRun">Análise para computador</a></div>':'')+
-        (item.label==='Google Search Console'?'<div class="bc-subnav" aria-label="Ferramentas do Google Search Console"><a href="/indexing.html">Visão de indexação</a><a href="/indexing.html#inspectButton">Inspeção de URL</a><a href="/indexing.html#sitemapButton">Sitemap e rastreamento</a></div>':'')+
-        (item.label==='Monetização e AdSense'?'<div class="bc-subnav" aria-label="Ferramentas de Monetização e AdSense"><a href="/indexing.html#adsenseMonitoringToggle">Monitoramento AdSense</a><a href="/indexing.html#adsenseSafeModeToggle">Modo de segurança</a></div>':'')
+        (item.submenu?'<div class="bc-subnav" aria-label="Opções de '+item.label+'">'+item.submenu.map(([href,label])=>'<a href="'+href+'">'+label+'</a>').join('')+'</div>':'')
       ).join('')+
       '</nav><div class="bc-nav-divider" role="separator"></div>'+
       '<div class="bc-caption">Painel integrado do Blogger</div>'+
