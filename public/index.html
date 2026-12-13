@@ -248,101 +248,10 @@ document.querySelector('#load').onclick=async()=>{
       document.querySelector('#overview-status').textContent='Não foi possível carregar o resumo de sincronização: '+error.message;
     }
 
-    document.querySelector('#blogs').innerHTML=
-      data.blogs.map(
-        b=>`
-
-        <div class="blog">
-
-          <b>${esc(b.name)}</b>
-
-          <p>${esc(b.url)}</p>
-
-          <button data-id="${b.id}" class="select-active" type="button">${String(b.id)===String(data.selectedBlogId||'')?'Blog ativo':'Selecionar como ativo'}</button>
-          <button data-id="${b.id}" class="sync" type="button">Sincronizar e analisar</button>
-
-        </div>
-
-        `
-      ).join('');
-
-
-    document.querySelectorAll('.select-active').forEach(btn=>{
-      btn.onclick=async()=>{
-        try{
-          btn.disabled=true;
-          await api('/blogs/selected',{method:'PUT',body:JSON.stringify({blogId:btn.dataset.id})});
-          document.querySelector('#activeBlogSelect').value=btn.dataset.id;
-          document.querySelector('#activeBlogStatus').textContent='Blog ativo salvo. Artigos, Páginas e monitoramento usarão somente este blog.';
-          document.querySelector('#load').click();
-        }catch(error){alert(error.message);btn.disabled=false;}
-      };
-    });
-
-    document.querySelectorAll('.sync').forEach(btn=>{
-
-      btn.onclick=async()=>{
-
-        try{
-
-          btn.disabled=true;
-          await api('/blogs/selected',{method:'PUT',body:JSON.stringify({blogId:btn.dataset.id})});
-          document.querySelector('#activeBlogSelect').value=btn.dataset.id;
-          btn.textContent='Sincronizando...';
-
-
-          const s=await api(
-            `/blogs/${btn.dataset.id}/sync`,
-            {
-              method:'POST'
-            }
-          );
-
-
-          btn.textContent='Analisando...';
-
-
-          const a=await api(
-            `/blogs/${btn.dataset.id}/analyze`,
-            {
-              method:'POST'
-            }
-          );
-
-
-          /*
-           * Guarda o resultado temporariamente
-           * para a nova tela de análise.
-           */
-          sessionStorage.setItem(
-            'bloggerSeoAnalysis',
-            JSON.stringify({
-              analysis:a,
-              sync:s,
-              blogId:btn.dataset.id
-            })
-          );
-
-
-          /*
-           * Abre uma nova página de verdade.
-           */
-          window.location.href='/analysis.html';
-
-
-        }catch(e){
-
-          alert(e.message);
-
-          btn.disabled=false;
-
-          btn.textContent='Sincronizar e analisar';
-
-        }
-
-      };
-
-    });
+    const activeBlog = data.blogs.find(blog=>String(blog.id)===String(data.selectedBlogId||''));
+    document.querySelector('#blogs').textContent = activeBlog
+      ? 'Blog ativo: '+activeBlog.name+' — '+activeBlog.url+'. Os demais blogs permanecem apenas na lista de seleção; seus artigos, páginas e métricas não são carregados.'
+      : 'Nenhum blog ativo selecionado. Escolha um blog no seletor acima para carregar somente seu catálogo.';
 
   }catch(e){
 
