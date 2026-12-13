@@ -165,3 +165,19 @@ test('mobile menu clearly exposes the separated Blogger-native panel', async () 
   assert.ok(shell.includes('aria-label="Abrir menu com painel Blogger original"'));
   assert.ok(shell.includes('☰ Menu'));
 });
+
+
+test('analysis prepares a single article proposal and never routes to correction batches', async () => {
+  const analysis = await read('../public/analysis.html');
+  assert.ok(analysis.includes("'/api/posts/' + encodeURIComponent(postId) + '/generate'"));
+  assert.ok(analysis.includes("'/api/posts/' + encodeURIComponent(postId) + '/proposals'"));
+  assert.ok(analysis.includes("destination.searchParams.set('proposalId', proposalId)"));
+  assert.ok(!/selectionCheckbox|batchActionStatus|updateBatchSelection|loadCorrectionBatches|prepare-batch|lotes de correção/i.test(analysis));
+});
+
+test('proposal review opens the requested individual proposal automatically', async () => {
+  const proposals = await read('../public/proposals.html');
+  assert.ok(proposals.includes("get('proposalId')"));
+  assert.ok(proposals.includes('await openProposal(requestedProposalId)'));
+  assert.ok(proposals.includes("history.replaceState({}, '', '/proposals.html')"));
+});
