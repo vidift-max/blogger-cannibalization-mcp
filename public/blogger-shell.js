@@ -31,7 +31,7 @@
       {href:'#',label:'Esquema e gadgets',icon:'▦',external:true,bloggerRoute:'layout',hint:'Abre o esquema e os gadgets do Blogger selecionado.'},
       {href:'#',label:'Tema',icon:'◈',external:true,bloggerRoute:'theme',hint:'Abre os temas do Blogger selecionado.',submenu:[{href:'#',label:'HTML/XML raiz',icon:'&lt;/&gt;',external:true,bloggerRoute:'theme-html',hint:'Abre o editor HTML/XML dentro da área Tema.'}]},
       {href:'#',label:'Configurações',icon:'⚙',external:true,bloggerRoute:'settings',hint:'Abre as configurações originais do Blogger selecionado.'},
-      {href:'#',label:'Ver blog',icon:'↗',activeBlog:true}
+      {href:'#',label:'Ver blog',icon:'↗',activeBlog:true,bloggerRoute:'view-blog'}
     ];
     const shell=document.createElement('div');
     shell.className='bc-shell';
@@ -45,7 +45,7 @@
       issueCount = list.reduce((sum, article) => sum + (Array.isArray(article.problems) ? article.problems.length : 0), 0);
     } catch {}
     const linkMarkup = item => {
-      const external = item.external ? ' data-bc-internal-link' : '';
+      const external = (item.external || item.activeBlog) ? ' data-bc-internal-link' : '';
       const active = item.activeBlog ? ' data-bc-active-blog aria-disabled="true"' : '';
       const current = item.match && item.match(path) ? ' aria-current="page"' : '';
       const route = item.bloggerRoute ? ' data-bc-blogger-route="'+item.bloggerRoute+'"' : '';
