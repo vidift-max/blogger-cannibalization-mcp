@@ -19,7 +19,7 @@
       {href:'/corrections-center.html',label:'Auditoria SEO',icon:'⌕',match:p=>['/corrections-center.html','/corrections.html','/analysis.html','/proposals.html','/professional-audit.html','/page-corrections.html'].includes(p)},
       {href:'/performance.html',label:'Google PageSpeed',icon:'◷',match:p=>p==='/performance.html'},
       {href:'/indexing.html',label:'Google Search Console',icon:'◎',match:p=>p==='/indexing.html'},
-      {href:'/indexing.html',label:'Monetização e AdSense',icon:'＄',match:p=>p==='/indexing.html'&&location.hash==='#adsense'},
+      {href:'/indexing.html',label:'Monetização e AdSense',icon:'＄',match:p=>p==='/indexing.html'&&location.hash==='#adsenseMonitoringToggle'},
       {href:'/settings.html',label:'Configurações',icon:'⚙',match:p=>p==='/settings.html'}
     ];
     const nativeItems = [
