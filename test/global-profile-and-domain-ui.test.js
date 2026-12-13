@@ -26,7 +26,7 @@ test('profile preparation is non-blocking and syncs only the persisted active Bl
 
 test('domain assistant explains custom DNS safely without fabricating Blogger CNAME values',async()=>{
  const [html,js]=await Promise.all([read('../public/domain-guide.html'),read('../public/domain-guide.js')]);
- for(const phrase of ['Domínio personalizado','CNAMEs específicos','registros A','HTTPS','Não apague registros de e-mail'])assert.ok(html.includes(phrase));
+ for(const phrase of ['Domínio personalizado','CNAMEs exclusivos','registros A','HTTPS','Não apague registros de e-mail'])assert.ok(html.includes(phrase));
  assert.match(js,/\.test\(domain\)/);
  assert.match(js,/Nenhum registro foi alterado/);
  const scripts=[...html.matchAll(/<script src="\/domain-guide\.js"/g)];
