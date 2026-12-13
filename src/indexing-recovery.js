@@ -113,7 +113,9 @@ export function createIndexingRecoveryRouter({ currentUser, requireCsrf, query, 
 
   async function ownedBlog(userId, blogId) {
     const result = await query(
-      'SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2',
+`SELECT b.id,b.name,b.url FROM blogs b
+       JOIN editorial_selected_blogs selected ON selected.user_id=b.user_id AND selected.blog_id=b.id
+       WHERE b.id=$1 AND b.user_id=$2`,
       [blogId, userId]
     );
     const blog = result.rows[0];
@@ -136,6 +138,7 @@ export function createIndexingRecoveryRouter({ currentUser, requireCsrf, query, 
         `SELECT s.user_id,s.blog_id,s.interval_hours,b.name,b.url
          FROM indexing_recovery_settings s
          JOIN blogs b ON b.id=s.blog_id AND b.user_id=s.user_id
+         JOIN editorial_selected_blogs selected ON selected.user_id=s.user_id AND selected.blog_id=s.blog_id
          WHERE s.automatic_recovery_enabled=TRUE
            AND (s.last_run_at IS NULL OR s.last_run_at <= now() - (s.interval_hours * interval '1 hour'))
          ORDER BY s.last_run_at NULLS FIRST,s.user_id,s.blog_id
