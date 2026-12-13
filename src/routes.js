@@ -1516,7 +1516,9 @@ router.get('/editorial/research-sessions', currentUser, async (req, res, next) =
     const result = await query(
       `SELECT id::text,blog_id::text,topic,content_type,selections,status,created_at,updated_at
        FROM editorial_research_sessions
-       WHERE user_id=$1 AND blog_id=$2 ORDER BY updated_at DESC LIMIT 30`,
+       WHERE user_id=$1 AND blog_id=$2
+          AND blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$1 LIMIT 1)
+        ORDER BY updated_at DESC LIMIT 30`,
       [req.user.id, blogId]
     );
     res.setHeader('Cache-Control', 'no-store');
@@ -1533,7 +1535,8 @@ router.get('/editorial/research-sessions/:id', currentUser, async (req, res, nex
     const result = await query(
       `SELECT id::text,blog_id::text,topic,content_type,selections,chatgpt_prompt,chatgpt_result,claude_prompt,status,created_at,updated_at
        FROM editorial_research_sessions
-       WHERE id=$1 AND user_id=$2 AND blog_id=$3 LIMIT 1`,
+       WHERE id=$1 AND user_id=$2 AND blog_id=$3
+          AND blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$2 LIMIT 1) LIMIT 1`,
       [sessionId, req.user.id, blogId]
     );
     if (!result.rowCount) return res.status(404).json({ error: 'research_session_not_found' });
@@ -1579,7 +1582,9 @@ router.patch('/editorial/research-sessions/:id', currentUser, requireCsrf, async
     const saved = await query(
       `UPDATE editorial_research_sessions
        SET chatgpt_result=$1,claude_prompt=$2,status=$3,updated_at=now()
-       WHERE id=$4 AND user_id=$5 AND blog_id=$6 RETURNING id::text,status,updated_at`,
+       WHERE id=$4 AND user_id=$5 AND blog_id=$6
+          AND blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$5 LIMIT 1)
+        RETURNING id::text,status,updated_at`,
       [research, claudePrompt, status, sessionId, req.user.id, blogId]
     );
     if (!saved.rowCount) return res.status(404).json({ error: 'research_session_not_found' });
