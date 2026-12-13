@@ -3,6 +3,13 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tema, esquema e HTML/XML — Blogger SEO Intelligence</title><link rel="stylesheet" href="/blogger-shell.css">
 <style>
+.theme-audit-findings{padding-left:20px;line-height:1.6}
+.theme-audit-findings li{margin:10px 0;padding:10px;border:1px solid #e7e9ec;border-radius:8px}
+.theme-audit-findings .warning{border-left:4px solid #d97706}
+.theme-audit-findings .ok{border-left:4px solid #16a34a}
+.theme-audit-findings .info{border-left:4px solid #64748b}
+#themeXmlInput{width:100%;max-width:100%;box-sizing:border-box;font:12px/1.5 ui-monospace,monospace}
+#themeAuditSummary{padding:12px 0;font-weight:600}
 .card{background:#fff;border:1px solid #e7e9ec;border-radius:13px;padding:20px;margin:14px 0}
 .notice{background:#fff7ed;border-left:4px solid #f57c24;padding:14px;border-radius:8px;line-height:1.55}
 .muted{color:#667085;font-size:13px;line-height:1.6}
@@ -20,6 +27,21 @@
 <div class="notice"><strong>Limite técnico atual:</strong> a API oficial do Blogger não oferece operações completas para ler, reorganizar, adicionar, remover ou editar gadgets e layout. Não vamos mostrar controles falsos nem afirmar que um gadget foi corrigido quando a alteração não foi gravada.</div>
 <p class="muted">Use o painel oficial para conferir a posição e as configurações reais dos gadgets. Quando a integração de leitura e edição segura estiver disponível, os diagnósticos poderão apontar o componente e o trecho exato, comparar a proposta e solicitar aprovação antes de aplicar.</p>
 <a class="button" href="https://www.blogger.com/" target="_blank" rel="noopener noreferrer">Abrir Blogger para conferir Esquema</a>
+</section>
+
+<section class="card" id="themeAudit">
+<h2>Inspeção local do XML/HTML do tema</h2>
+<p class="muted">No Blogger, faça uma cópia de segurança do tema e copie o XML completo. Cole abaixo para uma inspeção estática de HTML/XML, CSS, JavaScript, metadados, responsividade e gadgets. A análise acontece neste navegador: o conteúdo não é enviado ao servidor, não é armazenado e nenhum código do tema é executado.</p>
+<label for="themeXmlInput">XML/HTML do tema Blogger</label>
+<textarea id="themeXmlInput" rows="14" maxlength="2000000" spellcheck="false" placeholder="Cole aqui o XML completo do tema. Limite: 2 MB."></textarea>
+<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+<button id="runThemeAudit" class="button" type="button">Analisar tema neste tablet</button>
+<button id="clearThemeAudit" class="button" type="button" style="background:#475467">Limpar</button>
+</div>
+<p id="themeAuditStatus" class="muted" role="status" aria-live="polite">Aguardando o XML do tema. Nenhuma alteração será enviada ao Blogger.</p>
+<div id="themeAuditSummary" hidden></div>
+<ul id="themeAuditFindings" class="theme-audit-findings" aria-live="polite"></ul>
+<p class="notice"><strong>Limite:</strong> esta é uma inspeção estática preliminar do texto fornecido. Ela não comprova que o tema publicado corresponde ao XML colado, não executa testes de navegador e não aplica correções. Confirme os achados no Blogger antes de qualquer alteração.</p>
 </section>
 
 <section class="card" id="html-root">
@@ -43,4 +65,4 @@
 <p class="muted">Nenhuma alteração no tema, no layout ou nos gadgets é realizada por esta tela nesta versão.</p>
 </section>
 </main>
-<script src="/blogger-shell.js" defer></script></body></html>
+<script type="module" src="/theme-audit.js"></script><script src="/blogger-shell.js" defer></script></body></html>
