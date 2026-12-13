@@ -1812,7 +1812,6 @@ router.post('/editorial/validate-claude-response', currentUser, requireCsrf, asy
          LEFT JOIN editorial_asset_library_versions a
            ON a.id=d.asset_library_version_id AND a.user_id=d.user_id
          WHERE d.id=$1 AND d.user_id=$2
-          AND d.blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$2 LIMIT 1)
            AND d.blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$2 LIMIT 1)`,
         [draftId, req.user.id]
       );
@@ -2140,7 +2139,7 @@ router.get('/editorial/drafts/:id/export', currentUser, async (req, res, next) =
       const pinnedArchitecture = await query(
         `SELECT id,version_no,content_type,structure,inventory
          FROM editorial_html_architecture_versions
-         WHERE id=$1 AND user_id=$2 AND blog_id=$3 AND blog_id=$3`,
+         WHERE id=$1 AND user_id=$2 AND blog_id=$3`,
         [draft.html_architecture_version_id, req.user.id, draft.blog_id]
       );
       if (!pinnedArchitecture.rowCount) return res.status(409).json({ error: 'pinned_html_architecture_unavailable' });
