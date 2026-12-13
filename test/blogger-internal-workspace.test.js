@@ -19,7 +19,7 @@ test('internal Blogger workspace API enforces tenant, selected blog and Blogger 
   assert.ok(block.includes("listPages(auth"));
   assert.ok(block.includes("api.comments.listByBlog"));
   for (const status of ['LIVE','PENDING','SPAM','EMPTIED']) assert.ok(block.includes("'" + status + "'"));
-  assert.ok(block.includes("view: 'ADMIN'"));
+  assert.ok(block.includes('fetchBodies: true'));
   assert.ok(block.includes("Cache-Control', 'no-store, private'"));
   assert.ok(!/updatePost|updatePage|posts\.update|pages\.update|comments\.delete|comments\.approve/.test(block));
 });
