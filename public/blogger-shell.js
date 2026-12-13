@@ -65,7 +65,7 @@
     workspace.className='bc-workspace';
     const top=document.createElement('div');
     top.className='bc-topbar';
-    const label=items.find(item=>item.match(path))?.label||
+    const label=path==='/editorial-create.html'?'Criação com Claude':items.find(item=>item.match(path))?.label||
       nativeItems.find(item=>item.match?.(path))?.label||
       (path==='/blogger-settings.html'?'Configurações originais':path==='/corrections-center.html'?'Central Editorial':path==='/editorial-create.html'?'Criação com Claude':'Painel Blogger');
     top.innerHTML='<button class="bc-menu" type="button" aria-label="Abrir menu com painel Blogger original" aria-expanded="false">☰ Menu</button><div class="bc-context"><strong>'+label+'</strong><br>Central editorial Blogger</div><div class="bc-context">SEO Intelligence</div>';
