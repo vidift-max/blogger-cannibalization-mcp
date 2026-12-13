@@ -18,9 +18,14 @@ test('SEO Intelligence and original Blogger menus are separate, ordered and tabl
     assert.ok(shell.includes(label), 'missing Editorial Central submenu: ' + label);
   }
   assert.ok(shell.includes('Painel Blogger original'));
+  assert.ok(shell.includes('Artigos · SEO') === false, 'SEO workspace retains concise Artigos label under its own heading');
+  assert.ok(shell.includes("label:'Artigos',icon:'▤',match:p=>p==='/articles.html'"));
+  assert.ok(shell.includes("label:'Páginas',icon:'▧',match:p=>p==='/pages.html'"));
+  assert.ok(shell.includes("window.open(link.href,'bloggerOriginal')"), 'native destinations must reuse one Blogger tab');
+  assert.ok(shell.includes('data-bc-original-link aria-disabled="true"'), 'native links stay disabled until the active blog is resolved');
   assert.ok(shell.includes('Áreas originais do Blogger'));
   assert.ok(shell.includes('bc-nav-divider'));
-  const nativeOrder = ['Artigos','Estatísticas','Comentários','Ganhos','Páginas','Esquema e gadgets','Tema','Configurações','HTML/XML raiz','Ver blog'];
+  const nativeOrder = ['Artigos','Estatísticas','Comentários','Ganhos','Páginas','Esquema e gadgets','Tema','HTML/XML raiz','Configurações','Ver blog'];
   const nativeStart = shell.indexOf("const nativeItems = [");
   const nativeEnd = shell.indexOf("const shell=", nativeStart);
   const native = shell.slice(nativeStart, nativeEnd);
@@ -37,6 +42,7 @@ test('SEO Intelligence and original Blogger menus are separate, ordered and tabl
   assert.ok(shell.includes('data.selectedBlogId'));
   assert.ok(!shell.includes("fetch('/api/blogs'"), 'navigation must not refresh the full Blogger account catalog');
   assert.ok(shell.includes("document.querySelectorAll('[data-bc-blogger-route]')"));
+  assert.ok(shell.includes("submenu:[{href:'#',label:'HTML/XML raiz'"), 'HTML/XML editor belongs under Theme, not as a primary Blogger section');
   const css = await read('../public/blogger-shell.css');
   assert.match(css, /grid-template-columns:minmax\(0,1fr\)/);
 });
