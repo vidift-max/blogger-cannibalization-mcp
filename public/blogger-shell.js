@@ -28,8 +28,9 @@
       {href:'https://www.blogger.com/',label:'Comentários',icon:'▤',external:true,bloggerRoute:'comments',hint:'Abre os comentários do Blogger selecionado.'},
       {href:'https://www.blogger.com/',label:'Ganhos',icon:'＄',external:true,bloggerRoute:'earnings',hint:'Abre a área de ganhos do Blogger selecionado.'},
       {href:'https://www.blogger.com/',label:'Esquema e gadgets',icon:'▦',external:true,bloggerRoute:'layout',hint:'Abre o esquema e os gadgets do Blogger selecionado.'},
+      {href:'https://www.blogger.com/',label:'Tema (Blogger)',icon:'◈',external:true,bloggerRoute:'theme',hint:'Abre a área de temas do Blogger selecionado.'},
       {href:'https://www.blogger.com/',label:'Configurações originais',icon:'⚙',external:true,bloggerRoute:'settings',hint:'Abre as configurações originais do Blogger selecionado.'},
-      {href:'https://www.blogger.com/',label:'HTML/XML raiz',icon:'&lt;/&gt;',external:true,bloggerRoute:'theme',hint:'Abre o editor de tema HTML/XML do Blogger selecionado.'},
+      {href:'https://www.blogger.com/',label:'HTML/XML raiz',icon:'&lt;/&gt;',external:true,bloggerRoute:'theme-html',hint:'Abre o editor de tema HTML/XML do Blogger selecionado.'},
       {href:'#',label:'Ver blog',icon:'↗',activeBlog:true}
     ];
     const shell=document.createElement('div');
@@ -92,7 +93,7 @@
             if(/^\d+$/.test(bloggerId)){
               const routes={
                 posts:'posts',pages:'pages',stats:'stats/week',comments:'comments',
-                earnings:'earnings',layout:'layout',settings:'settings',theme:'themes/edit'
+                earnings:'earnings',layout:'layout',theme:'themes',settings:'settings','theme-html':'themes/edit'
               };
               sidebar.querySelectorAll('[data-bc-blogger-route]').forEach(link=>{
                 const route=routes[link.dataset.bcBloggerRoute];
