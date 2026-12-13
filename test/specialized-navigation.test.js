@@ -2,18 +2,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-test('main navigation separates editorial, technical, and correction workflows', async () => {
+test('advanced editorial and technical tools remain reachable beneath the compact primary menu', async () => {
   const shell = await readFile(new URL('../public/blogger-shell.js', import.meta.url), 'utf8');
-  for (const label of ['Inteligência Editorial', 'Inteligência Técnica', 'Central de Correções']) {
-    assert.ok(shell.includes("label:'" + label + "'"), 'missing navigation group: ' + label);
+  for (const label of ['Visão geral','Artigos','Páginas','Central Editorial','Tema','Configurações']) {
+    assert.ok(shell.includes("label:'" + label + "'"), 'missing primary navigation item: ' + label);
   }
-  assert.ok(shell.includes('/articles.html#auditTitle'));
-  assert.ok(shell.includes('/pages.html#auditTitle'));
-  assert.ok(shell.includes('/analysis.html#feedMonitorCard'));
-  assert.ok(shell.includes('/theme.html#themeAudit'));
-  assert.ok(shell.includes('/theme.html#html-root'));
-  assert.ok(shell.includes('/blogger-settings.html'));
-  assert.ok(shell.includes('/proposals.html'));
+  for (const path of [
+    '/articles.html#auditTitle','/pages.html#auditTitle','/analysis.html#feedMonitorCard',
+    '/theme.html#themeAudit','/theme.html#html-root','/domain-guide.html',
+    '/blogger-settings.html','/proposals.html','/performance.html','/indexing.html'
+  ]) assert.ok(shell.includes(path), 'missing specialized destination: ' + path);
+  for (const label of ['Criação com Claude','Biblioteca de arquiteturas','Histórico de rascunhos','Central de Correções']) {
+    assert.ok(shell.includes(label), 'missing Central Editorial destination: ' + label);
+  }
 });
 
 test('specialized navigation targets existing tablet-friendly sections', async () => {
