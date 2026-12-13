@@ -254,6 +254,7 @@
       persistedSelectedBlogId = selectedBlogId;
       await refreshFeedMonitor();
       await loadResearchSessionHistory();
+      await loadEditorialDrafts();
     } catch (error) {
       $('blogSelect').value = persistedSelectedBlogId || '';
       $('feedMonitorStatus').textContent = error.message +
@@ -318,6 +319,7 @@
       }
     } catch { $('packageStatus').textContent = 'Não foi possível carregar os blogs. Atualize a página e tente novamente.'; }
     await refreshFeedMonitor();
+    await loadEditorialDrafts();
   }
   function safeCatalogUrl(value) {
     try {
