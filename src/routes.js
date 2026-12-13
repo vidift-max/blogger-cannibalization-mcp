@@ -2716,7 +2716,7 @@ router.post('/audit/on-page', currentUser, requireCsrf, async (req, res, next) =
     const saved={
       blog:{id:owned.rows[0].id,name:owned.rows[0].name,url:owned.rows[0].url},
       generatedAt:new Date().toISOString(),contentHash,contentType,
-      engine:'deterministic_professional_audit_v2',readOnly:true,...report
+      engine:'deterministic_professional_audit_v2',readOnly: true,...report
     };
     await query('INSERT INTO analysis_runs(user_id,blog_id,result) VALUES($1,$2,$3)',[req.user.id,blogId,JSON.stringify(saved)]);
     await audit(req.user.id,'professional_content_audit_completed',{
