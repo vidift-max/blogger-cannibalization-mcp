@@ -141,15 +141,12 @@ test('Editorial Center routes static-page findings to the matching individual pa
 });
 
 
-test('article batch preparation excludes static pages and offers their individual correction links', async () => {
+test('Editorial Center no longer creates correction batches and keeps individual page correction routing', async () => {
   const script = await read('../public/corrections-center.js');
-  const start = script.indexOf('  async function createReviewBatch(){');
-  const end = script.indexOf('  function downloadPlan(){', start);
-  const block = script.slice(start, end);
-  assert.ok(block.includes("chosen.filter(item=>item.contentType==='article')"));
-  assert.ok(block.includes("chosen.filter(item=>item.contentType==='page')"));
-  assert.ok(block.includes('if(!articleItems.length)'));
-  assert.ok(block.includes("target.searchParams.set('pageUrl',item.url)"));
-  assert.ok(block.includes('articleItems.map(item=>item.url)'));
-  assert.ok(!block.includes('chosen.map(item=>item.url)'));
+  assert.ok(!script.includes('createReviewBatch'));
+  assert.ok(!script.includes('/prepare-batch'));
+  assert.ok(!script.includes('correction-batches'));
+  assert.ok(script.includes("if(item.contentType==='page')"));
+  assert.ok(script.includes("target.searchParams.set('pageUrl',item.url)"));
+  assert.ok(script.includes("editor.textContent='Abrir correção individual desta página'"));
 });
