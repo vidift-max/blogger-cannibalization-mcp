@@ -91,7 +91,7 @@
             const bloggerId=String(blog?.blogger_blog_id||'');
             if(/^\d+$/.test(bloggerId)){
               const routes={
-                posts:'posts',pages:'pages',stats:'stats',comments:'comments',
+                posts:'posts',pages:'pages',stats:'stats/week',comments:'comments',
                 earnings:'earnings',layout:'layout',settings:'settings',theme:'themes/edit'
               };
               sidebar.querySelectorAll('[data-bc-blogger-route]').forEach(link=>{
