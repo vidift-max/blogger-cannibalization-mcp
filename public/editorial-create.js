@@ -499,8 +499,24 @@
     let sources = [];
     try {
       const rawSources = $('researchSources').value.trim();
-      sources = rawSources ? JSON.parse(rawSources) : [];
-      if (!Array.isArray(sources)) throw new Error('O campo de fontes precisa conter uma lista JSON.');
+      if (rawSources) {
+        // Aceita tanto a lista JSON estruturada quanto uma URL HTTPS por linha.
+        // Isso evita exigir que usuários do tablet escrevam JSON manualmente.
+        if (rawSources.startsWith('[')) {
+          sources = JSON.parse(rawSources);
+          if (!Array.isArray(sources)) throw new Error('O campo de fontes precisa conter uma lista.');
+        } else {
+          const urls = rawSources.split(/\\r?\\n/).map(value => value.trim()).filter(Boolean);
+          if (urls.length > 20) throw new Error('Informe no máximo 20 fontes.');
+          sources = urls.map(value => {
+            let parsed;
+            try { parsed = new URL(value); } catch { throw new Error('Endereço inválido: ' + value); }
+            if (parsed.protocol !== 'https:') throw new Error('Use somente endereços HTTPS: ' + value);
+            return { title: parsed.hostname, publisher: parsed.hostname.replace(/^www\\./, ''), url: parsed.href };
+          });
+        }
+        if (sources.length > 20) throw new Error('Informe no máximo 20 fontes.');
+      }
     } catch (error) {
       $('packageStatus').textContent = 'Fontes em formato inválido: ' + error.message;
       return;
