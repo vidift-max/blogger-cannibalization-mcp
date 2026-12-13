@@ -1811,7 +1811,9 @@ router.post('/editorial/validate-claude-response', currentUser, requireCsrf, asy
          FROM editorial_drafts d
          LEFT JOIN editorial_asset_library_versions a
            ON a.id=d.asset_library_version_id AND a.user_id=d.user_id
-         WHERE d.id=$1 AND d.user_id=$2`,
+         WHERE d.id=$1 AND d.user_id=$2
+          AND d.blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$2 LIMIT 1)
+         AND d.blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$2 LIMIT 1)`,
         [draftId, req.user.id]
       );
       if (!pinned.rowCount) return res.status(404).json({ error: 'editorial_draft_not_found' });
