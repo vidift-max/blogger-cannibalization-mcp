@@ -164,24 +164,21 @@ test('theme page exposes layout/gadgets and root HTML/XML without pretending the
 });
 
 
-test('Blogger-native panel keeps article, page and statistics workspaces integrated and native tools linked safely', async () => {
+test('original Blogger panel routes every native area to the selected Blogger', async () => {
   const shell = await read('../public/blogger-shell.js');
-  assert.ok(shell.includes("label:'Artigos (Blogger)'"));
-  assert.ok(shell.includes("label:'Páginas (Blogger)'"));
-  assert.ok(shell.includes("label:'Estatísticas'"));
-  assert.ok(shell.includes("href:'/articles.html#bloggerViews'"));
-  for (const route of ['comments','earnings','layout','theme','settings','theme-html']) {
+  for (const route of ['posts','stats','comments','earnings','pages','layout','theme','settings','theme-html']) {
     assert.ok(shell.includes("bloggerRoute:'" + route + "'"), 'missing Blogger-native shortcut: ' + route);
   }
+  assert.ok(shell.includes("posts:'posts'"));
+  assert.ok(shell.includes("stats:'stats/week'"));
   assert.ok(shell.includes("comments:'comments'"));
   assert.ok(shell.includes("earnings:'earnings'"));
   assert.ok(shell.includes("theme:'themes'"));
   assert.ok(shell.includes("'theme-html':'themes/edit'"));
   assert.ok(shell.includes("data-bc-blogger-route"));
-  assert.ok(shell.includes("label:'Configurações originais'"));
+  assert.ok(shell.includes("label:'Configurações'"));
   assert.ok(shell.includes("label:'Ver blog'"));
 });
-
 
 test('ZIP import and correction batch controls are removed from the direct Blogger editorial workflow', async () => {
   const [analysis, center, centerScript, settings] = await Promise.all([
