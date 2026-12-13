@@ -51,7 +51,14 @@ function imagesWithoutAlt(html) {
  * Read-only content checks. Length thresholds are conservative review signals, not
  * Google ranking rules. Legal/contact pages are not forced to use editorial conventions.
  */
-export function analyzeOnPageSeo(items, blogUrl) {
+export function analyzeOnPageSeo(items, blogUrl, profile = {}) {
+  const profileContext = {
+    language: profile.language || 'undetermined',
+    niche: profile.niche || 'undetermined',
+    audience: profile.audience || 'a confirmar',
+    purpose: profile.purpose || 'a confirmar',
+    confirmedFields: Array.isArray(profile.confirmed_fields) ? profile.confirmed_fields : []
+  };
   let blogHost = '';
   try { blogHost = new URL(blogUrl).hostname.toLowerCase().replace(/^www\./, ''); } catch {}
   const safeItems = Array.isArray(items) ? items : [];
@@ -156,6 +163,7 @@ export function analyzeOnPageSeo(items, blogUrl) {
       url: item.url || '',
       wordCount: words,
       issueCount: issues.length,
+      profileContext,
       issues
     });
   }
@@ -165,6 +173,7 @@ export function analyzeOnPageSeo(items, blogUrl) {
     articles: results.filter(item => item.contentType === 'article').length,
     pages: results.filter(item => item.contentType === 'page').length,
     issueCount: results.reduce((sum,item)=>sum+item.issueCount,0),
+    profileContext,
     results
   };
 }

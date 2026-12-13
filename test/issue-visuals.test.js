@@ -32,9 +32,21 @@ test('a document is green only after all findings are verified or a completed au
 });
 
 
-test('editorial evidence snippets receive their own pending visual marker', async () => {
+test('editorial evidence snippets share verified lifecycle state and the global marker cap', async () => {
   const ui = await read('../public/corrections-center.js');
-  assert.match(ui, /BloggerIssueVisuals\.mark\(snippet,\{id:item\.key\+'\:evidence\:'\+index,state:'pending'/);
-  assert.match(ui, /Trecho de evidência pendente de correção e verificação/);
-  assert.doesNotMatch(ui, /mark\(snippet,\{[^}]*state:'resolved'/);
+  assert.ok(ui.includes("BloggerIssueVisuals.mark(snippet,{id:item.key+':evidence:'+index,state:lifecycleState"));
+  assert.ok(ui.includes("Trecho de evidência '+(lifecycleState==='resolved'"));
+  assert.match(ui, /markerCount<5/);
+});
+
+test('issue markers are accessible buttons and open a floating detail panel',async()=>{
+ const [script,css,ui]=await Promise.all([read('../public/issue-visuals.js'),read('../public/blogger-shell.css'),read('../public/corrections-center.js')]);
+ assert.match(script,/dot\.type='button'/);
+ assert.match(script,/addEventListener\('click'/);
+ assert.match(script,/role','dialog'/);
+ assert.match(script,/bc:issue-open/);
+ assert.match(css,/\.bc-issue-panel/);
+ assert.match(ui,/markerCount<5\)\{window\.BloggerIssueVisuals\.mark/);
+ assert.match(ui,/reason:lifecycleState==='resolved'/);
+ assert.match(ui,/action:item\.action,url:item\.url/);
 });

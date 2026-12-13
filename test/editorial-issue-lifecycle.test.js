@@ -1,0 +1,65 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const read=path=>readFile(new URL(path,import.meta.url),'utf8');
+
+test('editorial issue lifecycle is tenant and selected-blog scoped',async()=>{
+ const [migration,routes]=await Promise.all([
+  read('../db/migrations/033_editorial_issue_states.sql'),
+  read('../src/routes.js')
+ ]);
+ assert.match(migration,/PRIMARY KEY/);
+ assert.match(migration,/FOREIGN KEY \(blog_id,user_id\) REFERENCES blogs\(id,user_id\)/);
+ assert.match(migration,/UNIQUE\(user_id,blog_id,document_type,document_id,issue_code,source\)/);
+ assert.match(routes,/router\.get\('\/blogs\/:blogId\/issues'/);
+ assert.match(routes,/requireSelectedProfileBlog\(req,res\)/);
+ assert.match(routes,/state='resolved',resolved_at=now\(\),verified_at=now\(\)/);
+ assert.match(routes,/state='pending',evidence=EXCLUDED\.evidence/);
+ assert.match(routes,/document_type=ANY\(\$3::text\[\]\)/);
+});
+
+test('a new complete audit reopens recurring issues and resolves absent findings only for audited documents',async()=>{
+ const routes=await read('../src/routes.js');
+ const start=routes.indexOf('async function persistEditorialIssueStates');
+ const end=routes.indexOf("router.get('/blogs/:blogId/issues'",start);
+ const block=routes.slice(start,end);
+ assert.ok(start>=0&&end>start);
+ assert.match(block,/ON CONFLICT\(user_id,blog_id,document_type,document_id,issue_code,source\) DO UPDATE SET/);
+ assert.match(block,/state='pending'/);
+ assert.match(block,/resolved_at=NULL,verified_at=NULL/);
+ assert.match(block,/EXISTS\([\s\S]*auditedDocuments|EXISTS\([\s\S]*jsonb_to_recordset/);
+ assert.match(block,/NOT EXISTS\([\s\S]*issue_code/);
+});
+
+test('correction center displays verified issues in green and caps all visible markers',async()=>{
+ const [center,visuals]=await Promise.all([read('../public/corrections-center.js'),read('../public/issue-visuals.js')]);
+ assert.match(center,/\/api\/blogs\/'.*'\/issues'/);
+ assert.match(center,/Correções verificadas/);
+ assert.match(center,/state:'resolved'/);
+ assert.match(center,/markerCount<5/);
+ assert.match(center,/Mostrar todas as/);
+ assert.match(visuals,/bc-issue-panel/);
+ assert.match(visuals,/dot\.type='button'/);
+});
+
+test('automatic Blogger apply triggers a second full audit before green status',async()=>{
+ const html=await read('../public/professional-audit.html');
+ assert.match(html,/verifyAfterApply\(\)/);
+ assert.match(html,/api\('\/audit\/on-page'/);
+ assert.match(html,/api\('\/audit\/latest/);
+ assert.match(html,/Todos os alertas desta auditoria foram resolvidos/);
+ assert.match(html,/O documento continua vermelho/);
+ assert.match(html,/setDocumentState\(card,remaining\.map/);
+});
+
+test('article and page cannibalization are compared separately with cross-format hints kept distinct',async()=>{
+ const routes=await read('../src/routes.js');
+ assert.match(routes,/attachSameTypeCannibalizationIssues\(articleReport,articles\.rows,'article'\)/);
+ assert.match(routes,/attachSameTypeCannibalizationIssues\(pageReport,pages\.rows,'page'\)/);
+ assert.match(routes,/const articleFindings=allFindings\.filter/);
+ assert.match(routes,/const pageFindings=allFindings\.filter/);
+ assert.match(routes,/const crossTypeFindings=allFindings\.filter/);
+ assert.match(routes,/crossTypeFindings,/);
+ assert.match(routes,/source='editorial_audit'/);
+});

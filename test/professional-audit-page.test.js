@@ -19,7 +19,7 @@ test('professional audit page wires provider choice to saved manual AI review', 
 });
 
 test('correction actions create proposals but do not auto-publish', () => {
-  assert.match(html, /Corrigir automaticamente/);
+  assert.match(html, /Preparar correção automática segura/);
   assert.match(html, /Salvar proposta com backup SHA-256/);
   assert.match(html, /nada foi publicado no Blogger/i);
 });

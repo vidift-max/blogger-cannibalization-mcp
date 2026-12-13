@@ -7,9 +7,11 @@ const read = path => readFile(new URL(path, import.meta.url), 'utf8');
 
 test('existing five workspace areas remain above a separated Blogger-native section', async () => {
   const shell = await read('../public/blogger-shell.js');
-  const labels = ['Visão geral', 'Artigos', 'Páginas', 'Central Editorial', 'Tema', 'Configurações'];
+  const labels = ['Visão geral','Central Editorial','Inteligência Editorial','Inteligência Técnica','Central de Correções','Google PageSpeed','Google Search Console','Monetização e AdSense','Configurações'];
   for (const label of labels) assert.ok(shell.includes(`label:'${label}'`), `missing primary nav item: ${label}`);
-  assert.ok(shell.indexOf("label:'Central Editorial'") < shell.indexOf("label:'Tema'"), 'Central Editorial must appear between Pages and Theme');
+  assert.ok(shell.indexOf("label:'Central Editorial'") < shell.indexOf("label:'Inteligência Editorial'"), 'Central Editorial must precede specialized analysis');
+  assert.ok(shell.indexOf("label:'Inteligência Editorial'") < shell.indexOf("label:'Inteligência Técnica'"));
+  assert.ok(shell.indexOf("label:'Inteligência Técnica'") < shell.indexOf("label:'Central de Correções'"));
   assert.ok(shell.includes('Painel Blogger original'));
   assert.ok(shell.includes('Áreas originais do Blogger'));
   assert.ok(shell.includes('bc-nav-divider'));
@@ -158,12 +160,15 @@ test('theme page exposes layout/gadgets and root HTML/XML without pretending the
 });
 
 
-test('Blogger-native statistics opens the official Blogger panel instead of a local analytics shortcut', async () => {
+test('Blogger-native panel keeps article, page and statistics workspaces integrated and native tools linked safely', async () => {
   const shell = await read('../public/blogger-shell.js');
-  for (const route of ['posts','pages','stats','comments','earnings','layout','theme','settings','theme-html']) {
-    assert.ok(shell.includes("bloggerRoute:'" + route + "'"), 'missing direct Blogger route: ' + route);
+  assert.ok(shell.includes("label:'Artigos (Blogger)'"));
+  assert.ok(shell.includes("label:'Páginas (Blogger)'"));
+  assert.ok(shell.includes("label:'Estatísticas'"));
+  assert.ok(shell.includes("href:'/articles.html#bloggerViews'"));
+  for (const route of ['comments','earnings','layout','theme','settings','theme-html']) {
+    assert.ok(shell.includes("bloggerRoute:'" + route + "'"), 'missing Blogger-native shortcut: ' + route);
   }
-  assert.ok(shell.includes("stats:'stats/week'"));
   assert.ok(shell.includes("comments:'comments'"));
   assert.ok(shell.includes("earnings:'earnings'"));
   assert.ok(shell.includes("theme:'themes'"));

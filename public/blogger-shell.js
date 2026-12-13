@@ -15,22 +15,32 @@
     const path = location.pathname;
     const items = [
       {href:'/',label:'Visão geral',icon:'▦',match:p=>p==='/'||p==='/index.html'},
-      {href:'/editorial-create.html',label:'Central Editorial',icon:'◉',match:p=>p==='/editorial-create.html'},
-      {href:'/corrections-center.html',label:'Auditoria SEO',icon:'⌕',match:p=>['/corrections-center.html','/corrections.html','/analysis.html','/proposals.html','/professional-audit.html','/page-corrections.html'].includes(p)},
-      {href:'/performance.html',label:'Google PageSpeed',icon:'◷',match:p=>p==='/performance.html'},
-      {href:'/indexing.html',label:'Google Search Console',icon:'◎',match:p=>p==='/indexing.html'},
-      {href:'/indexing.html#adsenseMonitoringToggle',label:'Monetização e AdSense',icon:'＄',match:p=>p==='/indexing.html'&&location.hash==='#adsenseMonitoringToggle'},
-      {href:'/settings.html',label:'Configurações',icon:'⚙',match:p=>p==='/settings.html'}
+      {href:'/editorial-create.html',label:'Central Editorial',icon:'◉',match:p=>p==='/editorial-create.html',
+        submenu:[['/editorial-create.html','Criação com Claude'],['/editorial-create.html#htmlArchitectureLibrary','Biblioteca de arquiteturas'],['/editorial-create.html#editorialDraftList','Histórico de rascunhos']]},
+      {href:'/corrections-center.html',label:'Inteligência Editorial',icon:'⌕',match:p=>['/analysis.html','/professional-audit.html','/cross-blog-analysis.html'].includes(p),
+        submenu:[['/articles.html#auditTitle','Análise profunda de artigos'],['/pages.html#auditTitle','Análise específica de páginas'],['/analysis.html','Canibalização e oportunidades'],['/analysis.html#feedMonitorCard','Monitoramento do feed']]},
+      {href:'/theme.html',label:'Inteligência Técnica',icon:'⌘',match:p=>p==='/theme.html'||p==='/blogger-settings.html',
+        submenu:[['/theme.html#themeAudit','Auditoria de tema e estrutura'],['/theme.html#html-root','HTML/XML raiz'],['/domain-guide.html','Assistente de domínio e HTTPS'],['/blogger-settings.html','Configurações do Blogger']]},
+      {href:'/corrections-center.html',label:'Central de Correções',icon:'✓',match:p=>['/corrections-center.html','/corrections.html','/proposals.html','/page-corrections.html'].includes(p),
+        submenu:[['/corrections-center.html','Problemas identificados'],['/proposals.html','Propostas, aprovações e backups'],['/page-corrections.html','Correções de páginas']]},
+      {href:'/performance.html',label:'Google PageSpeed',icon:'◷',match:p=>p==='/performance.html',
+        submenu:[['/performance.html#mobileRun','Análise para celular'],['/performance.html#desktopRun','Análise para computador']]},
+      {href:'/indexing.html',label:'Google Search Console',icon:'◎',match:p=>p==='/indexing.html',
+        submenu:[['/indexing.html','Visão de indexação'],['/indexing.html#inspectButton','Inspeção de URL'],['/indexing.html#sitemapButton','Sitemap e rastreamento']]},
+      {href:'/indexing.html#adsenseMonitoringToggle',label:'Monetização e AdSense',icon:'＄',match:p=>p==='/indexing.html'&&location.hash.startsWith('#adsense'),
+        submenu:[['/indexing.html#adsenseMonitoringToggle','Monitoramento AdSense'],['/indexing.html#adsenseSafeModeToggle','Modo de segurança']]},
+      {href:'/settings.html',label:'Configurações',icon:'⚙',match:p=>p==='/settings.html'||p==='/blog-profile.html',
+        submenu:[['/settings.html','Preferências e integrações'],['/blog-profile.html','Perfil global do blog'],['/blogger-settings.html','Configurações do Blogger']]}
     ];
     const nativeItems = [
-      {href:'/articles.html',label:'Artigos',icon:'▤',match:p=>p==='/articles.html',hint:'Gerencia os artigos do blog ativo dentro da plataforma.'},
+      {href:'/articles.html',label:'Artigos (Blogger)',icon:'▤',match:p=>p==='/articles.html',hint:'Gerencia os artigos do blog ativo dentro da plataforma.'},
       {href:'/articles.html#bloggerViews',label:'Estatísticas',icon:'▥',match:p=>p==='/articles.html'&&location.hash==='#bloggerViews',hint:'Exibe as visualizações do blog ativo.'},
       {href:'https://www.blogger.com/',label:'Comentários',icon:'▤',external:true,bloggerRoute:'comments',hint:'Abre os comentários do Blogger selecionado.'},
       {href:'https://www.blogger.com/',label:'Ganhos',icon:'＄',external:true,bloggerRoute:'earnings',hint:'Abre a área de ganhos do Blogger selecionado.'},
-      {href:'/pages.html',label:'Páginas',icon:'▧',match:p=>p==='/pages.html',hint:'Gerencia as páginas do blog ativo dentro da plataforma.'},
+      {href:'/pages.html',label:'Páginas (Blogger)',icon:'▧',match:p=>p==='/pages.html',hint:'Gerencia as páginas do blog ativo dentro da plataforma.'},
       {href:'https://www.blogger.com/',label:'Esquema e gadgets',icon:'▦',external:true,bloggerRoute:'layout',hint:'Abre o esquema e os gadgets do Blogger selecionado.'},
-      {href:'https://www.blogger.com/',label:'Tema',icon:'◈',external:true,bloggerRoute:'theme',hint:'Abre a área de temas do Blogger selecionado.'},
-      {href:'https://www.blogger.com/',label:'Configurações do Blogger',icon:'⚙',external:true,bloggerRoute:'settings',hint:'Abre as configurações originais do Blogger selecionado.'},
+      {href:'https://www.blogger.com/',label:'Tema (Blogger)',icon:'◈',external:true,bloggerRoute:'theme',hint:'Abre a área de temas do Blogger selecionado.'},
+      {href:'https://www.blogger.com/',label:'Configurações originais',icon:'⚙',external:true,bloggerRoute:'settings',hint:'Abre as configurações originais do Blogger selecionado.'},
       {href:'https://www.blogger.com/',label:'HTML/XML raiz',icon:'&lt;/&gt;',external:true,bloggerRoute:'theme-html',hint:'Abre o editor de tema HTML/XML do Blogger selecionado.'},
       {href:'#',label:'Ver blog',icon:'↗',activeBlog:true}
     ];
@@ -60,15 +70,11 @@
       '<div class="bc-caption">Blogger SEO Intelligence</div>'+
       '<nav class="bc-nav" aria-label="Menu principal SEO Intelligence">'+
       items.map(item=>'<a href="'+item.href+'" '+(item.match(path)?'aria-current="page"':'')+'><span class="bc-nav-icon">'+item.icon+'</span><span>'+item.label+'</span></a>'+
-        (item.label==='Central Editorial'?'<div class="bc-subnav" aria-label="Opções da Central Editorial"><a href="/editorial-create.html">Criação com Claude</a><a href="/editorial-create.html#htmlArchitectureLibrary">Biblioteca de arquiteturas</a><a href="/editorial-create.html#editorialDraftList">Histórico de rascunhos</a></div>':'')+
-        (item.label==='Auditoria SEO'?'<div class="bc-subnav" aria-label="Ferramentas de Auditoria SEO"><a href="/articles.html#auditTitle">Auditoria de artigos</a><a href="/pages.html#auditTitle">Auditoria de páginas</a><a href="/corrections-center.html">Problemas e correções</a><a href="/proposals.html">Propostas e aprovações</a></div>':'')+
-        (item.label==='Google PageSpeed'?'<div class="bc-subnav" aria-label="Ferramentas do Google PageSpeed"><a href="/performance.html#mobileRun">Análise para celular</a><a href="/performance.html#desktopRun">Análise para computador</a></div>':'')+
-        (item.label==='Google Search Console'?'<div class="bc-subnav" aria-label="Ferramentas do Google Search Console"><a href="/indexing.html">Visão de indexação</a><a href="/indexing.html#inspectButton">Inspeção de URL</a><a href="/indexing.html#sitemapButton">Sitemap e rastreamento</a></div>':'')+
-        (item.label==='Monetização e AdSense'?'<div class="bc-subnav" aria-label="Ferramentas de Monetização e AdSense"><a href="/indexing.html#adsenseMonitoringToggle">Monitoramento AdSense</a><a href="/indexing.html#adsenseSafeModeToggle">Modo de segurança</a></div>':'')
+        (item.submenu?'<div class="bc-subnav" aria-label="Opções de '+item.label+'">'+item.submenu.map(([href,label])=>'<a href="'+href+'">'+label+'</a>').join('')+'</div>':'')
       ).join('')+
       '</nav><div class="bc-nav-divider" role="separator"></div>'+
-      '<div class="bc-caption">Painel integrado do Blogger</div>'+
-      '<nav class="bc-nav" aria-label="Painel integrado do Blogger">'+nativeItems.map(linkMarkup).join('')+'</nav>'+
+      '<div class="bc-caption">Painel Blogger original</div>'+
+      '<nav class="bc-nav" aria-label="Áreas originais do Blogger">'+nativeItems.map(linkMarkup).join('')+'</nav>'+
       '<div class="bc-nav-divider" role="separator"></div>'+
       '<div class="bc-sidebar-note">As áreas do Blogger que ainda dependem da interface oficial estão identificadas como atalhos externos. Estamos preparando a integração interna por etapas. Nenhum conteúdo é alterado ou publicado sem autorização.</div>';
     const workspace=document.createElement('div');
@@ -86,6 +92,11 @@
     workspace.append(top,area);
     area.append(content);
 
+    const profileStatus=document.createElement('span');
+    profileStatus.className='bc-profile-status';
+    profileStatus.setAttribute('role','status');
+    profileStatus.setAttribute('aria-live','polite');
+    top.append(profileStatus);
     const activeBlogLink=sidebar.querySelector('[data-bc-active-blog]');
     if(activeBlogLink){
       fetch('/api/integrations/corrections/blogs',{credentials:'same-origin',cache:'no-store'})
@@ -114,6 +125,32 @@
             activeBlogLink.rel='noopener noreferrer';
             activeBlogLink.removeAttribute('aria-disabled');
             activeBlogLink.title='Abrir '+(blog.name||'o blog')+' em uma nova aba';
+            const profileCsrf=()=>{const item=document.cookie.split('; ').find(value=>value.startsWith('csrf='));return item?decodeURIComponent(item.slice(5)):'';};
+            const profileRequest=async(url,options={})=>{
+              const headers={...(options.headers||{})};
+              if(options.method&&options.method!=='GET')headers['x-csrf-token']=profileCsrf();
+              if(options.body)headers['content-type']='application/json';
+              const response=await fetch(url,{credentials:'same-origin',cache:'no-store',...options,headers});
+              const result=await response.json().catch(()=>({}));
+              if(!response.ok)throw new Error(result.message||result.error||'profile_setup_failed');
+              return result;
+            };
+            profileRequest('/api/blogs/'+encodeURIComponent(blog.id)+'/profile')
+              .then(async profile=>{
+                if(profile.profile){profileStatus.textContent='Perfil global do blog carregado';return;}
+                const setupKey='bc-profile-setup:'+String(blog.id);
+                if(sessionStorage.getItem(setupKey)==='attempted'){profileStatus.textContent='A preparação inicial já foi tentada nesta sessão. Se o perfil não apareceu, abra Configurações → Perfil global do blog para revisar e tentar novamente.';return;}
+                sessionStorage.setItem(setupKey,'attempted');
+                profileStatus.textContent='Preparando o perfil: sincronizando artigos e páginas…';
+                await profileRequest('/api/blogs/'+encodeURIComponent(blog.id)+'/sync',{method:'POST',body:'{}'});
+                const refreshedProfile=await profileRequest('/api/blogs/'+encodeURIComponent(blog.id)+'/profile');
+                if(!refreshedProfile.profile){
+                  profileStatus.textContent='Examinando idioma, nicho, público e conteúdo…';
+                  await profileRequest('/api/blogs/'+encodeURIComponent(blog.id)+'/profile/scan',{method:'POST',body:'{}'});
+                }
+                profileStatus.textContent='Perfil global criado. Revise e confirme em Configurações.';
+              })
+              .catch(error=>{profileStatus.textContent=error.message==='blog_profile_migration_pending'?'Atualização estrutural necessária para criar o perfil.':'Perfil ainda não preparado. Abra Configurações → Perfil global do blog para continuar.';});
           }else{
             activeBlogLink.title='Selecione um blog ativo na Visão geral para abrir o site.';
           }

@@ -25,8 +25,10 @@ import {
   updatePage
 } from './blogger.js';
 import { analyzePosts, analyzeCrossBlogPosts } from './analysis.js';
+import { inferBlogProfile } from './blog-profile.js';
 import { extractHeroImageUrl } from './hero-image.js';
 import { analyzeOnPageSeo } from './on-page-audit.js';
+import { analyzePageEditorialQuality } from './page-editorial-audit.js';
 import { proposeArticleCorrections, inspectAutomaticCorrectionCandidates } from './automatic-correction-rules.js';
 import { countChangedSections } from './diff-count.js';
 import { createBloggerSyncService } from './blogger-sync.js';
@@ -456,6 +458,57 @@ const bloggerSync = createBloggerSyncService({
   stripHtml
 });
 
+async function refreshGlobalBlogProfile(userId, blogId) {
+  try {
+    const blogResult=await query(
+      `SELECT id,name,url,blogger_blog_id FROM blogs WHERE id=$1 AND user_id=$2`,
+      [blogId,userId]);
+    if(!blogResult.rowCount)return {skipped:true,reason:'blog_not_owned'};
+    const blog=blogResult.rows[0];
+    const docs=await query(
+      `SELECT 'article:'||id::text AS id,title,
+              LEFT(COALESCE(NULLIF(content_text,''),content_html,''),6000) AS content_text,updated_at
+       FROM posts WHERE user_id=$1 AND blog_id=$2 AND availability_status='available'
+       UNION ALL
+       SELECT 'page:'||id::text AS id,title,
+              LEFT(COALESCE(NULLIF(content_text,''),content_html,''),6000) AS content_text,updated_at
+       FROM pages WHERE user_id=$1 AND blog_id=$2 AND availability_status='available'
+       ORDER BY id LIMIT 4001`,
+      [userId,blogId]);
+    if(docs.rowCount>4000)return {skipped:true,reason:'catalog_too_large'};
+    let metadata=blog;
+    try{
+      const auth=await authForUser(userId);
+      const detail=await google.blogger({version:'v3',auth}).blogs.get({blogId:blog.blogger_blog_id});
+      metadata={...blog,description:detail.data?.description||'',locale:detail.data?.locale||null};
+    }catch(error){console.warn('[blog-profile-metadata-unavailable]',error?.code||error?.message||'unknown');}
+    const inferred=inferBlogProfile(docs.rows,metadata);
+    const fingerprint=sha256(docs.rows.map(item=>[
+      item.id,item.title||'',item.updated_at?new Date(item.updated_at).toISOString():'',
+      sha256(String(item.content_text||''))
+    ].join('|')).join('\n'));
+    await query(
+      `INSERT INTO editorial_blog_profiles
+        (user_id,blog_id,detected_profile,evidence,source_fingerprint,scan_status,confidence,scanned_documents,last_scanned_at)
+       VALUES($1,$2,$3::jsonb,$4::jsonb,$5,$6,$7,$8,now())
+       ON CONFLICT(user_id,blog_id) DO UPDATE SET
+         detected_profile=EXCLUDED.detected_profile,evidence=EXCLUDED.evidence,
+         source_fingerprint=EXCLUDED.source_fingerprint,scan_status=EXCLUDED.scan_status,
+         confidence=EXCLUDED.confidence,scanned_documents=EXCLUDED.scanned_documents,
+         last_scanned_at=now(),updated_at=now()`,
+      [userId,blogId,JSON.stringify(inferred),JSON.stringify(inferred.evidence),fingerprint,
+       docs.rowCount?'ready':'partial',inferred.confidence,docs.rowCount]);
+    await audit(userId,'editorial_blog_profile_refreshed',{
+      blogId:String(blogId),documents:docs.rowCount,language:inferred.language,niche:inferred.niche
+    });
+    return {ok:true,documents:docs.rowCount,profile:inferred};
+  }catch(error){
+    if(error?.code==='42P01')return {skipped:true,reason:'profile_migration_pending'};
+    console.warn('[blog-profile-refresh-failed]',error?.code||error?.message||'unknown');
+    return {skipped:true,reason:'profile_refresh_failed'};
+  }
+}
+
 export async function refreshBloggerCatalog(userId, bloggerBlogId = null) {
   // Every sync path, including MCP and manual single-blog sync, must obey
   // the account's persisted single-Blogger selection.
@@ -483,6 +536,7 @@ export async function refreshBloggerCatalog(userId, bloggerBlogId = null) {
     return { skipped: true, reason: 'selected_blog_mismatch', successful_blogs: 0, failed_blogs: 0 };
   }
   const result = await bloggerSync.syncBlog(userId, selectedBlog.blogger_blog_id);
+  await refreshGlobalBlogProfile(userId, selectedBlog.id);
   await runEnabledFeedChecks(userId, selectedBlog.id);
   return result;
 }
@@ -2432,9 +2486,10 @@ router.get('/audit/latest', currentUser, async (req, res, next) => {
     const latest = await query(
       `SELECT result FROM analysis_runs
        WHERE user_id=$1 AND blog_id=$2
-         AND result->>'engine'='deterministic_professional_audit'
+         AND result->>'engine' IN ('deterministic_professional_audit','deterministic_professional_audit_v2')
+         AND ($3::text IS NULL OR result->>'contentType'=$3 OR result->>'contentType' IS NULL)
        ORDER BY id DESC LIMIT 1`,
-      [req.user.id, blogId]
+      [req.user.id, blogId, req.query.contentType === 'article' || req.query.contentType === 'page' ? req.query.contentType : null]
     );
     res.setHeader('Cache-Control', 'no-store');
     return res.json(latest.rowCount ? { found: true, report: latest.rows[0].result } : { found: false });
@@ -2607,77 +2662,174 @@ router.post('/posts/:postId/generate', currentUser, requireCsrf, async (req, res
   } catch (error) { next(error); }
 });
 
+function attachSameTypeCannibalizationIssues(report,documents,contentType){
+  const findings=analyzePosts(documents);
+  const byId=new Map((report.results||[]).map(item=>[String(item.id),item]));
+  for(const finding of findings){
+    const pair=finding.posts||[];
+    for(const document of pair){
+      const target=byId.get(String(document.id));
+      if(!target)continue;
+      const related=pair.find(item=>String(item.id)!==String(document.id));
+      if(!related)continue;
+      target.issues.push({
+        code:contentType+'_intent_overlap_'+String(related.id),
+        priority:finding.risk==='HIGH'?'ALTA':'MÉDIA',
+        diagnosis:'Possível sobreposição de intenção com '+(contentType==='page'?'outra página':'outro artigo')+': '+(related.title||'sem título'),
+        recommendation:finding.recommendation,
+        evidence:[{
+          detail:'Comparação de intenção e conteúdo',
+          snippet:'Similaridade de título: '+finding.title_similarity+'; similaridade de conteúdo: '+finding.body_similarity+'; termos compartilhados: '+(finding.shared_terms||[]).join(', ')+'.'
+        }],
+        relatedDocument:related
+      });
+      target.issueCount=target.issues.length;
+    }
+  }
+  report.issueCount=(report.results||[]).reduce((sum,item)=>sum+(item.issues||[]).length,0);
+  return findings;
+}
+
+async function persistEditorialIssueStates(userId,blogId,contentType,report,contentHash) {
+  const auditedDocuments=(report.results||[]).map(item=>({
+    document_type:item.contentType,
+    document_id:String(item.id),
+    document_url:item.url||''
+  }));
+  const activeIssues=(report.results||[]).flatMap(item=>(item.issues||[]).map(issue=>({
+    document_type:item.contentType,
+    document_id:String(item.id),
+    document_url:item.url||'',
+    issue_code:String(issue.code||'unknown_issue'),
+    title:String(issue.diagnosis||issue.title||issue.code||'Problema identificado').slice(0,500),
+    priority:String(issue.priority||'low').slice(0,30),
+    evidence:Array.isArray(issue.evidence)?issue.evidence:[]
+  })));
+  if(activeIssues.length){
+    await query(
+      `INSERT INTO editorial_issue_states
+        (user_id,blog_id,document_type,document_id,document_url,issue_code,source,title,priority,state,evidence,source_fingerprint,first_seen_at,last_seen_at,updated_at)
+       SELECT $1,$2,x.document_type,x.document_id,x.document_url,x.issue_code,'editorial_audit',x.title,x.priority,'pending',x.evidence,$4,now(),now(),now()
+       FROM jsonb_to_recordset($3::jsonb) AS x(
+         document_type text,document_id text,document_url text,issue_code text,title text,priority text,evidence jsonb
+       )
+       ON CONFLICT(user_id,blog_id,document_type,document_id,issue_code,source) DO UPDATE SET
+         document_url=EXCLUDED.document_url,title=EXCLUDED.title,priority=EXCLUDED.priority,
+         state='pending',evidence=EXCLUDED.evidence,source_fingerprint=EXCLUDED.source_fingerprint,
+         last_seen_at=now(),resolved_at=NULL,verified_at=NULL,updated_at=now()`,
+      [userId,blogId,JSON.stringify(activeIssues),contentHash]);
+  }
+  if(auditedDocuments.length){
+    const types=contentType==='both'?['article','page']:[contentType];
+    await query(
+      `UPDATE editorial_issue_states existing
+       SET state='resolved',resolved_at=now(),verified_at=now(),source_fingerprint=$6,updated_at=now()
+       WHERE existing.user_id=$1 AND existing.blog_id=$2 AND existing.source='editorial_audit'
+         AND existing.document_type=ANY($3::text[]) AND existing.state='pending'
+         AND EXISTS(
+           SELECT 1 FROM jsonb_to_recordset($4::jsonb) doc(document_type text,document_id text,document_url text)
+           WHERE doc.document_type=existing.document_type AND doc.document_id=existing.document_id
+         )
+         AND NOT EXISTS(
+           SELECT 1 FROM jsonb_to_recordset($5::jsonb) active(
+             document_type text,document_id text,document_url text,issue_code text,title text,priority text,evidence jsonb
+           )
+           WHERE active.document_type=existing.document_type
+             AND active.document_id=existing.document_id AND active.issue_code=existing.issue_code
+         )`,
+      [userId,blogId,types,JSON.stringify(auditedDocuments),JSON.stringify(activeIssues),contentHash]);
+  }
+  return {auditedDocuments:auditedDocuments.length,activeIssues:activeIssues.length};
+}
+
+router.get('/blogs/:blogId/issues',currentUser,async(req,res,next)=>{
+  try{
+    const blog=await requireSelectedProfileBlog(req,res);
+    if(!blog)return;
+    const result=await query(
+      `SELECT id,document_type,document_id,document_url,issue_code,source,title,priority,state,evidence,
+              first_seen_at,last_seen_at,resolved_at,verified_at,updated_at,
+              COUNT(*) FILTER (WHERE state='pending') OVER(PARTITION BY document_type,document_id) AS document_pending_count
+       FROM editorial_issue_states WHERE user_id=$1 AND blog_id=$2
+       ORDER BY CASE WHEN state='pending' THEN 0 ELSE 1 END,updated_at DESC,id DESC
+       LIMIT 5000`,
+      [req.user.id,blog.id]);
+    res.setHeader('Cache-Control','no-store');
+    return res.json({issues:result.rows.map(row=>({...row,id:String(row.id),document_id:String(row.document_id),document_pending_count:Number(row.document_pending_count)})),truncated:result.rowCount===5000});
+  }catch(error){
+    if(error?.code==='42P01')return res.status(503).json({error:'editorial_issue_states_migration_pending'});
+    next(error);
+  }
+});
+
 router.post('/audit/on-page', currentUser, requireCsrf, async (req, res, next) => {
   try {
-    const blogId = String(req.body?.blogId || '');
-    if (!/^[1-9]\d*$/.test(blogId)) {
-      return res.status(400).json({ error: 'valid_blog_id_required' });
-    }
-    const owned = await query(
-      `SELECT b.id,b.name,b.url
-       FROM blogs b
-       JOIN editorial_selected_blogs selected
-         ON selected.user_id=b.user_id AND selected.blog_id=b.id
+    const blogId=String(req.body?.blogId||'');
+    const contentType=String(req.body?.contentType||'both');
+    if(!/^[1-9]\d*$/.test(blogId))return res.status(400).json({error:'valid_blog_id_required'});
+    if(!['article','page','both'].includes(contentType))return res.status(400).json({error:'invalid_audit_content_type'});
+    const owned=await query(
+      `SELECT b.id,b.name,b.url FROM blogs b
+       JOIN editorial_selected_blogs selected ON selected.user_id=b.user_id AND selected.blog_id=b.id
        WHERE b.id=$1 AND b.user_id=$2`,
-      [blogId, req.user.id]
-    );
-    if (!owned.rowCount) {
-      const exists = await query('SELECT 1 FROM blogs WHERE id=$1 AND user_id=$2', [blogId, req.user.id]);
+      [blogId,req.user.id]);
+    if(!owned.rowCount){
+      const exists=await query('SELECT 1 FROM blogs WHERE id=$1 AND user_id=$2',[blogId,req.user.id]);
       return exists.rowCount
         ? res.status(409).json({ error: 'blog_not_selected' })
         : res.status(404).json({ error: 'blog_not_found' });
     }
-
-    const [articles, pages] = await Promise.all([
-      query(
-        `SELECT id, title, url, content_html, content_text, 'article' AS content_type
-         FROM posts WHERE user_id=$1 AND blog_id=$2
-         ORDER BY id`,
-        [req.user.id, blogId]
-      ),
-      query(
-        `SELECT id, title, url, content_html, content_text, 'page' AS content_type
-         FROM pages WHERE user_id=$1 AND blog_id=$2
-         ORDER BY id`,
-        [req.user.id, blogId]
-      )
+    const [articles,pages]=await Promise.all([
+      contentType==='page'?Promise.resolve({rows:[]}):query(
+        `SELECT id,title,url,content_html,content_text,'article' AS content_type
+         FROM posts WHERE user_id=$1 AND blog_id=$2 AND availability_status='available' ORDER BY id`,
+        [req.user.id,blogId]),
+      contentType==='article'?Promise.resolve({rows:[]}):query(
+        `SELECT id,title,url,content_html,content_text,'page' AS content_type
+         FROM pages WHERE user_id=$1 AND blog_id=$2 AND availability_status='available' ORDER BY id`,
+        [req.user.id,blogId])
     ]);
-    const documents = [...articles.rows, ...pages.rows];
-    const contentHash = sha256(documents.map(item =>
-      [item.content_type, item.id, item.title, item.url, item.content_html, item.content_text].join('\u001f')
-    ).join('\u001e'));
-    const cached = await query(
-      `SELECT result FROM analysis_runs
-       WHERE user_id=$1 AND blog_id=$2 AND result->>'contentHash'=$3
-       ORDER BY id DESC LIMIT 1`,
-      [req.user.id, blogId, contentHash]
-    );
-    if (cached.rowCount && cached.rows[0].result) {
-      res.setHeader('Cache-Control', 'no-store');
-      return res.json({ ...cached.rows[0].result, cached: true });
-    }
-    const report = analyzeOnPageSeo(documents, owned.rows[0].url);
-    const generatedAt = new Date().toISOString();
-    const saved = {
-      blog: { id: owned.rows[0].id, name: owned.rows[0].name, url: owned.rows[0].url },
-      generatedAt,
-      contentHash,
-      engine: 'deterministic_professional_audit',
-      readOnly: true,
-      ...report
+    let profileContext={language:'undetermined',niche:'undetermined',audience:'a confirmar',purpose:'a confirmar',confirmed_fields:[]};
+    try{
+      const profileRow=await query('SELECT detected_profile,confirmed_profile FROM editorial_blog_profiles WHERE user_id=$1 AND blog_id=$2',[req.user.id,blogId]);
+      if(profileRow.rowCount)profileContext={...profileRow.rows[0].detected_profile,...profileRow.rows[0].confirmed_profile,confirmed_fields:Object.keys(profileRow.rows[0].confirmed_profile||{})};
+    }catch(profileError){if(profileError?.code!=='42P01')throw profileError;}
+    const articleReport=articles.rows.length?analyzeOnPageSeo(articles.rows,owned.rows[0].url,profileContext):{checked:0,articles:0,pages:0,issueCount:0,results:[],profileContext};
+    const pageReport=pages.rows.length?analyzePageEditorialQuality(pages.rows,profileContext):{checked:0,articles:0,pages:0,issueCount:0,results:[],profileContext};
+    const articleCannibalization=articles.rows.length?attachSameTypeCannibalizationIssues(articleReport,articles.rows,'article'):[];
+    const pageCannibalization=pages.rows.length?attachSameTypeCannibalizationIssues(pageReport,pages.rows,'page'):[];
+    const report={
+      profileContext,
+      cannibalization:{articles:articleCannibalization,pages:pageCannibalization},
+      checked:articleReport.checked+pageReport.checked,
+      articles:articleReport.articles,
+      pages:pageReport.pages,
+      issueCount:articleReport.issueCount+pageReport.issueCount,
+      results:[...articleReport.results,...pageReport.results],
+      analysisByType:{articles:{...articleReport,analysisType:'article_on_page_seo'},pages:pageReport}
     };
-    await query(
-      `INSERT INTO analysis_runs(user_id,blog_id,result) VALUES($1,$2,$3)`,
-      [req.user.id, blogId, JSON.stringify(saved)]
-    );
-    await audit(req.user.id, 'professional_content_audit_completed', {
-      blogId, checked: report.checked, issueCount: report.issueCount, contentHash
+    const documents=[...articles.rows,...pages.rows];
+    const contentHash=sha256([contentType,...documents.map(item=>
+      [item.content_type,item.id,item.title,item.url,item.content_html,item.content_text].join('\u001f')
+    ).join('\u001e')].join('\u001d'));
+    const cached=await query(
+      `SELECT result FROM analysis_runs WHERE user_id=$1 AND blog_id=$2 AND result->>'contentHash'=$3 ORDER BY id DESC LIMIT 1`,
+      [req.user.id,blogId,contentHash]);
+    if(cached.rowCount&&cached.rows[0].result){res.setHeader('Cache-Control','no-store');return res.json({...cached.rows[0].result,cached:true});}
+    const issueLifecycle=await persistEditorialIssueStates(req.user.id,blogId,contentType,report,contentHash);
+    const saved={
+      issueLifecycle,
+      blog:{id:owned.rows[0].id,name:owned.rows[0].name,url:owned.rows[0].url},
+      generatedAt:new Date().toISOString(),contentHash,contentType,
+      engine:'deterministic_professional_audit_v2',readOnly: true,...report
+    };
+    await query('INSERT INTO analysis_runs(user_id,blog_id,result) VALUES($1,$2,$3)',[req.user.id,blogId,JSON.stringify(saved)]);
+    await audit(req.user.id,'professional_content_audit_completed',{
+      blogId,contentType,checked:report.checked,issueCount:report.issueCount,contentHash
     });
-    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Cache-Control','no-store');
     return res.json(saved);
-  } catch (error) {
-    next(error);
-  }
+  }catch(error){next(error);}
 });
 
 
@@ -3071,6 +3223,175 @@ router.post(
 );
 
 
+
+/*
+ * Perfil global do Blogger: uma única fonte de contexto para as inteligências
+ * editorial e técnica. A inferência é baseada no catálogo e nunca substitui
+ * campos confirmados pelo proprietário.
+ */
+async function requireSelectedProfileBlog(req, res) {
+  const blogId = String(req.params.blogId || '');
+  if (!/^[1-9]\\d*$/.test(blogId)) {
+    res.status(400).json({ error: 'invalid_blog_id' });
+    return null;
+  }
+  const owned = await query(
+    `SELECT b.id,b.name,b.url,b.blogger_blog_id
+     FROM blogs b
+     JOIN editorial_selected_blogs s
+       ON s.user_id=b.user_id AND s.blog_id=b.id
+     WHERE b.id=$1 AND b.user_id=$2
+     LIMIT 1`,
+    [blogId, req.user.id]
+  );
+  if (owned.rowCount) return owned.rows[0];
+  const exists = await query('SELECT 1 FROM blogs WHERE id=$1 AND user_id=$2', [blogId, req.user.id]);
+  res.status(exists.rowCount ? 409 : 404).json({
+    error: exists.rowCount ? 'blog_not_selected' : 'blog_not_found'
+  });
+  return null;
+}
+
+router.get('/blogs/:blogId/profile', currentUser, async (req,res,next)=>{
+  try {
+    const blog = await requireSelectedProfileBlog(req,res);
+    if (!blog) return;
+    const result = await query(
+      `SELECT detected_profile,confirmed_profile,evidence,source_fingerprint,
+              scan_status,confidence,scanned_documents,last_scanned_at,confirmed_at,updated_at
+       FROM editorial_blog_profiles WHERE user_id=$1 AND blog_id=$2`,
+      [req.user.id,blog.id]
+    );
+    const row = result.rows[0] || null;
+    const detected = row?.detected_profile || {};
+    const confirmed = row?.confirmed_profile || {};
+    res.setHeader('Cache-Control','no-store');
+    return res.json({
+      blog:{id:String(blog.id),name:blog.name,url:blog.url},
+      profile:row ? {...detected,...confirmed,confirmed_fields:Object.keys(confirmed),detected_profile:detected,confirmed_profile:confirmed} : null,
+      evidence:row?.evidence || null,
+      scan:{status:row?.scan_status || 'not_scanned',confidence:Number(row?.confidence||0),documents:row?.scanned_documents||0,lastScannedAt:row?.last_scanned_at||null},
+      needsConfirmation:['language','niche','audience','purpose'].some(key=>!Object.hasOwn(confirmed,key))
+    });
+  } catch(error) {
+    if(error?.code==='42P01') return res.status(503).json({error:'blog_profile_migration_pending'});
+    next(error);
+  }
+});
+
+router.post('/blogs/:blogId/profile/scan', currentUser, requireCsrf, async(req,res,next)=>{
+  try {
+    const blog = await requireSelectedProfileBlog(req,res);
+    if (!blog) return;
+    const documents = await query(
+      `SELECT 'article:'||id::text AS id,'article' AS document_type,title,
+              LEFT(COALESCE(NULLIF(content_text,''),content_html,''),6000) AS content_text,
+              updated_at
+       FROM posts WHERE user_id=$1 AND blog_id=$2 AND availability_status='available'
+       UNION ALL
+       SELECT 'page:'||id::text AS id,'page' AS document_type,title,
+              LEFT(COALESCE(NULLIF(content_text,''),content_html,''),6000) AS content_text,
+              updated_at
+       FROM pages WHERE user_id=$1 AND blog_id=$2 AND availability_status='available'
+       ORDER BY document_type,id LIMIT 4001`,
+      [req.user.id,blog.id]
+    );
+    if(documents.rowCount>4000) return res.status(413).json({
+      error:'blog_profile_catalog_too_large',limit:4000,
+      message:'O catálogo excedeu o limite seguro desta etapa. Nenhum perfil parcial foi salvo.'
+    });
+    const fingerprintInput = documents.rows.map(item=>[
+      item.id,item.title||'',item.updated_at?new Date(item.updated_at).toISOString():'',
+      crypto.createHash('sha256').update(String(item.content_text||'')).digest('hex')
+    ].join('|')).join('\\n');
+    const fingerprint = crypto.createHash('sha256').update(fingerprintInput).digest('hex');
+    let blogMetadata = blog;
+    try {
+      const auth = await authForUser(req.user.id);
+      const detail = await google.blogger({version:'v3',auth}).blogs.get({blogId:blog.blogger_blog_id});
+      blogMetadata = {...blog,description:detail.data?.description||'',locale:detail.data?.locale||null};
+    } catch (metadataError) {
+      console.warn('[blog-profile-metadata-unavailable]', metadataError?.code || metadataError?.message || 'unknown');
+    }
+    const inferred = inferBlogProfile(documents.rows,blogMetadata);
+    const saved = await query(
+      `INSERT INTO editorial_blog_profiles
+        (user_id,blog_id,detected_profile,evidence,source_fingerprint,scan_status,confidence,scanned_documents,last_scanned_at)
+       VALUES($1,$2,$3::jsonb,$4::jsonb,$5,$8,$6,$7,now())
+       ON CONFLICT(user_id,blog_id) DO UPDATE SET
+         detected_profile=EXCLUDED.detected_profile,
+         evidence=EXCLUDED.evidence,
+         source_fingerprint=EXCLUDED.source_fingerprint,
+         scan_status=EXCLUDED.scan_status,confidence=EXCLUDED.confidence,
+         scanned_documents=EXCLUDED.scanned_documents,last_scanned_at=now(),updated_at=now()
+       RETURNING detected_profile,confirmed_profile,evidence,confidence,scanned_documents,last_scanned_at,confirmed_at`,
+      [req.user.id,blog.id,JSON.stringify(inferred),JSON.stringify(inferred.evidence),fingerprint,inferred.confidence,documents.rowCount?'ready':'partial',documents.rowCount]
+    );
+    await audit(req.user.id,'editorial_blog_profile_scanned',{
+      blogId:String(blog.id),documents:documents.rowCount,
+      language:inferred.language,niche:inferred.niche,confidence:inferred.confidence
+    });
+    const row=saved.rows[0];
+    res.setHeader('Cache-Control','no-store');
+    return res.json({
+      ok:true,
+      profile:{...row.detected_profile,...row.confirmed_profile,detected_profile:row.detected_profile,confirmed_profile:row.confirmed_profile},
+      evidence:row.evidence,
+      scan:{status:row.scan_status,confidence:Number(row.confidence),documents:row.scanned_documents,lastScannedAt:row.last_scanned_at},
+      needsConfirmation:['language','niche','audience','purpose'].some(key=>!Object.hasOwn(row.confirmed_profile||{},key)),
+      message:'Perfil inferido a partir do catálogo. Confirme ou ajuste os campos antes que as análises especializadas o usem como contexto definitivo.'
+    });
+  } catch(error) {
+    if(error?.code==='42P01') return res.status(503).json({error:'blog_profile_migration_pending'});
+    next(error);
+  }
+});
+
+router.put('/blogs/:blogId/profile', currentUser, requireCsrf, async(req,res,next)=>{
+  try {
+    const blog=await requireSelectedProfileBlog(req,res);
+    if(!blog) return;
+    const allowed=['language','niche','audience','purpose'];
+    const submitted=req.body?.profile;
+    if(!submitted || typeof submitted!=='object' || Array.isArray(submitted)) {
+      return res.status(400).json({error:'profile_object_required'});
+    }
+    const confirmed={};
+    for(const key of allowed) {
+      if(submitted[key]===undefined) continue;
+      if(typeof submitted[key]!=='string' || !submitted[key].trim() || submitted[key].length>180) {
+        return res.status(400).json({error:'invalid_profile_field',field:key});
+      }
+      confirmed[key]=submitted[key].trim();
+    }
+    if(!Object.keys(confirmed).length) return res.status(400).json({error:'profile_fields_required'});
+    const saved=await query(
+      `INSERT INTO editorial_blog_profiles(user_id,blog_id,confirmed_profile,confirmed_at,updated_at)
+       VALUES($1,$2,$3::jsonb,now(),now())
+       ON CONFLICT(user_id,blog_id) DO UPDATE SET
+         confirmed_profile=editorial_blog_profiles.confirmed_profile || EXCLUDED.confirmed_profile,
+         confirmed_at=now(),updated_at=now()
+       RETURNING detected_profile,confirmed_profile,evidence,scan_status,confidence,scanned_documents,last_scanned_at,confirmed_at`,
+      [req.user.id,blog.id,JSON.stringify(confirmed)]
+    );
+    await audit(req.user.id,'editorial_blog_profile_confirmed',{
+      blogId:String(blog.id),fields:Object.keys(confirmed)
+    });
+    const row=saved.rows[0];
+    res.setHeader('Cache-Control','no-store');
+    return res.json({
+      ok:true,
+      profile:{...row.detected_profile,...row.confirmed_profile,detected_profile:row.detected_profile,confirmed_profile:row.confirmed_profile},
+      scan:{status:row.scan_status,confidence:Number(row.confidence||0),documents:row.scanned_documents,lastScannedAt:row.last_scanned_at},
+      confirmedAt:row.confirmed_at,
+      message:'Perfil confirmado. As próximas análises poderão usar estes dados como contexto do blog.'
+    });
+  } catch(error) {
+    if(error?.code==='42P01') return res.status(503).json({error:'blog_profile_migration_pending'});
+    next(error);
+  }
+});
+
 router.post(
   '/blogs/:blogId/analyze',
   currentUser,
@@ -3115,7 +3436,13 @@ router.post(
           message: 'O catálogo deste blog ultrapassou o limite seguro. Nenhuma análise parcial foi executada.'
         });
       }
-      const findings = analyzePosts(result.rows);
+      const allFindings=analyzePosts(result.rows);
+      const articleIds=new Set(result.rows.filter(item=>item.content_type==='article').map(item=>String(item.id)));
+      const pageIds=new Set(result.rows.filter(item=>item.content_type==='page').map(item=>String(item.id)));
+      const articleFindings=allFindings.filter(finding=>(finding.posts||[]).length>0&&finding.posts.every(item=>articleIds.has(String(item.id))));
+      const pageFindings=allFindings.filter(finding=>(finding.posts||[]).length>0&&finding.posts.every(item=>pageIds.has(String(item.id))));
+      const crossTypeFindings=allFindings.filter(finding=>(finding.posts||[]).some(item=>articleIds.has(String(item.id)))&&(finding.posts||[]).some(item=>pageIds.has(String(item.id))));
+      const findings=[...articleFindings,...pageFindings];
       const problemsByDocument = new Map(result.rows.map(item => [String(item.id), []]));
       for (const finding of findings) {
         for (const document of finding.posts || []) {
@@ -3144,11 +3471,11 @@ router.post(
       }));
       await query(
         `INSERT INTO analysis_runs(user_id,blog_id,result) VALUES($1,$2,$3)`,
-        [req.user.id, blogId, JSON.stringify({ findings, documents, articles: documents.filter(item => item.contentType === 'article'), pages: documents.filter(item => item.contentType === 'page') })]
+        [req.user.id, blogId, JSON.stringify({ findings, crossTypeFindings, documents, articles: documents.filter(item => item.contentType === 'article'), pages: documents.filter(item => item.contentType === 'page') })]
       );
       await audit(req.user.id, 'analysis_run', {
         blogId, articles: documents.filter(item => item.contentType === 'article').length,
-        pages: documents.filter(item => item.contentType === 'page').length, findings: findings.length
+        pages: documents.filter(item => item.contentType === 'page').length, findings: findings.length,crossTypeFindings:crossTypeFindings.length
       });
       const articleDocuments = documents.filter(item => item.contentType === 'article');
       // Page content is reviewed through the dedicated page workflow; keep this session payload compact.
@@ -3162,7 +3489,8 @@ router.post(
         pageCount: pageDocuments.length,
         documents: documents.length,
         findings,
-        note: 'Similaridade textual é um indício, não prova de canibalização. Artigos e páginas foram comparados somente dentro do blog ativo; valide intenção de busca e dados do Search Console.'
+        crossTypeFindings,
+        note: 'Similaridade textual é um indício, não prova de canibalização. Artigos são comparados com artigos e páginas com páginas. Sinais entre artigo e página ficam separados como possíveis conflitos entre formatos; valide intenção de busca e dados do Search Console.'
       });
     } catch (error) { next(error); }
   }
