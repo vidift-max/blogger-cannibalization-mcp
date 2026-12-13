@@ -142,7 +142,14 @@ test('theme page exposes layout/gadgets and root HTML/XML without pretending the
 
 test('Blogger-native statistics opens the official Blogger panel instead of a local analytics shortcut', async () => {
   const shell = await read('../public/blogger-shell.js');
-  assert.ok(shell.includes("{href:'https://www.blogger.com/',label:'Estatísticas',icon:'▥',external:true"));
+  for (const route of ['posts','pages','stats','comments','earnings','layout','settings','theme']) {
+    assert.ok(shell.includes("bloggerRoute:'" + route + "'"), 'missing direct Blogger route: ' + route);
+  }
+  assert.ok(shell.includes("stats:'stats'"));
+  assert.ok(shell.includes("comments:'comments'"));
+  assert.ok(shell.includes("earnings:'earnings'"));
+  assert.ok(shell.includes("theme:'themes/edit'"));
+  assert.ok(shell.includes("data-bc-blogger-route"));
   assert.ok(shell.includes("label:'Configurações originais'"));
   assert.ok(shell.includes("label:'Ver blog'"));
 });
