@@ -253,8 +253,10 @@
       await api('/blogs/selected', { blogId: selectedBlogId }, 'PUT');
       persistedSelectedBlogId = selectedBlogId;
       await refreshFeedMonitor();
+      await loadHtmlArchitecture();
       await loadResearchSessionHistory();
       await loadEditorialDrafts();
+      await refreshEditorialMediaReadiness();
     } catch (error) {
       $('blogSelect').value = persistedSelectedBlogId || '';
       $('feedMonitorStatus').textContent = error.message +
@@ -319,7 +321,10 @@
       }
     } catch { $('packageStatus').textContent = 'Não foi possível carregar os blogs. Atualize a página e tente novamente.'; }
     await refreshFeedMonitor();
+    await loadHtmlArchitecture();
+    await loadResearchSessionHistory();
     await loadEditorialDrafts();
+    await refreshEditorialMediaReadiness();
   }
   function safeCatalogUrl(value) {
     try {
@@ -1137,6 +1142,5 @@
   $('refreshMediaReadiness')?.addEventListener('click', refreshEditorialMediaReadiness);
   refreshEditorialMediaReadiness();
 
-  loadHtmlArchitecture();
   loadBlogs();
 })();
