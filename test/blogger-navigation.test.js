@@ -7,19 +7,17 @@ const read = path => readFile(new URL(path, import.meta.url), 'utf8');
 
 test('existing five workspace areas remain above a separated Blogger-native section', async () => {
   const shell = await read('../public/blogger-shell.js');
-  const labels = ['Visão geral', 'Artigos', 'Páginas', 'Configurações'];
+  const labels = ['Visão geral', 'Artigos', 'Páginas', 'Central Editorial', 'Tema', 'Configurações'];
   for (const label of labels) assert.ok(shell.includes(`label:'${label}'`), `missing primary nav item: ${label}`);
-  assert.ok(!shell.includes("label:'Tema'"), 'Tema belongs under the original Blogger panel only');
+  assert.ok(shell.indexOf("label:'Central Editorial'") < shell.indexOf("label:'Tema'"), 'Central Editorial must appear between Pages and Theme');
   assert.ok(shell.includes('Painel Blogger original'));
   assert.ok(shell.includes('Áreas originais do Blogger'));
   assert.ok(shell.includes('bc-nav-divider'));
   for (const label of ['Artigos (Blogger)', 'Páginas (Blogger)', 'Estatísticas', 'Comentários', 'Ganhos', 'Esquema e gadgets', 'Configurações originais', 'HTML/XML raiz', 'Ver blog']) {
     assert.ok(shell.includes(`label:'${label}'`), `missing Blogger-native area: ${label}`);
   }
-  assert.ok(shell.includes('Ferramentas inteligentes'));
-  assert.ok(shell.includes('Central Editorial'));
-  assert.ok(shell.includes("href=\"/corrections-center.html\""));
-  assert.ok(!shell.includes("href=\"/editorial-create.html\"><span class=\"bc-nav-icon\">✎</span><span>Central Editorial"));
+  for (const label of ['Criação com Claude','Biblioteca de arquiteturas','Histórico de rascunhos']) assert.ok(shell.includes(label), 'missing Editorial Central submenu: '+label);
+  assert.ok(shell.includes('/corrections-center.html'));
   assert.ok(shell.includes('/api/integrations/corrections/blogs'));
   assert.ok(!shell.includes("fetch('/api/blogs'"), 'navigation must not refresh the full Blogger account catalog');
   assert.ok(shell.includes('data.selectedBlogId'));
