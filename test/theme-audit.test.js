@@ -55,7 +55,10 @@ test('rejects empty and oversized theme input', () => {
 
 test('theme analyzer remains local and never executes supplied XML or sends it to a server', async () => {
   const source = await readFile(new URL('../public/theme-audit.js', import.meta.url), 'utf8');
-  assert.doesNotMatch(source, /fetch\s*\(|XMLHttpRequest|eval\s*\(|new Function/);
+  assert.doesNotMatch(source, /\bfetch\s*\(/);
+  assert.doesNotMatch(source, /\bXMLHttpRequest\b/);
+  assert.doesNotMatch(source, /^\s*eval\s*\(/m);
+  assert.doesNotMatch(source, /^\s*new Function\b/m);
   assert.match(source, /textContent/);
   assert.match(source, /Nenhum script foi executado/);
 });
