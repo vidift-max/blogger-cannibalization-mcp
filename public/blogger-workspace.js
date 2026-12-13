@@ -7,9 +7,9 @@
     shell.dataset.bcWorkspaceReady = 'true';
 
     const routes = {
-      posts: { title: 'Artigos', endpoint: '/integrations/blogger/workspace/posts' },
-      pages: { title: 'Páginas', endpoint: '/integrations/blogger/workspace/pages' },
-      comments: { title: 'Comentários', endpoint: '/integrations/blogger/workspace/comments' },
+      posts: { title: 'Artigos', endpoint: '/api/integrations/blogger/workspace/posts' },
+      pages: { title: 'Páginas', endpoint: '/api/integrations/blogger/workspace/pages' },
+      comments: { title: 'Comentários', endpoint: '/api/integrations/blogger/workspace/comments' },
       stats: { title: 'Estatísticas', endpoint: 'stats' },
       earnings: { title: 'Ganhos', unavailable: 'A API oficial do Blogger não disponibiliza os relatórios de monetização/AdSense dentro deste painel.' },
       layout: { title: 'Esquema e gadgets', unavailable: 'A API oficial do Blogger não oferece leitura e edição completas do Layout e dos gadgets. Nenhuma alteração foi feita.' },
@@ -175,8 +175,8 @@
           const blogId = String(selected.selectedBlogId || '');
           if (!blogId) throw Object.assign(new Error('selected_blog_required'), { status: 409 });
           const data = await api(config.endpoint === 'stats'
-            ? '/integrations/blogger/pageviews?blogId=' + encodeURIComponent(blogId)
-            : '/integrations/blogger/settings?blogId=' + encodeURIComponent(blogId));
+            ? '/api/integrations/blogger/pageviews?blogId=' + encodeURIComponent(blogId)
+            : '/api/integrations/blogger/settings?blogId=' + encodeURIComponent(blogId));
           if (config.endpoint === 'stats') renderStats(data); else renderSettings(data);
         } else {
           const data = await api(config.endpoint);
