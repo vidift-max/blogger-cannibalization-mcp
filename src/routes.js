@@ -3,7 +3,6 @@ import crypto from 'node:crypto';
 import { ZipArchive } from 'archiver';
 import { google } from 'googleapis';
 import { createZipImportRouter } from './zip-import.js';
-import { createCorrectionBatchesRouter } from './correction-batches.js';
 import { pool, query } from './db.js';
 import {
   encryptSecret,
@@ -511,26 +510,7 @@ router.use(createZipImportRouter({
 }));
 
 
-/*
- * ============================================================
- * ROUTER DE LOTES DE CORREÇÕES
- * ============================================================
- *
- * Não publica nada no Blogger.
- *
- * Ele apenas organiza:
- *
- * - lotes;
- * - artigos selecionados;
- * - histórico;
- * - propostas associadas.
- * ============================================================
- */
-
-router.use(createCorrectionBatchesRouter({
-  currentUser,
-  requireCsrf
-}));
+// The batch UI/API has been retired. Historical database records are intentionally preserved.
 
 router.use(createPageProposalsRouter({
   pool, query, currentUser, requireCsrf, authForUser, getPage, updatePage, stripHtml, audit
@@ -2400,90 +2380,7 @@ router.get('/integrations/corrections/overview', currentUser, async (req, res, n
   } catch (error) { next(error); }
 });
 
-// Convert selected correction findings into a review batch for exact, owned articles.
-// Pages and URLs absent from the synchronized posts catalog are returned as unsupported.
-// This route stores originals only; it never generates corrected HTML or writes to Blogger.
-router.post('/integrations/corrections/prepare-batch', currentUser, requireCsrf, async (req, res, next) => {
-  let client;
-  try {
-    const blogId = String(req.body?.blogId || '');
-    const urls = Array.isArray(req.body?.urls) ? [...new Set(req.body.urls
-      .filter(value => typeof value === 'string')
-      .map(value => value.trim())
-      .filter(Boolean))] : [];
-    if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
-    if (!urls.length || urls.length > 100 || urls.some(url => url.length > 2048)) {
-      return res.status(400).json({ error: 'invalid_urls', message: 'Selecione de 1 a 100 URLs válidas.' });
-    }
-    const owned = await query(
-      `SELECT b.id,b.name
-       FROM editorial_selected_blogs selected
-       JOIN blogs b ON b.id=selected.blog_id AND b.user_id=selected.user_id
-       WHERE b.id=$1 AND b.user_id=$2 AND selected.user_id=$2
-       LIMIT 1`,
-      [blogId, req.user.id]
-    );
-    if (!owned.rowCount) {
-      const exists = await query('SELECT 1 FROM blogs WHERE id=$1 AND user_id=$2', [blogId, req.user.id]);
-      return exists.rowCount
-        ? res.status(409).json({ error: 'blog_not_selected' })
-        : res.status(404).json({ error: 'blog_not_found' });
-    }
-    const matched = await query(
-      `SELECT id,url,content_html FROM posts
-       WHERE user_id=$1 AND blog_id=$2 AND url=ANY($3::text[])
-       ORDER BY id`,
-      [req.user.id, blogId, urls]
-    );
-    const matchedUrls = new Set(matched.rows.map(row => row.url));
-    const unsupportedUrls = urls.filter(url => !matchedUrls.has(url));
-    if (!matched.rowCount) {
-      return res.status(422).json({
-        error: 'no_supported_articles',
-        message: 'Nenhuma URL selecionada corresponde exatamente a um artigo sincronizado. Páginas e URLs não catalogadas permanecem fora deste fluxo.',
-        unsupportedUrls
-      });
-    }
-    client = await pool.connect();
-    await client.query('BEGIN');
-    const created = await client.query(
-      `INSERT INTO correction_batches
-       (user_id,blog_id,name,status,total_items,pending_items,approved_items,published_items,rejected_items)
-       VALUES ($1,$2,$3,'pending',0,0,0,0,0) RETURNING id,name,created_at`,
-      [req.user.id, blogId, `Revisão da Central de Correções — ${new Date().toLocaleDateString('pt-BR')}`]
-    );
-    const batch = created.rows[0];
-    let added = 0;
-    for (const post of matched.rows) {
-      const inserted = await client.query(
-        `INSERT INTO correction_batch_items (batch_id,post_id,status,original_html)
-         VALUES ($1,$2,'pending',$3)
-         ON CONFLICT (batch_id,post_id) DO NOTHING
-         RETURNING id`,
-        [batch.id, post.id, post.content_html || '']
-      );
-      if (inserted.rowCount) added++;
-    }
-    await client.query(
-      `UPDATE correction_batches SET total_items=$2,pending_items=$2,updated_at=NOW() WHERE id=$1`,
-      [batch.id, added]
-    );
-    await client.query('COMMIT');
-    res.setHeader('Cache-Control', 'no-store');
-    return res.status(201).json({
-      ok: true,
-      batch,
-      added,
-      unsupportedUrls,
-      message: 'Lote de revisão criado com HTML original preservado. Nenhuma correção foi gerada ou publicada.'
-    });
-  } catch (error) {
-    try { await client?.query('ROLLBACK'); } catch {}
-    next(error);
-  } finally {
-    client?.release();
-  }
-});
+// Batch creation endpoint retired; individual editorial proposals are the supported workflow.
 
 // Read-only on-page SEO audit for every synchronized article and page in one blog.
 router.get('/audit/latest', currentUser, async (req, res, next) => {
