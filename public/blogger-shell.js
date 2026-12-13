@@ -17,6 +17,8 @@
       {href:'/',label:'Visão geral',icon:'▦',match:p=>p==='/'||p==='/index.html'},
       {href:'/articles.html',label:'Artigos',icon:'▤',match:p=>p==='/articles.html'},
       {href:'/pages.html',label:'Páginas',icon:'▧',match:p=>p==='/pages.html'},
+      {href:'/corrections-center.html',label:'Central Editorial',icon:'◉',match:p=>p==='/corrections-center.html'||p==='/editorial-create.html'},
+      {href:'/theme.html',label:'Tema',icon:'◈',match:p=>p==='/theme.html'},
       {href:'/settings.html',label:'Configurações',icon:'⚙',match:p=>p==='/settings.html'||['/analysis.html','/corrections.html','/proposals.html'].includes(p)}
     ];
     const nativeItems = [
@@ -52,15 +54,11 @@
       '<div class="bc-brand"><span class="bc-brand-mark">B</span><span>Blogger<br>SEO Intelligence</span></div>'+
       '<div class="bc-caption">Espaço de trabalho</div>'+
       '<nav class="bc-nav" aria-label="Navegação principal">'+
-      items.map(item=>'<a href="'+item.href+'" '+(item.match(path)?'aria-current="page"':'')+'><span class="bc-nav-icon">'+item.icon+'</span><span>'+item.label+'</span>'+(item.label==='Artigos'&&issueCount?' <span class="bc-alert-count" aria-label="'+issueCount+' alertas">'+issueCount+'</span>':'')+'</a>').join('')+
+      items.map(item=>'<a href="'+item.href+'" '+(item.match(path)?'aria-current="page"':'')+'><span class="bc-nav-icon">'+item.icon+'</span><span>'+item.label+'</span>'+(item.label==='Artigos'&&issueCount?' <span class="bc-alert-count" aria-label="'+issueCount+' alertas">'+issueCount+'</span>':'')+'</a>'+(item.label==='Central Editorial'?'<div class="bc-subnav" aria-label="Opções da Central Editorial"><a href="/editorial-create.html">Criação com Claude</a><a href="/editorial-create.html#htmlArchitectureLibrary">Biblioteca de arquiteturas</a><a href="/editorial-create.html#editorialDraftList">Histórico de rascunhos</a></div>':'')).join('')+
       '</nav><div class="bc-nav-divider" role="separator"></div>'+
       '<div class="bc-caption">Painel Blogger original</div>'+
       '<nav class="bc-nav" aria-label="Áreas originais do Blogger">'+nativeItems.map(linkMarkup).join('')+'</nav>'+
       '<div class="bc-nav-divider" role="separator"></div>'+
-      '<div class="bc-caption">Ferramentas inteligentes</div>'+
-      '<nav class="bc-nav" aria-label="Ferramentas inteligentes">'+
-      '<a href="/corrections-center.html"><span class="bc-nav-icon">◉</span><span>Central Editorial</span></a>'+
-      '</nav>'+
       '<div class="bc-sidebar-note">O painel mantém as áreas conhecidas do Blogger e acrescenta ferramentas de análise. Recursos que a API não permite controlar abrem o Blogger oficial; nenhuma alteração é feita sem autorização.</div>';
     const workspace=document.createElement('div');
     workspace.className='bc-workspace';
@@ -68,7 +66,7 @@
     top.className='bc-topbar';
     const label=items.find(item=>item.match(path))?.label||
       nativeItems.find(item=>item.match?.(path))?.label||
-      (path==='/blogger-settings.html'?'Configurações originais':path==='/corrections-center.html'?'Central Editorial':path==='/editorial-create.html'?'Criação de conteúdo':'Painel Blogger');
+      (path==='/blogger-settings.html'?'Configurações originais':path==='/corrections-center.html'?'Central Editorial':path==='/editorial-create.html'?'Criação com Claude':'Painel Blogger');
     top.innerHTML='<button class="bc-menu" type="button" aria-label="Abrir menu com painel Blogger original" aria-expanded="false">☰ Menu</button><div class="bc-context"><strong>'+label+'</strong><br>Central editorial Blogger</div><div class="bc-context">SEO Intelligence</div>';
     const area=document.createElement('div');
     area.className='bc-content';
