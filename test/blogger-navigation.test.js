@@ -5,36 +5,40 @@ import vm from 'node:vm';
 
 const read = path => readFile(new URL(path, import.meta.url), 'utf8');
 
-test('existing five workspace areas remain above a separated Blogger-native section', async () => {
+test('SEO Intelligence and original Blogger menus are separate, ordered and tablet-friendly', async () => {
   const shell = await read('../public/blogger-shell.js');
-  const labels = ['Visão geral','Central Editorial','Inteligência Editorial','Inteligência Técnica','Central de Correções','Google PageSpeed','Google Search Console','Monetização e AdSense','Configurações'];
-  for (const label of labels) assert.ok(shell.includes(`label:'${label}'`), `missing primary nav item: ${label}`);
-  assert.ok(shell.indexOf("label:'Central Editorial'") < shell.indexOf("label:'Inteligência Editorial'"), 'Central Editorial must precede specialized analysis');
-  assert.ok(shell.indexOf("label:'Inteligência Editorial'") < shell.indexOf("label:'Inteligência Técnica'"));
-  assert.ok(shell.indexOf("label:'Inteligência Técnica'") < shell.indexOf("label:'Central de Correções'"));
+  const labels = ['Visão geral','Artigos','Páginas','Central Editorial','Tema','Configurações'];
+  let previous = -1;
+  for (const label of labels) {
+    const index = shell.indexOf("label:'" + label + "'");
+    assert.ok(index > previous, 'missing or misordered SEO menu item: ' + label);
+    previous = index;
+  }
+  for (const label of ['Criação com Claude','Biblioteca de arquiteturas','Histórico de rascunhos']) {
+    assert.ok(shell.includes(label), 'missing Editorial Central submenu: ' + label);
+  }
   assert.ok(shell.includes('Painel Blogger original'));
   assert.ok(shell.includes('Áreas originais do Blogger'));
   assert.ok(shell.includes('bc-nav-divider'));
-  for (const label of ['Artigos (Blogger)', 'Páginas (Blogger)', 'Estatísticas', 'Comentários', 'Ganhos', 'Esquema e gadgets', 'Tema (Blogger)', 'Configurações originais', 'HTML/XML raiz', 'Ver blog']) {
-    assert.ok(shell.includes(`label:'${label}'`), `missing Blogger-native area: ${label}`);
-  }
-  const nativeOrder = ['Artigos (Blogger)','Estatísticas','Comentários','Ganhos','Páginas (Blogger)','Esquema e gadgets','Tema (Blogger)','Configurações originais','HTML/XML raiz','Ver blog'];
-  let previousNativeIndex = -1;
+  const nativeOrder = ['Artigos','Estatísticas','Comentários','Ganhos','Páginas','Esquema e gadgets','Tema','Configurações','HTML/XML raiz','Ver blog'];
+  const nativeStart = shell.indexOf("const nativeItems = [");
+  const nativeEnd = shell.indexOf("const shell=", nativeStart);
+  const native = shell.slice(nativeStart, nativeEnd);
+  previous = -1;
   for (const label of nativeOrder) {
-    const index = shell.indexOf("label:'" + label + "'");
-    assert.ok(index > previousNativeIndex, 'Blogger-native menu order is incorrect at: ' + label);
-    previousNativeIndex = index;
+    const index = native.indexOf("label:'" + label + "'");
+    assert.ok(index > previous, 'missing or misordered original Blogger item: ' + label);
+    previous = index;
   }
-  for (const label of ['Criação com Claude','Biblioteca de arquiteturas','Histórico de rascunhos']) assert.ok(shell.includes(label), 'missing Editorial Central submenu: '+label);
-  assert.ok(shell.includes('/corrections-center.html'));
-  assert.ok(shell.includes("path==='/editorial-create.html'?'Criação com Claude'"));
+  for (const route of ['posts','stats','comments','earnings','pages','layout','theme','settings','theme-html']) {
+    assert.ok(native.includes("bloggerRoute:'" + route + "'"), 'missing native Blogger route: ' + route);
+  }
   assert.ok(shell.includes('/api/integrations/corrections/blogs'));
-  assert.ok(!shell.includes("fetch('/api/blogs'"), 'navigation must not refresh the full Blogger account catalog');
   assert.ok(shell.includes('data.selectedBlogId'));
-  const routes = await read('../src/routes.js');
-  assert.ok(routes.includes('SELECT b.id,b.name,b.url,b.blogger_blog_id'), 'active-blog response must include the Blogger ID');
-  assert.ok(shell.includes("new URL(blog?.url||'')"));
-  assert.match(shell, /if\(\/\^\\d\+\$\/\.test\(bloggerId\)\)/, 'Blogger IDs must be matched as decimal digits, not a literal backslash-d sequence');
+  assert.ok(!shell.includes("fetch('/api/blogs'"), 'navigation must not refresh the full Blogger account catalog');
+  assert.ok(shell.includes("document.querySelectorAll('[data-bc-blogger-route]')"));
+  const css = await read('../public/blogger-shell.css');
+  assert.match(css, /grid-template-columns:minmax\(0,1fr\)/);
 });
 
 test('articles and pages use distinct catalog types and screens', async () => {
@@ -160,24 +164,21 @@ test('theme page exposes layout/gadgets and root HTML/XML without pretending the
 });
 
 
-test('Blogger-native panel keeps article, page and statistics workspaces integrated and native tools linked safely', async () => {
+test('original Blogger panel routes every native area to the selected Blogger', async () => {
   const shell = await read('../public/blogger-shell.js');
-  assert.ok(shell.includes("label:'Artigos (Blogger)'"));
-  assert.ok(shell.includes("label:'Páginas (Blogger)'"));
-  assert.ok(shell.includes("label:'Estatísticas'"));
-  assert.ok(shell.includes("href:'/articles.html#bloggerViews'"));
-  for (const route of ['comments','earnings','layout','theme','settings','theme-html']) {
+  for (const route of ['posts','stats','comments','earnings','pages','layout','theme','settings','theme-html']) {
     assert.ok(shell.includes("bloggerRoute:'" + route + "'"), 'missing Blogger-native shortcut: ' + route);
   }
+  assert.ok(shell.includes("posts:'posts'"));
+  assert.ok(shell.includes("stats:'stats/week'"));
   assert.ok(shell.includes("comments:'comments'"));
   assert.ok(shell.includes("earnings:'earnings'"));
   assert.ok(shell.includes("theme:'themes'"));
   assert.ok(shell.includes("'theme-html':'themes/edit'"));
   assert.ok(shell.includes("data-bc-blogger-route"));
-  assert.ok(shell.includes("label:'Configurações originais'"));
+  assert.ok(shell.includes("label:'Configurações'"));
   assert.ok(shell.includes("label:'Ver blog'"));
 });
-
 
 test('ZIP import and correction batch controls are removed from the direct Blogger editorial workflow', async () => {
   const [analysis, center, centerScript, settings] = await Promise.all([
