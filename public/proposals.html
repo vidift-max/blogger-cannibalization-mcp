@@ -82,8 +82,10 @@ a{color:#2563eb;overflow-wrap:anywhere}
 
 <div>
 <h3>Artigo corrigido</h3>
-<textarea id="corrected" readonly></textarea>
+<p class="muted">Você pode colar aqui o HTML revisado pelo ChatGPT ou Claude. Salvar cria uma nova proposta e um novo backup; não altera o Blogger.</p>
+<textarea id="corrected" spellcheck="false"></textarea>
 <button id="copyCorrected" class="copy-button" type="button">📋 Copiar HTML corrigido</button>
+<button id="saveEditedProposal" class="orange" type="button">Salvar nova proposta revisada</button>
 </div>
 </div>
 
@@ -206,6 +208,38 @@ function statusLabel(status) {
     restoring: 'Restauração em andamento'
   };
   return labels[status] || status;
+}
+
+
+async function saveEditedProposal() {
+  if (!currentProposal || currentProposal.status !== 'pending') return;
+  const html = $('corrected').value;
+  if (!html.trim()) {
+    showDetailMessage('Cole o HTML corrigido antes de salvar.', 'error');
+    return;
+  }
+  if (!confirm('Salvar uma NOVA proposta para este artigo? O sistema consultará novamente o Blogger, criará um backup SHA-256 e manterá o artigo publicado sem alterações.')) return;
+  const button = $('saveEditedProposal');
+  button.disabled = true;
+  try {
+    const token = csrfToken();
+    if (!token) throw new Error('Token de segurança não encontrado. Atualize a página.');
+    const response = await fetch('/api/posts/' + encodeURIComponent(currentProposal.post_id) + '/proposals', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'x-csrf-token': token },
+      body: JSON.stringify({ html })
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.message || result.error || 'Não foi possível salvar a nova proposta.');
+    showMessage('Nova proposta #' + result.proposal.id + ' salva com backup. O artigo original continua intacto.', 'success');
+    await loadProposals();
+    await openProposal(result.proposal.id);
+  } catch (error) {
+    showDetailMessage(error.message, 'error');
+  } finally {
+    button.disabled = false;
+  }
 }
 
 async function loadProposals() {
@@ -649,6 +683,8 @@ async function openProposal(id) {
 
     $('original').value = currentProposal.previous_html || '';
     $('corrected').value = currentProposal.proposed_html || '';
+    $('corrected').readOnly = currentProposal.status !== 'pending';
+    $('saveEditedProposal').classList.toggle('hidden', currentProposal.status !== 'pending');
 
     $('copyOriginal').textContent = '📋 Copiar HTML original';
     $('copyCorrected').textContent = '📋 Copiar HTML corrigido';
@@ -732,6 +768,7 @@ async function performAction(action) {
 
 $('approve').addEventListener('click', () => performAction('approve'));
 $('scheduleAutoApply').addEventListener('click', scheduleAutoApply);
+$('saveEditedProposal').addEventListener('click', saveEditedProposal);
 $('cancelAutoApply').addEventListener('click', cancelAutoApply);
 $('reject').addEventListener('click', () => performAction('reject'));
 $('refresh').addEventListener('click', loadProposals);
