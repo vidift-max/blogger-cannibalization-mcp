@@ -2724,10 +2724,10 @@ router.get('/blogs/:blogId/issues',currentUser,async(req,res,next)=>{
               COUNT(*) FILTER (WHERE state='pending') OVER(PARTITION BY document_type,document_id) AS document_pending_count
        FROM editorial_issue_states WHERE user_id=$1 AND blog_id=$2
        ORDER BY CASE WHEN state='pending' THEN 0 ELSE 1 END,updated_at DESC,id DESC
-       LIMIT 500`,
+       LIMIT 5000`,
       [req.user.id,blog.id]);
     res.setHeader('Cache-Control','no-store');
-    return res.json({issues:result.rows.map(row=>({...row,id:String(row.id),document_id:String(row.document_id),document_pending_count:Number(row.document_pending_count)}))});
+    return res.json({issues:result.rows.map(row=>({...row,id:String(row.id),document_id:String(row.document_id),document_pending_count:Number(row.document_pending_count)})),truncated:result.rowCount===5000});
   }catch(error){
     if(error?.code==='42P01')return res.status(503).json({error:'editorial_issue_states_migration_pending'});
     next(error);
