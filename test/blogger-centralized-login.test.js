@@ -23,3 +23,17 @@ test('all native Blogger menu links reuse the same named browsing context', asyn
   assert.ok(shell.includes('data-bc-original-link'));
   assert.ok(shell.includes('data-bc-active-blog'));
 });
+
+
+test('Blogger sign-in flow detects the first return to the app tab exactly once', async () => {
+  const shell = await read('../public/blogger-shell.js');
+  assert.ok(shell.includes('let bloggerLoginPendingReturn=false'));
+  assert.ok(shell.includes('let bloggerLoginReturnHandled=false'));
+  assert.ok(shell.includes("document.addEventListener('visibilitychange'"));
+  assert.ok(shell.includes("window.addEventListener('focus',detectBloggerReturn)"));
+  assert.ok(shell.includes('if(!bloggerLoginPendingReturn || bloggerLoginReturnHandled || document.visibilityState===\'hidden\') return'));
+  assert.ok(shell.includes("sidebar.dataset.bcBloggerLoginReturned='true'"));
+  assert.ok(shell.includes('Você voltou à plataforma.'));
+  assert.ok(shell.includes('Ao voltar para esta aba, ela reconhecerá seu retorno uma vez'));
+  assert.ok(shell.includes('Browsers do not expose Blogger\'s cross-origin sign-in state'));
+});

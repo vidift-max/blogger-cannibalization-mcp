@@ -168,13 +168,32 @@
     // Keep this app tab open so the user can return to the complete native menu.
     const bloggerLoginButton=sidebar.querySelector('[data-bc-blogger-login]');
     const bloggerLoginStatus=sidebar.querySelector('[data-bc-blogger-login-status]');
+    let bloggerLoginPendingReturn=false;
+    let bloggerLoginReturnHandled=false;
+    const detectBloggerReturn=()=>{
+      if(!bloggerLoginPendingReturn || bloggerLoginReturnHandled || document.visibilityState==='hidden') return;
+      bloggerLoginReturnHandled=true;
+      bloggerLoginPendingReturn=false;
+      sidebar.dataset.bcBloggerLoginReturned='true';
+      if(bloggerLoginStatus) bloggerLoginStatus.textContent='Você voltou à plataforma. Se o login do Google foi concluído, escolha qualquer menu do Blogger original; os atalhos abrirão na mesma janela. Se ainda aparecer a tela de login, conclua-o no Blogger e volte novamente.';
+    };
+    // Browsers do not expose Blogger's cross-origin sign-in state. Detect the
+    // user's first return to this tab instead of guessing or forcing a redirect.
+    document.addEventListener('visibilitychange',()=>{
+      if(document.visibilityState==='visible') detectBloggerReturn();
+    });
+    window.addEventListener('focus',detectBloggerReturn);
     bloggerLoginButton?.addEventListener('click',()=>{
+      bloggerLoginPendingReturn=true;
+      bloggerLoginReturnHandled=false;
+      delete sidebar.dataset.bcBloggerLoginReturned;
       const opened=window.open('https://www.blogger.com/','bloggerOriginal','popup=yes,width=1100,height=800,resizable=yes,scrollbars=yes');
       if(opened){
         try{opened.opener=null;}catch{}
-        if(bloggerLoginStatus) bloggerLoginStatus.textContent='Faça login nesta janela do Blogger. A plataforma permanece aberta. Para voltar, troque para a aba da plataforma — não use Voltar do navegador. Depois escolha outro menu; o Blogger será reutilizado nesta mesma janela.';
-      }else if(bloggerLoginStatus){
-        bloggerLoginStatus.textContent='O navegador bloqueou a nova aba. Permita pop-ups para este site e toque novamente em Entrar no Blogger.';
+        if(bloggerLoginStatus) bloggerLoginStatus.textContent='Faça login normalmente no Google/Blogger. A plataforma permanece aberta. Ao voltar para esta aba, ela reconhecerá seu retorno uma vez e você poderá escolher os menus.';
+      }else{
+        bloggerLoginPendingReturn=false;
+        if(bloggerLoginStatus) bloggerLoginStatus.textContent='O navegador bloqueou a nova aba. Permita pop-ups para este site e toque novamente em Entrar no Blogger.';
       }
     });
     // Reuse one named Blogger tab for every native section after authentication.
