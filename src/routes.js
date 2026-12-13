@@ -3358,28 +3358,38 @@ router.post(
       }
 
       const r = await query(
-        `SELECT
-          id,
-          content_html
+        `SELECT p.id,p.content_html,p.title,p.url,p.blogger_post_id,b.blogger_blog_id
          FROM posts p
+         JOIN blogs b ON b.id=p.blog_id AND b.user_id=p.user_id
          JOIN editorial_selected_blogs selected
            ON selected.user_id=p.user_id AND selected.blog_id=p.blog_id
-         WHERE p.id=$1
-           AND p.user_id=$2`,
-        [
-          req.params.postId,
-          req.user.id
-        ]
+         WHERE p.id=$1 AND p.user_id=$2`,
+        [req.params.postId, req.user.id]
       );
 
       if (!r.rowCount) {
-        return res.status(404).json({
-          error: 'post_not_found'
+        return res.status(404).json({ error: 'post_not_found' });
+      }
+
+      const post = r.rows[0];
+      const auth = await authForUser(req.user.id);
+      const live = await getPost(auth, post.blogger_blog_id, post.blogger_post_id);
+      if (!live || String(live.id) !== String(post.blogger_post_id) ||
+          String(live.title || '') !== String(post.title || '') ||
+          String(live.url || '') !== String(post.url || '')) {
+        return res.status(409).json({
+          error: 'post_identity_mismatch',
+          message: 'A identidade do artigo no Blogger mudou. Sincronize o blog antes de salvar a proposta.'
+        });
+      }
+      if (!compareProposalRemoteHtml(live.content || '', post.content_html || '').matches) {
+        return res.status(409).json({
+          error: 'post_sync_stale',
+          message: 'O HTML publicado difere do catálogo sincronizado. Sincronize o blog antes de salvar a proposta.'
         });
       }
 
-      const previousHtml =
-        r.rows[0].content_html || '';
+      const previousHtml = live.content || '';
 
       const changeCount =
         countChangedSections(
