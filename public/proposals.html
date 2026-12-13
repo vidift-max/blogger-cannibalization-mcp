@@ -683,8 +683,9 @@ async function openProposal(id) {
 
     $('original').value = currentProposal.previous_html || '';
     $('corrected').value = currentProposal.proposed_html || '';
-    $('corrected').readOnly = currentProposal.status !== 'pending';
-    $('saveEditedProposal').classList.toggle('hidden', currentProposal.status !== 'pending');
+    const writeInProgress = activeAutoApplyJob && ['scheduled','applying'].includes(activeAutoApplyJob.status);
+    $('corrected').readOnly = currentProposal.status !== 'pending' || writeInProgress;
+    $('saveEditedProposal').classList.toggle('hidden', currentProposal.status !== 'pending' || writeInProgress);
 
     $('copyOriginal').textContent = '📋 Copiar HTML original';
     $('copyCorrected').textContent = '📋 Copiar HTML corrigido';
