@@ -25,6 +25,7 @@ import {
   updatePage
 } from './blogger.js';
 import { analyzePosts, analyzeCrossBlogPosts } from './analysis.js';
+import { inferBlogProfile } from './blog-profile.js';
 import { extractHeroImageUrl } from './hero-image.js';
 import { analyzeOnPageSeo } from './on-page-audit.js';
 import { proposeArticleCorrections, inspectAutomaticCorrectionCandidates } from './automatic-correction-rules.js';
@@ -3070,6 +3071,167 @@ router.post(
   }
 );
 
+
+
+/*
+ * Perfil global do Blogger: uma única fonte de contexto para as inteligências
+ * editorial e técnica. A inferência é baseada no catálogo e nunca substitui
+ * campos confirmados pelo proprietário.
+ */
+async function requireSelectedProfileBlog(req, res) {
+  const blogId = String(req.params.blogId || '');
+  if (!/^[1-9]\\d*$/.test(blogId)) {
+    res.status(400).json({ error: 'invalid_blog_id' });
+    return null;
+  }
+  const owned = await query(
+    `SELECT b.id,b.name,b.url,b.blogger_blog_id
+     FROM blogs b
+     JOIN editorial_selected_blogs s
+       ON s.user_id=b.user_id AND s.blog_id=b.id
+     WHERE b.id=$1 AND b.user_id=$2
+     LIMIT 1`,
+    [blogId, req.user.id]
+  );
+  if (owned.rowCount) return owned.rows[0];
+  const exists = await query('SELECT 1 FROM blogs WHERE id=$1 AND user_id=$2', [blogId, req.user.id]);
+  res.status(exists.rowCount ? 409 : 404).json({
+    error: exists.rowCount ? 'blog_not_selected' : 'blog_not_found'
+  });
+  return null;
+}
+
+router.get('/blogs/:blogId/profile', currentUser, async (req,res,next)=>{
+  try {
+    const blog = await requireSelectedProfileBlog(req,res);
+    if (!blog) return;
+    const result = await query(
+      `SELECT detected_profile,confirmed_profile,evidence,source_fingerprint,
+              scan_status,confidence,scanned_documents,last_scanned_at,confirmed_at,updated_at
+       FROM editorial_blog_profiles WHERE user_id=$1 AND blog_id=$2`,
+      [req.user.id,blog.id]
+    );
+    const row = result.rows[0] || null;
+    const detected = row?.detected_profile || {};
+    const confirmed = row?.confirmed_profile || {};
+    res.setHeader('Cache-Control','no-store');
+    return res.json({
+      blog:{id:String(blog.id),name:blog.name,url:blog.url},
+      profile:row ? {...detected,...confirmed,confirmed_fields:Object.keys(confirmed),detected_profile:detected,confirmed_profile:confirmed} : null,
+      evidence:row?.evidence || null,
+      scan:{status:row?.scan_status || 'not_scanned',confidence:Number(row?.confidence||0),documents:row?.scanned_documents||0,lastScannedAt:row?.last_scanned_at||null},
+      needsConfirmation:!row?.confirmed_at
+    });
+  } catch(error) {
+    if(error?.code==='42P01') return res.status(503).json({error:'blog_profile_migration_pending'});
+    next(error);
+  }
+});
+
+router.post('/blogs/:blogId/profile/scan', currentUser, requireCsrf, async(req,res,next)=>{
+  try {
+    const blog = await requireSelectedProfileBlog(req,res);
+    if (!blog) return;
+    const documents = await query(
+      `SELECT 'article:'||id::text AS id,'article' AS document_type,title,
+              LEFT(COALESCE(content_text,content_html,''),6000) AS content_text,
+              updated_at
+       FROM posts WHERE user_id=$1 AND blog_id=$2 AND availability_status='available'
+       UNION ALL
+       SELECT 'page:'||id::text AS id,'page' AS document_type,title,
+              LEFT(COALESCE(content_text,content_html,''),6000) AS content_text,
+              updated_at
+       FROM pages WHERE user_id=$1 AND blog_id=$2 AND availability_status='available'
+       ORDER BY document_type,id LIMIT 4001`,
+      [req.user.id,blog.id]
+    );
+    if(documents.rowCount>4000) return res.status(413).json({
+      error:'blog_profile_catalog_too_large',limit:4000,
+      message:'O catálogo excedeu o limite seguro desta etapa. Nenhum perfil parcial foi salvo.'
+    });
+    const fingerprintInput = documents.rows.map(item=>[
+      item.id,item.title||'',item.updated_at?new Date(item.updated_at).toISOString():'',
+      String(item.content_text||'').length
+    ].join('|')).join('\\n');
+    const fingerprint = crypto.createHash('sha256').update(fingerprintInput).digest('hex');
+    const inferred = inferBlogProfile(documents.rows,blog);
+    const saved = await query(
+      `INSERT INTO editorial_blog_profiles
+        (user_id,blog_id,detected_profile,evidence,source_fingerprint,scan_status,confidence,scanned_documents,last_scanned_at)
+       VALUES($1,$2,$3::jsonb,$4::jsonb,$5,'ready',$6,$7,now())
+       ON CONFLICT(user_id,blog_id) DO UPDATE SET
+         detected_profile=EXCLUDED.detected_profile,
+         evidence=EXCLUDED.evidence,
+         source_fingerprint=EXCLUDED.source_fingerprint,
+         scan_status='ready',confidence=EXCLUDED.confidence,
+         scanned_documents=EXCLUDED.scanned_documents,last_scanned_at=now(),updated_at=now()
+       RETURNING detected_profile,confirmed_profile,evidence,confidence,scanned_documents,last_scanned_at,confirmed_at`,
+      [req.user.id,blog.id,JSON.stringify(inferred),JSON.stringify(inferred.evidence),fingerprint,inferred.confidence,documents.rowCount]
+    );
+    await audit(req.user.id,'editorial_blog_profile_scanned',{
+      blogId:String(blog.id),documents:documents.rowCount,
+      language:inferred.language,niche:inferred.niche,confidence:inferred.confidence
+    });
+    const row=saved.rows[0];
+    res.setHeader('Cache-Control','no-store');
+    return res.json({
+      ok:true,
+      profile:{...row.detected_profile,...row.confirmed_profile,detected_profile:row.detected_profile,confirmed_profile:row.confirmed_profile},
+      evidence:row.evidence,
+      scan:{status:'ready',confidence:Number(row.confidence),documents:row.scanned_documents,lastScannedAt:row.last_scanned_at},
+      needsConfirmation:!row.confirmed_at,
+      message:'Perfil inferido a partir do catálogo. Confirme ou ajuste os campos antes que as análises especializadas o usem como contexto definitivo.'
+    });
+  } catch(error) {
+    if(error?.code==='42P01') return res.status(503).json({error:'blog_profile_migration_pending'});
+    next(error);
+  }
+});
+
+router.put('/blogs/:blogId/profile', currentUser, requireCsrf, async(req,res,next)=>{
+  try {
+    const blog=await requireSelectedProfileBlog(req,res);
+    if(!blog) return;
+    const allowed=['language','niche','audience','purpose'];
+    const submitted=req.body?.profile;
+    if(!submitted || typeof submitted!=='object' || Array.isArray(submitted)) {
+      return res.status(400).json({error:'profile_object_required'});
+    }
+    const confirmed={};
+    for(const key of allowed) {
+      if(submitted[key]===undefined) continue;
+      if(typeof submitted[key]!=='string' || !submitted[key].trim() || submitted[key].length>180) {
+        return res.status(400).json({error:'invalid_profile_field',field:key});
+      }
+      confirmed[key]=submitted[key].trim();
+    }
+    if(!Object.keys(confirmed).length) return res.status(400).json({error:'profile_fields_required'});
+    const saved=await query(
+      `INSERT INTO editorial_blog_profiles(user_id,blog_id,confirmed_profile,confirmed_at,updated_at)
+       VALUES($1,$2,$3::jsonb,now(),now())
+       ON CONFLICT(user_id,blog_id) DO UPDATE SET
+         confirmed_profile=editorial_blog_profiles.confirmed_profile || EXCLUDED.confirmed_profile,
+         confirmed_at=now(),updated_at=now()
+       RETURNING detected_profile,confirmed_profile,evidence,scan_status,confidence,scanned_documents,last_scanned_at,confirmed_at`,
+      [req.user.id,blog.id,JSON.stringify(confirmed)]
+    );
+    await audit(req.user.id,'editorial_blog_profile_confirmed',{
+      blogId:String(blog.id),fields:Object.keys(confirmed)
+    });
+    const row=saved.rows[0];
+    res.setHeader('Cache-Control','no-store');
+    return res.json({
+      ok:true,
+      profile:{...row.detected_profile,...row.confirmed_profile,detected_profile:row.detected_profile,confirmed_profile:row.confirmed_profile},
+      scan:{status:row.scan_status,confidence:Number(row.confidence||0),documents:row.scanned_documents,lastScannedAt:row.last_scanned_at},
+      confirmedAt:row.confirmed_at,
+      message:'Perfil confirmado. As próximas análises poderão usar estes dados como contexto do blog.'
+    });
+  } catch(error) {
+    if(error?.code==='42P01') return res.status(503).json({error:'blog_profile_migration_pending'});
+    next(error);
+  }
+});
 
 router.post(
   '/blogs/:blogId/analyze',
