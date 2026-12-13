@@ -68,6 +68,9 @@ test('overview requires one active Blogger and limits dashboard metrics to that 
   assert.ok(index.includes("api('/blogs/selected'"));
   assert.ok(!index.includes('sync-all'));
   assert.ok(index.includes('Somente este blog') || index.includes('somente este blog'));
+  assert.ok(!index.includes('class="sync"'), 'overview must not offer per-blog sync buttons that load inactive blogs');
+  assert.ok(!index.includes('class="select-active"'), 'blog switching must use the single active-blog selector');
+  assert.ok(index.includes('Os demais blogs permanecem apenas na lista de seleção'));
 
 });
 
