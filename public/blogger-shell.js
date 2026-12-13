@@ -63,6 +63,10 @@
       ).join('')+
       '</nav><div class="bc-nav-divider" role="separator"></div>'+
       '<div class="bc-caption">Painel Blogger original</div>'+
+      '<div class="bc-blogger-login">'+
+        '<button type="button" class="bc-blogger-login-button" data-bc-blogger-login>Entrar no Blogger</button>'+
+        '<p class="bc-blogger-login-help" data-bc-blogger-login-status role="status" aria-live="polite">Entre uma vez no Google por esta opção. Depois, volte a esta aba para usar todos os menus originais.</p>'+
+      '</div>'+
       '<nav class="bc-nav" aria-label="Áreas originais do Blogger">'+nativeItems.map(item=>linkMarkup(item)+(item.submenu?'<div class="bc-subnav" aria-label="Opções de '+item.label+'">'+item.submenu.map(linkMarkup).join('')+'</div>':'')).join('')+'</nav>'+
       '<div class="bc-nav-divider" role="separator"></div>'+
       '<div class="bc-sidebar-note">Use este painel para consultar e conferir o estado real do blog no Blogger. Diagnósticos, propostas e correções ficam no Blogger SEO Intelligence. Os atalhos oficiais reutilizam a mesma aba do Blogger para evitar novos logins a cada clique.</div>';
@@ -160,8 +164,20 @@
         window.location.assign(destination.href);
       });
     }
-    // Reuse one named Blogger tab: the user authenticates once there, while this
-    // SEO Intelligence tab remains open. Detach opener to prevent reverse-tabnabbing.
+    // One explicit entry point authenticates on Blogger's home/dashboard.
+    // Keep this app tab open so the user can return to the complete native menu.
+    const bloggerLoginButton=sidebar.querySelector('[data-bc-blogger-login]');
+    const bloggerLoginStatus=sidebar.querySelector('[data-bc-blogger-login-status]');
+    bloggerLoginButton?.addEventListener('click',()=>{
+      const opened=window.open('https://www.blogger.com/','bloggerOriginal','popup=yes,width=1100,height=800,resizable=yes,scrollbars=yes');
+      if(opened){
+        try{opened.opener=null;}catch{}
+        if(bloggerLoginStatus) bloggerLoginStatus.textContent='Faça login nesta janela do Blogger. A plataforma permanece aberta. Para voltar, troque para a aba da plataforma — não use Voltar do navegador. Depois escolha outro menu; o Blogger será reutilizado nesta mesma janela.';
+      }else if(bloggerLoginStatus){
+        bloggerLoginStatus.textContent='O navegador bloqueou a nova aba. Permita pop-ups para este site e toque novamente em Entrar no Blogger.';
+      }
+    });
+    // Reuse one named Blogger tab for every native section after authentication.
     sidebar.querySelectorAll('[data-bc-original-link], [data-bc-active-blog]').forEach(link=>{
       link.addEventListener('click',event=>{
         if(link.getAttribute('aria-disabled')==='true' || !link.href || link.getAttribute('href')==='#'){
@@ -169,7 +185,7 @@
           return;
         }
         event.preventDefault();
-        const opened=window.open(link.href,'bloggerOriginal');
+        const opened=window.open(link.href,'bloggerOriginal','popup=yes,width=1100,height=800,resizable=yes,scrollbars=yes');
         if(opened){try{opened.opener=null;}catch{}}
       });
     });

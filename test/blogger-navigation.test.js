@@ -21,7 +21,7 @@ test('SEO Intelligence and original Blogger menus are separate, ordered and tabl
   assert.ok(shell.includes('Artigos · SEO') === false, 'SEO workspace retains concise Artigos label under its own heading');
   assert.ok(shell.includes("label:'Artigos',icon:'▤',match:p=>p==='/articles.html'"));
   assert.ok(shell.includes("label:'Páginas',icon:'▧',match:p=>p==='/pages.html'"));
-  assert.ok(shell.includes("window.open(link.href,'bloggerOriginal')"), 'native destinations must reuse one Blogger tab');
+  assert.ok(shell.includes("window.open(link.href,'bloggerOriginal','popup=yes,width=1100,height=800,resizable=yes,scrollbars=yes')"), 'native destinations must reuse one Blogger tab');
   assert.ok(shell.includes('data-bc-original-link aria-disabled="true"'), 'native links stay disabled until the active blog is resolved');
   assert.ok(shell.includes('Áreas originais do Blogger'));
   assert.ok(shell.includes('bc-nav-divider'));
