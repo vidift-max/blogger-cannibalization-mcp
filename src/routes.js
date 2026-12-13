@@ -2719,7 +2719,9 @@ router.get('/integrations/blogger/settings', currentUser, async (req, res, next)
     if (!blogId) return res.status(400).json({ error: 'invalid_blog_id' });
 
     const owned = await query(
-      'SELECT id,blogger_blog_id,name,url FROM blogs WHERE id=$1 AND user_id=$2',
+      `SELECT b.id,b.blogger_blog_id,b.name,b.url FROM blogs b
+       JOIN editorial_selected_blogs selected ON selected.user_id=b.user_id AND selected.blog_id=b.id
+       WHERE b.id=$1 AND b.user_id=$2`,
       [blogId, req.user.id]
     );
     if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
