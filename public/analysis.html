@@ -228,7 +228,7 @@
     <h2>📄 Artigos analisados</h2>
 
     <p class="muted">
-      Selecione os artigos que deseja corrigir e organize-os em lotes.
+      Revise os diagnósticos e prepare uma proposta individual para cada artigo. Nenhuma alteração é publicada automaticamente.
     </p>
 
     <div id="articles">Carregando análise...</div>
@@ -613,19 +613,43 @@ function safeSlug(value) {
         const prepareButton = document.createElement('button');
         prepareButton.type = 'button';
         prepareButton.className = 'orange';
-        prepareButton.textContent = '🛠 Preparar correção deste artigo';
+        prepareButton.textContent = '🛠 Preparar proposta individual';
         prepareButton.style.marginTop = '10px';
-        prepareButton.addEventListener('click', () => {
-          if (postId === undefined || postId === null) {
-            alert('O ID interno deste artigo não está disponível. Sincronize o blog novamente.');
+        prepareButton.addEventListener('click', async () => {
+          if (!validBlogId || postId === undefined || postId === null) {
+            alert('O blog ou ID interno deste artigo não está disponível. Volte ao painel, selecione o blog e sincronize novamente.');
             return;
           }
-          if (!selectionCheckbox.checked) {
-            selectionCheckbox.checked = true;
-            selectionCheckbox.dispatchEvent(new Event('change', { bubbles: true }));
+          if (!confirm('Preparar uma proposta individual para este artigo? O conteúdo publicado não será alterado.')) return;
+          prepareButton.disabled = true;
+          const originalLabel = prepareButton.textContent;
+          prepareButton.textContent = 'Preparando proposta…';
+          try {
+            const csrf = getCsrfToken();
+            const generatedResponse = await fetch('/api/posts/' + encodeURIComponent(postId) + '/generate', {
+              method: 'POST', credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrf },
+              body: JSON.stringify({})
+            });
+            const generated = await generatedResponse.json();
+            if (!generatedResponse.ok) throw new Error(generated.message || generated.error || 'Não foi possível preparar a correção segura.');
+            const proposalResponse = await fetch('/api/posts/' + encodeURIComponent(postId) + '/proposals', {
+              method: 'POST', credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrf },
+              body: JSON.stringify({ html: generated.html })
+            });
+            const proposal = await proposalResponse.json();
+            if (!proposalResponse.ok) throw new Error(proposal.message || proposal.error || 'Não foi possível salvar a proposta individual.');
+            const proposalId = proposal.proposal?.id || proposal.id || '';
+            alert('Proposta individual criada. O artigo original continua intacto. Agora revise o HTML original e a proposta antes de qualquer aprovação.');
+            const destination = new URL('/proposals.html', window.location.origin);
+            if (proposalId) destination.searchParams.set('proposalId', proposalId);
+            window.location.assign(destination.href);
+          } catch (error) {
+            alert(error.message || 'Falha ao preparar a proposta individual.');
+            prepareButton.disabled = false;
+            prepareButton.textContent = originalLabel;
           }
-              const status = $('batchActionStatus');
-          showStatus(status, 'Artigo selecionado. Escolha um lote existente ou crie um novo e toque em “Adicionar selecionados ao lote”. A proposta será revisada antes de qualquer publicação.', 'success');
         });
         details.appendChild(prepareButton);
         card.appendChild(details);
@@ -656,14 +680,10 @@ function safeSlug(value) {
       container.appendChild(card);
     });
 
-    updateBatchSelection();
   }
 
   renderArticles();
 
-  if (blogId) {
-    loadCorrectionBatches();
-  }
 
 })();
 </script>
