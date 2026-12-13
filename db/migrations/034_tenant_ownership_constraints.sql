@@ -10,7 +10,6 @@ CREATE UNIQUE INDEX IF NOT EXISTS pages_id_user_blog_tenant_uidx ON pages(id,use
 CREATE UNIQUE INDEX IF NOT EXISTS post_backups_id_user_post_tenant_uidx ON post_backups(id,user_id,post_id);
 CREATE UNIQUE INDEX IF NOT EXISTS page_backups_id_user_page_tenant_uidx ON page_backups(id,user_id,page_id);
 CREATE UNIQUE INDEX IF NOT EXISTS correction_batches_id_user_blog_tenant_uidx ON correction_batches(id,user_id,blog_id);
-CREATE UNIQUE INDEX IF NOT EXISTS correction_batch_items_id_user_blog_tenant_uidx ON correction_batch_items(id,user_id,blog_id);
 CREATE UNIQUE INDEX IF NOT EXISTS editorial_drafts_id_user_tenant_uidx ON editorial_drafts(id,user_id);
 CREATE UNIQUE INDEX IF NOT EXISTS editorial_drafts_id_user_blog_tenant_uidx ON editorial_drafts(id,user_id,blog_id);
 CREATE UNIQUE INDEX IF NOT EXISTS editorial_draft_versions_id_user_tenant_uidx ON editorial_draft_versions(id,user_id);
@@ -55,6 +54,7 @@ $preflight$;
 
 ALTER TABLE correction_batch_items ALTER COLUMN user_id SET NOT NULL;
 ALTER TABLE correction_batch_items ALTER COLUMN blog_id SET NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS correction_batch_items_id_user_blog_tenant_uidx ON correction_batch_items(id,user_id,blog_id);
 
 CREATE OR REPLACE FUNCTION enforce_correction_batch_item_owner()
 RETURNS trigger LANGUAGE plpgsql AS $function$
