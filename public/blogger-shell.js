@@ -170,12 +170,17 @@
     const bloggerLoginStatus=sidebar.querySelector('[data-bc-blogger-login-status]');
     let bloggerLoginPendingReturn=false;
     let bloggerLoginReturnHandled=false;
+    let bloggerLoginWindow=null;
     const detectBloggerReturn=()=>{
       if(!bloggerLoginPendingReturn || bloggerLoginReturnHandled || document.visibilityState==='hidden') return;
       bloggerLoginReturnHandled=true;
       bloggerLoginPendingReturn=false;
+      // The user's return to this app tab is the safest completion signal available:
+      // Google sign-in state itself is cross-origin and cannot be inspected here.
+      try { if(bloggerLoginWindow && !bloggerLoginWindow.closed) bloggerLoginWindow.close(); } catch {}
+      bloggerLoginWindow=null;
       sidebar.dataset.bcBloggerLoginReturned='true';
-      if(bloggerLoginStatus) bloggerLoginStatus.textContent='Você voltou à plataforma. Se o login do Google foi concluído, escolha qualquer menu do Blogger original; os atalhos abrirão na mesma janela. Se ainda aparecer a tela de login, conclua-o no Blogger e volte novamente.';
+      if(bloggerLoginStatus) bloggerLoginStatus.textContent='Você voltou à plataforma. A janela de login foi fechada quando o navegador permitiu. Agora escolha qualquer menu do Blogger original; os atalhos reutilizam a mesma janela e a sessão Google, se ainda estiver válida.';
     };
     // Browsers do not expose Blogger's cross-origin sign-in state. Detect the
     // user's first return to this tab instead of guessing or forcing a redirect.
@@ -189,6 +194,7 @@
       delete sidebar.dataset.bcBloggerLoginReturned;
       const opened=window.open('https://www.blogger.com/','bloggerOriginal','popup=yes,width=1100,height=800,resizable=yes,scrollbars=yes');
       if(opened){
+        bloggerLoginWindow=opened;
         try{opened.opener=null;}catch{}
         if(bloggerLoginStatus) bloggerLoginStatus.textContent='Faça login normalmente no Google/Blogger. A plataforma permanece aberta. Ao voltar para esta aba, ela reconhecerá seu retorno uma vez e você poderá escolher os menus.';
       }else{
