@@ -145,7 +145,7 @@ test('Blogger-native statistics opens the official Blogger panel instead of a lo
   for (const route of ['posts','pages','stats','comments','earnings','layout','settings','theme']) {
     assert.ok(shell.includes("bloggerRoute:'" + route + "'"), 'missing direct Blogger route: ' + route);
   }
-  assert.ok(shell.includes("stats:'stats'"));
+  assert.ok(shell.includes("stats:'stats/week'"));
   assert.ok(shell.includes("comments:'comments'"));
   assert.ok(shell.includes("earnings:'earnings'"));
   assert.ok(shell.includes("theme:'themes/edit'"));
