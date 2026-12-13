@@ -42,8 +42,10 @@ export function inferBlogProfile(documents = [], metadata = {}) {
   const rankedLanguages = Object.entries(languageScores).sort((a,b)=>b[1]-a[1]);
   const totalLanguageHits = rankedLanguages.reduce((sum, [,score])=>sum+score,0);
   const languageGap = (rankedLanguages[0]?.[1] || 0) - (rankedLanguages[1]?.[1] || 0);
-  const language = totalLanguageHits >= 8 && languageGap >= 2 ? rankedLanguages[0][0] : 'undetermined';
-  const languageConfidence = totalLanguageHits ? Math.min(0.98, (rankedLanguages[0][1] / totalLanguageHits) * Math.min(1,totalLanguageHits/20)) : 0;
+  const localeLanguage = String(metadata.locale?.language || metadata.language || '').toLowerCase().slice(0,2);
+  const supportedLocale = Object.hasOwn(LANGUAGE_MARKERS, localeLanguage) ? localeLanguage : null;
+  const language = supportedLocale || (totalLanguageHits >= 8 && languageGap >= 2 ? rankedLanguages[0][0] : 'undetermined');
+  const languageConfidence = supportedLocale ? 0.99 : totalLanguageHits ? Math.min(0.98, (rankedLanguages[0][1] / totalLanguageHits) * Math.min(1,totalLanguageHits/20)) : 0;
 
   const nicheScores = Object.fromEntries(Object.entries(NICHE_MARKERS).map(([niche,terms])=>[niche,count(corpus,terms.map(normalize))]));
   const rankedNiches = Object.entries(nicheScores).sort((a,b)=>b[1]-a[1]);
@@ -59,7 +61,7 @@ export function inferBlogProfile(documents = [], metadata = {}) {
     niche_scores: nicheScores,
     audience_signal: audience,
     purpose_signal: purpose,
-    metadata_used: {name:metadata.name||'',url:metadata.url||'',description:metadata.description||''}
+    metadata_used: {name:metadata.name||'',url:metadata.url||'',description:metadata.description||'',locale:metadata.locale||null}
   };
   const confidence = Number((languageConfidence*0.45+nicheConfidence*0.55).toFixed(4));
   return {
