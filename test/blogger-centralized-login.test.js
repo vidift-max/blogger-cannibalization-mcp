@@ -23,7 +23,7 @@ test('Blogger-native menus are internal workspace links, not external dashboard 
 
 test('Google authorization is handled by the platform session, not a repeated Blogger login popup', async () => {
   const shell = await read('../public/blogger-shell.js');
-  assert.ok(shell.includes('A autorização acontece no login da plataforma'));
+  assert.ok(shell.includes('Conecte sua conta Google à plataforma uma única vez'));
   assert.ok(!shell.includes('Entrar no Blogger'));
   assert.ok(!shell.includes('bloggerLoginWindow'));
   assert.ok(!shell.includes('bloggerLoginPendingReturn'));
