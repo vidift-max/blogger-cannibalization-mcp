@@ -2687,9 +2687,15 @@ router.post('/audit/on-page', currentUser, requireCsrf, async (req, res, next) =
          FROM pages WHERE user_id=$1 AND blog_id=$2 AND availability_status='available' ORDER BY id`,
         [req.user.id,blogId])
     ]);
-    const articleReport=articles.rows.length?analyzeOnPageSeo(articles.rows,owned.rows[0].url):{checked:0,articles:0,pages:0,issueCount:0,results:[]};
-    const pageReport=pages.rows.length?analyzePageEditorialQuality(pages.rows):{checked:0,articles:0,pages:0,issueCount:0,results:[]};
+    let profileContext={language:'undetermined',niche:'undetermined',audience:'a confirmar',purpose:'a confirmar',confirmed_fields:[]};
+    try{
+      const profileRow=await query('SELECT detected_profile,confirmed_profile FROM editorial_blog_profiles WHERE user_id=$1 AND blog_id=$2',[req.user.id,blogId]);
+      if(profileRow.rowCount)profileContext={...profileRow.rows[0].detected_profile,...profileRow.rows[0].confirmed_profile,confirmed_fields:Object.keys(profileRow.rows[0].confirmed_profile||{})};
+    }catch(profileError){if(profileError?.code!=='42P01')throw profileError;}
+    const articleReport=articles.rows.length?analyzeOnPageSeo(articles.rows,owned.rows[0].url,profileContext):{checked:0,articles:0,pages:0,issueCount:0,results:[],profileContext};
+    const pageReport=pages.rows.length?analyzePageEditorialQuality(pages.rows,profileContext):{checked:0,articles:0,pages:0,issueCount:0,results:[],profileContext};
     const report={
+      profileContext,
       checked:articleReport.checked+pageReport.checked,
       articles:articleReport.articles,
       pages:pageReport.pages,
