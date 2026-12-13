@@ -2909,33 +2909,49 @@ router.get('/integrations/blogger/workspace/:section', currentUser, async (req, 
       }));
     } else {
       const api = google.blogger({ version: 'v3', auth });
-      let pageToken;
-      let pageCount = 0;
-      do {
-        const response = await api.comments.listByBlog({
-          blogId: String(blog.blogger_blog_id),
-          maxResults: 100,
-          pageToken
-        });
-        for (const comment of response.data.items || []) {
-          items.push({
-            id: String(comment.id || ''),
-            author: String(comment.author?.displayName || 'Autor não identificado').slice(0, 120),
-            content: stripHtml(String(comment.content || '')).slice(0, 600),
-            published: comment.published || null,
-            updated: comment.updated || null,
-            status: comment.status || 'PUBLISHED',
-            postTitle: String(comment.post?.title || '').slice(0, 240)
+      let partial = false;
+      const seenComments = new Set();
+      // Include every native moderation state, not only publicly visible comments.
+      for (const status of ['LIVE', 'PENDING', 'SPAM', 'EMPTIED']) {
+        let pageToken;
+        let pageCount = 0;
+        do {
+          const response = await api.comments.listByBlog({
+            blogId: String(blog.blogger_blog_id),
+            status,
+            fetchBodies: true,
+            maxResults: 100,
+            pageToken
           });
-        }
-        pageToken = response.data.nextPageToken;
-        pageCount++;
-      } while (pageToken && pageCount < 5);
-      if (pageToken) {
+          for (const comment of response.data.items || []) {
+            const id = String(comment.id || '');
+            if (!id || seenComments.has(id)) continue;
+            seenComments.add(id);
+            items.push({
+              id,
+              author: String(comment.author?.displayName || 'Autor não identificado').slice(0, 120),
+              content: stripHtml(String(comment.content || '')).slice(0, 600),
+              published: comment.published || null,
+              updated: comment.updated || null,
+              status: comment.status || status,
+              postTitle: String(comment.post?.title || '').slice(0, 240)
+            });
+          }
+          pageToken = response.data.nextPageToken;
+          pageCount++;
+        } while (pageToken && pageCount < 5);
+        if (pageToken) partial = true;
+      }
+      if (partial) {
+        res.setHeader('Cache-Control', 'no-store, private');
+        res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+        await audit(req.user.id, 'blogger_internal_workspace_read', {
+          blogId: String(blog.id), section, itemCount: items.length, partial: true
+        });
         return res.status(206).json({
           blog: { id: String(blog.id), name: blog.name, url: blog.url },
           items, partial: true, nextPageAvailable: true,
-          message: 'Exibindo os primeiros 500 comentários para manter a área responsiva.'
+          message: 'Exibindo até 500 comentários por estado de moderação para manter a área responsiva.'
         });
       }
     }
