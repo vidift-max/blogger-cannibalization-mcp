@@ -13,10 +13,14 @@ function identityMatches(type, row, live) {
   const base = validateLivePageIdentity({
     blogger_page_id: row.blogger_page_id, title: row.title, url: row.url
   }, live);
-  return base.matches && validatePageContentIdentity({
+  const content = validatePageContentIdentity({
     blogger_page_id: row.blogger_page_id, title: row.title, url: row.url,
     content_html: row.previous_html, availability_status: 'available'
-  }, live).matches;
+  }, live);
+  if (!base.matches || !content.matches) {
+    console.error('[auto-apply-page-identity-mismatch]', base.reason || 'identity_ok', content.reason || 'content_identity_ok');
+  }
+  return base.matches && content.matches;
 }
 
 export async function processDueAutoApplyJobs({
@@ -28,6 +32,7 @@ export async function processDueAutoApplyJobs({
     let job = null;
     let row = null;
     let type = null;
+    let integrity = null;
     try {
       await client.query('BEGIN');
       const due = await client.query(
@@ -70,7 +75,7 @@ export async function processDueAutoApplyJobs({
         continue;
       }
       row = selected.rows[0];
-      const integrity = verifyProposalBackupIntegrity(row);
+      integrity = verifyProposalBackupIntegrity(row);
       if (!integrity.valid || integrity.previousHash !== job.original_html_sha256) {
         await client.query(
           `UPDATE editorial_auto_apply_jobs SET status='blocked',failure_code='backup_integrity_mismatch',
@@ -189,6 +194,7 @@ export async function processDueAutoApplyJobs({
         finalClient.release();
       }
     } catch (error) {
+      console.error('[auto-apply-job-failed]', String(error?.message || error?.name || 'processing_failed').slice(0, 240));
       const uncertain = remoteWriteStarted;
       await query(
         `UPDATE ${proposalTable} SET status=$1 WHERE id=$2 AND user_id=$3 AND status='applying'`,

@@ -12,18 +12,20 @@ test('editorial creation screen presents ChatGPT research before the Claude brie
   assert.ok(chatgpt >= 0 && claude > chatgpt, 'ChatGPT research must precede the Claude briefing');
   assert.ok(researchResult > chatgpt && refreshClaude > researchResult && refreshClaude < claude,
     'the ChatGPT answer box and Claude refresh action must follow the ChatGPT prompt');
-  for (const id of ['researchDateMode', 'researchDateStart', 'researchDateEnd', 'researchLanguage', 'researchCategory', 'researchContentType', 'researchMarket', 'generateChatGptPrompt']) {
+  for (const id of ['researchDateMode', 'researchSpecificDate', 'researchDateStart', 'researchDateEnd', 'researchLanguage', 'researchCategory', 'researchContentType', 'researchMarket', 'generateChatGptPrompt']) {
     assert.match(html, new RegExp('id="' + id + '"'));
   }
   assert.match(html, /PROMPT FINAL PARA CLAUDE|ChatGPT/);
-  assert.doesNotMatch(html, /value="specific"|specificDateWrap|id="researchDate"/);
+  assert.match(html, /value="specific">Uma data específica/);
+  assert.match(html, /id="specificDateWrap"/);
+  assert.match(html, /Data de referência para pesquisar artigos externos/);
   assert.match(html, /id="editorialMcpEndpoint"/);
   assert.match(html, /id="copyEditorialMcpEndpoint"/);
   assert.match(html, /id="editorialMcpStatus"/);
   assert.match(html, /Monitoramento automático do feed/);
   assert.match(script, /health\.configured === true/);
   assert.match(script, /cole-o na conversa do ChatGPT/);
-  assert.match(script, /savedDateMode === 'specific' \? 'range'/);
+  assert.match(script, /researchDateMode/); assert.match(script, /selections\.specific_date/);
   assert.match(html, /Selecione o Blogger de destino/);
   assert.match(html, /<select id="researchCategory">/);
   assert.match(html, /chatgptResearchResult/);
@@ -211,7 +213,7 @@ test('changing the selected Blogger clears prompts, research context and preview
 
 test('changing topic, content type or research filters invalidates stale ChatGPT results', async () => {
   const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
-  assert.match(script, /for \(const id of \['topic','contentType','researchDateMode','researchDateStart','researchDateEnd','researchLanguage','researchCategory','researchContentType','researchMarket','researchExtra'\]\)/);
+  assert.match(script, /for \(const id of \['topic','contentType','researchDateMode','researchSpecificDate','researchDateStart','researchDateEnd','researchLanguage','researchCategory','researchContentType','researchMarket','researchExtra'\]\)/);
   assert.match(script, /invalidateEditorialSelectionState\('As opções de pesquisa foram alteradas\.'\)/);
 });
 
@@ -249,8 +251,11 @@ test('ChatGPT research prompts and pasted results are persisted in private per-B
   assert.match(script, /loadResearchSessionHistory/);
   assert.match(script, /chatgptResult: researchContext/);
   assert.match(script, /claudePrompt: pkg\.prompt_for_claude/);
-  assert.match(routes, /WHERE user_id=\$1 AND blog_id=\$2 ORDER BY updated_at DESC LIMIT 30/);
-  assert.match(routes, /WHERE id=\$4 AND user_id=\$5 AND blog_id=\$6 RETURNING id::text,status,updated_at/);
+  assert.match(routes, /WHERE user_id=\$1 AND blog_id=\$2/);
+  assert.match(routes, /blog_id=\(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=\$1 LIMIT 1\)/);
+  assert.match(routes, /WHERE id=\$4 AND user_id=\$5 AND blog_id=\$6/);
+  assert.match(routes, /RETURNING id::text,status,updated_at/);
+  assert.match(routes, /editorial_blog_not_active/);
   assert.match(migration, /REFERENCES app_users\(id\)/);
   assert.match(migration, /REFERENCES blogs\(id\)/);
   assert.match(migration, /chatgpt_prompt TEXT NOT NULL/);
@@ -262,7 +267,8 @@ test('ChatGPT research prompts and pasted results are persisted in private per-B
 test('research session updates require the same selected Blogger and stale Claude briefs cannot be copied', async () => {
   const routes = await readFile(new URL('../src/routes.js', import.meta.url), 'utf8');
   const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
-  assert.ok(routes.includes('WHERE id=$4 AND user_id=$5 AND blog_id=$6 RETURNING id::text,status,updated_at'));
+  assert.ok(routes.includes('WHERE id=$4 AND user_id=$5 AND blog_id=$6'));
+  assert.ok(routes.includes('AND blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$5 LIMIT 1)'));
   assert.ok(script.includes("blogId: $('blogSelect').value"));
   assert.ok(script.includes('researchIsInClaudeBrief'));
   assert.ok(script.includes("research === claudeBriefResearchSnapshot"));
@@ -281,7 +287,8 @@ test('saved research can be reopened only under the selected Blogger', async () 
   assert.ok(script.includes('session.chatgpt_result'));
   assert.ok(script.includes('session.claude_prompt'));
   assert.ok(script.includes("String(session.blog_id) !== String(blogId)"));
-  assert.ok(routes.includes('WHERE id=$1 AND user_id=$2 AND blog_id=$3 LIMIT 1'));
+  assert.ok(routes.includes('WHERE id=$1 AND user_id=$2 AND blog_id=$3'));
+  assert.ok(routes.includes('AND blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$2 LIMIT 1)'));
   assert.ok(routes.includes('chatgpt_prompt,chatgpt_result,claude_prompt'));
 });
 
@@ -372,13 +379,17 @@ test('research setup provides inclusive date ranges and a broad news category li
   const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
   const routes = await readFile(new URL('../src/routes.js', import.meta.url), 'utf8');
   const builder = await readFile(new URL('../src/chatgpt-editorial.js', import.meta.url), 'utf8');
+  assert.match(html, /value="specific">Uma data específica/);
+  assert.match(html, /id="researchSpecificDate" type="date"/);
   assert.match(html, /value="range">Período — data inicial até data final/);
   assert.match(html, /id="researchDateStart" type="date"/);
   assert.match(html, /id="researchDateEnd" type="date"/);
   assert.match(html, /<select id="researchCategory">/);
   for (const category of ['Politics &amp; Government','Technology','Health &amp; Medicine','Sports','Other News']) assert.ok(html.includes(category));
+  assert.match(script, /date: \$\('researchSpecificDate'\)\.value/);
   assert.match(script, /dateStart: \$\('researchDateStart'\)\.value/);
   assert.match(script, /dateEnd: \$\('researchDateEnd'\)\.value/);
+  assert.match(routes, /date: req\.body\?\.date/);
   assert.match(routes, /dateStart: req\.body\?\.dateStart/);
   assert.match(routes, /dateEnd: req\.body\?\.dateEnd/);
   assert.match(builder, /date_range_required/);
@@ -391,7 +402,57 @@ test('restores saved date range and research selections from backend metadata', 
   assert.match(script, /selections\.date_mode/);
   assert.match(script, /selections\.date_start/);
   assert.match(script, /selections\.date_end/);
-  assert.match(script, /savedDateMode === 'specific' \? 'range'/);
+  assert.match(script, /researchDateMode/); assert.match(script, /selections\.specific_date/);
   assert.match(script, /selections\.content_type/);
   assert.match(script, /selections\.extra_instructions/);
+});
+
+
+test('specific external research date is saved and restored with the private research session', async () => {
+  const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  const builder = await readFile(new URL('../src/chatgpt-editorial.js', import.meta.url), 'utf8');
+  assert.match(script, /'researchSpecificDate'/);
+  assert.match(script, /date: \$\('researchSpecificDate'\)\.value/);
+  assert.match(script, /\$\('researchSpecificDate'\)\.value = selections\.date/);
+  assert.match(builder, /dateInstruction/);
+  assert.match(builder, /Use only stories published on or clearly updated on/);
+});
+
+test('draft lists, versions, detail, export and architecture remain scoped to the active Blogger', async () => {
+  const routes = await readFile(new URL('../src/routes.js', import.meta.url), 'utf8');
+  const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  assert.match(routes, /editorial_blog_not_active/);
+  assert.match(routes, /WHERE user_id=\$1 AND blog_id=\$3 AND is_active=TRUE/);
+  assert.match(routes, /WHERE user_id=\$1 AND id=\$2 AND blog_id=\$3 AND content_type IN/);
+  assert.match(routes, /WHERE id=\$1 AND user_id=\$2 AND blog_id=\$3 AND content_type IN/);
+  assert.match(routes, /WHERE user_id=\$1 AND id=\$2 AND blog_id=\$3/);
+  assert.match(routes, /WHERE user_id=\$1 AND blog_id=\$2 AND is_active=TRUE LIMIT 1/);
+  assert.match(routes, /a\.blog_id=d\.blog_id/);
+  assert.match(routes, /WHERE id=\$1 AND user_id=\$2 AND blog_id=\$3/);
+  assert.match(routes, /d\.blog_id=\(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=\$1 LIMIT 1\)/);
+  assert.match(routes, /d\.blog_id=\(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=\$2 LIMIT 1\)/);
+  assert.match(routes, /WHERE d\.id=\$1 AND d\.user_id=\$2\s+AND d\.blog_id=\(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=\$2 LIMIT 1\)/);
+  assert.match(script, /await loadEditorialDrafts\(\)/);
+  assert.match(script, /await loadHtmlArchitecture\(\)/);
+  assert.match(script, /await loadResearchSessionHistory\(\)/);
+  assert.match(script, /await refreshEditorialMediaReadiness\(\)/);
+});
+
+
+test('research and Claude handoff endpoints require the active Blogger and load only one blog', async () => {
+  const routes = await readFile(new URL('../src/routes.js', import.meta.url), 'utf8');
+  const researchStart = routes.indexOf("router.post('/editorial/research-sessions'");
+  const researchEnd = routes.indexOf("router.patch('/editorial/research-sessions/:id'", researchStart);
+  const researchPost = routes.slice(researchStart, researchEnd);
+  const chatStart = routes.indexOf("router.post('/editorial/chatgpt-prompt'");
+  const claudeStart = routes.indexOf("router.post('/editorial/claude-package'", chatStart);
+  const claudeEnd = routes.indexOf("router.post('/editorial/validate-claude-response'", claudeStart);
+  const chatPrompt = routes.slice(chatStart, claudeStart);
+  const claudePackage = routes.slice(claudeStart, claudeEnd);
+  assert.match(researchPost, /editorial_blog_not_active/);
+  assert.match(chatPrompt, /editorial_blog_not_active/);
+  assert.match(claudePackage, /editorial_blog_not_active/);
+  assert.match(claudePackage, /WHERE user_id=\$1 AND id=\$2/);
+  assert.match(claudePackage, /const blogs = \[targetBlog\]/);
+  assert.doesNotMatch(claudePackage, /WHERE user_id=\$1 ORDER BY name/);
 });

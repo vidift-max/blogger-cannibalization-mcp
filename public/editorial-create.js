@@ -134,7 +134,8 @@
     $('topic').value = session.topic || '';
     $('contentType').value = session.content_type || 'article';
     const savedDateMode = selections.dateMode || selections.date_mode || 'today';
-    $('researchDateMode').value = savedDateMode === 'specific' ? 'range' : savedDateMode;
+    $('researchDateMode').value = savedDateMode;
+    $('researchSpecificDate').value = selections.date || selections.specificDate || selections.specific_date || '';
     $('researchDateStart').value = selections.dateStart || selections.date_start || '';
     $('researchDateEnd').value = selections.dateEnd || selections.date_end || '';
     updateResearchDateVisibility();
@@ -252,7 +253,10 @@
       await api('/blogs/selected', { blogId: selectedBlogId }, 'PUT');
       persistedSelectedBlogId = selectedBlogId;
       await refreshFeedMonitor();
+      await loadHtmlArchitecture();
       await loadResearchSessionHistory();
+      await loadEditorialDrafts();
+      await refreshEditorialMediaReadiness();
     } catch (error) {
       $('blogSelect').value = persistedSelectedBlogId || '';
       $('feedMonitorStatus').textContent = error.message +
@@ -260,7 +264,7 @@
       $('generateChatGptPrompt').disabled = true;
     }
   });
-  for (const id of ['topic','contentType','researchDateMode','researchDateStart','researchDateEnd','researchLanguage','researchCategory','researchContentType','researchMarket','researchExtra']) {
+  for (const id of ['topic','contentType','researchDateMode','researchSpecificDate','researchDateStart','researchDateEnd','researchLanguage','researchCategory','researchContentType','researchMarket','researchExtra']) {
     const control = $(id);
     control.addEventListener(control.tagName === 'SELECT' || control.type === 'date' ? 'change' : 'input', () => {
       invalidateEditorialSelectionState('As opções de pesquisa foram alteradas.');
@@ -317,6 +321,10 @@
       }
     } catch { $('packageStatus').textContent = 'Não foi possível carregar os blogs. Atualize a página e tente novamente.'; }
     await refreshFeedMonitor();
+    await loadHtmlArchitecture();
+    await loadResearchSessionHistory();
+    await loadEditorialDrafts();
+    await refreshEditorialMediaReadiness();
   }
   function safeCatalogUrl(value) {
     try {
@@ -411,6 +419,7 @@
 
   function updateResearchDateVisibility() {
     const mode = $('researchDateMode').value;
+    $('specificDateWrap').hidden = mode !== 'specific';
     $('dateRangeStartWrap').hidden = mode !== 'range';
     $('dateRangeEndWrap').hidden = mode !== 'range';
   }
@@ -432,6 +441,7 @@
         blogUrl: selectedBlogOption.dataset.blogUrl || '',
         topic: $('topic').value.trim(),
         dateMode: $('researchDateMode').value,
+        date: $('researchSpecificDate').value,
         dateStart: $('researchDateStart').value,
         dateEnd: $('researchDateEnd').value,
         language: $('researchLanguage').value,
@@ -450,6 +460,7 @@
         chatgptPrompt: data.prompt_for_chatgpt,
         selections: {
           dateMode: $('researchDateMode').value,
+          date: $('researchSpecificDate').value,
           dateStart: $('researchDateStart').value,
           dateEnd: $('researchDateEnd').value,
           language: $('researchLanguage').value,
@@ -499,8 +510,24 @@
     let sources = [];
     try {
       const rawSources = $('researchSources').value.trim();
-      sources = rawSources ? JSON.parse(rawSources) : [];
-      if (!Array.isArray(sources)) throw new Error('O campo de fontes precisa conter uma lista JSON.');
+      if (rawSources) {
+        // Aceita tanto a lista JSON estruturada quanto uma URL HTTPS por linha.
+        // Isso evita exigir que usuários do tablet escrevam JSON manualmente.
+        if (rawSources.startsWith('[')) {
+          sources = JSON.parse(rawSources);
+          if (!Array.isArray(sources)) throw new Error('O campo de fontes precisa conter uma lista.');
+        } else {
+          const urls = rawSources.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
+          if (urls.length > 20) throw new Error('Informe no máximo 20 fontes.');
+          sources = urls.map(value => {
+            let parsed;
+            try { parsed = new URL(value); } catch { throw new Error('Endereço inválido: ' + value); }
+            if (parsed.protocol !== 'https:') throw new Error('Use somente endereços HTTPS: ' + value);
+            return { title: parsed.hostname, publisher: parsed.hostname.replace(/^www\./, ''), url: parsed.href };
+          });
+        }
+        if (sources.length > 20) throw new Error('Informe no máximo 20 fontes.');
+      }
     } catch (error) {
       $('packageStatus').textContent = 'Fontes em formato inválido: ' + error.message;
       return;
@@ -639,6 +666,8 @@
     const list = $('editorialDraftList');
     list.textContent = 'Carregando rascunhos…';
     try {
+      const selectedBlogId = $('blogSelect')?.value;
+      if (!selectedBlogId) { list.textContent = 'Selecione o Blogger ativo para consultar somente os rascunhos dele.'; return; }
       const response = await fetch('/api/editorial/drafts', { credentials: 'same-origin', cache: 'no-store' });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.message || data.error || 'Não foi possível carregar a biblioteca.');
@@ -1113,7 +1142,5 @@
   $('refreshMediaReadiness')?.addEventListener('click', refreshEditorialMediaReadiness);
   refreshEditorialMediaReadiness();
 
-  loadHtmlArchitecture();
   loadBlogs();
-  loadEditorialDrafts();
 })();

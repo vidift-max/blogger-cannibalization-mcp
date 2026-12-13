@@ -138,47 +138,6 @@
       margin: 15px 0;
     }
 
-    .batch-controls {
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
-      padding: 15px;
-      border-radius: 9px;
-      margin: 15px 0;
-    }
-
-    .batch-controls select,
-    .batch-controls input {
-      display: block;
-      width: 100%;
-      padding: 12px;
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      margin: 8px 0 12px;
-      background: white;
-    }
-
-    .article-select {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      margin-bottom: 12px;
-      padding: 10px;
-      background: #eff6ff;
-      border-radius: 8px;
-    }
-
-    .article-select input {
-      width: 20px;
-      height: 20px;
-      flex-shrink: 0;
-    }
-
-    .batch-link {
-      display: inline-block;
-      margin-top: 12px;
-      color: #2563eb;
-    }
-
     @media (max-width: 600px) {
       body { padding: 12px; }
       h1 { font-size: 21px; }
@@ -260,110 +219,18 @@
     <div id="downloadStatus" class="status hidden"></div>
   </section>
 
-  <section class="card">
-    <h2>📤 Importar ZIP corrigido</h2>
-
-    <p>
-      Selecione o arquivo ZIP que contém os artigos corrigidos e o
-      <strong>manifest.json</strong> original.
-    </p>
-
-    <div class="warning">
-      <strong>Importante:</strong> a importação cria propostas de correção
-      e guarda os conteúdos originais como backup. Nenhum artigo será
-      publicado automaticamente no Blogger.
-    </div>
-
-    <input
-      type="file"
-      id="correctedZip"
-      accept=".zip,application/zip"
-    >
-
-    <p class="muted">
-      Limite de envio: 50 MB. O ZIP precisa manter o manifesto original e
-      a pasta artigos com os arquivos HTML.
-    </p>
-
-    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:15px">
-      <button id="importZip" class="orange">
-        📥 Enviar ZIP e preparar correções
-      </button>
-
-      <button
-        type="button"
-        class="green"
-        onclick="window.location.href='/proposals.html'">
-        📋 Revisar propostas
-      </button>
-    </div>
-
-    <div id="importStatus" class="status hidden"></div>
-    <div id="importResults"></div>
-  </section>
-
-  <section class="card">
+<section class="card">
     <h2>📄 Artigos analisados</h2>
 
     <p class="muted">
-      Selecione os artigos que deseja corrigir e organize-os em lotes.
+      Revise os diagnósticos e prepare uma proposta individual para cada artigo. Nenhuma alteração é publicada automaticamente.
     </p>
-
-    <div class="batch-controls">
-      <h3>📦 Organizar artigos em lotes</h3>
-
-      <p class="muted">
-        Marque os artigos abaixo e escolha em qual lote deseja organizá-los.
-      </p>
-
-      <div id="batchSelectionCount" class="selection-count">
-        0 artigos selecionados
-      </div>
-
-      <label for="batchSelect"><strong>Lote de destino</strong></label>
-
-      <select id="batchSelect">
-        <option value="">Carregando lotes...</option>
-      </select>
-
-      <button type="button" id="refreshBatches" class="secondary">
-        ↻ Atualizar lotes
-      </button>
-
-      <button type="button" id="addToBatch" class="green" disabled>
-        ➕ Adicionar selecionados ao lote
-      </button>
-
-      <hr>
-
-      <label for="newBatchName">
-        <strong>Criar novo lote</strong>
-      </label>
-
-      <input
-        type="text"
-        id="newBatchName"
-        placeholder="Ex.: Correções de novembro — lote 2"
-      >
-
-      <button type="button" id="createBatchFromAnalysis">
-        Criar lote
-      </button>
-
-      <p class="muted">
-        <a class="batch-link" id="openBatchHistory" href="/corrections.html">
-          📚 Abrir histórico de lotes
-        </a>
-      </p>
-
-      <div id="batchActionStatus" class="status hidden"></div>
-    </div>
 
     <div id="articles">Carregando análise...</div>
   </section>
 
   <p class="muted">
-    A ferramenta não altera seus artigos durante o download ou a importação.
+    O download é somente leitura. As correções devem ser revisadas individualmente na plataforma antes de qualquer publicação.
     A publicação de qualquer correção deverá ser feita somente após sua
     revisão e confirmação.
   </p>
@@ -410,11 +277,6 @@
 
   $('blogInfo').textContent =
     blogId ? 'Blog selecionado: ' + blogId : '';
-
-  if (blogId) {
-    $('openBatchHistory').href =
-      '/corrections.html?blogId=' + encodeURIComponent(blogId);
-  }
 
   function showStatus(element, message, type = '') {
     element.textContent = message;
@@ -531,295 +393,8 @@
     } catch(error) { $('domainReplaceResults').textContent = 'Erro: ' + error.message; }
     finally { button.disabled = false; }
   });
-  /*
-   * SELEÇÃO E ORGANIZAÇÃO DOS ARTIGOS EM LOTES
-   */
-
-  const selectedPostIds = new Set();
-
-  function updateBatchSelection() {
-    const count = selectedPostIds.size;
-
-    $('batchSelectionCount').textContent =
-      count + ' artigos selecionados';
-
-    $('addToBatch').disabled =
-      count === 0 || !$('batchSelect').value;
-  }
-
-  async function loadCorrectionBatches() {
-    const select = $('batchSelect');
-
-    if (!blogId) {
-      select.innerHTML =
-        '<option value="">Blog não identificado</option>';
-
-      updateBatchSelection();
-      return;
-    }
-
-    select.innerHTML =
-      '<option value="">Carregando lotes...</option>';
-
-    try {
-      const response = await fetch(
-        '/api/correction-batches?blogId=' +
-        encodeURIComponent(blogId),
-        {
-          credentials: 'same-origin',
-          cache: 'no-store'
-        }
-      );
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          result.message ||
-          result.error ||
-          'Erro ao carregar lotes.'
-        );
-      }
-
-      const batches = Array.isArray(result)
-        ? result
-        : Array.isArray(result.batches)
-          ? result.batches
-          : Array.isArray(result.items)
-            ? result.items
-            : [];
-
-      select.innerHTML = '';
-
-      const firstOption = document.createElement('option');
-      firstOption.value = '';
-      firstOption.textContent = batches.length
-        ? 'Escolha um lote'
-        : 'Nenhum lote criado';
-
-      select.appendChild(firstOption);
-
-      batches.forEach(batch => {
-        const option = document.createElement('option');
-        option.value = batch.id;
-
-        option.textContent =
-          batch.name +
-          ' — ' +
-          Number(batch.total_items || 0) +
-          ' artigos';
-
-        select.appendChild(option);
-      });
-
-      updateBatchSelection();
-
-    } catch (error) {
-      select.innerHTML =
-        '<option value="">Erro ao carregar lotes</option>';
-
-      showStatus(
-        $('batchActionStatus'),
-        error.message,
-        'error'
-      );
-    }
-  }
-
-  async function createBatchFromAnalysis() {
-    const name = $('newBatchName').value.trim();
-
-    if (!blogId) {
-      showStatus(
-        $('batchActionStatus'),
-        'Blog não identificado. Faça a análise novamente.',
-        'error'
-      );
-      return;
-    }
-
-    if (!name) {
-      showStatus(
-        $('batchActionStatus'),
-        'Digite um nome para o novo lote.',
-        'error'
-      );
-      return;
-    }
-
-    const button = $('createBatchFromAnalysis');
-    button.disabled = true;
-
-    try {
-      const response = await fetch(
-        '/api/correction-batches',
-        {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-csrf-token': getCsrfToken()
-          },
-          body: JSON.stringify({
-            blogId: Number(blogId),
-            name
-          })
-        }
-      );
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          result.message ||
-          result.error ||
-          'Não foi possível criar o lote.'
-        );
-      }
-
-      $('newBatchName').value = '';
-
-      await loadCorrectionBatches();
-
-      const createdBatch = result.batch || result;
-
-      if (createdBatch.id) {
-        $('batchSelect').value = String(createdBatch.id);
-      }
-
-      updateBatchSelection();
-
-      showStatus(
-        $('batchActionStatus'),
-        'Lote criado com sucesso. Agora você pode adicionar os artigos selecionados.',
-        'success'
-      );
-
-    } catch (error) {
-      showStatus(
-        $('batchActionStatus'),
-        error.message,
-        'error'
-      );
-    } finally {
-      button.disabled = false;
-    }
-  }
-
-  async function addSelectedToBatch() {
-    const batchId = $('batchSelect').value;
-
-    if (!batchId) {
-      showStatus(
-        $('batchActionStatus'),
-        'Escolha primeiro um lote.',
-        'error'
-      );
-      return;
-    }
-
-    if (!selectedPostIds.size) {
-      showStatus(
-        $('batchActionStatus'),
-        'Selecione pelo menos um artigo.',
-        'error'
-      );
-      return;
-    }
-
-    const button = $('addToBatch');
-    const postIds = Array.from(selectedPostIds)
-      .map(Number);
-
-    button.disabled = true;
-    button.textContent = 'Adicionando artigos...';
-
-    try {
-      const response = await fetch(
-        '/api/correction-batches/' +
-        encodeURIComponent(batchId) +
-        '/items',
-        {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-csrf-token': getCsrfToken()
-          },
-          body: JSON.stringify({ postIds })
-        }
-      );
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          result.message ||
-          result.error ||
-          'Não foi possível adicionar os artigos.'
-        );
-      }
-
-      const added = Number(result.added ?? postIds.length);
-
-      selectedPostIds.clear();
-
-      document.querySelectorAll('.post-batch-checkbox')
-        .forEach(checkbox => {
-          checkbox.checked = false;
-        });
-
-      updateBatchSelection();
-
-      await loadCorrectionBatches();
-
-      showStatus(
-        $('batchActionStatus'),
-        'Solicitação concluída. ' +
-        added +
-        ' artigo(s) adicionado(s) ao lote. Nenhum artigo foi alterado ou publicado no Blogger.',
-        'success'
-      );
-
-    } catch (error) {
-      showStatus(
-        $('batchActionStatus'),
-        error.message,
-        'error'
-      );
-    } finally {
-      button.textContent =
-        '➕ Adicionar selecionados ao lote';
-
-      updateBatchSelection();
-    }
-  }
-
-  $('refreshBatches').addEventListener(
-    'click',
-    loadCorrectionBatches
-  );
-
-  $('batchSelect').addEventListener(
-    'change',
-    updateBatchSelection
-  );
-
-  $('createBatchFromAnalysis').addEventListener(
-    'click',
-    createBatchFromAnalysis
-  );
-
-  $('addToBatch').addEventListener(
-    'click',
-    addSelectedToBatch
-  );
-
-  /*
-   * DOWNLOAD DE TODOS OS ARTIGOS
-   */
-
-  $('downloadAll').addEventListener('click', async () => {
+  /* DOWNLOAD DE TODOS OS ARTIGOS */
+$('downloadAll').addEventListener('click', async () => {
     const button = $('downloadAll');
     const status = $('downloadStatus');
 
@@ -895,175 +470,8 @@
     }
   });
 
-  /*
-   * IMPORTAR ZIP CORRIGIDO
-   */
-
-  $('importZip').addEventListener('click', async () => {
-    const button = $('importZip');
-    const input = $('correctedZip');
-    const status = $('importStatus');
-    const results = $('importResults');
-
-    results.replaceChildren();
-
-    if (!blogId) {
-      showStatus(
-        status,
-        'Identificador do blog não encontrado. Volte e faça a análise novamente.',
-        'error'
-      );
-      return;
-    }
-
-    const file = input.files?.[0];
-
-    if (!file) {
-      showStatus(
-        status,
-        'Selecione primeiro o arquivo ZIP corrigido.',
-        'error'
-      );
-      return;
-    }
-
-    if (!/\.zip$/i.test(file.name)) {
-      showStatus(
-        status,
-        'O arquivo selecionado não é um ZIP.',
-        'error'
-      );
-      return;
-    }
-
-    if (file.size > 50 * 1024 * 1024) {
-      showStatus(
-        status,
-        'O ZIP ultrapassa o limite de 50 MB.',
-        'error'
-      );
-      return;
-    }
-
-    const csrf = getCsrfToken();
-
-    if (!csrf) {
-      showStatus(
-        status,
-        'Token de segurança não encontrado. Atualize a página e tente novamente.',
-        'error'
-      );
-      return;
-    }
-
-    const formData = new FormData();
-    formData.append('file', file);
-
-    button.disabled = true;
-    button.textContent = 'Enviando e validando ZIP...';
-
-    showStatus(
-      status,
-      'Enviando o arquivo. Aguarde a validação e a criação dos backups...'
-    );
-
-    try {
-      const response = await fetch(
-        '/api/blogs/' +
-          encodeURIComponent(blogId) +
-          '/import-corrections',
-        {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: {
-            'x-csrf-token': csrf
-          },
-          body: formData
-        }
-      );
-
-      let result = {};
-
-      try {
-        result = await response.json();
-      } catch {}
-
-      if (!response.ok) {
-        throw new Error(
-          result.message ||
-          result.error ||
-          'Não foi possível importar o ZIP.'
-        );
-      }
-
-      showStatus(
-        status,
-        'Importação concluída! ' +
-        result.total +
-        ' propostas foram criadas. Nenhum artigo foi publicado no Blogger.',
-        'success'
-      );
-
-      const heading = document.createElement('h3');
-      heading.textContent = 'Propostas criadas';
-      results.appendChild(heading);
-
-      const list = document.createElement('div');
-
-      (result.proposals || []).forEach(proposal => {
-        const item = document.createElement('div');
-        item.className = 'article';
-
-        const title = document.createElement('strong');
-        title.textContent = proposal.title || 'Artigo sem título';
-        item.appendChild(title);
-
-        const detail = document.createElement('p');
-        detail.textContent =
-          'Proposta #' + proposal.id +
-          ' — Situação: ' + (proposal.status || 'pendente');
-        item.appendChild(detail);
-
-        if (proposal.url) {
-          const link = document.createElement('a');
-          link.href = proposal.url;
-          link.target = '_blank';
-          link.rel = 'noopener noreferrer';
-          link.textContent = 'Abrir artigo original';
-          item.appendChild(link);
-        }
-
-        list.appendChild(item);
-      });
-
-      results.appendChild(list);
-
-      const note = document.createElement('p');
-      note.className = 'muted';
-      note.textContent =
-        'As propostas foram guardadas no sistema. Revise-as antes de aprovar qualquer alteração.';
-      results.appendChild(note);
-
-      input.value = '';
-
-    } catch (error) {
-      showStatus(
-        status,
-        error.message || 'Erro ao importar o ZIP.',
-        'error'
-      );
-
-    } finally {
-      button.disabled = false;
-      button.textContent = '📥 Enviar ZIP e preparar correções';
-    }
-  });
-
-  /*
-   * DOWNLOAD DE ARTIGO INDIVIDUAL
-   */
-
-  function safeSlug(value) {
+  /* DOWNLOAD DE ARTIGO INDIVIDUAL */
+function safeSlug(value) {
     return String(value || 'artigo')
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
@@ -1164,46 +572,6 @@
 
       const postId = article.id ?? article.post_id;
 
-      const selectionLabel = document.createElement('label');
-      selectionLabel.className = 'article-select';
-
-      const selectionCheckbox = document.createElement('input');
-      selectionCheckbox.type = 'checkbox';
-      selectionCheckbox.className = 'post-batch-checkbox';
-
-      if (postId !== undefined && postId !== null) {
-        selectionCheckbox.value = String(postId);
-        selectionCheckbox.checked =
-          selectedPostIds.has(String(postId));
-
-        selectionCheckbox.addEventListener('change', () => {
-          const id = String(postId);
-
-          if (selectionCheckbox.checked) {
-            selectedPostIds.add(id);
-          } else {
-            selectedPostIds.delete(id);
-          }
-
-          updateBatchSelection();
-        });
-
-      } else {
-        selectionCheckbox.disabled = true;
-      }
-
-      const selectionText = document.createElement('span');
-
-      selectionText.textContent =
-        postId !== undefined && postId !== null
-          ? 'Selecionar para lote de correção'
-          : 'ID interno não disponível para seleção';
-
-      selectionLabel.appendChild(selectionCheckbox);
-      selectionLabel.appendChild(selectionText);
-
-      card.appendChild(selectionLabel);
-
       if (article.url) {
         const link = document.createElement('a');
         link.href = article.url;
@@ -1240,23 +608,43 @@
         const prepareButton = document.createElement('button');
         prepareButton.type = 'button';
         prepareButton.className = 'orange';
-        prepareButton.textContent = '🛠 Preparar correção deste artigo';
+        prepareButton.textContent = '🛠 Preparar proposta individual';
         prepareButton.style.marginTop = '10px';
-        prepareButton.addEventListener('click', () => {
-          if (postId === undefined || postId === null) {
-            alert('O ID interno deste artigo não está disponível. Sincronize o blog novamente.');
+        prepareButton.addEventListener('click', async () => {
+          if (!validBlogId || postId === undefined || postId === null) {
+            alert('O blog ou ID interno deste artigo não está disponível. Volte ao painel, selecione o blog e sincronize novamente.');
             return;
           }
-          if (!selectionCheckbox.checked) {
-            selectionCheckbox.checked = true;
-            selectionCheckbox.dispatchEvent(new Event('change', { bubbles: true }));
+          if (!confirm('Preparar uma proposta individual para este artigo? O conteúdo publicado não será alterado.')) return;
+          prepareButton.disabled = true;
+          const originalLabel = prepareButton.textContent;
+          prepareButton.textContent = 'Preparando proposta…';
+          try {
+            const csrf = getCsrfToken();
+            const generatedResponse = await fetch('/api/posts/' + encodeURIComponent(postId) + '/generate', {
+              method: 'POST', credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrf },
+              body: JSON.stringify({})
+            });
+            const generated = await generatedResponse.json();
+            if (!generatedResponse.ok) throw new Error(generated.message || generated.error || 'Não foi possível preparar a correção segura.');
+            const proposalResponse = await fetch('/api/posts/' + encodeURIComponent(postId) + '/proposals', {
+              method: 'POST', credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrf },
+              body: JSON.stringify({ html: generated.html })
+            });
+            const proposal = await proposalResponse.json();
+            if (!proposalResponse.ok) throw new Error(proposal.message || proposal.error || 'Não foi possível salvar a proposta individual.');
+            const proposalId = proposal.proposal?.id || proposal.id || '';
+            alert('Proposta individual criada. O artigo original continua intacto. Agora revise o HTML original e a proposta antes de qualquer aprovação.');
+            const destination = new URL('/proposals.html', window.location.origin);
+            if (proposalId) destination.searchParams.set('proposalId', proposalId);
+            window.location.assign(destination.href);
+          } catch (error) {
+            alert(error.message || 'Falha ao preparar a proposta individual.');
+            prepareButton.disabled = false;
+            prepareButton.textContent = originalLabel;
           }
-          const batchControls = document.querySelector('.batch-controls');
-          if (batchControls) {
-            batchControls.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          }
-          const status = $('batchActionStatus');
-          showStatus(status, 'Artigo selecionado. Escolha um lote existente ou crie um novo e toque em “Adicionar selecionados ao lote”. A proposta será revisada antes de qualquer publicação.', 'success');
         });
         details.appendChild(prepareButton);
         card.appendChild(details);
@@ -1287,14 +675,10 @@
       container.appendChild(card);
     });
 
-    updateBatchSelection();
   }
 
   renderArticles();
 
-  if (blogId) {
-    loadCorrectionBatches();
-  }
 
 })();
 </script>

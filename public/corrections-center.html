@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Central de Correções — Blogger SEO Intelligence</title>
+<title>Central Editorial — Blogger SEO Intelligence</title>
 <link rel="stylesheet" href="/blogger-shell.css">
 <style>
 :root{color-scheme:light}*{box-sizing:border-box}
@@ -14,7 +14,7 @@ select{width:100%;background:#fff}button{cursor:pointer;background:#2457d6;color
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}.metric{border:1px solid #e6eaf0;border-radius:11px;padding:13px}.metric strong{display:block;font-size:25px}.metric span{font-size:12px;color:#667085}
 .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.toolbar>div{flex:1 1 220px}
 .issue{border:1px solid #e4e7ec;border-radius:12px;padding:15px;margin:11px 0}.issue-head{display:flex;gap:12px;align-items:flex-start}.issue-head input{width:19px;height:19px;margin-top:3px;flex:none}.issue h3{font-size:16px;margin:0 0 6px}.badge{display:inline-block;border-radius:20px;padding:4px 9px;font-size:11px;font-weight:700;background:#fef0c7;color:#93370d;margin:2px 4px 2px 0}.badge.high{background:#fee4e2;color:#b42318}.badge.low{background:#eaf2ff;color:#175cd3}.badge.safe{background:#dcfae6;color:#067647}
-.issue p{margin:7px 0}.guide{background:#f8fafc;border-left:3px solid #98a2b3;padding:10px 12px;margin-top:10px;border-radius:5px;font-size:13px;line-height:1.55}.guide ol{margin:6px 0 0;padding-left:20px}
+.issue p{margin:7px 0}.guide{background:#f8fafc;border-left:3px solid #98a2b3;padding:10px 12px;margin-top:10px;border-radius:5px;font-size:13px;line-height:1.55}.guide ol{margin:6px 0 0;padding-left:20px}.evidence-snippet{white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto;padding:10px;border:1px solid #fecdca;border-radius:8px;background:#fff5f4;color:#7a271a;font:12px/1.5 ui-monospace,monospace}
 .sticky{position:sticky;top:0;z-index:5;background:#f4f6fa;padding:8px 0}.empty{padding:18px;background:#f8fafc;border-radius:10px;color:#667085}
 #status{white-space:pre-wrap}.danger-note{background:#fff7ed;border:1px solid #fed7aa;padding:12px;border-radius:10px;font-size:13px;line-height:1.5}
 @media(max-width:620px){.wrap{padding:12px}.toolbar button{width:100%}.issue-head{gap:8px}}
@@ -22,15 +22,15 @@ select{width:100%;background:#fff}button{cursor:pointer;background:#2457d6;color
 </head>
 <body><main class="wrap">
 <header>
-<h1>Central de Correções</h1>
-<p class="muted">Reúna os problemas encontrados, escolha o que deseja tratar e acompanhe as orientações para cada artigo ou página.</p>
+<h1>Central Editorial</h1>
+<p class="muted">Examine artigos e páginas do blog ativo para encontrar canibalização, SEO, duplicidade, erros de HTML/CSS/JavaScript, estrutura e outros problemas. Cada achado deve ser revisado individualmente antes de qualquer alteração real.</p>
 </header>
 <section class="card">
 <div class="toolbar">
 <div><label for="blogSelect">Blog analisado</label><select id="blogSelect"><option value="">Carregando blogs…</option></select></div>
 <div><label for="filterSelect">Exibir</label><select id="filterSelect"><option value="all">Todos os problemas</option><option value="high">Prioridade alta</option><option value="medium">Prioridade média</option><option value="low">Prioridade baixa</option><option value="safe">Correção automática segura</option><option value="manual">Revisão ou correção manual</option><option value="seo">SEO on-page</option><option value="indexing">Indexação</option><option value="performance">Desempenho PageSpeed</option></select></div>
 </div>
-<div class="row" style="margin-top:10px"><button id="refresh" class="secondary" type="button">↻ Atualizar diagnósticos salvos</button><button id="runSeo" type="button">Executar auditoria SEO gratuita</button><a href="/performance.html">Central de Desempenho</a><a href="/corrections.html">Lotes de artigos</a><a href="/page-corrections.html">Correções de páginas</a></div>
+<div class="row" style="margin-top:10px"><button id="refresh" class="secondary" type="button">↻ Atualizar diagnósticos salvos</button><button id="runCannibalization" type="button">Examinar canibalização</button><button id="runSeo" type="button">Executar auditoria SEO</button><a href="/performance.html">Central de Desempenho</a><a href="/page-corrections.html">Correções de páginas</a></div>
 <p id="status" class="muted" role="status" aria-live="polite">Carregando relatórios salvos…</p>
 </section>
 <section class="card">
@@ -45,20 +45,19 @@ select{width:100%;background:#fff}button{cursor:pointer;background:#2457d6;color
 </section>
 <section class="card">
 <h2>Problemas identificados</h2>
+<p class="muted">A marcação vermelha indica um diagnóstico pendente. Quando a auditoria localiza o código, o trecho de evidência aparece no cartão. O trecho original só poderá ficar verde depois de uma alteração aprovada, gravada no Blogger e confirmada por nova leitura; uma proposta ou um plano nunca conta como correção concluída.</p>
 <div id="issues"><div class="empty">Ainda não há diagnósticos salvos para este blog. Execute uma análise na Central de Desempenho.</div></div>
+<button id="showAllIssues" class="secondary" type="button" hidden>Mostrar todos os problemas</button>
 </section>
 <section class="card hidden" id="workPlan">
 <h2>Plano de correção selecionado</h2>
 <p class="muted">Confira as orientações antes de trabalhar no Blogger. Você pode baixar este plano para usar como checklist.</p>
 <div id="planItems"></div>
 <button id="downloadPlan" type="button">Baixar instruções selecionadas</button>
-<button id="createBatch" type="button">Criar lote de revisão dos artigos selecionados</button>
-<div id="batchResult" class="muted" role="status" aria-live="polite"></div>
-<p class="muted">Somente artigos que correspondem exatamente ao catálogo sincronizado entram no lote. Páginas e URLs não catalogadas são identificadas como não suportadas. Criar o lote preserva o HTML original e não altera o Blogger.</p>
 </section>
 <section class="danger-note">
 <strong>Proteção do conteúdo:</strong> nesta etapa, os relatórios e recomendações são organizados em um plano de trabalho. Nenhuma alteração é enviada ao Blogger. A execução automática só será liberada para regras testadas e classificadas como seguras; mudanças em títulos, textos, URLs, tema, anúncios, AdSense, Analytics e scripts exigem revisão, backup, prévia e aprovação explícita.
 </section>
 </main>
-<script src="/correction-classifier.js" defer></script><script src="/corrections-center.js" defer></script><script src="/blogger-shell.js" defer></script>
+<script src="/correction-classifier.js" defer></script><script src="/issue-visuals.js" defer></script><script src="/corrections-center.js" defer></script><script src="/blogger-shell.js" defer></script>
 </body></html>

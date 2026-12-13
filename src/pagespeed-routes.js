@@ -32,7 +32,9 @@ function publicBatch(row) {
 const BATCH_SELECT = `SELECT b.*,
   (SELECT count(*) FROM pagespeed_batch_items i WHERE i.batch_id=b.id AND i.status='pending') AS pending_items,
   (SELECT count(*) FROM pagespeed_batch_items i WHERE i.batch_id=b.id AND i.status='running') AS running_items
-  FROM pagespeed_batches b WHERE b.id=$1 AND b.user_id=$2`;
+  FROM pagespeed_batches b
+  JOIN editorial_selected_blogs selected ON selected.user_id=b.user_id AND selected.blog_id=b.blog_id
+  WHERE b.id=$1 AND b.user_id=$2`;
 
 export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }) {
   const router = express.Router();
@@ -40,7 +42,9 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
   router.get('/integrations/pagespeed/blogs', currentUser, async (req, res, next) => {
     try {
       const result = await query(
-        `SELECT b.id,b.name,b.url FROM blogs b WHERE b.user_id=$1 ORDER BY b.name`,
+        `SELECT b.id,b.name,b.url FROM blogs b
+         JOIN editorial_selected_blogs selected ON selected.user_id=b.user_id AND selected.blog_id=b.id
+         WHERE b.user_id=$1 ORDER BY b.name`,
         [req.user.id]
       );
       const blogs = result.rows.filter(allowedBlog);
@@ -74,7 +78,9 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
       if (!/^[1-9]\d*$/.test(blogId) || !url || !['mobile', 'desktop'].includes(strategy)) {
         return res.status(400).json({ error: 'pagespeed_invalid_request' });
       }
-      const blogResult = await query('SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2', [blogId, req.user.id]);
+      const blogResult = await query(`SELECT b.id,b.name,b.url FROM blogs b
+        JOIN editorial_selected_blogs selected ON selected.user_id=b.user_id AND selected.blog_id=b.id
+        WHERE b.id=$1 AND b.user_id=$2`, [blogId, req.user.id]);
       const blog = blogResult.rows[0];
       if (!allowedBlog(blog)) return res.status(404).json({ error: 'pilot_blog_not_found' });
       const catalog = await query(
@@ -165,7 +171,9 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
     let claimed;
     try {
       if (!/^[1-9]\d*$/.test(String(req.params.id))) return res.status(400).json({ error: 'invalid_batch_id' });
-      const owned = await query('SELECT id,blog_id FROM pagespeed_batches WHERE id=$1 AND user_id=$2', [req.params.id, req.user.id]);
+      const owned = await query(`SELECT b.id,b.blog_id FROM pagespeed_batches b
+        JOIN editorial_selected_blogs selected ON selected.user_id=b.user_id AND selected.blog_id=b.blog_id
+        WHERE b.id=$1 AND b.user_id=$2`, [req.params.id, req.user.id]);
       if (!owned.rowCount) return res.status(404).json({ error: 'pagespeed_batch_not_found' });
       if (!rateLimit(req.user.id)) return res.status(429).json({ error: 'pagespeed_rate_limited' });
       await query(`UPDATE pagespeed_batch_items SET status='pending',started_at=NULL WHERE batch_id=$1 AND user_id=$2 AND status='running' AND started_at < now() - interval '3 minutes'`, [req.params.id, req.user.id]);
@@ -284,6 +292,8 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
 
   router.post('/integrations/pagespeed/batches/:id/retry-failed', currentUser, requireCsrf, async (req, res, next) => {
     try {
+      const activeBatch = await query(BATCH_SELECT, [req.params.id, req.user.id]);
+      if (!activeBatch.rowCount) return res.status(404).json({ error: 'pagespeed_batch_not_found' });
       const retried = await query(
         `UPDATE pagespeed_batch_items SET status='pending',error_code=NULL,finished_at=NULL
          WHERE batch_id=$1 AND user_id=$2 AND status='failed' RETURNING id`,
@@ -307,7 +317,9 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
     try {
       const blogId = String(req.query.blogId || '');
       if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
-      const owned = await query('SELECT id,url FROM blogs WHERE id=$1 AND user_id=$2', [blogId, req.user.id]);
+      const owned = await query(`SELECT b.id,b.url FROM blogs b
+        JOIN editorial_selected_blogs selected ON selected.user_id=b.user_id AND selected.blog_id=b.id
+        WHERE b.id=$1 AND b.user_id=$2`, [blogId, req.user.id]);
       if (!allowedBlog(owned.rows[0])) return res.status(404).json({ error: 'pilot_blog_not_found' });
       const saved = await query(
         `SELECT id,url,strategy,report,created_at FROM pagespeed_reports

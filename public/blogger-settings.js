@@ -92,12 +92,16 @@
  async function load(){
   $('status').textContent='Consultando a conta Blogger…';
   try{
-   const data=await request('/api/blogs');blogs=Array.isArray(data)?data:(data.blogs||data.items||[]);
+   const data=await request('/api/integrations/corrections/blogs');
+   blogs=Array.isArray(data.blogs)?data.blogs:[];
    select.replaceChildren();
-   blogs.forEach(blog=>{const option=document.createElement('option');option.value=blog.id;option.textContent=(blog.name||'Blog')+' — '+(blog.url||'');select.append(option);});
-   if(!blogs.length){$('status').textContent='Nenhum blog foi encontrado.';return;}
+   if(!blogs.length){select.disabled=true;$('status').textContent='Nenhum blog ativo selecionado. Volte à Visão geral e escolha um único blog antes de consultar as configurações originais.';return;}
+   const activeId=String(data.selectedBlogId||blogs[0].id);
+   const blog=blogs.find(item=>String(item.id)===activeId)||blogs[0];
+   const option=document.createElement('option');option.value=blog.id;option.textContent=(blog.name||'Blog')+' — '+(blog.url||'');select.append(option);
+   select.value=String(blog.id);select.disabled=true;
    const requested=new URLSearchParams(location.search).get('blogId');
-   if(requested&&blogs.some(blog=>String(blog.id)===requested))select.value=requested;
+   if(requested&&requested!==String(blog.id))$('status').textContent='O blog solicitado não é o blog ativo. Exibindo somente o blog selecionado na Visão geral.';
    await loadSelected();
   }catch(error){$('status').textContent=error.message;}
  }

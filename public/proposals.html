@@ -82,15 +82,25 @@ a{color:#2563eb;overflow-wrap:anywhere}
 
 <div>
 <h3>Artigo corrigido</h3>
-<textarea id="corrected" readonly></textarea>
+<p class="muted">Você pode colar aqui o HTML revisado pelo ChatGPT ou Claude. Salvar cria uma nova proposta e um novo backup; não altera o Blogger.</p>
+<textarea id="corrected" spellcheck="false"></textarea>
 <button id="copyCorrected" class="copy-button" type="button">📋 Copiar HTML corrigido</button>
+<button id="saveEditedProposal" class="orange" type="button">Salvar nova proposta revisada</button>
 </div>
 </div>
 
 <div id="detailStatus" class="status hidden"></div>
 
+<section class="card" id="autoApplyPanel">
+<h3>Aplicação protegida — espera de 5 minutos</h3>
+<p class="muted">A autorização vale somente para este artigo. A correção será aplicada pelo servidor após cinco minutos, se o conteúdo original continuar igual. Você pode cancelar enquanto estiver agendada.</p>
+<div id="autoApplyStatus" class="status">Abra uma proposta pendente para consultar o agendamento.</div>
+<button id="scheduleAutoApply" class="green" type="button">Autorizar correção e iniciar 5 minutos</button>
+<button id="cancelAutoApply" class="red hidden" type="button">Cancelar edição agendada</button>
+</section>
+
 <div id="actions">
-<button id="approve" class="green">✓ Aprovar e publicar no Blogger</button>
+<button id="approve" class="green hidden" type="button">✓ Aprovar e publicar no Blogger</button>
 <button id="reject" class="red">✕ Rejeitar proposta</button>
 </div>
 </section>
@@ -102,6 +112,9 @@ const $ = id => document.getElementById(id);
 
 let currentProposal = null;
 let proposals = [];
+let autoApplyTimer = null;
+let autoApplyPoller = null;
+let activeAutoApplyJob = null;
 
 function csrfToken() {
   const cookie = document.cookie.split('; ')
@@ -197,6 +210,38 @@ function statusLabel(status) {
   return labels[status] || status;
 }
 
+
+async function saveEditedProposal() {
+  if (!currentProposal || currentProposal.status !== 'pending') return;
+  const html = $('corrected').value;
+  if (!html.trim()) {
+    showDetailMessage('Cole o HTML corrigido antes de salvar.', 'error');
+    return;
+  }
+  if (!confirm('Salvar uma NOVA proposta para este artigo? O sistema consultará novamente o Blogger, criará um backup SHA-256 e manterá o artigo publicado sem alterações.')) return;
+  const button = $('saveEditedProposal');
+  button.disabled = true;
+  try {
+    const token = csrfToken();
+    if (!token) throw new Error('Token de segurança não encontrado. Atualize a página.');
+    const response = await fetch('/api/posts/' + encodeURIComponent(currentProposal.post_id) + '/proposals', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'x-csrf-token': token },
+      body: JSON.stringify({ html })
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.message || result.error || 'Não foi possível salvar a nova proposta.');
+    showMessage('Nova proposta #' + result.proposal.id + ' salva com backup. O artigo original continua intacto.', 'success');
+    await loadProposals();
+    await openProposal(result.proposal.id);
+  } catch (error) {
+    showDetailMessage(error.message, 'error');
+  } finally {
+    button.disabled = false;
+  }
+}
+
 async function loadProposals() {
   $('proposals').textContent = 'Carregando...';
   $('detail').classList.add('hidden');
@@ -233,10 +278,100 @@ async function loadProposals() {
       ' | Trechos alterados: ' + totalChanges;
 
     renderProposals();
+    const requestedProposalId = new URLSearchParams(location.search).get('proposalId');
+    if (requestedProposalId && proposals.some(item => String(item.id) === requestedProposalId)) {
+      await openProposal(requestedProposalId);
+      history.replaceState({}, '', '/proposals.html');
+    }
   } catch (error) {
     $('proposals').textContent = error.message;
     showMessage(error.message, 'error');
   }
+}
+
+
+async function loadAutoApplyStatus() {
+  if (!currentProposal) return;
+  const panel = $('autoApplyPanel'), status = $('autoApplyStatus');
+  const schedule = $('scheduleAutoApply'), cancel = $('cancelAutoApply');
+  if (autoApplyTimer) { clearInterval(autoApplyTimer); autoApplyTimer = null; }
+  if (autoApplyPoller) { clearInterval(autoApplyPoller); autoApplyPoller = null; }
+  activeAutoApplyJob = null; panel.classList.remove('hidden');
+  schedule.classList.add('hidden'); cancel.classList.add('hidden');
+  status.textContent = 'Consultando o estado do agendamento…';
+  try {
+    const response = await fetch('/api/auto-apply?documentType=article&documentId=' + encodeURIComponent(currentProposal.post_id), {credentials:'same-origin',cache:'no-store'});
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.message || result.error || 'Não foi possível consultar a fila.');
+    const job = (result.jobs || []).find(item => ['scheduled','applying','applied','blocked','failed','cancelled'].includes(item.status));
+    activeAutoApplyJob = job || null;
+    if (!job || job.status === 'cancelled') {
+      status.textContent = job ? 'Agendamento cancelado. Nenhuma alteração foi enviada ao Blogger.' : 'Nenhuma edição agendada para este artigo.';
+      if (currentProposal.status === 'pending') schedule.classList.remove('hidden');
+      return;
+    }
+    if (job.status === 'scheduled') {
+      cancel.classList.remove('hidden');
+      const refreshAfterDeadline = async () => {
+        try {
+          const latestResponse = await fetch('/api/auto-apply?documentType=article&documentId=' + encodeURIComponent(currentProposal.post_id), {credentials:'same-origin',cache:'no-store'});
+          const latest = await latestResponse.json();
+          const current = (latest.jobs || [])[0];
+          if (current && current.status !== 'scheduled') await loadAutoApplyStatus();
+        } catch {}
+      };
+      const tick = () => {
+        const remaining = Math.max(0, Math.ceil((new Date(job.due_at).getTime() - Date.now()) / 1000));
+        if (remaining > 0) {
+          status.textContent = 'Correção autorizada individualmente. Tempo restante: ' + Math.floor(remaining/60) + ':' + String(remaining%60).padStart(2,'0') + '. Você ainda pode cancelar.';
+        } else {
+          status.textContent = 'Os cinco minutos terminaram. O processador está verificando o artigo antes de aplicar a correção.';
+          if (autoApplyTimer) { clearInterval(autoApplyTimer); autoApplyTimer = null; }
+          if (!autoApplyPoller) autoApplyPoller = setInterval(refreshAfterDeadline, 5000);
+        }
+      };
+      tick(); if (new Date(job.due_at).getTime() > Date.now()) autoApplyTimer = setInterval(tick, 1000);
+    } else if (job.status === 'applying') {
+      status.textContent = 'O processador assumiu a tarefa. A verificação do conteúdo original e a releitura após gravação estão em andamento. O cancelamento não está mais disponível.';
+    } else if (job.status === 'applied') {
+      status.textContent = 'Correção aplicada e confirmada por nova leitura do Blogger.';
+    } else if (job.status === 'blocked') {
+      status.textContent = 'Aplicação bloqueada por segurança (' + (job.failure_code || 'motivo não informado') + ').';
+    } else {
+      status.textContent = 'A aplicação falhou ou ficou sem confirmação (' + (job.failure_code || 'motivo não informado') + '). Verifique o artigo antes de tentar novamente.';
+    }
+  } catch (error) { status.textContent = error.message; }
+}
+async function scheduleAutoApply() {
+  if (!currentProposal || currentProposal.status !== 'pending') return;
+  if (!confirm('Autorizar a correção SOMENTE deste artigo? O sistema aguardará cinco minutos e cancelará a aplicação se o conteúdo original mudar.')) return;
+  const button = $('scheduleAutoApply'); button.disabled = true;
+  try {
+    const token = csrfToken();
+    if (!token) throw new Error('Token de segurança não encontrado. Atualize a página.');
+    const response = await fetch('/api/auto-apply/article/' + encodeURIComponent(currentProposal.id) + '/schedule', {
+      method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','x-csrf-token':token},
+      body:JSON.stringify({documentId:currentProposal.post_id})
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.message || result.error || 'Não foi possível agendar a correção.');
+    await loadAutoApplyStatus();
+  } catch (error) { $('autoApplyStatus').textContent = error.message; }
+  finally { button.disabled = false; }
+}
+async function cancelAutoApply() {
+  const job = activeAutoApplyJob;
+  if (!job || job.status !== 'scheduled') return;
+  if (!confirm('Cancelar a correção agendada deste artigo? Nenhuma alteração será enviada ao Blogger.')) return;
+  const button = $('cancelAutoApply'); button.disabled = true;
+  try {
+    const token = csrfToken();
+    const response = await fetch('/api/auto-apply/' + encodeURIComponent(job.id) + '/cancel', {method:'POST',credentials:'same-origin',headers:{'x-csrf-token':token}});
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.message || result.error || 'Não foi possível cancelar.');
+    await loadAutoApplyStatus();
+  } catch (error) { $('autoApplyStatus').textContent = error.message; }
+  finally { button.disabled = false; }
 }
 
 function reconciliationLabel(value) {
@@ -530,6 +665,7 @@ async function openProposal(id) {
     }
 
     currentProposal = result.proposal;
+    await loadAutoApplyStatus();
 
     $('detailTitle').textContent =
       currentProposal.title || 'Artigo sem título';
@@ -547,6 +683,9 @@ async function openProposal(id) {
 
     $('original').value = currentProposal.previous_html || '';
     $('corrected').value = currentProposal.proposed_html || '';
+    const writeInProgress = activeAutoApplyJob && ['scheduled','applying'].includes(activeAutoApplyJob.status);
+    $('corrected').readOnly = currentProposal.status !== 'pending' || writeInProgress;
+    $('saveEditedProposal').classList.toggle('hidden', currentProposal.status !== 'pending' || writeInProgress);
 
     $('copyOriginal').textContent = '📋 Copiar HTML original';
     $('copyCorrected').textContent = '📋 Copiar HTML corrigido';
@@ -629,6 +768,9 @@ async function performAction(action) {
 }
 
 $('approve').addEventListener('click', () => performAction('approve'));
+$('scheduleAutoApply').addEventListener('click', scheduleAutoApply);
+$('saveEditedProposal').addEventListener('click', saveEditedProposal);
+$('cancelAutoApply').addEventListener('click', cancelAutoApply);
 $('reject').addEventListener('click', () => performAction('reject'));
 $('refresh').addEventListener('click', loadProposals);
 $('recalculateCounts').addEventListener('click', recalculateCounts);

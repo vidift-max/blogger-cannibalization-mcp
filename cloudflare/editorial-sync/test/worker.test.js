@@ -77,7 +77,7 @@ test("scheduled minute trigger invokes only the auto-apply processor", async () 
   } finally { globalThis.fetch = originalFetch; }
 });
 
-test("daily trigger runs auto-apply and preserves the daily catalog sync", async () => {
+test("daily trigger runs auto-apply and catalog sync", async () => {
   const originalFetch = globalThis.fetch;
   const calls = [];
   let scheduledTask;
@@ -89,5 +89,52 @@ test("daily trigger runs auto-apply and preserves the daily catalog sync", async
     worker.scheduled({ cron: "17 8 * * *" }, env, { waitUntil(promise) { scheduledTask = promise; } });
     await scheduledTask;
     assert.deepEqual(calls.map(call => call.url), [autoUrl, syncUrl]);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("daily catalog sync still runs when auto-apply returns HTTP 401", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  let scheduledTask;
+  globalThis.fetch = async url => {
+    calls.push(url);
+    return new Response("{}", { status: url === autoUrl ? 401 : 200 });
+  };
+  try {
+    worker.scheduled({ cron: "17 8 * * *" }, env, { waitUntil(promise) { scheduledTask = promise; } });
+    await scheduledTask;
+    assert.deepEqual(calls.sort(), [autoUrl, syncUrl].sort());
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("daily auto-apply failure does not block catalog sync", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  let scheduledTask;
+  globalThis.fetch = async url => {
+    calls.push(url);
+    return new Response("{}", { status: url === autoUrl ? 401 : 200 });
+  };
+  try {
+    worker.scheduled({ cron: "17 8 * * *" }, env, { waitUntil(promise) { scheduledTask = promise; } });
+    await scheduledTask;
+    assert.equal(calls.includes(autoUrl), true);
+    assert.equal(calls.includes(syncUrl), true);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("daily catalog sync failure does not reject the scheduled task", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  let scheduledTask;
+  globalThis.fetch = async url => {
+    calls.push(url);
+    return new Response("{}", { status: url === syncUrl ? 503 : 200 });
+  };
+  try {
+    worker.scheduled({ cron: "17 8 * * *" }, env, { waitUntil(promise) { scheduledTask = promise; } });
+    await assert.doesNotReject(scheduledTask);
+    assert.equal(calls.includes(autoUrl), true);
+    assert.equal(calls.includes(syncUrl), true);
   } finally { globalThis.fetch = originalFetch; }
 });

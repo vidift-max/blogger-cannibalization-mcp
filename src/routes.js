@@ -3,7 +3,6 @@ import crypto from 'node:crypto';
 import { ZipArchive } from 'archiver';
 import { google } from 'googleapis';
 import { createZipImportRouter } from './zip-import.js';
-import { createCorrectionBatchesRouter } from './correction-batches.js';
 import { pool, query } from './db.js';
 import {
   encryptSecret,
@@ -511,26 +510,7 @@ router.use(createZipImportRouter({
 }));
 
 
-/*
- * ============================================================
- * ROUTER DE LOTES DE CORREÇÕES
- * ============================================================
- *
- * Não publica nada no Blogger.
- *
- * Ele apenas organiza:
- *
- * - lotes;
- * - artigos selecionados;
- * - histórico;
- * - propostas associadas.
- * ============================================================
- */
-
-router.use(createCorrectionBatchesRouter({
-  currentUser,
-  requireCsrf
-}));
+// The batch UI/API has been retired. Historical database records are intentionally preserved.
 
 router.use(createPageProposalsRouter({
   pool, query, currentUser, requireCsrf, authForUser, getPage, updatePage, stripHtml, audit
@@ -1046,7 +1026,9 @@ router.get('/integrations/google/analytics/properties', currentUser, async (req,
 router.get('/integrations/google/analytics/blogs', currentUser, async (req, res, next) => {
   try {
     const result = await query(
-      'SELECT id,name,url,ga4_property_id FROM blogs WHERE user_id=$1 ORDER BY name',
+      `SELECT b.id,b.name,b.url,b.ga4_property_id FROM blogs b
+       JOIN editorial_selected_blogs selected ON selected.user_id=b.user_id AND selected.blog_id=b.id
+       WHERE b.user_id=$1 ORDER BY b.name`,
       [req.user.id]
     );
     res.setHeader('Cache-Control', 'no-store');
@@ -1080,7 +1062,9 @@ router.put('/integrations/google/analytics/blogs/:blogId', currentUser, requireC
       }
     }
     const updated = await query(
-      'UPDATE blogs SET ga4_property_id=$1 WHERE id=$2 AND user_id=$3 RETURNING id,ga4_property_id',
+      `UPDATE blogs SET ga4_property_id=$1 WHERE id=$2 AND user_id=$3
+       AND id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$3 LIMIT 1)
+       RETURNING id,ga4_property_id`,
       [propertyId, blogId, req.user.id]
     );
     await query('DELETE FROM ga4_pageview_cache WHERE blog_id=$1 AND user_id=$2', [blogId, req.user.id])
@@ -1231,7 +1215,9 @@ async function loadGa4PageviewsForPeriod(userId, blogId, type, {
   let blog;
   try {
     const result = await query(
-      'SELECT ga4_property_id FROM blogs WHERE id=$1 AND user_id=$2',
+      `SELECT b.ga4_property_id FROM blogs b
+       JOIN editorial_selected_blogs selected ON selected.user_id=b.user_id AND selected.blog_id=b.id
+       WHERE b.id=$1 AND b.user_id=$2`,
       [blogId, userId]
     );
     blog = result.rows[0];
@@ -1536,7 +1522,9 @@ router.get('/editorial/research-sessions', currentUser, async (req, res, next) =
     const result = await query(
       `SELECT id::text,blog_id::text,topic,content_type,selections,status,created_at,updated_at
        FROM editorial_research_sessions
-       WHERE user_id=$1 AND blog_id=$2 ORDER BY updated_at DESC LIMIT 30`,
+       WHERE user_id=$1 AND blog_id=$2
+          AND blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$1 LIMIT 1)
+        ORDER BY updated_at DESC LIMIT 30`,
       [req.user.id, blogId]
     );
     res.setHeader('Cache-Control', 'no-store');
@@ -1553,7 +1541,8 @@ router.get('/editorial/research-sessions/:id', currentUser, async (req, res, nex
     const result = await query(
       `SELECT id::text,blog_id::text,topic,content_type,selections,chatgpt_prompt,chatgpt_result,claude_prompt,status,created_at,updated_at
        FROM editorial_research_sessions
-       WHERE id=$1 AND user_id=$2 AND blog_id=$3 LIMIT 1`,
+       WHERE id=$1 AND user_id=$2 AND blog_id=$3
+          AND blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$2 LIMIT 1) LIMIT 1`,
       [sessionId, req.user.id, blogId]
     );
     if (!result.rowCount) return res.status(404).json({ error: 'research_session_not_found' });
@@ -1575,6 +1564,8 @@ router.post('/editorial/research-sessions', currentUser, requireCsrf, async (req
     if (!prompt.trim() || prompt.length > 30000) return res.status(400).json({ error: 'invalid_chatgpt_prompt' });
     const owned = await query('SELECT id FROM blogs WHERE user_id=$1 AND id=$2', [req.user.id, blogId]);
     if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
+    const active = await query('SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$1 AND blog_id=$2', [req.user.id, blogId]);
+    if (!active.rowCount) return res.status(409).json({ error: 'editorial_blog_not_active', message: 'Selecione este Blogger como ativo antes de salvar a pesquisa.' });
     const saved = await query(
       `INSERT INTO editorial_research_sessions
        (user_id,blog_id,topic,content_type,selections,chatgpt_prompt)
@@ -1599,7 +1590,9 @@ router.patch('/editorial/research-sessions/:id', currentUser, requireCsrf, async
     const saved = await query(
       `UPDATE editorial_research_sessions
        SET chatgpt_result=$1,claude_prompt=$2,status=$3,updated_at=now()
-       WHERE id=$4 AND user_id=$5 AND blog_id=$6 RETURNING id::text,status,updated_at`,
+       WHERE id=$4 AND user_id=$5 AND blog_id=$6
+          AND blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$5 LIMIT 1)
+        RETURNING id::text,status,updated_at`,
       [research, claudePrompt, status, sessionId, req.user.id, blogId]
     );
     if (!saved.rowCount) return res.status(404).json({ error: 'research_session_not_found' });
@@ -1623,6 +1616,8 @@ router.post('/editorial/chatgpt-prompt', currentUser, requireCsrf, async (req, r
       return res.status(404).json({ error: 'blog_not_found', message: 'O Blogger selecionado não pertence à sua conta ou não está conectado.' });
     }
     const blog = selectedBlog.rows[0];
+    const activeSelection = await query('SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$1 AND blog_id=$2', [req.user.id, requestedBlogId]);
+    if (!activeSelection.rowCount) return res.status(409).json({ error: 'editorial_blog_not_active', message: 'Selecione este Blogger como ativo antes de preparar a pesquisa externa.' });
     const result = buildChatGptEditorialPrompt({
       dateMode: req.body?.dateMode,
       date: req.body?.date,
@@ -1665,16 +1660,15 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
     if (!['article', 'page'].includes(contentType)) return res.status(400).json({ error: 'invalid_content_type' });
     if (!/^[1-9]\d*$/.test(requestedBlogId)) return res.status(400).json({ error: 'blog_selection_required', message: 'Selecione o Blogger de destino antes de preparar o briefing.' });
 
-    const blogsResult = await query(
-      'SELECT id,name,url,sync_status,last_successful_sync_at,last_sync_posts_count,last_sync_pages_count FROM blogs WHERE user_id=$1 ORDER BY name',
-      [req.user.id]
+    const selectedBlogResult = await query(
+      'SELECT id,name,url,sync_status,last_successful_sync_at,last_sync_posts_count,last_sync_pages_count FROM blogs WHERE user_id=$1 AND id=$2',
+      [req.user.id, requestedBlogId]
     );
-    if (!blogsResult.rowCount) return res.status(409).json({ error: 'no_connected_blogs' });
-    const blogs = blogsResult.rows;
-    const targetBlog = requestedBlogId
-      ? blogs.find(blog => String(blog.id) === requestedBlogId)
-      : null;
-    if (requestedBlogId && !targetBlog) return res.status(404).json({ error: 'blog_not_found' });
+    if (!selectedBlogResult.rowCount) return res.status(404).json({ error: 'blog_not_found' });
+    const activeSelection = await query('SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$1 AND blog_id=$2', [req.user.id, requestedBlogId]);
+    if (!activeSelection.rowCount) return res.status(409).json({ error: 'editorial_blog_not_active', message: 'Selecione este Blogger como ativo antes de preparar o briefing.' });
+    const targetBlog = selectedBlogResult.rows[0];
+    const blogs = [targetBlog];
     let sources;
     try { sources = normalizeEditorialSources(req.body?.sources ?? []); }
     catch (error) { return res.status(400).json({ error: error.message || 'invalid_sources' }); }
@@ -1772,10 +1766,10 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
       const activeArchitecture = await query(
         `SELECT version_no,content_type,structure,inventory
          FROM editorial_html_architecture_versions
-         WHERE user_id=$1 AND is_active=TRUE
+         WHERE user_id=$1 AND blog_id=$3 AND is_active=TRUE
            AND content_type IN ('both',$2)
          ORDER BY (content_type=$2) DESC,version_no DESC LIMIT 1`,
-        [req.user.id, contentType]
+        [req.user.id, contentType, targetBlog.id]
       );
       architecture = activeArchitecture.rows[0] || null;
     }
@@ -1798,11 +1792,11 @@ router.post('/editorial/validate-claude-response', currentUser, requireCsrf, asy
     if (req.body?.draftId != null && !draftId) return res.status(400).json({ error: 'invalid_draft_id' });
     let architecture = null;
     if (draftId) {
-      const pinnedArchitecture = await query('SELECT a.id,a.version_no,a.content_type,a.structure,a.inventory FROM editorial_drafts d LEFT JOIN editorial_html_architecture_versions a ON a.id=d.html_architecture_version_id AND a.user_id=d.user_id WHERE d.id=$1 AND d.user_id=$2', [draftId, req.user.id]);
+      const pinnedArchitecture = await query('SELECT a.id,a.version_no,a.content_type,a.structure,a.inventory FROM editorial_drafts d LEFT JOIN editorial_html_architecture_versions a ON a.id=d.html_architecture_version_id AND a.user_id=d.user_id AND a.blog_id=d.blog_id WHERE d.id=$1 AND d.user_id=$2 AND d.blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$2 LIMIT 1)', [draftId, req.user.id]);
       if (!pinnedArchitecture.rowCount) return res.status(404).json({ error: 'editorial_draft_not_found' });
       architecture = pinnedArchitecture.rows[0]?.id ? pinnedArchitecture.rows[0] : null;
     } else {
-      const activeArchitecture = await query('SELECT id,version_no,content_type,structure,inventory FROM editorial_html_architecture_versions WHERE user_id=$1 AND is_active=TRUE AND content_type IN (\'both\',$2) ORDER BY (content_type=$2) DESC,version_no DESC LIMIT 1', [req.user.id, result.content.content_type]);
+      const activeArchitecture = await query('SELECT id,version_no,content_type,structure,inventory FROM editorial_html_architecture_versions WHERE user_id=$1 AND blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$1 LIMIT 1) AND is_active=TRUE AND content_type IN (\'both\',$2) ORDER BY (content_type=$2) DESC,version_no DESC LIMIT 1', [req.user.id, result.content.content_type]);
       architecture = activeArchitecture.rows[0] || null;
     }
     const preview = buildEditorialDraft(result.content, { architecture });
@@ -1830,8 +1824,9 @@ router.post('/editorial/validate-claude-response', currentUser, requireCsrf, asy
         `SELECT a.id,a.version_no,a.css,a.design_tokens
          FROM editorial_drafts d
          LEFT JOIN editorial_asset_library_versions a
-           ON a.id=d.asset_library_version_id AND a.user_id=d.user_id
-         WHERE d.id=$1 AND d.user_id=$2`,
+           ON a.id=d.asset_library_version_id AND a.user_id=d.user_id AND a.blog_id=d.blog_id
+         WHERE d.id=$1 AND d.user_id=$2
+           AND d.blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$2 LIMIT 1)`,
         [draftId, req.user.id]
       );
       if (!pinned.rowCount) return res.status(404).json({ error: 'editorial_draft_not_found' });
@@ -1839,7 +1834,7 @@ router.post('/editorial/validate-claude-response', currentUser, requireCsrf, asy
     } else {
       const active = await query(
         `SELECT id,version_no,css,design_tokens FROM editorial_asset_library_versions
-         WHERE user_id=$1 AND is_active=TRUE LIMIT 1`,
+         WHERE user_id=$1 AND blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$1 LIMIT 1) AND is_active=TRUE LIMIT 1`,
         [req.user.id]
       );
       library = active.rows[0] || null;
@@ -1916,16 +1911,24 @@ router.post('/editorial/drafts', currentUser, requireCsrf, async (req, res, next
       await client.query('ROLLBACK'); transactionOpen = false;
       return res.status(404).json({ error: 'blog_not_found' });
     }
+    const activeSelection = await client.query(
+      'SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$1 LIMIT 1 FOR SHARE',
+      [req.user.id]
+    );
+    if (!activeSelection.rowCount || String(activeSelection.rows[0].blog_id) !== String(blogId)) {
+      await client.query('ROLLBACK'); transactionOpen = false;
+      return res.status(409).json({ error: 'editorial_blog_not_active', message: 'Selecione este Blogger como ativo antes de salvar o rascunho.' });
+    }
     const requestedLibraryVersionId = req.body?.assetLibraryVersionId == null ? null : parsePositiveBigIntId(req.body.assetLibraryVersionId);
     if (req.body?.assetLibraryVersionId != null && !requestedLibraryVersionId) {
       await client.query('ROLLBACK'); transactionOpen = false;
       return res.status(400).json({ error: 'invalid_asset_library_version_id' });
     }
     const selectedLibrary = requestedLibraryVersionId
-      ? await client.query('SELECT id,version_no FROM editorial_asset_library_versions WHERE user_id=$1 AND id=$2', [req.user.id, requestedLibraryVersionId])
+      ? await client.query('SELECT id,version_no FROM editorial_asset_library_versions WHERE user_id=$1 AND id=$2 AND blog_id=$3', [req.user.id, requestedLibraryVersionId, blogId])
       : req.body?.assetLibraryVersionSelected === true
         ? { rows: [], rowCount: 0 }
-        : await client.query('SELECT id,version_no FROM editorial_asset_library_versions WHERE user_id=$1 AND is_active=TRUE LIMIT 1', [req.user.id]);
+        : await client.query('SELECT id,version_no FROM editorial_asset_library_versions WHERE user_id=$1 AND blog_id=$2 AND is_active=TRUE LIMIT 1', [req.user.id, blogId]);
     if (requestedLibraryVersionId && !selectedLibrary.rowCount) {
       await client.query('ROLLBACK'); transactionOpen = false;
       return res.status(409).json({ error: 'asset_library_version_not_available' });
@@ -1934,7 +1937,7 @@ router.post('/editorial/drafts', currentUser, requireCsrf, async (req, res, next
     const libraryVersionNo = selectedLibrary.rows[0]?.version_no || null;
     const requestedArchitectureVersionId = req.body?.htmlArchitectureVersionId == null ? null : parsePositiveBigIntId(req.body.htmlArchitectureVersionId);
     if (req.body?.htmlArchitectureVersionId != null && !requestedArchitectureVersionId) { await client.query('ROLLBACK'); transactionOpen = false; return res.status(400).json({ error: 'invalid_html_architecture_version_id' }); }
-    const selectedArchitecture = requestedArchitectureVersionId ? await client.query('SELECT id,version_no,content_type,structure,inventory FROM editorial_html_architecture_versions WHERE user_id=$1 AND id=$2 AND content_type IN (\'both\',$3)', [req.user.id, requestedArchitectureVersionId, validation.content.content_type]) : { rows: [], rowCount: 0 };
+    const selectedArchitecture = requestedArchitectureVersionId ? await client.query('SELECT id,version_no,content_type,structure,inventory FROM editorial_html_architecture_versions WHERE user_id=$1 AND id=$2 AND blog_id=$3 AND content_type IN (\'both\',$4)', [req.user.id, requestedArchitectureVersionId, blogId, validation.content.content_type]) : { rows: [], rowCount: 0 };
     if (requestedArchitectureVersionId && !selectedArchitecture.rowCount) { await client.query('ROLLBACK'); transactionOpen = false; return res.status(409).json({ error: 'html_architecture_version_not_available' }); }
     const architecture = selectedArchitecture.rows[0] || null;
     draft = buildEditorialDraft(validation.content, { architecture });
@@ -2008,7 +2011,7 @@ router.put('/editorial/drafts/:id', currentUser, requireCsrf, async (req, res, n
     await client.query('BEGIN');
     transactionOpen = true;
     const owned = await client.query(
-      "SELECT id,asset_library_version_id,html_architecture_version_id FROM editorial_drafts WHERE id=$1 AND user_id=$2 AND status='draft' FOR UPDATE",
+      "SELECT id,blog_id,asset_library_version_id,html_architecture_version_id FROM editorial_drafts WHERE id=$1 AND user_id=$2 AND status='draft' AND blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$2 LIMIT 1) FOR UPDATE",
       [id, req.user.id]
     );
     if (!owned.rowCount) {
@@ -2017,7 +2020,7 @@ router.put('/editorial/drafts/:id', currentUser, requireCsrf, async (req, res, n
     }
     let architecture = null;
     if (owned.rows[0].html_architecture_version_id) {
-      const pinnedArchitecture = await client.query('SELECT id,version_no,content_type,structure,inventory FROM editorial_html_architecture_versions WHERE id=$1 AND user_id=$2 AND content_type IN (\'both\',$3)', [owned.rows[0].html_architecture_version_id, req.user.id, validation.content.content_type]);
+      const pinnedArchitecture = await client.query('SELECT id,version_no,content_type,structure,inventory FROM editorial_html_architecture_versions WHERE id=$1 AND user_id=$2 AND blog_id=$3 AND content_type IN (\'both\',$4)', [owned.rows[0].html_architecture_version_id, req.user.id, owned.rows[0].blog_id, validation.content.content_type]);
       if (!pinnedArchitecture.rowCount) { await client.query('ROLLBACK'); transactionOpen = false; return res.status(409).json({ error: 'pinned_html_architecture_scope_mismatch' }); }
       architecture = pinnedArchitecture.rows[0];
     }
@@ -2076,6 +2079,7 @@ router.get('/editorial/drafts', currentUser, async (req, res, next) => {
               d.created_at,d.updated_at
        FROM editorial_drafts d JOIN blogs b ON b.id=d.blog_id AND b.user_id=d.user_id
        WHERE d.user_id=$1 AND d.status='draft'
+         AND d.blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$1 LIMIT 1)
        ORDER BY d.updated_at DESC,d.id DESC LIMIT 100`,
       [req.user.id]
     );
@@ -2094,11 +2098,14 @@ router.get('/editorial/drafts/:id/versions', currentUser, async (req, res, next)
        FROM editorial_draft_versions v
        JOIN editorial_drafts d ON d.id=v.draft_id AND d.user_id=v.user_id
        WHERE v.draft_id=$1 AND v.user_id=$2
+         AND EXISTS (SELECT 1 FROM editorial_drafts d
+                     WHERE d.id=v.draft_id AND d.user_id=$2
+                       AND d.blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$2 LIMIT 1))
        ORDER BY v.version_no DESC LIMIT 50`,
       [id, req.user.id]
     );
     if (!result.rowCount) {
-      const owned = await query('SELECT id FROM editorial_drafts WHERE id=$1 AND user_id=$2', [id, req.user.id]);
+      const owned = await query('SELECT id FROM editorial_drafts WHERE id=$1 AND user_id=$2 AND blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$2 LIMIT 1)', [id, req.user.id]);
       if (!owned.rowCount) return res.status(404).json({ error: 'editorial_draft_not_found' });
     }
     res.setHeader('Cache-Control', 'no-store');
@@ -2116,7 +2123,8 @@ router.get('/editorial/drafts/:id', currentUser, async (req, res, next) => {
               d.slug_suggestion,d.meta_description,d.excerpt,d.content_json,d.rendered_html,
               d.sources,d.internal_link_suggestions,d.editorial_notes,d.custom_css,d.custom_js,d.custom_css_position,d.asset_library_version_id,d.html_architecture_version_id,d.status,d.created_at,d.updated_at
        FROM editorial_drafts d JOIN blogs b ON b.id=d.blog_id AND b.user_id=d.user_id
-       WHERE d.id=$1 AND d.user_id=$2`,
+       WHERE d.id=$1 AND d.user_id=$2
+         AND d.blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$2 LIMIT 1)`,
       [id, req.user.id]
     );
     if (!result.rowCount) return res.status(404).json({ error: 'editorial_draft_not_found' });
@@ -2136,7 +2144,8 @@ router.get('/editorial/drafts/:id/export', currentUser, async (req, res, next) =
               d.content_json,d.html_architecture_version_id,
               d.custom_css,d.custom_js,d.custom_css_position,d.asset_library_version_id
        FROM editorial_drafts d
-       WHERE d.id=$1 AND d.user_id=$2`,
+       WHERE d.id=$1 AND d.user_id=$2
+         AND d.blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$2 LIMIT 1)`,
       [id, req.user.id]
     );
     if (!result.rowCount) return res.status(404).json({ error: 'editorial_draft_not_found' });
@@ -2146,8 +2155,8 @@ router.get('/editorial/drafts/:id/export', currentUser, async (req, res, next) =
       const pinnedArchitecture = await query(
         `SELECT id,version_no,content_type,structure,inventory
          FROM editorial_html_architecture_versions
-         WHERE id=$1 AND user_id=$2`,
-        [draft.html_architecture_version_id, req.user.id]
+         WHERE id=$1 AND user_id=$2 AND blog_id=$3`,
+        [draft.html_architecture_version_id, req.user.id, draft.blog_id]
       );
       if (!pinnedArchitecture.rowCount) return res.status(409).json({ error: 'pinned_html_architecture_unavailable' });
       architecture = pinnedArchitecture.rows[0];
@@ -2200,8 +2209,8 @@ router.get('/editorial/drafts/:id/export', currentUser, async (req, res, next) =
       const pinned = await query(
         `SELECT id,version_no,css,js,design_tokens
          FROM editorial_asset_library_versions
-         WHERE id=$1 AND user_id=$2`,
-        [draft.asset_library_version_id, req.user.id]
+         WHERE id=$1 AND user_id=$2 AND blog_id=$3`,
+        [draft.asset_library_version_id, req.user.id, draft.blog_id]
       );
       if (!pinned.rowCount) return res.status(409).json({ error: 'pinned_asset_library_version_unavailable' });
       assets = pinned.rows[0];
@@ -2323,16 +2332,23 @@ router.get('/catalog', currentUser, async (req, res, next) => {
 
 
 
-// Read-only aggregation endpoint for the Central de Correções.
+// The Editorial Center is scoped to exactly one persisted active Blogger.
 router.get('/integrations/corrections/blogs', currentUser, async (req, res, next) => {
   try {
     const result = await query(
-      'SELECT id,name,url FROM blogs WHERE user_id=$1 ORDER BY name',
+      `SELECT b.id,b.name,b.url,b.blogger_blog_id
+       FROM editorial_selected_blogs selected
+       JOIN blogs b ON b.id=selected.blog_id AND b.user_id=selected.user_id
+       WHERE selected.user_id=$1
+       LIMIT 1`,
       [req.user.id]
     );
     res.setHeader('Cache-Control', 'no-store');
-    return res.json({ blogs: result.rows });
-  } catch (error) { next(error); }
+    return res.json({ blogs: result.rows, selectedBlogId: result.rows[0]?.id ? String(result.rows[0].id) : null });
+  } catch (error) {
+    if (error?.code === '42P01') return res.status(503).json({ error: 'selected_blog_schema_pending' });
+    next(error);
+  }
 });
 
 router.get('/integrations/corrections/overview', currentUser, async (req, res, next) => {
@@ -2340,10 +2356,19 @@ router.get('/integrations/corrections/overview', currentUser, async (req, res, n
     const blogId = String(req.query.blogId || '');
     if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
     const owned = await query(
-      'SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2',
+      `SELECT b.id,b.name,b.url
+       FROM editorial_selected_blogs selected
+       JOIN blogs b ON b.id=selected.blog_id AND b.user_id=selected.user_id
+       WHERE b.id=$1 AND b.user_id=$2 AND selected.user_id=$2
+       LIMIT 1`,
       [blogId, req.user.id]
     );
-    if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
+    if (!owned.rowCount) {
+      const exists = await query('SELECT 1 FROM blogs WHERE id=$1 AND user_id=$2', [blogId, req.user.id]);
+      return exists.rowCount
+        ? res.status(409).json({ error: 'blog_not_selected' })
+        : res.status(404).json({ error: 'blog_not_found' });
+    }
 
     const safeRows = async (sql, params) => {
       try { return (await query(sql, params)).rows; }
@@ -2353,7 +2378,7 @@ router.get('/integrations/corrections/overview', currentUser, async (req, res, n
       }
     };
     const params = [req.user.id, blogId];
-    const [onPageRuns, recoveryRuns, inspections, pageSpeedReports] = await Promise.all([
+    const [onPageRuns, recoveryRuns, inspections, pageSpeedReports, cannibalizationRuns] = await Promise.all([
       safeRows('SELECT id,report,created_at FROM on_page_audit_runs WHERE user_id=$1 AND blog_id=$2 ORDER BY id DESC LIMIT 1', params),
       safeRows('SELECT id,report,created_at FROM indexing_recovery_runs WHERE user_id=$1 AND blog_id=$2 ORDER BY id DESC LIMIT 1', params),
       safeRows(
@@ -2365,7 +2390,8 @@ router.get('/integrations/corrections/overview', currentUser, async (req, res, n
       safeRows(
         'SELECT id,url,strategy,report,created_at FROM pagespeed_reports WHERE user_id=$1 AND blog_id=$2 ORDER BY created_at DESC LIMIT 100',
         params
-      )
+      ),
+      safeRows("SELECT id,result,created_at FROM analysis_runs WHERE user_id=$1 AND blog_id=$2 AND result ? 'findings' ORDER BY id DESC LIMIT 1", params)
     ]);
     res.setHeader('Cache-Control', 'no-store');
     return res.json({
@@ -2374,7 +2400,8 @@ router.get('/integrations/corrections/overview', currentUser, async (req, res, n
         onPage: onPageRuns[0] || null,
         recovery: recoveryRuns[0] || null,
         inspections,
-        pageSpeedReports
+        pageSpeedReports,
+        cannibalization: cannibalizationRuns[0] || null
       },
       generatedAt: new Date().toISOString(),
       readOnly: true
@@ -2382,81 +2409,7 @@ router.get('/integrations/corrections/overview', currentUser, async (req, res, n
   } catch (error) { next(error); }
 });
 
-// Convert selected correction findings into a review batch for exact, owned articles.
-// Pages and URLs absent from the synchronized posts catalog are returned as unsupported.
-// This route stores originals only; it never generates corrected HTML or writes to Blogger.
-router.post('/integrations/corrections/prepare-batch', currentUser, requireCsrf, async (req, res, next) => {
-  let client;
-  try {
-    const blogId = String(req.body?.blogId || '');
-    const urls = Array.isArray(req.body?.urls) ? [...new Set(req.body.urls
-      .filter(value => typeof value === 'string')
-      .map(value => value.trim())
-      .filter(Boolean))] : [];
-    if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
-    if (!urls.length || urls.length > 100 || urls.some(url => url.length > 2048)) {
-      return res.status(400).json({ error: 'invalid_urls', message: 'Selecione de 1 a 100 URLs válidas.' });
-    }
-    const owned = await query(
-      'SELECT id,name FROM blogs WHERE id=$1 AND user_id=$2',
-      [blogId, req.user.id]
-    );
-    if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
-    const matched = await query(
-      `SELECT id,url,content_html FROM posts
-       WHERE user_id=$1 AND blog_id=$2 AND url=ANY($3::text[])
-       ORDER BY id`,
-      [req.user.id, blogId, urls]
-    );
-    const matchedUrls = new Set(matched.rows.map(row => row.url));
-    const unsupportedUrls = urls.filter(url => !matchedUrls.has(url));
-    if (!matched.rowCount) {
-      return res.status(422).json({
-        error: 'no_supported_articles',
-        message: 'Nenhuma URL selecionada corresponde exatamente a um artigo sincronizado. Páginas e URLs não catalogadas permanecem fora deste fluxo.',
-        unsupportedUrls
-      });
-    }
-    client = await pool.connect();
-    await client.query('BEGIN');
-    const created = await client.query(
-      `INSERT INTO correction_batches
-       (user_id,blog_id,name,status,total_items,pending_items,approved_items,published_items,rejected_items)
-       VALUES ($1,$2,$3,'pending',0,0,0,0,0) RETURNING id,name,created_at`,
-      [req.user.id, blogId, `Revisão da Central de Correções — ${new Date().toLocaleDateString('pt-BR')}`]
-    );
-    const batch = created.rows[0];
-    let added = 0;
-    for (const post of matched.rows) {
-      const inserted = await client.query(
-        `INSERT INTO correction_batch_items (batch_id,post_id,status,original_html)
-         VALUES ($1,$2,'pending',$3)
-         ON CONFLICT (batch_id,post_id) DO NOTHING
-         RETURNING id`,
-        [batch.id, post.id, post.content_html || '']
-      );
-      if (inserted.rowCount) added++;
-    }
-    await client.query(
-      `UPDATE correction_batches SET total_items=$2,pending_items=$2,updated_at=NOW() WHERE id=$1`,
-      [batch.id, added]
-    );
-    await client.query('COMMIT');
-    res.setHeader('Cache-Control', 'no-store');
-    return res.status(201).json({
-      ok: true,
-      batch,
-      added,
-      unsupportedUrls,
-      message: 'Lote de revisão criado com HTML original preservado. Nenhuma correção foi gerada ou publicada.'
-    });
-  } catch (error) {
-    try { await client?.query('ROLLBACK'); } catch {}
-    next(error);
-  } finally {
-    client?.release();
-  }
-});
+// Batch creation endpoint retired; individual editorial proposals are the supported workflow.
 
 // Read-only on-page SEO audit for every synchronized article and page in one blog.
 router.get('/audit/latest', currentUser, async (req, res, next) => {
@@ -2766,7 +2719,9 @@ router.get('/integrations/blogger/settings', currentUser, async (req, res, next)
     if (!blogId) return res.status(400).json({ error: 'invalid_blog_id' });
 
     const owned = await query(
-      'SELECT id,blogger_blog_id,name,url FROM blogs WHERE id=$1 AND user_id=$2',
+      `SELECT b.id,b.blogger_blog_id,b.name,b.url FROM blogs b
+       JOIN editorial_selected_blogs selected ON selected.user_id=b.user_id AND selected.blog_id=b.id
+       WHERE b.id=$1 AND b.user_id=$2`,
       [blogId, req.user.id]
     );
     if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
@@ -2998,9 +2953,11 @@ router.get(
   async (req, res, next) => {
     try {
       const owned = await query(
-        `SELECT blogger_blog_id, name, url
-         FROM blogs
-         WHERE id=$1 AND user_id=$2`,
+        `SELECT b.blogger_blog_id, b.name, b.url
+         FROM blogs b
+         JOIN editorial_selected_blogs selected
+           ON selected.user_id=b.user_id AND selected.blog_id=b.id
+         WHERE b.id=$1 AND b.user_id=$2`,
         [
           req.params.blogId,
           req.user.id
@@ -3120,112 +3077,94 @@ router.post(
   requireCsrf,
   async (req, res, next) => {
     try {
-      const r = await query(
-        `SELECT
-          p.id,
-          p.title,
-          p.url,
-          p.content_html,
-          p.content_text
-         FROM posts p
-         JOIN blogs b ON b.id=p.blog_id
-         WHERE p.blog_id=$1
-           AND p.user_id=$2
-           AND b.user_id=$2`,
-        [
-          req.params.blogId,
-          req.user.id
-        ]
+      const blogId = String(req.params.blogId || '');
+      if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
+      const active = await query(
+        `SELECT b.id
+         FROM blogs b
+         JOIN editorial_selected_blogs selected
+           ON selected.user_id=b.user_id AND selected.blog_id=b.id
+         WHERE b.id=$1 AND b.user_id=$2
+         LIMIT 1`,
+        [blogId, req.user.id]
       );
-
-      if (!r.rowCount) {
-        const exists = await query(
-          `SELECT 1
-           FROM blogs
-           WHERE id=$1 AND user_id=$2`,
-          [
-            req.params.blogId,
-            req.user.id
-          ]
-        );
-
-        if (!exists.rowCount) {
-          return res.status(404).json({
-            error: 'blog_not_found'
+      if (!active.rowCount) {
+        const exists = await query('SELECT 1 FROM blogs WHERE id=$1 AND user_id=$2', [blogId, req.user.id]);
+        return exists.rowCount
+          ? res.status(409).json({ error: 'blog_not_selected' })
+          : res.status(404).json({ error: 'blog_not_found' });
+      }
+      const result = await query(
+        `SELECT 'article:'||p.id::text AS id,p.id AS source_id,'article' AS content_type,
+                p.title,p.url,p.content_html,p.content_text
+         FROM posts p
+         WHERE p.blog_id=$1 AND p.user_id=$2 AND p.availability_status='available'
+         UNION ALL
+         SELECT 'page:'||pg.id::text AS id,pg.id AS source_id,'page' AS content_type,
+                pg.title,pg.url,pg.content_html,pg.content_text
+         FROM pages pg
+         WHERE pg.blog_id=$1 AND pg.user_id=$2 AND pg.availability_status='available'
+         ORDER BY content_type,id
+         LIMIT 4001`,
+        [blogId, req.user.id]
+      );
+      if (result.rowCount > 4000) {
+        return res.status(413).json({
+          error: 'active_blog_catalog_too_large',
+          limit: 4000,
+          message: 'O catálogo deste blog ultrapassou o limite seguro. Nenhuma análise parcial foi executada.'
+        });
+      }
+      const findings = analyzePosts(result.rows);
+      const problemsByDocument = new Map(result.rows.map(item => [String(item.id), []]));
+      for (const finding of findings) {
+        for (const document of finding.posts || []) {
+          const target = problemsByDocument.get(String(document.id));
+          if (!target) continue;
+          target.push({
+            type: finding.classification === 'sinal_fraco' ? 'sinal_fraco' : 'possivel_conflito',
+            risk: finding.risk,
+            score: finding.score,
+            relatedDocument: (finding.posts || []).find(item => String(item.id) !== String(document.id)) || null,
+            relatedArticle: (finding.posts || []).find(item => String(item.id) !== String(document.id)) || null,
+            sharedTerms: finding.shared_terms || [],
+            sharedPhrases: finding.shared_phrases || [],
+            recommendation: finding.recommendation
           });
         }
       }
-
-      const findings = analyzePosts(r.rows);
-
-      const problemsByPost = new Map(
-        r.rows.map(p => [String(p.id), []])
-      );
-
-      for (const f of findings) {
-        for (const p of f.posts || []) {
-          const target =
-            problemsByPost.get(String(p.id));
-
-          if (target) {
-            target.push({
-              type: f.classification === 'sinal_fraco'
-                ? 'sinal_fraco'
-                : 'possivel_conflito',
-              risk: f.risk,
-              score: f.score,
-              relatedArticle:
-                (f.posts || []).filter(
-                  x => String(x.id) !== String(p.id)
-                )[0] || null,
-              sharedTerms: f.shared_terms || [],
-              recommendation: f.recommendation
-            });
-          }
-        }
-      }
-
-      const articles = r.rows.map(p => ({
-        id: p.id,
-        title: p.title,
-        url: p.url,
-        content_html: p.content_html || '',
-        problems:
-          problemsByPost.get(String(p.id)) || []
+      const documents = result.rows.map(item => ({
+        id: item.source_id,
+        documentKey: item.id,
+        contentType: item.content_type,
+        title: item.title,
+        url: item.url,
+        content_html: item.content_html || '',
+        problems: problemsByDocument.get(String(item.id)) || []
       }));
-
       await query(
-        `INSERT INTO analysis_runs(
-          user_id,
-          blog_id,
-          result
-        )
-        VALUES($1,$2,$3)`,
-        [
-          req.user.id,
-          req.params.blogId,
-          JSON.stringify({
-            findings,
-            articles
-          })
-        ]
+        `INSERT INTO analysis_runs(user_id,blog_id,result) VALUES($1,$2,$3)`,
+        [req.user.id, blogId, JSON.stringify({ findings, documents, articles: documents.filter(item => item.contentType === 'article'), pages: documents.filter(item => item.contentType === 'page') })]
       );
-
       await audit(req.user.id, 'analysis_run', {
-        blogId: req.params.blogId,
-        findings: findings.length
+        blogId, articles: documents.filter(item => item.contentType === 'article').length,
+        pages: documents.filter(item => item.contentType === 'page').length, findings: findings.length
       });
-
-      res.json({
-        posts: r.rowCount,
+      const articleDocuments = documents.filter(item => item.contentType === 'article');
+      // Page content is reviewed through the dedicated page workflow; keep this session payload compact.
+      const pageDocuments = documents.filter(item => item.contentType === 'page').map(({ id, title, url, problems }) => ({ id, title, url, problems }));
+      res.setHeader('Cache-Control', 'no-store');
+      return res.json({
+        posts: articleDocuments.length,
+        articles: articleDocuments,
+        pages: pageDocuments,
+        articleCount: articleDocuments.length,
+        pageCount: pageDocuments.length,
+        documents: documents.length,
         findings,
-        articles,
-        note:
-          'Similaridade textual é um indício, não prova de canibalização. Valide intenção de busca e dados do Search Console.'
+        note: 'Similaridade textual é um indício, não prova de canibalização. Artigos e páginas foram comparados somente dentro do blog ativo; valide intenção de busca e dados do Search Console.'
       });
-    } catch (e) {
-      next(e);
-    }
+    } catch (error) { next(error); }
   }
 );
 
@@ -3452,28 +3391,38 @@ router.post(
       }
 
       const r = await query(
-        `SELECT
-          id,
-          content_html
+        `SELECT p.id,p.content_html,p.title,p.url,p.blogger_post_id,b.blogger_blog_id
          FROM posts p
+         JOIN blogs b ON b.id=p.blog_id AND b.user_id=p.user_id
          JOIN editorial_selected_blogs selected
            ON selected.user_id=p.user_id AND selected.blog_id=p.blog_id
-         WHERE p.id=$1
-           AND p.user_id=$2`,
-        [
-          req.params.postId,
-          req.user.id
-        ]
+         WHERE p.id=$1 AND p.user_id=$2`,
+        [req.params.postId, req.user.id]
       );
 
       if (!r.rowCount) {
-        return res.status(404).json({
-          error: 'post_not_found'
+        return res.status(404).json({ error: 'post_not_found' });
+      }
+
+      const post = r.rows[0];
+      const auth = await authForUser(req.user.id);
+      const live = await getPost(auth, post.blogger_blog_id, post.blogger_post_id);
+      if (!live || String(live.id) !== String(post.blogger_post_id) ||
+          String(live.title || '') !== String(post.title || '') ||
+          String(live.url || '') !== String(post.url || '')) {
+        return res.status(409).json({
+          error: 'post_identity_mismatch',
+          message: 'A identidade do artigo no Blogger mudou. Sincronize o blog antes de salvar a proposta.'
+        });
+      }
+      if (!compareProposalRemoteHtml(live.content || '', post.content_html || '').matches) {
+        return res.status(409).json({
+          error: 'post_sync_stale',
+          message: 'O HTML publicado difere do catálogo sincronizado. Sincronize o blog antes de salvar a proposta.'
         });
       }
 
-      const previousHtml =
-        r.rows[0].content_html || '';
+      const previousHtml = live.content || '';
 
       const changeCount =
         countChangedSections(
@@ -3677,188 +3626,19 @@ router.get(
 
 /*
  * ============================================================
- * APROVAÇÃO MANUAL DE PROPOSTA
+ * BLOQUEIO DE APROVAÇÃO IMEDIATA (COMPATIBILIDADE)
  * ============================================================
  *
- * IMPORTANTE:
- * Esta é a única parte que efetivamente envia uma alteração
- * ao Blogger.
+ * A rota antiga permanece registrada para devolver um erro claro
+ * a clientes desatualizados. Ela nunca grava no Blogger.
  *
- * Continua exigindo:
- * - usuário autenticado;
- * - CSRF;
- * - proposta pendente;
- * - confirmação explícita através da ação de aprovação.
+ * A única escrita automática permitida passa pelo processador
+ * durável da fila individual, após cinco minutos, conferência do
+ * conteúdo original e releitura de confirmação no Blogger.
  * ============================================================
  */
 
-router.post(
-  '/proposals/:id/approve',
-  currentUser,
-  requireCsrf,
-  async (req, res, next) => {
-    let client;
-    let row;
-    let remoteWriteStarted = false;
-    let claimed = false;
-
-    try {
-      const proposalId = parsePositiveBigIntId(req.params.id);
-      if (!proposalId) return res.status(400).json({ error: 'invalid_proposal_id' });
-      if (!await proposalBackupIntegritySchemaReady(query)) {
-        return res.status(503).json({ error: 'proposal_backup_integrity_migration_pending' });
-      }
-      client = await pool.connect();
-      await client.query('BEGIN');
-      const selected = await client.query(
-        `SELECT pb.*, p.blogger_post_id,
-                p.updated_at AS local_updated_at,
-                b.blogger_blog_id
-         FROM post_backups pb
-         JOIN posts p ON p.id=pb.post_id
-         JOIN blogs b ON b.id=p.blog_id
-         JOIN editorial_selected_blogs selected
-           ON selected.user_id=p.user_id AND selected.blog_id=p.blog_id
-         WHERE pb.id=$1 AND pb.user_id=$2
-           AND p.user_id=$2 AND b.user_id=$2
-         FOR UPDATE OF pb, p`,
-        [proposalId, req.user.id]
-      );
-
-      if (!selected.rowCount) {
-        await client.query('ROLLBACK');
-        return res.status(404).json({ error: 'proposal_not_found' });
-      }
-
-      row = selected.rows[0];
-      if (row.status !== 'pending') {
-        await client.query('ROLLBACK');
-        return res.status(409).json({ error: 'proposal_not_pending', status: row.status });
-      }
-      const backupIntegrity = verifyProposalBackupIntegrity(row);
-      if (!backupIntegrity.valid) {
-        await client.query('ROLLBACK');
-        return res.status(409).json({
-          error: backupIntegrity.reason === 'integrity_mismatch' ? 'proposal_backup_integrity_mismatch' : 'proposal_backup_integrity_unverified',
-          message: 'O backup original ou corrigido não possui integridade SHA-256 confirmada. Nenhuma alteração foi enviada ao Blogger.'
-        });
-      }
-
-      claimed = await transitionProposalStatus(client, {
-        id: row.id,
-        userId: req.user.id,
-        expectedStatus: 'pending',
-        nextStatus: 'applying'
-      });
-      if (!claimed) {
-        await client.query('ROLLBACK');
-        return res.status(409).json({ error: 'proposal_not_pending' });
-      }
-      await client.query('COMMIT');
-
-      const auth = await authForUser(req.user.id);
-      const live = await getPost(auth, row.blogger_blog_id, row.blogger_post_id);
-
-      const remoteComparison = compareProposalRemoteHtml(live?.content, row.previous_html);
-      const timestampChanged = row.local_updated_at && live?.updated &&
-        new Date(live.updated).getTime() !== new Date(row.local_updated_at).getTime();
-      if (!remoteComparison.matches || timestampChanged) {
-        await transitionProposalStatus(pool, {
-          id: row.id,
-          userId: req.user.id,
-          expectedStatus: 'applying',
-          nextStatus: 'pending'
-        });
-        claimed = false;
-        await audit(req.user.id, 'proposal_apply_blocked_remote_mismatch', {
-          proposalId: String(row.id), postId: String(row.post_id),
-          reason: remoteComparison.reason || 'remote_updated_timestamp_changed',
-          remoteHash: remoteComparison.remoteHash,
-          expectedHash: remoteComparison.expectedHash
-        });
-        return res.status(remoteComparison.reason === 'content_unavailable' ? 502 : 409).json({
-          error: remoteComparison.reason === 'content_unavailable' ? 'blogger_content_unavailable' : 'blogger_content_changed',
-          message: 'O conteúdo atual no Blogger não corresponde exatamente à versão original salva nesta proposta. Nenhuma alteração foi enviada. Sincronize novamente e gere uma nova proposta.'
-        });
-      }
-
-      remoteWriteStarted = true;
-      const appliedResult = await updatePost(auth, row.blogger_blog_id, row.blogger_post_id, row.proposed_html);
-      const appliedUpdatedAt = appliedResult?.data?.updated || appliedResult?.updated || null;
-
-      await client.query('BEGIN');
-      await client.query(
-        `UPDATE posts SET content_html=$1, content_text=$2,
-                          updated_at=COALESCE($3, updated_at)
-         WHERE id=$4 AND user_id=$5`,
-        [row.proposed_html, stripHtml(row.proposed_html), appliedUpdatedAt, row.post_id, req.user.id]
-      );
-      const completed = await transitionProposalStatus(client, {
-        id: row.id,
-        userId: req.user.id,
-        expectedStatus: 'applying',
-        nextStatus: 'applied'
-      });
-      if (!completed) throw new Error('proposal_state_transition_lost_after_remote_apply');
-      await client.query(
-        `UPDATE post_backups SET applied_at=now()
-         WHERE id=$1 AND user_id=$2`,
-        [row.id, req.user.id]
-      );
-      // Synchronize any linked correction batch only after the Blogger update and proposal state are confirmed.
-      await client.query(
-        `WITH affected AS (
-           UPDATE correction_batch_items
-           SET status='published', updated_at=now()
-           WHERE proposal_id=$1
-           RETURNING batch_id
-         )
-         UPDATE correction_batches cb
-         SET total_items=(SELECT COUNT(*) FROM correction_batch_items WHERE batch_id=cb.id),
-             pending_items=(SELECT COUNT(*) FROM correction_batch_items WHERE batch_id=cb.id AND status='pending'),
-             approved_items=(SELECT COUNT(*) FROM correction_batch_items WHERE batch_id=cb.id AND status='approved'),
-             published_items=(SELECT COUNT(*) FROM correction_batch_items WHERE batch_id=cb.id AND status='published'),
-             rejected_items=(SELECT COUNT(*) FROM correction_batch_items WHERE batch_id=cb.id AND status='rejected'),
-             updated_at=now()
-         WHERE cb.id IN (SELECT batch_id FROM affected)`,
-        [row.id]
-      );
-      await client.query(
-        `INSERT INTO audit_events(user_id,event_type,details)
-         VALUES($1,'proposal_applied',$2)`,
-        [req.user.id, JSON.stringify({ proposalId: row.id, postId: row.post_id })]
-      );
-      await client.query('COMMIT');
-      claimed = false;
-      return res.json({ ok: true, backupId: row.id });
-    } catch (error) {
-      try { if (client) await client.query('ROLLBACK'); } catch {}
-      if (claimed && !remoteWriteStarted && row?.id) {
-        try {
-          await transitionProposalStatus(pool, {
-            id: row.id,
-            userId: req.user.id,
-            expectedStatus: 'applying',
-            nextStatus: 'pending'
-          });
-        } catch (releaseError) {
-          console.error('[proposal-claim-release]', releaseError.message);
-        }
-      }
-      next(error);
-    } finally {
-      client?.release();
-    }
-  }
-);
-
-
-/*
- * ============================================================
- * RESTAURAÇÃO DE BACKUP
- * ============================================================
- */
-
+router.post('/proposals/:id/approve', currentUser, requireCsrf, (_req,res) => res.status(409).json({error:'five_minute_schedule_required',message:'A aprovação imediata foi desativada. Autorize a correção individual pela fila de cinco minutos; ela só será aplicada após nova conferência do artigo.'}));
 router.post(
   '/proposals/:id/restore',
   currentUser,
@@ -4122,7 +3902,7 @@ router.post('/editorial/html-architecture', currentUser, requireCsrf, async (req
   } finally { client?.release(); }
 });
 
-// Shared account-wide CSS/JavaScript library. Source remains inert; no execution or Blogger write occurs here.
+// Reusable CSS/JavaScript library scoped to the active Blogger. Source remains inert; no execution or Blogger write occurs here.
 router.get('/editorial/asset-library', currentUser, async (req, res, next) => {
   try {
     const schema = await query("SELECT to_regclass('public.editorial_asset_library_versions') IS NOT NULL AS ready");

@@ -3,10 +3,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { processDueAutoApplyJobs } from '../src/auto-apply-processor.js';
 import { createProposalBackupIntegrityFields } from '../src/proposal-backup-integrity.js';
+import { validateLivePageIdentity } from '../src/page-identity.js';
+import { validatePageContentIdentity } from '../src/page-content-identity.js';
 
 const migration = readFileSync(new URL('../db/migrations/031_editorial_auto_apply_queue.sql', import.meta.url), 'utf8');
 const queueSource = readFileSync(new URL('../src/auto-apply-queue.js', import.meta.url), 'utf8');
 const pageSource = readFileSync(new URL('../public/professional-audit.html', import.meta.url), 'utf8');
+const afSource = readFileSync(new URL('../public/page-corrections.html', import.meta.url), 'utf8');
+const articleRoutes = readFileSync(new URL('../src/routes.js', import.meta.url), 'utf8');
+const pageRoutes = readFileSync(new URL('../src/page-proposals.js', import.meta.url), 'utf8');
 const workerSource = readFileSync(new URL('../cloudflare/editorial-sync/wrangler.toml', import.meta.url), 'utf8');
 
 test('queue schema persists ownership, five-minute delay, cancellation and due index', () => {
@@ -97,4 +102,73 @@ test('processor applies only a matching approved article proposal and verifies r
   assert.equal(remoteHtml, proposed);
   assert.ok(claimStatements.some(sql => sql.includes('FOR UPDATE SKIP LOCKED')));
   assert.ok(finalStatements.some(sql => sql.includes("status='applied'")));
+});
+
+
+test('article and page review screens schedule per-document five-minute jobs with cancellation', () => {
+  const articleReview = readFileSync(new URL('../public/proposals.html', import.meta.url), 'utf8');
+  assert.match(articleReview, /auto-apply\/article\//);
+  assert.match(articleReview, /auto-apply\?documentType=article/);
+  assert.match(articleReview, /Cancelar edição agendada/);
+  assert.match(articleReview, /Tempo restante:/);
+  assert.match(afSource, /auto-apply\/page\//);
+  assert.match(afSource, /auto-apply\?documentType=page/);
+  assert.match(afSource, /Cancelar agendamento/);
+});
+
+
+test('legacy immediate approval endpoints cannot bypass the five-minute queue', () => {
+  assert.match(articleRoutes, /five_minute_schedule_required/);
+  assert.match(pageRoutes, /five_minute_schedule_required/);
+  assert.doesNotMatch(articleRoutes.slice(articleRoutes.indexOf("'/proposals/:id/approve'"), articleRoutes.indexOf("'/proposals/:id/restore'")), /updatePost\(/);
+  assert.doesNotMatch(pageRoutes.slice(pageRoutes.indexOf("'/page-proposals/:id/approve'"), pageRoutes.indexOf("'/page-proposals/:id/restore'")), /updatePage\(/);
+});
+
+
+test('processor applies a matching approved page proposal and verifies Blogger read-back', async () => {
+  const original = '<p>Original static page</p>';
+  const proposed = '<p>Corrected static page</p>';
+  const hashes = createProposalBackupIntegrityFields(original, proposed);
+  const job = { id: 92, user_id: 7, blog_id: 12, document_type: 'page', document_id: 55, proposal_id: 66, original_html_sha256: hashes.previousHtmlSha256 };
+  const proposal = { ...hashes, previous_html: original, proposed_html: proposed, integrity_version: 1,
+    blogger_page_id: 'page-55', title: 'About', url: 'https://example.com/p/about.html',
+    local_updated_at: null, availability_status: 'available', blogger_blog_id: 'blog-12' };
+  const catalogIdentity = { blogger_page_id:'page-55', title:'About', url:'https://example.com/p/about.html', content_html:original, availability_status:'available' };
+  const liveIdentity = { id:'page-55', title:'About', url:'https://example.com/p/about.html', content:original };
+  assert.equal(validateLivePageIdentity(catalogIdentity,liveIdentity).matches,true);
+  assert.equal(validatePageContentIdentity(catalogIdentity,liveIdentity).matches,true);
+  let remoteHtml = original;
+  let dueReturned = false;
+  const claimClient = { async query(sql) {
+    if (sql.includes('SELECT * FROM editorial_auto_apply_jobs')) { if (dueReturned) return {rowCount:0,rows:[]}; dueReturned=true; return {rowCount:1,rows:[job]}; }
+    if (sql.includes('SELECT pb.*')) return {rowCount:1,rows:[proposal]};
+    return {rowCount:1,rows:[]};
+  }, release(){} };
+  const finalClient = { async query(sql) {
+    if (sql.includes('UPDATE editorial_auto_apply_jobs SET status=') && sql.includes('RETURNING id')) return {rowCount:1,rows:[{id:92}]};
+    return {rowCount:1,rows:[]};
+  }, release(){} };
+  let connections=0;
+  const pool={async connect(){connections++;return connections===1?claimClient:finalClient;}};
+  const result=await processDueAutoApplyJobs({
+    pool, query:async()=>({rowCount:1,rows:[]}), authForUser:async()=>({userId:7}),
+    getPost:async()=>null, updatePost:async()=>{},
+    getPage:async()=>({id:'page-55',title:'About',url:'https://example.com/p/about.html',content:remoteHtml}),
+    updatePage:async(_auth,_blog,_page,html)=>{remoteHtml=html;},
+    stripHtml:html=>html.replace(/<[^>]+>/g,''), maxJobs:1
+  });
+  assert.deepEqual(result,{claimed:1,applied:1,blocked:0,failed:0,uncertain:0});
+  assert.equal(remoteHtml,proposed);
+});
+
+
+test('page backup restoration blocks external Blogger edits before restoring the original HTML', () => {
+  const start = pageRoutes.indexOf("'/page-proposals/:id/restore'");
+  const restore = pageRoutes.slice(start);
+  assert.ok(start >= 0, 'page restore route must exist');
+  assert.ok(restore.indexOf('verifyProposalBackupIntegrity(row)') < restore.indexOf('updatePage('));
+  assert.ok(restore.indexOf('validatePagePayload({') < restore.indexOf('updatePage('));
+  assert.ok(restore.indexOf('compareProposalRemoteHtml(live?.content,row.proposed_html)') < restore.indexOf('updatePage('));
+  assert.match(restore, /blogger_page_changed/);
+  assert.match(restore, /Restauração bloqueada para não sobrescrever alterações novas/);
 });
