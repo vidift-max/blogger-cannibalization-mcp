@@ -63,3 +63,12 @@ test('article and page cannibalization are compared separately with cross-format
  assert.match(routes,/crossTypeFindings,/);
  assert.match(routes,/source='editorial_audit'/);
 });
+
+test('professional audit highlights the exact available evidence snippet, not only the issue card',async()=>{
+ const html=await read('../public/professional-audit.html');
+ assert.match(html,/issue-source-snippet/);
+ assert.match(html,/entry\?\.snippet/);
+ assert.match(html,/source\.textContent=String\(snippet\)\.slice\(0,1200\)/);
+ assert.match(html,/issueMarkers\.push\(\{code:issue\.code,element:markerTarget\}\)/);
+ assert.match(html,/reportMarkerCount<5/);
+});
