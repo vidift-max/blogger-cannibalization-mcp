@@ -72,3 +72,15 @@ test('professional audit highlights the exact available evidence snippet, not on
  assert.match(html,/issueMarkers\.push\(\{code:issue\.code,element:markerTarget\}\)/);
  assert.match(html,/reportMarkerCount<5/);
 });
+
+test('page auto-apply runs a second page-only editorial audit before declaring the page verified',async()=>{
+ const html=await read('../public/page-corrections.html');
+ assert.match(html,/async function verifyPageAfterApply/);
+ assert.match(html,/api\('\/audit\/on-page'/);
+ assert.match(html,/contentType:'page'/);
+ assert.match(html,/api\('\/audit\/latest/);
+ assert.match(html,/Todos os alertas desta auditoria foram resolvidos/);
+ assert.match(html,/watchPageAutoApply/);
+ assert.match(html,/latest\.status==='applied'/);
+ assert.match(html,/sem confirmação editorial verde/);
+});
