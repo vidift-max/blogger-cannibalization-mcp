@@ -103,6 +103,41 @@ export function proposeExternalLinkNoopener(html) {
   };
 }
 
+
+/**
+ * Adds decoding="async" only to images without an explicit decoding mode.
+ * Images marked fetchpriority="high" are preserved. This is review-only.
+ */
+export function proposeImageDecodingAsync(html) {
+  if (typeof html !== 'string' || !html || html.length > 1000000) {
+    return { changed: false, html, reason: 'invalid_html', changes: 0 };
+  }
+  let changes = 0;
+  let protectedIndex = 0;
+  const protectedBlocks = [];
+  const protectedPattern = /<!--[\\s\\S]*?-->|<script\\b[^>]*>[\\s\\S]*?<\\/script\\s*>|<style\\b[^>]*>[\\s\\S]*?<\\/style\\s*>/gi;
+  const masked = html.replace(protectedPattern, block => {
+    const token = '\\u0000SAFE_IMAGE_BLOCK_' + protectedIndex++ + '\\u0000';
+    protectedBlocks.push({ token, block });
+    return token;
+  });
+  const imagePattern = /<img\\b(?:"[^"]*"|'[^']*'|[^'">])*>/gi;
+  let proposed = masked.replace(imagePattern, image => {
+    if (/\\bdecoding\\s*=/i.test(image) || /\\bfetchpriority\\s*=\\s*(?:"high"|'high'|high(?=\\s|\\/>|>))/i.test(image)) return image;
+    changes++;
+    return image.replace(/\\s*\\/?>$/, closing => ' decoding="async"' + closing);
+  });
+  for (const entry of protectedBlocks) proposed = proposed.replace(entry.token, entry.block);
+  return {
+    changed: changes > 0,
+    html: proposed,
+    reason: changes ? 'image_decoding_async_added' : 'no_safe_image_decoding_candidate',
+    changes,
+    requiresReview: changes > 0,
+    published: false
+  };
+}
+
 /**
  * Combines deterministic article rules. Results are review-only and never
  * publish content. Each rule is independently conservative and reversible.
@@ -111,14 +146,16 @@ export function proposeArticleCorrections(html) {
   const alt = proposeFigureCaptionAlt(html);
   if (alt.reason === 'invalid_html') return alt;
   const links = proposeExternalLinkNoopener(alt.html);
+  const images = proposeImageDecodingAsync(links.html);
   const rules = [];
   if (alt.changed) rules.push(alt.reason);
   if (links.changed) rules.push(links.reason);
+  if (images.changed) rules.push(images.reason);
   return {
     changed: rules.length > 0,
-    html: links.html,
+    html: images.html,
     reason: rules.length ? rules.join(',') : 'no_safe_rule_match',
-    changes: alt.changes + links.changes,
+    changes: alt.changes + links.changes + images.changes,
     rules,
     requiresReview: rules.length > 0,
     published: false
@@ -143,6 +180,7 @@ export function inspectAutomaticCorrectionCandidates(html) {
   }
   const alt = proposeFigureCaptionAlt(html);
   const links = proposeExternalLinkNoopener(alt.changed ? alt.html : html);
+  const images = proposeImageDecodingAsync(links.changed ? links.html : (alt.changed ? alt.html : html));
   return {
     valid: true,
     diagnostics: [
@@ -155,6 +193,14 @@ export function inspectAutomaticCorrectionCandidates(html) {
           : 'Nenhuma figura reuniu exatamente uma imagem, uma legenda textual válida e ausência total do atributo alt. Alt existente, inclusive vazio, foi preservado.'
       },
       {
+        id: 'image_decoding_async',
+        status: images.changed ? 'match' : 'no_match',
+        matches: images.changes,
+        message: images.changed
+          ? 'Imagens sem modo de decodificação explícito encontradas; decoding=async pode ser revisado.'
+          : 'Nenhuma imagem sem modo de decodificação seguro foi encontrada.'
+      },
+      {
         id: 'external_blank_noopener',
         status: links.changed ? 'match' : 'no_match',
         matches: links.changes,
@@ -163,6 +209,6 @@ export function inspectAutomaticCorrectionCandidates(html) {
           : 'Nenhum link HTTP(S) com target="_blank" sem noopener foi encontrado fora de comentários, scripts e estilos.'
       }
     ],
-    totalMatches: alt.changes + links.changes
+    totalMatches: alt.changes + links.changes + images.changes
   };
 }
