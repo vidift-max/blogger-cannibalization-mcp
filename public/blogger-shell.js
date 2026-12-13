@@ -169,10 +169,10 @@
     const bloggerLoginButton=sidebar.querySelector('[data-bc-blogger-login]');
     const bloggerLoginStatus=sidebar.querySelector('[data-bc-blogger-login-status]');
     bloggerLoginButton?.addEventListener('click',()=>{
-      const opened=window.open('https://www.blogger.com/','bloggerOriginal');
+      const opened=window.open('https://www.blogger.com/','bloggerOriginal','popup=yes,width=1100,height=800,resizable=yes,scrollbars=yes');
       if(opened){
         try{opened.opener=null;}catch{}
-        if(bloggerLoginStatus) bloggerLoginStatus.textContent='Acesse sua conta Google na aba do Blogger. Quando aparecer o painel do Blogger, volte para esta aba: os atalhos de Artigos, Páginas, Estatísticas e demais áreas estarão aqui.';
+        if(bloggerLoginStatus) bloggerLoginStatus.textContent='Faça login nesta janela do Blogger. A plataforma permanece aberta. Para voltar, troque para a aba da plataforma — não use Voltar do navegador. Depois escolha outro menu; o Blogger será reutilizado nesta mesma janela.';
       }else if(bloggerLoginStatus){
         bloggerLoginStatus.textContent='O navegador bloqueou a nova aba. Permita pop-ups para este site e toque novamente em Entrar no Blogger.';
       }
@@ -185,7 +185,7 @@
           return;
         }
         event.preventDefault();
-        const opened=window.open(link.href,'bloggerOriginal');
+        const opened=window.open(link.href,'bloggerOriginal','popup=yes,width=1100,height=800,resizable=yes,scrollbars=yes');
         if(opened){try{opened.opener=null;}catch{}}
       });
     });
