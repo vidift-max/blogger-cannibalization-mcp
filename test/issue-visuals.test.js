@@ -38,3 +38,14 @@ test('editorial evidence snippets receive their own pending visual marker', asyn
   assert.match(ui, /Trecho de evidência pendente de correção e verificação/);
   assert.doesNotMatch(ui, /mark\(snippet,\{[^}]*state:'resolved'/);
 });
+
+test('issue markers are accessible buttons and open a floating detail panel',async()=>{
+ const [script,css,ui]=await Promise.all([read('../public/issue-visuals.js'),read('../public/blogger-shell.css'),read('../public/corrections-center.js')]);
+ assert.match(script,/dot\.type='button'/);
+ assert.match(script,/addEventListener\('click'/);
+ assert.match(script,/role','dialog'/);
+ assert.match(script,/bc:issue-open/);
+ assert.match(css,/\.bc-issue-panel/);
+ assert.match(ui,/index<5\) window\.BloggerIssueVisuals\.mark/);
+ assert.match(ui,/reason:item\.reason,action:item\.action,url:item\.url/);
+});
