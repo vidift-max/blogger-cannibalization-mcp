@@ -21,13 +21,17 @@
  const $=id=>document.getElementById(id);
  const params=new URLSearchParams(location.search);
  const blogId=params.get('blogId')||'';
+ const contentType=params.get('contentType')==='page'?'page':params.get('contentType')==='article'?'article':'both';
  if(!/^[1-9]\d*$/.test(blogId)){ $('status').textContent='Blog inválido. Volte para Artigos e selecione o blog ativo.'; $('status').classList.add('error'); return; }
- $('back').href='/articles.html';
+ $('back').href=contentType==='page'?'/pages.html':'/articles.html';
+ $('back').textContent=contentType==='page'?'← Voltar para Páginas':'← Voltar para Artigos';
+ document.querySelector('header h1').textContent=contentType==='page'?'Relatório profissional de páginas':'Relatório profissional de artigos';
+ document.querySelector('header .muted').textContent=contentType==='page'?'Análise editorial específica para páginas estáticas, considerando a função de cada página.':'Auditoria editorial e técnica dos artigos do blog selecionado.';
  try{
-  const response=await fetch('/api/audit/latest?blogId='+encodeURIComponent(blogId),{credentials:'same-origin',cache:'no-store'});
+  const response=await fetch('/api/audit/latest?blogId='+encodeURIComponent(blogId)+'&contentType='+contentType,{credentials:'same-origin',cache:'no-store'});
   const data=await response.json();
   if(!response.ok)throw new Error(data.message||data.error||'Falha ao recuperar relatório.');
-  if(!data.found||!data.report)throw new Error('Ainda não existe relatório salvo. Volte para Artigos e execute a auditoria profissional.');
+  if(!data.found||!data.report)throw new Error('Ainda não existe relatório salvo. Volte ao catálogo correspondente e execute a auditoria profissional.');
   const report=data.report;
   $('status').textContent='Relatório carregado. Nenhuma alteração foi feita no Blogger.';
   const summary=$('summary');summary.hidden=false;
