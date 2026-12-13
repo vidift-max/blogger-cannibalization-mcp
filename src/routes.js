@@ -3093,6 +3093,7 @@ router.post(
             risk: finding.risk,
             score: finding.score,
             relatedDocument: (finding.posts || []).find(item => String(item.id) !== String(document.id)) || null,
+            relatedArticle: (finding.posts || []).find(item => String(item.id) !== String(document.id)) || null,
             sharedTerms: finding.shared_terms || [],
             sharedPhrases: finding.shared_phrases || [],
             recommendation: finding.recommendation
