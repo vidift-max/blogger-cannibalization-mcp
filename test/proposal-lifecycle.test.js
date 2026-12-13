@@ -135,3 +135,18 @@ test('article approval must use five-minute queue while restore verifies backup 
   assert.ok(restore.indexOf('verifyProposalBackupIntegrity(row)') < restore.indexOf('updatePost('));
   assert.match(restore, /proposal_backup_integrity_unverified/);
 });
+
+
+test('saving an article proposal revalidates active-blog identity and live Blogger HTML', async () => {
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync(new URL('../src/routes.js', import.meta.url), 'utf8');
+  const start = source.indexOf("'/posts/:postId/proposals'");
+  const end = source.indexOf('/*\n * ============================================================\n * RECÁLCULO DAS CONTAGENS', start);
+  const route = source.slice(start, end);
+  assert.ok(route.includes('JOIN editorial_selected_blogs selected'));
+  assert.ok(route.includes('authForUser(req.user.id)'));
+  assert.ok(route.includes('getPost(auth, post.blogger_blog_id, post.blogger_post_id)'));
+  assert.ok(route.includes('post_identity_mismatch'));
+  assert.ok(route.includes('compareProposalRemoteHtml(live.content || \'\', post.content_html || \'\')'));
+  assert.ok(route.includes('post_sync_stale'));
+});
