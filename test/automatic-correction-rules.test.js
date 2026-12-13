@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   proposeFigureCaptionAlt,
   proposeExternalLinkNoopener,
+  proposeImageDecodingAsync,
   proposeArticleCorrections
 } from '../src/automatic-correction-rules.js';
 
@@ -81,8 +82,8 @@ test('combined generator returns one review-only proposal for matching rules', (
   const html = '<figure><img src="x"><figcaption>Monthly sales chart</figcaption></figure><a href="https://example.com" target="_blank">Source</a>';
   const result = proposeArticleCorrections(html);
   assert.equal(result.changed, true);
-  assert.equal(result.changes, 2);
-  assert.equal(result.rules.length, 2);
+  assert.equal(result.changes, 3);
+  assert.equal(result.rules.length, 3);
   assert.equal(result.requiresReview, true);
   assert.equal(result.published, false);
 });
@@ -93,19 +94,21 @@ test('diagnostics explain each conservative rule when nothing matches', async ()
   const report = inspectAutomaticCorrectionCandidates(html);
   assert.equal(report.valid, true);
   assert.equal(report.totalMatches, 0);
-  assert.deepEqual(report.diagnostics.map(item => item.status), ['no_match', 'no_match']);
+  assert.deepEqual(report.diagnostics.map(item => item.status), ['no_match', 'no_match', 'no_match']);
   assert.match(report.diagnostics[0].message, /uma imagem/);
-  assert.match(report.diagnostics[1].message, /target="_blank"/);
+  assert.match(report.diagnostics[1].message, /decodificação/);
+  assert.match(report.diagnostics[2].message, /target="_blank"/);
 });
 
 test('diagnostics report matches without mutating the supplied HTML', async () => {
   const { inspectAutomaticCorrectionCandidates } = await import('../src/automatic-correction-rules.js');
   const html = '<figure><img src="x"><figcaption>Monthly chart</figcaption></figure><a href="https://example.com" target="_blank">Source</a>';
   const report = inspectAutomaticCorrectionCandidates(html);
-  assert.equal(report.totalMatches, 2);
-  assert.deepEqual(report.diagnostics.map(item => item.status), ['match', 'match']);
+  assert.equal(report.totalMatches, 3);
+  assert.deepEqual(report.diagnostics.map(item => item.status), ['match', 'match', 'match']);
   assert.equal(report.diagnostics[0].matches, 1);
   assert.equal(report.diagnostics[1].matches, 1);
+  assert.equal(report.diagnostics[2].matches, 1);
   assert.equal(html.includes('alt='), false);
   assert.equal(html.includes('rel='), false);
 });
@@ -114,4 +117,18 @@ test('diagnostics block invalid and oversized input', async () => {
   const { inspectAutomaticCorrectionCandidates } = await import('../src/automatic-correction-rules.js');
   assert.equal(inspectAutomaticCorrectionCandidates('').valid, false);
   assert.equal(inspectAutomaticCorrectionCandidates('x'.repeat(1000001)).diagnostics[0].status, 'blocked');
+});
+
+test('adds async decoding only to safe images and preserves existing/high-priority settings',()=>{
+ const html = "<img src=\"a.png\"><img src=\"b.png\" decoding=\"sync\"><img src=\"hero.png\" fetchpriority=\"high\"><script>const x=\"<img src=\\\"fake.png\\\">\";</script><!-- <img src=\"comment.png\"> -->";
+ const result=proposeImageDecodingAsync(html);
+ assert.equal(result.changed,true);
+ assert.equal(result.changes,1);
+ assert.ok(result.html.includes('<img src="a.png" decoding="async">'));
+ assert.ok(result.html.includes('<img src="b.png" decoding="sync">'));
+ assert.ok(result.html.includes('<img src="hero.png" fetchpriority="high">'));
+ assert.ok(result.html.includes('<script>const x="<img src=\\"fake.png\\">";</script>'));
+ assert.ok(result.html.includes('<!-- <img src="comment.png"> -->'));
+ assert.equal(result.requiresReview,true);
+ assert.equal(result.published,false);
 });
