@@ -3164,7 +3164,7 @@ router.get('/blogs/:blogId/profile', currentUser, async (req,res,next)=>{
       profile:row ? {...detected,...confirmed,confirmed_fields:Object.keys(confirmed),detected_profile:detected,confirmed_profile:confirmed} : null,
       evidence:row?.evidence || null,
       scan:{status:row?.scan_status || 'not_scanned',confidence:Number(row?.confidence||0),documents:row?.scanned_documents||0,lastScannedAt:row?.last_scanned_at||null},
-      needsConfirmation:!row?.confirmed_at
+      needsConfirmation:['language','niche','audience','purpose'].some(key=>!Object.hasOwn(confirmed,key))
     });
   } catch(error) {
     if(error?.code==='42P01') return res.status(503).json({error:'blog_profile_migration_pending'});
@@ -3231,7 +3231,7 @@ router.post('/blogs/:blogId/profile/scan', currentUser, requireCsrf, async(req,r
       profile:{...row.detected_profile,...row.confirmed_profile,detected_profile:row.detected_profile,confirmed_profile:row.confirmed_profile},
       evidence:row.evidence,
       scan:{status:row.scan_status,confidence:Number(row.confidence),documents:row.scanned_documents,lastScannedAt:row.last_scanned_at},
-      needsConfirmation:!row.confirmed_at,
+      needsConfirmation:['language','niche','audience','purpose'].some(key=>!Object.hasOwn(row.confirmed_profile||{},key)),
       message:'Perfil inferido a partir do catálogo. Confirme ou ajuste os campos antes que as análises especializadas o usem como contexto definitivo.'
     });
   } catch(error) {
