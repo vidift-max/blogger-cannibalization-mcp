@@ -34,9 +34,9 @@ test('a document is green only after all findings are verified or a completed au
 
 test('editorial evidence snippets share verified lifecycle state and the global marker cap', async () => {
   const ui = await read('../public/corrections-center.js');
-  assert.match(ui, /BloggerIssueVisuals\.mark\(snippet,\{id:item\.key\+'\:evidence\:'\+index,state:'pending'/);
-  assert.match(ui, /Trecho de evidência pendente de correção e verificação/);
-  assert.doesNotMatch(ui, /mark\(snippet,\{[^}]*state:'resolved'/);
+  assert.match(ui, /BloggerIssueVisuals\\.mark\\(snippet,\\{id:item\\.key\\+'\\:evidence\\:'\\+index,state:lifecycleState/);
+  assert.match(ui, /Trecho de evidência '\\+\\(lifecycleState==='resolved'/);
+  assert.match(ui, /markerCount<5/);
 });
 
 test('issue markers are accessible buttons and open a floating detail panel',async()=>{
