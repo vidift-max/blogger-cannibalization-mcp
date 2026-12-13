@@ -2977,6 +2977,62 @@ router.get('/integrations/blogger/workspace/:section', currentUser, async (req, 
   }
 });
 
+
+/** Fetch the full text of one Blogger article/page only when the user opens it. */
+router.get('/integrations/blogger/workspace/:section/:documentId', currentUser, async (req, res, next) => {
+  try {
+    const section = String(req.params.section || '');
+    const documentId = String(req.params.documentId || '');
+    if (!['posts', 'pages'].includes(section) || !/^[1-9][0-9]{0,39}$/.test(documentId)) {
+      return res.status(400).json({ error: 'invalid_workspace_document' });
+    }
+    const selected = await query(
+      `SELECT b.id,b.blogger_blog_id,b.name,b.url
+       FROM blogs b
+       JOIN editorial_selected_blogs s ON s.user_id=b.user_id AND s.blog_id=b.id
+       WHERE b.user_id=$1 LIMIT 1`,
+      [req.user.id]
+    );
+    if (!selected.rowCount || !selected.rows[0].blogger_blog_id) {
+      return res.status(409).json({ error: 'selected_blog_required' });
+    }
+    const token = await query('SELECT scopes FROM oauth_tokens WHERE user_id=$1', [req.user.id]);
+    const scopes = Array.isArray(token.rows[0]?.scopes) ? token.rows[0].scopes : [];
+    if (!scopes.includes(BLOGGER_SCOPE)) return res.status(403).json({ error: 'blogger_scope_required' });
+
+    const auth = await authForUser(req.user.id);
+    const blogId = String(selected.rows[0].blogger_blog_id);
+    const resource = section === 'posts'
+      ? await getPost(auth, blogId, documentId)
+      : await getPage(auth, blogId, documentId);
+    res.setHeader('Cache-Control', 'no-store, private');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+    await audit(req.user.id, 'blogger_internal_workspace_document_read', {
+      blogId: String(selected.rows[0].id), section, documentId
+    });
+    return res.json({
+      blog: { id: String(selected.rows[0].id), name: selected.rows[0].name },
+      section, readOnly: true,
+      item: {
+        id: String(resource.id || documentId),
+        title: String(resource.title || '').slice(0, 500),
+        url: String(resource.url || ''),
+        status: String(resource.status || ''),
+        published: resource.published || null,
+        updated: resource.updated || null,
+        contentText: stripHtml(String(resource.content || '')).slice(0, 50000)
+      }
+    });
+  } catch (error) {
+    const status = Number(error?.response?.status || error?.code);
+    if (status === 401) return res.status(401).json({ error: 'blogger_authorization_expired' });
+    if (status === 403) return res.status(403).json({ error: 'blogger_access_denied' });
+    if (status === 404) return res.status(404).json({ error: 'blogger_document_not_found' });
+    if (status === 429) return res.status(503).json({ error: 'blogger_rate_limited' });
+    next(error);
+  }
+});
+
 // Read-only inventory of Blogger-native settings exposed by Blogger API v3.
 router.get('/integrations/blogger/settings', currentUser, async (req, res, next) => {
   try {
