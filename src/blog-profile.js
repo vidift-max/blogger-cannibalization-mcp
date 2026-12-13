@@ -52,7 +52,8 @@ export function inferBlogProfile(documents = [], metadata = {}) {
   const niche = rankedNiches[0]?.[1] >= 4 ? rankedNiches[0][0] : 'undetermined';
   const nicheConfidence = niche === 'undetermined' ? 0 : Math.min(0.95, rankedNiches[0][1] / Math.max(6, rankedNiches[0][1] + (rankedNiches[1]?.[1] || 0)));
 
-  const audience = AUDIENCE_MARKERS.find(item=>count(corpus,item.terms.map(normalize))>=2)?.value || 'a confirmar pelo proprietário do blog';
+  const audienceScores = AUDIENCE_MARKERS.map(item=>({value:item.value,score:count(corpus,item.terms.map(normalize))})).sort((a,b)=>b.score-a.score);
+  const audience = audienceScores[0]?.score>=2 && audienceScores[0].score>(audienceScores[1]?.score||0) ? audienceScores[0].value : 'a confirmar pelo proprietário do blog';
   const purpose = PURPOSE_MARKERS.find(item=>count(corpus,item.terms.map(normalize))>=2)?.value || 'a confirmar pelo proprietário do blog';
   const evidence = {
     documents_examined: docs.length,
@@ -60,6 +61,7 @@ export function inferBlogProfile(documents = [], metadata = {}) {
     language_scores: languageScores,
     niche_scores: nicheScores,
     audience_signal: audience,
+    audience_scores: Object.fromEntries(audienceScores.map(item=>[item.value,item.score])),
     purpose_signal: purpose,
     metadata_used: {name:metadata.name||'',url:metadata.url||'',description:metadata.description||'',locale:metadata.locale||null}
   };
