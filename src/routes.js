@@ -3118,7 +3118,8 @@ router.post(
         pages: documents.filter(item => item.contentType === 'page').length, findings: findings.length
       });
       const articleDocuments = documents.filter(item => item.contentType === 'article');
-      const pageDocuments = documents.filter(item => item.contentType === 'page');
+      // Page content is reviewed through the dedicated page workflow; keep this session payload compact.
+      const pageDocuments = documents.filter(item => item.contentType === 'page').map(({ id, title, url, problems }) => ({ id, title, url, problems }));
       res.setHeader('Cache-Control', 'no-store');
       return res.json({
         posts: articleDocuments.length,
