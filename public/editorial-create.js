@@ -261,7 +261,7 @@
       $('generateChatGptPrompt').disabled = true;
     }
   });
-  for (const id of ['topic','contentType','researchDateMode','researchDateStart','researchDateEnd','researchLanguage','researchCategory','researchContentType','researchMarket','researchExtra']) {
+  for (const id of ['topic','contentType','researchDateMode','researchSpecificDate','researchDateStart','researchDateEnd','researchLanguage','researchCategory','researchContentType','researchMarket','researchExtra']) {
     const control = $(id);
     control.addEventListener(control.tagName === 'SELECT' || control.type === 'date' ? 'change' : 'input', () => {
       invalidateEditorialSelectionState('As opções de pesquisa foram alteradas.');
@@ -453,6 +453,7 @@
         chatgptPrompt: data.prompt_for_chatgpt,
         selections: {
           dateMode: $('researchDateMode').value,
+          date: $('researchSpecificDate').value,
           dateStart: $('researchDateStart').value,
           dateEnd: $('researchDateEnd').value,
           language: $('researchLanguage').value,
