@@ -134,7 +134,8 @@
     $('topic').value = session.topic || '';
     $('contentType').value = session.content_type || 'article';
     const savedDateMode = selections.dateMode || selections.date_mode || 'today';
-    $('researchDateMode').value = savedDateMode === 'specific' ? 'range' : savedDateMode;
+    $('researchDateMode').value = savedDateMode;
+    $('researchSpecificDate').value = selections.date || selections.specificDate || selections.specific_date || '';
     $('researchDateStart').value = selections.dateStart || selections.date_start || '';
     $('researchDateEnd').value = selections.dateEnd || selections.date_end || '';
     updateResearchDateVisibility();
@@ -411,6 +412,7 @@
 
   function updateResearchDateVisibility() {
     const mode = $('researchDateMode').value;
+    $('specificDateWrap').hidden = mode !== 'specific';
     $('dateRangeStartWrap').hidden = mode !== 'range';
     $('dateRangeEndWrap').hidden = mode !== 'range';
   }
@@ -432,6 +434,7 @@
         blogUrl: selectedBlogOption.dataset.blogUrl || '',
         topic: $('topic').value.trim(),
         dateMode: $('researchDateMode').value,
+        date: $('researchSpecificDate').value,
         dateStart: $('researchDateStart').value,
         dateEnd: $('researchDateEnd').value,
         language: $('researchLanguage').value,
