@@ -461,19 +461,19 @@ const bloggerSync = createBloggerSyncService({
 async function refreshGlobalBlogProfile(userId, blogId) {
   try {
     const blogResult=await query(
-      \`SELECT id,name,url,blogger_blog_id FROM blogs WHERE id=$1 AND user_id=$2\`,
+      `SELECT id,name,url,blogger_blog_id FROM blogs WHERE id=$1 AND user_id=$2`,
       [blogId,userId]);
     if(!blogResult.rowCount)return {skipped:true,reason:'blog_not_owned'};
     const blog=blogResult.rows[0];
     const docs=await query(
-      \`SELECT 'article:'||id::text AS id,title,
+      `SELECT 'article:'||id::text AS id,title,
               LEFT(COALESCE(NULLIF(content_text,''),content_html,''),6000) AS content_text,updated_at
        FROM posts WHERE user_id=$1 AND blog_id=$2 AND availability_status='available'
        UNION ALL
        SELECT 'page:'||id::text AS id,title,
               LEFT(COALESCE(NULLIF(content_text,''),content_html,''),6000) AS content_text,updated_at
        FROM pages WHERE user_id=$1 AND blog_id=$2 AND availability_status='available'
-       ORDER BY id LIMIT 4001\`,
+       ORDER BY id LIMIT 4001`,
       [userId,blogId]);
     if(docs.rowCount>4000)return {skipped:true,reason:'catalog_too_large'};
     let metadata=blog;
@@ -488,14 +488,14 @@ async function refreshGlobalBlogProfile(userId, blogId) {
       sha256(String(item.content_text||''))
     ].join('|')).join('\n'));
     await query(
-      \`INSERT INTO editorial_blog_profiles
+      `INSERT INTO editorial_blog_profiles
         (user_id,blog_id,detected_profile,evidence,source_fingerprint,scan_status,confidence,scanned_documents,last_scanned_at)
        VALUES($1,$2,$3::jsonb,$4::jsonb,$5,$6,$7,$8,now())
        ON CONFLICT(user_id,blog_id) DO UPDATE SET
          detected_profile=EXCLUDED.detected_profile,evidence=EXCLUDED.evidence,
          source_fingerprint=EXCLUDED.source_fingerprint,scan_status=EXCLUDED.scan_status,
          confidence=EXCLUDED.confidence,scanned_documents=EXCLUDED.scanned_documents,
-         last_scanned_at=now(),updated_at=now()\`,
+         last_scanned_at=now(),updated_at=now()`,
       [userId,blogId,JSON.stringify(inferred),JSON.stringify(inferred.evidence),fingerprint,
        docs.rowCount?'ready':'partial',inferred.confidence,docs.rowCount]);
     await audit(userId,'editorial_blog_profile_refreshed',{
@@ -536,8 +536,8 @@ export async function refreshBloggerCatalog(userId, bloggerBlogId = null) {
     return { skipped: true, reason: 'selected_blog_mismatch', successful_blogs: 0, failed_blogs: 0 };
   }
   const result = await bloggerSync.syncBlog(userId, selectedBlog.blogger_blog_id);
-  await runEnabledFeedChecks(userId, selectedBlog.id);
   await refreshGlobalBlogProfile(userId, selectedBlog.id);
+  await runEnabledFeedChecks(userId, selectedBlog.id);
   return result;
 }
 
@@ -3177,7 +3177,7 @@ router.post('/blogs/:blogId/profile/scan', currentUser, requireCsrf, async(req,r
        FROM posts WHERE user_id=$1 AND blog_id=$2 AND availability_status='available'
        UNION ALL
        SELECT 'page:'||id::text AS id,'page' AS document_type,title,
-              LEFT(COALESCE(content_text,content_html,''),6000) AS content_text,
+              LEFT(COALESCE(NULLIF(content_text,''),content_html,''),6000) AS content_text,
               updated_at
        FROM pages WHERE user_id=$1 AND blog_id=$2 AND availability_status='available'
        ORDER BY document_type,id LIMIT 4001`,
@@ -3209,7 +3209,7 @@ router.post('/blogs/:blogId/profile/scan', currentUser, requireCsrf, async(req,r
          detected_profile=EXCLUDED.detected_profile,
          evidence=EXCLUDED.evidence,
          source_fingerprint=EXCLUDED.source_fingerprint,
-         scan_status='ready',confidence=EXCLUDED.confidence,
+         scan_status=EXCLUDED.scan_status,confidence=EXCLUDED.confidence,
          scanned_documents=EXCLUDED.scanned_documents,last_scanned_at=now(),updated_at=now()
        RETURNING detected_profile,confirmed_profile,evidence,confidence,scanned_documents,last_scanned_at,confirmed_at`,
       [req.user.id,blog.id,JSON.stringify(inferred),JSON.stringify(inferred.evidence),fingerprint,inferred.confidence,documents.rowCount?'ready':'partial',documents.rowCount]
@@ -3224,7 +3224,7 @@ router.post('/blogs/:blogId/profile/scan', currentUser, requireCsrf, async(req,r
       ok:true,
       profile:{...row.detected_profile,...row.confirmed_profile,detected_profile:row.detected_profile,confirmed_profile:row.confirmed_profile},
       evidence:row.evidence,
-      scan:{status:'ready',confidence:Number(row.confidence),documents:row.scanned_documents,lastScannedAt:row.last_scanned_at},
+      scan:{status:row.scan_status,confidence:Number(row.confidence),documents:row.scanned_documents,lastScannedAt:row.last_scanned_at},
       needsConfirmation:!row.confirmed_at,
       message:'Perfil inferido a partir do catálogo. Confirme ou ajuste os campos antes que as análises especializadas o usem como contexto definitivo.'
     });
