@@ -55,7 +55,8 @@ test('migration status tracks all editorial migrations through 030 in API and se
     '027_editorial_selected_blog.sql',
     '028_editorial_draft_css_position.sql',
     '029_editorial_media_slot_confirmation.sql',
-    '030_editorial_assets_per_blog.sql'
+    '030_editorial_assets_per_blog.sql',
+    '034_tenant_ownership_constraints.sql'
   ];
   for (const migration of migrations) {
     assert.ok(route.includes(migration), `API status must track ${migration}`);
@@ -74,4 +75,13 @@ test('migration readiness includes global Blogger profiles and verified editoria
   assert.ok(settingsScript.includes('data.editorialIssueStatesReady'));
   assert.ok(settingsScript.includes('032_editorial_blog_profiles.sql'));
   assert.ok(settingsScript.includes('033_editorial_issue_states.sql'));
+});
+
+test('migration readiness exposes database-enforced tenant ownership protection', () => {
+  assert.ok(route.includes("filename='034_tenant_ownership_constraints.sql'"));
+  assert.ok(route.includes('tenantOwnershipConstraintsReady'));
+  assert.ok(route.includes('!tenantOwnershipConstraintsReady'));
+  assert.ok(settingsScript.includes('data.tenantOwnershipConstraintsReady'));
+  assert.ok(settingsScript.includes('034_tenant_ownership_constraints.sql'));
+  assert.ok(settingsScript.includes('proteção de propriedade por usuário e Blogger'));
 });
