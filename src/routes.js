@@ -2883,7 +2883,9 @@ router.get('/integrations/blogger/workspace/:section', currentUser, async (req, 
        WHERE b.user_id=$1 LIMIT 1`,
       [req.user.id]
     );
-    if (!selected.rowCount) return res.status(409).json({ error: 'selected_blog_required' });
+    if (!selected.rowCount || !selected.rows[0].blogger_blog_id) {
+      return res.status(409).json({ error: 'selected_blog_required' });
+    }
 
     const token = await query('SELECT scopes FROM oauth_tokens WHERE user_id=$1', [req.user.id]);
     const scopes = Array.isArray(token.rows[0]?.scopes) ? token.rows[0].scopes : [];
@@ -2919,6 +2921,7 @@ router.get('/integrations/blogger/workspace/:section', currentUser, async (req, 
           const response = await api.comments.listByBlog({
             blogId: String(blog.blogger_blog_id),
             status,
+            view: 'ADMIN',
             fetchBodies: true,
             maxResults: 100,
             pageToken
