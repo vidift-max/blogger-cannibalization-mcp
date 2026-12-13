@@ -148,6 +148,36 @@ test('PostgreSQL isolates Blogger catalog and reusable HTML architecture by user
         (93001, 71001, 81001, 'page-a1', 'A private page'),
         (94001, 71002, 82001, 'page-b1', 'B private page')
     `);
+    await client.query(`
+      INSERT INTO correction_batches(id,user_id,blog_id,name)
+      VALUES(99001,71001,81001,'A private correction batch')
+    `);
+    await assert.rejects(
+      client.query(`INSERT INTO correction_batch_items(batch_id,post_id)
+        VALUES(99001,92001)`),
+      /foreign key/i
+    );
+    await assert.rejects(
+      client.query(`INSERT INTO sync_runs(user_id,blog_id,status)
+        VALUES(71001,82001,'running')`),
+      /foreign key/i
+    );
+    await assert.rejects(
+      client.query(`INSERT INTO indexing_recovery_runs(user_id,blog_id,report)
+        VALUES(71001,82001,'{}'::jsonb)`),
+      /foreign key/i
+    );
+    await assert.rejects(
+      client.query(`INSERT INTO ga4_pageview_cache(user_id,blog_id,content_type,page_path,
+        page_views,period_start,period_end)
+        VALUES(71001,82001,'articles','/private',1,CURRENT_DATE,CURRENT_DATE)`),
+      /foreign key/i
+    );
+    await assert.rejects(
+      client.query(`INSERT INTO editorial_research_sessions(user_id,blog_id,content_type,chatgpt_prompt)
+        VALUES(71001,82001,'article','private prompt')`),
+      /foreign key/i
+    );
     // Deliberately attempt cross-tenant ownership mismatches. The database,
     // not only route-level WHERE clauses, must reject every write.
     await assert.rejects(
