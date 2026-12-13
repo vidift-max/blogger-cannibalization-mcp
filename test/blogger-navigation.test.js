@@ -197,3 +197,16 @@ test('inline browser scripts for analysis and proposal review parse successfully
     for (const source of scripts) assert.doesNotThrow(() => new vm.Script(source), name + ' inline script must parse');
   }
 });
+
+
+test('Blogger-native settings inventory is restricted to the persisted active blog', async () => {
+  const [script, html] = await Promise.all([
+    read('../public/blogger-settings.js'),
+    read('../public/blogger-settings.html')
+  ]);
+  assert.ok(script.includes("request('/api/integrations/corrections/blogs')"));
+  assert.ok(script.includes('data.selectedBlogId'));
+  assert.ok(script.includes('select.disabled=true'));
+  assert.ok(!script.includes("request('/api/blogs')"), 'native settings must not load the full blog catalog');
+  assert.ok(html.includes('Blog ativo'));
+});
