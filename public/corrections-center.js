@@ -1,7 +1,7 @@
 (() => {
   const $ = id => document.getElementById(id);
   const blogSelect = $('blogSelect'), filterSelect = $('filterSelect');
-  let findings = [], selected = new Set(), blogs = [], overview = null, showAllFindings = false;
+  let findings = [], selected = new Set(), blogs = [], overview = null, issueStates = [], showAllFindings = false;
   const priorityRank = {critical:0,high:1,medium:2,low:3};
   const priorityValue = value => { const key=String(value||'low').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''); return ({critica:'critical',alta:'high',media:'medium',baixa:'low'})[key]||key; };
   const parseReport = value => {
@@ -150,9 +150,12 @@
     const visible=findings.filter(x=>filter==='all'||(filter==='safe'?x.automatic:filter==='manual'?!x.automatic:filter==='high'?(x.priority==='high'||x.priority==='critical'):filter==='performance'?x.code.startsWith('pagespeed:'):filter==='seo'?x.sources.has('Auditoria SEO'):filter==='indexing'?(x.sources.has('Search Console')||x.area.toLowerCase().includes('index')):x.priority===filter));
     if(!visible.length){const empty=document.createElement('div');empty.className='empty';empty.textContent=findings.length?'Nenhum problema corresponde a este filtro.':'Não há achados salvos. Execute as auditorias SEO, Search Console e PageSpeed para preencher a central.';root.append(empty);}
     const displayed=showAllFindings?visible:visible.slice(0,5);
+    let markerCount=0;
     displayed.forEach((item,index)=>{
       const card=document.createElement('article');card.className='issue';
-      if(window.BloggerIssueVisuals && index<5) window.BloggerIssueVisuals.mark(card,{id:item.key,state:'pending',label:'Problema pendente: '+item.title,title:item.title,reason:item.reason,action:item.action,url:item.url,area:item.area,priority:item.priority});
+      const lifecycle=issueStates.find(entry=>entry.source==='on_page'&&entry.document_url===item.url&&entry.issue_code===item.code);
+      const lifecycleState=lifecycle?.state==='resolved'&&item.sources.size===1?'resolved':'pending';
+      if(window.BloggerIssueVisuals && markerCount<5){window.BloggerIssueVisuals.mark(card,{id:item.key,state:lifecycleState,label:(lifecycleState==='resolved'?'Problema resolvido e verificado: ':'Problema pendente: ')+item.title,title:item.title,reason:lifecycleState==='resolved'?'A auditoria completa foi executada novamente e não encontrou este problema.':item.reason,action:item.action,url:item.url,area:item.area,priority:item.priority});markerCount++;}
       const head=document.createElement('div');head.className='issue-head';
       const check=document.createElement('input');check.type='checkbox';check.checked=selected.has(item.key);check.setAttribute('aria-label','Selecionar '+item.title);
       check.addEventListener('change',()=>{check.checked?selected.add(item.key):selected.delete(item.key);updateSelected();});
@@ -169,7 +172,7 @@
       const safetyNote=document.createElement('p');safetyNote.className='muted';safetyNote.textContent='Segurança: '+(item.safetyReason||'Revisão humana necessária.');content.append(safetyNote);
       const recommendation=document.createElement('p');recommendation.textContent='Próxima ação: '+item.action;content.append(recommendation);
       if(item.savingsMs||item.savingsBytes){const impact=document.createElement('p');impact.className='muted';impact.textContent='Economia estimada: '+(item.savingsMs?Math.round(item.savingsMs)+' ms ':'')+(item.savingsBytes?Math.round(item.savingsBytes/1024)+' KB':'');content.append(impact);}
-      if(item.evidence.length){const evidence=document.createElement('div');evidence.className='evidence-list';const label=document.createElement('p');label.className='muted';label.textContent='Evidências encontradas no conteúdo sincronizado:';evidence.append(label);item.evidence.slice(0,5).forEach((entry,index)=>{if(entry&&typeof entry==='object'&&entry.snippet){const detail=document.createElement('p');detail.className='muted';detail.textContent=entry.detail||'Trecho identificado';const snippet=document.createElement('pre');snippet.className='evidence-snippet';snippet.textContent=entry.snippet;if(window.BloggerIssueVisuals)window.BloggerIssueVisuals.mark(snippet,{id:item.key+':evidence:'+index,state:'pending',label:'Trecho de evidência pendente de correção e verificação',title:item.title,reason:item.reason,action:item.action,url:item.url,area:item.area,priority:item.priority});evidence.append(detail,snippet);}else{const detail=document.createElement('p');detail.className='muted';detail.textContent=typeof entry==='string'?entry:entry.detail||entry.source||JSON.stringify(entry);evidence.append(detail);}});content.append(evidence);}
+      if(item.evidence.length){const evidence=document.createElement('div');evidence.className='evidence-list';const label=document.createElement('p');label.className='muted';label.textContent='Evidências encontradas no conteúdo sincronizado:';evidence.append(label);item.evidence.slice(0,5).forEach((entry,index)=>{if(entry&&typeof entry==='object'&&entry.snippet){const detail=document.createElement('p');detail.className='muted';detail.textContent=entry.detail||'Trecho identificado';const snippet=document.createElement('pre');snippet.className='evidence-snippet';snippet.textContent=entry.snippet;if(window.BloggerIssueVisuals&&markerCount<5){window.BloggerIssueVisuals.mark(snippet,{id:item.key+':evidence:'+index,state:lifecycleState,label:'Trecho de evidência '+(lifecycleState==='resolved'?'corrigido e verificado':'pendente de correção e verificação'),title:item.title,reason:lifecycleState==='resolved'?'A auditoria posterior não identificou mais este problema.':item.reason,action:item.action,url:item.url,area:item.area,priority:item.priority});markerCount++;}evidence.append(detail,snippet);}else{const detail=document.createElement('p');detail.className='muted';detail.textContent=typeof entry==='string'?entry:entry.detail||entry.source||JSON.stringify(entry);evidence.append(detail);}});content.append(evidence);}
       const guideBox=document.createElement('div');guideBox.className='guide';const strong=document.createElement('strong');strong.textContent='Como resolver profissionalmente';guideBox.append(strong);const list=document.createElement('ol');guide(item).forEach(step=>{const li=document.createElement('li');li.textContent=step;list.append(li)});guideBox.append(list);content.append(guideBox);
       const link=document.createElement('p');const a=document.createElement('a');a.href=item.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Abrir página publicada';link.append(a);content.append(link);
       if(item.contentType==='page'){
@@ -181,9 +184,22 @@
       }
       head.append(check,content);card.append(head);root.append(card);
     });
+    const activeKeys=new Set(findings.map(item=>item.url+'::'+item.code));
+    const resolved=issueStates.filter(entry=>entry.state==='resolved'&&entry.source==='on_page'&&!activeKeys.has(entry.document_url+'::'+entry.issue_code));
+    if(resolved.length){
+      const heading=document.createElement('h3');heading.textContent='Correções verificadas';root.append(heading);
+      resolved.slice(0,30).forEach(entry=>{
+        const card=document.createElement('article');card.className='issue';
+        const title=document.createElement('h3');title.textContent='Resolvido e verificado: '+(entry.title||entry.issue_code);card.append(title);
+        const url=document.createElement('p');url.className='muted';url.textContent=(entry.document_url||'Documento')+' · '+entry.document_type;card.append(url);
+        const state=document.createElement('p');state.textContent=Number(entry.document_pending_count)===0?'Todos os alertas registrados neste documento foram resolvidos na auditoria posterior.':'Este ponto foi resolvido; ainda existem '+entry.document_pending_count+' outro(s) alerta(s) pendente(s) no documento.';card.append(state);
+        if(window.BloggerIssueVisuals&&markerCount<5){window.BloggerIssueVisuals.mark(card,{id:'resolved:'+entry.id,state:'resolved',label:'Correção verificada: '+entry.title,title:entry.title,reason:state.textContent,action:'Execute uma nova auditoria se o conteúdo mudar.',url:entry.document_url});markerCount++;}
+        root.append(card);
+      });
+    }
     updateSelected();
   }
-  function updateSelected(){$('selectedCount').textContent=selected.size;$('prepare').disabled=selected.size===0;}
+    function updateSelected(){$('selectedCount').textContent=selected.size;$('prepare').disabled=selected.size===0;}
   async function loadReports(){
     $('status').textContent='Carregando o blog ativo e suas fontes de diagnóstico…';
     try{
@@ -200,6 +216,10 @@
     $('status').textContent='Reunindo canibalização, auditoria SEO, Search Console, indexação e PageSpeed…';
     try{
       overview=await getJson('/api/integrations/corrections/overview?blogId='+encodeURIComponent(blogSelect.value));
+      try{
+        const lifecycle=await getJson('/api/blogs/'+encodeURIComponent(blogSelect.value)+'/issues');
+        issueStates=Array.isArray(lifecycle.issues)?lifecycle.issues:[];
+      }catch(lifecycleError){issueStates=[];}
       findings=normalizeOverview(overview);selected.clear();renderSummary();render();
       const s=overview.sources||{};
       const sources=[s.cannibalization?'canibalização':'canibalização ainda não executada',s.onPage?'SEO on-page':'SEO on-page ainda não executado',s.recovery?'relatório de indexação':'relatório de indexação ainda não executado',(s.inspections||[]).length+' inspeções Search Console',(s.pageSpeedReports||[]).length+' auditorias PageSpeed'];
