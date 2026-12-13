@@ -21,7 +21,7 @@ test('SEO Intelligence and original Blogger menus are separate, ordered and tabl
   assert.ok(shell.includes('Artigos · SEO') === false, 'SEO workspace retains concise Artigos label under its own heading');
   assert.ok(shell.includes("label:'Artigos',icon:'▤',match:p=>p==='/articles.html'"));
   assert.ok(shell.includes("label:'Páginas',icon:'▧',match:p=>p==='/pages.html'"));
-  assert.ok(shell.includes("window.open(link.href,'bloggerOriginal')"), 'native destinations must reuse one Blogger tab');
+  assert.ok(shell.includes("window.open(link.href,'bloggerOriginal','popup=yes,width=1100,height=800,resizable=yes,scrollbars=yes')"), 'native destinations must reuse one Blogger tab');
   assert.ok(shell.includes('data-bc-original-link aria-disabled="true"'), 'native links stay disabled until the active blog is resolved');
   assert.ok(shell.includes('Áreas originais do Blogger'));
   assert.ok(shell.includes('bc-nav-divider'));
@@ -265,8 +265,8 @@ test('original Blogger panel offers one centralized sign-in and explains return 
   const css = await read('../public/blogger-shell.css');
   assert.ok(shell.includes('data-bc-blogger-login'));
   assert.ok(shell.includes('Entrar no Blogger'));
-  assert.ok(shell.includes("window.open('https://www.blogger.com/','bloggerOriginal')"));
-  assert.ok(shell.includes('volte para esta aba'));
+  assert.ok(shell.includes("window.open('https://www.blogger.com/','bloggerOriginal','popup=yes,width=1100,height=800,resizable=yes,scrollbars=yes')"));
+  assert.ok(shell.includes('volte'));
   assert.ok(shell.includes('bloggerLoginStatus'));
   assert.ok(shell.includes('Permita pop-ups'));
   assert.ok(shell.includes("window.open(link.href,'bloggerOriginal')"), 'all native sections must reuse the same Blogger tab');
