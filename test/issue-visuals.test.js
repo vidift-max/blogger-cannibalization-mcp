@@ -46,6 +46,6 @@ test('issue markers are accessible buttons and open a floating detail panel',asy
  assert.match(script,/role','dialog'/);
  assert.match(script,/bc:issue-open/);
  assert.match(css,/\.bc-issue-panel/);
- assert.match(ui,/index<5\) window\.BloggerIssueVisuals\.mark/);
+ assert.match(ui,/markerCount<5\)\{window\.BloggerIssueVisuals\.mark/);
  assert.match(ui,/reason:item\.reason,action:item\.action,url:item\.url/);
 });
