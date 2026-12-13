@@ -52,3 +52,14 @@ test('automatic Blogger apply triggers a second full audit before green status',
  assert.match(html,/O documento continua vermelho/);
  assert.match(html,/setState\(card,remaining\.length===0\?'resolved':'pending'/);
 });
+
+test('article and page cannibalization are compared separately with cross-format hints kept distinct',async()=>{
+ const routes=await read('../src/routes.js');
+ assert.match(routes,/attachSameTypeCannibalizationIssues\(articleReport,articles\.rows,'article'\)/);
+ assert.match(routes,/attachSameTypeCannibalizationIssues\(pageReport,pages\.rows,'page'\)/);
+ assert.match(routes,/const articleFindings=allFindings\.filter/);
+ assert.match(routes,/const pageFindings=allFindings\.filter/);
+ assert.match(routes,/const crossTypeFindings=allFindings\.filter/);
+ assert.match(routes,/crossTypeFindings,/);
+ assert.match(routes,/source='editorial_audit'/);
+});
