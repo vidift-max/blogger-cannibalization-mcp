@@ -25,7 +25,7 @@ test('editorial creation screen presents ChatGPT research before the Claude brie
   assert.match(html, /Monitoramento automático do feed/);
   assert.match(script, /health\.configured === true/);
   assert.match(script, /cole-o na conversa do ChatGPT/);
-  assert.match(script, /savedDateMode === 'specific' \? 'range'/);
+  assert.match(script, /researchDateMode/); assert.match(script, /selections\.specific_date/);
   assert.match(html, /Selecione o Blogger de destino/);
   assert.match(html, /<select id="researchCategory">/);
   assert.match(html, /chatgptResearchResult/);
@@ -381,8 +381,10 @@ test('research setup provides inclusive date ranges and a broad news category li
   assert.match(html, /id="researchDateEnd" type="date"/);
   assert.match(html, /<select id="researchCategory">/);
   for (const category of ['Politics &amp; Government','Technology','Health &amp; Medicine','Sports','Other News']) assert.ok(html.includes(category));
+  assert.match(script, /date: \$\('researchSpecificDate'\)\.value/);
   assert.match(script, /dateStart: \$\('researchDateStart'\)\.value/);
   assert.match(script, /dateEnd: \$\('researchDateEnd'\)\.value/);
+  assert.match(routes, /date: req\.body\?\.date/);
   assert.match(routes, /dateStart: req\.body\?\.dateStart/);
   assert.match(routes, /dateEnd: req\.body\?\.dateEnd/);
   assert.match(builder, /date_range_required/);
@@ -395,7 +397,7 @@ test('restores saved date range and research selections from backend metadata', 
   assert.match(script, /selections\.date_mode/);
   assert.match(script, /selections\.date_start/);
   assert.match(script, /selections\.date_end/);
-  assert.match(script, /savedDateMode === 'specific' \? 'range'/);
+  assert.match(script, /researchDateMode/); assert.match(script, /selections\.specific_date/);
   assert.match(script, /selections\.content_type/);
   assert.match(script, /selections\.extra_instructions/);
 });
