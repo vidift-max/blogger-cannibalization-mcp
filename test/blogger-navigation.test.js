@@ -22,6 +22,8 @@ test('existing five workspace areas remain above a separated Blogger-native sect
   assert.ok(shell.includes('/api/integrations/corrections/blogs'));
   assert.ok(!shell.includes("fetch('/api/blogs'"), 'navigation must not refresh the full Blogger account catalog');
   assert.ok(shell.includes('data.selectedBlogId'));
+  const routes = await read('../src/routes.js');
+  assert.match(routes, /SELECT b\\.id,b\\.name,b\\.url,b\\.blogger_blog_id[\\s\\S]*?FROM editorial_selected_blogs selected/);
   assert.ok(shell.includes("new URL(blog?.url||'')"));
   assert.match(shell, /if\(\/\^\\d\+\$\/\.test\(bloggerId\)\)/, 'Blogger IDs must be matched as decimal digits, not a literal backslash-d sequence');
 });
