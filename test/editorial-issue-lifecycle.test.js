@@ -50,7 +50,7 @@ test('automatic Blogger apply triggers a second full audit before green status',
  assert.match(html,/api\('\/audit\/latest/);
  assert.match(html,/Todos os alertas desta auditoria foram resolvidos/);
  assert.match(html,/O documento continua vermelho/);
- assert.match(html,/setState\(card,remaining\.length===0\?'resolved':'pending'/);
+ assert.match(html,/setDocumentState\(card,remaining\.map/);
 });
 
 test('article and page cannibalization are compared separately with cross-format hints kept distinct',async()=>{
