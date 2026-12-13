@@ -160,3 +160,15 @@ test('processor applies a matching approved page proposal and verifies Blogger r
   assert.deepEqual(result,{claimed:1,applied:1,blocked:0,failed:0,uncertain:0});
   assert.equal(remoteHtml,proposed);
 });
+
+
+test('page backup restoration blocks external Blogger edits before restoring the original HTML', () => {
+  const start = pageRoutes.indexOf("'/page-proposals/:id/restore'");
+  const restore = pageRoutes.slice(start);
+  assert.ok(start >= 0, 'page restore route must exist');
+  assert.ok(restore.indexOf('verifyProposalBackupIntegrity(row)') < restore.indexOf('updatePage('));
+  assert.ok(restore.indexOf('validatePagePayload({') < restore.indexOf('updatePage('));
+  assert.ok(restore.indexOf('compareProposalRemoteHtml(live?.content,row.proposed_html)') < restore.indexOf('updatePage('));
+  assert.match(restore, /blogger_page_changed/);
+  assert.match(restore, /Restauração bloqueada para não sobrescrever alterações novas/);
+});
