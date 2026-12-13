@@ -30,6 +30,6 @@ test('uses broad editorial purpose and audience signals without sensitive infere
     {title:'Best destinations to visit',content_text:'Compare destinations and hotels for your next trip.'}
   ],{name:'Travel Guides'});
   assert.equal(profile.niche,'travel');
-  assert.equal(profile.audience,'a confirmar pelo proprietário do blog');
+  assert.equal(profile.audience,'iniciantes e pessoas que buscam orientação prática');
   assert.equal(profile.purpose,'educar e explicar conceitos');
 });
