@@ -244,6 +244,11 @@ async function loadProposals() {
       ' | Trechos alterados: ' + totalChanges;
 
     renderProposals();
+    const requestedProposalId = new URLSearchParams(location.search).get('proposalId');
+    if (requestedProposalId && proposals.some(item => String(item.id) === requestedProposalId)) {
+      await openProposal(requestedProposalId);
+      history.replaceState({}, '', '/proposals.html');
+    }
   } catch (error) {
     $('proposals').textContent = error.message;
     showMessage(error.message, 'error');
