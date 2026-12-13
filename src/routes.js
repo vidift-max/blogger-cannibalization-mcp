@@ -1558,6 +1558,8 @@ router.post('/editorial/research-sessions', currentUser, requireCsrf, async (req
     if (!prompt.trim() || prompt.length > 30000) return res.status(400).json({ error: 'invalid_chatgpt_prompt' });
     const owned = await query('SELECT id FROM blogs WHERE user_id=$1 AND id=$2', [req.user.id, blogId]);
     if (!owned.rowCount) return res.status(404).json({ error: 'blog_not_found' });
+    const active = await query('SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$1 AND blog_id=$2', [req.user.id, blogId]);
+    if (!active.rowCount) return res.status(409).json({ error: 'editorial_blog_not_active', message: 'Selecione este Blogger como ativo antes de salvar a pesquisa.' });
     const saved = await query(
       `INSERT INTO editorial_research_sessions
        (user_id,blog_id,topic,content_type,selections,chatgpt_prompt)
@@ -1608,6 +1610,8 @@ router.post('/editorial/chatgpt-prompt', currentUser, requireCsrf, async (req, r
       return res.status(404).json({ error: 'blog_not_found', message: 'O Blogger selecionado não pertence à sua conta ou não está conectado.' });
     }
     const blog = selectedBlog.rows[0];
+    const activeSelection = await query('SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$1 AND blog_id=$2', [req.user.id, requestedBlogId]);
+    if (!activeSelection.rowCount) return res.status(409).json({ error: 'editorial_blog_not_active', message: 'Selecione este Blogger como ativo antes de preparar a pesquisa externa.' });
     const result = buildChatGptEditorialPrompt({
       dateMode: req.body?.dateMode,
       date: req.body?.date,
@@ -1650,16 +1654,15 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
     if (!['article', 'page'].includes(contentType)) return res.status(400).json({ error: 'invalid_content_type' });
     if (!/^[1-9]\d*$/.test(requestedBlogId)) return res.status(400).json({ error: 'blog_selection_required', message: 'Selecione o Blogger de destino antes de preparar o briefing.' });
 
-    const blogsResult = await query(
-      'SELECT id,name,url,sync_status,last_successful_sync_at,last_sync_posts_count,last_sync_pages_count FROM blogs WHERE user_id=$1 ORDER BY name',
-      [req.user.id]
+    const selectedBlogResult = await query(
+      'SELECT id,name,url,sync_status,last_successful_sync_at,last_sync_posts_count,last_sync_pages_count FROM blogs WHERE user_id=$1 AND id=$2',
+      [req.user.id, requestedBlogId]
     );
-    if (!blogsResult.rowCount) return res.status(409).json({ error: 'no_connected_blogs' });
-    const blogs = blogsResult.rows;
-    const targetBlog = requestedBlogId
-      ? blogs.find(blog => String(blog.id) === requestedBlogId)
-      : null;
-    if (requestedBlogId && !targetBlog) return res.status(404).json({ error: 'blog_not_found' });
+    if (!selectedBlogResult.rowCount) return res.status(404).json({ error: 'blog_not_found' });
+    const activeSelection = await query('SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$1 AND blog_id=$2', [req.user.id, requestedBlogId]);
+    if (!activeSelection.rowCount) return res.status(409).json({ error: 'editorial_blog_not_active', message: 'Selecione este Blogger como ativo antes de preparar o briefing.' });
+    const targetBlog = selectedBlogResult.rows[0];
+    const blogs = [targetBlog];
     let sources;
     try { sources = normalizeEditorialSources(req.body?.sources ?? []); }
     catch (error) { return res.status(400).json({ error: error.message || 'invalid_sources' }); }
