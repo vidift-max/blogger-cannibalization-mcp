@@ -189,7 +189,7 @@ test('original Blogger panel opens internal modules for the selected Blogger', a
   assert.ok(workspace.includes("'theme-html': { title: 'HTML/XML raiz'"));
   assert.ok(workspace.includes("'view-blog': { title: 'Ver blog'"));
   assert.ok(workspace.includes("sidebar.addEventListener('click'"));
-  assert.ok(workspace.includes("fetch('/integrations/blogger/workspace/"));
+  assert.ok(workspace.includes("endpoint: '/api/integrations/blogger/workspace/posts'"));
   assert.ok(!shell.includes('https://www.blogger.com/blog/'));
   assert.ok(shell.includes("label:'Configurações'"));
   assert.ok(shell.includes("label:'Ver blog'"));
