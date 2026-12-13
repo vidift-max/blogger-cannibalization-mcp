@@ -13,7 +13,7 @@ test('existing five workspace areas remain above a separated Blogger-native sect
   assert.ok(shell.includes('Painel Blogger original'));
   assert.ok(shell.includes('Áreas originais do Blogger'));
   assert.ok(shell.includes('bc-nav-divider'));
-  for (const label of ['Artigos (Blogger)', 'Páginas (Blogger)', 'Estatísticas', 'Comentários', 'Ganhos', 'Esquema e gadgets', 'Configurações originais', 'HTML/XML raiz', 'Ver blog']) {
+  for (const label of ['Artigos (Blogger)', 'Páginas (Blogger)', 'Estatísticas', 'Comentários', 'Ganhos', 'Esquema e gadgets', 'Tema (Blogger)', 'Configurações originais', 'HTML/XML raiz', 'Ver blog']) {
     assert.ok(shell.includes(`label:'${label}'`), `missing Blogger-native area: ${label}`);
   }
   for (const label of ['Criação com Claude','Biblioteca de arquiteturas','Histórico de rascunhos']) assert.ok(shell.includes(label), 'missing Editorial Central submenu: '+label);
@@ -143,13 +143,14 @@ test('theme page exposes layout/gadgets and root HTML/XML without pretending the
 
 test('Blogger-native statistics opens the official Blogger panel instead of a local analytics shortcut', async () => {
   const shell = await read('../public/blogger-shell.js');
-  for (const route of ['posts','pages','stats','comments','earnings','layout','settings','theme']) {
+  for (const route of ['posts','pages','stats','comments','earnings','layout','theme','settings','theme-html']) {
     assert.ok(shell.includes("bloggerRoute:'" + route + "'"), 'missing direct Blogger route: ' + route);
   }
   assert.ok(shell.includes("stats:'stats/week'"));
   assert.ok(shell.includes("comments:'comments'"));
   assert.ok(shell.includes("earnings:'earnings'"));
-  assert.ok(shell.includes("theme:'themes/edit'"));
+  assert.ok(shell.includes("theme:'themes'"));
+  assert.ok(shell.includes("'theme-html':'themes/edit'"));
   assert.ok(shell.includes("data-bc-blogger-route"));
   assert.ok(shell.includes("label:'Configurações originais'"));
   assert.ok(shell.includes("label:'Ver blog'"));
