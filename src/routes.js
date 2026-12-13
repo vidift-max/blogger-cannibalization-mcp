@@ -1914,7 +1914,7 @@ router.post('/editorial/drafts', currentUser, requireCsrf, async (req, res, next
     const libraryVersionNo = selectedLibrary.rows[0]?.version_no || null;
     const requestedArchitectureVersionId = req.body?.htmlArchitectureVersionId == null ? null : parsePositiveBigIntId(req.body.htmlArchitectureVersionId);
     if (req.body?.htmlArchitectureVersionId != null && !requestedArchitectureVersionId) { await client.query('ROLLBACK'); transactionOpen = false; return res.status(400).json({ error: 'invalid_html_architecture_version_id' }); }
-    const selectedArchitecture = requestedArchitectureVersionId ? await client.query('SELECT id,version_no,content_type,structure,inventory FROM editorial_html_architecture_versions WHERE user_id=$1 AND id=$2 AND content_type IN (\'both\',$3)', [req.user.id, requestedArchitectureVersionId, validation.content.content_type]) : { rows: [], rowCount: 0 };
+    const selectedArchitecture = requestedArchitectureVersionId ? await client.query('SELECT id,version_no,content_type,structure,inventory FROM editorial_html_architecture_versions WHERE user_id=$1 AND id=$2 AND blog_id=$3 AND content_type IN (\'both\',$4)', [req.user.id, requestedArchitectureVersionId, blogId, validation.content.content_type]) : { rows: [], rowCount: 0 };
     if (requestedArchitectureVersionId && !selectedArchitecture.rowCount) { await client.query('ROLLBACK'); transactionOpen = false; return res.status(409).json({ error: 'html_architecture_version_not_available' }); }
     const architecture = selectedArchitecture.rows[0] || null;
     draft = buildEditorialDraft(validation.content, { architecture });
@@ -1988,7 +1988,7 @@ router.put('/editorial/drafts/:id', currentUser, requireCsrf, async (req, res, n
     await client.query('BEGIN');
     transactionOpen = true;
     const owned = await client.query(
-      "SELECT id,asset_library_version_id,html_architecture_version_id FROM editorial_drafts WHERE id=$1 AND user_id=$2 AND status='draft' FOR UPDATE",
+      "SELECT id,blog_id,asset_library_version_id,html_architecture_version_id FROM editorial_drafts WHERE id=$1 AND user_id=$2 AND status='draft' FOR UPDATE",
       [id, req.user.id]
     );
     if (!owned.rowCount) {
@@ -1997,7 +1997,7 @@ router.put('/editorial/drafts/:id', currentUser, requireCsrf, async (req, res, n
     }
     let architecture = null;
     if (owned.rows[0].html_architecture_version_id) {
-      const pinnedArchitecture = await client.query('SELECT id,version_no,content_type,structure,inventory FROM editorial_html_architecture_versions WHERE id=$1 AND user_id=$2 AND content_type IN (\'both\',$3)', [owned.rows[0].html_architecture_version_id, req.user.id, validation.content.content_type]);
+      const pinnedArchitecture = await client.query('SELECT id,version_no,content_type,structure,inventory FROM editorial_html_architecture_versions WHERE id=$1 AND user_id=$2 AND blog_id=$3 AND content_type IN (\'both\',$4)', [owned.rows[0].html_architecture_version_id, req.user.id, owned.rows[0].blog_id, validation.content.content_type]);
       if (!pinnedArchitecture.rowCount) { await client.query('ROLLBACK'); transactionOpen = false; return res.status(409).json({ error: 'pinned_html_architecture_scope_mismatch' }); }
       architecture = pinnedArchitecture.rows[0];
     }
