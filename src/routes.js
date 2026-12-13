@@ -1810,11 +1810,10 @@ router.post('/editorial/validate-claude-response', currentUser, requireCsrf, asy
         `SELECT a.id,a.version_no,a.css,a.design_tokens
          FROM editorial_drafts d
          LEFT JOIN editorial_asset_library_versions a
-           ON a.id=d.asset_library_version_id AND a.user_id=d.user_id
+           ON a.id=d.asset_library_version_id AND a.user_id=d.user_id AND a.blog_id=d.blog_id
          WHERE d.id=$1 AND d.user_id=$2
-         AND d.blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$2 LIMIT 1)
-          AND d.blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$2 LIMIT 1)
-           AND d.blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$2 LIMIT 1)`,
+           AND d.blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$2 LIMIT 1)
+AND d.blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$2 LIMIT 1)`,
         [draftId, req.user.id]
       );
       if (!pinned.rowCount) return res.status(404).json({ error: 'editorial_draft_not_found' });
@@ -1913,10 +1912,10 @@ router.post('/editorial/drafts', currentUser, requireCsrf, async (req, res, next
       return res.status(400).json({ error: 'invalid_asset_library_version_id' });
     }
     const selectedLibrary = requestedLibraryVersionId
-      ? await client.query('SELECT id,version_no FROM editorial_asset_library_versions WHERE user_id=$1 AND id=$2', [req.user.id, requestedLibraryVersionId])
+      ? await client.query('SELECT id,version_no FROM editorial_asset_library_versions WHERE user_id=$1 AND id=$2 AND blog_id=$3', [req.user.id, requestedLibraryVersionId, blogId])
       : req.body?.assetLibraryVersionSelected === true
         ? { rows: [], rowCount: 0 }
-        : await client.query('SELECT id,version_no FROM editorial_asset_library_versions WHERE user_id=$1 AND is_active=TRUE LIMIT 1', [req.user.id]);
+        : await client.query('SELECT id,version_no FROM editorial_asset_library_versions WHERE user_id=$1 AND blog_id=$2 AND is_active=TRUE LIMIT 1', [req.user.id, blogId]);
     if (requestedLibraryVersionId && !selectedLibrary.rowCount) {
       await client.query('ROLLBACK'); transactionOpen = false;
       return res.status(409).json({ error: 'asset_library_version_not_available' });
@@ -2143,7 +2142,7 @@ router.get('/editorial/drafts/:id/export', currentUser, async (req, res, next) =
       const pinnedArchitecture = await query(
         `SELECT id,version_no,content_type,structure,inventory
          FROM editorial_html_architecture_versions
-         WHERE id=$1 AND user_id=$2 AND blog_id=$3`,
+         WHERE id=$1 AND user_id=$2 AND blog_id=$3 AND blog_id=$3`,
         [draft.html_architecture_version_id, req.user.id, draft.blog_id]
       );
       if (!pinnedArchitecture.rowCount) return res.status(409).json({ error: 'pinned_html_architecture_unavailable' });
