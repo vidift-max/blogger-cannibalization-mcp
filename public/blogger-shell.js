@@ -138,6 +138,9 @@
             profileRequest('/api/blogs/'+encodeURIComponent(blog.id)+'/profile')
               .then(async profile=>{
                 if(profile.profile){profileStatus.textContent='Perfil global do blog carregado';return;}
+                const setupKey='bc-profile-setup:'+String(blog.id);
+                if(sessionStorage.getItem(setupKey)==='attempted'){profileStatus.textContent='A preparação inicial já foi tentada nesta sessão. Se o perfil não apareceu, abra Configurações → Perfil global do blog para revisar e tentar novamente.';return;}
+                sessionStorage.setItem(setupKey,'attempted');
                 profileStatus.textContent='Preparando o perfil: sincronizando artigos e páginas…';
                 await profileRequest('/api/blogs/'+encodeURIComponent(blog.id)+'/sync',{method:'POST',body:'{}'});
                 const refreshedProfile=await profileRequest('/api/blogs/'+encodeURIComponent(blog.id)+'/profile');
