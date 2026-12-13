@@ -51,11 +51,11 @@
   for(const item of docs){
    const card=document.createElement('article');card.className='document';
    const issueMarkers=[];
-   if(window.BloggerIssueVisuals&&reportMarkerCount<5){window.BloggerIssueVisuals.mark(card,{id:'document:'+item.contentType+':'+item.id,state:item.issueCount===0?'resolved':'pending',label:item.issueCount===0?'Auditoria concluída sem alertas neste documento':'Documento com '+item.issueCount+' alerta(s) pendente(s)',title:item.title,reason:item.issueCount===0?'A auditoria concluída não encontrou alertas determinísticos neste documento.':'Este documento ainda possui pontos que precisam ser corrigidos e verificados.',url:item.url});reportMarkerCount++;}
    const title=document.createElement('h3');title.textContent=(item.contentType==='page'?'Página: ':'Artigo: ')+(item.title||'Sem título');card.appendChild(title);
    if(item.url){const a=document.createElement('a');a.href=item.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Abrir documento publicado';card.appendChild(a);}
    const meta=document.createElement('p');meta.className='muted';meta.textContent=(item.wordCount||0)+' palavras · '+(item.issueCount||0)+' alerta(s)';card.appendChild(meta);
    const issues=Array.isArray(item.issues)?item.issues:[];
+   if(window.BloggerIssueVisuals)window.BloggerIssueVisuals.setDocumentState(card,issues.map(()=>({state:'pending'})),{auditComplete:true});
    if(!issues.length){const clean=document.createElement('div');clean.className='clean';clean.textContent='Nenhum alerta técnico automático identificado neste documento.';card.appendChild(clean);}
    if(!issues.length){
     const aiBox=document.createElement('section');aiBox.className='document';
@@ -79,7 +79,7 @@
    }
    if(issues.length){
     const detail=document.createElement('details');const summaryLine=document.createElement('summary');summaryLine.textContent='Ver detalhes e proposta de correção';detail.appendChild(summaryLine);
-    for(const issue of issues){const box=document.createElement('div');box.className='issue';issueMarkers.push({code:issue.code,element:box});if(window.BloggerIssueVisuals&&reportMarkerCount<5){window.BloggerIssueVisuals.mark(box,{id:'issue:'+item.contentType+':'+item.id+':'+issue.code,state:'pending',label:'Problema pendente: '+(issue.diagnosis||issue.code),title:issue.diagnosis||issue.code,reason:issue.recommendation||'Revisar evidência.',action:issue.recommendation,url:item.url});reportMarkerCount++;}const strong=document.createElement('strong');strong.textContent=(issue.priority||'Revisar')+' — '+(issue.diagnosis||'Ponto de atenção');box.appendChild(strong);const p=document.createElement('p');p.textContent=issue.recommendation||'Revisar o documento manualmente.';box.appendChild(p);detail.appendChild(box);}
+    for(const issue of issues){const box=document.createElement('div');box.className='issue';if(window.BloggerIssueVisuals&&reportMarkerCount<5){issueMarkers.push({code:issue.code,element:box});window.BloggerIssueVisuals.mark(box,{id:'issue:'+item.contentType+':'+item.id+':'+issue.code,state:'pending',label:'Problema pendente: '+(issue.diagnosis||issue.code),title:issue.diagnosis||issue.code,reason:issue.recommendation||'Revisar evidência.',action:issue.recommendation,url:item.url});reportMarkerCount++;}const strong=document.createElement('strong');strong.textContent=(issue.priority||'Revisar')+' — '+(issue.diagnosis||'Ponto de atenção');box.appendChild(strong);const p=document.createElement('p');p.textContent=issue.recommendation||'Revisar o documento manualmente.';box.appendChild(p);detail.appendChild(box);}
     card.appendChild(detail);
     const controls=document.createElement('section');controls.className='document';
     const auditLabel=document.createElement('label');auditLabel.textContent='Assistente da primeira verificação: ';
@@ -131,7 +131,7 @@
       if(!verifiedDoc){status.textContent='O Blogger confirmou a gravação, mas a auditoria posterior não localizou este documento. O ponto permanece sem confirmação verde.';return;}
       const remaining=Array.isArray(verifiedDoc.issues)?verifiedDoc.issues:[];
       if(window.BloggerIssueVisuals){
-       window.BloggerIssueVisuals.setState(card,remaining.length===0?'resolved':'pending',remaining.length===0?'Documento corrigido e verificado':'Documento ainda possui alertas após a correção');
+       window.BloggerIssueVisuals.setDocumentState(card,remaining.map(()=>({state:'pending'})),{auditComplete:true});
        for(const marker of issueMarkers){
         const stillPresent=remaining.some(issue=>issue.code===marker.code);
         window.BloggerIssueVisuals.setState(marker.element,stillPresent?'pending':'resolved',stillPresent?'Este problema ainda aparece na auditoria posterior':'Este problema não apareceu na auditoria posterior');
