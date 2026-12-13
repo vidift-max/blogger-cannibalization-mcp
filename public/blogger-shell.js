@@ -29,8 +29,8 @@
         submenu:[['/indexing.html','Visão de indexação'],['/indexing.html#inspectButton','Inspeção de URL'],['/indexing.html#sitemapButton','Sitemap e rastreamento']]},
       {href:'/indexing.html#adsenseMonitoringToggle',label:'Monetização e AdSense',icon:'＄',match:p=>p==='/indexing.html'&&location.hash.startsWith('#adsense'),
         submenu:[['/indexing.html#adsenseMonitoringToggle','Monitoramento AdSense'],['/indexing.html#adsenseSafeModeToggle','Modo de segurança']]},
-      {href:'/settings.html',label:'Configurações',icon:'⚙',match:p=>p==='/settings.html',
-        submenu:[['/settings.html','Preferências e integrações'],['/blogger-settings.html','Perfil e configurações do Blogger']]}
+      {href:'/settings.html',label:'Configurações',icon:'⚙',match:p=>p==='/settings.html'||p==='/blog-profile.html',
+        submenu:[['/settings.html','Preferências e integrações'],['/blog-profile.html','Perfil global do blog'],['/blogger-settings.html','Configurações do Blogger']]}
     ];
     const nativeItems = [
       {href:'/articles.html',label:'Artigos',icon:'▤',match:p=>p==='/articles.html',hint:'Gerencia os artigos do blog ativo dentro da plataforma.'},
