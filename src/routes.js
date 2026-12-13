@@ -1812,8 +1812,7 @@ router.post('/editorial/validate-claude-response', currentUser, requireCsrf, asy
          LEFT JOIN editorial_asset_library_versions a
            ON a.id=d.asset_library_version_id AND a.user_id=d.user_id AND a.blog_id=d.blog_id
          WHERE d.id=$1 AND d.user_id=$2
-           AND d.blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$2 LIMIT 1)
-AND d.blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$2 LIMIT 1)`,
+           AND d.blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$2 LIMIT 1)`,
         [draftId, req.user.id]
       );
       if (!pinned.rowCount) return res.status(404).json({ error: 'editorial_draft_not_found' });
@@ -1821,7 +1820,7 @@ AND d.blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$2 LIM
     } else {
       const active = await query(
         `SELECT id,version_no,css,design_tokens FROM editorial_asset_library_versions
-         WHERE user_id=$1 AND is_active=TRUE LIMIT 1`,
+         WHERE user_id=$1 AND blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$1 LIMIT 1) AND is_active=TRUE LIMIT 1`,
         [req.user.id]
       );
       library = active.rows[0] || null;
@@ -2196,8 +2195,8 @@ router.get('/editorial/drafts/:id/export', currentUser, async (req, res, next) =
       const pinned = await query(
         `SELECT id,version_no,css,js,design_tokens
          FROM editorial_asset_library_versions
-         WHERE id=$1 AND user_id=$2`,
-        [draft.asset_library_version_id, req.user.id]
+         WHERE id=$1 AND user_id=$2 AND blog_id=$3`,
+        [draft.asset_library_version_id, req.user.id, draft.blog_id]
       );
       if (!pinned.rowCount) return res.status(409).json({ error: 'pinned_asset_library_version_unavailable' });
       assets = pinned.rows[0];
