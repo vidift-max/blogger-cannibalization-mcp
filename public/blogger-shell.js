@@ -15,21 +15,22 @@
     const path = location.pathname;
     const items = [
       {href:'/',label:'Visão geral',icon:'▦',match:p=>p==='/'||p==='/index.html'},
-      {href:'/articles.html',label:'Artigos',icon:'▤',match:p=>p==='/articles.html'},
-      {href:'/pages.html',label:'Páginas',icon:'▧',match:p=>p==='/pages.html'},
-      {href:'/corrections-center.html',label:'Central Editorial',icon:'◉',match:p=>p==='/corrections-center.html'||p==='/editorial-create.html'},
-      {href:'/theme.html',label:'Tema',icon:'◈',match:p=>p==='/theme.html'},
-      {href:'/settings.html',label:'Configurações',icon:'⚙',match:p=>p==='/settings.html'||['/analysis.html','/corrections.html','/proposals.html'].includes(p)}
+      {href:'/editorial-create.html',label:'Central Editorial',icon:'◉',match:p=>p==='/editorial-create.html'},
+      {href:'/corrections-center.html',label:'Auditoria SEO',icon:'⌕',match:p=>['/corrections-center.html','/corrections.html','/analysis.html','/proposals.html','/professional-audit.html','/page-corrections.html'].includes(p)},
+      {href:'/performance.html',label:'Google PageSpeed',icon:'◷',match:p=>p==='/performance.html'},
+      {href:'/indexing.html',label:'Google Search Console',icon:'◎',match:p=>p==='/indexing.html'},
+      {href:'/indexing.html#adsenseMonitoringToggle',label:'Monetização e AdSense',icon:'＄',match:p=>p==='/indexing.html'&&location.hash==='#adsenseMonitoringToggle'},
+      {href:'/settings.html',label:'Configurações',icon:'⚙',match:p=>p==='/settings.html'}
     ];
     const nativeItems = [
-      {href:'https://www.blogger.com/',label:'Artigos (Blogger)',icon:'▤',external:true,bloggerRoute:'posts',hint:'Abre as postagens do Blogger selecionado.'},
+      {href:'https://www.blogger.com/',label:'Artigos',icon:'▤',external:true,bloggerRoute:'posts',hint:'Abre as postagens do Blogger selecionado.'},
       {href:'https://www.blogger.com/',label:'Estatísticas',icon:'▥',external:true,bloggerRoute:'stats',hint:'Abre as estatísticas do Blogger selecionado.'},
       {href:'https://www.blogger.com/',label:'Comentários',icon:'▤',external:true,bloggerRoute:'comments',hint:'Abre os comentários do Blogger selecionado.'},
       {href:'https://www.blogger.com/',label:'Ganhos',icon:'＄',external:true,bloggerRoute:'earnings',hint:'Abre a área de ganhos do Blogger selecionado.'},
-      {href:'https://www.blogger.com/',label:'Páginas (Blogger)',icon:'▧',external:true,bloggerRoute:'pages',hint:'Abre as páginas do Blogger selecionado.'},
+      {href:'https://www.blogger.com/',label:'Páginas',icon:'▧',external:true,bloggerRoute:'pages',hint:'Abre as páginas do Blogger selecionado.'},
       {href:'https://www.blogger.com/',label:'Esquema e gadgets',icon:'▦',external:true,bloggerRoute:'layout',hint:'Abre o esquema e os gadgets do Blogger selecionado.'},
-      {href:'https://www.blogger.com/',label:'Tema (Blogger)',icon:'◈',external:true,bloggerRoute:'theme',hint:'Abre a área de temas do Blogger selecionado.'},
-      {href:'https://www.blogger.com/',label:'Configurações originais',icon:'⚙',external:true,bloggerRoute:'settings',hint:'Abre as configurações originais do Blogger selecionado.'},
+      {href:'https://www.blogger.com/',label:'Tema',icon:'◈',external:true,bloggerRoute:'theme',hint:'Abre a área de temas do Blogger selecionado.'},
+      {href:'https://www.blogger.com/',label:'Configurações do Blogger',icon:'⚙',external:true,bloggerRoute:'settings',hint:'Abre as configurações originais do Blogger selecionado.'},
       {href:'https://www.blogger.com/',label:'HTML/XML raiz',icon:'&lt;/&gt;',external:true,bloggerRoute:'theme-html',hint:'Abre o editor de tema HTML/XML do Blogger selecionado.'},
       {href:'#',label:'Ver blog',icon:'↗',activeBlog:true}
     ];
@@ -54,14 +55,20 @@
     };
     sidebar.innerHTML =
       '<div class="bc-brand"><span class="bc-brand-mark">B</span><span>Blogger<br>SEO Intelligence</span></div>'+
-      '<div class="bc-caption">Espaço de trabalho</div>'+
-      '<nav class="bc-nav" aria-label="Navegação principal">'+
-      items.map(item=>'<a href="'+item.href+'" '+(item.match(path)?'aria-current="page"':'')+'><span class="bc-nav-icon">'+item.icon+'</span><span>'+item.label+'</span>'+(item.label==='Artigos'&&issueCount?' <span class="bc-alert-count" aria-label="'+issueCount+' alertas">'+issueCount+'</span>':'')+'</a>'+(item.label==='Central Editorial'?'<div class="bc-subnav" aria-label="Opções da Central Editorial"><a href="/editorial-create.html">Criação com Claude</a><a href="/editorial-create.html#htmlArchitectureLibrary">Biblioteca de arquiteturas</a><a href="/editorial-create.html#editorialDraftList">Histórico de rascunhos</a></div>':'')).join('')+
+      '<div class="bc-caption">Blogger SEO Intelligence</div>'+
+      '<nav class="bc-nav" aria-label="Menu principal SEO Intelligence">'+
+      items.map(item=>'<a href="'+item.href+'" '+(item.match(path)?'aria-current="page"':'')+'><span class="bc-nav-icon">'+item.icon+'</span><span>'+item.label+'</span></a>'+
+        (item.label==='Central Editorial'?'<div class="bc-subnav" aria-label="Opções da Central Editorial"><a href="/editorial-create.html">Criação com Claude</a><a href="/editorial-create.html#htmlArchitectureLibrary">Biblioteca de arquiteturas</a><a href="/editorial-create.html#editorialDraftList">Histórico de rascunhos</a></div>':'')+
+        (item.label==='Auditoria SEO'?'<div class="bc-subnav" aria-label="Ferramentas de Auditoria SEO"><a href="/articles.html#auditTitle">Auditoria de artigos</a><a href="/pages.html#auditTitle">Auditoria de páginas</a><a href="/corrections-center.html">Problemas e correções</a><a href="/proposals.html">Propostas e aprovações</a></div>':'')+
+        (item.label==='Google PageSpeed'?'<div class="bc-subnav" aria-label="Ferramentas do Google PageSpeed"><a href="/performance.html#mobileRun">Análise para celular</a><a href="/performance.html#desktopRun">Análise para computador</a></div>':'')+
+        (item.label==='Google Search Console'?'<div class="bc-subnav" aria-label="Ferramentas do Google Search Console"><a href="/indexing.html">Visão de indexação</a><a href="/indexing.html#inspectButton">Inspeção de URL</a><a href="/indexing.html#sitemapButton">Sitemap e rastreamento</a></div>':'')+
+        (item.label==='Monetização e AdSense'?'<div class="bc-subnav" aria-label="Ferramentas de Monetização e AdSense"><a href="/indexing.html#adsenseMonitoringToggle">Monitoramento AdSense</a><a href="/indexing.html#adsenseSafeModeToggle">Modo de segurança</a></div>':'')
+      ).join('')+
       '</nav><div class="bc-nav-divider" role="separator"></div>'+
-      '<div class="bc-caption">Painel Blogger original</div>'+
-      '<nav class="bc-nav" aria-label="Áreas originais do Blogger">'+nativeItems.map(linkMarkup).join('')+'</nav>'+
+      '<div class="bc-caption">Painel integrado do Blogger</div>'+
+      '<nav class="bc-nav" aria-label="Painel integrado do Blogger">'+nativeItems.map(linkMarkup).join('')+'</nav>'+
       '<div class="bc-nav-divider" role="separator"></div>'+
-      '<div class="bc-sidebar-note">O painel mantém as áreas conhecidas do Blogger e acrescenta ferramentas de análise. Recursos que a API não permite controlar abrem o Blogger oficial; nenhuma alteração é feita sem autorização.</div>';
+      '<div class="bc-sidebar-note">As áreas do Blogger que ainda dependem da interface oficial estão identificadas como atalhos externos. Estamos preparando a integração interna por etapas. Nenhum conteúdo é alterado ou publicado sem autorização.</div>';
     const workspace=document.createElement('div');
     workspace.className='bc-workspace';
     const top=document.createElement('div');
