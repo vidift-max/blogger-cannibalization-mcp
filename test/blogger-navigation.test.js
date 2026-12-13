@@ -138,7 +138,10 @@ test('overview replaces cross-blog comparison with an active-blog cannibalizatio
 
 
 test('theme page exposes layout/gadgets and root HTML/XML without pretending the Blogger API can edit them', async () => {
-  const theme = await read('../public/theme.html');
+  const [theme, shell] = await Promise.all([
+    read('../public/theme.html'),
+    read('../public/blogger-shell.js')
+  ]);
   assert.ok(theme.includes('id="layout"'));
   assert.ok(theme.includes('Esquema do Blogger e gadgets'));
   assert.ok(theme.includes('id="html-root"'));
