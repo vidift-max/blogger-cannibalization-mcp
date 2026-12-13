@@ -190,7 +190,7 @@ test('inline browser scripts for analysis and proposal review parse successfully
     read('../public/proposals.html')
   ]);
   for (const [name, html] of [['analysis', analysis], ['proposals', proposals]]) {
-    const scripts = [...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)]
+    const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)]
       .map(match => match[1].trim())
       .filter(Boolean);
     assert.ok(scripts.length, name + ' should contain an inline script');
