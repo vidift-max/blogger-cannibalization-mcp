@@ -16,6 +16,13 @@ test('existing five workspace areas remain above a separated Blogger-native sect
   for (const label of ['Artigos (Blogger)', 'Páginas (Blogger)', 'Estatísticas', 'Comentários', 'Ganhos', 'Esquema e gadgets', 'Tema (Blogger)', 'Configurações originais', 'HTML/XML raiz', 'Ver blog']) {
     assert.ok(shell.includes(`label:'${label}'`), `missing Blogger-native area: ${label}`);
   }
+  const nativeOrder = ['Artigos (Blogger)','Estatísticas','Comentários','Ganhos','Páginas (Blogger)','Esquema e gadgets','Tema (Blogger)','Configurações originais','HTML/XML raiz','Ver blog'];
+  let previousNativeIndex = -1;
+  for (const label of nativeOrder) {
+    const index = shell.indexOf("label:'" + label + "'");
+    assert.ok(index > previousNativeIndex, 'Blogger-native menu order is incorrect at: ' + label);
+    previousNativeIndex = index;
+  }
   for (const label of ['Criação com Claude','Biblioteca de arquiteturas','Histórico de rascunhos']) assert.ok(shell.includes(label), 'missing Editorial Central submenu: '+label);
   assert.ok(shell.includes('/corrections-center.html'));
   assert.ok(shell.includes("path==='/editorial-create.html'?'Criação com Claude'"));
