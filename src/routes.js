@@ -1752,10 +1752,10 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
       const activeArchitecture = await query(
         `SELECT version_no,content_type,structure,inventory
          FROM editorial_html_architecture_versions
-         WHERE user_id=$1 AND is_active=TRUE
+         WHERE user_id=$1 AND blog_id=$3 AND is_active=TRUE
            AND content_type IN ('both',$2)
          ORDER BY (content_type=$2) DESC,version_no DESC LIMIT 1`,
-        [req.user.id, contentType]
+        [req.user.id, contentType, targetBlog.id]
       );
       architecture = activeArchitecture.rows[0] || null;
     }
