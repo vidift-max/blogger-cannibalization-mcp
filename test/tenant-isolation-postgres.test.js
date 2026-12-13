@@ -31,6 +31,35 @@ test('PostgreSQL isolates Blogger catalog and reusable HTML architecture by user
         throw error;
       }
     }
+    // Assert that every newer tenant-owned subsystem has a database-enforced
+    // composite (blog_id,user_id) ownership FK, not only application filters.
+    const ownershipConstraints = await client.query(
+      `SELECT constraint_info.conname
+       FROM pg_constraint constraint_info
+       JOIN pg_class relation_info ON relation_info.oid=constraint_info.conrelid
+       JOIN pg_namespace namespace_info ON namespace_info.oid=relation_info.relnamespace
+       WHERE namespace_info.nspname=$1 AND constraint_info.contype='f'`,
+      [schema]
+    );
+    const enforcedOwnership = new Set(ownershipConstraints.rows.map(row => row.conname));
+    for (const constraint of [
+      'editorial_selected_blogs_owner_fk',
+      'editorial_html_architecture_blog_owner_fk',
+      'editorial_asset_library_blog_owner_fk',
+      'editorial_media_assets_blog_owner_fk',
+      'editorial_media_assets_draft_owner_fk',
+      'editorial_mcp_code_blog_owner_fk',
+      'editorial_mcp_refresh_blog_owner_fk',
+      'editorial_mcp_access_blog_owner_fk',
+      'editorial_mcp_request_blog_owner_fk',
+      'editorial_auto_apply_blog_owner_fk',
+      'editorial_blog_profiles_blog_owner_fk',
+      'editorial_issue_states_blog_owner_fk'
+    ]) {
+      assert.ok(enforcedOwnership.has(constraint),
+        'database must enforce tenant ownership through ' + constraint);
+    }
+
     const cssPlacementSchema = await client.query(
       `SELECT column_default,is_nullable FROM information_schema.columns
        WHERE table_schema=$1 AND table_name='editorial_drafts' AND column_name='custom_css_position'`,
