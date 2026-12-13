@@ -30,6 +30,8 @@ test('cannibalization examination compares articles and pages from the active bl
   assert.ok(block.includes('const articleDocuments = documents.filter(item => item.contentType === \'article\')'));
   assert.ok(block.includes('articles: articleDocuments'));
   assert.ok(block.includes('pages: pageDocuments'));
+  assert.ok(block.includes('map(({ id, title, url, problems }) => ({ id, title, url, problems }))'));
+  assert.ok(block.includes('relatedArticle:'));
   assert.ok(block.includes('posts: articleDocuments.length'));
   assert.ok(block.includes('Similaridade textual é um indício'));
 });
