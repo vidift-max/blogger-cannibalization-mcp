@@ -11,7 +11,9 @@ test('settings exposes an authenticated verified database backup flow', () => {
   assert.match(html, /validado/i);
 });
 
-test('migration readiness includes migration 031 auto-apply queue', () => {
-  assert.match(js, /data\.editorialAutoApplyQueueReady\)/);
+test('migration readiness includes auto-apply queue, global profile, and verified issue lifecycle', () => {
+  assert.match(js, /data\.editorialAutoApplyQueueReady && data\.editorialBlogProfilesReady && data\.editorialIssueStatesReady/);
   assert.match(js, /031_editorial_auto_apply_queue\.sql/);
+  assert.match(js, /032_editorial_blog_profiles\.sql/);
+  assert.match(js, /033_editorial_issue_states\.sql/);
 });
