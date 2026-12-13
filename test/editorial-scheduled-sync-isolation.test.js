@@ -27,3 +27,15 @@ test('scheduled sync selects only accounts with a selected Blogger and enabled m
   assert.match(route, /refreshBloggerCatalog\(String\(row\.user_id\), String\(row\.selected_blogger_blog_id\)\)/);
   assert.match(route, /selected_blog_schema_pending/);
 });
+
+test('scheduled sync is bounded to five tenants and rotates fairly after each attempt', () => {
+  const index = read('../src/index.js');
+  const start = index.indexOf("app.post('/internal/editorial-sync'");
+  const end = index.indexOf("app.post('/internal/oauth-diagnostics'", start);
+  const route = index.slice(start, end);
+  assert.match(route, /LIMIT 5/);
+  assert.match(route, /attempts\.last_attempt_at ASC NULLS FIRST/);
+  assert.match(route, /scheduled_editorial_sync_attempted/);
+  assert.match(route, /eligible_accounts_processed: eligible\.rowCount/);
+  assert.match(route, /max_accounts_per_run: 5/);
+});
