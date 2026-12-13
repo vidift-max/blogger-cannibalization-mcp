@@ -421,5 +421,6 @@ test('draft lists, versions, detail, export and architecture remain scoped to th
   assert.match(routes, /WHERE id=\$1 AND user_id=\$2 AND blog_id=\$3 AND content_type IN/);
   assert.match(routes, /d\.blog_id=\(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=\$1 LIMIT 1\)/);
   assert.match(routes, /d\.blog_id=\(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=\$2 LIMIT 1\)/);
+  assert.match(routes, /WHERE d\.id=\$1 AND d\.user_id=\$2\s+AND d\.blog_id=\(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=\$2 LIMIT 1\)/);
   assert.match(script, /await loadEditorialDrafts\(\)/);
 });
