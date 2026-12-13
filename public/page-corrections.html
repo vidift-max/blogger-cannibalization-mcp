@@ -90,22 +90,25 @@ function renderProposals(){
   status.textContent=p.status==='applied'?'Correção aplicada e confirmada por leitura no Blogger. Executando/consultando auditoria editorial posterior…':p.status==='applying'?'Aplicação em andamento.':p.status==='verification_failed'?'A leitura de confirmação falhou; verifique manualmente.':'Proposta aguardando autorização ou agendamento.';
   box.append(status);
   const actions=document.createElement('div');actions.className='row';
-  if(p.status==='pending'){
-   const approve=document.createElement('button');approve.textContent='Autorizar correção — aguardar 5 minutos';approve.addEventListener('click',()=>approveProposal(p));actions.append(approve);
+  if(['pending','applying'].includes(p.status)){
+   let approve=null;
+   if(p.status==='pending'){approve=document.createElement('button');approve.textContent='Autorizar correção — aguardar 5 minutos';approve.addEventListener('click',()=>approveProposal(p));actions.append(approve);}
    api('/auto-apply?documentType=page&documentId='+encodeURIComponent(p.page_id)).then(data=>{
     const job=(data.jobs||[])[0];if(!job)return;
     if(job.status==='scheduled'||job.status==='applying'){
-     approve.disabled=true;approve.textContent='Correção já agendada';
+     if(approve){approve.disabled=true;approve.textContent='Correção já agendada';}
      if(job.status==='scheduled'){
       const tick=()=>{const left=Math.max(0,Math.ceil((new Date(job.due_at).getTime()-Date.now())/1000));status.textContent='Correção agendada. Tempo restante: '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+'. Você ainda pode cancelar.';};
       tick();
      }else status.textContent='O servidor está aplicando a correção autorizada e verificando a página…';
-     const cancel=document.createElement('button');cancel.className='secondary';cancel.textContent='Cancelar agendamento';
-     cancel.addEventListener('click',async()=>{cancel.disabled=true;try{await api('/auto-apply/'+encodeURIComponent(job.id)+'/cancel',{method:'POST',body:JSON.stringify({})});const watcher=pageAutoApplyWatchers.get(String(job.id));if(watcher)clearInterval(watcher);pageAutoApplyWatchers.delete(String(job.id));status.textContent='Agendamento cancelado. Nenhuma alteração foi enviada ao Blogger.';cancel.remove();approve.disabled=false;approve.textContent='Autorizar correção — aguardar 5 minutos';}catch(e){status.textContent=e.message;cancel.disabled=false;}});
-     if(job.status==='scheduled')actions.append(cancel);
+     if(job.status==='scheduled'){
+      const cancel=document.createElement('button');cancel.className='secondary';cancel.textContent='Cancelar agendamento';
+      cancel.addEventListener('click',async()=>{cancel.disabled=true;try{await api('/auto-apply/'+encodeURIComponent(job.id)+'/cancel',{method:'POST',body:JSON.stringify({})});const watcher=pageAutoApplyWatchers.get(String(job.id));if(watcher)clearInterval(watcher);pageAutoApplyWatchers.delete(String(job.id));status.textContent='Agendamento cancelado. Nenhuma alteração foi enviada ao Blogger.';cancel.remove();if(approve){approve.disabled=false;approve.textContent='Autorizar correção — aguardar 5 minutos';}}catch(e){status.textContent=e.message;cancel.disabled=false;}});
+      actions.append(cancel);
+     }
      watchPageAutoApply(p,job,status);
     }else if(job.status==='cancelled'){status.textContent='Agendamento cancelado. Nenhuma alteração foi enviada ao Blogger.';}
-    else if(['blocked','failed','verification_failed'].includes(job.status)){approve.disabled=true;approve.textContent='Agendamento encerrado — gere nova proposta';status.textContent='Estado do agendamento: '+job.status+(job.failure_code?' ('+job.failure_code+')':'');}
+    else if(['blocked','failed','verification_failed'].includes(job.status)){if(approve){approve.disabled=true;approve.textContent='Agendamento encerrado — gere nova proposta';}status.textContent='Estado do agendamento: '+job.status+(job.failure_code?' ('+job.failure_code+')':'');}
    }).catch(e=>{status.textContent=e.message;});
   }
   if(p.status==='applied'){
