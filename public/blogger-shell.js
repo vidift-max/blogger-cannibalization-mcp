@@ -23,11 +23,11 @@
       {href:'/settings.html',label:'Configurações',icon:'⚙',match:p=>p==='/settings.html'}
     ];
     const nativeItems = [
-      {href:'https://www.blogger.com/',label:'Artigos',icon:'▤',external:true,bloggerRoute:'posts',hint:'Abre as postagens do Blogger selecionado.'},
-      {href:'https://www.blogger.com/',label:'Estatísticas',icon:'▥',external:true,bloggerRoute:'stats',hint:'Abre as estatísticas do Blogger selecionado.'},
+      {href:'/articles.html',label:'Artigos',icon:'▤',match:p=>p==='/articles.html',hint:'Gerencia os artigos do blog ativo dentro da plataforma.'},
+      {href:'/articles.html#bloggerViews',label:'Estatísticas',icon:'▥',match:p=>p==='/articles.html'&&location.hash==='#bloggerViews',hint:'Exibe as visualizações do blog ativo.'},
       {href:'https://www.blogger.com/',label:'Comentários',icon:'▤',external:true,bloggerRoute:'comments',hint:'Abre os comentários do Blogger selecionado.'},
       {href:'https://www.blogger.com/',label:'Ganhos',icon:'＄',external:true,bloggerRoute:'earnings',hint:'Abre a área de ganhos do Blogger selecionado.'},
-      {href:'https://www.blogger.com/',label:'Páginas',icon:'▧',external:true,bloggerRoute:'pages',hint:'Abre as páginas do Blogger selecionado.'},
+      {href:'/pages.html',label:'Páginas',icon:'▧',match:p=>p==='/pages.html',hint:'Gerencia as páginas do blog ativo dentro da plataforma.'},
       {href:'https://www.blogger.com/',label:'Esquema e gadgets',icon:'▦',external:true,bloggerRoute:'layout',hint:'Abre o esquema e os gadgets do Blogger selecionado.'},
       {href:'https://www.blogger.com/',label:'Tema',icon:'◈',external:true,bloggerRoute:'theme',hint:'Abre a área de temas do Blogger selecionado.'},
       {href:'https://www.blogger.com/',label:'Configurações do Blogger',icon:'⚙',external:true,bloggerRoute:'settings',hint:'Abre as configurações originais do Blogger selecionado.'},
@@ -48,10 +48,12 @@
     const linkMarkup = item => {
       const external = item.external ? ' target="_blank" rel="noopener noreferrer"' : '';
       const active = item.activeBlog ? ' data-bc-active-blog aria-disabled="true"' : '';
+      const current = item.match && item.match(path) ? ' aria-current="page"' : '';
       const route = item.bloggerRoute ? ' data-bc-blogger-route="'+item.bloggerRoute+'"' : '';
       const title = item.hint ? ' title="'+item.hint+'"' : '';
-      const suffix = item.external ? '<small class="bc-nav-external">Blogger</small>' : '';
-      return '<a href="'+item.href+'"'+external+active+route+title+'><span class="bc-nav-icon">'+item.icon+'</span><span>'+item.label+'</span>'+suffix+'</a>';
+      const suffix = item.external ? '<small class="bc-nav-external">Blogger ↗</small>' : '';
+      const count = item.label==='Artigos'&&issueCount ? '<span class="bc-alert-count" aria-label="'+issueCount+' alertas">'+issueCount+'</span>' : '';
+      return '<a href="'+item.href+'"'+external+active+current+route+title+'><span class="bc-nav-icon">'+item.icon+'</span><span>'+item.label+'</span>'+suffix+count+'</a>';
     };
     sidebar.innerHTML =
       '<div class="bc-brand"><span class="bc-brand-mark">B</span><span>Blogger<br>SEO Intelligence</span></div>'+
