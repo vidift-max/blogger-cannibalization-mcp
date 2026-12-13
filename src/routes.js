@@ -2864,6 +2864,100 @@ router.post('/pages/:pageId/labels', currentUser, requireCsrf, async (req, res, 
   }
 });
 
+
+/**
+ * Internal Blogger workspace: all data is fetched server-side with the
+ * authenticated tenant's encrypted OAuth credentials and their selected blog.
+ * This endpoint is deliberately read-only; no Blogger mutations are exposed.
+ */
+router.get('/integrations/blogger/workspace/:section', currentUser, async (req, res, next) => {
+  try {
+    const allowed = new Set(['posts', 'pages', 'comments']);
+    const section = String(req.params.section || '');
+    if (!allowed.has(section)) return res.status(404).json({ error: 'workspace_section_not_found' });
+
+    const selected = await query(
+      `SELECT b.id,b.blogger_blog_id,b.name,b.url
+       FROM blogs b
+       JOIN editorial_selected_blogs s ON s.user_id=b.user_id AND s.blog_id=b.id
+       WHERE b.user_id=$1 LIMIT 1`,
+      [req.user.id]
+    );
+    if (!selected.rowCount) return res.status(409).json({ error: 'selected_blog_required' });
+
+    const token = await query('SELECT scopes FROM oauth_tokens WHERE user_id=$1', [req.user.id]);
+    const scopes = Array.isArray(token.rows[0]?.scopes) ? token.rows[0].scopes : [];
+    if (!scopes.includes(BLOGGER_SCOPE)) {
+      return res.status(403).json({ error: 'blogger_scope_required' });
+    }
+
+    const auth = await authForUser(req.user.id);
+    const blog = selected.rows[0];
+    let items = [];
+    if (section === 'posts') {
+      const posts = await listPosts(auth, String(blog.blogger_blog_id));
+      items = posts.map(post => ({
+        id: post.blogger_post_id, title: post.title, url: post.url,
+        status: post.status, updated: post.updated_at, published: post.published_at,
+        labels: post.labels, excerpt: stripHtml(post.content_html || '').slice(0, 500)
+      }));
+    } else if (section === 'pages') {
+      const pages = await listPages(auth, String(blog.blogger_blog_id));
+      items = pages.map(page => ({
+        id: page.blogger_page_id, title: page.title, url: page.url,
+        updated: page.updated_at, excerpt: stripHtml(page.content_html || '').slice(0, 500)
+      }));
+    } else {
+      const api = google.blogger({ version: 'v3', auth });
+      let pageToken;
+      let pageCount = 0;
+      do {
+        const response = await api.comments.listByBlog({
+          blogId: String(blog.blogger_blog_id),
+          maxResults: 100,
+          pageToken
+        });
+        for (const comment of response.data.items || []) {
+          items.push({
+            id: String(comment.id || ''),
+            author: String(comment.author?.displayName || 'Autor não identificado').slice(0, 120),
+            content: stripHtml(String(comment.content || '')).slice(0, 600),
+            published: comment.published || null,
+            updated: comment.updated || null,
+            status: comment.status || 'PUBLISHED',
+            postTitle: String(comment.post?.title || '').slice(0, 240)
+          });
+        }
+        pageToken = response.data.nextPageToken;
+        pageCount++;
+      } while (pageToken && pageCount < 5);
+      if (pageToken) {
+        return res.status(206).json({
+          blog: { id: String(blog.id), name: blog.name, url: blog.url },
+          items, partial: true, nextPageAvailable: true,
+          message: 'Exibindo os primeiros 500 comentários para manter a área responsiva.'
+        });
+      }
+    }
+
+    res.setHeader('Cache-Control', 'no-store, private');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+    await audit(req.user.id, 'blogger_internal_workspace_read', {
+      blogId: String(blog.id), section, itemCount: items.length
+    });
+    return res.json({
+      blog: { id: String(blog.id), name: blog.name, url: blog.url },
+      source: 'Blogger API v3', readOnly: true, section, items
+    });
+  } catch (error) {
+    const status = Number(error?.response?.status || error?.code);
+    if (status === 401) return res.status(401).json({ error: 'blogger_authorization_expired' });
+    if (status === 403) return res.status(403).json({ error: 'blogger_access_denied' });
+    if (status === 429) return res.status(503).json({ error: 'blogger_rate_limited' });
+    next(error);
+  }
+});
+
 // Read-only inventory of Blogger-native settings exposed by Blogger API v3.
 router.get('/integrations/blogger/settings', currentUser, async (req, res, next) => {
   try {
