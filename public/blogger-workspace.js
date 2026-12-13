@@ -55,6 +55,7 @@
 
     const renderList = (config, data) => {
       clear();
+      config.section = data.section;
       const header = el('section', 'bc-native-header');
       header.append(el('div', 'bc-native-eyebrow', 'PAINEL BLOGGER INTEGRADO'));
       header.append(el('h1', '', config.title));
@@ -74,6 +75,28 @@
         if (item.author) card.append(el('p', 'bc-native-byline', 'Por ' + item.author));
         const excerpt = item.excerpt || item.content;
         if (excerpt) card.append(el('p', 'bc-native-excerpt', excerpt));
+        if (['posts', 'pages'].includes(config.section) && item.id) {
+          const details = document.createElement('details');
+          details.className = 'bc-native-full-content';
+          details.append(el('summary', '', 'Abrir conteúdo completo'));
+          details.addEventListener('toggle', async () => {
+            if (!details.open || details.dataset.loaded === 'true' || details.dataset.loading === 'true') return;
+            details.dataset.loading = 'true';
+            const loading = el('p', 'bc-native-muted', 'Carregando conteúdo original…');
+            details.append(loading);
+            try {
+              const full = await api(config.endpoint + '/' + encodeURIComponent(item.id));
+              loading.remove();
+              details.append(el('pre', 'bc-native-full-text', full.item?.contentText || 'Este conteúdo não possui texto.'));
+              details.dataset.loaded = 'true';
+            } catch {
+              loading.textContent = 'Não foi possível carregar o conteúdo completo. Tente fechar e abrir novamente.';
+            } finally {
+              details.dataset.loading = 'false';
+            }
+          });
+          card.append(details);
+        }
         const date = item.updated || item.published;
         if (date) {
           const parsed = new Date(date);
