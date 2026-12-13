@@ -153,7 +153,7 @@
     let markerCount=0;
     displayed.forEach((item,index)=>{
       const card=document.createElement('article');card.className='issue';
-      const lifecycle=issueStates.find(entry=>entry.source==='on_page'&&entry.document_url===item.url&&entry.issue_code===item.code);
+      const lifecycle=issueStates.find(entry=>entry.source==='editorial_audit'&&entry.document_url===item.url&&entry.issue_code===item.code);
       const lifecycleState=lifecycle?.state==='resolved'&&item.sources.size===1?'resolved':'pending';
       if(window.BloggerIssueVisuals && markerCount<5){window.BloggerIssueVisuals.mark(card,{id:item.key,state:lifecycleState,label:(lifecycleState==='resolved'?'Problema resolvido e verificado: ':'Problema pendente: ')+item.title,title:item.title,reason:lifecycleState==='resolved'?'A auditoria completa foi executada novamente e não encontrou este problema.':item.reason,action:item.action,url:item.url,area:item.area,priority:item.priority});markerCount++;}
       const head=document.createElement('div');head.className='issue-head';
@@ -185,7 +185,7 @@
       head.append(check,content);card.append(head);root.append(card);
     });
     const activeKeys=new Set(findings.map(item=>item.url+'::'+item.code));
-    const resolved=issueStates.filter(entry=>entry.state==='resolved'&&entry.source==='on_page'&&!activeKeys.has(entry.document_url+'::'+entry.issue_code));
+    const resolved=issueStates.filter(entry=>entry.state==='resolved'&&entry.source==='editorial_audit'&&!activeKeys.has(entry.document_url+'::'+entry.issue_code));
     if(resolved.length){
       const heading=document.createElement('h3');heading.textContent='Correções verificadas';root.append(heading);
       resolved.slice(0,showAllResolved?resolved.length:30).forEach(entry=>{
