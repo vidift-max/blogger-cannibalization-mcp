@@ -70,7 +70,10 @@ export function createSearchConsoleRouter({ currentUser, requireCsrf, authForUse
 
   async function ownedBlog(userId, blogId) {
     const result = await query(
-      'SELECT id,name,url,blogger_blog_id FROM blogs WHERE id=$1 AND user_id=$2',
+      `SELECT b.id,b.name,b.url,b.blogger_blog_id
+       FROM blogs b
+       JOIN editorial_selected_blogs selected ON selected.user_id=b.user_id AND selected.blog_id=b.id
+       WHERE b.id=$1 AND b.user_id=$2`,
       [blogId, userId]
     );
     return result.rows[0] || null;
@@ -114,7 +117,9 @@ export function createSearchConsoleRouter({ currentUser, requireCsrf, authForUse
   router.get('/integrations/search-console/blogs', currentUser, async (req, res, next) => {
     try {
       const result = await query(
-        'SELECT id,name,url FROM blogs WHERE user_id=$1 ORDER BY name',
+        `SELECT b.id,b.name,b.url FROM blogs b
+         JOIN editorial_selected_blogs selected ON selected.user_id=b.user_id AND selected.blog_id=b.id
+         WHERE b.user_id=$1 ORDER BY b.name`,
         [req.user.id]
       );
       res.setHeader('Cache-Control', 'no-store');
