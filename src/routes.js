@@ -3134,7 +3134,7 @@ router.post('/blogs/:blogId/profile/scan', currentUser, requireCsrf, async(req,r
     if (!blog) return;
     const documents = await query(
       `SELECT 'article:'||id::text AS id,'article' AS document_type,title,
-              LEFT(COALESCE(content_text,content_html,''),6000) AS content_text,
+              LEFT(COALESCE(NULLIF(content_text,''),content_html,''),6000) AS content_text,
               updated_at
        FROM posts WHERE user_id=$1 AND blog_id=$2 AND availability_status='available'
        UNION ALL
@@ -3151,10 +3151,18 @@ router.post('/blogs/:blogId/profile/scan', currentUser, requireCsrf, async(req,r
     });
     const fingerprintInput = documents.rows.map(item=>[
       item.id,item.title||'',item.updated_at?new Date(item.updated_at).toISOString():'',
-      String(item.content_text||'').length
+      crypto.createHash('sha256').update(String(item.content_text||'')).digest('hex')
     ].join('|')).join('\\n');
     const fingerprint = crypto.createHash('sha256').update(fingerprintInput).digest('hex');
-    const inferred = inferBlogProfile(documents.rows,blog);
+    let blogMetadata = blog;
+    try {
+      const auth = await authForUser(req.user.id);
+      const detail = await google.blogger({version:'v3',auth}).blogs.get({blogId:blog.blogger_blog_id});
+      blogMetadata = {...blog,description:detail.data?.description||'',locale:detail.data?.locale||null};
+    } catch (metadataError) {
+      console.warn('[blog-profile-metadata-unavailable]', metadataError?.code || metadataError?.message || 'unknown');
+    }
+    const inferred = inferBlogProfile(documents.rows,blogMetadata);
     const saved = await query(
       `INSERT INTO editorial_blog_profiles
         (user_id,blog_id,detected_profile,evidence,source_fingerprint,scan_status,confidence,scanned_documents,last_scanned_at)
