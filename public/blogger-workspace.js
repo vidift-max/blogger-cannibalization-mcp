@@ -96,13 +96,14 @@
       header.append(el('h1', '', 'Estatísticas'));
       header.append(el('p', 'bc-native-subtitle', (data.blog?.name || 'Blog selecionado') + ' · Visualizações do blog inteiro · Somente leitura'));
       const grid = el('div', 'bc-native-stats');
-      (data.counts || []).forEach(item => {
+      const labels = [['sevenDays', 'Últimos 7 dias'], ['thirtyDays', 'Últimos 30 dias'], ['allTime', 'Total histórico']];
+      labels.forEach(([key, label]) => {
         const card = el('article', 'bc-native-stat');
-        card.append(el('span', '', item.range || item.timeRange || item.name || 'Período'));
-        card.append(el('strong', '', Number(item.count || item.pageViews || 0).toLocaleString()));
+        card.append(el('span', '', label));
+        const value = data.counts?.[key];
+        card.append(el('strong', '', value === null || value === undefined ? '—' : Number(value).toLocaleString()));
         grid.append(card);
       });
-      if (!grid.children.length) grid.append(el('div', 'bc-native-empty', 'A API não retornou métricas disponíveis.'));
       area.append(header, grid, el('p', 'bc-native-note', data.note || 'As métricas podem ter disponibilidade limitada pela API oficial.'));
     };
     const renderSettings = data => {
