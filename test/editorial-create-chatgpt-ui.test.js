@@ -437,3 +437,22 @@ test('draft lists, versions, detail, export and architecture remain scoped to th
   assert.match(script, /await loadResearchSessionHistory\(\)/);
   assert.match(script, /await refreshEditorialMediaReadiness\(\)/);
 });
+
+
+test('research and Claude handoff endpoints require the active Blogger and load only one blog', async () => {
+  const routes = await readFile(new URL('../src/routes.js', import.meta.url), 'utf8');
+  const researchStart = routes.indexOf("router.post('/editorial/research-sessions'");
+  const researchEnd = routes.indexOf("router.patch('/editorial/research-sessions/:id'", researchStart);
+  const researchPost = routes.slice(researchStart, researchEnd);
+  const chatStart = routes.indexOf("router.post('/editorial/chatgpt-prompt'");
+  const claudeStart = routes.indexOf("router.post('/editorial/claude-package'", chatStart);
+  const claudeEnd = routes.indexOf("router.post('/editorial/validate-claude-response'", claudeStart);
+  const chatPrompt = routes.slice(chatStart, claudeStart);
+  const claudePackage = routes.slice(claudeStart, claudeEnd);
+  assert.match(researchPost, /editorial_blog_not_active/);
+  assert.match(chatPrompt, /editorial_blog_not_active/);
+  assert.match(claudePackage, /editorial_blog_not_active/);
+  assert.match(claudePackage, /WHERE user_id=\$1 AND id=\$2/);
+  assert.match(claudePackage, /const blogs = \[targetBlog\]/);
+  assert.doesNotMatch(claudePackage, /WHERE user_id=\$1 ORDER BY name/);
+});
