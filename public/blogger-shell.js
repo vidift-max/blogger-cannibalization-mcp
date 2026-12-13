@@ -15,21 +15,21 @@
     const path = location.pathname;
     const items = [
       {href:'/',label:'Visão geral',icon:'▦',match:p=>p==='/'||p==='/index.html'},
-      {href:'/articles.html',label:'Artigos · SEO',icon:'▤',match:p=>p==='/articles.html'},
-      {href:'/pages.html',label:'Páginas · SEO',icon:'▧',match:p=>p==='/pages.html'},
+      {href:'/articles.html',label:'Artigos',icon:'▤',match:p=>p==='/articles.html'},
+      {href:'/pages.html',label:'Páginas',icon:'▧',match:p=>p==='/pages.html'},
       {href:'/editorial-create.html',label:'Central Editorial',icon:'◉',match:p=>p==='/editorial-create.html'||p==='/corrections-center.html'||p==='/corrections.html'||p==='/proposals.html'||p==='/page-corrections.html',
         submenu:[['/editorial-create.html','Criação com Claude'],['/editorial-create.html#htmlArchitectureLibrary','Biblioteca de arquiteturas'],['/editorial-create.html#editorialDraftList','Histórico de rascunhos'],['/corrections-center.html','Central de Correções'],['/articles.html#auditTitle','Análise profunda de artigos'],['/pages.html#auditTitle','Análise específica de páginas'],['/analysis.html','Canibalização e oportunidades'],['/analysis.html#feedMonitorCard','Monitoramento do feed']]},
       {href:'/theme.html',label:'Tema',icon:'◈',match:p=>p==='/theme.html'||p==='/blogger-settings.html'||p==='/domain-guide.html',submenu:[['/theme.html#themeAudit','Auditoria de tema e estrutura'],['/theme.html#html-root','HTML/XML raiz'],['/domain-guide.html','Assistente de domínio e HTTPS'],['/blogger-settings.html','Configurações do Blogger']]},
       {href:'/settings.html',label:'Configurações',icon:'⚙',match:p=>p==='/settings.html'||p==='/blog-profile.html'||p==='/performance.html'||p==='/indexing.html',submenu:[['/settings.html','Preferências e integrações'],['/blog-profile.html','Perfil global do blog'],['/performance.html','Google PageSpeed'],['/indexing.html','Google Search Console e AdSense']]}
     ];
     const nativeItems = [
-      {href:'#',label:'Artigos no Blogger',icon:'▤',external:true,bloggerRoute:'posts',hint:'Abre as postagens do Blogger selecionado.'},
+      {href:'#',label:'Artigos',icon:'▤',external:true,bloggerRoute:'posts',hint:'Abre as postagens do Blogger selecionado.'},
       {href:'#',label:'Estatísticas',icon:'▥',external:true,bloggerRoute:'stats',hint:'Abre as estatísticas do Blogger selecionado.'},
       {href:'#',label:'Comentários',icon:'▤',external:true,bloggerRoute:'comments',hint:'Abre os comentários do Blogger selecionado.'},
       {href:'#',label:'Ganhos',icon:'＄',external:true,bloggerRoute:'earnings',hint:'Abre a área de ganhos do Blogger selecionado.'},
-      {href:'#',label:'Páginas no Blogger',icon:'▧',external:true,bloggerRoute:'pages',hint:'Abre as páginas do Blogger selecionado.'},
+      {href:'#',label:'Páginas',icon:'▧',external:true,bloggerRoute:'pages',hint:'Abre as páginas do Blogger selecionado.'},
       {href:'#',label:'Esquema e gadgets',icon:'▦',external:true,bloggerRoute:'layout',hint:'Abre o esquema e os gadgets do Blogger selecionado.'},
-      {href:'#',label:'Tema',icon:'◈',external:true,bloggerRoute:'theme',hint:'Abre os temas do Blogger selecionado.'},
+      {href:'#',label:'Tema',icon:'◈',external:true,bloggerRoute:'theme',hint:'Abre os temas do Blogger selecionado.',submenu:[{href:'#',label:'HTML/XML raiz',icon:'&lt;/&gt;',external:true,bloggerRoute:'theme-html',hint:'Abre o editor HTML/XML dentro da área Tema.'}]},
       {href:'#',label:'Configurações',icon:'⚙',external:true,bloggerRoute:'settings',hint:'Abre as configurações originais do Blogger selecionado.'},
       {href:'#',label:'Ver blog',icon:'↗',activeBlog:true}
     ];
@@ -62,8 +62,8 @@
         (item.submenu?'<div class="bc-subnav" aria-label="Opções de '+item.label+'">'+item.submenu.map(([href,label])=>'<a href="'+href+'">'+label+'</a>').join('')+'</div>':'')
       ).join('')+
       '</nav><div class="bc-nav-divider" role="separator"></div>'+
-      '<div class="bc-caption">Painel original do Blogger</div>'+
-      '<nav class="bc-nav" aria-label="Áreas originais do Blogger">'+nativeItems.map(linkMarkup).join('')+'</nav>'+
+      '<div class="bc-caption">Painel Blogger original</div>'+
+      '<nav class="bc-nav" aria-label="Áreas originais do Blogger">'+nativeItems.map(item=>linkMarkup(item)+(item.submenu?'<div class="bc-subnav" aria-label="Opções de '+item.label+'">'+item.submenu.map(linkMarkup).join('')+'</div>':'')).join('')+'</nav>'+
       '<div class="bc-nav-divider" role="separator"></div>'+
       '<div class="bc-sidebar-note">Use este painel para consultar e conferir o estado real do blog no Blogger. Diagnósticos, propostas e correções ficam no Blogger SEO Intelligence. Os atalhos oficiais reutilizam a mesma aba do Blogger para evitar novos logins a cada clique.</div>';
     const workspace=document.createElement('div');
@@ -102,7 +102,7 @@
             if(/^\d+$/.test(bloggerId)){
               const routes={
                 posts:'posts',pages:'pages',stats:'stats/week',comments:'comments',
-                earnings:'earnings',layout:'layout',theme:'themes',settings:'settings'
+                earnings:'earnings',layout:'layout',theme:'themes',settings:'settings','theme-html':'themes/edit'
               };
               document.querySelectorAll('[data-bc-blogger-route]').forEach(link=>{
                 const route=routes[link.dataset.bcBloggerRoute];
