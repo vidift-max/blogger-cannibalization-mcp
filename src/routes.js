@@ -2111,7 +2111,8 @@ router.get('/editorial/drafts/:id', currentUser, async (req, res, next) => {
               d.slug_suggestion,d.meta_description,d.excerpt,d.content_json,d.rendered_html,
               d.sources,d.internal_link_suggestions,d.editorial_notes,d.custom_css,d.custom_js,d.custom_css_position,d.asset_library_version_id,d.html_architecture_version_id,d.status,d.created_at,d.updated_at
        FROM editorial_drafts d JOIN blogs b ON b.id=d.blog_id AND b.user_id=d.user_id
-       WHERE d.id=$1 AND d.user_id=$2`,
+       WHERE d.id=$1 AND d.user_id=$2
+         AND d.blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$2 LIMIT 1)`,
       [id, req.user.id]
     );
     if (!result.rowCount) return res.status(404).json({ error: 'editorial_draft_not_found' });
@@ -2131,7 +2132,8 @@ router.get('/editorial/drafts/:id/export', currentUser, async (req, res, next) =
               d.content_json,d.html_architecture_version_id,
               d.custom_css,d.custom_js,d.custom_css_position,d.asset_library_version_id
        FROM editorial_drafts d
-       WHERE d.id=$1 AND d.user_id=$2`,
+       WHERE d.id=$1 AND d.user_id=$2
+         AND d.blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$2 LIMIT 1)`,
       [id, req.user.id]
     );
     if (!result.rowCount) return res.status(404).json({ error: 'editorial_draft_not_found' });
