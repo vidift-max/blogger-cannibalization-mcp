@@ -47,3 +47,13 @@ npm test
 ## Limites gratuitos
 
 O Worker foi desenhado para uma execução diária, sem banco Cloudflare. O plano Workers Free documenta 100.000 requisições/dia, até 5 Cron Triggers por conta e 10 ms de CPU por invocação. A chamada externa é I/O assíncrona; não há processamento pesado no Worker. Verifique o painel de uso e mantenha o plano Free.
+
+## Diagnóstico de Workers Builds
+
+Se o log mostrar que `npm test` passou e o comando seguinte executou `npx wrangler preview`, mas falhou com `missing a previews block`, isso é uma configuração de deploy do painel, não uma falha dos testes do Worker. Para este serviço de produção, configure no painel:
+
+- Build command: `npm test`
+- Deploy command: `npx --yes wrangler deploy`
+- Root directory: `cloudflare/editorial-sync`
+
+Não use `npx wrangler preview` como Deploy command. O Preview não deve receber a URL real do endpoint de produção nem o Secret de produção. Não é necessário adicionar `previews.vars` para corrigir o deploy de produção.
