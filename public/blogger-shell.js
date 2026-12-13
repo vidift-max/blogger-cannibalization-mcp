@@ -31,7 +31,6 @@
       {href:'#',label:'Esquema e gadgets',icon:'▦',external:true,bloggerRoute:'layout',hint:'Abre o esquema e os gadgets do Blogger selecionado.'},
       {href:'#',label:'Tema',icon:'◈',external:true,bloggerRoute:'theme',hint:'Abre os temas do Blogger selecionado.'},
       {href:'#',label:'Configurações',icon:'⚙',external:true,bloggerRoute:'settings',hint:'Abre as configurações originais do Blogger selecionado.'},
-      {href:'#',label:'HTML/XML raiz',icon:'&lt;/&gt;',external:true,bloggerRoute:'theme-html',hint:'Abre o editor HTML/XML do tema do Blogger selecionado.'},
       {href:'#',label:'Ver blog',icon:'↗',activeBlog:true}
     ];
     const shell=document.createElement('div');
@@ -52,7 +51,7 @@
       const route = item.bloggerRoute ? ' data-bc-blogger-route="'+item.bloggerRoute+'"' : '';
       const title = item.hint ? ' title="'+item.hint+'"' : '';
       const suffix = item.external ? '<small class="bc-nav-external">Blogger ↗</small>' : '';
-      const count = item.label==='Artigos'&&issueCount ? '<span class="bc-alert-count" aria-label="'+issueCount+' alertas">'+issueCount+'</span>' : '';
+      const count = item.label.startsWith('Artigos')&&issueCount ? '<span class="bc-alert-count" aria-label="'+issueCount+' alertas">'+issueCount+'</span>' : '';
       return '<a href="'+item.href+'"'+external+active+current+route+title+'><span class="bc-nav-icon">'+item.icon+'</span><span>'+item.label+'</span>'+suffix+count+'</a>';
     };
     sidebar.innerHTML =
@@ -63,7 +62,7 @@
         (item.submenu?'<div class="bc-subnav" aria-label="Opções de '+item.label+'">'+item.submenu.map(([href,label])=>'<a href="'+href+'">'+label+'</a>').join('')+'</div>':'')
       ).join('')+
       '</nav><div class="bc-nav-divider" role="separator"></div>'+
-      '<div class="bc-caption">Painel original · somente consulta</div>'+
+      '<div class="bc-caption">Painel original do Blogger</div>'+
       '<nav class="bc-nav" aria-label="Áreas originais do Blogger">'+nativeItems.map(linkMarkup).join('')+'</nav>'+
       '<div class="bc-nav-divider" role="separator"></div>'+
       '<div class="bc-sidebar-note">Use este painel para consultar e conferir o estado real do blog no Blogger. Diagnósticos, propostas e correções ficam no Blogger SEO Intelligence. Os atalhos oficiais reutilizam a mesma aba do Blogger para evitar novos logins a cada clique.</div>';
@@ -103,7 +102,7 @@
             if(/^\d+$/.test(bloggerId)){
               const routes={
                 posts:'posts',pages:'pages',stats:'stats/week',comments:'comments',
-                earnings:'earnings',layout:'layout',theme:'themes',settings:'settings','theme-html':'themes/edit'
+                earnings:'earnings',layout:'layout',theme:'themes',settings:'settings'
               };
               document.querySelectorAll('[data-bc-blogger-route]').forEach(link=>{
                 const route=routes[link.dataset.bcBloggerRoute];
@@ -111,7 +110,6 @@
               });
             }
             activeBlogLink.href=publicUrl;
-            activeBlogLink.removeAttribute('aria-disabled');
             activeBlogLink.removeAttribute('aria-disabled');
             activeBlogLink.title='Abrir '+(blog.name||'o blog')+' na aba do Blogger';
             const profileCsrf=()=>{const item=document.cookie.split('; ').find(value=>value.startsWith('csrf='));return item?decodeURIComponent(item.slice(5)):'';};
