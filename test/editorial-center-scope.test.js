@@ -44,7 +44,8 @@ test('Editorial Center displays cannibalization findings and never marks unverif
   ]);
   assert.ok(script.includes('sources.cannibalization'));
   assert.ok(script.includes('Análise de canibalização'));
-  assert.ok(script.includes("state:'pending'"));
+  assert.ok(script.includes("state:lifecycleState"));
+  assert.ok(script.includes("lifecycleState==='resolved'"));
   assert.ok(visuals.includes("normalized === 'resolved' ? 'Problema corrigido e verificado'"));
   assert.ok(html.includes('id="runCannibalization"'));
   assert.ok(html.includes('id="runSeo"'));
