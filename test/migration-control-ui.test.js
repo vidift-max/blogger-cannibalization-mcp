@@ -70,4 +70,8 @@ test('migration readiness includes global Blogger profiles and verified editoria
   assert.ok(source.includes('editorialBlogProfilesReady'));
   assert.ok(source.includes('editorialIssueStatesReady'));
   assert.ok(source.includes('!editorialBlogProfilesReady || !editorialIssueStatesReady'));
+  assert.ok(settingsScript.includes('data.editorialBlogProfilesReady'));
+  assert.ok(settingsScript.includes('data.editorialIssueStatesReady'));
+  assert.ok(settingsScript.includes('032_editorial_blog_profiles.sql'));
+  assert.ok(settingsScript.includes('033_editorial_issue_states.sql'));
 });
