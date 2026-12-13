@@ -2921,7 +2921,6 @@ router.get('/integrations/blogger/workspace/:section', currentUser, async (req, 
           const response = await api.comments.listByBlog({
             blogId: String(blog.blogger_blog_id),
             status,
-            view: 'ADMIN',
             fetchBodies: true,
             maxResults: 100,
             pageToken
