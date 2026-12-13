@@ -101,20 +101,11 @@
             if(parsed.protocol==='https:'||parsed.protocol==='http:') publicUrl=parsed.href;
           } catch {}
           if(publicUrl){
-            const bloggerId=String(blog?.blogger_blog_id||'');
-            if(/^\d+$/.test(bloggerId)){
-              const routes={
-                posts:'posts',pages:'pages',stats:'stats/week',comments:'comments',
-                earnings:'earnings',layout:'layout',theme:'themes',settings:'settings','theme-html':'themes/edit'
-              };
-              document.querySelectorAll('[data-bc-blogger-route]').forEach(link=>{
-                const route=routes[link.dataset.bcBloggerRoute];
-                if(route){link.href='https://www.blogger.com/blog/'+route+'/'+encodeURIComponent(bloggerId);link.removeAttribute('aria-disabled');}
-              });
-            }
-            activeBlogLink.href=publicUrl;
+            // Native Blogger menu entries remain internal links. Never rewrite
+            // them to blogger.com; the workspace controller owns navigation.
+            activeBlogLink.href='#';
             activeBlogLink.removeAttribute('aria-disabled');
-            activeBlogLink.title='Abrir '+(blog.name||'o blog')+' na aba do Blogger';
+            activeBlogLink.title='Exibir '+(blog.name||'o blog')+' dentro da área de trabalho';
             const profileCsrf=()=>{const item=document.cookie.split('; ').find(value=>value.startsWith('csrf='));return item?decodeURIComponent(item.slice(5)):'';};
             const profileRequest=async(url,options={})=>{
               const headers={...(options.headers||{})};
