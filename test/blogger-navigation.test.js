@@ -210,3 +210,13 @@ test('Blogger-native settings inventory is restricted to the persisted active bl
   assert.ok(!script.includes("request('/api/blogs')"), 'native settings must not load the full blog catalog');
   assert.ok(html.includes('Blog ativo'));
 });
+
+
+test('article proposals can be manually revised in-platform before individual approval', async () => {
+  const proposals = await read('../public/proposals.html');
+  assert.ok(proposals.includes('id="corrected" spellcheck="false"'));
+  assert.ok(proposals.includes('id="saveEditedProposal"'));
+  assert.ok(proposals.includes("fetch('/api/posts/' + encodeURIComponent(currentProposal.post_id) + '/proposals'"));
+  assert.ok(proposals.includes('await openProposal(result.proposal.id)'));
+  assert.ok(proposals.includes('currentProposal.status !== \'pending\''));
+});
