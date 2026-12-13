@@ -115,17 +115,17 @@ export function proposeImageDecodingAsync(html) {
   let changes = 0;
   let protectedIndex = 0;
   const protectedBlocks = [];
-  const protectedPattern = /<!--[\\s\\S]*?-->|<script\\b[^>]*>[\\s\\S]*?<\\/script\\s*>|<style\\b[^>]*>[\\s\\S]*?<\\/style\\s*>/gi;
+  const protectedPattern = /<!--[\s\S]*?-->|<script\b[^>]*>[\s\S]*?<\/script\s*>|<style\b[^>]*>[\s\S]*?<\/style\s*>/gi;
   const masked = html.replace(protectedPattern, block => {
-    const token = '\\u0000SAFE_IMAGE_BLOCK_' + protectedIndex++ + '\\u0000';
+    const token = '\u0000SAFE_IMAGE_BLOCK_' + protectedIndex++ + '\u0000';
     protectedBlocks.push({ token, block });
     return token;
   });
-  const imagePattern = /<img\\b(?:"[^"]*"|'[^']*'|[^'">])*>/gi;
+  const imagePattern = /<img\b(?:"[^"]*"|'[^']*'|[^'">])*>/gi;
   let proposed = masked.replace(imagePattern, image => {
-    if (/\\bdecoding\\s*=/i.test(image) || /\\bfetchpriority\\s*=\\s*(?:"high"|'high'|high(?=\\s|\\/>|>))/i.test(image)) return image;
+    if (/\bdecoding\s*=/i.test(image) || /\bfetchpriority\s*=\s*(?:"high"|'high'|high(?=\s|\/>|>))/i.test(image)) return image;
     changes++;
-    return image.replace(/\\s*\\/?>$/, closing => ' decoding="async"' + closing);
+    return image.replace(/\s*\/?>$/, closing => ' decoding="async"' + closing);
   });
   for (const entry of protectedBlocks) proposed = proposed.replace(entry.token, entry.block);
   return {
