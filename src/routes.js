@@ -2093,7 +2093,7 @@ router.get('/editorial/drafts/:id/versions', currentUser, async (req, res, next)
       [id, req.user.id]
     );
     if (!result.rowCount) {
-      const owned = await query('SELECT id FROM editorial_drafts WHERE id=$1 AND user_id=$2', [id, req.user.id]);
+      const owned = await query('SELECT id FROM editorial_drafts WHERE id=$1 AND user_id=$2 AND blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$2 LIMIT 1)', [id, req.user.id]);
       if (!owned.rowCount) return res.status(404).json({ error: 'editorial_draft_not_found' });
     }
     res.setHeader('Cache-Control', 'no-store');
