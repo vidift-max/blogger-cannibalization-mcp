@@ -62,3 +62,9 @@ body{padding:0!important;margin:0!important;background:var(--bc-bg)!important;co
 .bc-document-unverified{outline:1px dashed rgba(102,112,133,.45);outline-offset:4px;border-radius:8px}
 
 .bc-nav-external{margin-left:auto;font-size:10px;font-weight:600;color:#8a9199;white-space:nowrap}
+
+/* Submenu da Central Editorial, imediatamente abaixo do item principal. */
+.bc-subnav{display:grid;gap:3px;margin:-1px 0 7px 43px;padding-left:10px;border-left:2px solid #f5c49f}
+.bc-subnav a{display:block;padding:8px 9px;border-radius:7px;color:#687078;text-decoration:none;font-size:12px;font-weight:600}
+.bc-subnav a:hover{background:#fff4eb;color:#bd5b13}
+@media(max-width:640px){.bc-subnav{margin-left:39px}}
