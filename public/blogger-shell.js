@@ -22,14 +22,14 @@
       {href:'/settings.html',label:'Configurações',icon:'⚙',match:p=>p==='/settings.html'||['/analysis.html','/corrections.html','/proposals.html'].includes(p)}
     ];
     const nativeItems = [
-      {href:'https://www.blogger.com/',label:'Artigos (Blogger)',icon:'▤',external:true,hint:'Abre o Blogger oficial para criar, editar e gerenciar postagens.'},
-      {href:'https://www.blogger.com/',label:'Páginas (Blogger)',icon:'▧',external:true,hint:'Abre o Blogger oficial para criar, editar e gerenciar páginas.'},
-      {href:'https://www.blogger.com/',label:'Estatísticas',icon:'▥',external:true,hint:'Abre o Blogger oficial; selecione Estatísticas no menu do blog.'},
-      {href:'https://www.blogger.com/',label:'Comentários',icon:'▤',external:true,hint:'Abre o Blogger oficial; selecione Comentários no menu do blog.'},
-      {href:'https://www.blogger.com/',label:'Ganhos',icon:'＄',external:true,hint:'Abre o Blogger oficial; selecione Ganhos no menu do blog.'},
-      {href:'/theme.html#layout',label:'Esquema e gadgets',icon:'▦',match:p=>p==='/theme.html'&&location.hash==='#layout'},
-      {href:'/blogger-settings.html',label:'Configurações originais',icon:'⚙',match:p=>p==='/blogger-settings.html'},
-      {href:'/theme.html#html-root',label:'HTML/XML raiz',icon:'&lt;/&gt;',match:p=>p==='/theme.html'&&location.hash==='#html-root'},
+      {href:'https://www.blogger.com/',label:'Artigos (Blogger)',icon:'▤',external:true,bloggerRoute:'posts',hint:'Abre as postagens do Blogger selecionado.'},
+      {href:'https://www.blogger.com/',label:'Páginas (Blogger)',icon:'▧',external:true,bloggerRoute:'pages',hint:'Abre as páginas do Blogger selecionado.'},
+      {href:'https://www.blogger.com/',label:'Estatísticas',icon:'▥',external:true,bloggerRoute:'stats',hint:'Abre as estatísticas do Blogger selecionado.'},
+      {href:'https://www.blogger.com/',label:'Comentários',icon:'▤',external:true,bloggerRoute:'comments',hint:'Abre os comentários do Blogger selecionado.'},
+      {href:'https://www.blogger.com/',label:'Ganhos',icon:'＄',external:true,bloggerRoute:'earnings',hint:'Abre a área de ganhos do Blogger selecionado.'},
+      {href:'https://www.blogger.com/',label:'Esquema e gadgets',icon:'▦',external:true,bloggerRoute:'layout',hint:'Abre o esquema e os gadgets do Blogger selecionado.'},
+      {href:'https://www.blogger.com/',label:'Configurações originais',icon:'⚙',external:true,bloggerRoute:'settings',hint:'Abre as configurações originais do Blogger selecionado.'},
+      {href:'https://www.blogger.com/',label:'HTML/XML raiz',icon:'&lt;/&gt;',external:true,bloggerRoute:'theme',hint:'Abre o editor de tema HTML/XML do Blogger selecionado.'},
       {href:'#',label:'Ver blog',icon:'↗',activeBlog:true}
     ];
     const shell=document.createElement('div');
@@ -46,9 +46,10 @@
     const linkMarkup = item => {
       const external = item.external ? ' target="_blank" rel="noopener noreferrer"' : '';
       const active = item.activeBlog ? ' data-bc-active-blog aria-disabled="true"' : '';
+      const route = item.bloggerRoute ? ' data-bc-blogger-route="'+item.bloggerRoute+'"' : '';
       const title = item.hint ? ' title="'+item.hint+'"' : '';
       const suffix = item.external ? '<small class="bc-nav-external">Blogger</small>' : '';
-      return '<a href="'+item.href+'"'+external+active+title+'><span class="bc-nav-icon">'+item.icon+'</span><span>'+item.label+'</span>'+suffix+'</a>';
+      return '<a href="'+item.href+'"'+external+active+route+title+'><span class="bc-nav-icon">'+item.icon+'</span><span>'+item.label+'</span>'+suffix+'</a>';
     };
     sidebar.innerHTML =
       '<div class="bc-brand"><span class="bc-brand-mark">B</span><span>Blogger<br>SEO Intelligence</span></div>'+
@@ -87,12 +88,16 @@
             if(parsed.protocol==='https:'||parsed.protocol==='http:') publicUrl=parsed.href;
           } catch {}
           if(publicUrl){
-            const nativePosts=sidebar.querySelector('a[title*="criar, editar e gerenciar postagens"]');
-            const nativePages=sidebar.querySelector('a[title*="criar, editar e gerenciar páginas"]');
             const bloggerId=String(blog?.blogger_blog_id||'');
             if(/^\d+$/.test(bloggerId)){
-              if(nativePosts)nativePosts.href='https://www.blogger.com/blog/posts/'+encodeURIComponent(bloggerId);
-              if(nativePages)nativePages.href='https://www.blogger.com/blog/pages/'+encodeURIComponent(bloggerId);
+              const routes={
+                posts:'posts',pages:'pages',stats:'stats',comments:'comments',
+                earnings:'earnings',layout:'layout',settings:'settings',theme:'themes/edit'
+              };
+              sidebar.querySelectorAll('[data-bc-blogger-route]').forEach(link=>{
+                const route=routes[link.dataset.bcBloggerRoute];
+                if(route)link.href='https://www.blogger.com/blog/'+route+'/'+encodeURIComponent(bloggerId);
+              });
             }
             activeBlogLink.href=publicUrl;
             activeBlogLink.target='_blank';
