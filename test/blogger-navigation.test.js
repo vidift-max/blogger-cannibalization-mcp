@@ -43,7 +43,7 @@ test('SEO Intelligence and original Blogger menus are separate, ordered and tabl
   assert.ok(shell.includes('/api/integrations/corrections/blogs'));
   assert.ok(shell.includes('data.selectedBlogId'));
   assert.ok(!shell.includes("fetch('/api/blogs'"), 'navigation must not refresh the full Blogger account catalog');
-  assert.ok(shell.includes("document.querySelectorAll('[data-bc-blogger-route]')"));
+  assert.ok(shell.includes('data-bc-blogger-route'));
   assert.ok(shell.includes("submenu:[{href:'#',label:'HTML/XML raiz'"), 'HTML/XML editor belongs under Theme, not as a primary Blogger section');
   const css = await read('../public/blogger-shell.css');
   assert.match(css, /grid-template-columns:minmax\(0,1fr\)/);
@@ -152,9 +152,10 @@ test('overview replaces cross-blog comparison with an active-blog cannibalizatio
 
 
 test('theme page exposes layout/gadgets and root HTML/XML without pretending the Blogger API can edit them', async () => {
-  const [theme, shell] = await Promise.all([
+  const [theme, shell, workspace] = await Promise.all([
     read('../public/theme.html'),
-    read('../public/blogger-shell.js')
+    read('../public/blogger-shell.js'),
+    read('../public/blogger-workspace.js')
   ]);
   assert.ok(theme.includes('id="layout"'));
   assert.ok(theme.includes('Esquema do Blogger e gadgets'));
@@ -165,7 +166,7 @@ test('theme page exposes layout/gadgets and root HTML/XML without pretending the
   assert.ok(theme.includes('id="themeXmlInput"'));
   assert.ok(theme.includes('data-bc-blogger-route="layout"'));
   assert.ok(theme.includes('data-bc-blogger-route="theme-html"'));
-  assert.ok(shell.includes("document.querySelectorAll('[data-bc-blogger-route]')"));
+  assert.ok(workspace.includes("sidebar.addEventListener('click'"));
   assert.ok(theme.includes('id="runThemeAudit"'));
   assert.ok(theme.includes('type="module" src="/theme-audit.js"'));
   assert.ok(theme.includes('não é enviado ao servidor'));
