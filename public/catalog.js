@@ -87,7 +87,7 @@
     const status=$('auditStatus');
     if(!status||!selectedBlogId)return;
     try {
-      const data=await api('/audit/latest?blogId='+encodeURIComponent(selectedBlogId));
+      const data=await api('/audit/latest?blogId='+encodeURIComponent(selectedBlogId)+'&contentType='+(type==='pages'?'page':'article'));
       if(!data.found||!data.report)return;
       status.textContent='Existe um relatório salvo para este blog. Abra a página própria para consultar os alertas e recomendações.';
       const link=document.createElement('a');
@@ -349,11 +349,11 @@
     const blogId = $('blogSelect').value;
     if (!blogId) { status.textContent = 'Selecione um blog antes de executar a auditoria.'; return; }
     button.disabled = true;
-    status.textContent = 'Analisando todos os artigos e páginas sincronizados. Aguarde…';
+    status.textContent = type==='pages' ? 'Examinando as páginas estáticas conforme sua função: institucionais, contato, políticas, termos e páginas informativas…' : 'Examinando os artigos: estrutura editorial, SEO, conteúdo e oportunidades de melhoria…';
     try {
-      await api('/audit/on-page', { method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({blogId}) });
-      status.textContent = 'Auditoria concluída. Abrindo o relatório completo…';
-      window.location.assign('/professional-audit.html?blogId='+encodeURIComponent(blogId));
+      await api('/audit/on-page', { method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({blogId,contentType:type==='pages'?'page':'article'}) });
+      status.textContent = 'Auditoria concluída. Abrindo o relatório específico…';
+      window.location.assign('/professional-audit.html?blogId='+encodeURIComponent(blogId)+'&contentType='+(type==='pages'?'page':'article'));
     } catch(error) { status.textContent = 'Não foi possível executar a auditoria: '+error.message; button.disabled=false; }
   }
 
