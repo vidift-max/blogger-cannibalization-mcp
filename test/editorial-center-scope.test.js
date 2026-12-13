@@ -7,7 +7,7 @@ const read = path => readFile(new URL(path, import.meta.url), 'utf8');
 test('Editorial Center APIs return and accept only the persisted active Blogger', async () => {
   const routes = await read('../src/routes.js');
   const start = routes.indexOf("router.get('/integrations/corrections/blogs'");
-  const end = routes.indexOf("router.post('/integrations/corrections/prepare-batch'", start);
+  const end = routes.indexOf('// Read-only on-page SEO audit', start);
   const block = routes.slice(start, end);
   assert.ok(block.includes('FROM editorial_selected_blogs selected'));
   assert.ok(block.includes('selected.user_id=$1'));
