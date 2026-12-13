@@ -157,3 +157,14 @@ test('Editorial Center no longer creates correction batches and keeps individual
   assert.ok(script.includes("target.searchParams.set('pageUrl',item.url)"));
   assert.ok(script.includes("editor.textContent='Abrir correção individual desta página'"));
 });
+
+
+test('shared Blogger feed export cannot load content from an inactive blog', async () => {
+  const routes = await read('../src/routes.js');
+  const start = routes.indexOf("'/blogs/:blogId/share-feed'");
+  const end = routes.indexOf('feed_prepared_for_sharing', start);
+  const handler = routes.slice(start, end);
+  assert.match(handler, /JOIN editorial_selected_blogs selected/);
+  assert.match(handler, /selected\.blog_id=b\.id/);
+  assert.match(handler, /WHERE b\.id=\$1 AND b\.user_id=\$2/);
+});
