@@ -134,8 +134,13 @@ app.post('/internal/editorial-sync', async (req, res) => {
   try {
     // The scheduler operates only on accounts with feed monitoring enabled
     // and a persisted, owned single-Blogger selection.
+    // Process a bounded number of tenants per invocation. A per-user audit
+    // timestamp provides a fair rotating queue: failures are also recorded so
+    // one unhealthy account cannot starve every account behind it.
     const eligible = await dbQuery(
-      `SELECT DISTINCT b.user_id, b.blogger_blog_id AS selected_blogger_blog_id
+      `SELECT b.user_id, b.id AS blog_id,
+              b.blogger_blog_id AS selected_blogger_blog_id,
+              attempts.last_attempt_at
        FROM editorial_selected_blogs s
        JOIN blogs b ON b.id=s.blog_id AND b.user_id=s.user_id
        JOIN oauth_tokens ot ON ot.user_id=b.user_id AND ot.encrypted_refresh_token IS NOT NULL
@@ -148,13 +153,28 @@ app.post('/internal/editorial-sync', async (req, res) => {
          ORDER BY created_at DESC, id DESC
          LIMIT 1
        ) setting ON setting.event_type='feed_monitoring_enabled'
-       ORDER BY b.user_id`
+       LEFT JOIN LATERAL (
+         SELECT MAX(created_at) AS last_attempt_at
+         FROM audit_events
+         WHERE user_id=b.user_id
+           AND event_type='scheduled_editorial_sync_attempted'
+           AND details->>'blogId'=b.id::text
+       ) attempts ON TRUE
+       ORDER BY attempts.last_attempt_at ASC NULLS FIRST, b.user_id ASC
+       LIMIT 5`
     );
     const results = [];
     for (const row of eligible.rows) {
+      // Record the attempt before calling Blogger so failures also advance the
+      // round-robin cursor on the next cron invocation.
+      await dbQuery(
+        `INSERT INTO audit_events(user_id,event_type,details)
+         VALUES($1,'scheduled_editorial_sync_attempted',$2::jsonb)`,
+        [row.user_id, JSON.stringify({ blogId: String(row.blog_id) })]
+      );
       try {
         const result = await refreshBloggerCatalog(String(row.user_id), String(row.selected_blogger_blog_id));
-        results.push({ ok: !result?.skipped, result });
+        results.push({ ok: !result?.skipped });
       } catch (error) {
         console.error('[scheduled-editorial-sync-user]', error?.message || 'sync_failed');
         results.push({ ok: false });
@@ -163,7 +183,8 @@ app.post('/internal/editorial-sync', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     return res.json({
       ok: results.every(item => item.ok),
-      eligible_accounts: eligible.rowCount,
+      eligible_accounts_processed: eligible.rowCount,
+      max_accounts_per_run: 5,
       successful_accounts: results.filter(item => item.ok).length,
       failed_accounts: results.filter(item => !item.ok).length
     });
