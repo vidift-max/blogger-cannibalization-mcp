@@ -2679,7 +2679,7 @@ async function persistEditorialIssueStates(userId,blogId,contentType,report,cont
   })));
   if(activeIssues.length){
     await query(
-      \`INSERT INTO editorial_issue_states
+      `INSERT INTO editorial_issue_states
         (user_id,blog_id,document_type,document_id,document_url,issue_code,source,title,priority,state,evidence,source_fingerprint,first_seen_at,last_seen_at,updated_at)
        SELECT $1,$2,x.document_type,x.document_id,x.document_url,x.issue_code,'on_page',x.title,x.priority,'pending',x.evidence,$4,now(),now(),now()
        FROM jsonb_to_recordset($3::jsonb) AS x(
@@ -2688,13 +2688,13 @@ async function persistEditorialIssueStates(userId,blogId,contentType,report,cont
        ON CONFLICT(user_id,blog_id,document_type,document_id,issue_code,source) DO UPDATE SET
          document_url=EXCLUDED.document_url,title=EXCLUDED.title,priority=EXCLUDED.priority,
          state='pending',evidence=EXCLUDED.evidence,source_fingerprint=EXCLUDED.source_fingerprint,
-         last_seen_at=now(),resolved_at=NULL,verified_at=NULL,updated_at=now()\`,
+         last_seen_at=now(),resolved_at=NULL,verified_at=NULL,updated_at=now()`,
       [userId,blogId,JSON.stringify(activeIssues),contentHash]);
   }
   if(auditedDocuments.length){
     const types=contentType==='both'?['article','page']:[contentType];
     await query(
-      \`UPDATE editorial_issue_states existing
+      `UPDATE editorial_issue_states existing
        SET state='resolved',resolved_at=now(),verified_at=now(),source_fingerprint=$6,updated_at=now()
        WHERE existing.user_id=$1 AND existing.blog_id=$2 AND existing.source='on_page'
          AND existing.document_type=ANY($3::text[]) AND existing.state='pending'
@@ -2708,7 +2708,7 @@ async function persistEditorialIssueStates(userId,blogId,contentType,report,cont
            )
            WHERE active.document_type=existing.document_type
              AND active.document_id=existing.document_id AND active.issue_code=existing.issue_code
-         )\`,
+         )`,
       [userId,blogId,types,JSON.stringify(auditedDocuments),JSON.stringify(activeIssues),contentHash]);
   }
   return {auditedDocuments:auditedDocuments.length,activeIssues:activeIssues.length};
@@ -2719,12 +2719,12 @@ router.get('/blogs/:blogId/issues',currentUser,async(req,res,next)=>{
     const blog=await requireSelectedProfileBlog(req,res);
     if(!blog)return;
     const result=await query(
-      \`SELECT id,document_type,document_id,document_url,issue_code,source,title,priority,state,evidence,
+      `SELECT id,document_type,document_id,document_url,issue_code,source,title,priority,state,evidence,
               first_seen_at,last_seen_at,resolved_at,verified_at,updated_at,
               COUNT(*) FILTER (WHERE state='pending') OVER(PARTITION BY document_type,document_id) AS document_pending_count
        FROM editorial_issue_states WHERE user_id=$1 AND blog_id=$2
        ORDER BY CASE WHEN state='pending' THEN 0 ELSE 1 END,updated_at DESC,id DESC
-       LIMIT 500\`,
+       LIMIT 500`,
       [req.user.id,blog.id]);
     res.setHeader('Cache-Control','no-store');
     return res.json({issues:result.rows.map(row=>({...row,id:String(row.id),document_id:String(row.document_id),document_pending_count:Number(row.document_pending_count)}))});
