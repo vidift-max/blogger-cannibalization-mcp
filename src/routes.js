@@ -28,6 +28,7 @@ import { analyzePosts, analyzeCrossBlogPosts } from './analysis.js';
 import { inferBlogProfile } from './blog-profile.js';
 import { extractHeroImageUrl } from './hero-image.js';
 import { analyzeOnPageSeo } from './on-page-audit.js';
+import { analyzePageEditorialQuality } from './page-editorial-audit.js';
 import { proposeArticleCorrections, inspectAutomaticCorrectionCandidates } from './automatic-correction-rules.js';
 import { countChangedSections } from './diff-count.js';
 import { createBloggerSyncService } from './blogger-sync.js';
@@ -2433,9 +2434,10 @@ router.get('/audit/latest', currentUser, async (req, res, next) => {
     const latest = await query(
       `SELECT result FROM analysis_runs
        WHERE user_id=$1 AND blog_id=$2
-         AND result->>'engine'='deterministic_professional_audit'
+         AND result->>'engine' IN ('deterministic_professional_audit','deterministic_professional_audit_v2')
+         AND ($3::text IS NULL OR result->>'contentType'=$3 OR result->>'contentType' IS NULL)
        ORDER BY id DESC LIMIT 1`,
-      [req.user.id, blogId]
+      [req.user.id, blogId, req.query.contentType === 'article' || req.query.contentType === 'page' ? req.query.contentType : null]
     );
     res.setHeader('Cache-Control', 'no-store');
     return res.json(latest.rowCount ? { found: true, report: latest.rows[0].result } : { found: false });
@@ -2610,75 +2612,59 @@ router.post('/posts/:postId/generate', currentUser, requireCsrf, async (req, res
 
 router.post('/audit/on-page', currentUser, requireCsrf, async (req, res, next) => {
   try {
-    const blogId = String(req.body?.blogId || '');
-    if (!/^[1-9]\d*$/.test(blogId)) {
-      return res.status(400).json({ error: 'valid_blog_id_required' });
+    const blogId=String(req.body?.blogId||'');
+    const contentType=String(req.body?.contentType||'both');
+    if(!/^[1-9]\d*$/.test(blogId))return res.status(400).json({error:'valid_blog_id_required'});
+    if(!['article','page','both'].includes(contentType))return res.status(400).json({error:'invalid_audit_content_type'});
+    const owned=await query(
+      \`SELECT b.id,b.name,b.url FROM blogs b
+       JOIN editorial_selected_blogs selected ON selected.user_id=b.user_id AND selected.blog_id=b.id
+       WHERE b.id=$1 AND b.user_id=$2\`,
+      [blogId,req.user.id]);
+    if(!owned.rowCount){
+      const exists=await query('SELECT 1 FROM blogs WHERE id=$1 AND user_id=$2',[blogId,req.user.id]);
+      return exists.rowCount?res.status(409).json({error:'blog_not_selected'}):res.status(404).json({error:'blog_not_found'});
     }
-    const owned = await query(
-      `SELECT b.id,b.name,b.url
-       FROM blogs b
-       JOIN editorial_selected_blogs selected
-         ON selected.user_id=b.user_id AND selected.blog_id=b.id
-       WHERE b.id=$1 AND b.user_id=$2`,
-      [blogId, req.user.id]
-    );
-    if (!owned.rowCount) {
-      const exists = await query('SELECT 1 FROM blogs WHERE id=$1 AND user_id=$2', [blogId, req.user.id]);
-      return exists.rowCount
-        ? res.status(409).json({ error: 'blog_not_selected' })
-        : res.status(404).json({ error: 'blog_not_found' });
-    }
-
-    const [articles, pages] = await Promise.all([
-      query(
-        `SELECT id, title, url, content_html, content_text, 'article' AS content_type
-         FROM posts WHERE user_id=$1 AND blog_id=$2
-         ORDER BY id`,
-        [req.user.id, blogId]
-      ),
-      query(
-        `SELECT id, title, url, content_html, content_text, 'page' AS content_type
-         FROM pages WHERE user_id=$1 AND blog_id=$2
-         ORDER BY id`,
-        [req.user.id, blogId]
-      )
+    const [articles,pages]=await Promise.all([
+      contentType==='page'?Promise.resolve({rows:[]}):query(
+        \`SELECT id,title,url,content_html,content_text,'article' AS content_type
+         FROM posts WHERE user_id=$1 AND blog_id=$2 AND availability_status='available' ORDER BY id\`,
+        [req.user.id,blogId]),
+      contentType==='article'?Promise.resolve({rows:[]}):query(
+        \`SELECT id,title,url,content_html,content_text,'page' AS content_type
+         FROM pages WHERE user_id=$1 AND blog_id=$2 AND availability_status='available' ORDER BY id\`,
+        [req.user.id,blogId])
     ]);
-    const documents = [...articles.rows, ...pages.rows];
-    const contentHash = sha256(documents.map(item =>
-      [item.content_type, item.id, item.title, item.url, item.content_html, item.content_text].join('\u001f')
-    ).join('\u001e'));
-    const cached = await query(
-      `SELECT result FROM analysis_runs
-       WHERE user_id=$1 AND blog_id=$2 AND result->>'contentHash'=$3
-       ORDER BY id DESC LIMIT 1`,
-      [req.user.id, blogId, contentHash]
-    );
-    if (cached.rowCount && cached.rows[0].result) {
-      res.setHeader('Cache-Control', 'no-store');
-      return res.json({ ...cached.rows[0].result, cached: true });
-    }
-    const report = analyzeOnPageSeo(documents, owned.rows[0].url);
-    const generatedAt = new Date().toISOString();
-    const saved = {
-      blog: { id: owned.rows[0].id, name: owned.rows[0].name, url: owned.rows[0].url },
-      generatedAt,
-      contentHash,
-      engine: 'deterministic_professional_audit',
-      readOnly: true,
-      ...report
+    const articleReport=articles.rows.length?analyzeOnPageSeo(articles.rows,owned.rows[0].url):{checked:0,articles:0,pages:0,issueCount:0,results:[]};
+    const pageReport=pages.rows.length?analyzePageEditorialQuality(pages.rows):{checked:0,articles:0,pages:0,issueCount:0,results:[]};
+    const report={
+      checked:articleReport.checked+pageReport.checked,
+      articles:articleReport.articles,
+      pages:pageReport.pages,
+      issueCount:articleReport.issueCount+pageReport.issueCount,
+      results:[...articleReport.results,...pageReport.results],
+      analysisByType:{articles:{...articleReport,analysisType:'article_on_page_seo'},pages:pageReport}
     };
-    await query(
-      `INSERT INTO analysis_runs(user_id,blog_id,result) VALUES($1,$2,$3)`,
-      [req.user.id, blogId, JSON.stringify(saved)]
-    );
-    await audit(req.user.id, 'professional_content_audit_completed', {
-      blogId, checked: report.checked, issueCount: report.issueCount, contentHash
+    const documents=[...articles.rows,...pages.rows];
+    const contentHash=sha256([contentType,...documents.map(item=>
+      [item.content_type,item.id,item.title,item.url,item.content_html,item.content_text].join('\u001f')
+    ).join('\u001e')].join('\u001d'));
+    const cached=await query(
+      \`SELECT result FROM analysis_runs WHERE user_id=$1 AND blog_id=$2 AND result->>'contentHash'=$3 ORDER BY id DESC LIMIT 1\`,
+      [req.user.id,blogId,contentHash]);
+    if(cached.rowCount&&cached.rows[0].result){res.setHeader('Cache-Control','no-store');return res.json({...cached.rows[0].result,cached:true});}
+    const saved={
+      blog:{id:owned.rows[0].id,name:owned.rows[0].name,url:owned.rows[0].url},
+      generatedAt:new Date().toISOString(),contentHash,contentType,
+      engine:'deterministic_professional_audit_v2',readOnly:true,...report
+    };
+    await query('INSERT INTO analysis_runs(user_id,blog_id,result) VALUES($1,$2,$3)',[req.user.id,blogId,JSON.stringify(saved)]);
+    await audit(req.user.id,'professional_content_audit_completed',{
+      blogId,contentType,checked:report.checked,issueCount:report.issueCount,contentHash
     });
-    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Cache-Control','no-store');
     return res.json(saved);
-  } catch (error) {
-    next(error);
-  }
+  }catch(error){next(error);}
 });
 
 
