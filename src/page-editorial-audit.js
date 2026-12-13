@@ -17,7 +17,8 @@ function roleFor(item){
  return 'general';
 }
 const ROLE_LABELS={privacy:'Política de privacidade',terms:'Termos e condições',disclaimer:'Aviso e transparência',about:'Página institucional',contact:'Página de contato',faq:'Perguntas frequentes',sitemap:'Mapa do site',general:'Página informativa'};
-export function analyzePageEditorialQuality(items=[]){
+export function analyzePageEditorialQuality(items=[], profile={}){
+ const profileContext={language:profile.language||'undetermined',niche:profile.niche||'undetermined',audience:profile.audience||'a confirmar',purpose:profile.purpose||'a confirmar',confirmedFields:Array.isArray(profile.confirmed_fields)?profile.confirmed_fields:[]};
  const pages=Array.isArray(items)?items:[];
  const results=[];
  const titleMap=new Map();
@@ -53,7 +54,7 @@ export function analyzePageEditorialQuality(items=[]){
   }
   const missingAlt=(html.match(/<img\\b(?![^>]*\\balt\\s*=)[^>]*>/gi)||[]);
   if(missingAlt.length)add('page_images_missing_alt','MÉDIA',missingAlt.length+' imagem(ns) sem atributo alt','Revise a finalidade de cada imagem e escreva texto alternativo somente quando ela transmitir informação. Alt vazio pode ser adequado para imagens decorativas.',missingAlt.slice(0,4).map(snippet=>({detail:'Imagem sem atributo alt',snippet:snippet.slice(0,450)})));
-  results.push({id:page.id,contentType:'page',role,roleLabel:ROLE_LABELS[role],title,url:page.url||'',wordCount:count,issueCount:issues.length,issues});
+  results.push({id:page.id,contentType:'page',role,roleLabel:ROLE_LABELS[role],title,url:page.url||'',wordCount:count,issueCount:issues.length,profileContext,issues});
  }
- return {checked:results.length,articles:0,pages:results.length,issueCount:results.reduce((sum,item)=>sum+item.issueCount,0),results,analysisType:'page_role_aware'};
+ return {checked:results.length,articles:0,pages:results.length,issueCount:results.reduce((sum,item)=>sum+item.issueCount,0),profileContext,results,analysisType:'page_role_aware'};
 }
