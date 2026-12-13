@@ -150,9 +150,9 @@
     const visible=findings.filter(x=>filter==='all'||(filter==='safe'?x.automatic:filter==='manual'?!x.automatic:filter==='high'?(x.priority==='high'||x.priority==='critical'):filter==='performance'?x.code.startsWith('pagespeed:'):filter==='seo'?x.sources.has('Auditoria SEO'):filter==='indexing'?(x.sources.has('Search Console')||x.area.toLowerCase().includes('index')):x.priority===filter));
     if(!visible.length){const empty=document.createElement('div');empty.className='empty';empty.textContent=findings.length?'Nenhum problema corresponde a este filtro.':'Não há achados salvos. Execute as auditorias SEO, Search Console e PageSpeed para preencher a central.';root.append(empty);}
     const displayed=showAllFindings?visible:visible.slice(0,5);
-    displayed.forEach(item=>{
+    displayed.forEach((item,index)=>{
       const card=document.createElement('article');card.className='issue';
-      if(window.BloggerIssueVisuals) window.BloggerIssueVisuals.mark(card,{id:item.key,state:'pending',label:'Problema pendente: '+item.title});
+      if(window.BloggerIssueVisuals && index<5) window.BloggerIssueVisuals.mark(card,{id:item.key,state:'pending',label:'Problema pendente: '+item.title,title:item.title,reason:item.reason,action:item.action,url:item.url,area:item.area,priority:item.priority});
       const head=document.createElement('div');head.className='issue-head';
       const check=document.createElement('input');check.type='checkbox';check.checked=selected.has(item.key);check.setAttribute('aria-label','Selecionar '+item.title);
       check.addEventListener('change',()=>{check.checked?selected.add(item.key):selected.delete(item.key);updateSelected();});
