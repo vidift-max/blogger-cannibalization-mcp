@@ -68,3 +68,19 @@ body{padding:0!important;margin:0!important;background:var(--bc-bg)!important;co
 .bc-subnav a{display:block;padding:8px 9px;border-radius:7px;color:#687078;text-decoration:none;font-size:12px;font-weight:600}
 .bc-subnav a:hover{background:#fff4eb;color:#bd5b13}
 @media(max-width:640px){.bc-subnav{margin-left:39px}}
+
+
+/* Navegação em duas áreas independentes, sempre em coluna. */
+.bc-sidebar>.bc-caption{margin-top:2px}
+.bc-nav[aria-label="Menu principal SEO Intelligence"],
+.bc-nav[aria-label="Painel integrado do Blogger"]{display:grid;grid-template-columns:minmax(0,1fr);gap:5px}
+.bc-nav[aria-label="Menu principal SEO Intelligence"]>a,
+.bc-nav[aria-label="Painel integrado do Blogger"]>a{width:100%;min-width:0}
+.bc-nav[aria-label="Painel integrado do Blogger"] a{font-size:13px}
+.bc-nav[aria-label="Painel integrado do Blogger"] .bc-nav-external{font-size:9px}
+.bc-subnav{grid-template-columns:minmax(0,1fr);width:auto}
+@media(max-width:640px){
+  .bc-sidebar{padding-top:16px;padding-bottom:24px}
+  .bc-nav[aria-label="Menu principal SEO Intelligence"],
+  .bc-nav[aria-label="Painel integrado do Blogger"]{gap:3px}
+}
