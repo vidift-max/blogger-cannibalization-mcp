@@ -94,7 +94,8 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
              EXISTS(SELECT 1 FROM schema_migrations WHERE filename='030_editorial_assets_per_blog.sql') AS editorial_assets_per_blog_ready,
              EXISTS(SELECT 1 FROM schema_migrations WHERE filename='031_editorial_auto_apply_queue.sql') AS editorial_auto_apply_queue_ready,
              EXISTS(SELECT 1 FROM schema_migrations WHERE filename='032_editorial_blog_profiles.sql') AS editorial_blog_profiles_ready,
-             EXISTS(SELECT 1 FROM schema_migrations WHERE filename='033_editorial_issue_states.sql') AS editorial_issue_states_ready`
+             EXISTS(SELECT 1 FROM schema_migrations WHERE filename='033_editorial_issue_states.sql') AS editorial_issue_states_ready,
+             EXISTS(SELECT 1 FROM schema_migrations WHERE filename='034_tenant_ownership_constraints.sql') AS tenant_ownership_constraints_ready`
         )
       : { rows: [{
           internal_page_labels_ready: false,
@@ -126,7 +127,8 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
           editorial_assets_per_blog_ready: false,
           editorial_auto_apply_queue_ready: false,
           editorial_blog_profiles_ready: false,
-          editorial_issue_states_ready: false
+          editorial_issue_states_ready: false,
+          tenant_ownership_constraints_ready: false
         }] };
     const internalPageLabelsReady = migration.rows[0]?.internal_page_labels_ready === true;
     const ga4PageviewsReady = migration.rows[0]?.ga4_pageviews_ready === true;
@@ -158,6 +160,7 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
     const editorialAutoApplyQueueReady = migration.rows[0]?.editorial_auto_apply_queue_ready === true;
     const editorialBlogProfilesReady = migration.rows[0]?.editorial_blog_profiles_ready === true;
     const editorialIssueStatesReady = migration.rows[0]?.editorial_issue_states_ready === true;
+    const tenantOwnershipConstraintsReady = migration.rows[0]?.tenant_ownership_constraints_ready === true;
     return res.json({
       authorized: true,
       proposalLifecycleReady,
@@ -191,7 +194,8 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
       editorialAutoApplyQueueReady,
       editorialBlogProfilesReady,
       editorialIssueStatesReady,
-      requiresAction: !proposalLifecycleReady || !internalPageLabelsReady || !ga4PageviewsReady || !searchConsoleIndexingReady || !searchConsoleInspectionErrorsReady || !onPageAuditRunsReady || !searchConsoleRedirectDiagnosticsReady || !indexingRecoveryReady || !indexingRemediationActionsReady || !pagespeedReportsReady || !proposalBackupIntegrityReady || !pagespeedBatchesReady || !pageProposalBackupsReady || !catalogSchemaReconciliationReady || !editorialDraftsReady || !editorialDraftAssetsReady || !editorialGlobalAssetLibraryReady || !editorialHtmlArchitectureReady || !editorialDraftArchitecturePinReady || !editorialHtmlArchitectureScopesReady || !editorialResearchSessionsReady || !editorialMediaAssetsReady || !editorialMcpOauthGrantsReady || !editorialMcpAuthorizationRequestsReady || !editorialSelectedBlogReady || !editorialDraftCssPositionReady || !editorialMediaSlotConfirmationReady || !editorialAssetsPerBlogReady || !editorialAutoApplyQueueReady || !editorialBlogProfilesReady || !editorialIssueStatesReady
+      tenantOwnershipConstraintsReady,
+      requiresAction: !proposalLifecycleReady || !internalPageLabelsReady || !ga4PageviewsReady || !searchConsoleIndexingReady || !searchConsoleInspectionErrorsReady || !onPageAuditRunsReady || !searchConsoleRedirectDiagnosticsReady || !indexingRecoveryReady || !indexingRemediationActionsReady || !pagespeedReportsReady || !proposalBackupIntegrityReady || !pagespeedBatchesReady || !pageProposalBackupsReady || !catalogSchemaReconciliationReady || !editorialDraftsReady || !editorialDraftAssetsReady || !editorialGlobalAssetLibraryReady || !editorialHtmlArchitectureReady || !editorialDraftArchitecturePinReady || !editorialHtmlArchitectureScopesReady || !editorialResearchSessionsReady || !editorialMediaAssetsReady || !editorialMcpOauthGrantsReady || !editorialMcpAuthorizationRequestsReady || !editorialSelectedBlogReady || !editorialDraftCssPositionReady || !editorialMediaSlotConfirmationReady || !editorialAssetsPerBlogReady || !editorialAutoApplyQueueReady || !editorialBlogProfilesReady || !editorialIssueStatesReady || !tenantOwnershipConstraintsReady
     });
   } catch (error) {
     next(error);
