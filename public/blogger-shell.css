@@ -108,3 +108,31 @@ body{padding:0!important;margin:0!important;background:var(--bc-bg)!important;co
 .bc-blogger-login-button:hover{background:#d96716}
 .bc-blogger-login-button:focus-visible{outline:3px solid #175cd3;outline-offset:3px}
 .bc-blogger-login-help{margin:8px 1px 0;color:#76543c;font-size:11px;line-height:1.45}
+
+/* Internal Blogger workspace */
+.bc-nav a.bc-native-active{background:#fff0e4;color:#b95510}
+.bc-native-panel,.bc-native-header,.bc-native-item,.bc-native-stat{background:#fff;border:1px solid var(--bc-line);border-radius:14px}
+.bc-native-header{padding:22px 24px;margin:4px 0 18px}
+.bc-native-eyebrow{font-size:10px;letter-spacing:.14em;font-weight:800;color:#b85a17}
+.bc-native-header h1{font-size:clamp(23px,3vw,30px);margin:8px 0;color:#202124}
+.bc-native-subtitle{color:#687078;margin:0;line-height:1.55}
+.bc-native-meta{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.bc-native-meta span,.bc-native-status{background:#f4f5f6;border-radius:20px;padding:6px 10px;color:#555d65;font-size:12px}
+.bc-native-list{display:grid;gap:12px}
+.bc-native-item{padding:17px 19px;min-width:0}
+.bc-native-item-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.bc-native-item h3{font-size:16px;margin:0 0 8px;overflow-wrap:anywhere}
+.bc-native-status{white-space:nowrap}
+.bc-native-excerpt,.bc-native-byline,.bc-native-date,.bc-native-labels{font-size:13px;line-height:1.6;color:#5e666e;overflow-wrap:anywhere}
+.bc-native-item-link{display:inline-block;color:#b95510;font-size:13px;font-weight:700;margin-top:6px}
+.bc-native-empty,.bc-native-warning,.bc-native-note{padding:16px;border-radius:10px;background:#fff8f1;color:#6c4a31;line-height:1.55}
+.bc-native-message{padding:24px;margin:4px 0}
+.bc-native-message h2{margin:0 0 8px;font-size:20px}
+.bc-native-message p{margin:0;line-height:1.6;color:#5d646b}
+.bc-native-error{border-color:#f2b8b5;background:#fffafa}
+.bc-native-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.bc-native-stat{padding:20px;display:grid;gap:12px;color:#687078}
+.bc-native-stat strong{font-size:28px;color:#202124}
+.bc-native-setting{padding:8px 0;border-bottom:1px solid #edf0f2;overflow-wrap:anywhere}
+.bc-native-muted{font-size:13px;color:#687078;margin:7px 0}
+@media(max-width:640px){.bc-native-header{padding:18px}.bc-native-item{padding:15px}.bc-native-item-top{display:block}.bc-native-status{display:inline-block;margin:4px 0}}
