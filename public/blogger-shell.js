@@ -69,7 +69,7 @@
     const label=items.find(item=>item.match(path))?.label||
       nativeItems.find(item=>item.match?.(path))?.label||
       (path==='/blogger-settings.html'?'Configurações originais':path==='/corrections-center.html'?'Central Editorial':path==='/editorial-create.html'?'Criação de conteúdo':'Painel Blogger');
-    top.innerHTML='<button class="bc-menu" type="button" aria-label="Abrir menu" aria-expanded="false">☰</button><div class="bc-context"><strong>'+label+'</strong><br>Central editorial Blogger</div><div class="bc-context">SEO Intelligence</div>';
+    top.innerHTML='<button class="bc-menu" type="button" aria-label="Abrir menu com painel Blogger original" aria-expanded="false">☰ Menu</button><div class="bc-context"><strong>'+label+'</strong><br>Central editorial Blogger</div><div class="bc-context">SEO Intelligence</div>';
     const area=document.createElement('div');
     area.className='bc-content';
     content.parentNode.insertBefore(shell,content);
@@ -127,12 +127,12 @@
     const closeMenu=()=>{
       shell.classList.remove('bc-menu-open');
       menu.setAttribute('aria-expanded','false');
-      menu.setAttribute('aria-label','Abrir menu');
+      menu.setAttribute('aria-label','Abrir menu com painel Blogger original');
     };
     menu.addEventListener('click',()=>{
       const open=shell.classList.toggle('bc-menu-open');
       menu.setAttribute('aria-expanded',String(open));
-      menu.setAttribute('aria-label',open?'Fechar menu':'Abrir menu');
+      menu.setAttribute('aria-label',open?'Fechar menu':'Abrir menu com painel Blogger original');
     });
     sidebar.querySelectorAll('.bc-nav a').forEach(link=>{
       link.addEventListener('click',event=>{
