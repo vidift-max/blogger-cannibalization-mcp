@@ -18,6 +18,7 @@ test('existing five workspace areas remain above a separated Blogger-native sect
   }
   for (const label of ['Criação com Claude','Biblioteca de arquiteturas','Histórico de rascunhos']) assert.ok(shell.includes(label), 'missing Editorial Central submenu: '+label);
   assert.ok(shell.includes('/corrections-center.html'));
+  assert.ok(shell.includes("path==='/editorial-create.html'?'Criação com Claude'"));
   assert.ok(shell.includes('/api/integrations/corrections/blogs'));
   assert.ok(!shell.includes("fetch('/api/blogs'"), 'navigation must not refresh the full Blogger account catalog');
   assert.ok(shell.includes('data.selectedBlogId'));
