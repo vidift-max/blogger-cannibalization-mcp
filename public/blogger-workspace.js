@@ -217,6 +217,12 @@
             ? 'A autorização do Google expirou. Reconecte sua conta Google pela plataforma.'
             : 'Não foi possível carregar esta área. Nenhum conteúdo do Blogger foi alterado.'
         ), 'error');
+        if (error.status === 403 || error.message === 'blogger_authorization_expired') {
+          const connect = el('button', 'bc-native-connect', 'Conectar / renovar Google uma única vez');
+          connect.type = 'button';
+          connect.addEventListener('click', () => window.location.assign('/api/auth/google'));
+          area.querySelector('.bc-native-message')?.append(connect);
+        }
       }
     };
 
