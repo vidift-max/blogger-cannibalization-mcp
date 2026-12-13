@@ -3884,7 +3884,7 @@ router.post('/editorial/html-architecture', currentUser, requireCsrf, async (req
   } finally { client?.release(); }
 });
 
-// Shared account-wide CSS/JavaScript library. Source remains inert; no execution or Blogger write occurs here.
+// Reusable CSS/JavaScript library scoped to the active Blogger. Source remains inert; no execution or Blogger write occurs here.
 router.get('/editorial/asset-library', currentUser, async (req, res, next) => {
   try {
     const schema = await query("SELECT to_regclass('public.editorial_asset_library_versions') IS NOT NULL AS ready");
