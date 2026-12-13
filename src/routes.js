@@ -2945,9 +2945,11 @@ router.get(
   async (req, res, next) => {
     try {
       const owned = await query(
-        `SELECT blogger_blog_id, name, url
-         FROM blogs
-         WHERE id=$1 AND user_id=$2`,
+        `SELECT b.blogger_blog_id, b.name, b.url
+         FROM blogs b
+         JOIN editorial_selected_blogs selected
+           ON selected.user_id=b.user_id AND selected.blog_id=b.id
+         WHERE b.id=$1 AND b.user_id=$2`,
         [
           req.params.blogId,
           req.user.id
