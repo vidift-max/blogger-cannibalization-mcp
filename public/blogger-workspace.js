@@ -153,7 +153,7 @@
           let publicUrl;
           try {
             const parsed = new URL(blog?.url || '');
-            if (!['https:', 'http:'].includes(parsed.protocol)) throw new Error('invalid_blog_url');
+            if (parsed.protocol !== 'https:') throw new Error('invalid_blog_url');
             publicUrl = parsed.href;
           } catch { throw Object.assign(new Error('selected_blog_required'), { status: 409 }); }
           clear();
