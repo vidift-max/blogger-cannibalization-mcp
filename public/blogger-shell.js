@@ -33,14 +33,14 @@
         submenu:[['/settings.html','Preferências e integrações'],['/blog-profile.html','Perfil global do blog'],['/blogger-settings.html','Configurações do Blogger']]}
     ];
     const nativeItems = [
-      {href:'/articles.html',label:'Artigos',icon:'▤',match:p=>p==='/articles.html',hint:'Gerencia os artigos do blog ativo dentro da plataforma.'},
+      {href:'/articles.html',label:'Artigos (Blogger)',icon:'▤',match:p=>p==='/articles.html',hint:'Gerencia os artigos do blog ativo dentro da plataforma.'},
       {href:'/articles.html#bloggerViews',label:'Estatísticas',icon:'▥',match:p=>p==='/articles.html'&&location.hash==='#bloggerViews',hint:'Exibe as visualizações do blog ativo.'},
       {href:'https://www.blogger.com/',label:'Comentários',icon:'▤',external:true,bloggerRoute:'comments',hint:'Abre os comentários do Blogger selecionado.'},
       {href:'https://www.blogger.com/',label:'Ganhos',icon:'＄',external:true,bloggerRoute:'earnings',hint:'Abre a área de ganhos do Blogger selecionado.'},
-      {href:'/pages.html',label:'Páginas',icon:'▧',match:p=>p==='/pages.html',hint:'Gerencia as páginas do blog ativo dentro da plataforma.'},
+      {href:'/pages.html',label:'Páginas (Blogger)',icon:'▧',match:p=>p==='/pages.html',hint:'Gerencia as páginas do blog ativo dentro da plataforma.'},
       {href:'https://www.blogger.com/',label:'Esquema e gadgets',icon:'▦',external:true,bloggerRoute:'layout',hint:'Abre o esquema e os gadgets do Blogger selecionado.'},
-      {href:'https://www.blogger.com/',label:'Tema',icon:'◈',external:true,bloggerRoute:'theme',hint:'Abre a área de temas do Blogger selecionado.'},
-      {href:'https://www.blogger.com/',label:'Configurações do Blogger',icon:'⚙',external:true,bloggerRoute:'settings',hint:'Abre as configurações originais do Blogger selecionado.'},
+      {href:'https://www.blogger.com/',label:'Tema (Blogger)',icon:'◈',external:true,bloggerRoute:'theme',hint:'Abre a área de temas do Blogger selecionado.'},
+      {href:'https://www.blogger.com/',label:'Configurações originais',icon:'⚙',external:true,bloggerRoute:'settings',hint:'Abre as configurações originais do Blogger selecionado.'},
       {href:'https://www.blogger.com/',label:'HTML/XML raiz',icon:'&lt;/&gt;',external:true,bloggerRoute:'theme-html',hint:'Abre o editor de tema HTML/XML do Blogger selecionado.'},
       {href:'#',label:'Ver blog',icon:'↗',activeBlog:true}
     ];
