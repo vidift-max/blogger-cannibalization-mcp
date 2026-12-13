@@ -15,7 +15,8 @@
       layout: { title: 'Esquema e gadgets', unavailable: 'A API oficial do Blogger não oferece leitura e edição completas do Layout e dos gadgets. Nenhuma alteração foi feita.' },
       theme: { title: 'Tema', unavailable: 'A API oficial não oferece a administração completa do Tema neste módulo. A auditoria de tema disponível na plataforma continua separada.' },
       'theme-html': { title: 'HTML/XML raiz', unavailable: 'O editor HTML/XML raiz não é exposto pela API oficial. Por segurança, esta área não tenta modificar o tema.' },
-      settings: { title: 'Configurações', endpoint: 'settings' }
+      settings: { title: 'Configurações', endpoint: 'settings' },
+      'view-blog': { title: 'Ver blog', endpoint: 'blog' }
     };
     const csrf = () => {
       const part = document.cookie.split('; ').find(value => value.startsWith('csrf='));
@@ -146,7 +147,30 @@
       }
       message(config.title, 'Carregando dados do blog selecionado…');
       try {
-        if (config.endpoint === 'stats' || config.endpoint === 'settings') {
+        if (config.endpoint === 'blog') {
+          const selected = await api('/api/integrations/corrections/blogs');
+          const blog = (selected.blogs || []).find(item => String(item.id) === String(selected.selectedBlogId || ''));
+          let publicUrl;
+          try {
+            const parsed = new URL(blog?.url || '');
+            if (!['https:', 'http:'].includes(parsed.protocol)) throw new Error('invalid_blog_url');
+            publicUrl = parsed.href;
+          } catch { throw Object.assign(new Error('selected_blog_required'), { status: 409 }); }
+          clear();
+          const header = el('section', 'bc-native-header');
+          header.append(el('div', 'bc-native-eyebrow', 'PRÉ-VISUALIZAÇÃO INTERNA'));
+          header.append(el('h1', '', 'Ver blog'));
+          header.append(el('p', 'bc-native-subtitle', (blog.name || 'Blog selecionado') + ' · Pré-visualização dentro da plataforma'));
+          const frame = document.createElement('iframe');
+          frame.className = 'bc-native-blog-frame';
+          frame.title = 'Pré-visualização do blog ' + (blog.name || '');
+          frame.src = publicUrl;
+          frame.loading = 'lazy';
+          frame.referrerPolicy = 'no-referrer';
+          frame.setAttribute('sandbox', 'allow-scripts allow-forms allow-popups');
+          frame.setAttribute('allow', 'fullscreen');
+          area.append(header, frame, el('p', 'bc-native-note', 'O blog é exibido em uma área isolada. Se o próprio site bloquear incorporação por política de segurança, o navegador poderá impedir a pré-visualização; a plataforma não contorna essa proteção.'));
+        } else if (config.endpoint === 'stats' || config.endpoint === 'settings') {
           const selected = await api('/api/integrations/corrections/blogs');
           const blogId = String(selected.selectedBlogId || '');
           if (!blogId) throw Object.assign(new Error('selected_blog_required'), { status: 409 });
