@@ -1812,6 +1812,7 @@ router.post('/editorial/validate-claude-response', currentUser, requireCsrf, asy
          LEFT JOIN editorial_asset_library_versions a
            ON a.id=d.asset_library_version_id AND a.user_id=d.user_id
          WHERE d.id=$1 AND d.user_id=$2
+         AND d.blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$2 LIMIT 1)
           AND d.blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$2 LIMIT 1)
          AND d.blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$2 LIMIT 1)`,
         [draftId, req.user.id]
@@ -1897,6 +1898,14 @@ router.post('/editorial/drafts', currentUser, requireCsrf, async (req, res, next
     if (!selected.rowCount) {
       await client.query('ROLLBACK'); transactionOpen = false;
       return res.status(404).json({ error: 'blog_not_found' });
+    }
+    const activeSelection = await client.query(
+      'SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$1 LIMIT 1 FOR SHARE',
+      [req.user.id]
+    );
+    if (!activeSelection.rowCount || String(activeSelection.rows[0].blog_id) !== String(blogId)) {
+      await client.query('ROLLBACK'); transactionOpen = false;
+      return res.status(409).json({ error: 'editorial_blog_not_active', message: 'Selecione este Blogger como ativo antes de salvar o rascunho.' });
     }
     const requestedLibraryVersionId = req.body?.assetLibraryVersionId == null ? null : parsePositiveBigIntId(req.body.assetLibraryVersionId);
     if (req.body?.assetLibraryVersionId != null && !requestedLibraryVersionId) {
@@ -1990,7 +1999,7 @@ router.put('/editorial/drafts/:id', currentUser, requireCsrf, async (req, res, n
     await client.query('BEGIN');
     transactionOpen = true;
     const owned = await client.query(
-      "SELECT id,blog_id,asset_library_version_id,html_architecture_version_id FROM editorial_drafts WHERE id=$1 AND user_id=$2 AND status='draft' FOR UPDATE",
+      "SELECT id,blog_id,asset_library_version_id,html_architecture_version_id FROM editorial_drafts WHERE id=$1 AND user_id=$2 AND status='draft' AND blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$2 LIMIT 1) FOR UPDATE",
       [id, req.user.id]
     );
     if (!owned.rowCount) {
@@ -2058,6 +2067,7 @@ router.get('/editorial/drafts', currentUser, async (req, res, next) => {
               d.created_at,d.updated_at
        FROM editorial_drafts d JOIN blogs b ON b.id=d.blog_id AND b.user_id=d.user_id
        WHERE d.user_id=$1 AND d.status='draft'
+         AND d.blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$1 LIMIT 1)
        ORDER BY d.updated_at DESC,d.id DESC LIMIT 100`,
       [req.user.id]
     );
@@ -2076,6 +2086,9 @@ router.get('/editorial/drafts/:id/versions', currentUser, async (req, res, next)
        FROM editorial_draft_versions v
        JOIN editorial_drafts d ON d.id=v.draft_id AND d.user_id=v.user_id
        WHERE v.draft_id=$1 AND v.user_id=$2
+         AND EXISTS (SELECT 1 FROM editorial_drafts d
+                     WHERE d.id=v.draft_id AND d.user_id=$2
+                       AND d.blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$2 LIMIT 1))
        ORDER BY v.version_no DESC LIMIT 50`,
       [id, req.user.id]
     );
@@ -2128,8 +2141,8 @@ router.get('/editorial/drafts/:id/export', currentUser, async (req, res, next) =
       const pinnedArchitecture = await query(
         `SELECT id,version_no,content_type,structure,inventory
          FROM editorial_html_architecture_versions
-         WHERE id=$1 AND user_id=$2`,
-        [draft.html_architecture_version_id, req.user.id]
+         WHERE id=$1 AND user_id=$2 AND blog_id=$3`,
+        [draft.html_architecture_version_id, req.user.id, draft.blog_id]
       );
       if (!pinnedArchitecture.rowCount) return res.status(409).json({ error: 'pinned_html_architecture_unavailable' });
       architecture = pinnedArchitecture.rows[0];
