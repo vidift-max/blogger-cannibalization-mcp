@@ -2327,7 +2327,7 @@ router.get('/catalog', currentUser, async (req, res, next) => {
 router.get('/integrations/corrections/blogs', currentUser, async (req, res, next) => {
   try {
     const result = await query(
-      `SELECT b.id,b.name,b.url
+      `SELECT b.id,b.name,b.url,b.blogger_blog_id
        FROM editorial_selected_blogs selected
        JOIN blogs b ON b.id=selected.blog_id AND b.user_id=selected.user_id
        WHERE selected.user_id=$1
