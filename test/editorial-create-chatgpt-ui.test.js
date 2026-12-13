@@ -251,8 +251,11 @@ test('ChatGPT research prompts and pasted results are persisted in private per-B
   assert.match(script, /loadResearchSessionHistory/);
   assert.match(script, /chatgptResult: researchContext/);
   assert.match(script, /claudePrompt: pkg\.prompt_for_claude/);
-  assert.match(routes, /WHERE user_id=\$1 AND blog_id=\$2 ORDER BY updated_at DESC LIMIT 30/);
-  assert.match(routes, /WHERE id=\$4 AND user_id=\$5 AND blog_id=\$6 RETURNING id::text,status,updated_at/);
+  assert.match(routes, /WHERE user_id=\$1 AND blog_id=\$2/);
+  assert.match(routes, /blog_id=\(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=\$1 LIMIT 1\)/);
+  assert.match(routes, /WHERE id=\$4 AND user_id=\$5 AND blog_id=\$6/);
+  assert.match(routes, /RETURNING id::text,status,updated_at/);
+  assert.match(routes, /editorial_blog_not_active/);
   assert.match(migration, /REFERENCES app_users\(id\)/);
   assert.match(migration, /REFERENCES blogs\(id\)/);
   assert.match(migration, /chatgpt_prompt TEXT NOT NULL/);
@@ -264,7 +267,8 @@ test('ChatGPT research prompts and pasted results are persisted in private per-B
 test('research session updates require the same selected Blogger and stale Claude briefs cannot be copied', async () => {
   const routes = await readFile(new URL('../src/routes.js', import.meta.url), 'utf8');
   const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
-  assert.ok(routes.includes('WHERE id=$4 AND user_id=$5 AND blog_id=$6 RETURNING id::text,status,updated_at'));
+  assert.ok(routes.includes('WHERE id=$4 AND user_id=$5 AND blog_id=$6'));
+  assert.ok(routes.includes('AND blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$5 LIMIT 1)'));
   assert.ok(script.includes("blogId: $('blogSelect').value"));
   assert.ok(script.includes('researchIsInClaudeBrief'));
   assert.ok(script.includes("research === claudeBriefResearchSnapshot"));
@@ -283,7 +287,8 @@ test('saved research can be reopened only under the selected Blogger', async () 
   assert.ok(script.includes('session.chatgpt_result'));
   assert.ok(script.includes('session.claude_prompt'));
   assert.ok(script.includes("String(session.blog_id) !== String(blogId)"));
-  assert.ok(routes.includes('WHERE id=$1 AND user_id=$2 AND blog_id=$3 LIMIT 1'));
+  assert.ok(routes.includes('WHERE id=$1 AND user_id=$2 AND blog_id=$3'));
+  assert.ok(routes.includes('AND blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$2 LIMIT 1)'));
   assert.ok(routes.includes('chatgpt_prompt,chatgpt_result,claude_prompt'));
 });
 
