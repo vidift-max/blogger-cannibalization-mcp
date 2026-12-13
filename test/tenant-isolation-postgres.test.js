@@ -54,7 +54,33 @@ test('PostgreSQL isolates Blogger catalog and reusable HTML architecture by user
       'editorial_mcp_request_blog_owner_fk',
       'editorial_auto_apply_blog_owner_fk',
       'editorial_blog_profiles_blog_owner_fk',
-      'editorial_issue_states_blog_owner_fk'
+      'editorial_issue_states_blog_owner_fk',
+      'posts_blog_owner_fk',
+      'pages_blog_owner_fk',
+      'post_backups_post_owner_fk',
+      'page_backups_page_owner_fk',
+      'analysis_runs_blog_owner_fk',
+      'sync_runs_blog_owner_fk',
+      'correction_batches_blog_owner_fk',
+      'correction_batch_items_batch_owner_fk',
+      'correction_batch_items_post_owner_fk',
+      'correction_batch_items_proposal_owner_fk',
+      'indexing_remediation_blog_owner_fk',
+      'ga4_pageview_cache_blog_owner_fk',
+      'search_console_inspections_blog_owner_fk',
+      'on_page_audit_runs_blog_owner_fk',
+      'search_console_redirect_blog_owner_fk',
+      'indexing_recovery_settings_blog_owner_fk',
+      'indexing_recovery_runs_blog_owner_fk',
+      'pagespeed_reports_blog_owner_fk',
+      'pagespeed_batches_blog_owner_fk',
+      'pagespeed_batch_items_batch_owner_fk',
+      'pagespeed_batch_items_report_owner_fk',
+      'editorial_research_sessions_blog_owner_fk',
+      'editorial_drafts_blog_owner_fk',
+      'editorial_draft_versions_draft_owner_fk',
+      'editorial_drafts_asset_library_owner_fk',
+      'editorial_drafts_architecture_owner_fk'
     ]) {
       assert.ok(enforcedOwnership.has(constraint),
         'database must enforce tenant ownership through ' + constraint);
@@ -122,6 +148,55 @@ test('PostgreSQL isolates Blogger catalog and reusable HTML architecture by user
         (93001, 71001, 81001, 'page-a1', 'A private page'),
         (94001, 71002, 82001, 'page-b1', 'B private page')
     `);
+    // Deliberately attempt cross-tenant ownership mismatches. The database,
+    // not only route-level WHERE clauses, must reject every write.
+    await assert.rejects(
+      client.query(`INSERT INTO posts(user_id,blog_id,blogger_post_id,title)
+        VALUES(71001,82001,'cross-tenant-post','must be rejected')`),
+      /foreign key/i
+    );
+    await assert.rejects(
+      client.query(`INSERT INTO pages(user_id,blog_id,blogger_page_id,title)
+        VALUES(71001,82001,'cross-tenant-page','must be rejected')`),
+      /foreign key/i
+    );
+    await assert.rejects(
+      client.query(`INSERT INTO analysis_runs(user_id,blog_id,result)
+        VALUES(71001,82001,'{}'::jsonb)`),
+      /foreign key/i
+    );
+    await assert.rejects(
+      client.query(`INSERT INTO post_backups(user_id,post_id,previous_html,proposed_html)
+        VALUES(71001,92001,'original','proposal')`),
+      /foreign key/i
+    );
+    await assert.rejects(
+      client.query(`INSERT INTO page_backups(user_id,page_id,previous_html,proposed_html,
+        previous_html_sha256,proposed_html_sha256)
+        VALUES(71001,94001,'original','proposal',repeat('a',64),repeat('b',64))`),
+      /foreign key/i
+    );
+    await assert.rejects(
+      client.query(`INSERT INTO correction_batches(user_id,blog_id,name)
+        VALUES(71001,82001,'cross-tenant batch')`),
+      /foreign key/i
+    );
+    await assert.rejects(
+      client.query(`INSERT INTO editorial_drafts(user_id,blog_id,content_type,title,content_json,rendered_html)
+        VALUES(71001,82001,'article','cross-tenant draft','{}'::jsonb,'<p>private</p>')`),
+      /foreign key/i
+    );
+    await assert.rejects(
+      client.query(`INSERT INTO search_console_inspections(user_id,blog_id,url,site_url)
+        VALUES(71001,82001,'https://b-one.example.invalid/x','https://b-one.example.invalid/')`),
+      /foreign key/i
+    );
+    await assert.rejects(
+      client.query(`INSERT INTO pagespeed_batches(user_id,blog_id,total_items)
+        VALUES(71001,82001,1)`),
+      /foreign key/i
+    );
+
     await client.query(`
       INSERT INTO editorial_html_architecture_versions
         (id, user_id, blog_id, version_no, content_type, structure, structure_sha256, is_active)
