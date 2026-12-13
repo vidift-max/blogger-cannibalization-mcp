@@ -81,6 +81,7 @@ test('page auto-apply runs a second page-only editorial audit before declaring t
  assert.match(html,/api\('\/audit\/latest/);
  assert.match(html,/Todos os alertas desta auditoria foram resolvidos/);
  assert.match(html,/watchPageAutoApply/);
+ assert.match(html,/\['pending','applying'\]\.includes\(p\.status\)/);
  assert.match(html,/latest\.status==='applied'/);
  assert.match(html,/sem confirmação editorial verde/);
 });
