@@ -37,3 +37,11 @@ test('Blogger sign-in flow detects the first return to the app tab exactly once'
   assert.ok(shell.includes('Ao voltar para esta aba, ela reconhecerá seu retorno uma vez'));
   assert.ok(shell.includes('Browsers do not expose Blogger\'s cross-origin sign-in state'));
 });
+test('login window is closed when the user returns to the app tab', async () => {
+  const shell = await read('../public/blogger-shell.js');
+  assert.ok(shell.includes('let bloggerLoginWindow=null'));
+  assert.ok(shell.includes('if(bloggerLoginWindow && !bloggerLoginWindow.closed) bloggerLoginWindow.close()'));
+  assert.ok(shell.includes('bloggerLoginWindow=opened'));
+  assert.ok(shell.includes('A janela de login foi fechada quando o navegador permitiu'));
+  assert.ok(shell.includes('Google sign-in state itself is cross-origin'));
+});
