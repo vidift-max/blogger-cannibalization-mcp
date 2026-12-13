@@ -31,7 +31,7 @@
       {href:'#',label:'Esquema e gadgets',icon:'▦',external:true,bloggerRoute:'layout',hint:'Abre o esquema e os gadgets do Blogger selecionado.'},
       {href:'#',label:'Tema',icon:'◈',external:true,bloggerRoute:'theme',hint:'Abre os temas do Blogger selecionado.',submenu:[{href:'#',label:'HTML/XML raiz',icon:'&lt;/&gt;',external:true,bloggerRoute:'theme-html',hint:'Abre o editor HTML/XML dentro da área Tema.'}]},
       {href:'#',label:'Configurações',icon:'⚙',external:true,bloggerRoute:'settings',hint:'Abre as configurações originais do Blogger selecionado.'},
-      {href:'#',label:'Ver blog',icon:'↗',activeBlog:true}
+      {href:'#',label:'Ver blog',icon:'↗',activeBlog:true,bloggerRoute:'view-blog'}
     ];
     const shell=document.createElement('div');
     shell.className='bc-shell';
@@ -45,12 +45,12 @@
       issueCount = list.reduce((sum, article) => sum + (Array.isArray(article.problems) ? article.problems.length : 0), 0);
     } catch {}
     const linkMarkup = item => {
-      const external = item.external ? ' data-bc-original-link aria-disabled="true"' : '';
+      const external = (item.external || item.activeBlog) ? ' data-bc-internal-link' : '';
       const active = item.activeBlog ? ' data-bc-active-blog aria-disabled="true"' : '';
       const current = item.match && item.match(path) ? ' aria-current="page"' : '';
       const route = item.bloggerRoute ? ' data-bc-blogger-route="'+item.bloggerRoute+'"' : '';
       const title = item.hint ? ' title="'+item.hint+'"' : '';
-      const suffix = item.external ? '<small class="bc-nav-external">Blogger ↗</small>' : '';
+      const suffix = item.external ? '<small class="bc-nav-external">Interno</small>' : '';
       const count = item.label.startsWith('Artigos')&&issueCount ? '<span class="bc-alert-count" aria-label="'+issueCount+' alertas">'+issueCount+'</span>' : '';
       return '<a href="'+item.href+'"'+external+active+current+route+title+'><span class="bc-nav-icon">'+item.icon+'</span><span>'+item.label+'</span>'+suffix+count+'</a>';
     };
@@ -64,12 +64,11 @@
       '</nav><div class="bc-nav-divider" role="separator"></div>'+
       '<div class="bc-caption">Painel Blogger original</div>'+
       '<div class="bc-blogger-login">'+
-        '<button type="button" class="bc-blogger-login-button" data-bc-blogger-login>Entrar no Blogger</button>'+
-        '<p class="bc-blogger-login-help" data-bc-blogger-login-status role="status" aria-live="polite">Entre uma vez no Google por esta opção. Depois, volte a esta aba para usar todos os menus originais.</p>'+
+        '<p class="bc-blogger-login-help" role="status">Conecte sua conta Google à plataforma uma única vez. Depois, os menus consultam o blog selecionado aqui, sem pedir um novo login a cada clique.</p>'+
       '</div>'+
       '<nav class="bc-nav" aria-label="Áreas originais do Blogger">'+nativeItems.map(item=>linkMarkup(item)+(item.submenu?'<div class="bc-subnav" aria-label="Opções de '+item.label+'">'+item.submenu.map(linkMarkup).join('')+'</div>':'')).join('')+'</nav>'+
       '<div class="bc-nav-divider" role="separator"></div>'+
-      '<div class="bc-sidebar-note">Use este painel para consultar e conferir o estado real do blog no Blogger. Diagnósticos, propostas e correções ficam no Blogger SEO Intelligence. Os atalhos oficiais reutilizam a mesma aba do Blogger para evitar novos logins a cada clique.</div>';
+      '<div class="bc-sidebar-note">Conteúdo real do blog selecionado, exibido nesta área de trabalho por meio da API oficial. Esta primeira versão é somente leitura; áreas não oferecidas pela API ficam identificadas como indisponíveis.</div>';
     const workspace=document.createElement('div');
     workspace.className='bc-workspace';
     const top=document.createElement('div');
@@ -102,20 +101,11 @@
             if(parsed.protocol==='https:'||parsed.protocol==='http:') publicUrl=parsed.href;
           } catch {}
           if(publicUrl){
-            const bloggerId=String(blog?.blogger_blog_id||'');
-            if(/^\d+$/.test(bloggerId)){
-              const routes={
-                posts:'posts',pages:'pages',stats:'stats/week',comments:'comments',
-                earnings:'earnings',layout:'layout',theme:'themes',settings:'settings','theme-html':'themes/edit'
-              };
-              document.querySelectorAll('[data-bc-blogger-route]').forEach(link=>{
-                const route=routes[link.dataset.bcBloggerRoute];
-                if(route){link.href='https://www.blogger.com/blog/'+route+'/'+encodeURIComponent(bloggerId);link.removeAttribute('aria-disabled');}
-              });
-            }
-            activeBlogLink.href=publicUrl;
+            // Native Blogger menu entries remain internal links. Never rewrite
+            // them to blogger.com; the workspace controller owns navigation.
+            activeBlogLink.href='#';
             activeBlogLink.removeAttribute('aria-disabled');
-            activeBlogLink.title='Abrir '+(blog.name||'o blog')+' na aba do Blogger';
+            activeBlogLink.title='Exibir '+(blog.name||'o blog')+' dentro da área de trabalho';
             const profileCsrf=()=>{const item=document.cookie.split('; ').find(value=>value.startsWith('csrf='));return item?decodeURIComponent(item.slice(5)):'';};
             const profileRequest=async(url,options={})=>{
               const headers={...(options.headers||{})};
@@ -164,72 +154,15 @@
         window.location.assign(destination.href);
       });
     }
-    // One explicit entry point authenticates on Blogger's home/dashboard.
-    // Keep this app tab open so the user can return to the complete native menu.
-    const bloggerLoginButton=sidebar.querySelector('[data-bc-blogger-login]');
-    const bloggerLoginStatus=sidebar.querySelector('[data-bc-blogger-login-status]');
-    let bloggerLoginPendingReturn=false;
-    let bloggerLoginReturnHandled=false;
-    let bloggerLoginWindow=null;
-    const detectBloggerReturn=()=>{
-      if(!bloggerLoginPendingReturn || bloggerLoginReturnHandled || document.visibilityState==='hidden') return;
-      bloggerLoginReturnHandled=true;
-      bloggerLoginPendingReturn=false;
-      // Returning to the app is not proof of authentication. Keep the exact
-      // Blogger window alive so every native menu uses the same signed-in context.
-      sidebar.dataset.bcBloggerLoginReturned='true';
-      if(bloggerLoginStatus) bloggerLoginStatus.textContent='Você voltou à plataforma. A janela do Blogger continua aberta. Toque em qualquer menu original; ele será carregado nessa mesma janela, mantendo a sessão do Google.';
-    };
-    // Browsers do not expose Blogger's cross-origin sign-in state. Detect the
-    // user's first return to this tab instead of guessing or forcing a redirect.
-    document.addEventListener('visibilitychange',()=>{
-      if(document.visibilityState==='visible') detectBloggerReturn();
-    });
-    window.addEventListener('focus',detectBloggerReturn);
-    bloggerLoginButton?.addEventListener('click',()=>{
-      bloggerLoginPendingReturn=true;
-      bloggerLoginReturnHandled=false;
-      delete sidebar.dataset.bcBloggerLoginReturned;
-      const opened=window.open('https://www.blogger.com/','bloggerOriginal','popup=yes,width=1100,height=800,resizable=yes,scrollbars=yes');
-      if(opened){
-        bloggerLoginWindow=opened;
-        try{opened.opener=null;}catch{}
-        if(bloggerLoginStatus) bloggerLoginStatus.textContent='Faça login normalmente no Google/Blogger. Não feche essa janela: volte à plataforma e escolha um menu; ele será aberto na mesma janela e na mesma sessão.';
-      }else{
-        bloggerLoginPendingReturn=false;
-        if(bloggerLoginStatus) bloggerLoginStatus.textContent='O navegador bloqueou a nova aba. Permita pop-ups para este site e toque novamente em Entrar no Blogger.';
-      }
-    });
-    // Keep and navigate the same WindowProxy used for sign-in. This avoids
-    // closing the authenticated context and then creating a fresh login flow.
-    const navigateBloggerWindow=destination=>{
-      try {
-        if(bloggerLoginWindow && !bloggerLoginWindow.closed){
-          bloggerLoginWindow.location.href=destination;
-          bloggerLoginWindow.focus();
-          return true;
-        }
-      } catch {}
-      const opened=window.open(destination,'bloggerOriginal','popup=yes,width=1100,height=800,resizable=yes,scrollbars=yes');
-      if(opened){
-        bloggerLoginWindow=opened;
-        try{opened.opener=null;}catch{}
-        return true;
-      }
-      return false;
-    };
-    sidebar.querySelectorAll('[data-bc-original-link], [data-bc-active-blog]').forEach(link=>{
-      link.addEventListener('click',event=>{
-        if(link.getAttribute('aria-disabled')==='true' || !link.href || link.getAttribute('href')==='#'){
-          event.preventDefault();
-          return;
-        }
-        event.preventDefault();
-        if(!navigateBloggerWindow(link.href) && bloggerLoginStatus){
-          bloggerLoginStatus.textContent='O navegador bloqueou a abertura do Blogger. Permita pop-ups para este site e toque novamente no menu.';
-        }
-      });
-    });
+    // Load the internal Blogger workspace controller. Native menu actions stay
+    // inside this application; no Blogger dashboard popup or external redirect.
+    if(!document.querySelector('script[data-bc-workspace]')){
+      const workspaceScript=document.createElement('script');
+      workspaceScript.src='/blogger-workspace.js';
+      workspaceScript.defer=true;
+      workspaceScript.dataset.bcWorkspace='true';
+      document.head.append(workspaceScript);
+    }
     const menu=top.querySelector('.bc-menu');
     const closeMenu=()=>{
       shell.classList.remove('bc-menu-open');
@@ -241,7 +174,7 @@
       menu.setAttribute('aria-expanded',String(open));
       menu.setAttribute('aria-label',open?'Fechar menu':'Abrir menu com painel Blogger original');
     });
-    sidebar.querySelectorAll('.bc-nav a').forEach(link=>{
+    sidebar.querySelectorAll('.bc-nav a:not([data-bc-internal-link])').forEach(link=>{
       link.addEventListener('click',event=>{
         if(link.hasAttribute('data-bc-active-blog')&&link.getAttribute('aria-disabled')==='true'){
           event.preventDefault();
