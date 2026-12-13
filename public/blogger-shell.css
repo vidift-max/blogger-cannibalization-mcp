@@ -139,3 +139,8 @@ body{padding:0!important;margin:0!important;background:var(--bc-bg)!important;co
 
 .bc-native-blog-frame{display:block;width:100%;height:min(78vh,900px);min-height:480px;border:1px solid var(--bc-line);border-radius:14px;background:#fff}
 @media(max-width:640px){.bc-native-blog-frame{height:72vh;min-height:420px}}
+
+
+.bc-native-full-content{margin-top:12px;border-top:1px solid #edf0f2;padding-top:10px}
+.bc-native-full-content summary{cursor:pointer;color:#b95510;font-size:13px;font-weight:700}
+.bc-native-full-text{white-space:pre-wrap;overflow-wrap:anywhere;max-height:65vh;overflow:auto;padding:14px;margin-top:10px;border-radius:10px;background:#f7f8f9;color:#30363b;font:13px/1.65 system-ui,sans-serif}
