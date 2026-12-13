@@ -140,8 +140,11 @@
                 if(profile.profile){profileStatus.textContent='Perfil global do blog carregado';return;}
                 profileStatus.textContent='Preparando o perfil: sincronizando artigos e páginas…';
                 await profileRequest('/api/blogs/'+encodeURIComponent(blog.id)+'/sync',{method:'POST',body:'{}'});
-                profileStatus.textContent='Examinando idioma, nicho, público e conteúdo…';
-                await profileRequest('/api/blogs/'+encodeURIComponent(blog.id)+'/profile/scan',{method:'POST',body:'{}'});
+                const refreshedProfile=await profileRequest('/api/blogs/'+encodeURIComponent(blog.id)+'/profile');
+                if(!refreshedProfile.profile){
+                  profileStatus.textContent='Examinando idioma, nicho, público e conteúdo…';
+                  await profileRequest('/api/blogs/'+encodeURIComponent(blog.id)+'/profile/scan',{method:'POST',body:'{}'});
+                }
                 profileStatus.textContent='Perfil global criado. Revise e confirme em Configurações.';
               })
               .catch(error=>{profileStatus.textContent=error.message==='blog_profile_migration_pending'?'Atualização estrutural necessária para criar o perfil.':'Perfil ainda não preparado. Abra Configurações → Perfil global do blog para continuar.';});
