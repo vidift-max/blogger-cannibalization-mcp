@@ -32,7 +32,7 @@ test('a new complete audit reopens recurring issues and resolves absent findings
  assert.match(block,/NOT EXISTS\([\s\S]*issue_code/);
 });
 
-test('correction center displays verified issues in green and caps all visible markers',async()=>{
+test('correction center displays verified issues in green without capping visible markers',async()=>{
  const [center,visuals]=await Promise.all([read('../public/corrections-center.js'),read('../public/issue-visuals.js')]);
  assert.match(center,/\/api\/blogs\/'.*'\/issues'/);
  assert.match(center,/Correções verificadas/);
