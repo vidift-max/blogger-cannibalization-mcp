@@ -182,6 +182,7 @@ if (typeof document !== 'undefined') {
     } catch (error) {
       summary.hidden = true;
       list.replaceChildren();
+      document.getElementById('themeArchitectureInventory')?.replaceChildren();
       status.textContent = error.message;
     }
   });
