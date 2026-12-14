@@ -28,7 +28,7 @@
     const nativeItems = [
       {href:'#',label:'Artigos',icon:'▤',external:true,bloggerRoute:'posts',hint:'Consulte artigos reais do blog, conteúdo e HTML original.'},
       {href:'#',label:'Páginas',icon:'▧',external:true,bloggerRoute:'pages',hint:'Consulte páginas reais do blog, conteúdo e HTML original.'},
-      {href:'https://www.blogger.com/',label:'Acessar Blogger original',icon:'↗',activeBlog:true,hint:'Abra o painel oficial do Blogger em uma nova aba.'}
+      {href:'https://www.blogger.com/',label:'Entrar no Blogger',icon:'↗',activeBlog:true,hint:'Abra o painel oficial do Blogger em uma nova aba.'}
     ];
     const shell=document.createElement('div');
     shell.className='bc-shell';
