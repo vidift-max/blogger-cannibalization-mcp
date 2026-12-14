@@ -20,6 +20,10 @@
   <p>Esta ação executa as migrations pendentes no PostgreSQL existente. Não publica, edita ou exclui artigos no Blogger.</p>
   <p class="warning">Antes de executar, confirme que existe um backup recente e íntegro do banco. Execute uma vez e aguarde a resposta; não atualize a página durante a execução.</p>
   <p id="session">Verificando sessão...</p>
+  <section aria-labelledby="migrationReadinessTitle">
+    <h3 id="migrationReadinessTitle">Estruturas necessárias para esta versão</h3>
+    <p id="migrationReadiness" role="status" aria-live="polite">Consultando o registro de migrations…</p>
+  </section>
   <p id="login" hidden>Para continuar, entre primeiro na Central Editorial: <a href="/api/auth/google">Entrar com Google</a>. Depois da autenticação, volte a esta página.</p>
   <button id="run" disabled>Executar migrations pendentes</button>
   <pre id="result" aria-live="polite">Aguardando autenticação.</pre>
@@ -40,6 +44,28 @@
     status.textContent='Sessão autenticada. A migração está protegida por sessão e CSRF.';
     output.textContent='Pronto. Toque no botão somente quando desejar executar.';
     button.disabled=false;
+    try {
+      const readinessResponse = await fetch('/internal/migrations/status', {
+        credentials: 'same-origin', cache: 'no-store'
+      });
+      const readiness = await readinessResponse.json();
+      const readinessNode = document.getElementById('migrationReadiness');
+      if (!readinessResponse.ok || !readiness.authorized) {
+        readinessNode.textContent = 'Não foi possível consultar o estado das migrations para esta conta.';
+      } else {
+        const checks = [
+          ['034 — isolamento por usuário', readiness.tenantOwnershipConstraintsReady],
+          ['035 — arquitetura do tema Blogger', readiness.bloggerThemeArchitecturesReady],
+          ['036 — autorização OAuth de escrita', readiness.bloggerOAuthPendingStatesReady]
+        ];
+        readinessNode.textContent = checks.map(([label, ready]) =>
+          label + ': ' + (ready ? 'instalada' : 'pendente')
+        ).join(' · ') + '. A confirmação não executa nenhuma migration.';
+      }
+    } catch {
+      document.getElementById('migrationReadiness').textContent =
+        'Estado das migrations não confirmado. Nenhuma migration foi executada.';
+    }
   }catch(error){
     status.textContent=error.message;
     if(needsLogin) document.getElementById('login').hidden=false;
