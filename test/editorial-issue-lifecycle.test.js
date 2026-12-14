@@ -153,9 +153,9 @@ test('server-side SEO audit refreshes the selected live Blogger before reading o
  const end=routes.indexOf("router.post('/pages/:pageId/labels'",start);
  const block=routes.slice(start,end);
  const sync=block.indexOf('await refreshBloggerCatalog(req.user.id,owned.rows[0].blogger_blog_id)');
- const read=block.indexOf('FROM posts WHERE user_id=$1 AND blog_id=$2');
+ const articleReadIndex=block.indexOf('FROM posts WHERE user_id=$1 AND blog_id=$2');
  const pageRead=block.indexOf('FROM pages WHERE user_id=$1 AND blog_id=$2');
- assert.ok(sync>=0&&read>sync&&pageRead>sync);
+ assert.ok(sync>=0&&articleReadIndex>sync&&pageRead>sync);
  assert.match(block,/syncResult\?\.skipped/);
  assert.match(block,/syncedBlog\.status!=='success'/);
  assert.match(block,/error: 'blog_sync_incomplete'/);
