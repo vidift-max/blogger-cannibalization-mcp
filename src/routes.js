@@ -4354,6 +4354,12 @@ router.post(
       }
 
       row = selected.rows[0];
+      const bloggerWriteGrant = await query('SELECT scopes FROM oauth_tokens WHERE user_id=$1', [req.user.id]);
+      const bloggerGrantedScopes = Array.isArray(bloggerWriteGrant.rows[0]?.scopes) ? bloggerWriteGrant.rows[0].scopes : [];
+      if (!bloggerGrantedScopes.includes(BLOGGER_SCOPE)) {
+        await client.query('ROLLBACK');
+        return res.status(403).json({ error: 'blogger_write_scope_required', message: 'Autorize a permissão de escrita do Blogger antes de restaurar este artigo. Nenhuma alteração foi enviada.' });
+      }
       if (row.status !== 'applied') {
         await client.query('ROLLBACK');
         return res.status(409).json({ error: 'backup_not_applied', status: row.status });
