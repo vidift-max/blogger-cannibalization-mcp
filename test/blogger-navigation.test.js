@@ -5,46 +5,21 @@ import vm from 'node:vm';
 
 const read = path => readFile(new URL(path, import.meta.url), 'utf8');
 
-test('SEO Intelligence and original Blogger menus are separate, ordered and tablet-friendly', async () => {
+test('SEO Intelligence has separate Layout, Blogger settings, platform settings and a minimal original Blogger panel', async () => {
   const shell = await read('../public/blogger-shell.js');
-  const labels = ['Visão geral','Artigos','Páginas','Central Editorial','Tema','Configurações'];
+  const labels = ['Visão geral','Artigos','Páginas','Central Editorial','Arquitetura e Gadgets','Configurações do Blogger','Configurações da plataforma'];
   let previous = -1;
-  for (const label of labels) {
-    const index = shell.indexOf("label:'" + label + "'");
-    assert.ok(index > previous, 'missing or misordered SEO menu item: ' + label);
-    previous = index;
-  }
-  for (const label of ['Criação com Claude','Biblioteca de arquiteturas','Histórico de rascunhos']) {
-    assert.ok(shell.includes(label), 'missing Editorial Central submenu: ' + label);
-  }
+  for (const label of labels) { const index = shell.indexOf("label:'" + label + "'"); assert.ok(index > previous, 'missing or misordered menu item: ' + label); previous = index; }
+  for (const label of ['Criação com Claude','Biblioteca de arquiteturas','Histórico de rascunhos']) assert.ok(shell.includes(label));
   assert.ok(shell.includes('Painel Blogger original'));
-  assert.ok(shell.includes('Artigos · SEO') === false, 'SEO workspace retains concise Artigos label under its own heading');
-  assert.ok(shell.includes("label:'Artigos',icon:'▤',match:p=>p==='/articles.html'"));
-  assert.ok(shell.includes("label:'Páginas',icon:'▧',match:p=>p==='/pages.html'"));
-  assert.ok(shell.includes("const external = (item.external || item.activeBlog) ? ' data-bc-internal-link' : ''"), 'native menu items must be internal workspace links');
-  assert.ok(shell.includes('data-bc-internal-link'));
-  assert.ok(!shell.includes('window.open(link.href'));
-  assert.ok(!shell.includes('data-bc-original-link'));
+  assert.ok(shell.includes("label:'Artigos',icon:'▤',external:true,bloggerRoute:'posts'"));
+  assert.ok(shell.includes("label:'Páginas',icon:'▧',external:true,bloggerRoute:'pages'"));
+  assert.ok(shell.includes("label:'Acessar Blogger original'"));
+  assert.ok(shell.includes("target=\"_blank\" rel=\"noopener noreferrer\""));
+  for (const route of ['stats','comments','earnings','layout','theme','settings','theme-html','view-blog']) assert.ok(!shell.includes("bloggerRoute:'" + route + "'"));
   assert.ok(shell.includes('Áreas originais do Blogger'));
   assert.ok(shell.includes('bc-nav-divider'));
-  const nativeOrder = ['Artigos','Estatísticas','Comentários','Ganhos','Páginas','Esquema e gadgets','Tema','HTML/XML raiz','Configurações','Ver blog'];
-  const nativeStart = shell.indexOf("const nativeItems = [");
-  const nativeEnd = shell.indexOf("const shell=", nativeStart);
-  const native = shell.slice(nativeStart, nativeEnd);
-  previous = -1;
-  for (const label of nativeOrder) {
-    const index = native.indexOf("label:'" + label + "'");
-    assert.ok(index > previous, 'missing or misordered original Blogger item: ' + label);
-    previous = index;
-  }
-  for (const route of ['posts','stats','comments','earnings','pages','layout','theme','settings','theme-html']) {
-    assert.ok(native.includes("bloggerRoute:'" + route + "'"), 'missing native Blogger route: ' + route);
-  }
-  assert.ok(shell.includes('/api/integrations/corrections/blogs'));
-  assert.ok(shell.includes('data.selectedBlogId'));
-  assert.ok(!shell.includes("fetch('/api/blogs'"), 'navigation must not refresh the full Blogger account catalog');
   assert.ok(shell.includes('data-bc-blogger-route'));
-  assert.ok(shell.includes("submenu:[{href:'#',label:'HTML/XML raiz'"), 'HTML/XML editor belongs under Theme, not as a primary Blogger section');
   const css = await read('../public/blogger-shell.css');
   assert.match(css, /grid-template-columns:minmax\(0,1fr\)/);
 });
@@ -151,49 +126,33 @@ test('overview replaces cross-blog comparison with an active-blog cannibalizatio
 });
 
 
-test('theme page exposes layout/gadgets and root HTML/XML without pretending the Blogger API can edit them', async () => {
-  const [theme, shell, workspace] = await Promise.all([
-    read('../public/theme.html'),
-    read('../public/blogger-shell.js'),
-    read('../public/blogger-workspace.js')
-  ]);
+test('Layout requires the Blogger XML before opening the architecture exam', async () => {
+  const [theme, shell, workspace] = await Promise.all([read('../public/theme.html'),read('../public/blogger-shell.js'),read('../public/blogger-workspace.js')]);
+  assert.ok(theme.includes('id="xml-required"'));
+  assert.ok(theme.includes('Você não precisa saber o que é XML'));
+  assert.ok(theme.includes('id="themeXmlFile"'));
   assert.ok(theme.includes('id="layout"'));
-  assert.ok(theme.includes('Esquema do Blogger e gadgets'));
-  assert.ok(theme.includes('id="html-root"'));
-  assert.ok(theme.includes('HTML/XML raiz do tema'));
-  assert.ok(theme.includes('não oferece operações completas'));
-  assert.ok(theme.includes('Nenhuma alteração no tema'));
-  assert.ok(theme.includes('id="themeXmlInput"'));
-  assert.ok(theme.includes('data-bc-blogger-route="layout"'));
-  assert.ok(theme.includes('data-bc-blogger-route="theme-html"'));
-  assert.ok(workspace.includes("sidebar.addEventListener('click'"));
-  assert.ok(theme.includes('id="runThemeAudit"'));
-  assert.ok(theme.includes('type="module" src="/theme-audit.js"'));
-  assert.ok(theme.includes('não é enviado ao servidor'));
+  assert.ok(theme.includes('setUnlocked(false)'));
+  assert.ok(theme.includes('blogger_theme_architecture'));
+  assert.ok(theme.includes('id="themeArchitectureInventory"'));
+  assert.ok(theme.includes('id="blogEditorialCategory"'));
+  assert.ok(theme.includes('id="copyLayoutPrompt"'));
+  assert.ok(shell.includes("label:'Arquitetura e Gadgets'"));
+  assert.ok(workspace.includes('bc-native-green-dot'));
 });
 
-
-test('original Blogger panel opens internal modules for the selected Blogger', async () => {
+test('original Blogger panel is limited to article/page inspection and official dashboard access', async () => {
   const shell = await read('../public/blogger-shell.js');
   const workspace = await read('../public/blogger-workspace.js');
-  for (const route of ['posts','stats','comments','earnings','pages','layout','theme','settings','theme-html','view-blog']) {
-    assert.ok(shell.includes("bloggerRoute:'" + route + "'"), 'missing Blogger-native menu: ' + route);
-  }
+  for (const route of ['posts','pages']) assert.ok(shell.includes("bloggerRoute:'" + route + "'"));
+  for (const route of ['stats','comments','earnings','layout','theme','settings','theme-html','view-blog']) assert.ok(!shell.includes("bloggerRoute:'" + route + "'"));
+  assert.ok(shell.includes("label:'Acessar Blogger original'"));
+  assert.ok(shell.includes("target=\"_blank\" rel=\"noopener noreferrer\""));
   assert.ok(workspace.includes("posts: { title: 'Artigos'"));
   assert.ok(workspace.includes("pages: { title: 'Páginas'"));
-  assert.ok(workspace.includes("comments: { title: 'Comentários'"));
-  assert.ok(workspace.includes("stats: { title: 'Estatísticas'"));
-  assert.ok(workspace.includes("settings: { title: 'Configurações'"));
-  assert.ok(workspace.includes("earnings: { title: 'Ganhos'"));
-  assert.ok(workspace.includes("layout: { title: 'Esquema e gadgets'"));
-  assert.ok(workspace.includes("theme: { title: 'Tema'"));
-  assert.ok(workspace.includes("'theme-html': { title: 'HTML/XML raiz'"));
-  assert.ok(workspace.includes("'view-blog': { title: 'Ver blog'"));
-  assert.ok(workspace.includes("sidebar.addEventListener('click'"));
-  assert.ok(workspace.includes("endpoint: '/api/integrations/blogger/workspace/posts'"));
+  assert.ok(workspace.includes('bc-native-html-source'));
+  assert.ok(workspace.includes('bc-native-green-dot'));
   assert.ok(!shell.includes('https://www.blogger.com/blog/'));
-  assert.ok(shell.includes("label:'Configurações'"));
-  assert.ok(shell.includes("label:'Ver blog'"));
 });
 
 test('ZIP import and correction batch controls are removed from the direct Blogger editorial workflow', async () => {
