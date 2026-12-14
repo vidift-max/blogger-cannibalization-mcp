@@ -215,3 +215,11 @@ test('article and page catalogs explain the shared red and verified-green issue 
   assert.match(html,/Toque no indicador para ver os detalhes/);
  }
 });
+
+
+test('catalog keeps listing content if issue history is unavailable and reports the limitation',async()=>{
+ const catalog=await read('../public/catalog.js');
+ assert.match(catalog,/api\('\/blogs\/'\+encodeURIComponent\(blogId\)\+'\/issues'\)\.then\(data=>\(\{data\}\)\)\.catch\(error=>\(\{error\}\)\)/);
+ assert.match(catalog,/issueStatesResult\.error \? ' Alertas editoriais indisponíveis nesta atualização:/);
+ assert.match(catalog,/issueStatesResult\.data\?\.truncated/);
+});
