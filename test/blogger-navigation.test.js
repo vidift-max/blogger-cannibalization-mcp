@@ -17,7 +17,7 @@ test('SEO Intelligence has separate Layout, Blogger settings, platform settings 
   assert.ok(shell.includes('Painel Blogger original'));
   assert.ok(shell.includes("label:'Artigos',icon:'▤',external:true,bloggerRoute:'posts'"));
   assert.ok(shell.includes("label:'Páginas',icon:'▧',external:true,bloggerRoute:'pages'"));
-  assert.ok(shell.includes("label:'Acessar Blogger original'"));
+  assert.ok(shell.includes("label:'Entrar no Blogger'"));
   assert.ok(shell.includes("target=\"_blank\" rel=\"noopener noreferrer\""));
   for (const route of ['stats','comments','earnings','layout','theme','settings','theme-html','view-blog']) assert.ok(!shell.includes("bloggerRoute:'" + route + "'"));
   assert.ok(shell.includes('Áreas originais do Blogger'));
@@ -153,7 +153,7 @@ test('original Blogger panel is limited to article/page inspection and official 
   const workspace = await read('../public/blogger-workspace.js');
   for (const route of ['posts','pages']) assert.ok(shell.includes("bloggerRoute:'" + route + "'"));
   for (const route of ['stats','comments','earnings','layout','theme','settings','theme-html','view-blog']) assert.ok(!shell.includes("bloggerRoute:'" + route + "'"));
-  assert.ok(shell.includes("label:'Acessar Blogger original'"));
+  assert.ok(shell.includes("label:'Entrar no Blogger'"));
   assert.ok(shell.includes("target=\"_blank\" rel=\"noopener noreferrer\""));
   assert.ok(workspace.includes("posts: { title: 'Artigos'"));
   assert.ok(workspace.includes("pages: { title: 'Páginas'"));
