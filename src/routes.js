@@ -2833,7 +2833,15 @@ router.post('/audit/on-page', currentUser, requireCsrf, async (req, res, next) =
     const cached=await query(
       `SELECT result FROM analysis_runs WHERE user_id=$1 AND blog_id=$2 AND result->>'contentHash'=$3 ORDER BY id DESC LIMIT 1`,
       [req.user.id,blogId,contentHash]);
-    if(cached.rowCount&&cached.rows[0].result){res.setHeader('Cache-Control','no-store');return res.json({...cached.rows[0].result,cached:true});}
+    if(cached.rowCount&&cached.rows[0].result){
+      const cachedReport=typeof cached.rows[0].result==='string'?JSON.parse(cached.rows[0].result):cached.rows[0].result;
+      // Cached audit results still need to hydrate the issue lifecycle table.
+      // This matters for audits created before lifecycle persistence was enabled
+      // and after a schema migration or a recoverable persistence interruption.
+      const issueLifecycle=await persistEditorialIssueStates(req.user.id,blogId,contentType,cachedReport,contentHash);
+      res.setHeader('Cache-Control','no-store');
+      return res.json({...cachedReport,issueLifecycle,cached:true});
+    }
     const issueLifecycle=await persistEditorialIssueStates(req.user.id,blogId,contentType,report,contentHash);
     const saved={
       issueLifecycle,
