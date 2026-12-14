@@ -3023,18 +3023,23 @@ router.get('/integrations/blogger/workspace/:section/:documentId', currentUser, 
           `SELECT id,previous_html,proposed_html,applied_at
            FROM ${backupTable}
            WHERE user_id=$1 AND ${foreignKey}=$2 AND status='applied'
-           ORDER BY applied_at DESC NULLS LAST,id DESC LIMIT 1`,
+           ORDER BY applied_at DESC NULLS LAST,id DESC LIMIT 10`,
           [req.user.id, localDocument.rows[0].id]
         );
-        if (applied.rowCount && compareProposalRemoteHtml(
-          String(resource.content || ''),
-          String(applied.rows[0].proposed_html || '')
-        ).matches) {
+        const matching = applied.rows.find(row =>
+          String(row.previous_html || '').length <= 100000 &&
+          String(resource.content || '').length <= 100000 &&
+          compareProposalRemoteHtml(
+            String(resource.content || ''),
+            String(row.proposed_html || '')
+          ).matches
+        );
+        if (matching) {
           correctionEvidence = {
             status: 'verified',
-            proposalId: String(applied.rows[0].id),
-            appliedAt: applied.rows[0].applied_at || null,
-            previousHtml: String(applied.rows[0].previous_html || '').slice(0, 100000)
+            proposalId: String(matching.id),
+            appliedAt: matching.applied_at || null,
+            previousHtml: String(matching.previous_html || '')
           };
         }
       }
@@ -3062,6 +3067,7 @@ router.get('/integrations/blogger/workspace/:section/:documentId', currentUser, 
         updated: resource.updated || null,
         contentText: stripHtml(String(resource.content || '')).slice(0, 50000),
         contentHtml: String(resource.content || '').slice(0, 100000),
+        contentHtmlTruncated: String(resource.content || '').length > 100000,
         correctionEvidence
       }
     });
