@@ -142,6 +142,7 @@ test('Editorial Center routes static-page findings to the matching individual pa
   ]);
   assert.ok(center.includes("if(item.contentType==='page')"));
   assert.ok(center.includes("target.searchParams.set('blogId',blogSelect.value)"));
+  assert.ok(center.includes("target.searchParams.set('pageId',String(item.id))"));
   assert.ok(center.includes("target.searchParams.set('pageUrl',item.url)"));
   assert.ok(center.includes("editor.textContent='Abrir correção individual desta página'"));
   assert.ok(pageEditor.includes("pageParams.get('pageId')"));
@@ -158,6 +159,7 @@ test('Editorial Center no longer creates correction batches and keeps individual
   assert.ok(!script.includes('/prepare-batch'));
   assert.ok(!script.includes('correction-batches'));
   assert.ok(script.includes("if(item.contentType==='page')"));
+  assert.ok(script.includes("target.searchParams.set('pageId',String(item.id))"));
   assert.ok(script.includes("target.searchParams.set('pageUrl',item.url)"));
   assert.ok(script.includes("editor.textContent='Abrir correção individual desta página'"));
 });
