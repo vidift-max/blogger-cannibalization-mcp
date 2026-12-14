@@ -133,3 +133,17 @@ test('page correction deep links prefer the stable internal page ID over a possi
  assert.match(audit,/pageId='\+encodeURIComponent\(item\.id\)/);
  assert.match(catalog,/pageId='\+encodeURIComponent\(item\.id\)/);
 });
+
+
+test('automatic apply re-reads Blogger and refreshes local article/page HTML before marking the job applied',async()=>{
+ const processor=await read('../src/auto-apply-processor.js');
+ assert.match(processor,/const verified = type === 'article'[\s\S]*?await getPost[\s\S]*?await getPage/);
+ assert.match(processor,/verified\?\.content !== row\.proposed_html/);
+ const articleWrite=processor.indexOf('UPDATE posts SET content_html=$1,content_text=$2');
+ const pageWrite=processor.indexOf('UPDATE pages SET content_html=$1,content_text=$2');
+ const jobApplied=processor.indexOf("UPDATE editorial_auto_apply_jobs SET status='applied'");
+ assert.ok(articleWrite>=0&&pageWrite>=0&&jobApplied>=0);
+ assert.ok(articleWrite<jobApplied);
+ assert.ok(pageWrite<jobApplied);
+ assert.match(processor,/!identityMatches\(type, row, verified\)/);
+});
