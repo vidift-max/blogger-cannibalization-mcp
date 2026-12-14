@@ -118,7 +118,8 @@ test('professional audit issue panel links to the matching article or page corre
  const html=await read('../public/professional-audit.html');
  assert.match(html,/correctionUrl:item\.contentType==='page'\?/);
  assert.match(html,/page-corrections\.html\?blogId=/);
- assert.match(html,/contentType=article&postUrl=/);
+ assert.match(html,/contentType=article&postId=/);
+ assert.match(html,/postUrl=/);
  assert.match(html,/controls\.id='correction-tools-'\+item\.contentType\+'-'\+item\.id/);
  assert.match(html,/correctionLabel:'Abrir ferramentas de correção deste documento'/);
 });
