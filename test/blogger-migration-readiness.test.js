@@ -1,0 +1,29 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const read = path => readFile(new URL(path, import.meta.url), 'utf8');
+
+test('migration readiness reports Blogger theme and incremental OAuth schemas independently', async () => {
+  const source = await read('../src/migration-control.js');
+  assert.ok(source.includes("filename='035_blogger_theme_architectures.sql'"));
+  assert.ok(source.includes("filename='036_blogger_oauth_pending_states.sql'"));
+  assert.ok(source.includes('bloggerThemeArchitecturesReady'));
+  assert.ok(source.includes('bloggerOAuthPendingStatesReady'));
+  assert.ok(source.includes('!bloggerThemeArchitecturesReady'));
+  assert.ok(source.includes('!bloggerOAuthPendingStatesReady'));
+});
+
+test('Blogger migrations are additive, tenant-scoped and do not alter existing Blogger content', async () => {
+  const theme = await read('../db/migrations/035_blogger_theme_architectures.sql');
+  const oauth = await read('../db/migrations/036_blogger_oauth_pending_states.sql');
+  assert.ok(theme.includes('CREATE TABLE IF NOT EXISTS blogger_theme_architectures'));
+  assert.ok(theme.includes('FOREIGN KEY (blog_id,user_id) REFERENCES blogs(id,user_id)'));
+  assert.ok(theme.includes('encrypted_xml TEXT NOT NULL'));
+  assert.ok(theme.includes('source_sha256 CHAR(64) NOT NULL'));
+  assert.ok(!/\\b(?:UPDATE|DELETE|TRUNCATE)\\s+(?:FROM\\s+)?(?:posts|pages|blogs)\\b/i.test(theme));
+  assert.ok(oauth.includes('CREATE TABLE IF NOT EXISTS oauth_pending_states'));
+  assert.ok(oauth.includes('REFERENCES app_users(id) ON DELETE CASCADE'));
+  assert.ok(oauth.includes("purpose IN ('blogger_write')"));
+  assert.ok(!/\\b(?:UPDATE|DELETE|TRUNCATE)\\s+(?:FROM\\s+)?(?:posts|pages|blogs|oauth_tokens)\\b/i.test(oauth));
+});
