@@ -59,7 +59,7 @@ export function extractBloggerLayoutArchitecture(input) {
   return { sections, widgets, version, familyCandidates: matches, totalSections: sections.length, totalWidgets: widgets.length };
 }
 
-function classifyLayoutSection(section) {
+export function classifyLayoutSection(section) {
   const source = [section.id, section.name, section.className].join(' ').toLowerCase();
   if (/(header|cabec|topo|top-banner)/.test(source)) return 'header';
   if (/(nav|menu|navigation|navega)/.test(source)) return 'navigation';
@@ -69,14 +69,14 @@ function classifyLayoutSection(section) {
   return 'other';
 }
 
-function sectionCanAcceptGadget(section) {
+export function sectionCanAcceptGadget(section) {
   const add = String(section.showAddElement || '').toLowerCase();
   if (!['yes', 'true'].includes(add)) return false;
   const max = Number(section.maxWidgets);
   return !Number.isFinite(max) || max <= 0 || section.widgets.length < max;
 }
 
-function gadgetPlanForCategory(category) {
+export function gadgetPlanForCategory(category) {
   const plans = {
     'Finanças': [
       ['Pesquisa do blog', 'BlogSearch', 'sidebar'],
