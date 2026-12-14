@@ -43,6 +43,7 @@
   const output=document.getElementById('result');
   let csrf=null;
   let needsLogin=false;
+  let pendingMigrations=[];
   try{
     const response=await fetch('/api/me',{credentials:'same-origin',cache:'no-store'});
     if(!response.ok){ needsLogin=response.status===401; throw new Error(needsLogin?'Entre primeiro na Central Editorial.':'Não foi possível validar a sessão.'); }
@@ -64,19 +65,36 @@
       });
       const readiness = await readinessResponse.json();
       const readinessNode = document.getElementById('migrationReadiness');
-      readinessVerified = readinessResponse.ok && readiness.authorized === true;
+      const plan = readiness.migrationPlan || {};
+      pendingMigrations = Array.isArray(plan.pending) ? plan.pending : [];
+      const allowedPending = new Set([
+        '034_tenant_ownership_constraints.sql',
+        '035_blogger_theme_architectures.sql',
+        '036_blogger_oauth_pending_states.sql'
+      ]);
+      const planIsSafe = plan.ledgerReady === true &&
+        pendingMigrations.length > 0 &&
+        pendingMigrations.every(name => allowedPending.has(name));
+      readinessVerified = readinessResponse.ok &&
+        readiness.authorized === true && planIsSafe;
       updateGate();
-      if (!readinessVerified) {
+      if (!readinessResponse.ok || readiness.authorized !== true) {
         readinessNode.textContent = 'Não foi possível consultar o estado das migrations para esta conta.';
+      } else if (plan.ledgerReady !== true) {
+        readinessNode.textContent = 'O registro de migrations ainda não existe. Execução bloqueada até revisão do banco.';
+      } else if (pendingMigrations.length === 0) {
+        readinessNode.textContent = 'Todas as migrations já estão registradas como aplicadas. Nada a executar.';
       } else {
         const checks = [
           ['034 — isolamento por usuário', readiness.tenantOwnershipConstraintsReady],
           ['035 — arquitetura do tema Blogger', readiness.bloggerThemeArchitecturesReady],
           ['036 — autorização OAuth de escrita', readiness.bloggerOAuthPendingStatesReady]
         ];
-        readinessNode.textContent = checks.map(([label, ready]) =>
-          label + ': ' + (ready ? 'instalada' : 'pendente')
-        ).join(' · ') + '. A confirmação não executa nenhuma migration.';
+        const pendingText = pendingMigrations.join(', ');
+        readinessNode.textContent = 'Pendentes: ' + pendingText + '. ' +
+          checks.map(([label, ready]) => label + ': ' + (ready ? 'instalada' : 'pendente')).join(' · ') +
+          (planIsSafe ? '. Plano limitado às migrations 034–036.' :
+            '. Há migrations anteriores/adicionais pendentes; esta tela não as executará.');
       }
     } catch {
       document.getElementById('migrationReadiness').textContent =
@@ -99,7 +117,8 @@
         body:JSON.stringify({
           backupVerified:document.getElementById('backupVerified').checked,
           preflightVerified:document.getElementById('preflightVerified').checked,
-          restoreVerified:document.getElementById('restoreVerified').checked
+          restoreVerified:document.getElementById('restoreVerified').checked,
+          expectedPendingMigrations:pendingMigrations
         })
       });
       const data=await response.json();
