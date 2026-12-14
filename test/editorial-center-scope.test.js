@@ -225,3 +225,17 @@ test('catalog keeps listing content if issue history is unavailable and reports 
  assert.match(catalog,/issueStatesResult\.error \? ' Alertas editoriais indisponíveis nesta atualização:/);
  assert.match(catalog,/issueStatesResult\.data\?\.truncated/);
 });
+
+
+test('manual SEO audits synchronize the selected Blogger before writing lifecycle verification states',async()=>{
+ const [catalog,center]=await Promise.all([read('../public/catalog.js'),read('../public/corrections-center.js')]);
+ const catalogSync=catalog.indexOf("api('/blogs/'+encodeURIComponent(blogId)+'/sync'");
+ const catalogAudit=catalog.indexOf("api('/audit/on-page'");
+ assert.ok(catalogSync>=0&&catalogAudit>catalogSync);
+ assert.match(catalog,/syncedBlog\.status!=='success'/);
+ assert.match(catalog,/auditoria foi interrompida para evitar resultados desatualizados/);
+ const centerSync=center.indexOf("fetch('/api/blogs/'+encodeURIComponent\(blogSelect.value\)+'/sync'");
+ const centerAudit=center.indexOf("fetch('/api/audit/on-page'");
+ assert.ok(centerSync>=0&&centerAudit>centerSync);
+ assert.match(center,/Sincronização incompleta\. Auditoria interrompida para não marcar dados antigos como verificados/);
+});
