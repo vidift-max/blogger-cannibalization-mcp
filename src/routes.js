@@ -3019,7 +3019,8 @@ router.get('/integrations/blogger/workspace/:section/:documentId', currentUser, 
         status: String(resource.status || ''),
         published: resource.published || null,
         updated: resource.updated || null,
-        contentText: stripHtml(String(resource.content || '')).slice(0, 50000)
+        contentText: stripHtml(String(resource.content || '')).slice(0, 50000),
+        contentHtml: String(resource.content || '').slice(0, 100000)
       }
     });
   } catch (error) {
