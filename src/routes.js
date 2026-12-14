@@ -3092,7 +3092,7 @@ router.get('/integrations/blogger/theme-architecture', currentUser, async (req, 
     );
     if (!selected.rowCount) return res.status(409).json({ error: 'selected_blog_required' });
     const saved = await query(
-      `SELECT source_name,encrypted_xml,source_sha256,parser_version,updated_at
+      `SELECT source_name,encrypted_xml,source_sha256,parser_version,created_at
        FROM blogger_theme_architectures WHERE user_id=$1 AND blog_id=$2
        ORDER BY created_at DESC,id DESC LIMIT 1`,
       [req.user.id, selected.rows[0].id]
