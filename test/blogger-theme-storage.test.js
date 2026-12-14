@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+test('Blogger XML snapshots are encrypted and scoped to the authenticated selected tenant blog', async () => {
+  const routes = await readFile(new URL('../src/routes.js', import.meta.url), 'utf8');
+  const migration = await readFile(new URL('../db/migrations/035_blogger_theme_architectures.sql', import.meta.url), 'utf8');
+  const index = await readFile(new URL('../src/index.js', import.meta.url), 'utf8');
+  assert.match(routes, /router\.get\('\/integrations\/blogger\/theme-architecture', currentUser/);
+  assert.match(routes, /router\.put\('\/integrations\/blogger\/theme-architecture', currentUser, requireCsrf/);
+  assert.match(routes, /JOIN editorial_selected_blogs s ON s\.user_id=b\.user_id AND s\.blog_id=b\.id/);
+  assert.match(routes, /WHERE b\.user_id=\$1 LIMIT 1/);
+  assert.match(routes, /encryptSecret\(xml\)/);
+  assert.match(routes, /decryptSecret\(saved\.rows\[0\]\.encrypted_xml\)/);
+  assert.match(routes, /sha256\(xml\)/);
+  assert.match(routes, /sha256\(xml\) !== String\(saved\.rows\[0\]\.source_sha256\)/);
+  assert.match(routes, /Cache-Control', 'no-store, private'/);
+  assert.match(migration, /REFERENCES app_users\(id\)/);
+  assert.match(migration, /REFERENCES blogs\(id\)/);
+  assert.match(migration, /PRIMARY KEY \(user_id, blog_id\)/);
+  assert.match(migration, /encrypted_xml TEXT NOT NULL/);
+  assert.match(index, /express\.json\(\{ limit: '3mb' \}\)/);
+});
+
+test('XML upload UI gates the Layout exam until a selected blog has a valid theme file', async () => {
+  const html = await readFile(new URL('../public/theme.html', import.meta.url), 'utf8');
+  assert.match(html, /const setUnlocked=value/);
+  assert.match(html, /if\(layout\)layout\.hidden=!value/);
+  assert.match(html, /await restoreReady/);
+  assert.match(html, /theme-architecture/);
+  assert.match(html, /method:'PUT'/);
+  assert.match(html, /x-csrf-token/);
+  assert.match(html, /2_000_000/);
+  assert.match(html, /Baixe o XML do tema no Blogger/);
+});
