@@ -191,6 +191,7 @@ if (typeof document !== 'undefined') {
     if (input) input.value = '';
     summary.hidden = true;
     list.replaceChildren();
+    document.getElementById('themeArchitectureInventory')?.replaceChildren();
     status.textContent = 'Campo limpo. Nenhum conteúdo foi enviado ou armazenado.';
   });
 }
