@@ -19,6 +19,14 @@
 .theme-architecture-section{border:1px solid #d0d5dd;border-radius:10px;padding:12px;margin:10px 0;background:#f9fafb}
 .theme-architecture-section p,.theme-architecture-section li{font-size:12px;line-height:1.5;color:#475467}
 .theme-architecture-section ul{padding-left:20px}
+.theme-layout-map-grid{display:grid;grid-template-columns:1fr 2fr 1fr;gap:10px;margin:12px 0}
+.theme-layout-zone{border:1px solid #d0d5dd;border-radius:10px;padding:12px;background:#f8fafc;min-height:72px}
+.theme-layout-zone[data-role="header"],.theme-layout-zone[data-role="navigation"],.theme-layout-zone[data-role="footer"]{grid-column:1/-1}
+.theme-layout-zone[data-role="main"]{background:#eff8ff}
+.theme-layout-zone strong{display:block;margin-bottom:6px}
+.theme-layout-zone p,.theme-gadget-recommendation li{font-size:12px;line-height:1.5;color:#475467}
+.theme-gadget-recommendations{border:1px solid #d0d5dd;border-radius:10px;padding:14px;margin:12px 0}
+@media(max-width:640px){.theme-layout-map-grid{grid-template-columns:1fr}.theme-layout-zone[data-role]{grid-column:1/-1}}
 @media(max-width:640px){.wrap{padding:10px}.card{padding:15px}}
 </style></head>
 <body><main class="wrap">
@@ -48,6 +56,8 @@
 <p id="themeAuditStatus" class="muted" role="status" aria-live="polite">O exame só será liberado depois de selecionar o XML.</p>
 <div id="themeAuditSummary" hidden></div>
 <div id="themeArchitectureInventory" aria-live="polite"></div>
+<div id="themeLayoutMap" aria-live="polite"></div>
+<div id="themeGadgetRecommendations" aria-live="polite"></div>
 <div class="card" style="background:#f8fafc">
 <label for="blogEditorialCategory"><strong>Categoria editorial do blog</strong></label>
 <select id="blogEditorialCategory">
