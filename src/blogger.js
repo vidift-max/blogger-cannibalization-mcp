@@ -1,7 +1,9 @@
 
 import { google } from 'googleapis';
+import { BLOGGER_READONLY_SCOPE, BLOGGER_WRITE_SCOPE } from './blogger-oauth-scopes.js';
 
-export const BLOGGER_SCOPE = 'https://www.googleapis.com/auth/blogger';
+export { BLOGGER_READONLY_SCOPE };
+export const BLOGGER_SCOPE = BLOGGER_WRITE_SCOPE;
 
 export function oauthClient() {
   return new google.auth.OAuth2(
