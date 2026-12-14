@@ -3164,7 +3164,8 @@ router.put('/integrations/blogger/theme-architecture', currentUser, requireCsrf,
        ON CONFLICT(user_id,blog_id,source_sha256) DO UPDATE SET
          source_name=EXCLUDED.source_name,
          encrypted_xml=EXCLUDED.encrypted_xml,
-         parser_version=EXCLUDED.parser_version
+         parser_version=EXCLUDED.parser_version,
+         created_at=now()
        RETURNING id,source_name,source_sha256,created_at`,
       [req.user.id, selected.rows[0].id, fileName || 'tema.xml', encrypted, digest]
     );
