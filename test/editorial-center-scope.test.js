@@ -148,7 +148,7 @@ test('Editorial Center routes static-page findings to the matching individual pa
   assert.ok(pageEditor.includes("pages.find(p=>String(p.id)===requestedPageId)"));
   assert.ok(pageEditor.includes("pageParams.get('pageUrl')"));
   assert.ok(pageEditor.includes("pages.find(p=>p.url===requestedUrl)"));
-  assert.ok(pageEditor.includes("$('page').value=String(match.id)"));
+  assert.ok(pageEditor.includes("$('page').value=String(requestedPage.id)"));
 });
 
 
