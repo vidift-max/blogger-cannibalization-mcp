@@ -24,7 +24,7 @@ test('Blogger XML snapshots are encrypted and scoped to the authenticated select
   assert.match(migration, /id BIGSERIAL PRIMARY KEY/);
   assert.match(migration, /REFERENCES app_users\(id\)/);
   assert.match(migration, /REFERENCES blogs\(id\)/);
-  assert.match(migration, /PRIMARY KEY \(user_id, blog_id\)/);
+  assert.match(migration, /UNIQUE \\(user_id, blog_id, source_sha256\\)/);
   assert.match(migration, /encrypted_xml TEXT NOT NULL/);
   assert.match(index, /express\.json\(\{ limit: '3mb' \}\)/);
   assert.ok(db.includes('export async function migrate({ only = null } = {})'));
