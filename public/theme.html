@@ -194,10 +194,24 @@
   if(!response.ok){const error=new Error(data.error||'request_failed');error.status=response.status;throw error;}
   return data;
  };
+ const validateThemeRoot=raw=>{
+  const parsed=new DOMParser().parseFromString(String(raw||''),'application/xml');
+  if(parsed.getElementsByTagName('parsererror').length)throw new Error('xml_malformed');
+  const root=parsed.documentElement;
+  const rootName=String(root?.localName||root?.nodeName||'').split(':').pop().toLowerCase();
+  if(rootName!=='html')throw new Error('xml_root_invalid');
+  const sections=parsed.getElementsByTagNameNS('*','section');
+  const prefixedSections=parsed.getElementsByTagName('b:section');
+  if(!sections.length&&!prefixedSections.length)throw new Error('blogger_sections_missing');
+  return {rootName,sectionCount:Math.max(sections.length,prefixedSections.length)};
+ };
  const unlockAndAnalyze=()=>{
+  try{validateThemeRoot(source.value);}
+  catch(error){setUnlocked(false);status.textContent=error.message==='xml_root_invalid'?'O arquivo não possui a raiz <html> esperada de um tema Blogger. O Layout continua bloqueado.':'O XML não está bem formado ou não contém seções Blogger válidas. O Layout continua bloqueado.';return false;}
   setUnlocked(true);
-  status.textContent='XML disponível para este blog. O exame será executado localmente, sem enviar o código do tema ao ChatGPT.';
+  status.textContent='Raiz XML e seções Blogger validadas. O exame será executado localmente, sem enviar o código do tema ao ChatGPT.';
   run.click();
+  return true;
  };
  const restore=async()=>{
   setUnlocked(false);
@@ -240,10 +254,8 @@
   if(file.size>2_000_000){status.textContent='O arquivo ultrapassa 2 MB. No Blogger, baixe novamente o backup do tema e confira o arquivo selecionado.';input.value='';return;}
   try{
    const content=await file.text();
-   if(!/<(?:\?xml\b|html\b|!DOCTYPE\b|b:template\b|b:skin\b|b:section\b)/i.test(content)){
-    status.textContent='O arquivo não parece ser um XML/HTML de tema Blogger. Selecione o backup original baixado em Tema → Fazer backup.';
-    return;
-   }
+   try{validateThemeRoot(content);}
+   catch(error){status.textContent=error.message==='xml_root_invalid'?'A raiz do arquivo não é <html>. Selecione o backup original do tema Blogger.':'O XML está incompleto, malformado ou não contém uma seção Blogger. O Layout permanece bloqueado.';return;}
    source.value=content;
    let localSaved=false;
    try{await localWrite({key:blogId,name:file.name,content,updatedAt:new Date().toISOString()});localSaved=true;}catch{}
@@ -317,5 +329,5 @@
   catch{status.textContent='Não foi possível copiar automaticamente. Tente novamente pela página HTTPS.';}
  });
 })();
-</script></script>
+</script>
 <script src="/blogger-shell.js" defer></script></body></html>
