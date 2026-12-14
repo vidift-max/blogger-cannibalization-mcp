@@ -242,11 +242,14 @@ async function handleBloggerWriteOAuthCallback(req, res) {
     return res.redirect('/settings.html?bloggerWrite=scope_missing');
   }
 
-  // Validate the old encrypted refresh token before preserving it.
-  decryptSecret(prior.rows[0].encrypted_refresh_token);
-  const refresh = tokens.refresh_token
-    ? encryptSecret(tokens.refresh_token)
-    : prior.rows[0].encrypted_refresh_token;
+  let refresh;
+  if (tokens.refresh_token) {
+    refresh = encryptSecret(tokens.refresh_token);
+  } else {
+    // Reuse the prior refresh token only after proving it is decryptable.
+    decryptSecret(prior.rows[0].encrypted_refresh_token);
+    refresh = prior.rows[0].encrypted_refresh_token;
+  }
   const scopes = mergeOAuthScopes(prior.rows[0].scopes, granted);
 
   await query(
@@ -775,8 +778,6 @@ router.post('/integrations/google/blogger/write/authorize', currentUser, require
     if (hasBloggerWriteScope(scopes)) {
       return res.json({ alreadyAuthorized: true });
     }
-    // Fail closed if the stored refresh token cannot be decrypted.
-    decryptSecret(prior.rows[0].encrypted_refresh_token);
     const schema = await query("SELECT to_regclass('public.oauth_pending_states') IS NOT NULL AS ready");
     if (!schema.rows[0]?.ready) {
       return res.status(503).json({ error: 'blogger_oauth_upgrade_migration_pending' });
