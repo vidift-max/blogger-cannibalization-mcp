@@ -189,7 +189,9 @@
      method:'PUT',body:JSON.stringify({fileName:file.name,xml:content})
     });
     cloudSaved=saved.saved===true;
-    if(cloudSaved)cloudMessage='XML criptografado e salvo na conta para este blog.';
+    if(cloudSaved)cloudMessage=saved.versionChanged
+     ?'Mudança detectada no XML. Nova versão criptografada salva; a versão anterior foi preservada no histórico.'
+     :'XML criptografado e salvo na conta para este blog.';
    }catch(error){
     if(error.status===503)cloudMessage='O armazenamento na conta aguarda a ativação da estrutura de banco necessária; a cópia local foi preservada.';
     else if(error.status===403)cloudMessage='A sessão de segurança expirou ou não autorizou o envio. Entre novamente; a cópia local foi preservada.';
