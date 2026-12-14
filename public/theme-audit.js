@@ -59,10 +59,6 @@ export function extractBloggerLayoutArchitecture(input) {
   return { sections, widgets, version, familyCandidates: matches, totalSections: sections.length, totalWidgets: widgets.length };
 }
 
-export function analyzeBloggerThemeXml(input) {'), 'i').test(input));
-  return { sections, widgets, version, familyCandidates: matches, totalSections: sections.length, totalWidgets: widgets.length };
-}
-
 export function analyzeBloggerThemeXml(input) {
   if (typeof input !== 'string' || !input.trim()) throw new Error('Cole o XML/HTML do tema antes de analisar.');
   if (input.length > MAX_THEME_SOURCE_LENGTH) throw new Error('O tema excede o limite de 2 MB. Cole uma versão menor para inspeção.');
