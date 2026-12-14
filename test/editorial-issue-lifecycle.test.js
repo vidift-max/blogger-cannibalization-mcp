@@ -147,3 +147,18 @@ test('automatic apply re-reads Blogger and refreshes local article/page HTML bef
  assert.ok(pageWrite<jobApplied);
  assert.match(processor,/!identityMatches\(type, row, verified\)/);
 });
+test('server-side SEO audit refreshes the selected live Blogger before reading or resolving issues',async()=>{
+ const routes=await read('../src/routes.js');
+ const start=routes.indexOf("router.post('/audit/on-page'");
+ const end=routes.indexOf("router.post('/pages/:pageId/labels'",start);
+ const block=routes.slice(start,end);
+ const sync=block.indexOf('await refreshBloggerCatalog(req.user.id,owned.rows[0].blogger_blog_id)');
+ const read=block.indexOf('FROM posts WHERE user_id=$1 AND blog_id=$2');
+ const pageRead=block.indexOf('FROM pages WHERE user_id=$1 AND blog_id=$2');
+ assert.ok(sync>=0&&read>sync&&pageRead>sync);
+ assert.match(block,/syncResult\?\.skipped/);
+ assert.match(block,/syncedBlog\.status!=='success'/);
+ assert.match(block,/error: 'blog_sync_incomplete'/);
+ assert.match(block,/JOIN editorial_selected_blogs selected/);
+});
+
