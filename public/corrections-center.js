@@ -158,7 +158,7 @@
       const correctionTarget=new URL(item.contentType==='page'?'/page-corrections.html':'/professional-audit.html',location.origin);
       correctionTarget.searchParams.set('blogId',blogSelect.value);
       if(item.contentType==='page') correctionTarget.searchParams.set('pageUrl',item.url);
-      else {correctionTarget.searchParams.set('contentType','article');correctionTarget.searchParams.set('postUrl',item.url);}
+      else {correctionTarget.searchParams.set('contentType','article');correctionTarget.searchParams.set('postId',String(item.id));correctionTarget.searchParams.set('postUrl',item.url);}
       if(window.BloggerIssueVisuals){window.BloggerIssueVisuals.mark(card,{id:item.key,state:lifecycleState,label:'Problema pendente: '+item.title,title:item.title,reason:item.reason,action:item.action,url:item.url,correctionUrl:correctionTarget.pathname+correctionTarget.search,correctionLabel:item.contentType==='page'?'Abrir correção individual desta página':'Abrir auditoria e correção deste artigo',area:item.area,priority:item.priority});}
       const head=document.createElement('div');head.className='issue-head';
       const check=document.createElement('input');check.type='checkbox';check.checked=selected.has(item.key);check.setAttribute('aria-label','Selecionar '+item.title);
@@ -182,7 +182,7 @@
       if(item.contentType==='article'){
         const articleLink=document.createElement('p');const editor=document.createElement('a');
         const target=new URL('/professional-audit.html',location.origin);
-        target.searchParams.set('blogId',blogSelect.value);target.searchParams.set('contentType','article');target.searchParams.set('postUrl',item.url);
+        target.searchParams.set('blogId',blogSelect.value);target.searchParams.set('contentType','article');target.searchParams.set('postId',String(item.id));target.searchParams.set('postUrl',item.url);
         editor.href=target.pathname+target.search;editor.textContent='Abrir auditoria profissional e opções de correção deste artigo';
         articleLink.append(editor);content.append(articleLink);
       }else if(item.contentType==='page'){
