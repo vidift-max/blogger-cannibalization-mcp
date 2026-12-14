@@ -15,7 +15,7 @@ test('incremental Blogger write consent is authenticated, CSRF-protected and ses
   assert.ok(block.includes('include_granted_scopes: true'));
   assert.ok(block.includes('scope: [BLOGGER_SCOPE]'));
   assert.ok(block.includes('hasBloggerWriteScope(scopes)'));
-  assert.ok(block.includes('decryptSecret(prior.rows[0].encrypted_refresh_token)'));
+  assert.ok(block.includes("to_regclass('public.oauth_pending_states')"));
   assert.ok(block.includes('oauth_pending_states'));
 });
 
