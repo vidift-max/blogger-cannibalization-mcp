@@ -74,6 +74,7 @@ test('processor applies only a matching approved article proposal and verifies r
       claimStatements.push(sql);
       if (sql.includes('SELECT * FROM editorial_auto_apply_jobs')) { if (dueReturned) return { rowCount: 0, rows: [] }; dueReturned = true; return { rowCount: 1, rows: [job] }; }
       if (sql.includes('SELECT pb.*')) return { rowCount: 1, rows: [proposal] };
+      if (sql.includes('SELECT scopes FROM oauth_tokens')) return { rowCount: 1, rows: [{ scopes: ['https://www.googleapis.com/auth/blogger'] }] };
       if (sql.includes('UPDATE post_backups SET status=') && sql.includes('RETURNING id')) return { rowCount: 1, rows: [{ id: 44 }] };
       return { rowCount: 1, rows: [] };
     },
@@ -142,6 +143,7 @@ test('processor applies a matching approved page proposal and verifies Blogger r
   const claimClient = { async query(sql) {
     if (sql.includes('SELECT * FROM editorial_auto_apply_jobs')) { if (dueReturned) return {rowCount:0,rows:[]}; dueReturned=true; return {rowCount:1,rows:[job]}; }
     if (sql.includes('SELECT pb.*')) return {rowCount:1,rows:[proposal]};
+    if (sql.includes('SELECT scopes FROM oauth_tokens')) return {rowCount:1,rows:[{scopes:['https://www.googleapis.com/auth/blogger']}]};
     return {rowCount:1,rows:[]};
   }, release(){} };
   const finalClient = { async query(sql) {
@@ -172,3 +174,38 @@ test('page backup restoration blocks external Blogger edits before restoring the
   assert.match(restore, /blogger_page_changed/);
   assert.match(restore, /Restauração bloqueada para não sobrescrever alterações novas/);
 });
+
+
+test('processor blocks scheduled Blogger writes when the user has not granted write scope', async () => {
+  const original = '<p>Original</p>';
+  const proposed = '<p>Proposed</p>';
+  const hashes = createProposalBackupIntegrityFields(original, proposed);
+  const job = { id: 93, user_id: 7, blog_id: 12, document_type: 'article', document_id: 33,
+    proposal_id: 44, original_html_sha256: hashes.previousHtmlSha256 };
+  const proposal = { ...hashes, previous_html: original, proposed_html: proposed,
+    integrity_version: 1, blogger_post_id: 'post-33', title: 'Test',
+    url: 'https://example.com/test', local_updated_at: null, blogger_blog_id: 'blog-12' };
+  let dueReturned = false;
+  const statements = [];
+  const client = { async query(sql) {
+    statements.push(sql);
+    if (sql.includes('SELECT * FROM editorial_auto_apply_jobs')) {
+      if (dueReturned) return { rowCount: 0, rows: [] };
+      dueReturned = true; return { rowCount: 1, rows: [job] };
+    }
+    if (sql.includes('SELECT pb.*')) return { rowCount: 1, rows: [proposal] };
+    if (sql.includes('SELECT scopes FROM oauth_tokens')) return { rowCount: 1, rows: [{ scopes: ['https://www.googleapis.com/auth/blogger.readonly'] }] };
+    return { rowCount: 1, rows: [] };
+  }, release() {} };
+  const result = await processDueAutoApplyJobs({
+    pool: { async connect() { return client; } },
+    query: async () => ({ rowCount: 0, rows: [] }),
+    authForUser: async () => { throw new Error('must not access Blogger without write scope'); },
+    getPost: async () => null, updatePost: async () => {},
+    getPage: async () => null, updatePage: async () => {},
+    stripHtml: value => value, maxJobs: 1
+  });
+  assert.deepEqual(result, { claimed: 1, applied: 0, blocked: 1, failed: 0, uncertain: 0 });
+  assert.ok(statements.some(sql => sql.includes("failure_code='blogger_write_scope_required'")));
+});
+
