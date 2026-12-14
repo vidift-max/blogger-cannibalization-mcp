@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   classifyLayoutSection,
   sectionCanAcceptGadget,
+  findCompatibleGadgetSection,
   gadgetPlanForCategory
 } from '../public/theme-audit.js';
 
@@ -27,4 +28,14 @@ test('provides category-specific Gadget plans without installing or moving anyth
   assert.ok(gadgetPlanForCategory('Viagens').some(item => item[1] === 'Label'));
   assert.ok(gadgetPlanForCategory('Marketing').some(item => item[1] === 'HTML'));
   assert.ok(gadgetPlanForCategory('Outro').some(item => item[1] === 'BlogSearch'));
+});
+
+test('never falls back to an incompatible section when the preferred Gadget area is unavailable', () => {
+  const sections = [
+    {id:'header',name:'Header',className:'',showAddElement:'yes',maxWidgets:'5',widgets:[]},
+    {id:'footer',name:'Footer',className:'',showAddElement:'yes',maxWidgets:'5',widgets:[]}
+  ];
+  assert.equal(findCompatibleGadgetSection(sections, 'sidebar'), null);
+  assert.equal(findCompatibleGadgetSection(sections, 'header')?.id, 'header');
+  assert.equal(findCompatibleGadgetSection(sections, 'footer')?.id, 'footer');
 });
