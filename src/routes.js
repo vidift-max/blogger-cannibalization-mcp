@@ -3004,6 +3004,47 @@ router.get('/integrations/blogger/workspace/:section/:documentId', currentUser, 
     const resource = section === 'posts'
       ? await getPost(auth, blogId, documentId)
       : await getPage(auth, blogId, documentId);
+
+    // A green correction marker is allowed only when an applied proposal exists
+    // for this exact tenant/blog/document and the live Blogger HTML still matches it.
+    let correctionEvidence = null;
+    try {
+      const table = section === 'posts' ? 'posts' : 'pages';
+      const sourceId = section === 'posts' ? 'blogger_post_id' : 'blogger_page_id';
+      const localDocument = await query(
+        `SELECT id FROM ${table}
+         WHERE user_id=$1 AND blog_id=$2 AND ${sourceId}=$3 LIMIT 1`,
+        [req.user.id, selected.rows[0].id, documentId]
+      );
+      if (localDocument.rowCount) {
+        const backupTable = section === 'posts' ? 'post_backups' : 'page_backups';
+        const foreignKey = section === 'posts' ? 'post_id' : 'page_id';
+        const applied = await query(
+          `SELECT id,previous_html,proposed_html,applied_at
+           FROM ${backupTable}
+           WHERE user_id=$1 AND ${foreignKey}=$2 AND status='applied'
+           ORDER BY applied_at DESC NULLS LAST,id DESC LIMIT 1`,
+          [req.user.id, localDocument.rows[0].id]
+        );
+        if (applied.rowCount && compareProposalRemoteHtml(
+          String(resource.content || ''),
+          String(applied.rows[0].proposed_html || '')
+        ).matches) {
+          correctionEvidence = {
+            status: 'verified',
+            proposalId: String(applied.rows[0].id),
+            appliedAt: applied.rows[0].applied_at || null,
+            previousHtml: String(applied.rows[0].previous_html || '').slice(0, 100000)
+          };
+        }
+      }
+    } catch (evidenceError) {
+      // Missing historical schema or no evidence must never block read-only viewing.
+      if (!['42P01', '42703'].includes(evidenceError?.code)) {
+        console.error('[blogger-workspace-correction-evidence]', evidenceError?.code || 'lookup_failed');
+      }
+    }
+
     res.setHeader('Cache-Control', 'no-store, private');
     res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
     await audit(req.user.id, 'blogger_internal_workspace_document_read', {
@@ -3020,7 +3061,8 @@ router.get('/integrations/blogger/workspace/:section/:documentId', currentUser, 
         published: resource.published || null,
         updated: resource.updated || null,
         contentText: stripHtml(String(resource.content || '')).slice(0, 50000),
-        contentHtml: String(resource.content || '').slice(0, 100000)
+        contentHtml: String(resource.content || '').slice(0, 100000),
+        correctionEvidence
       }
     });
   } catch (error) {
