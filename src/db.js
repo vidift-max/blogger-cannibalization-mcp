@@ -20,7 +20,7 @@ export const pool = new Pool({
 export async function getMigrationPlan() {
   const directory = path.join(process.cwd(), 'db/migrations');
   const all = (await fs.readdir(directory))
-    .filter(file => /^\\d+_[a-z0-9_-]+\\.sql$/i.test(file))
+    .filter(file => /^\d+_[a-z0-9_-]+\.sql$/i.test(file))
     .sort();
   const ledger = await pool.query(
     `SELECT to_regclass('public.schema_migrations') IS NOT NULL AS ready`
