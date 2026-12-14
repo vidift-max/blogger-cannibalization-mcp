@@ -59,6 +59,127 @@ export function extractBloggerLayoutArchitecture(input) {
   return { sections, widgets, version, familyCandidates: matches, totalSections: sections.length, totalWidgets: widgets.length };
 }
 
+function classifyLayoutSection(section) {
+  const source = [section.id, section.name, section.className].join(' ').toLowerCase();
+  if (/(header|cabec|topo|top-banner)/.test(source)) return 'header';
+  if (/(nav|menu|navigation|navega)/.test(source)) return 'navigation';
+  if (/(footer|rodap|bottom)/.test(source)) return 'footer';
+  if (/(sidebar|side-bar|aside|lateral)/.test(source)) return 'sidebar';
+  if (/(main|content|conteudo|blog|post)/.test(source)) return 'main';
+  return 'other';
+}
+
+function sectionCanAcceptGadget(section) {
+  const add = String(section.showAddElement || '').toLowerCase();
+  if (!['yes', 'true'].includes(add)) return false;
+  const max = Number(section.maxWidgets);
+  return !Number.isFinite(max) || max <= 0 || section.widgets.length < max;
+}
+
+function gadgetPlanForCategory(category) {
+  const plans = {
+    'Finanças': [
+      ['Pesquisa do blog', 'BlogSearch', 'sidebar'],
+      ['Etiquetas e categorias', 'Label', 'sidebar'],
+      ['Artigos populares', 'PopularPosts', 'sidebar'],
+      ['Aviso editorial ou transparência', 'HTML', 'footer']
+    ],
+    'Games': [
+      ['Pesquisa de jogos e guias', 'BlogSearch', 'sidebar'],
+      ['Categorias de jogos', 'Label', 'sidebar'],
+      ['Guias populares', 'PopularPosts', 'sidebar'],
+      ['Conteúdo em destaque', 'FeaturedPost', 'main']
+    ],
+    'Marketing': [
+      ['Pesquisa do blog', 'BlogSearch', 'sidebar'],
+      ['Categorias de conteúdo', 'Label', 'sidebar'],
+      ['Artigos populares', 'PopularPosts', 'sidebar'],
+      ['Chamada ou recurso próprio', 'HTML', 'footer']
+    ],
+    'Viagens': [
+      ['Pesquisa de destinos', 'BlogSearch', 'sidebar'],
+      ['Categorias de destinos', 'Label', 'sidebar'],
+      ['Destino em destaque', 'FeaturedPost', 'main'],
+      ['Guias populares', 'PopularPosts', 'sidebar']
+    ]
+  };
+  return plans[category] || [
+    ['Pesquisa do blog', 'BlogSearch', 'sidebar'],
+    ['Etiquetas e categorias', 'Label', 'sidebar'],
+    ['Conteúdo popular', 'PopularPosts', 'sidebar']
+  ];
+}
+
+function renderLayoutMap(architecture) {
+  const root = document.getElementById('themeLayoutMap');
+  if (!root) return;
+  root.replaceChildren();
+  const heading = document.createElement('h3');
+  heading.textContent = 'Mapa visual das áreas encontradas';
+  root.append(heading);
+  const note = document.createElement('p');
+  note.className = 'theme-architecture-note';
+  note.textContent = 'Mapa estrutural inferido pelos IDs, nomes e classes do XML. A posição visual publicada pode variar conforme o CSS do tema; confirme no Blogger antes de mover qualquer Gadget.';
+  root.append(note);
+  const grid = document.createElement('div');
+  grid.className = 'theme-layout-map-grid';
+  for (const section of architecture.sections) {
+    const role = classifyLayoutSection(section);
+    const zone = document.createElement('section');
+    zone.className = 'theme-layout-zone';
+    zone.dataset.role = role;
+    const title = document.createElement('strong');
+    title.textContent = section.name + ' · ' + section.id;
+    const details = document.createElement('p');
+    details.textContent = section.widgets.length + ' Gadget(s) · Adicionar: ' + section.showAddElement + ' · Crescimento: ' + section.growth;
+    zone.append(title, details);
+    grid.append(zone);
+  }
+  root.append(grid);
+}
+
+function renderGadgetRecommendations(architecture) {
+  const root = document.getElementById('themeGadgetRecommendations');
+  if (!root) return;
+  root.replaceChildren();
+  const category = document.getElementById('blogEditorialCategory')?.value || '';
+  const heading = document.createElement('h3');
+  heading.textContent = 'Sugestões de Gadgets por categoria';
+  root.append(heading);
+  if (!category) {
+    const note = document.createElement('p');
+    note.textContent = 'Confirme a categoria editorial do blog para receber sugestões específicas.';
+    root.append(note);
+    return;
+  }
+  const card = document.createElement('section');
+  card.className = 'theme-gadget-recommendations';
+  const title = document.createElement('strong');
+  title.textContent = 'Categoria: ' + category;
+  card.append(title);
+  const note = document.createElement('p');
+  note.textContent = 'Sugestões preliminares. Só indicamos uma seção como candidata quando o XML declara showaddelement="yes" e há capacidade aparente. A instalação continua manual e deve ser conferida no Blogger.';
+  card.append(note);
+  const list = document.createElement('ul');
+  const existing = new Set(architecture.widgets.map(widget => String(widget.type || '').toLowerCase()));
+  for (const [label, type, preferredRole] of gadgetPlanForCategory(category)) {
+    const item = document.createElement('li');
+    if (existing.has(type.toLowerCase())) {
+      item.textContent = label + ' (' + type + '): já existe no Layout; revisar a configuração atual em vez de duplicar.';
+    } else {
+      const target = architecture.sections.find(section =>
+        classifyLayoutSection(section) === preferredRole && sectionCanAcceptGadget(section)
+      ) || architecture.sections.find(section => sectionCanAcceptGadget(section));
+      item.textContent = label + ' (' + type + '): ' + (target
+        ? 'seção candidata "' + target.name + '" (' + target.id + '). Confirme a capacidade e a posição no Blogger.'
+        : 'nenhuma seção declara espaço de adição disponível. Não instalar até revisar o Layout no Blogger.');
+    }
+    list.append(item);
+  }
+  card.append(list);
+  root.append(card);
+}
+
 export function analyzeBloggerThemeXml(input) {
   if (typeof input !== 'string' || !input.trim()) throw new Error('Cole o XML/HTML do tema antes de analisar.');
   if (input.length > MAX_THEME_SOURCE_LENGTH) throw new Error('O tema excede o limite de 2 MB. Cole uma versão menor para inspeção.');
@@ -130,6 +251,12 @@ if (typeof document !== 'undefined') {
   const list = document.getElementById('themeAuditFindings');
   const run = document.getElementById('runThemeAudit');
   const clear = document.getElementById('clearThemeAudit');
+  const categorySelect = document.getElementById('blogEditorialCategory');
+  let currentArchitecture = null;
+
+  categorySelect?.addEventListener('change', () => {
+    if (currentArchitecture) renderGadgetRecommendations(currentArchitecture);
+  });
 
   run?.addEventListener('click', () => {
     try {
@@ -137,6 +264,9 @@ if (typeof document !== 'undefined') {
       summary.textContent = report.summary.warnings + ' alertas · ' + report.summary.infos + ' observações · ' + report.summary.passed + ' verificações positivas. Arquitetura: ' + report.architecture.totalSections + ' seções e ' + report.architecture.totalWidgets + ' Gadgets.';
       summary.hidden = false;
       list.replaceChildren();
+      currentArchitecture = report.architecture;
+      renderLayoutMap(report.architecture);
+      renderGadgetRecommendations(report.architecture);
       const architecture = document.getElementById('themeArchitectureInventory');
       if (architecture) {
         architecture.replaceChildren();
@@ -179,6 +309,9 @@ if (typeof document !== 'undefined') {
       summary.hidden = true;
       list.replaceChildren();
       document.getElementById('themeArchitectureInventory')?.replaceChildren();
+      document.getElementById('themeLayoutMap')?.replaceChildren();
+      document.getElementById('themeGadgetRecommendations')?.replaceChildren();
+      currentArchitecture = null;
       status.textContent = error.message;
     }
   });
@@ -188,6 +321,9 @@ if (typeof document !== 'undefined') {
     summary.hidden = true;
     list.replaceChildren();
     document.getElementById('themeArchitectureInventory')?.replaceChildren();
+    document.getElementById('themeLayoutMap')?.replaceChildren();
+    document.getElementById('themeGadgetRecommendations')?.replaceChildren();
+    currentArchitecture = null;
     status.textContent = 'Campo limpo. Nenhum conteúdo foi enviado ou armazenado.';
   });
 }
