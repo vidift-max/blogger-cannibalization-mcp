@@ -3093,7 +3093,8 @@ router.get('/integrations/blogger/theme-architecture', currentUser, async (req, 
     if (!selected.rowCount) return res.status(409).json({ error: 'selected_blog_required' });
     const saved = await query(
       `SELECT source_name,encrypted_xml,source_sha256,parser_version,updated_at
-       FROM blogger_theme_architectures WHERE user_id=$1 AND blog_id=$2`,
+       FROM blogger_theme_architectures WHERE user_id=$1 AND blog_id=$2
+       ORDER BY created_at DESC,id DESC LIMIT 1`,
       [req.user.id, selected.rows[0].id]
     );
     res.setHeader('Cache-Control', 'no-store, private');
@@ -3103,6 +3104,13 @@ router.get('/integrations/blogger/theme-architecture', currentUser, async (req, 
     if (!xml || sha256(xml) !== String(saved.rows[0].source_sha256).trim()) {
       return res.status(409).json({ error: 'theme_snapshot_integrity_failed' });
     }
+    const versions = await query(
+      `SELECT source_name,source_sha256,parser_version,created_at
+       FROM blogger_theme_architectures
+       WHERE user_id=$1 AND blog_id=$2
+       ORDER BY created_at DESC,id DESC LIMIT 20`,
+      [req.user.id, selected.rows[0].id]
+    );
     await audit(req.user.id, 'blogger_theme_architecture_read', {
       blogId: String(selected.rows[0].id), sha256: String(saved.rows[0].source_sha256)
     });
@@ -3110,7 +3118,11 @@ router.get('/integrations/blogger/theme-architecture', currentUser, async (req, 
       exists: true, blog: selected.rows[0], fileName: saved.rows[0].source_name,
       xml, sha256: String(saved.rows[0].source_sha256).trim(),
       parserVersion: saved.rows[0].parser_version,
-      updatedAt: saved.rows[0].updated_at
+      updatedAt: saved.rows[0].created_at,
+      versions: versions.rows.map(row => ({
+        fileName: row.source_name, sha256: String(row.source_sha256).trim(),
+        parserVersion: row.parser_version, createdAt: row.created_at
+      }))
     });
   } catch (error) {
     if (error?.code === '42P01') return res.status(503).json({ error: 'theme_storage_migration_required' });
@@ -3136,28 +3148,37 @@ router.put('/integrations/blogger/theme-architecture', currentUser, requireCsrf,
     );
     if (!selected.rowCount) return res.status(409).json({ error: 'selected_blog_required' });
     const digest = sha256(xml);
+    const previous = await query(
+      `SELECT source_sha256 FROM blogger_theme_architectures
+       WHERE user_id=$1 AND blog_id=$2
+       ORDER BY created_at DESC,id DESC LIMIT 1`,
+      [req.user.id, selected.rows[0].id]
+    );
+    const previousSha256 = previous.rowCount ? String(previous.rows[0].source_sha256).trim() : null;
+    const versionChanged = previousSha256 !== null && previousSha256 !== digest;
     const encrypted = encryptSecret(xml);
     const saved = await query(
       `INSERT INTO blogger_theme_architectures
-         (user_id,blog_id,source_name,encrypted_xml,source_sha256,parser_version,updated_at)
-       VALUES($1,$2,$3,$4,$5,'1',now())
-       ON CONFLICT(user_id,blog_id) DO UPDATE SET
+         (user_id,blog_id,source_name,encrypted_xml,source_sha256,parser_version)
+       VALUES($1,$2,$3,$4,$5,'1')
+       ON CONFLICT(user_id,blog_id,source_sha256) DO UPDATE SET
          source_name=EXCLUDED.source_name,
          encrypted_xml=EXCLUDED.encrypted_xml,
-         source_sha256=EXCLUDED.source_sha256,
-         parser_version=EXCLUDED.parser_version,
-         updated_at=now()
-       RETURNING source_name,source_sha256,updated_at`,
+         parser_version=EXCLUDED.parser_version
+       RETURNING id,source_name,source_sha256,created_at`,
       [req.user.id, selected.rows[0].id, fileName || 'tema.xml', encrypted, digest]
     );
     await audit(req.user.id, 'blogger_theme_architecture_saved', {
-      blogId: String(selected.rows[0].id), sha256: digest, bytes: Buffer.byteLength(xml, 'utf8')
+      blogId: String(selected.rows[0].id), sha256: digest,
+      previousSha256, versionChanged, bytes: Buffer.byteLength(xml, 'utf8')
     });
     res.setHeader('Cache-Control', 'no-store, private');
     res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
     return res.json({
       saved: true, blog: selected.rows[0], fileName: saved.rows[0].source_name,
-      sha256: String(saved.rows[0].source_sha256).trim(), updatedAt: saved.rows[0].updated_at
+      sha256: String(saved.rows[0].source_sha256).trim(),
+      previousSha256, versionChanged,
+      createdAt: saved.rows[0].created_at, versionId: String(saved.rows[0].id)
     });
   } catch (error) {
     if (error?.code === '42P01') return res.status(503).json({ error: 'theme_storage_migration_required' });
