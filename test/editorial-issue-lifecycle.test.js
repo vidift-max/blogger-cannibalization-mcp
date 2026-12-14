@@ -112,3 +112,13 @@ test('page issue panel links back to the selected page editor and ignores stale 
  assert.match(html,/pageId!==String\(\$\('page'\)\.value\|\|''\)/);
  assert.match(html,/#loadPage/);
 });
+
+
+test('professional audit issue panel links to the matching article or page correction tools',async()=>{
+ const html=await read('../public/professional-audit.html');
+ assert.match(html,/correctionUrl:item\.contentType==='page'\?/);
+ assert.match(html,/page-corrections\.html\?blogId=/);
+ assert.match(html,/contentType=article&postUrl=/);
+ assert.match(html,/controls\.id='correction-tools'/);
+ assert.match(html,/correctionLabel:'Abrir ferramentas de correção deste documento'/);
+});
