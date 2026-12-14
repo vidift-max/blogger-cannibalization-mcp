@@ -80,43 +80,142 @@
  const status=document.getElementById('themeFileStatus');
  const run=document.getElementById('runThemeAudit');
  const clear=document.getElementById('clearThemeAudit');
+ const layout=document.getElementById('layout');
+ const nextSection=layout?.nextElementSibling;
  const DB='bc-theme-xml-local-v1';
- let blogId='unselected';
+ let blogId='';
+ let restoreReady=Promise.resolve();
+ const setUnlocked=value=>{
+  if(layout)layout.hidden=!value;
+  if(nextSection)nextSection.hidden=!value;
+  if(!value)document.getElementById('themeArchitectureInventory')?.replaceChildren();
+ };
  const openDb=()=>new Promise((resolve,reject)=>{
   const request=indexedDB.open(DB,1);
   request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('themes'))request.result.createObjectStore('themes',{keyPath:'key'});};
-  request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>reject(request.error);
  });
- const store=async value=>{const db=await openDb();await new Promise((resolve,reject)=>{const tx=db.transaction('themes','readwrite');tx.objectStore('themes').put(value);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});db.close();};
- const restore=async()=>{try{
-  const response=await fetch('/api/integrations/corrections/blogs',{credentials:'same-origin',cache:'no-store'});
-  if(response.ok){const data=await response.json();blogId=String(data.selectedBlogId||'unselected');}
-  const db=await openDb();const value=await new Promise((resolve,reject)=>{const tx=db.transaction('themes','readonly');const req=tx.objectStore('themes').get(blogId);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});db.close();
-  if(value?.content){source.value=value.content;status.textContent='XML salvo neste navegador para o blog selecionado: '+value.name+'. Selecione novamente para atualizar o arquivo.';}
- }catch{status.textContent='O armazenamento local não está disponível. Você ainda pode selecionar o arquivo e examiná-lo nesta sessão.';}};
+ const localRead=async()=>{
+  const db=await openDb();
+  const value=await new Promise((resolve,reject)=>{
+   const tx=db.transaction('themes','readonly');
+   const req=tx.objectStore('themes').get(blogId);
+   req.onsuccess=()=>resolve(req.result);
+   req.onerror=()=>reject(req.error);
+  });
+  db.close();
+  return value;
+ };
+ const localWrite=async value=>{
+  const db=await openDb();
+  await new Promise((resolve,reject)=>{
+   const tx=db.transaction('themes','readwrite');
+   tx.objectStore('themes').put(value);
+   tx.oncomplete=resolve;
+   tx.onerror=()=>reject(tx.error);
+  });
+  db.close();
+ };
+ const csrf=()=>{
+  const item=document.cookie.split('; ').find(value=>value.startsWith('csrf='));
+  return item?decodeURIComponent(item.slice(5)):'';
+ };
+ const api=async(url,options={})=>{
+  const headers={...(options.headers||{})};
+  if(options.body)headers['content-type']='application/json';
+  if(options.method&&options.method!=='GET')headers['x-csrf-token']=csrf();
+  const response=await fetch(url,{credentials:'same-origin',cache:'no-store',...options,headers});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok){const error=new Error(data.error||'request_failed');error.status=response.status;throw error;}
+  return data;
+ };
+ const unlockAndAnalyze=()=>{
+  setUnlocked(true);
+  status.textContent='XML disponível para este blog. O exame será executado localmente, sem enviar o código do tema ao ChatGPT.';
+  run.click();
+ };
+ const restore=async()=>{
+  setUnlocked(false);
+  try{
+   const selected=await api('/api/integrations/corrections/blogs');
+   blogId=String(selected.selectedBlogId||'');
+   if(!blogId){status.textContent='Selecione um blog na Visão geral antes de enviar o XML.';return;}
+   try{
+    const remote=await api('/api/integrations/blogger/theme-architecture');
+    if(remote.exists&&typeof remote.xml==='string'){
+     source.value=remote.xml;
+     status.textContent='XML recuperado do armazenamento seguro da sua conta para '+(remote.blog?.name||'o blog selecionado')+'.';
+     unlockAndAnalyze();
+     return;
+    }
+   }catch(error){
+    if(error.status!==503&&error.status!==404)throw error;
+   }
+   try{
+    const local=await localRead();
+    if(local?.content){
+     source.value=local.content;
+     status.textContent='XML recuperado deste navegador para o blog selecionado: '+local.name+'. Para sincronizar com sua conta, envie o arquivo novamente quando o armazenamento seguro estiver habilitado.';
+     unlockAndAnalyze();
+     return;
+    }
+   }catch{}
+   status.textContent='Antes de entrar no exame do Layout, baixe o XML do tema no Blogger e selecione o arquivo aqui.';
+  }catch(error){
+   status.textContent='Não foi possível confirmar o blog ativo. Volte à Visão geral, selecione um blog e tente novamente.';
+  }
+ };
+ restoreReady=restore();
  input.addEventListener('change',async()=>{
-  const file=input.files?.[0];if(!file)return;
-  if(file.size>2*1024*1024){status.textContent='O arquivo ultrapassa 2 MB. Baixe novamente o arquivo original e verifique se selecionou o XML do tema.';input.value='';return;}
+  const file=input.files?.[0];
+  if(!file)return;
+  await restoreReady;
+  if(!blogId){status.textContent='Nenhum blog ativo foi confirmado. Selecione o blog na Visão geral primeiro.';input.value='';return;}
+  if(file.size>2_000_000){status.textContent='O arquivo ultrapassa 2 MB. No Blogger, baixe novamente o backup do tema e confira o arquivo selecionado.';input.value='';return;}
   try{
    const content=await file.text();
-   if(!/<(?:\?xml|html|\!DOCTYPE|b:template|b:skin|b:section)/i.test(content)){status.textContent='O arquivo não parece ser um XML/HTML de tema Blogger. Confira se selecionou o backup correto.';return;}
+   if(!/<(?:\?xml\b|html\b|!DOCTYPE\b|b:template\b|b:skin\b|b:section\b)/i.test(content)){
+    status.textContent='O arquivo não parece ser um XML/HTML de tema Blogger. Selecione o backup original baixado em Tema → Fazer backup.';
+    return;
+   }
    source.value=content;
-   let savedLocally=false;
-   try{await store({key:blogId,name:file.name,content,updatedAt:new Date().toISOString()});savedLocally=true;}catch{}
-   status.textContent='Arquivo carregado para exame: '+file.name+' ('+Math.ceil(file.size/1024)+' KB). '+(savedLocally?'Cópia guardada neste navegador para o blog selecionado.':'Não foi possível guardar uma cópia local; o exame desta sessão continuará.');
-   run.click();
-  }catch{status.textContent='Não foi possível ler o arquivo neste tablet. Tente selecioná-lo novamente.';}
+   let localSaved=false;
+   try{await localWrite({key:blogId,name:file.name,content,updatedAt:new Date().toISOString()});localSaved=true;}catch{}
+   let cloudSaved=false;
+   let cloudMessage='O armazenamento seguro da conta ainda não está disponível; a cópia ficou somente neste navegador.';
+   try{
+    const saved=await api('/api/integrations/blogger/theme-architecture',{
+     method:'PUT',body:JSON.stringify({fileName:file.name,xml:content})
+    });
+    cloudSaved=saved.saved===true;
+    if(cloudSaved)cloudMessage='XML criptografado e salvo na conta para este blog.';
+   }catch(error){
+    if(error.status===503)cloudMessage='O armazenamento na conta aguarda a ativação da estrutura de banco necessária; a cópia local foi preservada.';
+    else if(error.status===403)cloudMessage='A sessão de segurança expirou ou não autorizou o envio. Entre novamente; a cópia local foi preservada.';
+    else cloudMessage='Não foi possível sincronizar com a conta agora; a cópia local foi preservada.';
+   }
+   status.textContent='Arquivo carregado: '+file.name+'. '+(cloudSaved?cloudMessage:(localSaved?cloudMessage:'Não foi possível guardar uma cópia. O exame continuará nesta sessão.'));
+   unlockAndAnalyze();
+  }catch{
+   status.textContent='Não foi possível ler o arquivo neste tablet. Tente selecionar novamente o XML baixado do Blogger.';
+  }
  });
- clear.addEventListener('click',()=>{source.value='';input.value='';status.textContent='Análise limpa. A cópia local guardada não foi apagada.';});
+ clear.addEventListener('click',()=>{
+  source.value='';input.value='';
+  document.getElementById('themeAuditSummary').hidden=true;
+  document.getElementById('themeAuditFindings').replaceChildren();
+  setUnlocked(false);
+  status.textContent='Análise limpa. A cópia salva não foi apagada; selecione o XML novamente para reabrir o exame.';
+ });
  document.getElementById('copyLayoutPrompt').addEventListener('click',async()=>{
   const raw=source.value||'';
   const structuralTags=[...raw.matchAll(/<b:section\b[^>]*>|<b:widget\b[^>]*>/gi)].map(match=>match[0]).slice(0,160);
   const category=document.getElementById('blogEditorialCategory').value||'a identificar';
-  const prompt='Analise a arquitetura de Layout de um blog Blogger. Categoria editorial: '+category+'. O XML foi examinado localmente; abaixo estão somente as tags de abertura de seções e Gadgets, sem scripts nem conteúdo integral. Identifique limites, showaddelement, growth, IDs, tipos e possíveis compatibilidades. Recomende uma organização profissional para desktop e celular, mas não invente seções ausentes e não recomende remover Gadgets sem verificar dependências. Explique como instalar cada item manualmente no Blogger, em português e passo a passo para tablet Android.\n\nEstrutura extraída:\n'+structuralTags.join('\n');
+  const prompt='Analise a arquitetura de Layout de um blog Blogger. Categoria editorial: '+category+'. Abaixo estão somente as tags de abertura de seções e Gadgets extraídas do XML, sem scripts nem conteúdo integral. Identifique limites, showaddelement, growth, IDs, tipos, bloqueios e visibilidade. Recomende uma organização profissional para desktop e celular, sem inventar seções ausentes e sem recomendar remoções sem verificar dependências. Explique como instalar cada item manualmente no Blogger, em português e passo a passo para tablet Android.\n\nEstrutura extraída:\n'+structuralTags.join('\n');
   try{await navigator.clipboard.writeText(prompt);status.textContent='Prompt contextual copiado. Abra o ChatGPT e cole a mensagem.';}
-  catch{status.textContent='Não foi possível copiar automaticamente. Tente novamente em uma página HTTPS.';}
+  catch{status.textContent='Não foi possível copiar automaticamente. Tente novamente pela página HTTPS.';}
  });
- restore();
 })();
-</script>
+</script></script>
 <script src="/blogger-shell.js" defer></script></body></html>
