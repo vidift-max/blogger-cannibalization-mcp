@@ -164,16 +164,48 @@ function renderGadgetRecommendations(architecture) {
   const existing = new Set(architecture.widgets.map(widget => String(widget.type || '').toLowerCase()));
   for (const [label, type, preferredRole] of gadgetPlanForCategory(category)) {
     const item = document.createElement('li');
+    const existingWidget = architecture.widgets.find(widget => String(widget.type || '').toLowerCase() === type.toLowerCase());
+    const target = architecture.sections.find(section =>
+      classifyLayoutSection(section) === preferredRole && sectionCanAcceptGadget(section)
+    ) || architecture.sections.find(section => sectionCanAcceptGadget(section));
+    const summary = document.createElement('span');
     if (existing.has(type.toLowerCase())) {
-      item.textContent = label + ' (' + type + '): já existe no Layout; revisar a configuração atual em vez de duplicar.';
+      summary.textContent = label + ' (' + type + '): já existe no Layout; revisar a configuração atual em vez de duplicar.';
     } else {
-      const target = architecture.sections.find(section =>
-        classifyLayoutSection(section) === preferredRole && sectionCanAcceptGadget(section)
-      ) || architecture.sections.find(section => sectionCanAcceptGadget(section));
-      item.textContent = label + ' (' + type + '): ' + (target
+      summary.textContent = label + ' (' + type + '): ' + (target
         ? 'seção candidata "' + target.name + '" (' + target.id + '). Confirme a capacidade e a posição no Blogger.'
         : 'nenhuma seção declara espaço de adição disponível. Não instalar até revisar o Layout no Blogger.');
     }
+    const help = document.createElement('button');
+    help.type = 'button';
+    help.className = 'button secondary';
+    help.textContent = 'Copiar prompt deste Gadget para ChatGPT';
+    help.addEventListener('click', async () => {
+      const sectionContext = (target ? [target] : architecture.sections).map(section => ({
+        id: section.id, name: section.name, className: section.className,
+        maxWidgets: section.maxWidgets, showAddElement: section.showAddElement,
+        growth: section.growth, widgets: section.widgets.map(widget => ({
+          id: widget.id, type: widget.type, title: widget.title,
+          locked: widget.locked, visible: widget.visible, mobile: widget.mobile
+        }))
+      }));
+      const prompt = [
+        'Ajude a configurar um Gadget específico em um blog Blogger, em português e passo a passo para tablet Android.',
+        'Categoria editorial confirmada: ' + category + '.',
+        'Gadget em análise: ' + label + ' (tipo Blogger: ' + type + ').',
+        existingWidget ? 'Já existe um Gadget desse tipo: ' + JSON.stringify(existingWidget) + '. Não recomende duplicá-lo; explique como revisar a configuração existente.' : 'O XML não mostra um Gadget desse tipo. Não presuma que seja seguro instalar sem confirmar a seção.',
+        target ? 'Seção candidata: ' + target.name + ' (ID ' + target.id + ').' : 'Nenhuma seção com showaddelement="yes" e capacidade aparente foi encontrada; proponha apenas verificações, não instalação.',
+        'Dados estruturais extraídos do XML: ' + JSON.stringify(sectionContext),
+        'Explique onde tocar no Blogger, qual opção escolher, quais campos preencher e como confirmar o resultado. Respeite showaddelement, maxwidgets, growth, locked e visible. Não invente controles que não aparecem na interface. Não mande substituir o tema inteiro nem remover Gadgets sem verificar dependências. Se faltarem dados, faça uma pergunta objetiva.'
+      ].join('\n\n');
+      try {
+        await navigator.clipboard.writeText(prompt);
+        help.textContent = 'Prompt copiado';
+      } catch {
+        help.textContent = 'Não foi possível copiar';
+      }
+    });
+    item.append(summary, document.createTextNode(' '), help);
     list.append(item);
   }
   card.append(list);
