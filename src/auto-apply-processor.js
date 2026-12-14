@@ -75,6 +75,17 @@ export async function processDueAutoApplyJobs({
         continue;
       }
       row = selected.rows[0];
+      const grant = await client.query('SELECT scopes FROM oauth_tokens WHERE user_id=$1', [job.user_id]);
+      const grantedScopes = Array.isArray(grant.rows[0]?.scopes) ? grant.rows[0].scopes : [];
+      if (!grantedScopes.includes('https://www.googleapis.com/auth/blogger')) {
+        await client.query(
+          `UPDATE editorial_auto_apply_jobs SET status='blocked',failure_code='blogger_write_scope_required',
+             finished_at=now(),updated_at=now() WHERE id=$1 AND status='scheduled'`, [job.id]);
+        await client.query('COMMIT');
+        summary.blocked += 1;
+        summary.claimed += 1;
+        continue;
+      }
       integrity = verifyProposalBackupIntegrity(row);
       if (!integrity.valid || integrity.previousHash !== job.original_html_sha256) {
         await client.query(
