@@ -18,14 +18,15 @@
   <h1>Central Editorial</h1>
   <h2>Migração controlada do banco</h2>
   <p>Esta ação executa as migrations pendentes no PostgreSQL existente. Não publica, edita ou exclui artigos no Blogger.</p>
-  <p class="warning">Antes de executar, confirme que existe um backup recente e íntegro do banco. Execute uma vez e aguarde a resposta; não atualize a página durante a execução.</p>
+  <p class="warning">ATENÇÃO: o botão executa TODAS as migrations pendentes em sequência, não apenas a migration destacada. A 034 preenche vínculos internos e aplica restrições de propriedade; a 035 cria o armazenamento criptografado do XML do tema; a 036 cria os estados temporários do OAuth. Não execute enquanto a exportação/backup não tiver sido conferida como completa e restaurável. Uma divergência entre a contagem do catálogo e a exportação precisa ser resolvida antes.</p>
+  <p class="warning">Antes de executar, confirme que existe um backup recente e íntegro do banco e que a restauração foi testada. Execute uma vez e aguarde a resposta; não atualize a página durante a execução.</p>
   <p id="session">Verificando sessão...</p>
   <section aria-labelledby="migrationReadinessTitle">
     <h3 id="migrationReadinessTitle">Estruturas necessárias para esta versão</h3>
     <p id="migrationReadiness" role="status" aria-live="polite">Consultando o registro de migrations…</p>
   </section>
   <p id="login" hidden>Para continuar, entre primeiro na Central Editorial: <a href="/api/auth/google">Entrar com Google</a>. Depois da autenticação, volte a esta página.</p>
-  <button id="run" disabled>Executar migrations pendentes</button>
+  <button id="run" disabled>Executar TODAS as migrations pendentes</button>
   <pre id="result" aria-live="polite">Aguardando autenticação.</pre>
 </main>
 <script>
