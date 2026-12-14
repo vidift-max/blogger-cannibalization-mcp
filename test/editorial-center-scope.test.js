@@ -227,15 +227,21 @@ test('catalog keeps listing content if issue history is unavailable and reports 
 });
 
 
-test('manual SEO audits synchronize the selected Blogger before writing lifecycle verification states',async()=>{
- const [catalog,center]=await Promise.all([read('../public/catalog.js'),read('../public/corrections-center.js')]);
- const catalogSync=catalog.indexOf("api('/blogs/'+encodeURIComponent(blogId)+'/sync'");
- const catalogAudit=catalog.indexOf("api('/audit/on-page'");
- assert.ok(catalogSync>=0&&catalogAudit>catalogSync);
- assert.match(catalog,/syncedBlog\.status!=='success'/);
- assert.match(catalog,/auditoria foi interrompida para evitar resultados desatualizados/);
- const centerSync=center.indexOf("fetch('/api/blogs/'+encodeURIComponent\(blogSelect.value\)+'/sync'");
- const centerAudit=center.indexOf("fetch('/api/audit/on-page'");
- assert.ok(centerSync>=0&&centerAudit>centerSync);
- assert.match(center,/Sincronização incompleta\. Auditoria interrompida para não marcar dados antigos como verificados/);
+test('manual SEO audit clients rely on the server-enforced live sync and avoid duplicate Blogger scans',async()=>{
+ const [catalog,center,routes]=await Promise.all([
+  read('../public/catalog.js'),read('../public/corrections-center.js'),read('../src/routes.js')
+ ]);
+ assert.ok(!catalog.includes("api('/blogs/'+encodeURIComponent(blogId)+'/sync'"));
+ assert.ok(!center.includes("+'/sync'"));
+ assert.ok(catalog.includes("api('/audit/on-page'"));
+ assert.ok(center.includes("fetch('/api/audit/on-page'"));
+ const start=routes.indexOf("router.post('/audit/on-page'");
+ const end=routes.indexOf("router.post('/pages/:pageId/labels'",start);
+ const block=routes.slice(start,end);
+ const sync=block.indexOf('await refreshBloggerCatalog(req.user.id,owned.rows[0].blogger_blog_id)');
+ const articleReadIndex=block.indexOf('FROM posts WHERE user_id=$1 AND blog_id=$2');
+ const pageReadIndex=block.indexOf('FROM pages WHERE user_id=$1 AND blog_id=$2');
+ assert.ok(sync>=0&&articleReadIndex>sync&&pageReadIndex>sync);
+ assert.match(block,/syncedBlog\\.status!=='success'/);
 });
+
