@@ -138,8 +138,6 @@
             try {
               const full = await api(config.endpoint + '/' + encodeURIComponent(item.id));
               loading.remove();
-              const evidence = el('p', 'bc-native-note', 'Conteúdo consultado novamente na API oficial do Blogger. A confirmação de uma correção específica exige comparar este HTML com a versão anterior/proposta registrada; a plataforma não marca trechos como corrigidos sem essa evidência.');
-              details.append(evidence);
               const textHeading = el('h4', 'bc-native-html-heading', 'Visualização do conteúdo');
               details.append(textHeading);
               details.append(el('pre', 'bc-native-full-text', full.item?.contentText || 'Este conteúdo não possui texto.'));
