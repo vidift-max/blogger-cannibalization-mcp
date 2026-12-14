@@ -2769,7 +2769,7 @@ router.post('/audit/on-page', currentUser, requireCsrf, async (req, res, next) =
     if(!/^[1-9]\d*$/.test(blogId))return res.status(400).json({error:'valid_blog_id_required'});
     if(!['article','page','both'].includes(contentType))return res.status(400).json({error:'invalid_audit_content_type'});
     const owned=await query(
-      `SELECT b.id,b.name,b.url FROM blogs b
+      `SELECT b.id,b.name,b.url,b.blogger_blog_id FROM blogs b
        JOIN editorial_selected_blogs selected ON selected.user_id=b.user_id AND selected.blog_id=b.id
        WHERE b.id=$1 AND b.user_id=$2`,
       [blogId,req.user.id]);
@@ -2779,6 +2779,24 @@ router.post('/audit/on-page', currentUser, requireCsrf, async (req, res, next) =
         ? res.status(409).json({ error: 'blog_not_selected' })
         : res.status(404).json({ error: 'blog_not_found' });
     }
+
+    // Enforce freshness at the API boundary, not only in the browser clients.
+    // Every caller must audit a complete snapshot fetched from the selected live Blogger.
+    const syncResult=await refreshBloggerCatalog(req.user.id,owned.rows[0].blogger_blog_id);
+    if(syncResult?.skipped){
+      return res.status(409).json({
+        error: syncResult.reason || 'blog_sync_unavailable',
+        message: 'A auditoria foi interrompida porque não foi possível sincronizar o blog ativo.'
+      });
+    }
+    const syncedBlog=(syncResult?.results||[]).find(item=>String(item.blog_id)===blogId);
+    if(!syncedBlog || syncedBlog.status!=='success'){
+      return res.status(502).json({
+        error: 'blog_sync_incomplete',
+        message: syncedBlog?.error || 'A auditoria foi interrompida porque a sincronização do Blogger não foi concluída.'
+      });
+    }
+
     const [articles,pages]=await Promise.all([
       contentType==='page'?Promise.resolve({rows:[]}):query(
         `SELECT id,title,url,content_html,content_text,'article' AS content_type
