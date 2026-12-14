@@ -39,6 +39,8 @@ test('manual migration screen displays 034–036 readiness without auto-running 
   assert.ok(page.includes("method:'POST'"));
   for (const id of ['backupVerified','preflightVerified','restoreVerified']) assert.ok(page.includes('id="' + id + '"'));
   assert.ok(page.includes('gateIds.every'));
+  assert.ok(page.includes('!readinessVerified'));
+  assert.ok(page.includes('readiness.authorized === true'));
   assert.ok(page.includes('migrations-034-036-readonly.sql'));
   assert.ok(page.includes('Não use produção para esse teste.'));
 });
