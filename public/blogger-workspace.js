@@ -53,6 +53,57 @@
       PUBLISHED: 'Publicado', PENDING: 'Aguardando aprovação', NEEDS_APPROVAL: 'Aguardando aprovação', SPAM: 'Spam', EMPTIED: 'Conteúdo removido'
     }[String(code || '').toUpperCase()] || String(code || '—'));
 
+    const changedLineIndexes = (beforeHtml, afterHtml) => {
+      const before = String(beforeHtml || '').split(/\\r?\\n/);
+      const after = String(afterHtml || '').split(/\\r?\\n/);
+      if (before.length * after.length > 1500000) return null;
+      const rows = Array.from({ length: before.length + 1 }, () => new Uint16Array(after.length + 1));
+      for (let i = before.length - 1; i >= 0; i--) {
+        for (let j = after.length - 1; j >= 0; j--) {
+          rows[i][j] = before[i] === after[j] ? rows[i + 1][j + 1] + 1 : Math.max(rows[i + 1][j], rows[i][j + 1]);
+        }
+      }
+      const changed = new Set();
+      let i = 0, j = 0;
+      while (i < before.length && j < after.length) {
+        if (before[i] === after[j]) { i++; j++; continue; }
+        if (rows[i][j + 1] >= rows[i + 1][j]) { changed.add(j); j++; }
+        else { i++; if (j < after.length) changed.add(j); }
+      }
+      while (j < after.length) changed.add(j++);
+      return { lines: after, changed };
+    };
+
+    const appendHtmlSource = (details, html, evidence) => {
+      if (evidence?.status === 'verified' && typeof evidence.previousHtml === 'string') {
+        const diff = changedLineIndexes(evidence.previousHtml, html);
+        if (diff) {
+          const status = el('p', 'bc-native-correction-confirmed', '● Correção confirmada no Blogger' +
+            (evidence.appliedAt ? ' · ' + new Date(evidence.appliedAt).toLocaleString() : '') +
+            ' · proposta ' + evidence.proposalId);
+          details.append(status);
+          const block = el('div', 'bc-native-html-diff');
+          diff.lines.forEach((line, index) => {
+            const row = el('div', 'bc-native-html-line');
+            row.append(el('span', diff.changed.has(index) ? 'bc-native-green-dot' : 'bc-native-line-spacer',
+              diff.changed.has(index) ? '●' : ''));
+            row.append(el('span', 'bc-native-line-number', String(index + 1)));
+            row.append(el('code', 'bc-native-line-code', line || ' '));
+            block.append(row);
+          });
+          details.append(block);
+          const previous = document.createElement('details');
+          previous.className = 'bc-native-previous-html';
+          previous.append(el('summary', '', 'Consultar HTML anterior à correção'));
+          previous.append(el('pre', 'bc-native-html-source', evidence.previousHtml));
+          details.append(previous);
+          return;
+        }
+      }
+      details.append(el('p', 'bc-native-note', 'O HTML foi consultado novamente no Blogger. Não há uma proposta aplicada e confirmada para este documento que permita marcar linhas corrigidas.'));
+      details.append(el('pre', 'bc-native-html-source', html || 'O Blogger não retornou HTML para este documento.'));
+    };
+
     const renderList = (config, data) => {
       clear();
       config.section = data.section;
@@ -92,9 +143,9 @@
               const textHeading = el('h4', 'bc-native-html-heading', 'Visualização do conteúdo');
               details.append(textHeading);
               details.append(el('pre', 'bc-native-full-text', full.item?.contentText || 'Este conteúdo não possui texto.'));
-              const htmlHeading = el('h4', 'bc-native-html-heading', 'HTML original consultado no Blogger');
+              const htmlHeading = el('h4', 'bc-native-html-heading', 'HTML consultado no Blogger');
               details.append(htmlHeading);
-              details.append(el('pre', 'bc-native-html-source', full.item?.contentHtml || 'O Blogger não retornou HTML para este documento.'));
+              appendHtmlSource(details, full.item?.contentHtml || '', full.item?.correctionEvidence);
               details.dataset.loaded = 'true';
             } catch {
               loading.textContent = 'Não foi possível carregar o conteúdo completo. Tente fechar e abrir novamente.';
