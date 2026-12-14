@@ -6,7 +6,7 @@ function countMatches(source, pattern) {
 
 function readXmlAttributes(source) {
   const attributes = {};
-  for (const match of String(source || '').matchAll(/([:\\w-]+)\\s*=\\s*(["'])(.*?)\\2/gs)) {
+  for (const match of String(source || '').matchAll(/([:\w-]+)\s*=\s*(["'])(.*?)\2/gs)) {
     attributes[match[1].toLowerCase()] = match[3];
   }
   return attributes;
@@ -17,7 +17,7 @@ export function extractBloggerLayoutArchitecture(input) {
   if (input.length > MAX_THEME_SOURCE_LENGTH) throw new Error('O tema excede o limite de 2 MB.');
   const sections = [];
   const widgets = [];
-  const sectionPattern = /<b:section\\b([^>]*?)(?:\\/\\s*>|>([\\s\\S]*?)<\\/b:section\\s*>)/gi;
+  const sectionPattern = /<b:section\b([^>]*?)(?:\/\s*>|>([\s\S]*?)<\/b:section\s*>)/gi;
   for (const match of input.matchAll(sectionPattern)) {
     const attrs = readXmlAttributes(match[1]);
     const section = {
@@ -30,7 +30,7 @@ export function extractBloggerLayoutArchitecture(input) {
       widgets: []
     };
     const body = match[2] || '';
-    for (const widgetMatch of body.matchAll(/<b:widget\\b([^>]*?)(?:\\/\\s*>|>)/gi)) {
+    for (const widgetMatch of body.matchAll(/<b:widget\b([^>]*?)(?:\/\s*>|>)/gi)) {
       const widgetAttrs = readXmlAttributes(widgetMatch[1]);
       const widget = {
         id: widgetAttrs.id || 'sem-id',
@@ -45,7 +45,7 @@ export function extractBloggerLayoutArchitecture(input) {
     }
     sections.push(section);
   }
-  const rootAttributes = readXmlAttributes((input.match(/<html\\b([^>]*)>/i) || [,''])[1]);
+  const rootAttributes = readXmlAttributes((input.match(/<html\b([^>]*)>/i) || [,''])[1]);
   const version = {
     templateUrl: rootAttributes['b:templateurl'] || '',
     templateVersion: rootAttributes['b:templateversion'] || '',
@@ -54,7 +54,12 @@ export function extractBloggerLayoutArchitecture(input) {
     version: rootAttributes['b:version'] || ''
   };
   const knownFamilies = ['Emporio','Essential','Contempo','Soho','Notable','Simple','Picture Window','Awesome Inc.','Watermark','Ethereal','Travel','Dynamic Views'];
-  const matches = knownFamilies.filter(name => new RegExp(name.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\export function analyzeBloggerThemeXml(input) {'), 'i').test(input));
+  const lower = input.toLowerCase();
+  const matches = knownFamilies.filter(name => lower.includes(name.toLowerCase()));
+  return { sections, widgets, version, familyCandidates: matches, totalSections: sections.length, totalWidgets: widgets.length };
+}
+
+export function analyzeBloggerThemeXml(input) {'), 'i').test(input));
   return { sections, widgets, version, familyCandidates: matches, totalSections: sections.length, totalWidgets: widgets.length };
 }
 
