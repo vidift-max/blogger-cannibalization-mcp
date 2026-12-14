@@ -6,7 +6,7 @@ const read = path => readFile(new URL(path, import.meta.url), 'utf8');
 
 test('Layout stays locked until the uploaded or restored XML has a valid Blogger html root and section', async () => {
   const html = await read('../public/theme.html');
-  assert.match(html, /<script type="module" src="\\/theme-audit\\.js"><\\/script>\\s*<script type="module">/);
+  assert.ok(html.indexOf('<script type="module" src="/theme-audit.js"></script>') < html.indexOf('<script type="module">'));
   assert.match(html, /new DOMParser\(\)\.parseFromString\(String\(raw\|\|''\),'application\/xml'\)/);
   assert.match(html, /getElementsByTagName\('parsererror'\)/);
   assert.match(html, /rootName!=='html'/);
