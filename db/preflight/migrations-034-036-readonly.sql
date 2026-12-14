@@ -61,8 +61,11 @@ WHERE item.proposal_id IS NOT NULL
     OR proposal.post_id <> item.post_id
   );
 
--- Inventory from the restored application database. Compare these local
--- counts with a COMPLETE export and the Blogger API catalog before proceeding.
+-- Inventory from the restored application database.
+-- IMPORTANT: posts is the application's internal table, not the authoritative
+-- Blogger API catalog. Its row count is not directly comparable with the
+-- exported Blogger article count. Compare by blog/user and verify remote
+-- completeness through a completed Blogger API pagination run.
 SELECT
   blog.id AS local_blog_id,
   blog.user_id,
