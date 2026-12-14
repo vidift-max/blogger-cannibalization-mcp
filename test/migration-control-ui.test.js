@@ -119,3 +119,23 @@ test('migration execution requires server-validated safety acknowledgements, not
   assert.ok(migrationPage.includes('restoreVerified:document.getElementById'));
   assert.ok(migrationPage.includes('Executar TODAS as migrations pendentes'));
 });
+
+
+test('controlled migration runner verifies the complete pending plan and never applies older unrelated migrations', async () => {
+  const database = await read('../src/db.js');
+  const migrationPage = await read('../public/migration-control.html');
+  assert.ok(database.includes('export async function getMigrationPlan()'));
+  assert.ok(database.includes('SELECT filename FROM schema_migrations'));
+  assert.ok(route.includes('getMigrationPlan()'));
+  assert.ok(route.includes('expectedPendingMigrations'));
+  assert.ok(route.includes("error: 'migration_plan_changed'"));
+  assert.ok(route.includes("error: 'unreviewed_migrations_pending'"));
+  assert.ok(route.includes("'034_tenant_ownership_constraints.sql'"));
+  assert.ok(route.includes("'035_blogger_theme_architectures.sql'"));
+  assert.ok(route.includes("'036_blogger_oauth_pending_states.sql'"));
+  assert.ok(route.includes('await migrate({ only: filename })'));
+  assert.ok(migrationPage.includes('pendingMigrations = Array.isArray(plan.pending)'));
+  assert.ok(migrationPage.includes('plan.ledgerReady === true'));
+  assert.ok(migrationPage.includes('expectedPendingMigrations:pendingMigrations'));
+  assert.ok(migrationPage.includes('Há migrations anteriores/adicionais pendentes'));
+});
