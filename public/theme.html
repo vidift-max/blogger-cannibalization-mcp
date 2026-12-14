@@ -53,7 +53,9 @@
 <select id="blogEditorialCategory">
 <option value="">Ainda não sei / preciso de ajuda</option><option>Finanças</option><option>Games</option><option>Marketing</option><option>Viagens</option><option>Saúde e bem-estar</option><option>Educação</option><option>Tecnologia</option><option>Outro</option>
 </select>
-<p class="muted">A categoria será cruzada com a arquitetura do tema para recomendar um modelo. A plataforma também poderá sugerir uma categoria com base no conteúdo real, para você confirmar.</p>
+<p class="muted">A categoria será cruzada com a arquitetura do tema para recomendar um modelo. Você pode pedir ao sistema que examine o perfil e os títulos reais do blog; a sugestão só será aplicada depois da sua confirmação.</p>
+<button id="detectEditorialCategory" class="button secondary" type="button">Identificar categoria pelo conteúdo do blog</button>
+<p id="editorialCategoryStatus" class="muted" role="status" aria-live="polite">A categoria ainda não foi confirmada.</p>
 <button id="copyLayoutPrompt" class="button secondary" type="button">Copiar prompt específico para ChatGPT</button>
 <a class="button" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Abrir ChatGPT</a>
 </div>
@@ -228,6 +230,35 @@
   document.getElementById('themeAuditFindings').replaceChildren();
   setUnlocked(false);
   status.textContent='Análise limpa. A cópia salva não foi apagada; selecione o XML novamente para reabrir o exame.';
+ });
+ document.getElementById('detectEditorialCategory').addEventListener('click',async()=>{
+  if(!blogId){status.textContent='Selecione um blog ativo antes de examinar a categoria.';return;}
+  const button=document.getElementById('detectEditorialCategory');
+  const note=document.getElementById('editorialCategoryStatus');
+  button.disabled=true;note.textContent='Examinando o perfil editorial e os títulos do blog ativo…';
+  try{
+   const result=await api('/api/blogs/'+encodeURIComponent(blogId)+'/profile/scan',{method:'POST',body:'{}'});
+   const profile=result.profile||{};
+   const evidence=result.evidence||{};
+   const source=[profile.niche||'',profile.purpose||'',...(evidence.titles_sampled||[])].join(' ').toLowerCase();
+   const mappings=[
+    ['Finanças',/finan|finance|money|invest|credit|cr[eé]dito|cart[aã]o|econom/],
+    ['Games',/games?|gaming|videogame|video game|jogos?|gamer/],
+    ['Marketing',/marketing|seo|publicidade|ads|vendas|sales|neg[oó]cios/],
+    ['Viagens',/travel|viagem|turismo|destinos?|hot[eé]is|hotel/],
+    ['Saúde e bem-estar',/sa[uú]de|health|wellness|fitness|nutri/],
+    ['Educação',/educa|education|escola|curso|aprendiz/],
+    ['Tecnologia',/tecnologia|technology|software|hardware|tech/]
+   ];
+   const match=mappings.find(([,pattern])=>pattern.test(source));
+   if(match){
+    document.getElementById('blogEditorialCategory').value=match[0];
+    note.textContent='Sugestão: '+match[0]+'. Confiança do exame: '+Math.round((result.scan?.confidence||0)*100)+'%. Revise e confirme a categoria antes de continuar.';
+   }else{
+    note.textContent='O conteúdo examinado não permitiu uma classificação segura. Escolha a categoria manualmente; não foi feita nenhuma suposição.';
+   }
+  }catch(error){note.textContent='Não foi possível examinar o catálogo agora: '+error.message;}
+  finally{button.disabled=false;}
  });
  document.getElementById('copyLayoutPrompt').addEventListener('click',async()=>{
   const raw=source.value||'';
