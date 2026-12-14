@@ -149,3 +149,12 @@ body{padding:0!important;margin:0!important;background:var(--bc-bg)!important;co
 .bc-native-html-source{display:block;max-height:520px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#101828;color:#e6edf3;border-radius:10px;padding:14px;font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace}
 .bc-native-html-heading{margin:16px 0 8px;font-size:14px;color:#344054}
 .bc-native-note{font-size:12px;line-height:1.5;color:#667085}
+
+.bc-native-correction-confirmed{color:#067647;font-size:13px;font-weight:700;margin:12px 0}
+.bc-native-html-diff{max-height:560px;overflow:auto;background:#101828;color:#e6edf3;border-radius:10px;padding:10px;font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace}
+.bc-native-html-line{display:grid;grid-template-columns:16px 42px minmax(0,1fr);gap:7px;min-height:19px;white-space:pre}
+.bc-native-green-dot{color:#12b76a;font-size:11px;align-self:start}
+.bc-native-line-spacer{width:10px}
+.bc-native-line-number{color:#98a2b3;text-align:right;user-select:none}
+.bc-native-line-code{font:inherit;white-space:pre;overflow:visible}
+.bc-native-previous-html{margin-top:12px}
