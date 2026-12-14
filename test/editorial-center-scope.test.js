@@ -193,3 +193,13 @@ test('article and page catalog rows show lifecycle markers only for pending or v
  assert.match(articles,/issue-visuals\.js/);
  assert.match(pages,/issue-visuals\.js/);
 });
+
+
+test('article deep links prefer stable post IDs while retaining URL fallback',async()=>{
+ const [center,audit,catalog]=await Promise.all([read('../public/corrections-center.js'),read('../public/professional-audit.html'),read('../public/catalog.js')]);
+ assert.match(center,/searchParams\.set\('postId',String\(item\.id\)\)/);
+ assert.match(audit,/const postId=params\.get\('postId'\)\|\|''/);
+ assert.match(audit,/postId\?allDocs\.filter\(item=>item\.contentType==='article'&&String\(item\.id\)===postId\)/);
+ assert.match(audit,/postUrl\?allDocs\.filter/);
+ assert.match(catalog,/postId='\+encodeURIComponent\(item\.id\)/);
+});
