@@ -11,5 +11,6 @@ test('034–036 preflight is SELECT-only and checks ownership blockers before mi
   assert.match(sql, /local_post_rows/);
   assert.match(sql, /local_page_rows/);
   assert.match(sql, /oauth_users_without_app_user/);
-  assert.doesNotMatch(sql, /\\b(?:INSERT|UPDATE|DELETE|TRUNCATE|ALTER|CREATE|DROP)\\b/i);
+  const executable = sql.replace(/^\s*--.*$/gm, '');
+  assert.doesNotMatch(executable, /\b(?:INSERT|UPDATE|DELETE|TRUNCATE|ALTER|CREATE|DROP)\b/i);
 });
