@@ -23,6 +23,7 @@
  const params=new URLSearchParams(location.search);
  const blogId=params.get('blogId')||'';
  const contentType=params.get('contentType')==='page'?'page':params.get('contentType')==='article'?'article':'both';
+ const postUrl=params.get('postUrl')||'';
  if(!/^[1-9]\d*$/.test(blogId)){ $('status').textContent='Blog inválido. Volte para Artigos e selecione o blog ativo.'; $('status').classList.add('error'); return; }
  $('back').href=contentType==='page'?'/pages.html':'/articles.html';
  $('back').textContent=contentType==='page'?'← Voltar para Páginas':'← Voltar para Artigos';
@@ -45,7 +46,9 @@
   const time=document.createElement('p');time.className='muted';time.textContent='Executado em '+(report.generatedAt?new Date(report.generatedAt).toLocaleString('pt-BR'):'data não informada')+'. Motor: '+(report.engine||'auditoria profissional')+'.';summary.appendChild(time);
   const profile=report.profileContext||{};const profileNote=document.createElement('p');profileNote.className='muted';profileNote.textContent='Contexto global aplicado: idioma '+(profile.language||'não confirmado')+' · nicho '+(profile.niche||'não confirmado')+' · público '+(profile.audience||'a confirmar')+' · objetivo '+(profile.purpose||'a confirmar')+'.';summary.appendChild(profileNote);
   const root=$('documents');$('results').hidden=false;
-  const docs=Array.isArray(report.results)?report.results:[];
+  const allDocs=Array.isArray(report.results)?report.results:[];
+  const docs=postUrl?allDocs.filter(item=>item.contentType==='article'&&item.url===postUrl):allDocs;
+  if(postUrl&&!docs.length){const notice=document.createElement('p');notice.className='muted';notice.textContent='O artigo indicado pela Central Editorial não está presente no relatório salvo deste blog. Atualize a auditoria do blog e abra novamente o alerta. Nenhum outro artigo foi selecionado automaticamente.';root.appendChild(notice);}
   let reportMarkerCount=0;
   if(!docs.length){const p=document.createElement('p');p.textContent='Nenhum alerta encontrado nos documentos verificados.';root.appendChild(p);}
   for(const item of docs){
