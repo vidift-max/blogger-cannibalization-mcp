@@ -23,6 +23,10 @@ test('Blogger XML snapshots are encrypted and scoped to the authenticated select
   assert.match(migration, /PRIMARY KEY \(user_id, blog_id\)/);
   assert.match(migration, /encrypted_xml TEXT NOT NULL/);
   assert.match(index, /express\.json\(\{ limit: '3mb' \}\)/);
+  assert.match(db, /export async function migrate\\(\\{ only = null \\} = \\)/);
+  assert.match(db, /const files = only === null \\? allFiles : \\[only\\]/);
+  assert.match(migrate, /process\\.argv\\.indexOf\\('--only'\\)/);
+  assert.equal(packageJson.scripts['migrate:theme-architecture'], 'node src/migrate.js --only 035_blogger_theme_architectures.sql');
 });
 
 test('XML upload UI gates the Layout exam until a selected blog has a valid theme file', async () => {
