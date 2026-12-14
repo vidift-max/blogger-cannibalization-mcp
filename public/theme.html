@@ -109,9 +109,9 @@
  clear.addEventListener('click',()=>{source.value='';input.value='';status.textContent='Análise limpa. A cópia local guardada não foi apagada.';});
  document.getElementById('copyLayoutPrompt').addEventListener('click',async()=>{
   const raw=source.value||'';
-  const structuralTags=[...raw.matchAll(/<b:section\\b[^>]*>|<b:widget\\b[^>]*>/gi)].map(match=>match[0]).slice(0,160);
+  const structuralTags=[...raw.matchAll(/<b:section\b[^>]*>|<b:widget\b[^>]*>/gi)].map(match=>match[0]).slice(0,160);
   const category=document.getElementById('blogEditorialCategory').value||'a identificar';
-  const prompt='Analise a arquitetura de Layout de um blog Blogger. Categoria editorial: '+category+'. O XML foi examinado localmente; abaixo estão somente as tags de abertura de seções e Gadgets, sem scripts nem conteúdo integral. Identifique limites, showaddelement, growth, IDs, tipos e possíveis compatibilidades. Recomende uma organização profissional para desktop e celular, mas não invente seções ausentes e não recomende remover Gadgets sem verificar dependências. Explique como instalar cada item manualmente no Blogger, em português e passo a passo para tablet Android.\n\nEstrutura extraída:\n'+structuralTags.join('\\n');
+  const prompt='Analise a arquitetura de Layout de um blog Blogger. Categoria editorial: '+category+'. O XML foi examinado localmente; abaixo estão somente as tags de abertura de seções e Gadgets, sem scripts nem conteúdo integral. Identifique limites, showaddelement, growth, IDs, tipos e possíveis compatibilidades. Recomende uma organização profissional para desktop e celular, mas não invente seções ausentes e não recomende remover Gadgets sem verificar dependências. Explique como instalar cada item manualmente no Blogger, em português e passo a passo para tablet Android.\n\nEstrutura extraída:\n'+structuralTags.join('\n');
   try{await navigator.clipboard.writeText(prompt);status.textContent='Prompt contextual copiado. Abra o ChatGPT e cole a mensagem.';}
   catch{status.textContent='Não foi possível copiar automaticamente. Tente novamente em uma página HTTPS.';}
  });
