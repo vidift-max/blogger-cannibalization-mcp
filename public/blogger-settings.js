@@ -61,6 +61,14 @@
    else note.textContent='Estado atual: indisponível pela API oficial. Confira no painel Blogger antes de decidir.';
    card.append(note);
    const rec=document.createElement('p');rec.textContent='Orientação: '+guidance[key];card.append(rec);
+   const prompt='Estou configurando o blog "'+(blog.name||'Blog')+'" ('+(blog.url||'endereço não informado')+'). Preciso de ajuda específica na área "'+name+'". Contexto: '+description+' Orientação inicial da plataforma: '+guidance[key]+'. Explique em português, passo a passo e para um tablet Android, como conferir essa configuração no Blogger. Não invente estados, IDs, registros DNS ou valores que não foram fornecidos. Diferencie o que é seguro conferir do que exige confirmação antes de alterar. Se faltarem dados, faça uma pergunta objetiva.';
+   const help=document.createElement('button');help.type='button';help.className='secondary';help.textContent='Copiar prompt desta configuração para ChatGPT';
+   help.addEventListener('click',async()=>{
+    try{await navigator.clipboard.writeText(prompt);help.textContent='Prompt copiado';}
+    catch{const field=document.createElement('textarea');field.value=prompt;field.style.position='fixed';field.style.opacity='0';document.body.append(field);field.select();const ok=document.execCommand('copy');field.remove();help.textContent=ok?'Prompt copiado':'Não foi possível copiar; tente novamente';}
+   });
+   const chat=document.createElement('a');chat.href='https://chatgpt.com/';chat.target='_blank';chat.rel='noopener noreferrer';chat.textContent='Abrir ChatGPT';
+   card.append(help,document.createTextNode(' '),chat);
    const link=document.createElement('a');link.href='https://www.blogger.com/blog/settings/'+encodeURIComponent(blog.id);link.target='_blank';link.rel='noopener noreferrer';link.textContent='Conferir no Blogger';card.append(link);
    grid.append(card);
   });
