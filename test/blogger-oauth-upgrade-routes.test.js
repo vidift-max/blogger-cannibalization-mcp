@@ -63,3 +63,16 @@ test('settings exposes a separate explicit Blogger write-consent action', async 
   assert.ok(js.includes("'x-csrf-token': csrf"));
   assert.ok(js.includes('bloggerWrite=connected') || js.includes("get('bloggerWrite')"));
 });
+
+test('Blogger read operations accept read-only scope while every remote write path requires broad write scope', async () => {
+  const routes = await read('../src/routes.js');
+  const pages = await read('../src/page-proposals.js');
+  const processor = await read('../src/auto-apply-processor.js');
+  assert.ok(routes.includes('hasBloggerReadScope(scopes)'));
+  assert.ok(routes.includes('bloggerGrantedScopes.includes(BLOGGER_SCOPE)'));
+  assert.ok(pages.includes("grantedScopes.includes('https://www.googleapis.com/auth/blogger')"));
+  assert.ok(processor.includes("grantedScopes.includes('https://www.googleapis.com/auth/blogger')"));
+  assert.ok(routes.includes('blogger_write_scope_required'));
+  assert.ok(pages.includes('blogger_write_scope_required'));
+  assert.ok(processor.includes('blogger_write_scope_required'));
+});
