@@ -71,7 +71,7 @@ test('professional audit highlights the exact available evidence snippet, not on
  assert.match(html,/entry\?\.snippet/);
  assert.match(html,/source\.textContent=String\(snippet\)\.slice\(0,1200\)/);
  assert.match(html,/issueMarkers\.push\(\{code:issue\.code,element:markerTarget\}\)/);
- assert.match(html,/reportMarkerCount<5/);
+ assert.doesNotMatch(html,/reportMarkerCount<5/);
 });
 
 test('page auto-apply runs a second page-only editorial audit before declaring the page verified',async()=>{
