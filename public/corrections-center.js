@@ -157,7 +157,7 @@
       const lifecycleState='pending';
       const correctionTarget=new URL(item.contentType==='page'?'/page-corrections.html':'/professional-audit.html',location.origin);
       correctionTarget.searchParams.set('blogId',blogSelect.value);
-      if(item.contentType==='page') correctionTarget.searchParams.set('pageUrl',item.url);
+      if(item.contentType==='page'){correctionTarget.searchParams.set('pageId',String(item.id));correctionTarget.searchParams.set('pageUrl',item.url);}
       else {correctionTarget.searchParams.set('contentType','article');correctionTarget.searchParams.set('postId',String(item.id));correctionTarget.searchParams.set('postUrl',item.url);}
       if(window.BloggerIssueVisuals){window.BloggerIssueVisuals.mark(card,{id:item.key,state:lifecycleState,label:'Problema pendente: '+item.title,title:item.title,reason:item.reason,action:item.action,url:item.url,correctionUrl:correctionTarget.pathname+correctionTarget.search,correctionLabel:item.contentType==='page'?'Abrir correção individual desta página':'Abrir auditoria e correção deste artigo',area:item.area,priority:item.priority});}
       const head=document.createElement('div');head.className='issue-head';
@@ -188,7 +188,7 @@
       }else if(item.contentType==='page'){
         const pageLink=document.createElement('p');const editor=document.createElement('a');
         const target=new URL('/page-corrections.html',location.origin);
-        target.searchParams.set('blogId',blogSelect.value);target.searchParams.set('pageUrl',item.url);
+        target.searchParams.set('blogId',blogSelect.value);target.searchParams.set('pageId',String(item.id));target.searchParams.set('pageUrl',item.url);
         editor.href=target.pathname+target.search;editor.textContent='Abrir correção individual desta página';
         pageLink.append(editor);content.append(pageLink);
       }
