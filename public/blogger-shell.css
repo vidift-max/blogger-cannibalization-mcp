@@ -144,3 +144,8 @@ body{padding:0!important;margin:0!important;background:var(--bc-bg)!important;co
 .bc-native-full-content{margin-top:12px;border-top:1px solid #edf0f2;padding-top:10px}
 .bc-native-full-content summary{cursor:pointer;color:#b95510;font-size:13px;font-weight:700}
 .bc-native-full-text{white-space:pre-wrap;overflow-wrap:anywhere;max-height:65vh;overflow:auto;padding:14px;margin-top:10px;border-radius:10px;background:#f7f8f9;color:#30363b;font:13px/1.65 system-ui,sans-serif}
+
+/* Leitura segura do HTML real do Blogger: texto, nunca execução. */
+.bc-native-html-source{display:block;max-height:520px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#101828;color:#e6edf3;border-radius:10px;padding:14px;font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace}
+.bc-native-html-heading{margin:16px 0 8px;font-size:14px;color:#344054}
+.bc-native-note{font-size:12px;line-height:1.5;color:#667085}
