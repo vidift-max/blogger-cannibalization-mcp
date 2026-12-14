@@ -86,3 +86,18 @@ test('page auto-apply runs a second page-only editorial audit before declaring t
  assert.match(html,/latest\.status==='applied'/);
  assert.match(html,/sem confirmação editorial verde/);
 });
+
+
+test('page correction screen renders selected-page editorial issue markers and only verified green states',async()=>{
+ const html=await read('../public/page-corrections.html');
+ assert.match(html,/<script src="\/issue-visuals\.js"><\/script>/);
+ assert.match(html,/id="editorialIssues"/);
+ assert.match(html,/async function loadEditorialIssues/);
+ assert.match(html,/\/blogs\/'\+encodeURIComponent\(blogId\)\+'\/issues/);
+ assert.match(html,/item\.document_type==='page'/);
+ assert.match(html,/String\(item\.document_id\)===pageId/);
+ assert.match(html,/issue\.state==='resolved'&&Boolean\(issue\.verified_at\)/);
+ assert.match(html,/BloggerIssueVisuals\.mark\(card/);
+ assert.match(html,/BloggerIssueVisuals\.mark\(snippet/);
+ assert.match(html,/await loadEditorialIssues\(\)/);
+});
