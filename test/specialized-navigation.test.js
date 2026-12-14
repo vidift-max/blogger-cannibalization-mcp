@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 
 test('advanced editorial and technical tools remain reachable beneath the compact primary menu', async () => {
   const shell = await readFile(new URL('../public/blogger-shell.js', import.meta.url), 'utf8');
-  for (const label of ['Visão geral','Artigos','Páginas','Central Editorial','Arquitetura e Gadgets','Configurações do Blogger','Configurações da plataforma']) {
+  for (const label of ['Visão geral','Artigos','Páginas','Central Editorial','Layout e Gadgets','Configurações do Blogger','Configurações da plataforma']) {
     assert.ok(shell.includes("label:'" + label + "'"), 'missing primary navigation item: ' + label);
   }
   for (const path of [
