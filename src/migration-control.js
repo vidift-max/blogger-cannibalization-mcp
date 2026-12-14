@@ -213,6 +213,18 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
 migrationControlRouter.post('/apply', requireUser, requireCsrf, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
 
+  const confirmations = req.body || {};
+  if (
+    confirmations.backupVerified !== true ||
+    confirmations.preflightVerified !== true ||
+    confirmations.restoreVerified !== true
+  ) {
+    return res.status(400).json({
+      error: 'migration_safety_confirmations_required',
+      required: ['backupVerified', 'preflightVerified', 'restoreVerified']
+    });
+  }
+
   if (!isMigrationAuthorized(
     req.migrationUser.id,
     process.env.MIGRATION_ALLOWED_USER_ID
