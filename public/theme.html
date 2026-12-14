@@ -16,6 +16,9 @@
 .theme-audit-findings li{margin:10px 0;padding:10px;border:1px solid #e7e9ec;border-radius:8px}
 .theme-audit-findings .warning{border-left:4px solid #d97706}.theme-audit-findings .ok{border-left:4px solid #16a34a}.theme-audit-findings .info{border-left:4px solid #64748b}
 .status{padding:10px;border-radius:8px;background:#f2f4f7;margin-top:10px;font-size:13px}
+.theme-architecture-section{border:1px solid #d0d5dd;border-radius:10px;padding:12px;margin:10px 0;background:#f9fafb}
+.theme-architecture-section p,.theme-architecture-section li{font-size:12px;line-height:1.5;color:#475467}
+.theme-architecture-section ul{padding-left:20px}
 @media(max-width:640px){.wrap{padding:10px}.card{padding:15px}}
 </style></head>
 <body><main class="wrap">
@@ -43,6 +46,7 @@
 </div>
 <p id="themeAuditStatus" class="muted" role="status" aria-live="polite">O exame só será liberado depois de selecionar o XML.</p>
 <div id="themeAuditSummary" hidden></div>
+<div id="themeArchitectureInventory" aria-live="polite"></div>
 <ul id="themeAuditFindings" class="theme-audit-findings" aria-live="polite"></ul>
 <div class="notice"><strong>Importante:</strong> esta análise textual identifica indícios da estrutura. Não consegue provar sozinha que o XML corresponde ao tema atualmente publicado nem altera o Blogger. A instalação de Gadgets será guiada, etapa por etapa, no painel oficial.</div>
 </section>
