@@ -76,6 +76,13 @@ export function sectionCanAcceptGadget(section) {
   return !Number.isFinite(max) || max <= 0 || section.widgets.length < max;
 }
 
+export function findCompatibleGadgetSection(sections, preferredRole) {
+  if (!Array.isArray(sections) || !preferredRole) return null;
+  return sections.find(section =>
+    classifyLayoutSection(section) === preferredRole && sectionCanAcceptGadget(section)
+  ) || null;
+}
+
 export function gadgetPlanForCategory(category) {
   const plans = {
     'Finanças': [
@@ -165,9 +172,7 @@ function renderGadgetRecommendations(architecture) {
   for (const [label, type, preferredRole] of gadgetPlanForCategory(category)) {
     const item = document.createElement('li');
     const existingWidget = architecture.widgets.find(widget => String(widget.type || '').toLowerCase() === type.toLowerCase());
-    const target = architecture.sections.find(section =>
-      classifyLayoutSection(section) === preferredRole && sectionCanAcceptGadget(section)
-    ) || architecture.sections.find(section => sectionCanAcceptGadget(section));
+    const target = findCompatibleGadgetSection(architecture.sections, preferredRole);
     const summary = document.createElement('span');
     if (existing.has(type.toLowerCase())) {
       summary.textContent = label + ' (' + type + '): já existe no Layout; revisar a configuração atual em vez de duplicar.';
