@@ -845,6 +845,7 @@ router.get('/auth/google', (req, res) => {
   try {
     authUrl = c.generateAuthUrl({
       access_type: 'offline',
+      include_granted_scopes: true,
       prompt: 'consent',
       scope: ['openid', 'email', 'profile', BLOGGER_READONLY_SCOPE],
       state
