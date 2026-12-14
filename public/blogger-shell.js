@@ -21,7 +21,7 @@
         submenu:[['/corrections-center.html','Visão geral da Central Editorial'],['/articles.html#auditTitle','Auditoria de artigos'],['/pages.html#auditTitle','Auditoria de páginas'],['/analysis.html','Canibalização e oportunidades'],['/analysis.html#feedMonitorCard','Monitoramento do feed']]},
       {href:'/editorial-create.html',label:'Criação com Claude',icon:'✎',match:p=>p==='/editorial-create.html',
         submenu:[['/editorial-create.html#htmlArchitectureLibrary','Biblioteca de arquiteturas'],['/editorial-create.html#editorialDraftList','Histórico de rascunhos']]},
-      {href:'/theme.html',label:'Arquitetura e Gadgets',icon:'▦',match:p=>p==='/theme.html'||p==='/layout-gadgets.html',submenu:[['/theme.html','Examinar meu tema (XML)'],['/theme.html#layout','Mapa do Layout e Gadgets']]},
+      {href:'/theme.html',label:'Layout e Gadgets',icon:'▦',match:p=>p==='/theme.html'||p==='/layout-gadgets.html',submenu:[['/theme.html','Examinar meu tema (XML)'],['/theme.html#layout','Mapa do Layout e Gadgets']]},
       {href:'/blogger-settings.html',label:'Configurações do Blogger',icon:'⚙',match:p=>p==='/blogger-settings.html'||p==='/domain-guide.html',submenu:[['/blogger-settings.html','Configurações originais do Blogger'],['/domain-guide.html','Guia de domínio e HTTPS']]},
       {href:'/settings.html',label:'Configurações da plataforma',icon:'☷',match:p=>p==='/settings.html'||p==='/blog-profile.html'||p==='/performance.html'||p==='/indexing.html',submenu:[['/settings.html','Preferências e integrações'],['/blog-profile.html','Perfil global do blog'],['/performance.html','Google PageSpeed'],['/indexing.html','Google Search Console e AdSense']]}
     ];
