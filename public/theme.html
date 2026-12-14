@@ -90,7 +90,7 @@
  const renderVersions=versions=>{
   history.replaceChildren();
   if(!Array.isArray(versions)||!versions.length)return;
-  const heading=document.createElement('strong');heading.textContent='Versões anteriores do XML guardadas na conta';history.append(heading);
+  const heading=document.createElement('strong');heading.textContent='Histórico de versões do XML guardadas na conta';history.append(heading);
   const list=document.createElement('ul');
   for(const version of versions){
    const item=document.createElement('li');
