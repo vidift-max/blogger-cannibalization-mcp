@@ -52,11 +52,18 @@ a{color:#2457d6}.hidden{display:none}
 <section class="card" id="domainSetupGuide">
 <h2>Guia especial: comprar e conectar um domínio próprio</h2>
 <p class="muted">Se você nunca configurou um domínio, siga estas etapas. Não é necessário entender DNS antecipadamente; o Blogger e o registrador fornecem os valores que devem ser copiados.</p>
+<div id="domainGuideSteps">
 <div class="setting"><h3>1. Escolha onde registrar o domínio</h3><p>Pesquise um registrador de domínios confiável, compare o preço inicial e o preço de renovação e confirme a disponibilidade do nome. A compra e a renovação são serviços externos e podem ter custos.</p></div>
 <div class="setting"><h3>2. Escolha o nome e registre</h3><p>Prefira um nome fácil de escrever, sem hífens desnecessários. Confirme a extensão, o valor de renovação e os dados de propriedade antes de pagar.</p></div>
 <div class="setting"><h3>3. Informe o domínio no Blogger</h3><p>No Blogger, abra Configurações → Publicação → Domínio personalizado. Digite o domínio conforme o Blogger solicitar. O Blogger apresentará os registros DNS específicos para o seu blog.</p></div>
 <div class="setting"><h3>4. Copie os registros DNS apresentados</h3><p>Abra a área DNS no site onde comprou o domínio e crie os registros exatamente como o Blogger mostrar. Não reutilize registros de outro blog nem copie valores de um tutorial genérico.</p></div>
 <div class="setting"><h3>5. Aguarde a propagação e valide</h3><p>Volte ao Blogger para salvar/verificar o domínio. A propagação pode levar algum tempo. Depois confirme HTTPS, redirecionamento e se o endereço antigo continua encaminhando corretamente.</p></div>
+</div>
+<div class="guide-controls" aria-label="Navegação do guia de domínio">
+ <button id="domainGuidePrevious" type="button" disabled>Voltar</button>
+ <p id="domainGuideStepStatus" class="muted" role="status" aria-live="polite">Etapa 1 de 5</p>
+ <button id="domainGuideNext" type="button">Próxima</button>
+</div>
 <p class="notice"><strong>Segurança:</strong> nunca apague registros MX, TXT ou outros registros existentes sem entender sua finalidade. Esta plataforma não compra domínios, não altera DNS e não presume valores de CNAME/A. Use somente os valores apresentados na sua própria conta Blogger.</p>
 <p><a href="/domain-guide.html">Abrir assistente complementar de domínio e HTTPS</a></p>
 </section>
