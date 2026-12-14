@@ -14,22 +14,29 @@ test("accepts only the exact HTTPS editorial sync endpoint", () => {
   assert.throws(() => validateSyncUrl(`${syncUrl}?next=https://example.com`));
 });
 
-test("health endpoint reports readiness without exposing the secret", async () => {
-  const response = await worker.fetch(new Request("https://worker.example/healthz"), env);
-  const body = await response.json();
-  assert.equal(response.status, 200);
-  assert.equal(body.ok, true);
-  assert.equal(body.service, "blogger-editorial-catalog-sync");
-  assert.equal(body.configured, true);
-  assert.equal(JSON.stringify(body).includes(env.EDITORIAL_SYNC_TOKEN), false);
+test("root and health endpoints report readiness without exposing the secret", async () => {
+  for (const path of ["/", "/healthz"]) {
+    const response = await worker.fetch(new Request(`https://worker.example${path}`), env);
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(body.ok, true);
+    assert.equal(body.service, "blogger-editorial-catalog-sync");
+    assert.equal(body.configured, true);
+    assert.equal(JSON.stringify(body).includes(env.EDITORIAL_SYNC_TOKEN), false);
+  }
 });
 
-test("health endpoint reports missing configuration", async () => {
-  const response = await worker.fetch(new Request("https://worker.example/healthz"), { EDITORIAL_SYNC_URL: syncUrl });
+test("root health endpoint reports missing configuration", async () => {
+  const response = await worker.fetch(new Request("https://worker.example/"), { EDITORIAL_SYNC_URL: syncUrl });
   const body = await response.json();
   assert.equal(response.status, 503);
   assert.equal(body.ok, false);
   assert.equal(body.configured, false);
+});
+
+test("favicon requests are handled without a missing-resource log", async () => {
+  const response = await worker.fetch(new Request("https://worker.example/favicon.ico"), env);
+  assert.equal(response.status, 204);
 });
 
 test("unknown routes are not exposed", async () => {
