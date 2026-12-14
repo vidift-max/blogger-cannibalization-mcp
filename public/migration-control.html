@@ -52,8 +52,9 @@
     status.textContent='Sessão autenticada. A migração está protegida por sessão e CSRF.';
     output.textContent='A execução permanece bloqueada até as três conferências de segurança serem marcadas.';
     const gateIds = ['backupVerified','preflightVerified','restoreVerified'];
+    let readinessVerified = false;
     const updateGate = () => {
-      button.disabled = !csrf || !gateIds.every(id => document.getElementById(id)?.checked === true);
+      button.disabled = !csrf || !readinessVerified || !gateIds.every(id => document.getElementById(id)?.checked === true);
     };
     gateIds.forEach(id => document.getElementById(id)?.addEventListener('change', updateGate));
     updateGate();
@@ -63,7 +64,9 @@
       });
       const readiness = await readinessResponse.json();
       const readinessNode = document.getElementById('migrationReadiness');
-      if (!readinessResponse.ok || !readiness.authorized) {
+      readinessVerified = readinessResponse.ok && readiness.authorized === true;
+      updateGate();
+      if (!readinessVerified) {
         readinessNode.textContent = 'Não foi possível consultar o estado das migrations para esta conta.';
       } else {
         const checks = [
