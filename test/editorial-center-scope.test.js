@@ -144,7 +144,9 @@ test('Editorial Center routes static-page findings to the matching individual pa
   assert.ok(center.includes("target.searchParams.set('blogId',blogSelect.value)"));
   assert.ok(center.includes("target.searchParams.set('pageUrl',item.url)"));
   assert.ok(center.includes("editor.textContent='Abrir correção individual desta página'"));
-  assert.ok(pageEditor.includes("new URLSearchParams(location.search).get('pageUrl')"));
+  assert.ok(pageEditor.includes("pageParams.get('pageId')"));
+  assert.ok(pageEditor.includes("pages.find(p=>String(p.id)===requestedPageId)"));
+  assert.ok(pageEditor.includes("pageParams.get('pageUrl')"));
   assert.ok(pageEditor.includes("pages.find(p=>p.url===requestedUrl)"));
   assert.ok(pageEditor.includes("$('page').value=String(match.id)"));
 });
