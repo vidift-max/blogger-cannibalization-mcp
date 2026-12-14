@@ -50,7 +50,8 @@ import { validateGlobalEditorialAssets, renderEditorialDesignTokens, buildEditor
 import { buildChatGptEditorialPrompt } from './chatgpt-editorial.js';
 import { extractEditorialArchitecture, extractEmbeddedEditorialAssets } from './editorial-html-architecture.js';
 import { createAutoApplyQueueRouter } from './auto-apply-queue.js';
-import { mergeOAuthScopes, hasBloggerReadScope } from './blogger-oauth-scopes.js';
+import { mergeOAuthScopes, hasBloggerReadScope, hasBloggerWriteScope } from './blogger-oauth-scopes.js';
+import { createBloggerWriteOAuthState, verifyBloggerWriteOAuthState } from './blogger-oauth-state.js';
 
 export const router = express.Router();
 router.use('/auto-apply', createAutoApplyQueueRouter({ query, currentUser, requireCsrf }));
@@ -67,6 +68,15 @@ function createOAuthState() {
 }
 
 const ANALYTICS_READONLY_SCOPE = 'https://www.googleapis.com/auth/analytics.readonly';
+
+function createBloggerWriteState(userId, sessionHash) {
+  return createBloggerWriteOAuthState({
+    userId,
+    sessionHash,
+    key: getTokenEncryptionKey(),
+    nonce: randomToken()
+  });
+}
 
 function createAnalyticsOAuthState(userId, sessionHash) {
   const issuedAt = Date.now().toString();
@@ -171,6 +181,88 @@ async function handleSearchConsoleOAuthCallback(req, res) {
   );
   await audit(state.userId, 'google_search_console_readonly_authorized');
   return res.redirect(state.write ? '/indexing.html?gsc=write_connected' : '/indexing.html?gsc=connected');
+}
+
+async function handleBloggerWriteOAuthCallback(req, res) {
+  const state = verifyBloggerWriteOAuthState(req.query.state, getTokenEncryptionKey());
+  const sid = req.cookies?.sid;
+  if (!state || !sid || sha256(sid) !== state.sessionHash) {
+    return res.status(400).send('A validação da autorização de escrita do Blogger falhou. Sua conexão atual não foi alterada.');
+  }
+
+  const session = await query(
+    `SELECT u.id,u.google_sub FROM user_sessions s
+     JOIN app_users u ON u.id=s.user_id
+     WHERE s.id_hash=$1 AND s.user_id=$2 AND s.expires_at>now()`,
+    [state.sessionHash, state.userId]
+  );
+  if (!session.rowCount) {
+    return res.status(401).send('Sua sessão expirou. Entre novamente e solicite a permissão de escrita.');
+  }
+
+  // Consume the signed state atomically before exchanging the authorization code.
+  const consumed = await query(
+    `UPDATE oauth_pending_states SET consumed_at=now()
+     WHERE state_hash=$1 AND user_id=$2 AND session_hash=$3
+       AND purpose='blogger_write' AND expires_at>now() AND consumed_at IS NULL
+     RETURNING user_id`,
+    [sha256(req.query.state), state.userId, state.sessionHash]
+  );
+  if (!consumed.rowCount) {
+    return res.status(400).send('Esta autorização já foi usada ou expirou. Solicite uma nova autorização.');
+  }
+
+  if (typeof req.query.error === 'string') {
+    return res.redirect('/settings.html?bloggerWrite=cancelled');
+  }
+  if (typeof req.query.code !== 'string') {
+    return res.status(400).send('O Google não retornou o código de autorização. Nenhuma permissão foi alterada.');
+  }
+
+  const client = oauthClient();
+  const { tokens } = await client.getToken(req.query.code);
+  if (!tokens?.access_token) {
+    return res.redirect('/settings.html?bloggerWrite=failed');
+  }
+  client.setCredentials(tokens);
+  const { data: profile } = await google.oauth2({ version: 'v2', auth: client }).userinfo.get();
+  if (!profile?.id || profile.id !== session.rows[0].google_sub) {
+    return res.status(403).send('A conta Google autorizada não corresponde à conta conectada. Nenhuma credencial foi alterada.');
+  }
+
+  const prior = await query(
+    'SELECT encrypted_refresh_token,scopes FROM oauth_tokens WHERE user_id=$1',
+    [state.userId]
+  );
+  if (!prior.rowCount || !prior.rows[0].encrypted_refresh_token) {
+    return res.status(409).send('A conexão Blogger existente não foi encontrada. Nenhuma credencial foi substituída.');
+  }
+  const granted = mergeOAuthScopes([], tokens.scope || '');
+  if (!hasBloggerWriteScope(granted)) {
+    return res.redirect('/settings.html?bloggerWrite=scope_missing');
+  }
+
+  // Validate the old encrypted refresh token before preserving it.
+  decryptSecret(prior.rows[0].encrypted_refresh_token);
+  const refresh = tokens.refresh_token
+    ? encryptSecret(tokens.refresh_token)
+    : prior.rows[0].encrypted_refresh_token;
+  const scopes = mergeOAuthScopes(prior.rows[0].scopes, granted);
+
+  await query(
+    `UPDATE oauth_tokens SET encrypted_access_token=$1,
+       encrypted_refresh_token=$2, token_expiry=COALESCE($3,token_expiry),
+       scopes=$4, updated_at=now() WHERE user_id=$5`,
+    [
+      encryptSecret(tokens.access_token),
+      refresh,
+      tokens.expiry_date ? new Date(tokens.expiry_date) : null,
+      scopes,
+      state.userId
+    ]
+  );
+  await audit(state.userId, 'google_blogger_write_authorized');
+  return res.redirect('/settings.html?bloggerWrite=connected');
 }
 
 async function handleAnalyticsOAuthCallback(req, res) {
@@ -670,6 +762,45 @@ router.post('/integrations/search-console/authorize', currentUser, requireCsrf, 
   } catch (error) { next(error); }
 });
 
+router.post('/integrations/google/blogger/write/authorize', currentUser, requireCsrf, async (req, res, next) => {
+  try {
+    const prior = await query(
+      'SELECT encrypted_refresh_token,scopes FROM oauth_tokens WHERE user_id=$1',
+      [req.user.id]
+    );
+    if (!prior.rowCount || !prior.rows[0].encrypted_refresh_token) {
+      return res.status(409).json({ error: 'google_connection_not_found' });
+    }
+    const scopes = Array.isArray(prior.rows[0].scopes) ? prior.rows[0].scopes : [];
+    if (hasBloggerWriteScope(scopes)) {
+      return res.json({ alreadyAuthorized: true });
+    }
+    // Fail closed if the stored refresh token cannot be decrypted.
+    decryptSecret(prior.rows[0].encrypted_refresh_token);
+    await query(
+      "DELETE FROM oauth_pending_states WHERE expires_at < now() - interval '1 day' OR consumed_at < now() - interval '1 day'"
+    );
+    const state = createBloggerWriteState(req.user.id, req.sessionHash);
+    await query(
+      `INSERT INTO oauth_pending_states(state_hash,user_id,session_hash,purpose,expires_at)
+       VALUES($1,$2,$3,'blogger_write',now()+interval '10 minutes')`,
+      [sha256(state), req.user.id, req.sessionHash]
+    );
+    const client = oauthClient();
+    const authorizationUrl = client.generateAuthUrl({
+      access_type: 'offline',
+      include_granted_scopes: true,
+      prompt: 'consent',
+      scope: [BLOGGER_SCOPE],
+      state
+    });
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ authorizationUrl, expiresInSeconds: 600 });
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.post('/integrations/google/analytics/authorize', currentUser, requireCsrf, (req, res, next) => {
   try {
     const client = oauthClient();
@@ -736,6 +867,14 @@ router.get('/auth/google', (req, res) => {
 
 
 router.get('/oauth/google/callback', async (req, res, next) => {
+  if (typeof req.query.state === 'string' && req.query.state.startsWith('bloggerwrite.')) {
+    try { return await handleBloggerWriteOAuthCallback(req, res); }
+    catch (error) {
+      console.error('[blogger-write-oauth-callback]', error?.code || error?.message || 'callback_failed');
+      return res.redirect('/settings.html?bloggerWrite=failed');
+    }
+  }
+
   if (typeof req.query.state === 'string' && (req.query.state.startsWith('searchconsole.') || req.query.state.startsWith('searchconsolewrite.'))) {
     try { return await handleSearchConsoleOAuthCallback(req, res); }
     catch (error) {
