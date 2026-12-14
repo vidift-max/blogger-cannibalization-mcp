@@ -12,7 +12,7 @@ test('advanced editorial and technical tools remain reachable beneath the compac
     '/theme.html','/theme.html#layout','/blogger-settings.html',
     '/domain-guide.html','/proposals.html','/performance.html','/indexing.html'
   ]) assert.ok(shell.includes(path), 'missing specialized destination: ' + path);
-  for (const label of ['Criação com Claude','Biblioteca de arquiteturas','Histórico de rascunhos','Central de Correções']) {
+  for (const label of ['Criação com Claude','Biblioteca de arquiteturas','Histórico de rascunhos','Visão geral da Central Editorial']) {
     assert.ok(shell.includes(label), 'missing Central Editorial destination: ' + label);
   }
 });
