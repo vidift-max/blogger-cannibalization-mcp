@@ -17,6 +17,11 @@ test('incremental Blogger write consent is authenticated, CSRF-protected and ses
   assert.ok(block.includes('hasBloggerWriteScope(scopes)'));
   assert.ok(block.includes("to_regclass('public.oauth_pending_states')"));
   assert.ok(block.includes('oauth_pending_states'));
+  const initialStart = routes.indexOf("router.get('/auth/google'");
+  const initialEnd = routes.indexOf("router.get('/oauth/google/callback'", initialStart);
+  const initialFlow = routes.slice(initialStart, initialEnd);
+  assert.ok(initialFlow.includes('include_granted_scopes: true'));
+  assert.ok(initialFlow.includes('BLOGGER_READONLY_SCOPE'));
 });
 
 test('Blogger write callback consumes one-time state and preserves the current session and prior refresh token', async () => {
