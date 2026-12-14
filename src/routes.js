@@ -3081,6 +3081,90 @@ router.get('/integrations/blogger/workspace/:section/:documentId', currentUser, 
   }
 });
 
+// Encrypted XML snapshot for the currently selected blog, isolated by tenant.
+router.get('/integrations/blogger/theme-architecture', currentUser, async (req, res, next) => {
+  try {
+    const selected = await query(
+      `SELECT b.id,b.name FROM blogs b
+       JOIN editorial_selected_blogs s ON s.user_id=b.user_id AND s.blog_id=b.id
+       WHERE b.user_id=$1 LIMIT 1`,
+      [req.user.id]
+    );
+    if (!selected.rowCount) return res.status(409).json({ error: 'selected_blog_required' });
+    const saved = await query(
+      `SELECT source_name,encrypted_xml,source_sha256,parser_version,updated_at
+       FROM blogger_theme_architectures WHERE user_id=$1 AND blog_id=$2`,
+      [req.user.id, selected.rows[0].id]
+    );
+    res.setHeader('Cache-Control', 'no-store, private');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+    if (!saved.rowCount) return res.json({ exists: false, blog: selected.rows[0] });
+    const xml = decryptSecret(saved.rows[0].encrypted_xml);
+    if (!xml || sha256(xml) !== String(saved.rows[0].source_sha256).trim()) {
+      return res.status(409).json({ error: 'theme_snapshot_integrity_failed' });
+    }
+    await audit(req.user.id, 'blogger_theme_architecture_read', {
+      blogId: String(selected.rows[0].id), sha256: String(saved.rows[0].source_sha256)
+    });
+    return res.json({
+      exists: true, blog: selected.rows[0], fileName: saved.rows[0].source_name,
+      xml, sha256: String(saved.rows[0].source_sha256).trim(),
+      parserVersion: saved.rows[0].parser_version,
+      updatedAt: saved.rows[0].updated_at
+    });
+  } catch (error) {
+    if (error?.code === '42P01') return res.status(503).json({ error: 'theme_storage_migration_required' });
+    next(error);
+  }
+});
+
+router.put('/integrations/blogger/theme-architecture', currentUser, requireCsrf, async (req, res, next) => {
+  try {
+    const xml = typeof req.body?.xml === 'string' ? req.body.xml : '';
+    const fileName = String(req.body?.fileName || 'tema.xml').replace(/[\\u0000-\\u001f]/g, '').trim().slice(0, 255);
+    if (!xml || Buffer.byteLength(xml, 'utf8') > 2_000_000) {
+      return res.status(400).json({ error: 'theme_xml_size_invalid', maxBytes: 2_000_000 });
+    }
+    if (!/<(?:\\?xml|html|!DOCTYPE|b:template|b:skin|b:section)\\b?/i.test(xml)) {
+      return res.status(400).json({ error: 'theme_xml_format_invalid' });
+    }
+    const selected = await query(
+      `SELECT b.id,b.name FROM blogs b
+       JOIN editorial_selected_blogs s ON s.user_id=b.user_id AND s.blog_id=b.id
+       WHERE b.user_id=$1 LIMIT 1`,
+      [req.user.id]
+    );
+    if (!selected.rowCount) return res.status(409).json({ error: 'selected_blog_required' });
+    const digest = sha256(xml);
+    const encrypted = encryptSecret(xml);
+    const saved = await query(
+      `INSERT INTO blogger_theme_architectures
+         (user_id,blog_id,source_name,encrypted_xml,source_sha256,parser_version,updated_at)
+       VALUES($1,$2,$3,$4,$5,'1',now())
+       ON CONFLICT(user_id,blog_id) DO UPDATE SET
+         source_name=EXCLUDED.source_name,
+         encrypted_xml=EXCLUDED.encrypted_xml,
+         source_sha256=EXCLUDED.source_sha256,
+         parser_version=EXCLUDED.parser_version,
+         updated_at=now()
+       RETURNING source_name,source_sha256,updated_at`,
+      [req.user.id, selected.rows[0].id, fileName || 'tema.xml', encrypted, digest]
+    );
+    await audit(req.user.id, 'blogger_theme_architecture_saved', {
+      blogId: String(selected.rows[0].id), sha256: digest, bytes: Buffer.byteLength(xml, 'utf8')
+    });
+    res.setHeader('Cache-Control', 'no-store, private');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+    return res.json({
+      saved: true, blog: selected.rows[0], fileName: saved.rows[0].source_name,
+      sha256: String(saved.rows[0].source_sha256).trim(), updatedAt: saved.rows[0].updated_at
+    });
+  } catch (error) {
+    if (error?.code === '42P01') return res.status(503).json({ error: 'theme_storage_migration_required' });
+    next(error);
+  }
+});
+
 // Read-only inventory of Blogger-native settings exposed by Blogger API v3.
 router.get('/integrations/blogger/settings', currentUser, async (req, res, next) => {
   try {
