@@ -50,6 +50,18 @@
 <div id="themeXmlVersionHistory" class="muted" aria-live="polite"></div>
 <p class="muted">O arquivo é lido como texto, sem executar scripts ou código do tema. A plataforma tenta guardar uma cópia criptografada na sua conta, vinculada ao blog ativo. Se o armazenamento seguro ainda não estiver habilitado, a tela informa e mantém uma cópia apenas neste navegador/tablet.</p>
 </section>
+<section class="card" id="public-html-snapshot">
+<h2>Capturar HTML público automaticamente</h2>
+<p class="muted">Busca a página inicial pública do blog que está selecionado na plataforma. Não pede para você copiar o código nem aceita um endereço digitado manualmente.</p>
+<button id="capturePublicBlogHtml" class="button" type="button">Capturar HTML público do blog</button>
+<p id="publicHtmlSnapshotStatus" class="status" role="status" aria-live="polite">A captura é somente leitura. Nenhum conteúdo será publicado ou alterado.</p>
+<details id="publicHtmlSnapshotDetails" hidden>
+<summary>Ver HTML capturado e identificação da captura</summary>
+<pre id="publicHtmlSnapshotMeta" class="muted" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
+<pre id="publicHtmlSnapshotSource" style="max-height:420px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#f8fafc;border:1px solid #d0d5dd;padding:12px;border-radius:8px"></pre>
+</details>
+<p class="notice"><strong>Limite importante:</strong> isto é o HTML público renderizado da página inicial. Não é o XML original do tema e não revela de forma garantida todas as seções internas, Gadgets ou configurações do Blogger. Para examinar a arquitetura completa do tema, continue usando o backup XML nesta mesma página.</p>
+</section>
 <section class="card" id="layout">
 <h2>Exame da arquitetura do Layout</h2>
 <p class="muted">Depois de carregar o XML, a ferramenta faz uma inspeção estática de seções, widgets, CSS, JavaScript, responsividade e metadados. O XML é a fonte principal para identificar a arquitetura; a categoria editorial será confirmada separadamente pelo conteúdo do blog.</p>
@@ -129,6 +141,7 @@
 <p class="muted">Nenhum Gadget será marcado para remover ou desativar sem verificar sua função e possíveis dependências. A plataforma não instala nem move Gadgets pela API oficial; o usuário executa a etapa no Blogger e pode enviar uma captura de tela para conferência.</p>
 </section>
 </main>
+<script type="module" src="/theme-public-snapshot.js"></script>
 <script type="module" src="/theme-audit.js"></script>
 <script type="module">
 (() => {
