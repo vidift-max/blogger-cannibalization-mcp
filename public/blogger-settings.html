@@ -25,8 +25,8 @@ a{color:#2457d6}.hidden{display:none}
 <body>
 <main class="wrap">
 <header>
-<h1>Definições do Blogger</h1>
-<p class="muted">Inventário das configurações do único blog ativo, com diagnóstico, orientação e acesso ao painel oficial. Para trocar de blog, faça a seleção na Visão geral.</p>
+<h1>Configurações do Blogger</h1>
+<p class="muted">Orientação separada das configurações da plataforma. Consulte o que a API consegue verificar e siga guias específicos para as opções que precisam ser ajustadas no Blogger oficial.</p>
 </header>
 <section class="card">
 <div class="row">
@@ -48,6 +48,17 @@ a{color:#2457d6}.hidden{display:none}
 <h2>Configurações nativas do Blogger</h2>
 <p class="muted">Cada categoria mostra o que foi possível verificar pela integração e o que ainda precisa ser conferido no painel oficial.</p>
 <div class="grid" id="settingsGrid"></div>
+</section>
+<section class="card" id="domainSetupGuide">
+<h2>Guia especial: comprar e conectar um domínio próprio</h2>
+<p class="muted">Se você nunca configurou um domínio, siga estas etapas. Não é necessário entender DNS antecipadamente; o Blogger e o registrador fornecem os valores que devem ser copiados.</p>
+<div class="setting"><h3>1. Escolha onde registrar o domínio</h3><p>Pesquise um registrador de domínios confiável, compare o preço inicial e o preço de renovação e confirme a disponibilidade do nome. A compra e a renovação são serviços externos e podem ter custos.</p></div>
+<div class="setting"><h3>2. Escolha o nome e registre</h3><p>Prefira um nome fácil de escrever, sem hífens desnecessários. Confirme a extensão, o valor de renovação e os dados de propriedade antes de pagar.</p></div>
+<div class="setting"><h3>3. Informe o domínio no Blogger</h3><p>No Blogger, abra Configurações → Publicação → Domínio personalizado. Digite o domínio conforme o Blogger solicitar. O Blogger apresentará os registros DNS específicos para o seu blog.</p></div>
+<div class="setting"><h3>4. Copie os registros DNS apresentados</h3><p>Abra a área DNS no site onde comprou o domínio e crie os registros exatamente como o Blogger mostrar. Não reutilize registros de outro blog nem copie valores de um tutorial genérico.</p></div>
+<div class="setting"><h3>5. Aguarde a propagação e valide</h3><p>Volte ao Blogger para salvar/verificar o domínio. A propagação pode levar algum tempo. Depois confirme HTTPS, redirecionamento e se o endereço antigo continua encaminhando corretamente.</p></div>
+<p class="notice"><strong>Segurança:</strong> nunca apague registros MX, TXT ou outros registros existentes sem entender sua finalidade. Esta plataforma não compra domínios, não altera DNS e não presume valores de CNAME/A. Use somente os valores apresentados na sua própria conta Blogger.</p>
+<p><a href="/domain-guide.html">Abrir assistente complementar de domínio e HTTPS</a></p>
 </section>
 <section class="notice">
 <strong>Precisão e segurança:</strong> a integração oficial do Blogger permite consultar dados básicos do blog e idioma/localidade, mas não expõe várias opções nativas como privacidade, autores, notificações, robots.txt, redirecionamentos, AdSense e feeds. Por isso, essas opções aparecerão como “Não verificadas pela API”, nunca como ligadas/desligadas por suposição. Esta tela é somente leitura: nenhuma configuração do Blogger será alterada.
