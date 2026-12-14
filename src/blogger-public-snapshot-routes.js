@@ -21,6 +21,10 @@ export function createBloggerPublicSnapshotRouter({ currentUser }) {
       const blog = selected.rows[0];
       if (!blog.url) return res.status(409).json({ error: 'selected_blog_url_missing' });
       const snapshot = await fetchPublicBlogHtml(blog.url);
+      await query(
+        `INSERT INTO audit_events(user_id,event_type,details) VALUES($1,'blogger_public_html_snapshot_captured',$2::jsonb)`,
+        [req.user.id, JSON.stringify({ blogId: String(blog.id), sha256: snapshot.sha256, bytes: snapshot.bytes, finalHost: new URL(snapshot.finalUrl).hostname })]
+      );
       res.setHeader('Cache-Control', 'no-store, private');
       res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
       return res.json({
