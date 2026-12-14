@@ -50,7 +50,7 @@ test('XML upload UI gates the Layout exam until a selected blog has a valid them
 
 test('the XML upload and gated Layout browser script parses without syntax errors', async () => {
   const html = await readFile(new URL('../public/theme.html', import.meta.url), 'utf8');
-  const inline = [...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)]
+  const inline = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)]
     .map(match => match[1].trim()).filter(Boolean);
   assert.equal(inline.length, 1);
   assert.doesNotThrow(() => new vm.Script(inline[0]));
