@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 const MAX_AGE_MS = 10 * 60 * 1000;
 
 export function createBloggerWriteOAuthState({ userId, sessionHash, key, issuedAt = Date.now(), nonce }) {
-  if (!/^[1-9]\\d*$/.test(String(userId))) throw new Error('oauth_user_id_invalid');
+  if (!/^[1-9]\d*$/.test(String(userId))) throw new Error('oauth_user_id_invalid');
   if (!/^[a-f0-9]{64}$/.test(String(sessionHash))) throw new Error('oauth_session_hash_invalid');
   if (!Buffer.isBuffer(key) || key.length !== 32) throw new Error('oauth_state_key_invalid');
   if (!/^[A-Za-z0-9_-]{40,}$/.test(String(nonce))) throw new Error('oauth_nonce_invalid');
@@ -17,8 +17,8 @@ export function verifyBloggerWriteOAuthState(state, key, now = Date.now()) {
   const parts = state.split('.');
   if (parts.length !== 6 || parts[0] !== 'bloggerwrite') return null;
   const [, userId, sessionHash, issuedAt, nonce, signature] = parts;
-  if (!/^[1-9]\\d*$/.test(userId) || !/^[a-f0-9]{64}$/.test(sessionHash) ||
-      !/^\\d{13}$/.test(issuedAt) || !/^[A-Za-z0-9_-]{40,}$/.test(nonce) ||
+  if (!/^[1-9]\d*$/.test(userId) || !/^[a-f0-9]{64}$/.test(sessionHash) ||
+      !/^\d{13}$/.test(issuedAt) || !/^[A-Za-z0-9_-]{40,}$/.test(nonce) ||
       !/^[A-Za-z0-9_-]+$/.test(signature)) return null;
   const age = now - Number(issuedAt);
   if (age < 0 || age > MAX_AGE_MS) return null;
