@@ -34,6 +34,7 @@
 <label for="themeXmlFile"><strong>Selecionar o arquivo XML do tema</strong></label>
 <input id="themeXmlFile" type="file" accept=".xml,.txt,.html,application/xml,text/xml,text/html">
 <p id="themeFileStatus" class="status" role="status" aria-live="polite">Nenhum arquivo selecionado.</p>
+<div id="themeXmlVersionHistory" class="muted" aria-live="polite"></div>
 <p class="muted">O arquivo é lido como texto, sem executar scripts ou código do tema. A plataforma tenta guardar uma cópia criptografada na sua conta, vinculada ao blog ativo. Se o armazenamento seguro ainda não estiver habilitado, a tela informa e mantém uma cópia apenas neste navegador/tablet.</p>
 </section>
 <section class="card" id="layout">
@@ -85,6 +86,20 @@
  const DB='bc-theme-xml-local-v1';
  let blogId='';
  let restoreReady=Promise.resolve();
+ const history=document.getElementById('themeXmlVersionHistory');
+ const renderVersions=versions=>{
+  history.replaceChildren();
+  if(!Array.isArray(versions)||!versions.length)return;
+  const heading=document.createElement('strong');heading.textContent='Versões anteriores do XML guardadas na conta';history.append(heading);
+  const list=document.createElement('ul');
+  for(const version of versions){
+   const item=document.createElement('li');
+   const date=version.createdAt?new Date(version.createdAt).toLocaleString():'data não informada';
+   item.textContent=date+' · '+(version.fileName||'tema.xml')+' · SHA-256 '+String(version.sha256||'').slice(0,12);
+   list.append(item);
+  }
+  history.append(list);
+ };
  const setUnlocked=value=>{
   if(layout)layout.hidden=!value;
   if(nextSection)nextSection.hidden=!value;
@@ -145,6 +160,7 @@
     const remote=await api('/api/integrations/blogger/theme-architecture');
     if(remote.exists&&typeof remote.xml==='string'){
      source.value=remote.xml;
+     renderVersions(remote.versions);
      status.textContent='XML recuperado do armazenamento seguro da sua conta para '+(remote.blog?.name||'o blog selecionado')+'.';
      unlockAndAnalyze();
      return;
@@ -189,9 +205,12 @@
      method:'PUT',body:JSON.stringify({fileName:file.name,xml:content})
     });
     cloudSaved=saved.saved===true;
-    if(cloudSaved)cloudMessage=saved.versionChanged
-     ?'Mudança detectada no XML. Nova versão criptografada salva; a versão anterior foi preservada no histórico.'
-     :'XML criptografado e salvo na conta para este blog.';
+    if(cloudSaved){
+     cloudMessage=saved.versionChanged
+      ?'Mudança detectada no XML. Nova versão criptografada salva; a versão anterior foi preservada no histórico.'
+      :'XML criptografado e salvo na conta para este blog.';
+     try{const latest=await api('/api/integrations/blogger/theme-architecture');renderVersions(latest.versions);}catch{}
+    }
    }catch(error){
     if(error.status===503)cloudMessage='O armazenamento na conta aguarda a ativação da estrutura de banco necessária; a cópia local foi preservada.';
     else if(error.status===403)cloudMessage='A sessão de segurança expirou ou não autorizou o envio. Entre novamente; a cópia local foi preservada.';
