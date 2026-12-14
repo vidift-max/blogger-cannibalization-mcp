@@ -116,7 +116,7 @@ export function analyzeBloggerThemeXml(input) {
   if (counts.duplicateIds > 0) add('HTML', 'IDs repetidos', 'warning', counts.duplicateIds + ' ocorrência(s) de ID repetido(s) foram identificadas. Confirme se não são duplicações legítimas em trechos condicionais.');
   else add('HTML', 'IDs duplicados', 'ok', 'Nenhum ID repetido foi detectado por inspeção textual.');
 
-  add('Escopo', 'Execução e envio', 'ok', 'O XML foi tratado somente como texto local. Nenhum script foi executado, nenhum dado foi enviado e nenhuma alteração foi feita no Blogger.');
+  add('Escopo', 'Execução e envio', 'ok', 'O analisador trata o XML somente como texto e nunca executa scripts. O arquivo só é enviado pelo fluxo autenticado para armazenamento criptografado por usuário/blog; nenhuma alteração é feita no Blogger.');
   const warnings = findings.filter(item => item.status === 'warning').length;
   const infos = findings.filter(item => item.status === 'info').length;
   const passed = findings.filter(item => item.status === 'ok').length;
