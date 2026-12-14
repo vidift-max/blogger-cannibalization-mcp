@@ -15,6 +15,7 @@ import {
 } from './security.js';
 import {
   BLOGGER_SCOPE,
+  BLOGGER_READONLY_SCOPE,
   oauthClient,
   listBlogs,
   listPosts,
@@ -49,6 +50,7 @@ import { validateGlobalEditorialAssets, renderEditorialDesignTokens, buildEditor
 import { buildChatGptEditorialPrompt } from './chatgpt-editorial.js';
 import { extractEditorialArchitecture, extractEmbeddedEditorialAssets } from './editorial-html-architecture.js';
 import { createAutoApplyQueueRouter } from './auto-apply-queue.js';
+import { mergeOAuthScopes, hasBloggerReadScope } from './blogger-oauth-scopes.js';
 
 export const router = express.Router();
 router.use('/auto-apply', createAutoApplyQueueRouter({ query, currentUser, requireCsrf }));
@@ -708,7 +710,7 @@ router.get('/auth/google', (req, res) => {
     authUrl = c.generateAuthUrl({
       access_type: 'offline',
       prompt: 'consent',
-      scope: ['openid', 'email', 'profile', BLOGGER_SCOPE],
+      scope: ['openid', 'email', 'profile', BLOGGER_READONLY_SCOPE],
       state
     });
   } catch (error) {
@@ -842,7 +844,7 @@ router.get('/oauth/google/callback', async (req, res, next) => {
       const uid = u.rows[0].id;
 
       const prior = await client.query(
-        'SELECT encrypted_refresh_token FROM oauth_tokens WHERE user_id=$1',
+        'SELECT encrypted_refresh_token, scopes FROM oauth_tokens WHERE user_id=$1',
         [uid]
       );
 
@@ -877,6 +879,8 @@ router.get('/oauth/google/callback', async (req, res, next) => {
         );
       }
 
+      const grantedScopes = mergeOAuthScopes(prior.rows[0]?.scopes, tokens.scope || '');
+
       await client.query(
         `INSERT INTO oauth_tokens(
           user_id,
@@ -909,9 +913,7 @@ router.get('/oauth/google/callback', async (req, res, next) => {
           tokens.expiry_date
             ? new Date(tokens.expiry_date)
             : null,
-          (tokens.scope || '')
-            .split(' ')
-            .filter(Boolean)
+          grantedScopes
         ]
       );
 
@@ -990,7 +992,9 @@ router.get('/integrations/google-scopes', currentUser, async (req, res, next) =>
       : [];
     res.setHeader('Cache-Control', 'no-store');
     return res.json({
-      blogger: scopes.includes(BLOGGER_SCOPE),
+      blogger: hasBloggerReadScope(scopes),
+      bloggerReadonly: scopes.includes(BLOGGER_READONLY_SCOPE),
+      bloggerWrite: scopes.includes(BLOGGER_SCOPE),
       analyticsReadonly: scopes.includes('https://www.googleapis.com/auth/analytics.readonly'),
       analyticsFull: scopes.includes('https://www.googleapis.com/auth/analytics'),
       checkedAt: result.rows[0].updated_at
@@ -1519,8 +1523,8 @@ router.get('/integrations/blogger/pageviews', currentUser, async (req, res, next
 
     const token = await query('SELECT scopes FROM oauth_tokens WHERE user_id=$1', [req.user.id]);
     const scopes = Array.isArray(token.rows[0]?.scopes) ? token.rows[0].scopes : [];
-    if (!scopes.includes(BLOGGER_SCOPE)) {
-      return res.status(403).json({ error: 'blogger_pageviews_scope_required' });
+    if (!hasBloggerReadScope(scopes)) {
+      return res.status(403).json({ error: 'blogger_pageviews_readonly_scope_required' });
     }
 
     const auth = await authForUser(req.user.id);
@@ -2915,8 +2919,8 @@ router.get('/integrations/blogger/workspace/:section', currentUser, async (req, 
 
     const token = await query('SELECT scopes FROM oauth_tokens WHERE user_id=$1', [req.user.id]);
     const scopes = Array.isArray(token.rows[0]?.scopes) ? token.rows[0].scopes : [];
-    if (!scopes.includes(BLOGGER_SCOPE)) {
-      return res.status(403).json({ error: 'blogger_scope_required' });
+    if (!hasBloggerReadScope(scopes)) {
+      return res.status(403).json({ error: 'blogger_readonly_scope_required' });
     }
 
     const auth = await authForUser(req.user.id);
@@ -3023,7 +3027,7 @@ router.get('/integrations/blogger/workspace/:section/:documentId', currentUser, 
     }
     const token = await query('SELECT scopes FROM oauth_tokens WHERE user_id=$1', [req.user.id]);
     const scopes = Array.isArray(token.rows[0]?.scopes) ? token.rows[0].scopes : [];
-    if (!scopes.includes(BLOGGER_SCOPE)) return res.status(403).json({ error: 'blogger_scope_required' });
+    if (!hasBloggerReadScope(scopes)) return res.status(403).json({ error: 'blogger_readonly_scope_required' });
 
     const auth = await authForUser(req.user.id);
     const blogId = String(selected.rows[0].blogger_blog_id);
