@@ -19,7 +19,7 @@ test('Blogger XML snapshots are encrypted and scoped to the authenticated select
   assert.match(routes, /sha256\(xml\) !== String\(saved\.rows\[0\]\.source_sha256\)/);
   assert.match(routes, /Cache-Control', 'no-store, private'/);
   assert.match(routes, /ORDER BY created_at DESC,id DESC LIMIT 1/);
-  assert.match(routes, /ON CONFLICT\\(user_id,blog_id,source_sha256\\)/);
+  assert.ok(routes.includes('ON CONFLICT(user_id,blog_id,source_sha256)'));
   assert.match(routes, /versionChanged/);
   assert.match(migration, /id BIGSERIAL PRIMARY KEY/);
   assert.match(migration, /REFERENCES app_users\(id\)/);
