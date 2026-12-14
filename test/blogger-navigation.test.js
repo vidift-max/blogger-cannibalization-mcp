@@ -7,10 +7,13 @@ const read = path => readFile(new URL(path, import.meta.url), 'utf8');
 
 test('SEO Intelligence has separate Layout, Blogger settings, platform settings and a minimal original Blogger panel', async () => {
   const shell = await read('../public/blogger-shell.js');
-  const labels = ['Visão geral','Artigos','Páginas','Central Editorial','Arquitetura e Gadgets','Configurações do Blogger','Configurações da plataforma'];
+  const labels = ['Visão geral','Artigos','Páginas','Central Editorial','Criação com Claude','Arquitetura e Gadgets','Configurações do Blogger','Configurações da plataforma'];
   let previous = -1;
   for (const label of labels) { const index = shell.indexOf("label:'" + label + "'"); assert.ok(index > previous, 'missing or misordered menu item: ' + label); previous = index; }
-  for (const label of ['Criação com Claude','Biblioteca de arquiteturas','Histórico de rascunhos']) assert.ok(shell.includes(label));
+  for (const label of ['Biblioteca de arquiteturas','Histórico de rascunhos']) assert.ok(shell.includes(label));
+  assert.match(shell, /href:'\/corrections-center\.html',label:'Central Editorial'/);
+  assert.match(shell, /href:'\/editorial-create\.html',label:'Criação com Claude'/);
+  assert.ok(!shell.includes("href:'/editorial-create.html',label:'Central Editorial'"));
   assert.ok(shell.includes('Painel Blogger original'));
   assert.ok(shell.includes("label:'Artigos',icon:'▤',external:true,bloggerRoute:'posts'"));
   assert.ok(shell.includes("label:'Páginas',icon:'▧',external:true,bloggerRoute:'pages'"));
