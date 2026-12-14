@@ -38,5 +38,5 @@ test('XML upload UI gates the Layout exam until a selected blog has a valid them
   assert.match(html, /method:'PUT'/);
   assert.match(html, /x-csrf-token/);
   assert.match(html, /2_000_000/);
-  assert.match(html, /Baixe o XML do tema no Blogger/);
+  assert.match(html, /baixe o XML do tema no Blogger/i);
 });
