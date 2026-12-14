@@ -3121,11 +3121,11 @@ router.get('/integrations/blogger/theme-architecture', currentUser, async (req, 
 router.put('/integrations/blogger/theme-architecture', currentUser, requireCsrf, async (req, res, next) => {
   try {
     const xml = typeof req.body?.xml === 'string' ? req.body.xml : '';
-    const fileName = String(req.body?.fileName || 'tema.xml').replace(/[\\u0000-\\u001f]/g, '').trim().slice(0, 255);
+    const fileName = String(req.body?.fileName || 'tema.xml').replace(/[\x00-\x1f]/g, '').trim().slice(0, 255);
     if (!xml || Buffer.byteLength(xml, 'utf8') > 2_000_000) {
       return res.status(400).json({ error: 'theme_xml_size_invalid', maxBytes: 2_000_000 });
     }
-    if (!/<(?:\\?xml\\b|html\\b|!DOCTYPE\\b|b:template\\b|b:skin\\b|b:section\\b)/i.test(xml)) {
+    if (!/<(?:\?xml\b|html\b|!DOCTYPE\b|b:template\b|b:skin\b|b:section\b)/i.test(xml)) {
       return res.status(400).json({ error: 'theme_xml_format_invalid' });
     }
     const selected = await query(
