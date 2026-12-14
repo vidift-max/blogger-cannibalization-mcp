@@ -34,7 +34,8 @@ test('manual migration screen displays 034–036 readiness without auto-running 
   assert.ok(page.includes('tenantOwnershipConstraintsReady'));
   assert.ok(page.includes('bloggerThemeArchitecturesReady'));
   assert.ok(page.includes('bloggerOAuthPendingStatesReady'));
-  assert.ok(page.includes('A confirmação não executa nenhuma migration.'));
+  assert.ok(page.includes('Plano limitado às migrations 034–036.'));
+  assert.ok(page.includes('Há migrations anteriores/adicionais pendentes'));
   assert.ok(page.includes("fetch('/internal/migrations/apply'"));
   assert.ok(page.includes("method:'POST'"));
   for (const id of ['backupVerified','preflightVerified','restoreVerified']) assert.ok(page.includes('id="' + id + '"'));
