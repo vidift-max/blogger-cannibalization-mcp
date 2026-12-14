@@ -201,9 +201,10 @@
         ...(forceGa4Refresh ? { refreshGa4: '1' } : {})
       });
       forceGa4Refresh = false;
-      const issueStatesRequest=api('/blogs/'+encodeURIComponent(blogId)+'/issues').catch(()=>({issues:[]}));
+      const issueStatesRequest=api('/blogs/'+encodeURIComponent(blogId)+'/issues').then(data=>({data})).catch(error=>({error}));
       const result = await api('/catalog?' + params.toString());
-      const issueStates=(await issueStatesRequest).issues||[];
+      const issueStatesResult=await issueStatesRequest;
+      const issueStates=issueStatesResult.data?.issues||[];
       $('items').replaceChildren();
       if (!result.items.length) {
         const row = document.createElement('tr');
@@ -311,7 +312,7 @@
         (result.total ? offset + 1 : 0) + '–' + (offset + result.items.length);
       $('previous').disabled = offset === 0;
       $('next').disabled = !result.hasMore;
-      message('Blog: ' + (result.blog.name || 'Selecionado') + ' · Catálogo sincronizado.' + (result.ga4_views_available ? ' Visualizações GA4: últimos 28 dias + total histórico; consulta em ' + formatDate(result.ga4_views_fetched_at) + (result.ga4_views_stale ? ' (cache desatualizado).' : '.') : ' Visualizações GA4 ainda não disponíveis; confira a associação em Configurações.'));
+      message('Blog: ' + (result.blog.name || 'Selecionado') + ' · Catálogo sincronizado.' + (result.ga4_views_available ? ' Visualizações GA4: últimos 28 dias + total histórico; consulta em ' + formatDate(result.ga4_views_fetched_at) + (result.ga4_views_stale ? ' (cache desatualizado).' : '.') : ' Visualizações GA4 ainda não disponíveis; confira a associação em Configurações.') + (issueStatesResult.error ? ' Alertas editoriais indisponíveis nesta atualização: '+issueStatesResult.error.message+'.' : issueStatesResult.data?.truncated ? ' Histórico de alertas limitado aos 5.000 registros mais recentes.' : ''));
     } catch (error) {
       message(error.message, true);
       $('items').replaceChildren();
