@@ -136,7 +136,10 @@ test('controlled migration runner verifies the complete pending plan and never a
   assert.ok(route.includes("'034_tenant_ownership_constraints.sql'"));
   assert.ok(route.includes("'035_blogger_theme_architectures.sql'"));
   assert.ok(route.includes("'036_blogger_oauth_pending_states.sql'"));
-  assert.ok(route.includes('await migrate({ only: filename })'));
+  assert.ok(route.includes('await migrate({ only: plan.pending })'));
+  assert.ok(!route.includes('for (const filename of plan.pending)'));
+  assert.ok(database.includes('const requestedFiles = only === null ? allFiles : (Array.isArray(only) ? only : [only])'));
+  assert.ok(database.includes('new Set(requestedFiles).size !== requestedFiles.length'));
   assert.ok(migrationPage.includes('pendingMigrations = Array.isArray(plan.pending)'));
   assert.ok(migrationPage.includes('plan.ledgerReady === true'));
   assert.ok(migrationPage.includes('expectedPendingMigrations:pendingMigrations'));
