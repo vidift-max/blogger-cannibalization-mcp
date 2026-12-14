@@ -7,7 +7,7 @@ const read = path => readFile(new URL(path, import.meta.url), 'utf8');
 
 test('SEO Intelligence has separate Layout, Blogger settings, platform settings and a minimal original Blogger panel', async () => {
   const shell = await read('../public/blogger-shell.js');
-  const labels = ['Visão geral','Artigos','Páginas','Central Editorial','Criação com Claude','Arquitetura e Gadgets','Configurações do Blogger','Configurações da plataforma'];
+  const labels = ['Visão geral','Artigos','Páginas','Central Editorial','Criação com Claude','Layout e Gadgets','Configurações do Blogger','Configurações da plataforma'];
   let previous = -1;
   for (const label of labels) { const index = shell.indexOf("label:'" + label + "'"); assert.ok(index > previous, 'missing or misordered menu item: ' + label); previous = index; }
   for (const label of ['Biblioteca de arquiteturas','Histórico de rascunhos']) assert.ok(shell.includes(label));
@@ -144,7 +144,7 @@ test('Layout requires the Blogger XML before opening the architecture exam', asy
   assert.ok(theme.includes('Envie uma captura de tela do Layout'));
   assert.ok(theme.includes('id="blogEditorialCategory"'));
   assert.ok(theme.includes('id="copyLayoutPrompt"'));
-  assert.ok(shell.includes("label:'Arquitetura e Gadgets'"));
+  assert.ok(shell.includes("label:'Layout e Gadgets'"));
   assert.ok(workspace.includes('bc-native-green-dot'));
 });
 
