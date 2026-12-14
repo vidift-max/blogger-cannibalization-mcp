@@ -6,6 +6,9 @@ test('Blogger XML snapshots are encrypted and scoped to the authenticated select
   const routes = await readFile(new URL('../src/routes.js', import.meta.url), 'utf8');
   const migration = await readFile(new URL('../db/migrations/035_blogger_theme_architectures.sql', import.meta.url), 'utf8');
   const index = await readFile(new URL('../src/index.js', import.meta.url), 'utf8');
+  const db = await readFile(new URL('../src/db.js', import.meta.url), 'utf8');
+  const migrate = await readFile(new URL('../src/migrate.js', import.meta.url), 'utf8');
+  const packageJson = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
   assert.match(routes, /router\.get\('\/integrations\/blogger\/theme-architecture', currentUser/);
   assert.match(routes, /router\.put\('\/integrations\/blogger\/theme-architecture', currentUser, requireCsrf/);
   assert.match(routes, /JOIN editorial_selected_blogs s ON s\.user_id=b\.user_id AND s\.blog_id=b\.id/);
