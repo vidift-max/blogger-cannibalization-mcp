@@ -170,3 +170,13 @@ test('shared Blogger feed export cannot load content from an inactive blog', asy
   assert.match(handler, /selected\.blog_id=b\.id/);
   assert.match(handler, /WHERE b\.id=\$1 AND b\.user_id=\$2/);
 });
+
+
+test('article findings open the exact article report instead of an unfiltered audit list',async()=>{
+ const [center,audit]=await Promise.all([read('../public/corrections-center.js'),read('../public/professional-audit.html')]);
+ assert.match(center,/correctionTarget\.searchParams\.set\('postUrl',item\.url\)/);
+ assert.match(center,/target\.searchParams\.set\('postUrl',item\.url\)/);
+ assert.match(audit,/const postUrl=params\.get\('postUrl'\)\|\|''/);
+ assert.match(audit,/allDocs\.filter\(item=>item\.contentType==='article'&&item\.url===postUrl\)/);
+ assert.match(audit,/não está presente no relatório salvo deste blog/);
+});
