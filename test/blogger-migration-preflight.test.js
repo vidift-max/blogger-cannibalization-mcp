@@ -7,6 +7,7 @@ test('034–036 preflight is SELECT-only and checks ownership blockers before mi
   assert.match(sql, /READ-ONLY PREFLIGHT/);
   assert.match(sql, /correction_batch_items_without_batch/);
   assert.match(sql, /correction_batch_items_post_owner_mismatch/);
+  assert.match(sql, /correction_batch_items_without_post/);
   assert.match(sql, /correction_batch_items_proposal_owner_mismatch/);
   assert.match(sql, /local_post_rows/);
   assert.match(sql, /local_page_rows/);
