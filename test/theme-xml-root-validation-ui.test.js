@@ -14,4 +14,7 @@ test('Layout stays locked until the uploaded or restored XML has a valid Blogger
   assert.match(html, /try\{validateThemeRoot\(content\);\}/);
   assert.match(html, /setUnlocked\(false\)/);
   assert.doesNotMatch(html, /<\/script><\/script>/);
+  assert.match(html, /id="gadgetGuidePrevious"/);
+  assert.match(html, /id="gadgetGuideNext"/);
+  assert.match(html, /Etapa '\+\(gadgetGuideIndex\+1\)\+' de '\+gadgetGuideItems\.length/);
 });
