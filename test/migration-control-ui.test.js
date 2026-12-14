@@ -17,7 +17,8 @@ test('normal dashboard does not expose development database migration controls',
 test('migration action is located in settings and gated by server authorization', () => {
   assert.ok(settings.includes('id="applyMigration"'));
   assert.ok(settingsScript.includes('/internal/migrations/status'));
-  assert.ok(settingsScript.includes('/internal/migrations/apply'));
+  assert.ok(settingsScript.includes("window.location.assign('/migration-control.html')"));
+  assert.ok(!settingsScript.includes('/internal/migrations/apply'));
   assert.ok(settingsScript.includes('window.confirm('));
   assert.ok(settingsScript.includes('x-csrf-token'));
   assert.ok(route.includes("migrationControlRouter.get('/status'"));
@@ -56,7 +57,9 @@ test('migration status tracks all editorial migrations through 030 in API and se
     '028_editorial_draft_css_position.sql',
     '029_editorial_media_slot_confirmation.sql',
     '030_editorial_assets_per_blog.sql',
-    '034_tenant_ownership_constraints.sql'
+    '034_tenant_ownership_constraints.sql',
+    '035_blogger_theme_architectures.sql',
+    '036_blogger_oauth_pending_states.sql'
   ];
   for (const migration of migrations) {
     assert.ok(route.includes(migration), `API status must track ${migration}`);
@@ -84,4 +87,21 @@ test('migration readiness exposes database-enforced tenant ownership protection'
   assert.ok(settingsScript.includes('data.tenantOwnershipConstraintsReady'));
   assert.ok(settingsScript.includes('034_tenant_ownership_constraints.sql'));
   assert.ok(settingsScript.includes('proteção de propriedade por usuário e Blogger'));
+});
+
+test('recovery migration notice cannot silently apply every pending migration', async () => {
+  const recovery = read('../public/recovery-migration.js');
+  assert.ok(recovery.includes("href = '/migration-control.html'"));
+  assert.ok(recovery.includes('Revisar todas as migrations pendentes'));
+  assert.ok(!recovery.includes("fetch('/internal/migrations/apply'"));
+  assert.ok(recovery.includes('inclusive isolamento de usuários, arquitetura do tema e OAuth'));
+});
+
+test('settings readiness tracks Blogger theme and OAuth schemas before marking the database current', () => {
+  assert.ok(route.includes("filename='035_blogger_theme_architectures.sql'"));
+  assert.ok(route.includes("filename='036_blogger_oauth_pending_states.sql'"));
+  assert.ok(settingsScript.includes('data.bloggerThemeArchitecturesReady'));
+  assert.ok(settingsScript.includes('data.bloggerOAuthPendingStatesReady'));
+  assert.ok(settingsScript.includes('035_blogger_theme_architectures.sql'));
+  assert.ok(settingsScript.includes('036_blogger_oauth_pending_states.sql'));
 });
