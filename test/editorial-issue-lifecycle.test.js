@@ -37,7 +37,8 @@ test('correction center displays verified issues in green without capping visibl
  assert.match(center,/\/api\/blogs\/'.*'\/issues'/);
  assert.match(center,/Correções verificadas/);
  assert.match(center,/state:'resolved'/);
- assert.match(center,/markerCount<5/);
+ assert.doesNotMatch(center,/markerCount<5/);
+ assert.match(center,/const lifecycleState='pending'/);
  assert.match(center,/Mostrar todas as/);
  assert.match(visuals,/bc-issue-panel/);
  assert.match(visuals,/dot\.type='button'/);
