@@ -1,5 +1,5 @@
 CREATE TABLE IF NOT EXISTS blogger_theme_architectures (
-  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  user_id BIGINT NOT NULL REFERENCES app_users(id) ON DELETE CASCADE,
   blog_id BIGINT NOT NULL REFERENCES blogs(id) ON DELETE CASCADE,
   source_name TEXT NOT NULL DEFAULT 'tema.xml',
   encrypted_xml TEXT NOT NULL,
