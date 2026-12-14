@@ -253,7 +253,7 @@
           if(visibleIssue&&window.BloggerIssueVisuals){
             const resolved=Boolean(verifiedIssue);
             const correctionUrl=documentType==='page'
-              ?'/page-corrections.html?blogId='+encodeURIComponent(blogId)+'&pageUrl='+encodeURIComponent(item.url||'')+'#loadPage'
+              ?'/page-corrections.html?blogId='+encodeURIComponent(blogId)+'&pageId='+encodeURIComponent(item.id)+'#loadPage'
               :'/professional-audit.html?blogId='+encodeURIComponent(blogId)+'&contentType=article&postUrl='+encodeURIComponent(item.url||'')+'#correction-tools-article-'+encodeURIComponent(item.id);
             window.BloggerIssueVisuals.mark(titleWrap,{
               id:'catalog-issue:'+documentType+':'+item.id,
