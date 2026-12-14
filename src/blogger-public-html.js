@@ -69,7 +69,8 @@ function requestPinnedHttps(url, address) {
       maxHeaderSize: 16 * 1024,
       headers: {
         'user-agent': 'BloggerSEOIntelligence-PublicSnapshot/1.0',
-        accept: 'text/html,application/xhtml+xml;q=0.9'
+        accept: 'text/html,application/xhtml+xml;q=0.9',
+        'accept-encoding': 'identity'
       }
     }, response => {
       const status = Number(response.statusCode || 0);
@@ -114,7 +115,10 @@ export async function fetchPublicBlogHtml(blogUrl, dependencies = {}) {
     const response = await requestOnce(current, address);
     if (response.location) {
       if (redirects === MAX_REDIRECTS) throw new Error('blog_redirect_limit');
-      current = validatePublicBlogUrl(new URL(response.location, current).toString());
+      let redirected;
+      try { redirected = new URL(response.location, current).toString(); }
+      catch { throw new Error('blog_url_invalid'); }
+      current = validatePublicBlogUrl(redirected);
       continue;
     }
     const html = String(response.html || '');
