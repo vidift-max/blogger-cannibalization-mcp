@@ -135,6 +135,8 @@ test('Layout requires the Blogger XML before opening the architecture exam', asy
   assert.ok(theme.includes('setUnlocked(false)'));
   assert.ok(theme.includes('/api/integrations/blogger/theme-architecture'));
   assert.ok(theme.includes('id="themeArchitectureInventory"'));
+  assert.ok(theme.includes('id="themeLayoutMap"'));
+  assert.ok(theme.includes('id="themeGadgetRecommendations"'));
   assert.ok(theme.includes('id="blogEditorialCategory"'));
   assert.ok(theme.includes('id="copyLayoutPrompt"'));
   assert.ok(shell.includes("label:'Arquitetura e Gadgets'"));
