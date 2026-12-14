@@ -46,6 +46,9 @@ test('migration status endpoint does not disclose details to unauthorized users'
 
 test('migration status tracks all editorial migrations through 030 in API and settings UI', () => {
   const migrations = [
+    '001_initial.sql',
+    '002_editorial_sync.sql',
+    '003_proposal_lifecycle_states.sql',
     '020_editorial_html_architecture.sql',
     '021_editorial_draft_architecture_pin.sql',
     '022_editorial_html_architecture_scopes.sql',
@@ -138,4 +141,17 @@ test('controlled migration runner verifies the complete pending plan and never a
   assert.ok(migrationPage.includes('plan.ledgerReady === true'));
   assert.ok(migrationPage.includes('expectedPendingMigrations:pendingMigrations'));
   assert.ok(migrationPage.includes('Há migrations anteriores/adicionais pendentes'));
+});
+
+
+test('settings readiness includes all foundational database migrations', () => {
+  assert.ok(route.includes("filename='001_initial.sql'"));
+  assert.ok(route.includes("filename='002_editorial_sync.sql'"));
+  assert.ok(route.includes("filename='003_proposal_lifecycle_states.sql'"));
+  assert.ok(route.includes('initialSchemaReady'));
+  assert.ok(route.includes('editorialSyncReady'));
+  assert.ok(route.includes('proposalLifecycleMigrationReady'));
+  assert.ok(settingsScript.includes('data.initialSchemaReady'));
+  assert.ok(settingsScript.includes('data.editorialSyncReady'));
+  assert.ok(settingsScript.includes('data.proposalLifecycleMigrationReady'));
 });
