@@ -122,5 +122,19 @@
    $('status').textContent='Informações básicas atualizadas. Categorias marcadas como não verificadas precisam ser conferidas no painel oficial.';
   }catch(error){$('status').textContent=error.message;$('profileCard').classList.add('hidden');}
  }
+ const domainGuideSteps=[...document.querySelectorAll('#domainGuideSteps > .setting')];
+ let domainGuideIndex=0;
+ const domainGuidePrevious=$('domainGuidePrevious');
+ const domainGuideNext=$('domainGuideNext');
+ const domainGuideStepStatus=$('domainGuideStepStatus');
+ const renderDomainGuideStep=()=>{
+  domainGuideSteps.forEach((step,index)=>{step.hidden=index!==domainGuideIndex;});
+  if(domainGuidePrevious)domainGuidePrevious.disabled=domainGuideIndex===0;
+  if(domainGuideNext)domainGuideNext.disabled=domainGuideIndex===domainGuideSteps.length-1;
+  if(domainGuideStepStatus)domainGuideStepStatus.textContent='Etapa '+(domainGuideIndex+1)+' de '+domainGuideSteps.length;
+ };
+ domainGuidePrevious?.addEventListener('click',()=>{domainGuideIndex=Math.max(0,domainGuideIndex-1);renderDomainGuideStep();});
+ domainGuideNext?.addEventListener('click',()=>{domainGuideIndex=Math.min(domainGuideSteps.length-1,domainGuideIndex+1);renderDomainGuideStep();});
+ renderDomainGuideStep();
  select.addEventListener('change',loadSelected);$('refresh').addEventListener('click',loadSelected);load();
 })();
