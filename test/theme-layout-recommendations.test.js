@@ -27,6 +27,9 @@ test('provides category-specific Gadget plans without installing or moving anyth
   assert.ok(gadgetPlanForCategory('Games').some(item => item[1] === 'FeaturedPost'));
   assert.ok(gadgetPlanForCategory('Viagens').some(item => item[1] === 'Label'));
   assert.ok(gadgetPlanForCategory('Marketing').some(item => item[1] === 'HTML'));
+  assert.ok(gadgetPlanForCategory('Saúde e bem-estar').some(item => item[1] === 'PopularPosts'));
+  assert.ok(gadgetPlanForCategory('Educação').some(item => item[1] === 'FeaturedPost'));
+  assert.ok(gadgetPlanForCategory('Tecnologia').some(item => item[1] === 'HTML'));
   assert.ok(gadgetPlanForCategory('Outro').some(item => item[1] === 'BlogSearch'));
 });
 
