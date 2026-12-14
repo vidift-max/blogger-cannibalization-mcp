@@ -43,7 +43,7 @@ test('XML upload UI gates the Layout exam until a selected blog has a valid them
   assert.match(html, /theme-architecture/);
   assert.match(html, /renderVersions\(remote\.versions\)/);
   assert.match(html, /detectEditorialCategory/);
-  assert.match(html, /profile\\/scan/);
+  assert.ok(html.includes('profile/scan'));
   assert.match(html, /method:'PUT'/);
   assert.match(html, /x-csrf-token/);
   assert.match(html, /2_000_000/);
