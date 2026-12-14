@@ -108,8 +108,8 @@ export function gadgetPlanForCategory(category) {
       ['Categorias de destinos', 'Label', 'sidebar'],
       ['Destino em destaque', 'FeaturedPost', 'main'],
       ['Guias populares', 'PopularPosts', 'sidebar']
-    ]
-,    'Saúde e bem-estar': [
+    ],
+    'Saúde e bem-estar': [
       ['Pesquisa de saúde e bem-estar', 'BlogSearch', 'sidebar'],
       ['Temas e categorias', 'Label', 'sidebar'],
       ['Guias mais consultados', 'PopularPosts', 'sidebar'],
