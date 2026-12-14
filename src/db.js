@@ -17,11 +17,15 @@ export const pool = new Pool({
  * Explicit migration runner. It is never called by the web-service startup.
  * Each migration is applied once, under an advisory lock and in its own transaction.
  */
-export async function migrate() {
+export async function migrate({ only = null } = {}) {
   const directory = path.join(process.cwd(), 'db/migrations');
-  const files = (await fs.readdir(directory))
+  const allFiles = (await fs.readdir(directory))
     .filter(file => /^\d+_[a-z0-9_-]+\.sql$/i.test(file))
     .sort();
+  if (only !== null && (typeof only !== 'string' || !/^\d+_[a-z0-9_-]+\.sql$/i.test(only) || !allFiles.includes(only))) {
+    throw new Error('Migration individual inválida ou inexistente.');
+  }
+  const files = only === null ? allFiles : [only];
   const client = await pool.connect();
   const applied = [];
 
