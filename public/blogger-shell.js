@@ -17,8 +17,10 @@
       {href:'/',label:'Visão geral',icon:'▦',match:p=>p==='/'||p==='/index.html'},
       {href:'/articles.html',label:'Artigos',icon:'▤',match:p=>p==='/articles.html'},
       {href:'/pages.html',label:'Páginas',icon:'▧',match:p=>p==='/pages.html'},
-      {href:'/editorial-create.html',label:'Central Editorial',icon:'◉',match:p=>p==='/editorial-create.html'||p==='/corrections-center.html'||p==='/corrections.html'||p==='/proposals.html'||p==='/page-corrections.html',
-        submenu:[['/editorial-create.html','Criação com Claude'],['/editorial-create.html#htmlArchitectureLibrary','Biblioteca de arquiteturas'],['/editorial-create.html#editorialDraftList','Histórico de rascunhos'],['/corrections-center.html','Central de Correções'],['/articles.html#auditTitle','Análise profunda de artigos'],['/pages.html#auditTitle','Análise específica de páginas'],['/analysis.html','Canibalização e oportunidades'],['/analysis.html#feedMonitorCard','Monitoramento do feed']]},
+      {href:'/corrections-center.html',label:'Central Editorial',icon:'◉',match:p=>p==='/corrections-center.html'||p==='/corrections.html'||p==='/proposals.html'||p==='/page-corrections.html'||p==='/analysis.html',
+        submenu:[['/corrections-center.html','Visão geral da Central Editorial'],['/articles.html#auditTitle','Auditoria de artigos'],['/pages.html#auditTitle','Auditoria de páginas'],['/analysis.html','Canibalização e oportunidades'],['/analysis.html#feedMonitorCard','Monitoramento do feed']]},
+      {href:'/editorial-create.html',label:'Criação com Claude',icon:'✎',match:p=>p==='/editorial-create.html',
+        submenu:[['/editorial-create.html#htmlArchitectureLibrary','Biblioteca de arquiteturas'],['/editorial-create.html#editorialDraftList','Histórico de rascunhos']]},
       {href:'/theme.html',label:'Arquitetura e Gadgets',icon:'▦',match:p=>p==='/theme.html'||p==='/layout-gadgets.html',submenu:[['/theme.html','Examinar meu tema (XML)'],['/theme.html#layout','Mapa do Layout e Gadgets']]},
       {href:'/blogger-settings.html',label:'Configurações do Blogger',icon:'⚙',match:p=>p==='/blogger-settings.html'||p==='/domain-guide.html',submenu:[['/blogger-settings.html','Configurações originais do Blogger'],['/domain-guide.html','Guia de domínio e HTTPS']]},
       {href:'/settings.html',label:'Configurações da plataforma',icon:'☷',match:p=>p==='/settings.html'||p==='/blog-profile.html'||p==='/performance.html'||p==='/indexing.html',submenu:[['/settings.html','Preferências e integrações'],['/blog-profile.html','Perfil global do blog'],['/performance.html','Google PageSpeed'],['/indexing.html','Google Search Console e AdSense']]}
@@ -68,7 +70,7 @@
     workspace.className='bc-workspace';
     const top=document.createElement('div');
     top.className='bc-topbar';
-    const label=path==='/editorial-create.html'?'Criação com Claude':items.find(item=>item.match(path))?.label||
+    const label=items.find(item=>item.match(path))?.label||
       nativeItems.find(item=>item.match?.(path))?.label||
       (path==='/blogger-settings.html'?'Configurações originais':path==='/corrections-center.html'?'Central Editorial':path==='/editorial-create.html'?'Criação com Claude':'Painel Blogger');
     top.innerHTML='<button class="bc-menu" type="button" aria-label="Abrir menu com painel Blogger original" aria-expanded="false">☰ Menu</button><div class="bc-context"><strong>'+label+'</strong><br>Central editorial Blogger</div><div class="bc-context">SEO Intelligence</div>';
