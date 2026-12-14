@@ -42,6 +42,10 @@ test('XML upload UI gates the Layout exam until a selected blog has a valid them
   assert.match(html, /await restoreReady/);
   assert.match(html, /theme-architecture/);
   assert.match(html, /renderVersions\(remote\.versions\)/);
+  const analyzer = await readFile(new URL('../public/theme-audit.js', import.meta.url), 'utf8');
+  assert.ok(analyzer.includes('Copiar prompt deste Gadget para ChatGPT'));
+  assert.ok(analyzer.includes('showaddelement'));
+  assert.ok(analyzer.includes('maxwidgets'));
   assert.match(html, /detectEditorialCategory/);
   assert.ok(html.includes('profile/scan'));
   assert.match(html, /method:'PUT'/);
