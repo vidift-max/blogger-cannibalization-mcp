@@ -39,6 +39,6 @@ test('the Blogger original panel exposes only article, page and official dashboa
   const nativeStart = shell.indexOf('const nativeItems = [');
   const nativeEnd = shell.indexOf('const shell=', nativeStart);
   const native = shell.slice(nativeStart, nativeEnd);
-  for (const label of ['Artigos','Páginas','Acessar Blogger original']) assert.ok(native.includes("label:'" + label + "'"));
+  for (const label of ['Artigos','Páginas','Entrar no Blogger']) assert.ok(native.includes("label:'" + label + "'"));
   for (const label of ['Estatísticas','Comentários','Ganhos','Esquema e gadgets','Tema','Configurações','Ver blog']) assert.ok(!native.includes("label:'" + label + "'"));
 });
