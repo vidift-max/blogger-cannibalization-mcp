@@ -242,6 +242,6 @@ test('manual SEO audit clients rely on the server-enforced live sync and avoid d
  const articleReadIndex=block.indexOf('FROM posts WHERE user_id=$1 AND blog_id=$2');
  const pageReadIndex=block.indexOf('FROM pages WHERE user_id=$1 AND blog_id=$2');
  assert.ok(sync>=0&&articleReadIndex>sync&&pageReadIndex>sync);
- assert.match(block,/syncedBlog\\.status!=='success'/);
+ assert.match(block,/syncedBlog\.status!=='success'/);
 });
 
