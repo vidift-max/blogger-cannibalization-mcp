@@ -26,8 +26,8 @@ test('Blogger XML snapshots are encrypted and scoped to the authenticated select
   assert.match(routes, /versionChanged/);
   assert.match(migration, /id BIGSERIAL PRIMARY KEY/);
   assert.match(migration, /REFERENCES app_users\(id\)/);
-  assert.match(migration, /FOREIGN KEY \\(blog_id,user_id\\) REFERENCES blogs\\(id,user_id\\) ON DELETE CASCADE/);
-  assert.match(migration, /CREATE UNIQUE INDEX IF NOT EXISTS blogs_id_user_id_theme_uidx ON blogs\\(id,user_id\\)/);
+  assert.match(migration, /FOREIGN KEY \(blog_id,user_id\) REFERENCES blogs\(id,user_id\) ON DELETE CASCADE/);
+  assert.match(migration, /CREATE UNIQUE INDEX IF NOT EXISTS blogs_id_user_id_theme_uidx ON blogs\(id,user_id\)/);
   assert.ok(migration.includes('UNIQUE (user_id, blog_id, source_sha256)'));
   assert.match(migration, /encrypted_xml TEXT NOT NULL/);
   assert.match(index, /express\.json\(\{ limit: '3mb' \}\)/);
