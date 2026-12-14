@@ -1,5 +1,5 @@
 import express from 'express';
-import { pool, migrate } from './db.js';
+import { pool, migrate, getMigrationPlan } from './db.js';
 import { sha256, safeEqual } from './security.js';
 import { isMigrationAuthorized } from './migration-auth.js';
 
@@ -48,6 +48,7 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
   }
 
   try {
+    const migrationPlan = await getMigrationPlan();
     const result = await pool.query(
       `SELECT pg_get_constraintdef(oid) AS definition
        FROM pg_constraint
@@ -169,6 +170,7 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
     const bloggerOAuthPendingStatesReady = migration.rows[0]?.blogger_oauth_pending_states_ready === true;
     return res.json({
       authorized: true,
+      migrationPlan,
       proposalLifecycleReady,
       internalPageLabelsReady,
       ga4PageviewsReady,
@@ -225,6 +227,11 @@ migrationControlRouter.post('/apply', requireUser, requireCsrf, async (req, res)
     });
   }
 
+  const expectedPending = confirmations.expectedPendingMigrations;
+  if (!Array.isArray(expectedPending) || expectedPending.some(name => typeof name !== 'string')) {
+    return res.status(400).json({ error: 'migration_plan_confirmation_required' });
+  }
+
   if (!isMigrationAuthorized(
     req.migrationUser.id,
     process.env.MIGRATION_ALLOWED_USER_ID
@@ -241,8 +248,31 @@ migrationControlRouter.post('/apply', requireUser, requireCsrf, async (req, res)
   attempts.set(key, recent);
 
   try {
-    const result = await migrate();
-    return res.json({ ok: true, ...result });
+    const plan = await getMigrationPlan();
+    if (JSON.stringify(expectedPending) !== JSON.stringify(plan.pending)) {
+      return res.status(409).json({
+        error: 'migration_plan_changed',
+        pendingMigrations: plan.pending
+      });
+    }
+    const allowed = new Set([
+      '034_tenant_ownership_constraints.sql',
+      '035_blogger_theme_architectures.sql',
+      '036_blogger_oauth_pending_states.sql'
+    ]);
+    if (!plan.ledgerReady || plan.pending.length === 0 || plan.pending.some(name => !allowed.has(name))) {
+      return res.status(409).json({
+        error: 'unreviewed_migrations_pending',
+        pendingMigrations: plan.pending,
+        message: 'Há migrations anteriores ou adicionais pendentes. Elas não serão executadas por esta tela.'
+      });
+    }
+    const applied = [];
+    for (const filename of plan.pending) {
+      const result = await migrate({ only: filename });
+      applied.push(...result.applied);
+    }
+    return res.json({ ok: true, applied, count: applied.length, migrationPlan: plan });
   } catch (error) {
     console.error('[manual-migration]', error?.message || 'migration_failed');
     return res.status(500).json({ ok: false, error: 'migration_failed', message: 'A migration falhou. Consulte os logs do serviço antes de tentar novamente.' });
