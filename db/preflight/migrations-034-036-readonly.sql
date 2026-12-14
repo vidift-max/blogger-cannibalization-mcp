@@ -42,6 +42,13 @@ WHERE post.user_id <> batch.user_id
    OR post.blog_id <> batch.blog_id;
 
 SELECT
+  'correction_batch_items_without_post' AS check_name,
+  COUNT(*)::bigint AS affected_rows
+FROM correction_batch_items item
+LEFT JOIN posts post ON post.id = item.post_id
+WHERE post.id IS NULL;
+
+SELECT
   'correction_batch_items_proposal_owner_mismatch' AS check_name,
   COUNT(*)::bigint AS affected_rows
 FROM correction_batch_items item
@@ -61,12 +68,9 @@ SELECT
   blog.user_id,
   blog.name,
   blog.blogger_blog_id,
-  COUNT(DISTINCT post.id)::bigint AS local_post_rows,
-  COUNT(DISTINCT page.id)::bigint AS local_page_rows
+  (SELECT COUNT(*) FROM posts post WHERE post.blog_id = blog.id AND post.user_id = blog.user_id)::bigint AS local_post_rows,
+  (SELECT COUNT(*) FROM pages page WHERE page.blog_id = blog.id AND page.user_id = blog.user_id)::bigint AS local_page_rows
 FROM blogs blog
-LEFT JOIN posts post ON post.blog_id = blog.id AND post.user_id = blog.user_id
-LEFT JOIN pages page ON page.blog_id = blog.id AND page.user_id = blog.user_id
-GROUP BY blog.id, blog.user_id, blog.name, blog.blogger_blog_id
 ORDER BY blog.user_id, blog.id;
 
 -- Migration 035 prerequisites: the composite owner key must be unique.
