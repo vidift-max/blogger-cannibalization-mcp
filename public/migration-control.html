@@ -89,14 +89,18 @@
   }
   button.addEventListener('click',async()=>{
     if(!csrf||button.disabled)return;
-    if(!confirm('Confirmar a execução das migrations pendentes no banco existente?'))return;
+    if(!confirm('ATENÇÃO: executar TODAS as migrations pendentes em sequência? Só confirme após backup completo/restaurável, pré-teste limpo e contagens reconciliadas.'))return;
     button.disabled=true;
     output.textContent='Executando. Aguarde...';
     try{
       const response=await fetch('/internal/migrations/apply',{
         method:'POST',credentials:'same-origin',cache:'no-store',
         headers:{'X-CSRF-Token':csrf,'Content-Type':'application/json'},
-        body:'{}'
+        body:JSON.stringify({
+          backupVerified:document.getElementById('backupVerified').checked,
+          preflightVerified:document.getElementById('preflightVerified').checked,
+          restoreVerified:document.getElementById('restoreVerified').checked
+        })
       });
       const data=await response.json();
       output.textContent=JSON.stringify(data,null,2);
