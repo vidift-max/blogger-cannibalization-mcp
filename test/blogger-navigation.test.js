@@ -235,3 +235,19 @@ test('article proposals can be manually revised in-platform before individual ap
   assert.ok(proposals.includes('await openProposal(result.proposal.id)'));
   assert.ok(proposals.includes('currentProposal.status !== \'pending\''));
 });
+
+
+test('global issue markers cover every visible finding and route to its individual correction safely', async () => {
+  const [center, visuals] = await Promise.all([
+    read('../public/corrections-center.js'),
+    read('../public/issue-visuals.js')
+  ]);
+  assert.ok(!center.includes('markerCount<5'), 'there must be no five-marker cap');
+  assert.ok(!center.includes('markerCount++'), 'marker rendering must not stop after five issues');
+  assert.ok(center.includes("const lifecycleState='pending'"), 'a finding still present in the active report must remain red');
+  assert.ok(center.includes("correctionTarget.searchParams.set('blogId',blogSelect.value)"));
+  assert.ok(center.includes("correctionTarget.searchParams.set('pageUrl',item.url)"));
+  assert.ok(center.includes("correctionUrl:correctionTarget.pathname+correctionTarget.search"));
+  assert.ok(visuals.includes('.bc-issue-panel-correction'));
+  assert.ok(visuals.includes('parsed.origin===location.origin'), 'correction action must remain same-origin');
+});
