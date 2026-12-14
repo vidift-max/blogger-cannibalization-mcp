@@ -14,6 +14,9 @@ test('public HTML snapshot route is mounted and derives URL only from the select
   assert.ok(!route.includes('req.query.url'));
   assert.ok(!route.includes('req.body.url'));
   assert.ok(route.includes('hasBloggerReadScope(scopes)'));
+  assert.ok(route.includes('blogger_public_html_snapshot_captured'));
+  assert.ok(route.includes('sha256: snapshot.sha256'));
+  assert.ok(!route.includes('INSERT INTO blogger_theme_architectures'));
 });
 
 test('theme page labels public rendered HTML separately from the original Blogger theme XML', async () => {
