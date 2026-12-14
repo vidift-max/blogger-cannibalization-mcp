@@ -32,6 +32,16 @@ test('a new complete audit reopens recurring issues and resolves absent findings
  assert.match(block,/NOT EXISTS\([\s\S]*issue_code/);
 });
 
+test('cached complete audits also hydrate the editorial issue lifecycle before returning',async()=>{
+ const routes=await read('../src/routes.js');
+ const cached=routes.indexOf('if(cached.rowCount&&cached.rows[0].result)');
+ const end=routes.indexOf('const issueLifecycle=await persistEditorialIssueStates(req.user.id,blogId,contentType,report,contentHash);',cached);
+ const block=routes.slice(cached,end);
+ assert.ok(cached>=0&&end>cached);
+ assert.match(block,/persistEditorialIssueStates\(req\.user\.id,blogId,contentType,cachedReport,contentHash\)/);
+ assert.match(block,/issueLifecycle,cached:true/);
+});
+
 test('correction center displays verified issues in green without capping visible markers',async()=>{
  const [center,visuals]=await Promise.all([read('../public/corrections-center.js'),read('../public/issue-visuals.js')]);
  assert.match(center,/\/api\/blogs\/'.*'\/issues'/);
