@@ -21,11 +21,11 @@ test('Blogger migrations are additive, tenant-scoped and do not alter existing B
   assert.ok(theme.includes('FOREIGN KEY (blog_id,user_id) REFERENCES blogs(id,user_id)'));
   assert.ok(theme.includes('encrypted_xml TEXT NOT NULL'));
   assert.ok(theme.includes('source_sha256 CHAR(64) NOT NULL'));
-  assert.ok(!/\\b(?:UPDATE|DELETE|TRUNCATE)\\s+(?:FROM\\s+)?(?:posts|pages|blogs)\\b/i.test(theme));
+  assert.ok(!/\b(?:UPDATE|DELETE|TRUNCATE)\s+(?:FROM\s+)?(?:posts|pages|blogs)\b/i.test(theme));
   assert.ok(oauth.includes('CREATE TABLE IF NOT EXISTS oauth_pending_states'));
   assert.ok(oauth.includes('REFERENCES app_users(id) ON DELETE CASCADE'));
   assert.ok(oauth.includes("purpose IN ('blogger_write')"));
-  assert.ok(!/\\b(?:UPDATE|DELETE|TRUNCATE)\\s+(?:FROM\\s+)?(?:posts|pages|blogs|oauth_tokens)\\b/i.test(oauth));
+  assert.ok(!/\b(?:UPDATE|DELETE|TRUNCATE)\s+(?:FROM\s+)?(?:posts|pages|blogs|oauth_tokens)\b/i.test(oauth));
 });
 
 test('manual migration screen displays 034–036 readiness without auto-running migrations', async () => {
