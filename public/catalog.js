@@ -374,12 +374,9 @@
     const blogId = $('blogSelect').value;
     if (!blogId) { status.textContent = 'Selecione um blog antes de executar a auditoria.'; return; }
     button.disabled = true;
-    status.textContent = type==='pages' ? 'Examinando as páginas estáticas conforme sua função: institucionais, contato, políticas, termos e páginas informativas…' : 'Examinando os artigos: estrutura editorial, SEO, conteúdo e oportunidades de melhoria…';
+    status.textContent = 'Sincronizando o blog ativo diretamente do Blogger e executando a auditoria segura…';
     try {
-      const sync=await api('/blogs/'+encodeURIComponent(blogId)+'/sync',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({})});
-      const syncedBlog=(sync.results||[]).find(item=>String(item.blog_id)===String(blogId))||(sync.results||[])[0];
-      if(!syncedBlog||syncedBlog.status!=='success')throw new Error(syncedBlog?.error||'Não foi possível atualizar o conteúdo publicado no Blogger. A auditoria foi interrompida para evitar resultados desatualizados.');
-      status.textContent='Catálogo atualizado diretamente do Blogger. Executando a auditoria…';
+      // The API endpoint enforces a fresh complete Blogger sync for every client.
       await api('/audit/on-page', { method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({blogId,contentType:type==='pages'?'page':'article'}) });
       status.textContent = 'Auditoria concluída. Abrindo o relatório específico…';
       window.location.assign('/professional-audit.html?blogId='+encodeURIComponent(blogId)+'&contentType='+(type==='pages'?'page':'article'));
