@@ -104,6 +104,11 @@
 <li>Salve no Blogger e volte a esta plataforma.</li>
 <li>Envie uma captura de tela do Layout para conferirmos a posição e o estado antes de prosseguir.</li>
 </ol>
+<div class="guide-controls" aria-label="Navegação do guia de instalação">
+ <button id="gadgetGuidePrevious" type="button" class="button secondary" disabled>Voltar</button>
+ <p id="gadgetGuideStepStatus" class="muted" role="status" aria-live="polite">Etapa 1 de 6</p>
+ <button id="gadgetGuideNext" type="button" class="button">Próxima</button>
+</div>
 <p class="notice"><strong>Não desative nem remova Gadgets às cegas.</strong> Se um Gadget estiver bloqueado, se a seção estiver no limite ou se houver dúvida sobre dependências, pare e peça ajuda contextual pelo botão do próprio Gadget.</p>
 </section>
 <ul id="themeAuditFindings" class="theme-audit-findings" aria-live="polite"></ul>
@@ -319,6 +324,20 @@
   }catch(error){note.textContent='Não foi possível examinar o catálogo agora: '+error.message;}
   finally{button.disabled=false;}
  });
+ const gadgetGuideItems=[...document.querySelectorAll('#gadgetInstallGuide ol > li')];
+ const gadgetGuidePrevious=document.getElementById('gadgetGuidePrevious');
+ const gadgetGuideNext=document.getElementById('gadgetGuideNext');
+ const gadgetGuideStepStatus=document.getElementById('gadgetGuideStepStatus');
+ let gadgetGuideIndex=0;
+ const renderGadgetGuideStep=()=>{
+  gadgetGuideItems.forEach((item,index)=>{item.hidden=index!==gadgetGuideIndex;});
+  if(gadgetGuidePrevious)gadgetGuidePrevious.disabled=gadgetGuideIndex===0;
+  if(gadgetGuideNext)gadgetGuideNext.disabled=gadgetGuideIndex===gadgetGuideItems.length-1;
+  if(gadgetGuideStepStatus)gadgetGuideStepStatus.textContent='Etapa '+(gadgetGuideIndex+1)+' de '+gadgetGuideItems.length;
+ };
+ gadgetGuidePrevious?.addEventListener('click',()=>{gadgetGuideIndex=Math.max(0,gadgetGuideIndex-1);renderGadgetGuideStep();});
+ gadgetGuideNext?.addEventListener('click',()=>{gadgetGuideIndex=Math.min(gadgetGuideItems.length-1,gadgetGuideIndex+1);renderGadgetGuideStep();});
+ renderGadgetGuideStep();
  document.getElementById('copyLayoutPrompt').addEventListener('click',async()=>{
   const chatWindow=window.open('https://chatgpt.com/','_blank','noopener,noreferrer');
   const raw=source.value||'';
