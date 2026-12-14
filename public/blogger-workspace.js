@@ -87,7 +87,14 @@
             try {
               const full = await api(config.endpoint + '/' + encodeURIComponent(item.id));
               loading.remove();
+              const evidence = el('p', 'bc-native-note', 'Conteúdo consultado novamente na API oficial do Blogger. A confirmação de uma correção específica exige comparar este HTML com a versão anterior/proposta registrada; a plataforma não marca trechos como corrigidos sem essa evidência.');
+              details.append(evidence);
+              const textHeading = el('h4', 'bc-native-html-heading', 'Visualização do conteúdo');
+              details.append(textHeading);
               details.append(el('pre', 'bc-native-full-text', full.item?.contentText || 'Este conteúdo não possui texto.'));
+              const htmlHeading = el('h4', 'bc-native-html-heading', 'HTML original consultado no Blogger');
+              details.append(htmlHeading);
+              details.append(el('pre', 'bc-native-html-source', full.item?.contentHtml || 'O Blogger não retornou HTML para este documento.'));
               details.dataset.loaded = 'true';
             } catch {
               loading.textContent = 'Não foi possível carregar o conteúdo completo. Tente fechar e abrir novamente.';
