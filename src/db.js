@@ -43,10 +43,19 @@ export async function migrate({ only = null } = {}) {
   const allFiles = (await fs.readdir(directory))
     .filter(file => /^\d+_[a-z0-9_-]+\.sql$/i.test(file))
     .sort();
-  if (only !== null && (typeof only !== 'string' || !/^\d+_[a-z0-9_-]+\.sql$/i.test(only) || !allFiles.includes(only))) {
-    throw new Error('Migration individual inválida ou inexistente.');
+  const requestedFiles = only === null ? allFiles : (Array.isArray(only) ? only : [only]);
+  if (only !== null && (
+    requestedFiles.length === 0 ||
+    requestedFiles.some(file =>
+      typeof file !== 'string' ||
+      !/^\d+_[a-z0-9_-]+\.sql$/i.test(file) ||
+      !allFiles.includes(file)
+    ) ||
+    new Set(requestedFiles).size !== requestedFiles.length
+  )) {
+    throw new Error('Lista de migrations inválida ou contém arquivo inexistente/duplicado.');
   }
-  const files = only === null ? allFiles : [only];
+  const files = requestedFiles;
   const client = await pool.connect();
   const applied = [];
 
