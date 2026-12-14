@@ -201,7 +201,9 @@
         ...(forceGa4Refresh ? { refreshGa4: '1' } : {})
       });
       forceGa4Refresh = false;
+      const issueStatesRequest=api('/blogs/'+encodeURIComponent(blogId)+'/issues').catch(()=>({issues:[]}));
       const result = await api('/catalog?' + params.toString());
+      const issueStates=(await issueStatesRequest).issues||[];
       $('items').replaceChildren();
       if (!result.items.length) {
         const row = document.createElement('tr');
@@ -242,6 +244,28 @@
             const title = document.createElement('span');
             title.textContent = item.title || 'Sem título';
             titleWrap.appendChild(title);
+          }
+          const documentType=type==='pages'?'page':'article';
+          const documentIssues=issueStates.filter(issue=>issue.document_type===documentType&&String(issue.document_id)===String(item.id));
+          const pendingIssue=documentIssues.find(issue=>issue.state==='pending');
+          const verifiedIssue=pendingIssue?null:documentIssues.find(issue=>issue.state==='resolved'&&Boolean(issue.verified_at));
+          const visibleIssue=pendingIssue||verifiedIssue;
+          if(visibleIssue&&window.BloggerIssueVisuals){
+            const resolved=Boolean(verifiedIssue);
+            const correctionUrl=documentType==='page'
+              ?'/page-corrections.html?blogId='+encodeURIComponent(blogId)+'&pageUrl='+encodeURIComponent(item.url||'')+'#loadPage'
+              :'/professional-audit.html?blogId='+encodeURIComponent(blogId)+'&contentType=article&postUrl='+encodeURIComponent(item.url||'')+'#correction-tools-article-'+encodeURIComponent(item.id);
+            window.BloggerIssueVisuals.mark(titleWrap,{
+              id:'catalog-issue:'+documentType+':'+item.id,
+              state:resolved?'resolved':'pending',
+              label:resolved?'Problema corrigido e verificado':'Problema editorial pendente',
+              title:visibleIssue.title||visibleIssue.issue_code||'Alerta editorial',
+              reason:resolved?'A auditoria posterior registrou este problema como resolvido.':'Este documento possui alerta editorial pendente. Abra os detalhes para revisar a evidência.',
+              action:resolved?'Nenhuma ação pendente para este alerta.':'Revise a evidência e prepare uma proposta antes de autorizar qualquer alteração.',
+              url:item.url,
+              correctionUrl,
+              correctionLabel:'Abrir correção deste documento'
+            });
           }
           titleCell.appendChild(titleWrap);
           const viewsCell = document.createElement('td');
