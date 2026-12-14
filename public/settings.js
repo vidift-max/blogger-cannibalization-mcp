@@ -367,7 +367,9 @@
         window.location.assign(result.authorizationUrl);
       } catch (error) {
         if (bloggerWriteActionStatus) {
-          bloggerWriteActionStatus.textContent = error.message;
+          bloggerWriteActionStatus.textContent = error.message === 'blogger_oauth_upgrade_migration_pending'
+            ? 'A estrutura segura dessa autorização ainda não foi instalada no banco. A conexão Blogger atual continua preservada; nenhuma alteração foi feita.'
+            : error.message;
           bloggerWriteActionStatus.style.color = '#b42318';
         }
         bloggerWriteButton.disabled = false;
