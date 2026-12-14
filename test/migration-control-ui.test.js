@@ -105,3 +105,17 @@ test('settings readiness tracks Blogger theme and OAuth schemas before marking t
   assert.ok(settingsScript.includes('035_blogger_theme_architectures.sql'));
   assert.ok(settingsScript.includes('036_blogger_oauth_pending_states.sql'));
 });
+
+
+test('migration execution requires server-validated safety acknowledgements, not only browser checkboxes', async () => {
+  const migrationPage = await read('../public/migration-control.html');
+  assert.ok(route.includes('const confirmations = req.body || {}'));
+  assert.ok(route.includes('confirmations.backupVerified !== true'));
+  assert.ok(route.includes('confirmations.preflightVerified !== true'));
+  assert.ok(route.includes('confirmations.restoreVerified !== true'));
+  assert.ok(route.includes("error: 'migration_safety_confirmations_required'"));
+  assert.ok(migrationPage.includes('backupVerified:document.getElementById'));
+  assert.ok(migrationPage.includes('preflightVerified:document.getElementById'));
+  assert.ok(migrationPage.includes('restoreVerified:document.getElementById'));
+  assert.ok(migrationPage.includes('Executar TODAS as migrations pendentes'));
+});
