@@ -25,7 +25,7 @@
 .theme-layout-zone[data-role="main"]{background:#eff8ff}
 .theme-layout-zone strong{display:block;margin-bottom:6px}
 .theme-layout-zone p,.theme-gadget-recommendation li{font-size:12px;line-height:1.5;color:#475467}
-.theme-gadget-recommendations{border:1px solid #d0d5dd;border-radius:10px;padding:14px;margin:12px 0}
+.theme-gadget-recommendations{border:1px solid #d0d5dd;border-radius:10px;padding:14px;margin:12px 0}\n.guide-visual{display:block;width:100%;max-width:100%;height:auto;margin:12px 0;border:1px solid #d0d5dd;border-radius:12px;background:#f8fafc}\n.guide-step-image{display:block;width:100%;height:auto;max-width:100%;border-radius:12px}\n@media(max-width:640px){.guide-visual{min-height:190px}.step{grid-template-columns:34px minmax(0,1fr)}}
 @media(max-width:640px){.theme-layout-map-grid{grid-template-columns:1fr}.theme-layout-zone[data-role]{grid-column:1/-1}}
 @media(max-width:640px){.wrap{padding:10px}.card{padding:15px}}
 </style></head>
@@ -66,14 +66,14 @@
 <p class="muted">A categoria será cruzada com a arquitetura do tema para recomendar um modelo. Você pode pedir ao sistema que examine o perfil e os títulos reais do blog; a sugestão só será aplicada depois da sua confirmação.</p>
 <button id="detectEditorialCategory" class="button secondary" type="button">Identificar categoria pelo conteúdo do blog</button>
 <p id="editorialCategoryStatus" class="muted" role="status" aria-live="polite">A categoria ainda não foi confirmada.</p>
-<button id="copyLayoutPrompt" class="button secondary" type="button">Copiar prompt específico para ChatGPT</button>
+<button id="copyLayoutPrompt" class="button secondary" type="button">Copiar orientação e abrir ChatGPT</button>
 <a class="button" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Abrir ChatGPT</a>
 </div>
 <section class="theme-gadget-recommendations" id="gadgetInstallGuide">
 <h3>Guia visual de instalação, etapa por etapa</h3>
 <p class="muted">O desenho abaixo é ilustrativo; o mapa acima usa as seções encontradas no XML do seu tema.</p>
 <figure>
-<svg viewBox="0 0 720 310" role="img" aria-label="Esquema ilustrativo com cabeçalho, navegação, barra lateral, conteúdo, segunda lateral e rodapé" style="width:100%;height:auto">
+<svg class="guide-visual" viewBox="0 0 720 310" role="img" aria-label="Esquema ilustrativo com cabeçalho, navegação, barra lateral, conteúdo, segunda lateral e rodapé" style="width:100%;height:auto">
 <rect x="8" y="8" width="704" height="294" rx="12" fill="#f8fafc" stroke="#98a2b3"/>
 <rect x="28" y="24" width="664" height="42" rx="6" fill="#dbeafe" stroke="#60a5fa"/>
 <text x="360" y="50" text-anchor="middle" font-size="16" fill="#1d4ed8">Cabeçalho</text>
@@ -305,11 +305,12 @@
   finally{button.disabled=false;}
  });
  document.getElementById('copyLayoutPrompt').addEventListener('click',async()=>{
+  const chatWindow=window.open('https://chatgpt.com/','_blank','noopener,noreferrer');
   const raw=source.value||'';
   const structuralTags=[...raw.matchAll(/<b:section\b[^>]*>|<b:widget\b[^>]*>/gi)].map(match=>match[0]).slice(0,160);
   const category=document.getElementById('blogEditorialCategory').value||'a identificar';
   const prompt='Analise a arquitetura de Layout de um blog Blogger. Categoria editorial: '+category+'. Abaixo estão somente as tags de abertura de seções e Gadgets extraídas do XML, sem scripts nem conteúdo integral. Identifique limites, showaddelement, growth, IDs, tipos, bloqueios e visibilidade. Recomende uma organização profissional para desktop e celular, sem inventar seções ausentes e sem recomendar remoções sem verificar dependências. Explique como instalar cada item manualmente no Blogger, em português e passo a passo para tablet Android.\n\nEstrutura extraída:\n'+structuralTags.join('\n');
-  try{await navigator.clipboard.writeText(prompt);status.textContent='Prompt contextual copiado. Abra o ChatGPT e cole a mensagem.';}
+  try{await navigator.clipboard.writeText(prompt);status.textContent=chatWindow?'Orientação copiada e ChatGPT aberto em outra aba. Cole a mensagem para receber ajuda.':'Orientação copiada. Se o navegador bloqueou a nova aba, toque em Abrir ChatGPT e cole a mensagem.';}
   catch{status.textContent='Não foi possível copiar automaticamente. Tente novamente pela página HTTPS.';}
  });
 })();
