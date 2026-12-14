@@ -109,6 +109,24 @@ export function gadgetPlanForCategory(category) {
       ['Destino em destaque', 'FeaturedPost', 'main'],
       ['Guias populares', 'PopularPosts', 'sidebar']
     ]
+,    'Saúde e bem-estar': [
+      ['Pesquisa de saúde e bem-estar', 'BlogSearch', 'sidebar'],
+      ['Temas e categorias', 'Label', 'sidebar'],
+      ['Guias mais consultados', 'PopularPosts', 'sidebar'],
+      ['Aviso editorial e fontes', 'HTML', 'footer']
+    ],
+    'Educação': [
+      ['Pesquisa de conteúdos educativos', 'BlogSearch', 'sidebar'],
+      ['Disciplinas e categorias', 'Label', 'sidebar'],
+      ['Guia em destaque', 'FeaturedPost', 'main'],
+      ['Materiais populares', 'PopularPosts', 'sidebar']
+    ],
+    'Tecnologia': [
+      ['Pesquisa de tecnologia', 'BlogSearch', 'sidebar'],
+      ['Categorias tecnológicas', 'Label', 'sidebar'],
+      ['Análises populares', 'PopularPosts', 'sidebar'],
+      ['Avisos e recursos', 'HTML', 'footer']
+    ]
   };
   return plans[category] || [
     ['Pesquisa do blog', 'BlogSearch', 'sidebar'],
