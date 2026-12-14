@@ -171,6 +171,7 @@ test('page backup restoration blocks external Blogger edits before restoring the
   assert.ok(restore.indexOf('verifyProposalBackupIntegrity(row)') < restore.indexOf('updatePage('));
   assert.ok(restore.indexOf('validatePagePayload({') < restore.indexOf('updatePage('));
   assert.ok(restore.indexOf('compareProposalRemoteHtml(live?.content,row.proposed_html)') < restore.indexOf('updatePage('));
+  assert.ok(restore.indexOf("blogger_write_scope_required") < restore.indexOf('updatePage('));
   assert.match(restore, /blogger_page_changed/);
   assert.match(restore, /Restauração bloqueada para não sobrescrever alterações novas/);
 });
@@ -209,3 +210,12 @@ test('processor blocks scheduled Blogger writes when the user has not granted wr
   assert.ok(statements.some(sql => sql.includes("failure_code='blogger_write_scope_required'")));
 });
 
+
+
+test('article backup restoration requires Blogger write scope before remote update', () => {
+  const start = articleRoutes.indexOf("'/proposals/:id/restore'");
+  const restore = articleRoutes.slice(start);
+  assert.ok(start >= 0, 'article restore route must exist');
+  assert.ok(restore.indexOf('bloggerWriteGrant') < restore.indexOf('updatePost('));
+  assert.match(restore, /blogger_write_scope_required/);
+});
