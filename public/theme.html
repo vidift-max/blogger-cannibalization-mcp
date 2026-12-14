@@ -207,10 +207,11 @@
   const root=parsed.documentElement;
   const rootName=String(root?.localName||root?.nodeName||'').split(':').pop().toLowerCase();
   if(rootName!=='html')throw new Error('xml_root_invalid');
-  const sections=parsed.getElementsByTagNameNS('*','section');
-  const prefixedSections=parsed.getElementsByTagName('b:section');
-  if(!sections.length&&!prefixedSections.length)throw new Error('blogger_sections_missing');
-  return {rootName,sectionCount:Math.max(sections.length,prefixedSections.length)};
+  // Accept only Blogger's section namespace; generic HTML <section> elements
+  // must never unlock the Blogger Layout analyzer.
+  const sections=parsed.getElementsByTagNameNS('http://www.google.com/2005/gml/b','section');
+  if(!sections.length)throw new Error('blogger_sections_missing');
+  return {rootName,sectionCount:sections.length};
  };
  const unlockAndAnalyze=()=>{
   try{validateThemeRoot(source.value);}
