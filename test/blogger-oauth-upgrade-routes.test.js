@@ -46,3 +46,15 @@ test('pending OAuth states are purpose-limited, expiring and tenant-bound', asyn
   assert.ok(migration.includes('expires_at TIMESTAMPTZ NOT NULL'));
   assert.ok(migration.includes('consumed_at TIMESTAMPTZ'));
 });
+
+test('settings exposes a separate explicit Blogger write-consent action', async () => {
+  const html = await read('../public/settings.html');
+  const js = await read('../public/settings.js');
+  assert.ok(html.includes('id="bloggerWriteAuthorization"'));
+  assert.ok(html.includes('id="authorizeBloggerWrite"'));
+  assert.ok(html.includes('A conexão inicial usa somente leitura'));
+  assert.ok(js.includes("'/api/integrations/google/blogger/write/authorize'"));
+  assert.ok(js.includes("method: 'POST'"));
+  assert.ok(js.includes("'x-csrf-token': csrf"));
+  assert.ok(js.includes('bloggerWrite=connected') || js.includes("get('bloggerWrite')"));
+});
