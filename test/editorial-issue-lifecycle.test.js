@@ -101,3 +101,14 @@ test('page correction screen renders selected-page editorial issue markers and o
  assert.match(html,/BloggerIssueVisuals\.mark\(snippet/);
  assert.match(html,/await loadEditorialIssues\(\)/);
 });
+
+
+test('page issue panel links back to the selected page editor and ignores stale issue responses',async()=>{
+ const html=await read('../public/page-corrections.html');
+ assert.match(html,/editorialIssueRequest=0/);
+ assert.match(html,/const requestId=\+\+editorialIssueRequest/);
+ assert.match(html,/requestId!==editorialIssueRequest/);
+ assert.match(html,/blogId!==String\(\$\('blog'\)\.value\|\|''\)/);
+ assert.match(html,/pageId!==String\(\$\('page'\)\.value\|\|''\)/);
+ assert.match(html,/#loadPage/);
+});
