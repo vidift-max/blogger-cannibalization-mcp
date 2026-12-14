@@ -279,12 +279,13 @@ migrationControlRouter.post('/apply', requireUser, requireCsrf, async (req, res)
         message: 'Há migrations anteriores ou adicionais pendentes. Elas não serão executadas por esta tela.'
       });
     }
-    const applied = [];
-    for (const filename of plan.pending) {
-      const result = await migrate({ only: filename });
-      applied.push(...result.applied);
-    }
-    return res.json({ ok: true, applied, count: applied.length, migrationPlan: plan });
+    const result = await migrate({ only: plan.pending });
+    return res.json({
+      ok: true,
+      applied: result.applied,
+      count: result.count,
+      migrationPlan: plan
+    });
   } catch (error) {
     console.error('[manual-migration]', error?.message || 'migration_failed');
     return res.status(500).json({ ok: false, error: 'migration_failed', message: 'A migration falhou. Consulte os logs do serviço antes de tentar novamente.' });
