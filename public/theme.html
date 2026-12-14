@@ -1,68 +1,100 @@
 <!doctype html>
 <html lang="pt-BR">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Tema, esquema e HTML/XML — Blogger SEO Intelligence</title><link rel="stylesheet" href="/blogger-shell.css">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Arquitetura e Gadgets — Blogger SEO Intelligence</title><link rel="stylesheet" href="/blogger-shell.css">
 <style>
-.theme-audit-findings{padding-left:20px;line-height:1.6}
-.theme-audit-findings li{margin:10px 0;padding:10px;border:1px solid #e7e9ec;border-radius:8px}
-.theme-audit-findings .warning{border-left:4px solid #d97706}
-.theme-audit-findings .ok{border-left:4px solid #16a34a}
-.theme-audit-findings .info{border-left:4px solid #64748b}
-#themeXmlInput{width:100%;max-width:100%;box-sizing:border-box;font:12px/1.5 ui-monospace,monospace}
-#themeAuditSummary{padding:12px 0;font-weight:600}
+.wrap{max-width:1120px;margin:auto;padding:18px;color:#202938;font-family:Arial,sans-serif}
 .card{background:#fff;border:1px solid #e7e9ec;border-radius:13px;padding:20px;margin:14px 0}
-.notice{background:#fff7ed;border-left:4px solid #f57c24;padding:14px;border-radius:8px;line-height:1.55}
-.muted{color:#667085;font-size:13px;line-height:1.6}
-.button{display:inline-block;background:#175cd3;color:#fff;padding:11px 15px;border-radius:8px;text-decoration:none;font-weight:600}
-.section-tag{display:inline-block;padding:4px 9px;border-radius:20px;background:#eef4ff;color:#175cd3;font-size:11px;font-weight:700}
+.muted{color:#667085;font-size:13px;line-height:1.6}.notice{background:#fff7ed;border-left:4px solid #f57c24;padding:14px;border-radius:8px;line-height:1.55}
+.step{display:grid;grid-template-columns:38px 1fr;gap:12px;padding:14px 0;border-bottom:1px solid #eaecf0}.step:last-child{border-bottom:0}
+.step-number{width:34px;height:34px;border-radius:50%;background:#fff0e4;color:#b95510;display:grid;place-items:center;font-weight:800}
+.button{display:inline-block;background:#175cd3;color:#fff;padding:11px 15px;border-radius:8px;text-decoration:none;font-weight:600;border:0;cursor:pointer}
+.button.secondary{background:#475467}input[type=file]{width:100%;padding:14px;border:1px dashed #98a2b3;border-radius:10px;background:#f9fafb}
+#themeXmlInput{width:100%;max-width:100%;box-sizing:border-box;font:12px/1.5 ui-monospace,monospace}
+#themeAuditSummary{padding:12px 0;font-weight:600}.theme-audit-findings{padding-left:20px;line-height:1.6}
+.theme-audit-findings li{margin:10px 0;padding:10px;border:1px solid #e7e9ec;border-radius:8px}
+.theme-audit-findings .warning{border-left:4px solid #d97706}.theme-audit-findings .ok{border-left:4px solid #16a34a}.theme-audit-findings .info{border-left:4px solid #64748b}
+.status{padding:10px;border-radius:8px;background:#f2f4f7;margin-top:10px;font-size:13px}
+@media(max-width:640px){.wrap{padding:10px}.card{padding:15px}}
 </style></head>
 <body><main class="wrap">
-<h1>Tema</h1>
-<p class="muted">Consulte e organize as áreas de aparência do Blogger. O painel diferencia o que consegue analisar do que precisa ser aberto no Blogger oficial.</p>
-
-<section class="card" id="layout">
-<span class="section-tag">Painel Blogger original · Esquema</span>
-<h2>Esquema do Blogger e gadgets</h2>
-<p class="muted">Esta área corresponde ao Esquema/Layout do Blogger.com, onde o usuário organiza gadgets, cabeçalho, menus, barras laterais, rodapé e outros componentes do tema.</p>
-<div class="notice"><strong>Limite técnico atual:</strong> a API oficial do Blogger não oferece operações completas para ler, reorganizar, adicionar, remover ou editar gadgets e layout. Não vamos mostrar controles falsos nem afirmar que um gadget foi corrigido quando a alteração não foi gravada.</div>
-<p class="muted">Use o painel oficial para conferir a posição e as configurações reais dos gadgets. Quando a integração de leitura e edição segura estiver disponível, os diagnósticos poderão apontar o componente e o trecho exato, comparar a proposta e solicitar aprovação antes de aplicar.</p>
-<a class="button" href="https://www.blogger.com/" data-bc-blogger-route="layout" target="_blank" rel="noopener noreferrer">Abrir Esquema do Blogger ativo</a>
+<h1>Arquitetura e Gadgets</h1>
+<p class="muted">Examinamos primeiro o tema real do blog. Depois identificamos as áreas do Layout e orientamos a instalação de Gadgets conforme a família do tema e a categoria editorial.</p>
+<section class="card" id="xml-required">
+<h2>Antes de começar: precisamos do arquivo do tema</h2>
+<p>Você não precisa saber o que é XML. O XML é apenas o arquivo de backup do tema do Blogger. Você vai baixá-lo e selecioná-lo aqui, sem abrir nem editar o arquivo.</p>
+<div class="step"><span class="step-number">1</span><div><strong>Abra o Blogger</strong><p class="muted">Em outra aba, entre em <a href="https://www.blogger.com/" target="_blank" rel="noopener noreferrer">blogger.com</a>, escolha o blog que deseja examinar e abra o menu Tema.</p></div></div>
+<div class="step"><span class="step-number">2</span><div><strong>Faça o backup do tema</strong><p class="muted">Na página Tema, localize a opção de backup (o nome pode variar conforme a interface) e toque em Fazer backup ou Baixar.</p></div></div>
+<div class="step"><span class="step-number">3</span><div><strong>Localize o arquivo baixado</strong><p class="muted">No tablet Android, o arquivo normalmente fica na pasta Downloads. Ele costuma terminar em .xml. Não abra nem altere esse arquivo.</p></div></div>
+<div class="step"><span class="step-number">4</span><div><strong>Envie o arquivo para esta análise</strong><p class="muted">Toque no botão abaixo, escolha Arquivos/Meus Arquivos, abra Downloads e selecione o XML que acabou de baixar.</p></div></div>
+<label for="themeXmlFile"><strong>Selecionar o arquivo XML do tema</strong></label>
+<input id="themeXmlFile" type="file" accept=".xml,.txt,.html,application/xml,text/xml,text/html">
+<p id="themeFileStatus" class="status" role="status" aria-live="polite">Nenhum arquivo selecionado.</p>
+<p class="muted">O arquivo é lido como texto, sem executar scripts ou código do tema. Nesta etapa, a cópia fica armazenada somente neste navegador/tablet, associada ao blog selecionado. Ainda não é um backup em nuvem nem sincronizado entre dispositivos.</p>
 </section>
-
-<section class="card" id="themeAudit">
-<h2>Inspeção local do XML/HTML do tema</h2>
-<p class="muted">No Blogger, faça uma cópia de segurança do tema e copie o XML completo. Cole abaixo para uma inspeção estática de HTML/XML, CSS, JavaScript, metadados, responsividade e gadgets. A análise acontece neste navegador: o conteúdo não é enviado ao servidor, não é armazenado e nenhum código do tema é executado.</p>
-<label for="themeXmlInput">XML/HTML do tema Blogger</label>
-<textarea id="themeXmlInput" rows="14" maxlength="2000000" spellcheck="false" placeholder="Cole aqui o XML completo do tema. Limite: 2 MB."></textarea>
+<section class="card" id="layout">
+<h2>Exame da arquitetura do Layout</h2>
+<p class="muted">Depois de carregar o XML, a ferramenta faz uma inspeção estática de seções, widgets, CSS, JavaScript, responsividade e metadados. O XML é a fonte principal para identificar a arquitetura; a categoria editorial será confirmada separadamente pelo conteúdo do blog.</p>
+<textarea id="themeXmlInput" rows="10" maxlength="2000000" spellcheck="false" placeholder="O conteúdo do arquivo selecionado aparecerá aqui para análise."></textarea>
 <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
-<button id="runThemeAudit" class="button" type="button">Analisar tema neste tablet</button>
-<button id="clearThemeAudit" class="button" type="button" style="background:#475467">Limpar</button>
+<button id="runThemeAudit" class="button" type="button">Examinar meu tema</button>
+<button id="clearThemeAudit" class="button secondary" type="button">Limpar análise</button>
 </div>
-<p id="themeAuditStatus" class="muted" role="status" aria-live="polite">Aguardando o XML do tema. Nenhuma alteração será enviada ao Blogger.</p>
+<p id="themeAuditStatus" class="muted" role="status" aria-live="polite">O exame só será liberado depois de selecionar o XML.</p>
 <div id="themeAuditSummary" hidden></div>
 <ul id="themeAuditFindings" class="theme-audit-findings" aria-live="polite"></ul>
-<p class="notice"><strong>Limite:</strong> esta é uma inspeção estática preliminar do texto fornecido. Ela não comprova que o tema publicado corresponde ao XML colado, não executa testes de navegador e não aplica correções. Confirme os achados no Blogger antes de qualquer alteração.</p>
+<div class="notice"><strong>Importante:</strong> esta análise textual identifica indícios da estrutura. Não consegue provar sozinha que o XML corresponde ao tema atualmente publicado nem altera o Blogger. A instalação de Gadgets será guiada, etapa por etapa, no painel oficial.</div>
 </section>
-
-<section class="card" id="html-root">
-<span class="section-tag">Painel Blogger original · HTML/XML</span>
-<h2>HTML/XML raiz do tema</h2>
-<p class="muted">Área destinada à inspeção do código-fonte completo do tema Blogger, incluindo estrutura XML, marcação HTML, CSS, JavaScript, metadados, widgets e referências aos gadgets.</p>
-<div class="notice"><strong>Proteção do tema:</strong> o painel ainda não possui uma conexão de leitura/gravação do tema raiz pela API oficial. Não será feita edição automática nem será exibido um editor que não consiga salvar no Blogger. Antes de qualquer intervenção, faça e confirme uma cópia do tema no Blogger.</div>
-<p class="muted">A inspeção local acima aponta padrões encontrados no XML que você colar, mas não consegue confirmar o conteúdo atualmente publicado nem localizar com precisão cada ocorrência no editor do Blogger. A comparação original/proposta, o destaque de trechos e a confirmação verde após gravação real ainda dependem de uma integração segura de leitura e escrita do tema.</p>
-<a class="button" href="https://www.blogger.com/" data-bc-blogger-route="theme-html" target="_blank" rel="noopener noreferrer">Abrir HTML/XML do Blogger ativo</a>
-</section>
-
 <section class="card">
-<h2>Auditoria de tema e segurança</h2>
+<h2>O que será preparado depois do exame</h2>
 <ul>
-<li>Preservar uma cópia original e o histórico de versões.</li>
-<li>Separar problemas de HTML/XML, CSS, JavaScript, metadados e gadgets.</li>
-<li>Não aplicar correções em massa sem aprovação do escopo exato.</li>
-<li>Revalidar o tema depois da gravação antes de marcar qualquer item como resolvido.</li>
-<li>Manter o diagnóstico restrito ao Blogger ativo selecionado.</li>
+<li>Identificação da família, variante e versão/geração do tema, quando os metadados permitirem.</li>
+<li>Mapa das seções reais: cabeçalho, conteúdo, laterais, rodapé e demais áreas encontradas.</li>
+<li>Inventário de Gadgets, IDs, visibilidade, bloqueios e limites de cada seção.</li>
+<li>Confirmação da categoria editorial e recomendação de arquitetura compatível.</li>
+<li>Guia visual de instalação com instruções específicas para cada Gadget.</li>
+<li>Ajuda contextual: copiar um prompt específico e abrir o ChatGPT quando o guia não resolver.</li>
 </ul>
-<p class="muted">Nenhuma alteração no tema, no layout ou nos gadgets é realizada por esta tela nesta versão.</p>
+<p class="muted">Nenhum Gadget será marcado para remover ou desativar sem verificar sua função e possíveis dependências. A plataforma não instala nem move Gadgets pela API oficial; o usuário executa a etapa no Blogger e pode enviar uma captura de tela para conferência.</p>
 </section>
 </main>
-<script type="module" src="/theme-audit.js"></script><script src="/blogger-shell.js" defer></script></body></html>
+<script type="module" src="/theme-audit.js"></script>
+<script>
+(() => {
+ const input=document.getElementById('themeXmlFile');
+ const source=document.getElementById('themeXmlInput');
+ const status=document.getElementById('themeFileStatus');
+ const run=document.getElementById('runThemeAudit');
+ const clear=document.getElementById('clearThemeAudit');
+ const DB='bc-theme-xml-local-v1';
+ let blogId='unselected';
+ const openDb=()=>new Promise((resolve,reject)=>{
+  const request=indexedDB.open(DB,1);
+  request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('themes'))request.result.createObjectStore('themes',{keyPath:'key'});};
+  request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);
+ });
+ const store=async value=>{const db=await openDb();await new Promise((resolve,reject)=>{const tx=db.transaction('themes','readwrite');tx.objectStore('themes').put(value);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});db.close();};
+ const restore=async()=>{try{
+  const response=await fetch('/api/integrations/corrections/blogs',{credentials:'same-origin',cache:'no-store'});
+  if(response.ok){const data=await response.json();blogId=String(data.selectedBlogId||'unselected');}
+  const db=await openDb();const value=await new Promise((resolve,reject)=>{const tx=db.transaction('themes','readonly');const req=tx.objectStore('themes').get(blogId);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});db.close();
+  if(value?.content){source.value=value.content;status.textContent='XML salvo neste navegador para o blog selecionado: '+value.name+'. Selecione novamente para atualizar o arquivo.';}
+ }catch{status.textContent='O armazenamento local não está disponível. Você ainda pode selecionar o arquivo e examiná-lo nesta sessão.';}};
+ input.addEventListener('change',async()=>{
+  const file=input.files?.[0];if(!file)return;
+  if(file.size>2*1024*1024){status.textContent='O arquivo ultrapassa 2 MB. Baixe novamente o arquivo original e verifique se selecionou o XML do tema.';input.value='';return;}
+  try{
+   const content=await file.text();
+   if(!/<(?:\?xml|html|\!DOCTYPE|b:template|b:skin|b:section)/i.test(content)){status.textContent='O arquivo não parece ser um XML/HTML de tema Blogger. Confira se selecionou o backup correto.';return;}
+   source.value=content;
+   await store({key:blogId,name:file.name,content,updatedAt:new Date().toISOString()});
+   status.textContent='Arquivo carregado e validado como texto: '+file.name+' ('+Math.ceil(file.size/1024)+' KB). Cópia guardada neste navegador para o blog selecionado.';
+   run.click();
+  }catch{status.textContent='Não foi possível ler ou guardar o arquivo neste tablet. Tente selecioná-lo novamente.';}
+ });
+ clear.addEventListener('click',()=>{source.value='';input.value='';status.textContent='Análise limpa. A cópia local guardada não foi apagada.';});
+ restore();
+})();
+</script>
+<script src="/blogger-shell.js" defer></script></body></html>
