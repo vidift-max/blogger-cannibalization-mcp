@@ -27,3 +27,14 @@ test('Blogger migrations are additive, tenant-scoped and do not alter existing B
   assert.ok(oauth.includes("purpose IN ('blogger_write')"));
   assert.ok(!/\\b(?:UPDATE|DELETE|TRUNCATE)\\s+(?:FROM\\s+)?(?:posts|pages|blogs|oauth_tokens)\\b/i.test(oauth));
 });
+
+test('manual migration screen displays 034–036 readiness without auto-running migrations', async () => {
+  const page = await read('../public/migration-control.html');
+  assert.ok(page.includes("fetch('/internal/migrations/status'"));
+  assert.ok(page.includes('tenantOwnershipConstraintsReady'));
+  assert.ok(page.includes('bloggerThemeArchitecturesReady'));
+  assert.ok(page.includes('bloggerOAuthPendingStatesReady'));
+  assert.ok(page.includes('A confirmação não executa nenhuma migration.'));
+  assert.ok(page.includes("fetch('/internal/migrations/apply'"));
+  assert.ok(page.includes("method:'POST'"));
+});
