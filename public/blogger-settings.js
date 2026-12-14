@@ -69,7 +69,7 @@
    });
    const chat=document.createElement('a');chat.href='https://chatgpt.com/';chat.target='_blank';chat.rel='noopener noreferrer';chat.textContent='Abrir ChatGPT';
    card.append(help,document.createTextNode(' '),chat);
-   const link=document.createElement('a');link.href='https://www.blogger.com/blog/settings/'+encodeURIComponent(blog.id);link.target='_blank';link.rel='noopener noreferrer';link.textContent='Conferir no Blogger';card.append(link);
+   const link=document.createElement('a');link.href='https://www.blogger.com/';link.target='_blank';link.rel='noopener noreferrer';link.textContent='Conferir no Blogger';card.append(link);
    grid.append(card);
   });
  }
@@ -88,7 +88,7 @@
   ];
   facts.forEach(([label,value])=>{const box=document.createElement('div');box.className='stat';const strong=document.createElement('strong');strong.textContent=value;const small=document.createElement('span');small.className='muted';small.textContent=label;box.append(strong,small);$('facts').append(box);});
   const profile=inferProfile(blog);$('profileText').textContent='Classificação preliminar: '+profile.name+'. '+profile.basis;$('profileAdvice').textContent='Prioridade editorial sugerida: '+profile.advice;
-  $('openBlogger').href='https://www.blogger.com/blog/settings/'+encodeURIComponent(blog.id);
+  $('openBlogger').href='https://www.blogger.com/';
   renderCategories(blog);
  }
  async function request(url){
