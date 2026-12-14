@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import vm from 'node:vm';
 
 test('Blogger XML snapshots are encrypted and scoped to the authenticated selected tenant blog', async () => {
   const routes = await readFile(new URL('../src/routes.js', import.meta.url), 'utf8');
@@ -44,4 +45,12 @@ test('XML upload UI gates the Layout exam until a selected blog has a valid them
   assert.match(html, /x-csrf-token/);
   assert.match(html, /2_000_000/);
   assert.match(html, /baixe o XML do tema no Blogger/i);
+});
+
+test('the XML upload and gated Layout browser script parses without syntax errors', async () => {
+  const html = await readFile(new URL('../public/theme.html', import.meta.url), 'utf8');
+  const inline = [...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)]
+    .map(match => match[1].trim()).filter(Boolean);
+  assert.equal(inline.length, 1);
+  assert.doesNotThrow(() => new vm.Script(inline[0]));
 });
