@@ -10,7 +10,9 @@ test('Layout stays locked until the uploaded or restored XML has a valid Blogger
   assert.match(html, /new DOMParser\(\)\.parseFromString\(String\(raw\|\|''\),'application\/xml'\)/);
   assert.match(html, /getElementsByTagName\('parsererror'\)/);
   assert.match(html, /rootName!=='html'/);
-  assert.match(html, /getElementsByTagNameNS\('\*','section'\)/);
+  assert.match(html, /getElementsByTagNameNS\('http:\/\/www\.google\.com\/2005\/gml\/b','section'\)/);
+  assert.doesNotMatch(html, /getElementsByTagNameNS\('\*','section'\)/);
+  assert.match(html, /generic HTML <section> elements/);
   assert.match(html, /try\{validateThemeRoot\(source\.value\);\}/);
   assert.match(html, /try\{validateThemeRoot\(content\);\}/);
   assert.match(html, /setUnlocked\(false\)/);
