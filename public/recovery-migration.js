@@ -29,38 +29,16 @@
       }
       notice.textContent = 'Migrações internas pendentes: ' + pending.join(', ') + '. Elas criam estruturas de apoio para monitoramento, propostas de correção e histórico PageSpeed; não alteram artigos, páginas, tema, URLs ou anúncios.';
 
-      let button = document.getElementById('applyIndexingRecoveryMigration');
-      if (!button) {
-        button = document.createElement('button');
-        button.id = 'applyIndexingRecoveryMigration';
-        button.type = 'button';
-        button.textContent = 'Aplicar migrações estruturais pendentes';
-        notice.after(button);
+      let link = document.getElementById('reviewAllMigrations');
+      if (!link) {
+        link = document.createElement('a');
+        link.id = 'reviewAllMigrations';
+        link.href = '/migration-control.html';
+        link.textContent = 'Revisar todas as migrations pendentes';
+        link.className = 'button secondary';
+        notice.after(link);
       }
-      button.onclick = async () => {
-        if (!window.confirm('Aplicar todas as migrações estruturais pendentes no banco desta aplicação? Isso pode incluir tabelas internas de monitoramento, propostas e histórico PageSpeed. O processo usa transações e registro de migrações; nenhum conteúdo publicado, tema, URL ou anúncio será alterado. Confirme que há um backup recente do banco antes de continuar.')) return;
-        button.disabled = true;
-        notice.textContent = 'Aplicando atualização estrutural segura…';
-        try {
-          const cookie = document.cookie.split('; ').find(item => item.startsWith('csrf='));
-          const csrf = cookie ? decodeURIComponent(cookie.slice(5)) : '';
-          if (!csrf) throw new Error('Sessão expirada. Atualize a página e entre novamente.');
-          const applied = await fetch('/internal/migrations/apply', {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'x-csrf-token': csrf }
-          });
-          const result = await applied.json().catch(() => ({}));
-          if (!applied.ok) throw new Error(result.message || result.error || 'Falha ao aplicar migrações.');
-          notice.textContent = result.applied?.length
-            ? 'Migrações aplicadas: ' + result.applied.join(', ') + '. Atualizando o estado…'
-            : 'Nenhuma migração pendente. Atualizando o estado…';
-          window.location.reload();
-        } catch (error) {
-          notice.textContent = error.message;
-          button.disabled = false;
-        }
-      };
+      notice.textContent += ' A execução automática foi removida desta tela porque o botão geral pode incluir outras migrations, inclusive isolamento de usuários, arquitetura do tema e OAuth. Revise a lista completa antes de qualquer execução.';
     } catch {
       // The existing migration panel remains responsible for its own status.
     }
