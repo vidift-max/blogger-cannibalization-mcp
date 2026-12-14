@@ -122,3 +122,13 @@ test('professional audit issue panel links to the matching article or page corre
  assert.match(html,/controls\.id='correction-tools-'\+item\.contentType\+'-'\+item\.id/);
  assert.match(html,/correctionLabel:'Abrir ferramentas de correção deste documento'/);
 });
+
+
+test('page correction deep links prefer the stable internal page ID over a possibly stale URL',async()=>{
+ const [page,audit,catalog]=await Promise.all([read('../public/page-corrections.html'),read('../public/professional-audit.html'),read('../public/catalog.js')]);
+ assert.match(page,/requestedPageId=pageParams\.get\('pageId'\)/);
+ assert.match(page,/pages\.find\(p=>String\(p\.id\)===requestedPageId\)/);
+ assert.match(page,/requestedUrl\?pages\.find\(p=>p\.url===requestedUrl\)/);
+ assert.match(audit,/pageId='\+encodeURIComponent\(item\.id\)/);
+ assert.match(catalog,/pageId='\+encodeURIComponent\(item\.id\)/);
+});
