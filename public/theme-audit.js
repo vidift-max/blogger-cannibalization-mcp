@@ -4,10 +4,65 @@ function countMatches(source, pattern) {
   return [...source.matchAll(pattern)].length;
 }
 
+function readXmlAttributes(source) {
+  const attributes = {};
+  for (const match of String(source || '').matchAll(/([:\\w-]+)\\s*=\\s*(["'])(.*?)\\2/gs)) {
+    attributes[match[1].toLowerCase()] = match[3];
+  }
+  return attributes;
+}
+
+export function extractBloggerLayoutArchitecture(input) {
+  if (typeof input !== 'string' || !input.trim()) throw new Error('XML do tema ausente.');
+  if (input.length > MAX_THEME_SOURCE_LENGTH) throw new Error('O tema excede o limite de 2 MB.');
+  const sections = [];
+  const widgets = [];
+  const sectionPattern = /<b:section\\b([^>]*?)(?:\\/\\s*>|>([\\s\\S]*?)<\\/b:section\\s*>)/gi;
+  for (const match of input.matchAll(sectionPattern)) {
+    const attrs = readXmlAttributes(match[1]);
+    const section = {
+      id: attrs.id || 'sem-id',
+      name: attrs.name || attrs.id || 'Seção sem nome',
+      className: attrs.class || '',
+      maxWidgets: attrs.maxwidgets || 'sem limite declarado',
+      showAddElement: attrs.showaddelement || 'padrão do tema',
+      growth: attrs.growth || 'padrão do tema',
+      widgets: []
+    };
+    const body = match[2] || '';
+    for (const widgetMatch of body.matchAll(/<b:widget\\b([^>]*?)(?:\\/\\s*>|>)/gi)) {
+      const widgetAttrs = readXmlAttributes(widgetMatch[1]);
+      const widget = {
+        id: widgetAttrs.id || 'sem-id',
+        type: widgetAttrs.type || 'tipo não declarado',
+        title: widgetAttrs.title || widgetAttrs.type || 'Gadget sem título',
+        locked: widgetAttrs.locked || 'false/padrão',
+        visible: widgetAttrs.visible || 'true/padrão',
+        mobile: widgetAttrs.mobile || 'padrão'
+      };
+      section.widgets.push(widget);
+      widgets.push({ ...widget, sectionId: section.id, sectionName: section.name });
+    }
+    sections.push(section);
+  }
+  const rootAttributes = readXmlAttributes((input.match(/<html\\b([^>]*)>/i) || [,''])[1]);
+  const version = {
+    templateUrl: rootAttributes['b:templateurl'] || '',
+    templateVersion: rootAttributes['b:templateversion'] || '',
+    layoutsVersion: rootAttributes['b:layoutsversion'] || '',
+    defaultWidgetVersion: rootAttributes['b:defaultwidgetversion'] || '',
+    version: rootAttributes['b:version'] || ''
+  };
+  const knownFamilies = ['Emporio','Essential','Contempo','Soho','Notable','Simple','Picture Window','Awesome Inc.','Watermark','Ethereal','Travel','Dynamic Views'];
+  const matches = knownFamilies.filter(name => new RegExp(name.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\export function analyzeBloggerThemeXml(input) {'), 'i').test(input));
+  return { sections, widgets, version, familyCandidates: matches, totalSections: sections.length, totalWidgets: widgets.length };
+}
+
 export function analyzeBloggerThemeXml(input) {
   if (typeof input !== 'string' || !input.trim()) throw new Error('Cole o XML/HTML do tema antes de analisar.');
   if (input.length > MAX_THEME_SOURCE_LENGTH) throw new Error('O tema excede o limite de 2 MB. Cole uma versão menor para inspeção.');
   const source = input;
+  const architecture = extractBloggerLayoutArchitecture(source);
   const findings = [];
   const add = (category, title, status, detail) => findings.push({ category, title, status, detail });
   const has = pattern => pattern.test(source);
@@ -64,7 +119,7 @@ export function analyzeBloggerThemeXml(input) {
   const warnings = findings.filter(item => item.status === 'warning').length;
   const infos = findings.filter(item => item.status === 'info').length;
   const passed = findings.filter(item => item.status === 'ok').length;
-  return { counts, findings, summary: { warnings, infos, passed, total: findings.length } };
+  return { counts, findings, architecture, summary: { warnings, infos, passed, total: findings.length } };
 }
 
 if (typeof document !== 'undefined') {
@@ -78,9 +133,36 @@ if (typeof document !== 'undefined') {
   run?.addEventListener('click', () => {
     try {
       const report = analyzeBloggerThemeXml(input?.value || '');
-      summary.textContent = report.summary.warnings + ' alertas · ' + report.summary.infos + ' observações · ' + report.summary.passed + ' verificações positivas.';
+      summary.textContent = report.summary.warnings + ' alertas · ' + report.summary.infos + ' observações · ' + report.summary.passed + ' verificações positivas. Arquitetura: ' + report.architecture.totalSections + ' seções e ' + report.architecture.totalWidgets + ' Gadgets.';
       summary.hidden = false;
       list.replaceChildren();
+      const architecture = document.getElementById('themeArchitectureInventory');
+      if (architecture) {
+        architecture.replaceChildren();
+        const heading = document.createElement('h3'); heading.textContent = 'Mapa estrutural encontrado no XML'; architecture.append(heading);
+        const family = document.createElement('p');
+        family.textContent = 'Possíveis famílias citadas no arquivo: ' + (report.architecture.familyCandidates.join(', ') || 'não identificadas com segurança') + '.';
+        architecture.append(family);
+        const versions = report.architecture.version;
+        const versionLine = document.createElement('p');
+        versionLine.textContent = 'Versões declaradas — template: ' + (versions.templateVersion || 'não declarada') + '; layouts: ' + (versions.layoutsVersion || 'não declarado') + '; widgets: ' + (versions.defaultWidgetVersion || 'não declarado') + '.';
+        architecture.append(versionLine);
+        for (const section of report.architecture.sections) {
+          const card = document.createElement('section'); card.className = 'theme-architecture-section';
+          const title = document.createElement('strong'); title.textContent = section.name + ' (' + section.id + ')'; card.append(title);
+          const details = document.createElement('p');
+          details.textContent = 'Classe: ' + (section.className || 'não declarada') + ' · Limite: ' + section.maxWidgets + ' · Adicionar Gadget: ' + section.showAddElement + ' · Crescimento: ' + section.growth;
+          card.append(details);
+          const list = document.createElement('ul');
+          for (const widget of section.widgets) {
+            const item = document.createElement('li');
+            item.textContent = widget.title + ' — ' + widget.id + ' (' + widget.type + '), bloqueado: ' + widget.locked + ', visível: ' + widget.visible + ', mobile: ' + widget.mobile;
+            list.append(item);
+          }
+          if (!section.widgets.length) { const item = document.createElement('li'); item.textContent = 'Nenhum Gadget identificado nesta seção.'; list.append(item); }
+          card.append(list); architecture.append(card);
+        }
+      }
       for (const finding of report.findings) {
         const item = document.createElement('li');
         item.className = finding.status;
