@@ -301,6 +301,17 @@
       }
       if (!response.ok) throw new Error('scope_status_unavailable');
       const data = await response.json();
+      const bloggerStatus = document.getElementById('bloggerWriteScopeStatus');
+      const bloggerButton = document.getElementById('authorizeBloggerWrite');
+      if (bloggerStatus) {
+        bloggerStatus.textContent = data.bloggerWrite
+          ? 'Permissão de escrita já concedida. A plataforma ainda exige aprovação explícita antes de cada alteração.'
+          : data.bloggerReadonly
+            ? 'Conexão Blogger somente leitura ativa. A permissão de escrita só será solicitada quando você decidir habilitar edição/publicação.'
+            : 'Nenhuma permissão Blogger de leitura foi encontrada nesta conexão. Entre novamente com a conta Google vinculada ao Blogger.';
+        bloggerStatus.style.color = data.bloggerWrite ? '#027a48' : '#b54708';
+      }
+      if (bloggerButton) bloggerButton.hidden = !data.blogger || data.bloggerWrite;
       const analyticsGranted = data.analyticsReadonly || data.analyticsFull;
       target.textContent = analyticsGranted
         ? 'Permissão de leitura do Google Analytics já concedida. Associe cada blog à propriedade GA4 correta abaixo.'
@@ -315,6 +326,53 @@
       target.textContent = 'Não foi possível consultar as permissões Google. Nenhuma configuração foi modificada.';
       target.style.color = '#b42318';
     }
+  }
+
+  const bloggerWriteButton = document.getElementById('authorizeBloggerWrite');
+  const bloggerWriteActionStatus = document.getElementById('bloggerWriteActionStatus');
+  if (bloggerWriteButton) {
+    const writeResult = new URLSearchParams(window.location.search).get('bloggerWrite');
+    if (writeResult && bloggerWriteActionStatus) {
+      bloggerWriteActionStatus.textContent = writeResult === 'connected'
+        ? 'Permissão de escrita concedida. Nenhum artigo ou página foi alterado.'
+        : writeResult === 'cancelled'
+          ? 'Autorização cancelada. A conexão de leitura foi preservada.'
+          : writeResult === 'scope_missing'
+            ? 'O Google não confirmou a permissão de escrita. Nenhuma alteração foi feita.'
+            : 'Não foi possível concluir a autorização. A conexão anterior foi preservada.';
+      bloggerWriteActionStatus.style.color = writeResult === 'connected' ? '#027a48' : '#b54708';
+    }
+    bloggerWriteButton.addEventListener('click', async () => {
+      bloggerWriteButton.disabled = true;
+      if (bloggerWriteActionStatus) bloggerWriteActionStatus.textContent = 'Preparando a autorização adicional do Google…';
+      try {
+        const csrfCookie = document.cookie.split('; ').find(item => item.startsWith('csrf='));
+        const csrf = csrfCookie ? decodeURIComponent(csrfCookie.slice(5)) : '';
+        if (!csrf) throw new Error('Sessão expirada. Atualize a página e entre novamente.');
+        const response = await fetch('/api/integrations/google/blogger/write/authorize', {
+          method: 'POST',
+          credentials: 'same-origin',
+          cache: 'no-store',
+          headers: { 'x-csrf-token': csrf }
+        });
+        const result = await response.json().catch(() => ({}));
+        if (result.alreadyAuthorized) {
+          if (bloggerWriteActionStatus) bloggerWriteActionStatus.textContent = 'A permissão de escrita já está ativa.';
+          bloggerWriteButton.hidden = true;
+          return;
+        }
+        if (!response.ok || typeof result.authorizationUrl !== 'string') {
+          throw new Error(result.message || result.error || 'Não foi possível iniciar a autorização.');
+        }
+        window.location.assign(result.authorizationUrl);
+      } catch (error) {
+        if (bloggerWriteActionStatus) {
+          bloggerWriteActionStatus.textContent = error.message;
+          bloggerWriteActionStatus.style.color = '#b42318';
+        }
+        bloggerWriteButton.disabled = false;
+      }
+    });
   }
 
   const ga4Button = document.getElementById('authorizeGa4');
