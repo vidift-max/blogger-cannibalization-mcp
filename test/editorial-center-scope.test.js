@@ -203,3 +203,13 @@ test('article deep links prefer stable post IDs while retaining URL fallback',as
  assert.match(audit,/postUrl\?allDocs\.filter/);
  assert.match(catalog,/postId='\+encodeURIComponent\(item\.id\)/);
 });
+
+
+test('article and page catalogs explain the shared red and verified-green issue markers',async()=>{
+ const [articles,pages]=await Promise.all([read('../public/articles.html'),read('../public/pages.html')]);
+ for(const html of [articles,pages]){
+  assert.match(html,/Indicador vermelho piscando: alerta pendente/);
+  assert.match(html,/Indicador verde: problema resolvido e confirmado por nova auditoria/);
+  assert.match(html,/Toque no indicador para ver os detalhes/);
+ }
+});
