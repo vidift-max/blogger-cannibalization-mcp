@@ -180,3 +180,16 @@ test('article findings open the exact article report instead of an unfiltered au
  assert.match(audit,/allDocs\.filter\(item=>item\.contentType==='article'&&item\.url===postUrl\)/);
  assert.match(audit,/não está presente no relatório salvo deste blog/);
 });
+
+
+test('article and page catalog rows show lifecycle markers only for pending or verified issue records',async()=>{
+ const [catalog,articles,pages]=await Promise.all([read('../public/catalog.js'),read('../public/articles.html'),read('../public/pages.html')]);
+ assert.match(catalog,/api\('\/blogs\/'\+encodeURIComponent\(blogId\)\+'\/issues'\)/);
+ assert.match(catalog,/issue\.document_type===documentType/);
+ assert.match(catalog,/String\(issue\.document_id\)===String\(item\.id\)/);
+ assert.match(catalog,/issue\.state==='pending'/);
+ assert.match(catalog,/issue\.state==='resolved'&&Boolean\(issue\.verified_at\)/);
+ assert.match(catalog,/BloggerIssueVisuals\.mark\(titleWrap/);
+ assert.match(articles,/issue-visuals\.js/);
+ assert.match(pages,/issue-visuals\.js/);
+});
