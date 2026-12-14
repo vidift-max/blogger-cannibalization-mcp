@@ -21,10 +21,11 @@ test('Blogger-native menus are internal workspace links, not external dashboard 
   assert.ok(workspace.includes("comments: { title: 'Comentários'"));
 });
 
-test('Google authorization is handled by the platform session, not a repeated Blogger login popup', async () => {
+test('Google authorization uses the platform session while the third native action opens Blogger directly', async () => {
   const shell = await read('../public/blogger-shell.js');
   assert.ok(shell.includes('Conecte sua conta Google à plataforma uma única vez'));
-  assert.ok(!shell.includes('Entrar no Blogger'));
+  assert.ok(shell.includes("href:'https://www.blogger.com/',label:'Entrar no Blogger'"));
+  assert.ok(shell.includes('target=\"_blank\" rel=\"noopener noreferrer\"'));
   assert.ok(!shell.includes('bloggerLoginWindow'));
   assert.ok(!shell.includes('bloggerLoginPendingReturn'));
 });
