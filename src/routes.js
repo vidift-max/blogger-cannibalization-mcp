@@ -777,6 +777,10 @@ router.post('/integrations/google/blogger/write/authorize', currentUser, require
     }
     // Fail closed if the stored refresh token cannot be decrypted.
     decryptSecret(prior.rows[0].encrypted_refresh_token);
+    const schema = await query("SELECT to_regclass('public.oauth_pending_states') IS NOT NULL AS ready");
+    if (!schema.rows[0]?.ready) {
+      return res.status(503).json({ error: 'blogger_oauth_upgrade_migration_pending' });
+    }
     await query(
       "DELETE FROM oauth_pending_states WHERE expires_at < now() - interval '1 day' OR consumed_at < now() - interval '1 day'"
     );
