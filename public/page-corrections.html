@@ -24,7 +24,7 @@
 <script src="/issue-visuals.js"></script>
 <script>
 (()=>{
-const $=id=>document.getElementById(id);let pages=[],proposals=[];
+const $=id=>document.getElementById(id);let pages=[],proposals=[],editorialIssueRequest=0;
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function csrf(){const c=document.cookie.split('; ').find(x=>x.startsWith('csrf='));return c?decodeURIComponent(c.slice(5)):'';}
 async function api(path,options={}){const res=await fetch('/api'+path,{credentials:'same-origin',...options,headers:{...(options.headers||{}),...(options.method&&options.method!=='GET'?{'Content-Type':'application/json','x-csrf-token':csrf()}: {})}});const data=await res.json().catch(()=>({}));if(!res.ok){const error=new Error(data.message||data.error||'Falha na solicitação');error.payload=data;throw error;}return data;}
@@ -36,10 +36,12 @@ async function loadPage(){const p=pages.find(x=>String(x.id)===$('page').value);
 async function generatePageProposal(){const pageId=$('page').value;if(!pageId)return;const selected=pages.find(x=>String(x.id)===pageId);if(selected?.availability_status==='content_mismatch'){say('Correção automática bloqueada: o conteúdo recebido do Blogger não corresponde à página estática selecionada.');return;}if(selected&&selected.availability_status!=='available'){say('Correção automática indisponível para esta página: '+selected.availability_status+'.');return;}const button=$('generate');button.disabled=true;try{say('Analisando regras técnicas conservadoras…');const result=await api('/pages/'+encodeURIComponent(pageId)+'/generate',{method:'POST',body:JSON.stringify({})});$('proposed').value=result.html;$('create').disabled=false;const rules=(result.rules||[]).join(', ');say('Prévia criada com '+result.changes+' alteração(ões). Regras: '+rules+'. Revise o HTML. Nada foi salvo ou publicado.','success');}catch(e){const diagnostics=e.payload?.diagnostics||[];if(diagnostics.length){const detail=diagnostics.map(d=>(d.status==='match'?'✓ ':'• ')+d.message+' ('+d.matches+')').join(' | ');say(e.message+' Diagnóstico: '+detail);}else{say(e.message);}}finally{button.disabled=false;}}
 async function loadEditorialIssues(){
  const root=$('editorialIssues');if(!root)return;root.replaceChildren();
+ const requestId=++editorialIssueRequest;
  const blogId=String($('blog').value||''),pageId=String($('page').value||'');
  if(!blogId||!pageId){root.textContent='Selecione um blog e uma página para consultar os alertas.';return;}
  try{
   const data=await api('/blogs/'+encodeURIComponent(blogId)+'/issues');
+  if(requestId!==editorialIssueRequest||blogId!==String($('blog').value||'')||pageId!==String($('page').value||''))return;
   const issues=(data.issues||[]).filter(item=>item.document_type==='page'&&String(item.document_id)===pageId);
   if(!issues.length){const empty=document.createElement('p');empty.className='muted';empty.textContent='Nenhum alerta editorial registrado para esta página. Isso não substitui uma auditoria atualizada.';root.append(empty);return;}
   issues.forEach((issue,index)=>{
@@ -51,14 +53,14 @@ async function loadEditorialIssues(){
    evidence.filter(item=>item&&typeof item==='object'&&item.snippet).slice(0,5).forEach((item,n)=>{
     const label=document.createElement('p');label.className='muted';label.textContent=item.detail||'Trecho relacionado ao alerta';
     const snippet=document.createElement('pre');snippet.textContent=String(item.snippet).slice(0,1600);
-    if(window.BloggerIssueVisuals)window.BloggerIssueVisuals.mark(snippet,{id:'page-evidence:'+issue.id+':'+n,state:verified?'resolved':'pending',label:verified?'Trecho corrigido e verificado':'Trecho pendente de correção',title:issue.title||issue.issue_code,reason:item.detail||'Evidência registrada na auditoria editorial.',action:verified?'A auditoria posterior confirmou a resolução.':'Revise o trecho, prepare uma proposta e aprove somente após conferir a comparação.',url:issue.document_url,correctionUrl:'/page-corrections.html?blogId='+encodeURIComponent(blogId)+'&pageUrl='+encodeURIComponent(issue.document_url||'')+'#editorialIssues',correctionLabel:'Voltar à correção desta página',area:issue.issue_code,priority:issue.priority});
+    if(window.BloggerIssueVisuals)window.BloggerIssueVisuals.mark(snippet,{id:'page-evidence:'+issue.id+':'+n,state:verified?'resolved':'pending',label:verified?'Trecho corrigido e verificado':'Trecho pendente de correção',title:issue.title||issue.issue_code,reason:item.detail||'Evidência registrada na auditoria editorial.',action:verified?'A auditoria posterior confirmou a resolução.':'Revise o trecho, prepare uma proposta e aprove somente após conferir a comparação.',url:issue.document_url,correctionUrl:'/page-corrections.html?blogId='+encodeURIComponent(blogId)+'&pageUrl='+encodeURIComponent(issue.document_url||'')+'#loadPage',correctionLabel:'Voltar à correção desta página',area:issue.issue_code,priority:issue.priority});
     card.append(label,snippet);
    });
-   if(window.BloggerIssueVisuals)window.BloggerIssueVisuals.mark(card,{id:'page-issue:'+issue.id,state:verified?'resolved':'pending',label:verified?'Alerta resolvido e verificado':'Alerta editorial pendente',title:issue.title||issue.issue_code,reason:'Estado: '+issue.state+'. Última atualização: '+(issue.updated_at||'não informada')+'.',action:verified?'A auditoria posterior confirmou este alerta como resolvido.':'Confira a evidência abaixo e use o fluxo de proposta, comparação e aprovação para corrigir com segurança.',url:issue.document_url,correctionUrl:'/page-corrections.html?blogId='+encodeURIComponent(blogId)+'&pageUrl='+encodeURIComponent(issue.document_url||'')+'#editorialIssues',correctionLabel:'Abrir correção desta página',area:issue.issue_code,priority:issue.priority});
+   if(window.BloggerIssueVisuals)window.BloggerIssueVisuals.mark(card,{id:'page-issue:'+issue.id,state:verified?'resolved':'pending',label:verified?'Alerta resolvido e verificado':'Alerta editorial pendente',title:issue.title||issue.issue_code,reason:'Estado: '+issue.state+'. Última atualização: '+(issue.updated_at||'não informada')+'.',action:verified?'A auditoria posterior confirmou este alerta como resolvido.':'Confira a evidência abaixo e use o fluxo de proposta, comparação e aprovação para corrigir com segurança.',url:issue.document_url,correctionUrl:'/page-corrections.html?blogId='+encodeURIComponent(blogId)+'&pageUrl='+encodeURIComponent(issue.document_url||'')+'#loadPage',correctionLabel:'Abrir correção desta página',area:issue.issue_code,priority:issue.priority});
    root.append(card);
   });
   if(data.truncated){const note=document.createElement('p');note.className='muted';note.textContent='O histórico geral foi limitado pelo servidor; os alertas desta página exibidos acima vieram do conjunto retornado.';root.append(note);}
- }catch(error){const note=document.createElement('p');note.className='muted';note.textContent='Não foi possível carregar os alertas editoriais: '+error.message+'. As propostas e o HTML original continuam disponíveis.';root.append(note);}
+ }catch(error){if(requestId!==editorialIssueRequest)return;const note=document.createElement('p');note.className='muted';note.textContent='Não foi possível carregar os alertas editoriais: '+error.message+'. As propostas e o HTML original continuam disponíveis.';root.append(note);}
 }
 async function loadProposals(){try{const data=await api('/page-proposals?blogId='+encodeURIComponent($('blog').value));proposals=data.proposals||[];renderProposals();}catch(e){say(e.message);}}
 const pageAutoApplyWatchers=new Map();
