@@ -3125,7 +3125,7 @@ router.put('/integrations/blogger/theme-architecture', currentUser, requireCsrf,
     if (!xml || Buffer.byteLength(xml, 'utf8') > 2_000_000) {
       return res.status(400).json({ error: 'theme_xml_size_invalid', maxBytes: 2_000_000 });
     }
-    if (!/<(?:\\?xml|html|!DOCTYPE|b:template|b:skin|b:section)\\b?/i.test(xml)) {
+    if (!/<(?:\\?xml\\b|html\\b|!DOCTYPE\\b|b:template\\b|b:skin\\b|b:section\\b)/i.test(xml)) {
       return res.status(400).json({ error: 'theme_xml_format_invalid' });
     }
     const selected = await query(
