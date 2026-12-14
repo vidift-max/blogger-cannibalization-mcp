@@ -145,7 +145,10 @@
               details.append(el('pre', 'bc-native-full-text', full.item?.contentText || 'Este conteúdo não possui texto.'));
               const htmlHeading = el('h4', 'bc-native-html-heading', 'HTML consultado no Blogger');
               details.append(htmlHeading);
-              appendHtmlSource(details, full.item?.contentHtml || '', full.item?.correctionEvidence);
+              if (full.item?.contentHtmlTruncated) {
+                details.append(el('p', 'bc-native-note', 'O HTML excede o limite de visualização desta tela e foi limitado a 100 mil caracteres. Não serão exibidos marcadores de correção neste recorte.'));
+              }
+              appendHtmlSource(details, full.item?.contentHtml || '', full.item?.contentHtmlTruncated ? null : full.item?.correctionEvidence);
               details.dataset.loaded = 'true';
             } catch {
               loading.textContent = 'Não foi possível carregar o conteúdo completo. Tente fechar e abrir novamente.';
