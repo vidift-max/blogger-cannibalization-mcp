@@ -138,3 +138,12 @@ test("daily catalog sync failure does not reject the scheduled task", async () =
     assert.equal(calls.includes(syncUrl), true);
   } finally { globalThis.fetch = originalFetch; }
 });
+
+
+test('Worker Preview config uses a non-routable endpoint and does not define a production token', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const config = await readFile(new URL('../wrangler.toml', import.meta.url), 'utf8');
+  assert.match(config, /\[previews\.vars\]/);
+  assert.match(config, /EDITORIAL_SYNC_URL = "https:\/\/preview\.invalid\/internal\/editorial-sync"/);
+  assert.doesNotMatch(config, /\[previews\.vars\][\s\S]*?EDITORIAL_SYNC_TOKEN/);
+});
