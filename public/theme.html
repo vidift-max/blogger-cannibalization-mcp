@@ -101,10 +101,11 @@
    const content=await file.text();
    if(!/<(?:\?xml|html|\!DOCTYPE|b:template|b:skin|b:section)/i.test(content)){status.textContent='O arquivo não parece ser um XML/HTML de tema Blogger. Confira se selecionou o backup correto.';return;}
    source.value=content;
-   await store({key:blogId,name:file.name,content,updatedAt:new Date().toISOString()});
-   status.textContent='Arquivo carregado e validado como texto: '+file.name+' ('+Math.ceil(file.size/1024)+' KB). Cópia guardada neste navegador para o blog selecionado.';
+   let savedLocally=false;
+   try{await store({key:blogId,name:file.name,content,updatedAt:new Date().toISOString()});savedLocally=true;}catch{}
+   status.textContent='Arquivo carregado para exame: '+file.name+' ('+Math.ceil(file.size/1024)+' KB). '+(savedLocally?'Cópia guardada neste navegador para o blog selecionado.':'Não foi possível guardar uma cópia local; o exame desta sessão continuará.');
    run.click();
-  }catch{status.textContent='Não foi possível ler ou guardar o arquivo neste tablet. Tente selecioná-lo novamente.';}
+  }catch{status.textContent='Não foi possível ler o arquivo neste tablet. Tente selecioná-lo novamente.';}
  });
  clear.addEventListener('click',()=>{source.value='';input.value='';status.textContent='Análise limpa. A cópia local guardada não foi apagada.';});
  document.getElementById('copyLayoutPrompt').addEventListener('click',async()=>{
