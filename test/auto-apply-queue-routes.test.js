@@ -58,10 +58,10 @@ test('article and page proposals can only be scheduled with a valid owned pendin
     const select = calls.find(call => call.sql.includes('SELECT pb.*'));
     assert.match(select.sql, /editorial_selected_blogs/);
     assert.match(select.sql, /pb.status='pending'/);
-    assert.deepEqual(select.values, [31, 19, 7]);
+    assert.deepEqual(select.values, ['31', '19', 7]);
     const insert = calls.find(call => call.sql.includes('INSERT INTO editorial_auto_apply_jobs'));
     assert.match(insert.sql, /now\(\)\+interval '5 minutes'/);
-    assert.deepEqual(insert.values.slice(0, 5), [7, 11, type, 19, 31]);
+    assert.deepEqual(insert.values.slice(0, 5), [7, 11, type, '19', '31']);
     assert.ok(calls.some(call => call.sql.includes("'proposal_auto_apply_scheduled'")));
   }
 });
@@ -131,5 +131,5 @@ test('queue status endpoint scopes results to the signed-in user and selected bl
   });
   assert.match(captured.sql, /user_id=\$1/);
   assert.match(captured.sql, /editorial_selected_blogs/);
-  assert.deepEqual(captured.values, [7, 'page', 19]);
+  assert.deepEqual(captured.values, [7, 'page', '19']);
 });
