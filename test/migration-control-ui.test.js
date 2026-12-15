@@ -158,3 +158,14 @@ test('settings readiness includes all foundational database migrations', () => {
   assert.ok(settingsScript.includes('data.editorialSyncReady'));
   assert.ok(settingsScript.includes('data.proposalLifecycleMigrationReady'));
 });
+
+test('settings offers a manual read-only remote Blogger coverage check and renders API values as text', () => {
+  assert.ok(settings.includes('id="bloggerBackupCoverage"'));
+  assert.ok(settings.includes('id="runBloggerCoverage"'));
+  assert.ok(settings.includes('Vitanique'));
+  assert.ok(settingsScript.includes("fetch('/api/integrations/blogger/backup-coverage'"));
+  assert.ok(settingsScript.includes('document.createElement'));
+  assert.ok(settingsScript.includes('heading.textContent'));
+  assert.ok(settingsScript.includes('detail.textContent'));
+  assert.ok(settingsScript.includes('Nenhum conteúdo foi baixado, salvo ou sincronizado.'));
+});
