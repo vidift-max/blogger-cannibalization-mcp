@@ -10,7 +10,7 @@ test('public HTML snapshot route is mounted and derives URL only from the select
   assert.ok(index.includes("createBloggerPublicSnapshotRouter({ currentUser })"));
   assert.ok(route.includes('JOIN editorial_selected_blogs'));
   assert.ok(route.includes('WHERE b.user_id=$1'));
-  assert.ok(route.includes('fetchPublicBlogHtml(blog.url)'));
+  assert.ok(route.includes('fetchHtml(blog.url)'));
   assert.ok(!route.includes('req.query.url'));
   assert.ok(!route.includes('req.body.url'));
   assert.ok(route.includes('hasBloggerReadScope(scopes)'));
