@@ -62,3 +62,14 @@ test('rejects pagination token cycles instead of looping forever', async () => {
     /blogger_inventory_pagination_cycle/
   );
 });
+
+test('bounds each Blogger inventory request with a ten-second timeout', async () => {
+  const calls = [];
+  const api = {
+    posts: { list: async params => { calls.push(params); return { data: { items: [] } }; } },
+    pages: { list: async params => { calls.push(params); return { data: { items: [] } }; } }
+  };
+  await inspectBloggerBlogInventory({ api, blogId: 'blog-1' });
+  assert.equal(calls.length, 4);
+  assert.ok(calls.every(params => params.timeout === 10000));
+});
