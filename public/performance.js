@@ -6,6 +6,7 @@
   const mobileRun = document.getElementById('mobileRun');
   const desktopRun = document.getElementById('desktopRun');
   let blogs = [];
+  let proposalLifecycleRequest = 0;
 
   function csrfToken() {
     const item = document.cookie.split('; ').find(value => value.startsWith('csrf='));
@@ -18,16 +19,18 @@
     return data;
   }
   async function loadExistingProposalLifecycle() {
+    const requestId = ++proposalLifecycleRequest;
     const selected = urlSelect.selectedOptions[0];
     const type = selected?.dataset.contentType;
     const documentId = selected?.dataset.documentId;
-    if (!documentId || !['article','page'].includes(type) || !urlSelect.value) return;
+    if (!documentId || !['article','page'].includes(type) || !urlSelect.value) { document.getElementById('existingProposalLifecycle')?.remove(); return; }
     document.getElementById('existingProposalLifecycle')?.remove();
     try {
       const listUrl = type === 'page'
         ? '/api/page-proposals?blogId=' + encodeURIComponent(blogSelect.value)
         : '/api/proposals';
       const listed = await jsonFetch(listUrl);
+      if (requestId !== proposalLifecycleRequest) return;
       const proposals = (listed.proposals || []).filter(item =>
         item.url === urlSelect.value && ['pending','applied'].includes(item.status));
       const proposal = proposals[0];
@@ -107,6 +110,7 @@
       refresh.addEventListener('click',()=>refreshState().catch(error=>{stateText.textContent='Falha ao consultar a fila: '+error.message;}));
       await refreshState();
     } catch(error) {
+      if (requestId !== proposalLifecycleRequest) return;
       const panel=document.createElement('p');
       panel.id='existingProposalLifecycle';
       panel.className='muted warn';
@@ -310,6 +314,7 @@
               const type=preview.documentType;
               const proposalEndpoint=type==='page'?'/api/pages/'+encodeURIComponent(preview.page.id)+'/proposals':'/api/posts/'+encodeURIComponent(preview.article.id)+'/proposals';
               const saved=await jsonFetch(proposalEndpoint,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':csrfToken()},body:JSON.stringify({html:editor.value})});
+              proposalLifecycleRequest += 1;
               document.getElementById('existingProposalLifecycle')?.remove();
               const proposalId=String(saved.proposal.id);
               saveStatus.textContent='Proposta '+proposalId+' salva com backup SHA-256. Nada foi publicado.';
