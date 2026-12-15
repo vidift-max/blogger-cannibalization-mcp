@@ -62,7 +62,8 @@ test('migration status tracks all editorial migrations through 030 in API and se
     '030_editorial_assets_per_blog.sql',
     '034_tenant_ownership_constraints.sql',
     '035_blogger_theme_architectures.sql',
-    '036_blogger_oauth_pending_states.sql'
+    '036_blogger_oauth_pending_states.sql',
+    '037_post_backup_verification_failed.sql'
   ];
   for (const migration of migrations) {
     assert.ok(route.includes(migration), `API status must track ${migration}`);
@@ -182,4 +183,17 @@ test('database backup description explicitly distinguishes local database export
   assert.ok(settings.includes('banco de dados interno'));
   assert.ok(settings.includes('não é um pacote de exportação integral dos artigos e páginas publicados no Blogger'));
   assert.ok(settings.includes('nem do XML do tema'));
+});
+
+
+test('migration 037 is tracked by readiness and included in the explicitly allowed migration plan', () => {
+  assert.ok(route.includes("filename='037_post_backup_verification_failed.sql'"));
+  assert.ok(route.includes('postBackupVerificationFailedReady'));
+  assert.ok(route.includes('!postBackupVerificationFailedReady'));
+  assert.ok(route.includes("'037_post_backup_verification_failed.sql'"));
+  assert.ok(settingsScript.includes('037_post_backup_verification_failed.sql'));
+  assert.ok(settingsScript.includes('data.postBackupVerificationFailedReady'));
+  assert.ok(settingsScript.includes('037 — estado de verificação do backup de artigos'));
+  assert.ok(settingsScript.includes('Plano limitado às migrations 034–037.'));
+  assert.ok(settings.includes('a 037 alinha os estados de verificação dos backups de artigos'));
 });

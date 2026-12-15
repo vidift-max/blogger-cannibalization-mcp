@@ -72,7 +72,8 @@
       const allowedPending = new Set([
         '034_tenant_ownership_constraints.sql',
         '035_blogger_theme_architectures.sql',
-        '036_blogger_oauth_pending_states.sql'
+        '036_blogger_oauth_pending_states.sql',
+        '037_post_backup_verification_failed.sql'
       ]);
       const planIsSafe = plan.ledgerReady === true &&
         pendingMigrations.length > 0 &&
@@ -90,12 +91,13 @@
         const checks = [
           ['034 — isolamento por usuário', readiness.tenantOwnershipConstraintsReady],
           ['035 — arquitetura do tema Blogger', readiness.bloggerThemeArchitecturesReady],
-          ['036 — autorização OAuth de escrita', readiness.bloggerOAuthPendingStatesReady]
+          ['036 — autorização OAuth de escrita', readiness.bloggerOAuthPendingStatesReady],
+          ['037 — estado de verificação do backup de artigos', readiness.postBackupVerificationFailedReady]
         ];
         const pendingText = pendingMigrations.join(', ');
         readinessNode.textContent = 'Pendentes: ' + pendingText + '. ' +
           checks.map(([label, ready]) => label + ': ' + (ready ? 'instalada' : 'pendente')).join(' · ') +
-          (planIsSafe ? '. Plano limitado às migrations 034–036.' :
+          (planIsSafe ? '. Plano limitado às migrations 034–037.' :
             '. Há migrations anteriores/adicionais pendentes; esta tela não as executará.');
       }
     } catch {
@@ -109,7 +111,7 @@
   }
   button.addEventListener('click',async()=>{
     if(!csrf||button.disabled)return;
-    if(!confirm('ATENÇÃO: executar as migrations 034–036 pendentes? Só confirme após backup completo/restaurável, pré-teste limpo, contagem remota de todos os blogs e export reconciliado.'))return;
+    if(!confirm('ATENÇÃO: executar as migrations 034–037 pendentes? Só confirme após backup completo/restaurável, pré-teste limpo, contagem remota de todos os blogs e export reconciliado.'))return;
     button.disabled=true;
     output.textContent='Executando. Aguarde...';
     try{
