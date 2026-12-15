@@ -185,7 +185,7 @@
   const batchPanel = document.createElement('section');
   batchPanel.className = 'card';
   batchPanel.innerHTML = '<h2>Analisar todos os artigos e páginas</h2><p class="muted">A plataforma percorre todas as páginas publicadas do blog selecionado, uma por vez, em celular e computador. O progresso fica salvo no banco e pode ser retomado se você sair e voltar. Cada URL recebe medições oficiais do Google; os problemas são organizados para orientar as próximas correções.</p><div class="row"><button id="startBatch" type="button">Analisar o blog inteiro</button><button id="retryBatch" type="button" disabled>Repetir análises com falha</button></div><p id="batchStatus" class="muted" role="status" aria-live="polite">Nenhuma análise completa iniciada.</p><progress id="batchProgress" max="1" value="0" style="width:100%"></progress><p id="batchCounts" class="muted"></p>';
-  document.querySelector('main.wrap').insertBefore(batchPanel, document.querySelector('section.card:nth-of-type(2)'));
+  document.querySelector('main.wrap').insertBefore(batchPanel, result.closest('.card'));
   const startBatch = document.getElementById('startBatch');
   const retryBatch = document.getElementById('retryBatch');
   const batchStatus = document.getElementById('batchStatus');
