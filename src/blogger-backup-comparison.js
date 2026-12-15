@@ -13,7 +13,9 @@ function contentHash(record) {
     title: record.title ?? '',
     content: record.content ?? record.body ?? '',
     url: record.url ?? '',
-    status: record.status ?? ''
+    status: record.status ?? '',
+    published: record.published ?? '',
+    updated: record.updated ?? ''
   };
   return createHash('sha256').update(JSON.stringify(stableValue(payload))).digest('hex');
 }
@@ -23,7 +25,7 @@ function normalizeRecord(record, type) {
     throw new Error('blogger_backup_compare_record_invalid');
   }
   const id = String(record.id ?? record.postId ?? record.pageId ?? '');
-  if (!/^\\d+$/.test(id)) throw new Error('blogger_backup_compare_document_id_invalid');
+  if (!/^[0-9]+$/.test(id)) throw new Error('blogger_backup_compare_document_id_invalid');
   return { id, hash: contentHash(record), type };
 }
 
@@ -42,39 +44,50 @@ function indexRecords(records, type) {
   return { index, duplicates };
 }
 
-function compareType(oldRecords, newRecords, type) {
+function compareType(oldRecords, currentRecords, type) {
+  if (oldRecords === null || currentRecords === null) {
+    return {
+      oldCount: oldRecords === null ? null : oldRecords.length,
+      newCount: currentRecords === null ? null : currentRecords.length,
+      unchanged: [], missing: [], added: [], divergent: [],
+      duplicateIds: { old: [], current: [] },
+      oldCoverage: oldRecords === null ? 'unknown' : 'present',
+      currentCoverage: currentRecords === null ? 'missing' : 'present'
+    };
+  }
   const oldSide = indexRecords(oldRecords, type);
-  const newSide = indexRecords(newRecords, type);
+  const currentSide = indexRecords(currentRecords, type);
   const missing = [];
   const added = [];
   const divergent = [];
   const unchanged = [];
   for (const [id, oldRecord] of oldSide.index) {
-    const current = newSide.index.get(id);
+    const current = currentSide.index.get(id);
     if (!current) missing.push(id);
     else if (current.hash !== oldRecord.hash) divergent.push(id);
     else unchanged.push(id);
   }
-  for (const id of newSide.index.keys()) {
+  for (const id of currentSide.index.keys()) {
     if (!oldSide.index.has(id)) added.push(id);
   }
   return {
     oldCount: oldSide.index.size,
-    newCount: newSide.index.size,
-    unchanged,
-    missing,
-    added,
-    divergent,
-    duplicateIds: { old: oldSide.duplicates, current: newSide.duplicates }
+    newCount: currentSide.index.size,
+    unchanged, missing, added, divergent,
+    duplicateIds: { old: oldSide.duplicates, current: currentSide.duplicates },
+    oldCoverage: 'present',
+    currentCoverage: 'present'
   };
 }
 
 /**
- * Compare two already-parsed Blogger content exports.
- * The archive readers must validate ZIP paths, CRCs, sizes and manifests before
- * passing records here. Missing old data is reported as unknown, never as zero.
+ * Compare parsed Blogger exports. ZIP readers must validate archive paths,
+ * CRCs, entry sizes and manifests before passing records to this function.
+ * An absent blog is unknown coverage, not proof that the blog has zero content.
  */
-export function compareBloggerBackupRecords({ oldBlogs, currentBlogs, registeredBlogs = [], currentManifestComplete = false }) {
+export function compareBloggerBackupRecords({
+  oldBlogs, currentBlogs, registeredBlogs = [], currentManifestComplete = false
+}) {
   if (!Array.isArray(oldBlogs) || !Array.isArray(currentBlogs) || !Array.isArray(registeredBlogs)) {
     throw new Error('blogger_backup_compare_input_invalid');
   }
@@ -82,7 +95,9 @@ export function compareBloggerBackupRecords({ oldBlogs, currentBlogs, registered
     const map = new Map();
     for (const blog of blogs) {
       const id = String(blog?.bloggerBlogId ?? blog?.blogId ?? '');
-      if (!/^\\d+$/.test(id) || map.has(id)) throw new Error('blogger_backup_compare_blog_id_invalid:' + label);
+      if (!/^[0-9]+$/.test(id) || map.has(id)) {
+        throw new Error('blogger_backup_compare_blog_id_invalid:' + label);
+      }
       map.set(id, blog);
     }
     return map;
@@ -92,7 +107,9 @@ export function compareBloggerBackupRecords({ oldBlogs, currentBlogs, registered
   const registered = new Map();
   for (const blog of registeredBlogs) {
     const id = String(blog?.bloggerBlogId ?? blog?.blogId ?? '');
-    if (!/^\\d+$/.test(id) || registered.has(id)) throw new Error('blogger_backup_compare_registered_blog_invalid');
+    if (!/^[0-9]+$/.test(id) || registered.has(id)) {
+      throw new Error('blogger_backup_compare_registered_blog_invalid');
+    }
     registered.set(id, blog);
   }
   const ids = new Set([...registered.keys(), ...oldMap.keys(), ...currentMap.keys()]);
@@ -102,11 +119,11 @@ export function compareBloggerBackupRecords({ oldBlogs, currentBlogs, registered
     const registeredBlog = registered.get(blogId);
     const types = {};
     for (const type of TYPES) {
-      types[type] = compareType(oldBlog?.[type] ?? [], currentBlog?.[type] ?? [], type);
-      if (!oldBlog || !currentBlog) {
-        types[type].oldCoverage = oldBlog ? 'present' : 'unknown';
-        types[type].currentCoverage = currentBlog ? 'present' : 'missing';
-      }
+      types[type] = compareType(
+        oldBlog ? (oldBlog[type] ?? []) : null,
+        currentBlog ? (currentBlog[type] ?? []) : null,
+        type
+      );
     }
     return {
       bloggerBlogId: blogId,
@@ -118,20 +135,25 @@ export function compareBloggerBackupRecords({ oldBlogs, currentBlogs, registered
       pages: types.pages
     };
   });
-  const totals = blogs.reduce((sum, blog) => {
-    for (const type of TYPES) {
-      for (const key of ['oldCount', 'newCount', 'unchanged', 'missing', 'added', 'divergent']) {
-        const value = blog[type][key];
-        sum[type][key] += Array.isArray(value) ? value.length : value;
-      }
-      sum[type].duplicateIds.old += blog[type].duplicateIds.old.length;
-      sum[type].duplicateIds.current += blog[type].duplicateIds.current.length;
-    }
-    return sum;
-  }, Object.fromEntries(TYPES.map(type => [type, {
+  const totals = Object.fromEntries(TYPES.map(type => [type, {
     oldCount: 0, newCount: 0, unchanged: 0, missing: 0, added: 0, divergent: 0,
+    unknownOldBlogs: 0, missingCurrentBlogs: 0,
     duplicateIds: { old: 0, current: 0 }
-  }])));
+  }]));
+  for (const blog of blogs) {
+    for (const type of TYPES) {
+      const item = blog[type];
+      const total = totals[type];
+      for (const key of ['oldCount', 'newCount']) {
+        if (item[key] !== null) total[key] += item[key];
+      }
+      for (const key of ['unchanged', 'missing', 'added', 'divergent']) total[key] += item[key].length;
+      if (item.oldCoverage === 'unknown') total.unknownOldBlogs += 1;
+      if (item.currentCoverage === 'missing') total.missingCurrentBlogs += 1;
+      total.duplicateIds.old += item.duplicateIds.old.length;
+      total.duplicateIds.current += item.duplicateIds.current.length;
+    }
+  }
   return {
     format: 'blogger-backup-comparison',
     version: 1,
