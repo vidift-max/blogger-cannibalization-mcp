@@ -14,18 +14,23 @@ export function createBloggerBackupCoverageRouter({
     res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
     try {
       const userId = String(req.user.id);
-      const currentTime = now();
-      const previous = lastAttempt.get(userId) || 0;
-      if (currentTime - previous < 5 * 60 * 1000) {
-        res.setHeader('Retry-After', String(Math.ceil((5 * 60 * 1000 - (currentTime - previous)) / 1000)));
-        return res.status(429).json({ error: 'backup_coverage_rate_limited' });
-      }
-      lastAttempt.set(userId, currentTime);
-
       const token = await query('SELECT scopes FROM oauth_tokens WHERE user_id=$1', [req.user.id]);
       const scopes = Array.isArray(token.rows[0]?.scopes) ? token.rows[0].scopes : [];
       if (!hasBloggerReadScope(scopes)) {
         return res.status(403).json({ error: 'blogger_readonly_scope_required' });
+      }
+
+      const currentTime = now();
+      const previous = lastAttempt.get(userId);
+      if (previous !== undefined && currentTime - previous < 5 * 60 * 1000) {
+        res.setHeader('Retry-After', String(Math.ceil((5 * 60 * 1000 - (currentTime - previous)) / 1000)));
+        return res.status(429).json({ error: 'backup_coverage_rate_limited' });
+      }
+      lastAttempt.set(userId, currentTime);
+      if (lastAttempt.size > 5000) {
+        for (const [key, timestamp] of lastAttempt) {
+          if (currentTime - timestamp >= 5 * 60 * 1000) lastAttempt.delete(key);
+        }
       }
 
       const auth = await authForUser(req.user.id);
