@@ -18,12 +18,12 @@
   <h1>Central Editorial</h1>
   <h2>Migração controlada do banco</h2>
   <p>Esta ação executa as migrations pendentes no PostgreSQL existente. Não publica, edita ou exclui artigos no Blogger.</p>
-  <p class="warning">ATENÇÃO: o botão executa TODAS as migrations pendentes em sequência, não apenas a migration destacada. A 034 preenche vínculos internos e aplica restrições de propriedade; a 035 cria o armazenamento criptografado do XML do tema; a 036 cria os estados temporários do OAuth. Não execute enquanto a exportação/backup não tiver sido conferida como completa e restaurável. Uma divergência entre a contagem do catálogo e a exportação precisa ser resolvida antes.</p>
+  <p class="warning">ATENÇÃO: o botão executa TODAS as migrations pendentes em sequência, não apenas a migration destacada. A 034 preenche vínculos internos e aplica restrições de propriedade; a 035 cria o armazenamento criptografado do XML do tema; a 036 cria os estados temporários do OAuth; a 037 permite registrar quando a verificação de gravação de um backup de artigo falha. Não execute enquanto a exportação/backup não tiver sido conferida como completa e restaurável. Uma divergência entre a contagem do catálogo e a exportação precisa ser resolvida antes.</p>
   <p class="warning">Antes de executar, confirme que existe um backup recente e íntegro do banco e que a restauração foi testada. Execute uma vez e aguarde a resposta; não atualize a página durante a execução.</p>
   <p id="session">Verificando sessão...</p>
   <section aria-labelledby="migrationSafetyTitle">
     <h3 id="migrationSafetyTitle">Conferências obrigatórias antes de liberar a execução</h3>
-    <p>Use primeiro o <a href="https://github.com/vidift-max/blogger-cannibalization-mcp/blob/feat/blogger-layout-settings-workspace/db/preflight/migrations-034-036-readonly.sql" target="_blank" rel="noopener noreferrer">script SQL de pré-verificação (somente leitura)</a> na cópia isolada do Neon. Não use produção para esse teste.</p>
+    <p>Use primeiro o <a href="https://github.com/vidift-max/blogger-cannibalization-mcp/blob/feature/pagespeed-intelligent-central/db/preflight/migrations-034-036-readonly.sql" target="_blank" rel="noopener noreferrer">script SQL de pré-verificação (somente leitura)</a> na cópia isolada do Neon. Não use produção para esse teste.</p>
     <label><input id="backupVerified" type="checkbox"> Confirmei que o backup/export contém todos os artigos e páginas e que a restauração foi testada.</label>
     <label><input id="preflightVerified" type="checkbox"> Executei o pré-teste na cópia isolada e não há registros órfãos ou divergências de propriedade.</label>
     <label><input id="restoreVerified" type="checkbox"> Testei a restauração do backup em uma cópia isolada e conferi as contagens restauradas.</label>

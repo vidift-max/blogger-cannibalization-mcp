@@ -201,5 +201,5 @@ test('migration 037 is tracked by readiness and included in the explicitly allow
   assert.ok(migrationControl.includes('037 — estado de verificação do backup de artigos'));
   assert.ok(migrationControl.includes('Plano limitado às migrations 034–037.'));
   assert.ok(migrationControl.includes('executar as migrations 034–037 pendentes?'));
-  assert.ok(settings.includes('a 037 alinha os estados de verificação dos backups de artigos'));
+  assert.ok(migrationControl.includes('a 037 permite registrar quando a verificação de gravação de um backup de artigo falha'));
 });
