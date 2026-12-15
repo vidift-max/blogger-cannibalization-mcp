@@ -45,7 +45,9 @@ export function validatePublicBlogUrl(value) {
 }
 
 async function resolvePublicIPv4(hostname, lookup) {
-  const records = await lookup(hostname, { all: true, verbatim: true });
+  let records;
+  try { records = await lookup(hostname, { all: true, verbatim: true }); }
+  catch { throw new Error('blog_dns_resolution_failed'); }
   const ipv4 = records.filter(record => record.family === 4);
   if (!ipv4.length || ipv4.some(record => !isPublicIPv4(record.address))) {
     throw new Error('blog_host_not_public');
