@@ -158,7 +158,7 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
   router.get('/integrations/pagespeed/batches', currentUser, async (req, res, next) => {
     try {
       const blogId = String(req.query.blogId || '');
-      if (!/^[1-9]\\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
+      if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
       const owned = await query(
         `SELECT b.id,b.url FROM blogs b
          JOIN editorial_selected_blogs selected ON selected.user_id=b.user_id AND selected.blog_id=b.id
