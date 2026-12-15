@@ -62,7 +62,10 @@ export function createEditorialMcpOAuthRouter({ resourceUrl = process.env.EDITOR
           state: params.state
         });
         const [blogs, selectedResult] = await Promise.all([
-          query('SELECT id,name,url FROM blogs WHERE user_id=$1 ORDER BY name ASC', [req.user.id]),
+          query(`SELECT b.id,b.name,b.url FROM blogs b
+            JOIN editorial_selected_blogs selected
+              ON selected.user_id=b.user_id AND selected.blog_id=b.id
+            WHERE b.user_id=$1 ORDER BY b.name ASC`, [req.user.id]),
           query('SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$1 LIMIT 1', [req.user.id])
         ]);
         const selectedBlogId = selectedResult.rows[0]?.blog_id == null

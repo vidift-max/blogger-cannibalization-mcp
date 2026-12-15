@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -17,8 +17,11 @@ test('database export scopes every table to the authenticated owner', () => {
   for (const table of ['blogs', 'posts', 'pages', 'post_backups', 'analysis_runs', 'sync_runs', 'audit_events', 'correction_batches']) {
     assert.ok(source.includes(`${table}: 'SELECT * FROM ${table} WHERE user_id=$1 AND id>$2`), `${table} query must be owner-scoped`);
   }
-  assert.ok(source.includes('JOIN correction_batches batch ON batch.id=item.batch_id'));
-  assert.ok(source.includes('WHERE batch.user_id=$1 AND item.id>$2'));
+  assert.ok(source.includes("correction_batch_items: 'SELECT * FROM correction_batch_items WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3'"));
+});
+
+test('export manifest explicitly identifies the tenant-scoped data-only backup scope', () => {
+  assert.ok(source.includes("export_scope: 'authorized_user_application_data_only'"));
 });
 
 test('database export excludes credentials and uses a consistent read-only snapshot', () => {
@@ -49,16 +52,33 @@ test('export bounds memory, limits concurrent work, and writes to disk before re
 });
 
 
-test('export query map covers every non-credential application table in migrations', () => {
-  const migrations = [
-    readFileSync(new URL('../db/migrations/001_initial.sql', import.meta.url), 'utf8'),
-    readFileSync(new URL('../db/migrations/002_editorial_sync.sql', import.meta.url), 'utf8')
-  ].join('\\n');
-  const declared = [...migrations.matchAll(/CREATE TABLE IF NOT EXISTS ([a-z_]+)/gi)]
-    .map(match => match[1])
-    .filter(table => !['oauth_tokens', 'user_sessions'].includes(table));
-  const queryKeys = [...source.matchAll(/^  ([a-z_]+):/gm)].map(match => match[1]);
-  assert.deepEqual([...queryKeys].sort(), [...declared].sort());
+test('export query map covers every user-owned application table from all migrations and fails closed on unknown tables', () => {
+  const migrationDirectory = new URL('../db/migrations/', import.meta.url);
+  const migrations = readdirSync(migrationDirectory)
+    .filter(name => /^\d+_.*\.sql$/.test(name))
+    .map(name => readFileSync(new URL(name, migrationDirectory), 'utf8'))
+    .join('\\n');
+  const declared = [...migrations.matchAll(/CREATE TABLE(?: IF NOT EXISTS)? ([a-z][a-z0-9_]*)/gi)]
+    .map(match => match[1]);
+  const excluded = [
+    'oauth_tokens', 'user_sessions', 'schema_migrations',
+    'editorial_mcp_access_tokens', 'editorial_mcp_refresh_tokens',
+    'editorial_mcp_authorization_codes', 'editorial_mcp_authorization_requests',
+    'editorial_mcp_clients', 'oauth_pending_states'
+  ];
+  const expected = [...new Set(declared)].filter(table => !excluded.includes(table)).sort();
+  const queryKeys = [...source.matchAll(/^  ([a-z][a-z0-9_]*):/gm)].map(match => match[1]).sort();
+  assert.deepEqual(queryKeys, expected);
+  assert.ok(source.includes('export_unmapped_application_tables'));
+  for (const table of expected) {
+    if (['editorial_blog_profiles', 'editorial_mcp_user_settings', 'editorial_selected_blogs', 'indexing_recovery_settings'].includes(table)) {
+      assert.ok(source.includes(table + ": 'SELECT * FROM " + table + ' WHERE user_id=$1 ORDER BY'), table + ' must be owner-scoped and offset-paginated');
+    } else if (table === 'app_users') {
+      assert.ok(source.includes("app_users: 'SELECT * FROM app_users WHERE id=$1 AND id>$2 ORDER BY id LIMIT $3'"));
+    } else {
+      assert.ok(source.includes(table + ": 'SELECT * FROM " + table + ' WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3\''), table + ' must be owner-scoped and id-paginated');
+    }
+  }
 });
 
 async function makeArchive(directory, entries, { store = false } = {}) {
@@ -73,14 +93,16 @@ async function makeArchive(directory, entries, { store = false } = {}) {
   return path;
 }
 
-function fixtureEntries({ checksumOverride, rowValue = { id: 1, title: 'safe test row' }, rawRow, sequenceOverride = [] } = {}) {
+function fixtureEntries({ table = 'blogs', checksumOverride, rowValue = { id: 1, title: 'safe test row' }, rawRow, sequenceOverride = [] } = {}) {
   const row = rawRow ?? (JSON.stringify(rowValue) + String.fromCharCode(10));
   const hash = createHash('sha256').update(row).digest('hex');
+  const rowCount = row.split(String.fromCharCode(10)).filter(Boolean).length;
   return [
     ['manifest.json', JSON.stringify({
       format: 'blogger-database-export',
       version: 1,
-      tables: ['blogs'],
+      tables: [table],
+      export_scope: 'authorized_user_application_data_only',
       source: {
         database_name: 'fixture_db',
         postgres_version: '18.6',
@@ -98,7 +120,7 @@ function fixtureEntries({ checksumOverride, rowValue = { id: 1, title: 'safe tes
     ['schema-columns.json', '[]'],
     ['schema-snapshot.json', JSON.stringify({
       schema: 'public',
-      tables: [{ table_name: 'blogs' }],
+      tables: [{ table_name: table }],
       columns: [],
       constraints: [],
       indexes: [],
@@ -107,11 +129,11 @@ function fixtureEntries({ checksumOverride, rowValue = { id: 1, title: 'safe tes
       extensions: [],
       sequences: sequenceOverride
     })],
-    ['data/blogs.jsonl', row],
+    ['data/' + table + '.jsonl', row],
     ['row-counts.json', JSON.stringify({
-      row_counts: { blogs: 1 },
-      table_checksums: { blogs: { sha256: checksumOverride || hash, bytes: Buffer.byteLength(row) } },
-      total_rows: 1
+      row_counts: { [table]: rowCount },
+      table_checksums: { [table]: { sha256: checksumOverride || hash, bytes: Buffer.byteLength(row) } },
+      total_rows: rowCount
     })]
   ];
 }
@@ -121,6 +143,24 @@ test('native incremental CRC-32 matches the ZIP standard known vector', () => {
   let checksum = updateCrc32(0, Buffer.from('1234'));
   checksum = updateCrc32(checksum, Buffer.from('56789'));
   assert.equal(checksum, 0xcbf43926);
+});
+
+test('keyless tenant tables validate their declared composite or user primary keys', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'export-keyless-test-'));
+  try {
+    const fixtures = [
+      ['editorial_blog_profiles', { user_id: 7, blog_id: 12, confirmed_profile: 'finance' }],
+      ['editorial_mcp_user_settings', { user_id: 7, external_connections_enabled: false }],
+      ['editorial_selected_blogs', { user_id: 7, blog_id: 12 }],
+      ['indexing_recovery_settings', { user_id: 7, blog_id: 12, automatic_recovery_enabled: false }]
+    ];
+    for (const [table, rowValue] of fixtures) {
+      const path = await makeArchive(directory, fixtureEntries({ table, rowValue }));
+      assert.deepEqual(await validateExportArchive(path), { tables: 1, totalRows: 1, sequences: 0 });
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
 
 test('completed ZIP passes central-directory, table-count, byte-count and SHA-256 validation', async () => {

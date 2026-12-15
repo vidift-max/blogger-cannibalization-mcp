@@ -28,13 +28,17 @@ test('Blogger migrations are additive, tenant-scoped and do not alter existing B
   assert.ok(!/\b(?:UPDATE|DELETE|TRUNCATE)\s+(?:FROM\s+)?(?:posts|pages|blogs|oauth_tokens)\b/i.test(oauth));
 });
 
-test('manual migration screen displays 034–036 readiness without auto-running migrations', async () => {
+test('manual migration screen displays 034–037 readiness without auto-running migrations', async () => {
   const page = await read('../public/migration-control.html');
   assert.ok(page.includes("fetch('/internal/migrations/status'"));
   assert.ok(page.includes('tenantOwnershipConstraintsReady'));
   assert.ok(page.includes('bloggerThemeArchitecturesReady'));
   assert.ok(page.includes('bloggerOAuthPendingStatesReady'));
-  assert.ok(page.includes('Plano limitado às migrations 034–036.'));
+  assert.ok(page.includes('Plano limitado às migrations 034–037.'));
+  assert.ok(page.includes('estas caixas registram a confirmação do administrador'));
+  assert.ok(page.includes('não consegue verificar automaticamente um snapshot externo do Neon'));
+  assert.ok(page.includes('037 permite registrar quando a verificação de gravação de um backup de artigo falha'));
+  assert.ok(page.includes('037_post_backup_verification_failed.sql'));
   assert.ok(page.includes('Há migrations anteriores/adicionais pendentes'));
   assert.ok(page.includes("fetch('/internal/migrations/apply'"));
   assert.ok(page.includes("method:'POST'"));

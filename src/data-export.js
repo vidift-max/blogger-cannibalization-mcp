@@ -39,6 +39,18 @@ const PAGE_SIZE = 10;
 const MAX_ARCHIVE_BYTES = 128 * 1024 * 1024;
 
 // Every query is explicitly scoped to the authenticated owner.
+const EXCLUDED_EXPORT_TABLES = new Set([
+  'oauth_tokens', 'user_sessions', 'schema_migrations',
+  'editorial_mcp_access_tokens', 'editorial_mcp_refresh_tokens',
+  'editorial_mcp_authorization_codes', 'editorial_mcp_authorization_requests',
+  'editorial_mcp_clients', 'oauth_pending_states'
+]);
+
+const KEYLESS_EXPORT_TABLES = new Set([
+  'editorial_blog_profiles', 'editorial_mcp_user_settings',
+  'editorial_selected_blogs', 'indexing_recovery_settings'
+]);
+
 const EXPORT_QUERIES = {
   app_users: 'SELECT * FROM app_users WHERE id=$1 AND id>$2 ORDER BY id LIMIT $3',
   blogs: 'SELECT * FROM blogs WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
@@ -49,10 +61,30 @@ const EXPORT_QUERIES = {
   sync_runs: 'SELECT * FROM sync_runs WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
   audit_events: 'SELECT * FROM audit_events WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
   correction_batches: 'SELECT * FROM correction_batches WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
-  correction_batch_items: `SELECT item.* FROM correction_batch_items item
-    JOIN correction_batches batch ON batch.id=item.batch_id
-    WHERE batch.user_id=$1 AND item.id>$2
-    ORDER BY item.id LIMIT $3`
+  correction_batch_items: 'SELECT * FROM correction_batch_items WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
+  editorial_asset_library_versions: 'SELECT * FROM editorial_asset_library_versions WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
+  editorial_auto_apply_jobs: 'SELECT * FROM editorial_auto_apply_jobs WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
+  blogger_theme_architectures: 'SELECT * FROM blogger_theme_architectures WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
+  editorial_blog_profiles: 'SELECT * FROM editorial_blog_profiles WHERE user_id=$1 ORDER BY blog_id LIMIT $2 OFFSET $3',
+  editorial_draft_versions: 'SELECT * FROM editorial_draft_versions WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
+  editorial_drafts: 'SELECT * FROM editorial_drafts WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
+  editorial_html_architecture_versions: 'SELECT * FROM editorial_html_architecture_versions WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
+  editorial_issue_states: 'SELECT * FROM editorial_issue_states WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
+  editorial_mcp_user_settings: 'SELECT * FROM editorial_mcp_user_settings WHERE user_id=$1 ORDER BY user_id LIMIT $2 OFFSET $3',
+  editorial_media_assets: 'SELECT * FROM editorial_media_assets WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
+  editorial_research_sessions: 'SELECT * FROM editorial_research_sessions WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
+  editorial_selected_blogs: 'SELECT * FROM editorial_selected_blogs WHERE user_id=$1 ORDER BY blog_id LIMIT $2 OFFSET $3',
+  ga4_pageview_cache: 'SELECT * FROM ga4_pageview_cache WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
+  indexing_recovery_runs: 'SELECT * FROM indexing_recovery_runs WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
+  indexing_recovery_settings: 'SELECT * FROM indexing_recovery_settings WHERE user_id=$1 ORDER BY blog_id LIMIT $2 OFFSET $3',
+  indexing_remediation_actions: 'SELECT * FROM indexing_remediation_actions WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
+  on_page_audit_runs: 'SELECT * FROM on_page_audit_runs WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
+  page_backups: 'SELECT * FROM page_backups WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
+  pagespeed_batch_items: 'SELECT * FROM pagespeed_batch_items WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
+  pagespeed_batches: 'SELECT * FROM pagespeed_batches WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
+  pagespeed_reports: 'SELECT * FROM pagespeed_reports WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
+  search_console_inspections: 'SELECT * FROM search_console_inspections WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
+  search_console_redirect_diagnostics: 'SELECT * FROM search_console_redirect_diagnostics WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3'
 };
 
 
@@ -182,6 +214,12 @@ async function streamDatabaseExport(req, res, next, exportPool, { preserveArchiv
        WHERE table_schema='public' AND table_type='BASE TABLE'`
     );
     const existingTableNames = new Set(existingTables.rows.map(row => row.table_name));
+    const unmappedTables = [...existingTableNames].filter(
+      table => !EXCLUDED_EXPORT_TABLES.has(table) && !Object.hasOwn(EXPORT_QUERIES, table)
+    );
+    if (unmappedTables.length) {
+      throw new Error(`export_unmapped_application_tables:${unmappedTables.sort().join(',')}`);
+    }
     const tables = Object.keys(EXPORT_QUERIES).filter(table => existingTableNames.has(table));
     if (!tables.length) throw new Error('export_no_application_tables_found');
     logExportProgress('schema_discovered', { table_count: tables.length });
@@ -355,13 +393,18 @@ async function streamDatabaseExport(req, res, next, exportPool, { preserveArchiv
 
       const tableStream = tableStreams.get(table);
       let lastId = 0;
+      let offset = 0;
       let total = 0;
       let bytes = 0;
+      const keyless = KEYLESS_EXPORT_TABLES.has(table);
       const tableHash = createHash('sha256');
       try {
         while (true) {
           if (res.destroyed) throw new Error('export_client_disconnected');
-          const result = await client.query(EXPORT_QUERIES[table], [req.exportUserId, lastId, PAGE_SIZE]);
+          const parameters = keyless
+            ? [req.exportUserId, PAGE_SIZE, offset]
+            : [req.exportUserId, lastId, PAGE_SIZE];
+          const result = await client.query(EXPORT_QUERIES[table], parameters);
           if (!result.rows.length) break;
           for (const row of result.rows) {
             const line = JSON.stringify(row) + '\n';
@@ -369,12 +412,15 @@ async function streamDatabaseExport(req, res, next, exportPool, { preserveArchiv
             bytes += Buffer.byteLength(line);
             await writeChunk(tableStream, line);
             total += 1;
-            const nextId = Number(row.id);
-            if (!Number.isSafeInteger(nextId) || nextId < 1 || nextId <= lastId) {
-              throw new Error(`export_invalid_primary_key:${table}`);
+            if (!keyless) {
+              const nextId = Number(row.id);
+              if (!Number.isSafeInteger(nextId) || nextId < 1 || nextId <= lastId) {
+                throw new Error(`export_invalid_primary_key:${table}`);
+              }
+              lastId = nextId;
             }
-            lastId = nextId;
           }
+          if (keyless) offset += result.rows.length;
         }
         tableStream.end();
       } catch (error) {
@@ -419,6 +465,7 @@ async function streamDatabaseExport(req, res, next, exportPool, { preserveArchiv
       version: 1,
       created_at: new Date().toISOString(),
       user_id: req.exportUserId,
+      export_scope: 'authorized_user_application_data_only',
       source: {
         database_name: sourceInfo.rows[0].database_name,
         postgres_version: sourceInfo.rows[0].postgres_version,
@@ -438,7 +485,13 @@ async function streamDatabaseExport(req, res, next, exportPool, { preserveArchiv
       excluded: {
         oauth_tokens: 'Google OAuth tokens are intentionally omitted; reconnect Google after migration.',
         user_sessions: 'Active sessions and CSRF hashes are intentionally omitted.',
-        schema_migrations: 'Migration bookkeeping is not application data.'
+        schema_migrations: 'Migration bookkeeping is not application data.',
+        editorial_mcp_access_tokens: 'MCP access-token hashes are credentials and are intentionally omitted.',
+        editorial_mcp_refresh_tokens: 'MCP refresh-token hashes are credentials and are intentionally omitted.',
+        editorial_mcp_authorization_codes: 'Short-lived MCP authorization codes are intentionally omitted.',
+        editorial_mcp_authorization_requests: 'Short-lived MCP authorization requests and session hashes are intentionally omitted.',
+        editorial_mcp_clients: 'Platform-wide OAuth client registrations are not user-owned application data.',
+        oauth_pending_states: 'Short-lived, session-bound OAuth state records are intentionally omitted.'
       },
       import_note: 'Restore JSONL rows preserving primary keys, then restore each sequence last_value and is_called state after preventing source writes.'
     };

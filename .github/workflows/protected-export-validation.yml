@@ -1,4 +1,4 @@
-name: Protected Export Validation
+name: Protected Export Regression Tests
 
 on:
   push:

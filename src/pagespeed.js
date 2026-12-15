@@ -1,9 +1,7 @@
-const PILOT_HOSTS = new Set(['statesidemoney.com', 'smarttravelfinance.com']);
-
 export function normalizePageSpeedUrl(value) {
   try {
     const url = new URL(String(value || ''));
-    if (url.protocol !== 'https:' || !PILOT_HOSTS.has(url.hostname.toLowerCase().replace(/^www\./, ''))) return null;
+    if (url.protocol !== 'https:' || !url.hostname || url.username || url.password) return null;
     url.hash = '';
     return url.toString();
   } catch {
@@ -69,7 +67,7 @@ function auditValue(audit) {
   };
 }
 
-export function normalizePageSpeedReport(payload, strategy = 'mobile') {
+export function normalizePageSpeedReport(payload, strategy = 'mobile', { requestedUrl = null } = {}) {
   const lighthouse = payload?.lighthouseResult;
   if (!lighthouse || !lighthouse.categories || !lighthouse.audits) {
     throw new Error('pagespeed_report_incomplete');
@@ -101,7 +99,13 @@ export function normalizePageSpeedReport(payload, strategy = 'mobile') {
     .map(([id, item]) => auditValue({ ...item, id: item.id || id })).filter(Boolean).slice(0, 30);
   return {
     requestedAt: new Date().toISOString(),
+    requestedUrl: normalizePageSpeedUrl(requestedUrl) || null,
     strategy,
+    configuration: {
+      apiVersion: 'v5',
+      strategy,
+      categories: ['performance', 'accessibility', 'best-practices', 'seo']
+    },
     finalUrl: normalizePageSpeedUrl(lighthouse.finalDisplayedUrl || lighthouse.finalUrl) || null,
     fetchTime: lighthouse.fetchTime || null,
     lighthouseVersion: lighthouse.lighthouseVersion || null,
@@ -137,7 +141,7 @@ export async function requestPageSpeedReport(url, strategy = 'mobile', { apiKey 
       if (response.status === 400 || response.status === 403) throw new Error('pagespeed_request_rejected');
       throw new Error('pagespeed_upstream_failed');
     }
-    return normalizePageSpeedReport(payload, strategy);
+    return normalizePageSpeedReport(payload, strategy, { requestedUrl: safeUrl });
   } catch (error) {
     if (error?.name === 'AbortError') throw new Error('pagespeed_timeout');
     throw error;

@@ -25,8 +25,18 @@ export function proposeFigureCaptionAlt(html) {
   if (typeof html !== 'string' || !html || html.length > 1000000) {
     return { changed: false, html, reason: 'invalid_html', changes: 0 };
   }
+  // Treat markup embedded in comments, scripts, and styles as text. A figure-like
+  // string inside JavaScript or CSS must never be rewritten as live document HTML.
+  let protectedIndex = 0;
+  const protectedBlocks = [];
+  const protectedPattern = /<!--[\s\S]*?-->|<script\b[^>]*>[\s\S]*?<\/script\s*>|<style\b[^>]*>[\s\S]*?<\/style\s*>/gi;
+  const masked = html.replace(protectedPattern, block => {
+    const token = '\u0000SAFE_FIGURE_BLOCK_' + protectedIndex++ + '\u0000';
+    protectedBlocks.push({ token, block });
+    return token;
+  });
   let changes = 0;
-  const proposed = html.replace(/<figure\b[^>]*>[\s\S]*?<\/figure\s*>/gi, figure => {
+  let proposed = masked.replace(/<figure\b[^>]*>[\s\S]*?<\/figure\s*>/gi, figure => {
     const images = figure.match(/<img\b[^>]*>/gi) || [];
     const captions = [...figure.matchAll(/<figcaption\b[^>]*>([\s\S]*?)<\/figcaption\s*>/gi)];
     if (images.length !== 1 || captions.length !== 1) return figure;
@@ -42,6 +52,9 @@ export function proposeFigureCaptionAlt(html) {
     changes++;
     return figure.replace(image, replacement);
   });
+  for (const entry of protectedBlocks) {
+    proposed = proposed.replace(entry.token, entry.block);
+  }
   return {
     changed: changes > 0,
     html: proposed,

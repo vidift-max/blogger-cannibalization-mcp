@@ -101,7 +101,8 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
              EXISTS(SELECT 1 FROM schema_migrations WHERE filename='033_editorial_issue_states.sql') AS editorial_issue_states_ready,
              EXISTS(SELECT 1 FROM schema_migrations WHERE filename='034_tenant_ownership_constraints.sql') AS tenant_ownership_constraints_ready,
              EXISTS(SELECT 1 FROM schema_migrations WHERE filename='035_blogger_theme_architectures.sql') AS blogger_theme_architectures_ready,
-             EXISTS(SELECT 1 FROM schema_migrations WHERE filename='036_blogger_oauth_pending_states.sql') AS blogger_oauth_pending_states_ready`
+             EXISTS(SELECT 1 FROM schema_migrations WHERE filename='036_blogger_oauth_pending_states.sql') AS blogger_oauth_pending_states_ready,
+             EXISTS(SELECT 1 FROM schema_migrations WHERE filename='037_post_backup_verification_failed.sql') AS post_backup_verification_failed_ready`
         )
       : { rows: [{
           initial_schema_ready: false,
@@ -139,7 +140,8 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
           editorial_issue_states_ready: false,
           tenant_ownership_constraints_ready: false,
           blogger_theme_architectures_ready: false,
-          blogger_oauth_pending_states_ready: false
+          blogger_oauth_pending_states_ready: false,
+          post_backup_verification_failed_ready: false
         }] };
     const initialSchemaReady = migration.rows[0]?.initial_schema_ready === true;
     const editorialSyncReady = migration.rows[0]?.editorial_sync_ready === true;
@@ -177,6 +179,7 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
     const tenantOwnershipConstraintsReady = migration.rows[0]?.tenant_ownership_constraints_ready === true;
     const bloggerThemeArchitecturesReady = migration.rows[0]?.blogger_theme_architectures_ready === true;
     const bloggerOAuthPendingStatesReady = migration.rows[0]?.blogger_oauth_pending_states_ready === true;
+    const postBackupVerificationFailedReady = migration.rows[0]?.post_backup_verification_failed_ready === true;
     return res.json({
       authorized: true,
       migrationPlan,
@@ -217,7 +220,8 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
       tenantOwnershipConstraintsReady,
       bloggerThemeArchitecturesReady,
       bloggerOAuthPendingStatesReady,
-      requiresAction: !initialSchemaReady || !editorialSyncReady || !proposalLifecycleMigrationReady || !proposalLifecycleReady || !internalPageLabelsReady || !ga4PageviewsReady || !searchConsoleIndexingReady || !searchConsoleInspectionErrorsReady || !onPageAuditRunsReady || !searchConsoleRedirectDiagnosticsReady || !indexingRecoveryReady || !indexingRemediationActionsReady || !pagespeedReportsReady || !proposalBackupIntegrityReady || !pagespeedBatchesReady || !pageProposalBackupsReady || !catalogSchemaReconciliationReady || !editorialDraftsReady || !editorialDraftAssetsReady || !editorialGlobalAssetLibraryReady || !editorialHtmlArchitectureReady || !editorialDraftArchitecturePinReady || !editorialHtmlArchitectureScopesReady || !editorialResearchSessionsReady || !editorialMediaAssetsReady || !editorialMcpOauthGrantsReady || !editorialMcpAuthorizationRequestsReady || !editorialSelectedBlogReady || !editorialDraftCssPositionReady || !editorialMediaSlotConfirmationReady || !editorialAssetsPerBlogReady || !editorialAutoApplyQueueReady || !editorialBlogProfilesReady || !editorialIssueStatesReady || !tenantOwnershipConstraintsReady || !bloggerThemeArchitecturesReady || !bloggerOAuthPendingStatesReady
+      postBackupVerificationFailedReady,
+      requiresAction: !initialSchemaReady || !editorialSyncReady || !proposalLifecycleMigrationReady || !proposalLifecycleReady || !internalPageLabelsReady || !ga4PageviewsReady || !searchConsoleIndexingReady || !searchConsoleInspectionErrorsReady || !onPageAuditRunsReady || !searchConsoleRedirectDiagnosticsReady || !indexingRecoveryReady || !indexingRemediationActionsReady || !pagespeedReportsReady || !proposalBackupIntegrityReady || !pagespeedBatchesReady || !pageProposalBackupsReady || !catalogSchemaReconciliationReady || !editorialDraftsReady || !editorialDraftAssetsReady || !editorialGlobalAssetLibraryReady || !editorialHtmlArchitectureReady || !editorialDraftArchitecturePinReady || !editorialHtmlArchitectureScopesReady || !editorialResearchSessionsReady || !editorialMediaAssetsReady || !editorialMcpOauthGrantsReady || !editorialMcpAuthorizationRequestsReady || !editorialSelectedBlogReady || !editorialDraftCssPositionReady || !editorialMediaSlotConfirmationReady || !editorialAssetsPerBlogReady || !editorialAutoApplyQueueReady || !editorialBlogProfilesReady || !editorialIssueStatesReady || !tenantOwnershipConstraintsReady || !bloggerThemeArchitecturesReady || !bloggerOAuthPendingStatesReady || !postBackupVerificationFailedReady
     });
   } catch (error) {
     next(error);
@@ -272,7 +276,8 @@ migrationControlRouter.post('/apply', requireUser, requireCsrf, async (req, res)
     const allowed = new Set([
       '034_tenant_ownership_constraints.sql',
       '035_blogger_theme_architectures.sql',
-      '036_blogger_oauth_pending_states.sql'
+      '036_blogger_oauth_pending_states.sql',
+      '037_post_backup_verification_failed.sql'
     ]);
     if (!plan.ledgerReady || plan.pending.length === 0 || plan.pending.some(name => !allowed.has(name))) {
       return res.status(409).json({

@@ -45,12 +45,21 @@ function validateManifest(manifest) {
     throw new Error('export_manifest_invalid');
   }
   if (!Array.isArray(manifest.tables) || !manifest.tables.length ||
-      manifest.tables.some(table => typeof table !== 'string' || !/^[a-z_]+$/.test(table)) ||
+      manifest.tables.some(table => typeof table !== 'string' || !/^[a-z][a-z0-9_]*$/.test(table)) ||
       new Set(manifest.tables).size !== manifest.tables.length) {
     throw new Error('export_manifest_tables_missing');
   }
-  if (['oauth_tokens', 'user_sessions', 'schema_migrations'].some(name => manifest.tables.includes(name))) {
+  const excludedCredentialTables = [
+    'oauth_tokens', 'user_sessions', 'schema_migrations',
+    'editorial_mcp_access_tokens', 'editorial_mcp_refresh_tokens',
+    'editorial_mcp_authorization_codes', 'editorial_mcp_authorization_requests',
+    'editorial_mcp_clients', 'oauth_pending_states'
+  ];
+  if (excludedCredentialTables.some(name => manifest.tables.includes(name))) {
     throw new Error('export_contains_excluded_table');
+  }
+  if (manifest.export_scope !== undefined && manifest.export_scope !== 'authorized_user_application_data_only') {
+    throw new Error('export_scope_invalid');
   }
   const source = manifest.source;
   if (!source || typeof source.database_name !== 'string' || !source.database_name ||
@@ -111,20 +120,31 @@ function validateSchemaSnapshot(schemaSnapshot, manifest, columnsText) {
   }
 }
 
+const EXPORT_PRIMARY_KEY_FIELDS = Object.freeze({
+  editorial_blog_profiles: ['user_id', 'blog_id'],
+  editorial_mcp_user_settings: ['user_id'],
+  editorial_selected_blogs: ['user_id', 'blog_id'],
+  indexing_recovery_settings: ['user_id', 'blog_id']
+});
+
 function validateJsonlLine(line, ids, table) {
   if (!line) throw new Error(`export_jsonl_blank_line:${table}`);
   if (line.length > MAX_JSONL_LINE_CHARS) throw new Error(`export_jsonl_line_too_large:${table}`);
   let row;
   try { row = JSON.parse(line); }
   catch { throw new Error(`export_jsonl_invalid_json:${table}`); }
+  const keyFields = EXPORT_PRIMARY_KEY_FIELDS[table] || ['id'];
   if (!row || typeof row !== 'object' || Array.isArray(row) ||
-      (typeof row.id !== 'number' && typeof row.id !== 'string') ||
-      !/^[1-9]\d*$/.test(String(row.id))) {
+      keyFields.some(field => {
+        const value = row[field];
+        return (typeof value !== 'number' && typeof value !== 'string') ||
+          !/^[1-9]\d*$/.test(String(value));
+      })) {
     throw new Error(`export_jsonl_invalid_primary_key:${table}`);
   }
-  const id = String(row.id);
-  if (ids.has(id)) throw new Error(`export_jsonl_duplicate_primary_key:${table}`);
-  ids.add(id);
+  const key = keyFields.map(field => String(row[field])).join(':');
+  if (ids.has(key)) throw new Error(`export_jsonl_duplicate_primary_key:${table}`);
+  ids.add(key);
 }
 
 export async function validateExportArchive(filePath, { onProgress } = {}) {
@@ -226,7 +246,7 @@ export async function validateExportArchive(filePath, { onProgress } = {}) {
       if (!Number.isInteger(entry.crc32) || entry.crc32 < 0 || entry.crc32 > 0xffffffff) {
         return fail(new Error('export_entry_crc_missing'));
       }
-      const tableMatch = /^data\/([a-z_]+)\.jsonl$/.exec(entry.fileName);
+      const tableMatch = /^data\/([a-z][a-z0-9_]*)\.jsonl$/.exec(entry.fileName);
       const isMetadata = ['manifest.json', 'row-counts.json', 'schema-columns.json', 'schema-snapshot.json'].includes(entry.fileName);
       const hash = tableMatch ? createHash('sha256') : null;
       const ids = tableMatch ? new Set() : null;

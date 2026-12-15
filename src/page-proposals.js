@@ -6,6 +6,8 @@ import { parsePositiveBigIntId } from './route-ids.js';
 import { proposeArticleCorrections, inspectAutomaticCorrectionCandidates } from './automatic-correction-rules.js';
 import { validateLivePageIdentity } from './page-identity.js';
 import { validatePageContentIdentity } from './page-content-identity.js';
+import { normalizePageSpeedUrl } from './pagespeed.js';
+import { buildPageSpeedHtmlPreview } from './pagespeed-html-preview.js';
 
 export function createPageProposalsRouter({ pool, query, currentUser, requireCsrf, authForUser, getPage, updatePage, stripHtml, audit }) {
   const router = express.Router();
@@ -58,6 +60,46 @@ export function createPageProposalsRouter({ pool, query, currentUser, requireCsr
       res.setHeader('Cache-Control','no-store');
       return res.json({proposals:result.rows});
     } catch(error){ next(error); }
+  });
+
+  // Gera prévia PageSpeed a partir de relatório salvo, sem persistir proposta ou escrever no Blogger.
+  router.post('/pages/:pageId/pagespeed-preview', currentUser, requireCsrf, async(req,res,next)=>{
+    try{
+      const pageId=parsePositiveBigIntId(req.params.pageId);
+      const reportId=parsePositiveBigIntId(req.body?.reportId);
+      if(!pageId||!reportId)return res.status(400).json({error:'invalid_pagespeed_preview_request'});
+      const pageResult=await query(
+        `SELECT p.id,p.title,p.url,p.blogger_page_id,p.content_html,p.availability_status,
+                b.id AS blog_id,b.blogger_blog_id
+         FROM pages p JOIN blogs b ON b.id=p.blog_id
+         JOIN editorial_selected_blogs selected ON selected.user_id=p.user_id AND selected.blog_id=p.blog_id
+         WHERE p.id=$1 AND p.user_id=$2 AND b.user_id=$2`,
+        [pageId,req.user.id]);
+      if(!pageResult.rowCount)return res.status(404).json({error:'page_not_found'});
+      const page=pageResult.rows[0];
+      if(page.availability_status!=='available')return res.status(409).json({error:'page_not_available'});
+      const reportResult=await query(
+        `SELECT url,strategy,report FROM pagespeed_reports
+         WHERE id=$1 AND user_id=$2 AND blog_id=$3`,
+        [reportId,req.user.id,page.blog_id]);
+      if(!reportResult.rowCount)return res.status(404).json({error:'pagespeed_report_not_found'});
+      const savedReport=reportResult.rows[0];
+      if(normalizePageSpeedUrl(savedReport.url)!==normalizePageSpeedUrl(page.url))
+        return res.status(409).json({error:'pagespeed_report_url_mismatch'});
+      const report=typeof savedReport.report==='string'?JSON.parse(savedReport.report):savedReport.report;
+      if(!report||report.strategy!==savedReport.strategy||report.requestedUrl&&normalizePageSpeedUrl(report.requestedUrl)!==normalizePageSpeedUrl(page.url))
+        return res.status(409).json({error:'pagespeed_report_invalid'});
+      const auth=await authForUser(req.user.id);
+      const live=await getPage(auth,page.blogger_blog_id,page.blogger_page_id);
+      const identity=validatePagePayload(page,live);
+      if(!identity.matches)return res.status(409).json({error:'page_identity_mismatch',reason:identity.reason,message:identity.message||'A identidade da página mudou. Nenhuma prévia foi criada.'});
+      if(!compareProposalRemoteHtml(live.content,page.content_html||'').matches)
+        return res.status(409).json({error:'page_sync_stale',message:'A página publicada difere do catálogo sincronizado. Atualize a sincronização antes de gerar a prévia.'});
+      const preview=buildPageSpeedHtmlPreview({report,html:live.content});
+      res.setHeader('Cache-Control','no-store');
+      return res.json({ok:true,documentType:'page',page:{id:String(page.id),title:live.title,url:live.url},
+        reportId:String(reportId),strategy:savedReport.strategy,...preview});
+    }catch(error){next(error);}
   });
 
   // Busca o HTML publicado diretamente no Blogger e confere a identidade antes de exibi-lo.

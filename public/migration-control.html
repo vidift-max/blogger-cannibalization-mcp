@@ -18,15 +18,16 @@
   <h1>Central Editorial</h1>
   <h2>Migração controlada do banco</h2>
   <p>Esta ação executa as migrations pendentes no PostgreSQL existente. Não publica, edita ou exclui artigos no Blogger.</p>
-  <p class="warning">ATENÇÃO: o botão executa TODAS as migrations pendentes em sequência, não apenas a migration destacada. A 034 preenche vínculos internos e aplica restrições de propriedade; a 035 cria o armazenamento criptografado do XML do tema; a 036 cria os estados temporários do OAuth. Não execute enquanto a exportação/backup não tiver sido conferida como completa e restaurável. Uma divergência entre a contagem do catálogo e a exportação precisa ser resolvida antes.</p>
+  <p class="warning">ATENÇÃO: o botão executa TODAS as migrations pendentes em sequência, não apenas a migration destacada. A 034 preenche vínculos internos e aplica restrições de propriedade; a 035 cria o armazenamento criptografado do XML do tema; a 036 cria os estados temporários do OAuth; a 037 permite registrar quando a verificação de gravação de um backup de artigo falha. Não execute enquanto a exportação/backup não tiver sido conferida como completa e restaurável. Uma divergência entre a contagem do catálogo e a exportação precisa ser resolvida antes.</p>
   <p class="warning">Antes de executar, confirme que existe um backup recente e íntegro do banco e que a restauração foi testada. Execute uma vez e aguarde a resposta; não atualize a página durante a execução.</p>
   <p id="session">Verificando sessão...</p>
   <section aria-labelledby="migrationSafetyTitle">
     <h3 id="migrationSafetyTitle">Conferências obrigatórias antes de liberar a execução</h3>
-    <p>Use primeiro o <a href="https://github.com/vidift-max/blogger-cannibalization-mcp/blob/feat/blogger-layout-settings-workspace/db/preflight/migrations-034-036-readonly.sql" target="_blank" rel="noopener noreferrer">script SQL de pré-verificação (somente leitura)</a> na cópia isolada do Neon. Não use produção para esse teste.</p>
-    <label><input id="backupVerified" type="checkbox"> Confirmei que o backup/export contém todos os artigos e páginas e que a restauração foi testada.</label>
+    <p class="warning">Importante: estas caixas registram a confirmação do administrador; a plataforma não consegue verificar automaticamente um snapshot externo do Neon, uma restauração feita no painel do Neon ou a correspondência entre a API do Blogger e o ZIP. Marque cada item somente depois de conferir essas evidências separadamente.</p>
+    <p>Use primeiro o <a href="https://github.com/vidift-max/blogger-cannibalization-mcp/blob/feature/pagespeed-intelligent-central/db/preflight/migrations-034-036-readonly.sql" target="_blank" rel="noopener noreferrer">script SQL de pré-verificação (somente leitura)</a> na cópia isolada do Neon. Não use produção para esse teste.</p>
+    <label><input id="backupVerified" type="checkbox"> Confirmei que existe backup recente do banco PostgreSQL/Neon e export completo dos artigos e páginas.</label>
     <label><input id="preflightVerified" type="checkbox"> Executei o pré-teste na cópia isolada e não há registros órfãos ou divergências de propriedade.</label>
-    <label><input id="restoreVerified" type="checkbox"> Testei a restauração do backup em uma cópia isolada e conferi as contagens restauradas.</label>
+    <label><input id="restoreVerified" type="checkbox"> Restaurei o backup do banco em uma cópia isolada e conferi contagens e integridade dos dados.</label>
     <label><input id="bloggerCoverageVerified" type="checkbox"> Conferi a contagem atual de artigos e páginas diretamente na API do Blogger para todos os blogs, incluindo os que faltavam no backup anterior.</label>
     <label><input id="exportReconciled" type="checkbox"> Comparei os totais individuais da API com o ZIP e confirmei que nenhum blog ou conteúdo esperado está ausente.</label>
   </section>
@@ -72,7 +73,8 @@
       const allowedPending = new Set([
         '034_tenant_ownership_constraints.sql',
         '035_blogger_theme_architectures.sql',
-        '036_blogger_oauth_pending_states.sql'
+        '036_blogger_oauth_pending_states.sql',
+        '037_post_backup_verification_failed.sql'
       ]);
       const planIsSafe = plan.ledgerReady === true &&
         pendingMigrations.length > 0 &&
@@ -90,12 +92,13 @@
         const checks = [
           ['034 — isolamento por usuário', readiness.tenantOwnershipConstraintsReady],
           ['035 — arquitetura do tema Blogger', readiness.bloggerThemeArchitecturesReady],
-          ['036 — autorização OAuth de escrita', readiness.bloggerOAuthPendingStatesReady]
+          ['036 — autorização OAuth de escrita', readiness.bloggerOAuthPendingStatesReady],
+          ['037 — estado de verificação do backup de artigos', readiness.postBackupVerificationFailedReady]
         ];
         const pendingText = pendingMigrations.join(', ');
         readinessNode.textContent = 'Pendentes: ' + pendingText + '. ' +
           checks.map(([label, ready]) => label + ': ' + (ready ? 'instalada' : 'pendente')).join(' · ') +
-          (planIsSafe ? '. Plano limitado às migrations 034–036.' :
+          (planIsSafe ? '. Plano limitado às migrations 034–037.' :
             '. Há migrations anteriores/adicionais pendentes; esta tela não as executará.');
       }
     } catch {
@@ -109,7 +112,7 @@
   }
   button.addEventListener('click',async()=>{
     if(!csrf||button.disabled)return;
-    if(!confirm('ATENÇÃO: executar as migrations 034–036 pendentes? Só confirme após backup completo/restaurável, pré-teste limpo, contagem remota de todos os blogs e export reconciliado.'))return;
+    if(!confirm('ATENÇÃO: executar as migrations 034–037 pendentes? Só confirme após backup completo/restaurável, pré-teste limpo, contagem remota de todos os blogs e export reconciliado.'))return;
     button.disabled=true;
     output.textContent='Executando. Aguarde...';
     try{

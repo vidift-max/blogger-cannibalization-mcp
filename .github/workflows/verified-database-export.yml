@@ -1,4 +1,4 @@
-name: Verified Database Export
+name: Database Export Validation Tests
 on:
   push:
     branches:

@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizePageSpeedUrl, normalizePageSpeedReport } from '../src/pagespeed.js';
 
-test('PageSpeed only accepts HTTPS URLs on the two pilot domains', () => {
+test('PageSpeed accepts HTTPS blog URLs while rejecting insecure and invalid schemes', () => {
   assert.equal(normalizePageSpeedUrl('https://www.smarttravelfinance.com/post'), 'https://www.smarttravelfinance.com/post');
   assert.equal(normalizePageSpeedUrl('http://smarttravelfinance.com/post'), null);
-  assert.equal(normalizePageSpeedUrl('https://example.com/'), null);
+  assert.equal(normalizePageSpeedUrl('https://example.com/'), 'https://example.com/');
+  assert.equal(normalizePageSpeedUrl('https://new-customer-blog.net/post'), 'https://new-customer-blog.net/post');
   assert.equal(normalizePageSpeedUrl('file:///etc/passwd'), null);
 });
 
@@ -33,6 +34,25 @@ test('normalizes Lighthouse scores, metrics, opportunities and diagnostics', () 
   assert.equal(report.opportunities[0].evidence[0].wastedBytes, 1200);
   assert.ok(report.diagnostics.some(item => item.id === 'image-alt'));
   assert.equal(report.strategy, 'mobile');
+});
+
+test('records the requested URL and exact PageSpeed audit configuration', () => {
+  const report = normalizePageSpeedReport({
+    lighthouseResult: {
+      finalDisplayedUrl: 'https://customer.example/final',
+      lighthouseVersion: '12.2.0',
+      categories: { performance: { score: 1 } },
+      audits: {}
+    }
+  }, 'desktop', { requestedUrl: 'https://customer.example/requested' });
+  assert.equal(report.requestedUrl, 'https://customer.example/requested');
+  assert.deepEqual(report.configuration, {
+    apiVersion: 'v5',
+    strategy: 'desktop',
+    categories: ['performance', 'accessibility', 'best-practices', 'seo']
+  });
+  assert.equal(report.lighthouseVersion, '12.2.0');
+  assert.ok(report.requestedAt);
 });
 
 test('rejects incomplete Lighthouse responses', () => {

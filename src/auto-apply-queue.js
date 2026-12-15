@@ -2,7 +2,23 @@ import express from 'express';
 import { parsePositiveBigIntId } from './route-ids.js';
 import { verifyProposalBackupIntegrity } from './proposal-backup-integrity.js';
 
-export function createAutoApplyQueueRouter({ query, currentUser, requireCsrf }) {
+async function runAtomic(pool, query, work) {
+  if (!pool) return work(query);
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await work(client.query.bind(client));
+    await client.query('COMMIT');
+    return result;
+  } catch (error) {
+    try { await client.query('ROLLBACK'); } catch {}
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export function createAutoApplyQueueRouter({ query, pool, currentUser, requireCsrf }) {
   const router = express.Router();
 
   router.post('/:documentType/:proposalId/schedule', currentUser, requireCsrf, async (req, res, next) => {
@@ -40,15 +56,18 @@ export function createAutoApplyQueueRouter({ query, currentUser, requireCsrf }) 
         });
       }
 
-      const inserted = await query(
-        `INSERT INTO editorial_auto_apply_jobs
-          (user_id,blog_id,document_type,document_id,proposal_id,original_html_sha256,approved_at,due_at)
-         VALUES($1,$2,$3,$4,$5,$6,now(),now()+interval '5 minutes')
-         RETURNING id,status,approved_at,due_at`,
-        [req.user.id, backup.blog_id, type, documentId, proposalId, backup.previous_html_sha256]);
-      await query(
-        `INSERT INTO audit_events(user_id,event_type,details) VALUES($1,'proposal_auto_apply_scheduled',$2)`,
-        [req.user.id, JSON.stringify({ jobId: String(inserted.rows[0].id), proposalId: String(proposalId), documentId: String(documentId), documentType: type })]);
+      const inserted = await runAtomic(pool, query, async tx => {
+        const created = await tx(
+          `INSERT INTO editorial_auto_apply_jobs
+            (user_id,blog_id,document_type,document_id,proposal_id,original_html_sha256,approved_at,due_at)
+           VALUES($1,$2,$3,$4,$5,$6,now(),now()+interval '5 minutes')
+           RETURNING id,status,approved_at,due_at`,
+          [req.user.id, backup.blog_id, type, documentId, proposalId, backup.previous_html_sha256]);
+        await tx(
+          `INSERT INTO audit_events(user_id,event_type,details) VALUES($1,'proposal_auto_apply_scheduled',$2)`,
+          [req.user.id, JSON.stringify({ jobId: String(created.rows[0].id), proposalId: String(proposalId), documentId: String(documentId), documentType: type })]);
+        return created;
+      });
       res.setHeader('Cache-Control', 'no-store');
       return res.status(201).json({
         ok: true,
@@ -68,19 +87,23 @@ export function createAutoApplyQueueRouter({ query, currentUser, requireCsrf }) 
     try {
       const jobId = parsePositiveBigIntId(req.params.jobId);
       if (!jobId) return res.status(400).json({ error: 'invalid_auto_apply_job_id' });
-      const result = await query(
-        `UPDATE editorial_auto_apply_jobs
-         SET status='cancelled',cancelled_at=now(),updated_at=now()
-         WHERE id=$1 AND user_id=$2 AND status='scheduled'
-         RETURNING id,status,cancelled_at`,
-        [jobId, req.user.id]);
+      const result = await runAtomic(pool, query, async tx => {
+        const cancelled = await tx(
+          `UPDATE editorial_auto_apply_jobs
+           SET status='cancelled',cancelled_at=now(),updated_at=now()
+           WHERE id=$1 AND user_id=$2 AND status='scheduled'
+           RETURNING id,status,cancelled_at`,
+          [jobId, req.user.id]);
+        if (!cancelled.rowCount) return cancelled;
+        await tx(
+          `INSERT INTO audit_events(user_id,event_type,details) VALUES($1,'proposal_auto_apply_cancelled',$2)`,
+          [req.user.id, JSON.stringify({ jobId: String(jobId) })]);
+        return cancelled;
+      });
       if (!result.rowCount) return res.status(409).json({
         error: 'auto_apply_not_cancellable',
         message: 'O agendamento não está mais aguardando; confira o estado antes de qualquer nova ação.'
       });
-      await query(
-        `INSERT INTO audit_events(user_id,event_type,details) VALUES($1,'proposal_auto_apply_cancelled',$2)`,
-        [req.user.id, JSON.stringify({ jobId: String(jobId) })]);
       res.setHeader('Cache-Control', 'no-store');
       return res.json({ ok: true, job: result.rows[0] });
     } catch (error) {

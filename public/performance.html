@@ -2,40 +2,60 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Desempenho &amp; PageSpeed — Blogger SEO Intelligence</title>
+<title>PageSpeed Inteligente — Blogger SEO Intelligence</title>
 <link rel="stylesheet" href="/blogger-shell.css">
 <style>
-.card{background:#fff;border:1px solid #e7e9ec;border-radius:13px;padding:18px;margin:14px 0}
-.muted{color:#667085;font-size:13px;line-height:1.5}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-label{display:block;font-weight:600;margin:8px 0 5px}select,button{padding:10px;border:1px solid #d0d5dd;border-radius:8px;max-width:100%}
+:root{--ps-orange:#e87524;--ps-ink:#202124;--ps-muted:#667085;--ps-line:#eaecf0}
+.card{background:#fff;border:1px solid #e7e9ec;border-radius:16px;padding:clamp(16px,3vw,24px);margin:16px 0}
+.muted{color:var(--ps-muted);font-size:13px;line-height:1.6}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+label{display:block;font-weight:600;margin:10px 0 6px}select,button{padding:11px;border:1px solid #d0d5dd;border-radius:9px;max-width:100%;font:inherit}
 select{width:100%}button{cursor:pointer}button:disabled{opacity:.55;cursor:wait}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
-.metric{border:1px solid #eaecf0;border-radius:10px;padding:12px}.metric strong{font-size:24px;display:block}
-.item{border:1px solid #eaecf0;border-radius:10px;padding:12px;margin:9px 0}.item h3{font-size:15px;margin:0 0 6px}
+.metric{border:1px solid var(--ps-line);border-radius:12px;padding:13px}.metric strong{font-size:24px;display:block}
+.item{border:1px solid var(--ps-line);border-radius:12px;padding:13px;margin:10px 0}.item h3{font-size:15px;margin:0 0 6px}
 .good{color:#027a48}.warn{color:#b54708}.bad{color:#b42318}
-@media(max-width:600px){.row button{flex:1 1 100%;min-height:44px}}
+.ps-back{display:inline-flex;align-items:center;gap:8px;color:#475467;text-decoration:none;font-weight:650;padding:9px 0;margin:0 0 8px}
+.ps-back:hover{color:var(--ps-orange)}.ps-back-icon{display:grid;place-items:center;width:34px;height:34px;border:1px solid #eaecf0;border-radius:50%;font-size:20px;background:#fff}
+.ps-hero{background:linear-gradient(135deg,#fff 0%,#fff7f0 58%,#fff 100%);border:1px solid #f2c9aa}
+.ps-kicker{color:#b45309;font-size:12px;font-weight:750;letter-spacing:.06em}
+.ps-hero h1{font-size:clamp(27px,5vw,40px);line-height:1.12;margin:10px 0 12px;color:var(--ps-ink)}
+.ps-lead{font-size:16px;line-height:1.65;color:#475467;max-width:800px}
+.ps-explain{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:11px;margin:20px 0}
+.ps-explain>div{background:#fff;border:1px solid #f1e3d8;border-radius:12px;padding:13px;line-height:1.5}
+.ps-explain strong{display:block;margin-bottom:4px}
+.ps-cta{background:var(--ps-orange);color:#fff;border:0;font-weight:700;min-height:46px;padding:12px 18px;border-radius:10px}
+.ps-cta:hover{background:#cf641b}
+.ps-disclaimer{font-size:12px;line-height:1.55;color:#667085;margin:14px 0 0}
+@media(max-width:600px){.row button{flex:1 1 100%;min-height:46px}.ps-back{min-height:44px}}
 </style>
 </head>
 <body><main class="wrap">
-<h1>Central de Desempenho &amp; PageSpeed</h1>\n<p><a class="row" href="/corrections-center.html"><strong>✓ Abrir Central de Correções — ver problemas e preparar correções em lote</strong></a></p>
-<p class="muted">Diagnóstico técnico usando a API oficial Google PageSpeed Insights (Lighthouse). Começamos pelos dois blogs-piloto. A análise é somente leitura: nenhuma publicação, tema, anúncio, URL ou configuração será alterada.</p>
+<a class="ps-back" href="/settings.html" aria-label="Voltar às configurações"><span class="ps-back-icon" aria-hidden="true">←</span> Voltar às configurações</a>
+<section class="card ps-hero" aria-labelledby="pageSpeedTitle">
+<div class="ps-kicker">BLOGGER SEO INTELLIGENCE · DESEMPENHO E VISIBILIDADE</div>
+<h1 id="pageSpeedTitle">Multiplique o potencial de visualizações dos seus artigos e páginas no Google!</h1>
+<p class="ps-lead">Nossa inteligência verifica o que pode estar dificultando a experiência dos visitantes e a qualidade técnica das suas páginas. Você acompanha tudo em uma área só: análise do blog inteiro, explicações simples, soluções e validação dos resultados.</p>
+<div class="ps-explain">
+<div><strong>⚡ Páginas mais rápidas</strong>Identifique oportunidades para melhorar o carregamento.</div>
+<div><strong>📱 Melhor experiência</strong>Verifique a navegação em celulares e computadores.</div>
+<div><strong>⌕ Preparação para buscas</strong>Encontre problemas técnicos que podem atrapalhar a compreensão das páginas.</div>
+<div><strong>✦ Ajuda inteligente</strong>Veja o que pode ser corrigido automaticamente e o que precisa de orientação.</div>
+</div>
+<p class="ps-disclaimer">A pontuação mostrada vem da API oficial Google PageSpeed Insights. Melhorias podem aumentar as oportunidades de visibilidade, mas não garantem indexação, posições ou visualizações.</p>
+</section>
 <section class="card">
-<h2>Executar diagnóstico</h2>
+<h2>Escolha o blog para analisar</h2>
+<p class="muted">Vamos considerar todos os artigos e páginas publicados do blog selecionado. A plataforma analisa cada URL individualmente e também procura problemas que se repetem no tema.</p>
 <label for="blogSelect">Blog</label><select id="blogSelect"><option value="">Carregando blogs…</option></select>
-<label for="urlSelect">Artigo ou página publicado</label><select id="urlSelect"><option value="">Selecione um blog</option></select>
-<div class="row"><button id="mobileRun" type="button">Analisar celular</button><button id="desktopRun" type="button">Analisar computador</button></div>
+<label for="urlSelect">Análise individual (opcional)</label><select id="urlSelect"><option value="">Selecione um blog</option></select>
+<div class="row"><button id="mobileRun" type="button">Analisar esta página no celular</button><button id="desktopRun" type="button">Analisar esta página no computador</button></div>
 <p id="status" class="muted" role="status" aria-live="polite">Carregando catálogo…</p>
-<p class="muted">Limite preventivo: até 2 análises por usuário por minuto. A API pode aplicar cotas próprias. Não é necessária chave para a primeira integração; se a cota pública ficar limitada, podemos configurar uma chave gratuita do Google Cloud sem habilitar faturamento.</p>
 </section>
 <section class="card">
-<h2>Resultado do diagnóstico</h2>
-<div id="result"><p class="muted">Selecione uma URL e execute a análise.</p></div>
+<h2>Resultados e oportunidades de melhoria</h2>
+<div id="result"><p class="muted">Selecione uma URL para consultar o diagnóstico oficial.</p></div>
 </section>
-<section class="card">
-<h2>Como as correções serão tratadas</h2>
-<p class="muted">Esta primeira entrega mede e organiza evidências. A próxima etapa transforma cada achado em uma proposta de correção, verifica compatibilidade com Blogger e AdSense, cria backup e prévia e só publica depois de aprovação. Não vamos remover anúncios, alterar scripts de monetização ou modificar o tema automaticamente para perseguir uma pontuação.</p>
-</section>
-<p><a href="/indexing.html">Voltar à Central de Indexação</a> · <a href="/settings.html">Configurações</a></p>
+<p><a href="/settings.html">← Voltar às configurações</a></p>
 </main>
 <script src="/performance.js" defer></script><script src="/blogger-shell.js" defer></script>
 </body></html>
