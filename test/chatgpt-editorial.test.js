@@ -21,7 +21,8 @@ test('builds a ChatGPT prompt with editorial choices and mandatory MCP gate', ()
   assert.match(result.prompt_for_chatgpt, /brief\.relevant_documents/);
   assert.match(result.prompt_for_chatgpt, /brief\.occupied_topics/);
   assert.match(result.prompt_for_chatgpt, /brief\.cannibalization_findings/);
-  assert.match(result.prompt_for_chatgpt, /do not expect a related_documents field/);
+  assert.doesNotMatch(result.prompt_for_chatgpt, /related_documents/);
+  assert.match(result.prompt_for_chatgpt, /total_documents/);
   assert.match(result.prompt_for_chatgpt, /PROMPT FINAL PARA CLAUDE/);
   assert.match(result.prompt_for_chatgpt, /saved global CSS and JavaScript/);
   assert.match(result.prompt_for_chatgpt, /2026-12-09/);
