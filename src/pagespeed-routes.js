@@ -6,7 +6,7 @@ import { buildPageSpeedBatchItems, aggregatePageSpeedReports } from './pagespeed
 const recentRuns = new Map();
 
 function hostOf(value) {
-  try { return new URL(String(value || '')).hostname.toLowerCase().replace(/^www\\./, ''); }
+  try { return new URL(String(value || '')).hostname.toLowerCase().replace(/^www\./, ''); }
   catch { return ''; }
 }
 function belongsToBlog(value, blogUrl) {
