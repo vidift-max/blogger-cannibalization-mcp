@@ -114,3 +114,73 @@ test('PageSpeed catalog returns more than 500 eligible articles and pages', asyn
     }
   });
 });
+
+
+test('PageSpeed batch recovery returns the latest batch only for the signed-in user selected blog', async () => {
+  const calls = [];
+  const query = async (sql, values = []) => {
+    calls.push({ sql, values });
+    if (sql.includes('SELECT b.id,b.url FROM blogs')) {
+      return { rowCount: 1, rows: [{ id: 12, url: 'https://owned.example/' }] };
+    }
+    if (sql.includes('SELECT id FROM pagespeed_batches')) {
+      return { rowCount: 1, rows: [{ id: 92 }] };
+    }
+    if (sql.includes('FROM pagespeed_batches b')) {
+      return { rowCount: 1, rows: [{
+        id: 92, blog_id: 12, status: 'running', total_items: 8,
+        completed_items: 3, failed_items: 0, pending_items: 4, running_items: 1,
+        created_at: '2026-12-15T00:00:00.000Z', updated_at: '2026-12-15T00:05:00.000Z'
+      }] };
+    }
+    throw new Error('Unexpected query in test: ' + sql.slice(0, 100));
+  };
+  await withServer({
+    query,
+    run: async baseUrl => {
+      const response = await fetch(baseUrl + '/integrations/pagespeed/batches?blogId=12');
+      const body = await response.json();
+      assert.equal(response.status, 200);
+      assert.equal(body.batch.id, 92);
+      assert.equal(body.batch.pending, 4);
+      assert.equal(body.batch.running, 1);
+    }
+  });
+  assert.deepEqual(calls[0].values, ['12', 7]);
+  assert.deepEqual(calls[1].values, [7, '12']);
+  assert.deepEqual(calls[2].values, [92, 7]);
+});
+
+test('PageSpeed batch recovery does not expose batches for an unselected blog', async () => {
+  const calls = [];
+  const query = async (sql, values = []) => {
+    calls.push(sql);
+    if (sql.includes('SELECT b.id,b.url FROM blogs')) return { rowCount: 0, rows: [] };
+    throw new Error('Batch lookup must not run for an unowned blog');
+  };
+  await withServer({
+    query,
+    run: async baseUrl => {
+      const response = await fetch(baseUrl + '/integrations/pagespeed/batches?blogId=999');
+      assert.equal(response.status, 404);
+      assert.equal((await response.json()).error, 'selected_blog_not_found');
+    }
+  });
+  assert.equal(calls.length, 1);
+});
+
+test('PageSpeed batch recovery returns null when a selected blog has no saved audit yet', async () => {
+  const query = async sql => {
+    if (sql.includes('SELECT b.id,b.url FROM blogs')) return { rowCount: 1, rows: [{ id: 12, url: 'https://owned.example/' }] };
+    if (sql.includes('SELECT id FROM pagespeed_batches')) return { rowCount: 0, rows: [] };
+    throw new Error('Unexpected query in test: ' + sql.slice(0, 100));
+  };
+  await withServer({
+    query,
+    run: async baseUrl => {
+      const response = await fetch(baseUrl + '/integrations/pagespeed/batches?blogId=12');
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.json(), { batch: null });
+    }
+  });
+});
