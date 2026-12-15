@@ -1,3 +1,5 @@
+import { EDITORIAL_MCP_SCOPES, EDITORIAL_MCP_REFRESH_SCOPE } from './editorial-mcp-oauth-primitives.js';
+
 export function buildEditorialMcpMetadata(resourceUrl) {
   let resource;
   try { resource = new URL(resourceUrl); } catch { throw new Error('invalid_editorial_mcp_resource_url'); }
@@ -17,14 +19,14 @@ export function buildEditorialMcpMetadata(resourceUrl) {
     token_endpoint_auth_methods_supported: ['none'],
     revocation_endpoint_auth_methods_supported: ['none'],
     code_challenge_methods_supported: ['S256'],
-    scopes_supported: ['editorial:catalog:read', 'editorial:sync:read'],
+    scopes_supported: [...EDITORIAL_MCP_SCOPES, EDITORIAL_MCP_REFRESH_SCOPE],
     authorization_response_iss_parameter_supported: false
   };
   const protectedResource = {
     resource: resource.toString(),
     authorization_servers: [origin],
     bearer_methods_supported: ['header'],
-    scopes_supported: ['editorial:catalog:read', 'editorial:sync:read']
+    scopes_supported: [...EDITORIAL_MCP_SCOPES]
   };
   return Object.freeze({
     authorizationServer: Object.freeze(authorizationServer),
