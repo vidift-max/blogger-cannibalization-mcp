@@ -44,7 +44,7 @@ function indexRecords(records, type) {
   return { index, duplicates };
 }
 
-function compareType(oldRecords, currentRecords, type) {
+function compareType(oldRecords, currentRecords, type, currentComplete = false) {
   if (oldRecords === null || currentRecords === null) {
     return {
       oldCount: oldRecords === null ? null : oldRecords.length,
@@ -52,7 +52,7 @@ function compareType(oldRecords, currentRecords, type) {
       unchanged: [], missing: [], added: [], divergent: [],
       duplicateIds: { old: [], current: [] },
       oldCoverage: oldRecords === null ? 'unknown' : 'present',
-      currentCoverage: currentRecords === null ? 'missing' : 'present'
+      currentCoverage: currentRecords === null ? 'missing' : (currentComplete ? 'present' : 'incomplete')
     };
   }
   const oldSide = indexRecords(oldRecords, type);
@@ -63,7 +63,7 @@ function compareType(oldRecords, currentRecords, type) {
   const unchanged = [];
   for (const [id, oldRecord] of oldSide.index) {
     const current = currentSide.index.get(id);
-    if (!current) missing.push(id);
+    if (!current && currentComplete) missing.push(id);
     else if (current.hash !== oldRecord.hash) divergent.push(id);
     else unchanged.push(id);
   }
@@ -122,7 +122,8 @@ export function compareBloggerBackupRecords({
       types[type] = compareType(
         oldBlog ? (oldBlog[type] ?? []) : null,
         currentBlog ? (currentBlog[type] ?? []) : null,
-        type
+        type,
+        currentManifestComplete === true && currentBlog?.complete === true
       );
     }
     return {
@@ -137,7 +138,7 @@ export function compareBloggerBackupRecords({
   });
   const totals = Object.fromEntries(TYPES.map(type => [type, {
     oldCount: 0, newCount: 0, unchanged: 0, missing: 0, added: 0, divergent: 0,
-    unknownOldBlogs: 0, missingCurrentBlogs: 0,
+    unknownOldBlogs: 0, missingCurrentBlogs: 0, incompleteCurrentBlogs: 0,
     duplicateIds: { old: 0, current: 0 }
   }]));
   for (const blog of blogs) {
@@ -150,6 +151,7 @@ export function compareBloggerBackupRecords({
       for (const key of ['unchanged', 'missing', 'added', 'divergent']) total[key] += item[key].length;
       if (item.oldCoverage === 'unknown') total.unknownOldBlogs += 1;
       if (item.currentCoverage === 'missing') total.missingCurrentBlogs += 1;
+      if (item.currentCoverage === 'incomplete') total.incompleteCurrentBlogs += 1;
       total.duplicateIds.old += item.duplicateIds.old.length;
       total.duplicateIds.current += item.duplicateIds.current.length;
     }
