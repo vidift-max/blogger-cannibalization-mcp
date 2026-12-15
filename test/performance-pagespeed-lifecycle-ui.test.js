@@ -18,7 +18,8 @@ test('PageSpeed workspace can cancel only a scheduled job and refresh its status
 });
 
 test('PageSpeed workspace recognizes the processor applied terminal state before offering restore', () => {
-  assert.match(source, /latest\.status==='applied'/);\n  assert.match(source, /latest&&latest\.status!=='cancelled'/, 'only a cancelled job may be scheduled again; blocked or uncertain jobs stay closed');
+  assert.match(source, /latest\.status==='applied'/);
+  assert.match(source, /latest&&latest\.status!=='cancelled'/, 'only a cancelled job may be scheduled again; blocked or uncertain jobs stay closed');
   assert.match(source, /\/api\/page-proposals\//);
   assert.match(source, /\/api\/proposals\//);
   assert.match(source, /\/restore/);
