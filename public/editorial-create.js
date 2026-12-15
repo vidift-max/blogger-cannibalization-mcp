@@ -65,14 +65,14 @@
     try {
       await navigator.clipboard.writeText(link.href);
       $('copyEditorialMcpEndpoint').textContent = 'Copiado';
-      if ($('editorialMcpStatus')) $('editorialMcpStatus').textContent = 'Endereço copiado. Abra o ChatGPT, cole-o na conversa e siga as instruções de conexão MCP.';
+      if ($('editorialMcpStatus')) $('editorialMcpStatus').textContent = 'Endereço copiado. No ChatGPT web, use Plugins → + → Adicionar servidor MCP personalizado e cole no campo de URL; depois conclua a autorização OAuth.';
     } catch {
       const range = document.createRange();
       range.selectNodeContents(link);
       const selection = window.getSelection();
       selection.removeAllRanges();
       selection.addRange(range);
-      if ($('editorialMcpStatus')) $('editorialMcpStatus').textContent = 'Selecione o endereço acima e use Copiar no menu do tablet; depois cole-o na conversa do ChatGPT.';
+      if ($('editorialMcpStatus')) $('editorialMcpStatus').textContent = 'Selecione o endereço acima e use Copiar no menu do tablet; depois cole-o no campo de URL ao adicionar um servidor MCP personalizado no ChatGPT web, se sua conta oferecer esse recurso.';
     }
   });
   const csrf = () => {
