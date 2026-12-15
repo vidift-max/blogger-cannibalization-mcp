@@ -64,7 +64,7 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
          UNION ALL
          SELECT url,title,'page' AS content_type FROM pages
          WHERE user_id=$1 AND blog_id=$2 AND availability_status='available'
-         ORDER BY title LIMIT 500`,
+         ORDER BY title`,
         [req.user.id, selected.id]
       );
       const urls = catalog.rows.filter(row => isPageSpeedUrlForBlog(row.url, selected.url) && normalizePageSpeedUrl(row.url))
