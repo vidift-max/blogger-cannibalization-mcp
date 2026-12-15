@@ -42,7 +42,8 @@ test('does not interpret a missing old or current blog as an empty content colle
     registeredBlogs: [
       { bloggerBlogId: '101', name: 'Old-only blog' },
       { bloggerBlogId: '202', name: 'Current blog' }
-    ]
+    ],
+    currentManifestComplete: true
   });
   const oldOnly = result.blogs.find(blog => blog.bloggerBlogId === '101');
   const currentOnly = result.blogs.find(blog => blog.bloggerBlogId === '202');
