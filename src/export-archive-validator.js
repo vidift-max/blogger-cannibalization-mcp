@@ -49,7 +49,13 @@ function validateManifest(manifest) {
       new Set(manifest.tables).size !== manifest.tables.length) {
     throw new Error('export_manifest_tables_missing');
   }
-  if (['oauth_tokens', 'user_sessions', 'schema_migrations'].some(name => manifest.tables.includes(name))) {
+  const excludedCredentialTables = [
+    'oauth_tokens', 'user_sessions', 'schema_migrations',
+    'editorial_mcp_access_tokens', 'editorial_mcp_refresh_tokens',
+    'editorial_mcp_authorization_codes', 'editorial_mcp_authorization_requests',
+    'editorial_mcp_clients'
+  ];
+  if (excludedCredentialTables.some(name => manifest.tables.includes(name))) {
     throw new Error('export_contains_excluded_table');
   }
   const source = manifest.source;
