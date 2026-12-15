@@ -20,6 +20,10 @@ test('database export scopes every table to the authenticated owner', () => {
   assert.ok(source.includes("correction_batch_items: 'SELECT * FROM correction_batch_items WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3'"));
 });
 
+test('export manifest explicitly identifies the tenant-scoped data-only backup scope', () => {
+  assert.ok(source.includes("export_scope: 'authorized_user_application_data_only'"));
+});
+
 test('database export excludes credentials and uses a consistent read-only snapshot', () => {
   assert.ok(source.includes('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY'));
   assert.ok(source.includes("oauth_tokens: 'Google OAuth tokens are intentionally omitted"));
@@ -98,6 +102,7 @@ function fixtureEntries({ table = 'blogs', checksumOverride, rowValue = { id: 1,
       format: 'blogger-database-export',
       version: 1,
       tables: [table],
+      export_scope: 'authorized_user_application_data_only',
       source: {
         database_name: 'fixture_db',
         postgres_version: '18.6',
