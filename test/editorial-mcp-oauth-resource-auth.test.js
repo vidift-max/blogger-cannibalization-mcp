@@ -41,7 +41,7 @@ test('advertises metadata and invalid_token for grants that fail validation', as
   await middleware({ headers: { authorization: 'Bearer ' + 'B'.repeat(43) } }, res, () => assert.fail('next must not run'));
   assert.equal(res.statusCode, 401);
   assert.equal(res.body.error, 'invalid_token');
-  assert.equal(res.headers['WWW-Authenticate'], 'Bearer error="invalid_token" resource_metadata="https://example.test/.well-known/oauth-protected-resource/mcp"');
+  assert.equal(res.headers['WWW-Authenticate'], 'Bearer error="invalid_token", resource_metadata="https://example.test/.well-known/oauth-protected-resource/mcp"');
 });
 
 test('binds immutable user and one Blogger exclusively from the validated OAuth grant', async () => {
