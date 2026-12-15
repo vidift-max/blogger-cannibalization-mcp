@@ -211,7 +211,93 @@
               const type=preview.documentType;
               const proposalEndpoint=type==='page'?'/api/pages/'+encodeURIComponent(preview.page.id)+'/proposals':'/api/posts/'+encodeURIComponent(preview.article.id)+'/proposals';
               const saved=await jsonFetch(proposalEndpoint,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':csrfToken()},body:JSON.stringify({html:editor.value})});
-              saveStatus.textContent='Proposta '+saved.proposal.id+' salva com backup. A publicação continua pendente de aprovação individual.';
+              const proposalId=String(saved.proposal.id);
+              saveStatus.textContent='Proposta '+proposalId+' salva com backup SHA-256. Nada foi publicado.';
+              const lifecycle=document.createElement('section');
+              lifecycle.className='card';
+              const lifecycleHeading=document.createElement('h3');
+              lifecycleHeading.textContent='Aprovação e segurança da proposta';
+              const lifecycleStatus=document.createElement('p');
+              lifecycleStatus.className='muted';
+              lifecycleStatus.setAttribute('role','status');
+              const lifecycleActions=document.createElement('div');
+              lifecycleActions.className='row';
+              const scheduleButton=document.createElement('button');
+              scheduleButton.type='button';
+              scheduleButton.textContent='Aprovar e agendar para daqui a 5 minutos';
+              const refreshButton=document.createElement('button');
+              refreshButton.type='button';
+              refreshButton.textContent='Atualizar situação';
+              const cancelButton=document.createElement('button');
+              cancelButton.type='button';
+              cancelButton.textContent='Cancelar agendamento';
+              cancelButton.hidden=true;
+              const restoreButton=document.createElement('button');
+              restoreButton.type='button';
+              restoreButton.textContent='Restaurar versão original';
+              restoreButton.hidden=true;
+              lifecycleActions.append(scheduleButton,refreshButton,cancelButton,restoreButton);
+              lifecycle.append(lifecycleHeading,lifecycleStatus,lifecycleActions);
+              actions.appendChild(lifecycle);
+              const documentId=String(type==='page'?preview.page.id:preview.article.id);
+              const documentType=type==='page'?'page':'article';
+              const apiRoot='/api/auto-apply';
+              async function refreshLifecycle(){
+                lifecycleStatus.textContent='Consultando a fila segura…';
+                try{
+                  const state=await jsonFetch(apiRoot+'/?documentType='+encodeURIComponent(documentType)+'&documentId='+encodeURIComponent(documentId));
+                  const jobs=Array.isArray(state.jobs)?state.jobs:[];
+                  const latest=jobs[0];
+                  scheduleButton.hidden=Boolean(latest&&['scheduled','running','completed'].includes(latest.status));
+                  cancelButton.hidden=!(latest&&latest.status==='scheduled');
+                  restoreButton.hidden=!(latest&&latest.status==='completed');
+                  if(!latest){
+                    lifecycleStatus.textContent='Proposta salva e backup íntegro. A publicação ainda não foi autorizada. Use o botão de aprovação somente quando quiser iniciar a contagem de cinco minutos.';
+                  }else{
+                    lifecycleStatus.textContent='Situação da fila: '+latest.status+'. Agendamento: '+(latest.due_at?new Date(latest.due_at).toLocaleString():'não informado')+'.';
+                  }
+                }catch(error){
+                  lifecycleStatus.textContent='Não foi possível consultar a situação: '+error.message;
+                }
+              }
+              scheduleButton.addEventListener('click',async()=>{
+                if(!confirm('Aprovar esta proposta individual? Se confirmar, o sistema poderá enviar a correção ao Blogger após cinco minutos, depois de conferir novamente o conteúdo e o backup. Você poderá cancelar enquanto o trabalho ainda estiver aguardando.'))return;
+                scheduleButton.disabled=true;
+                try{
+                  const result=await jsonFetch(apiRoot+'/'+encodeURIComponent(documentType)+'/'+encodeURIComponent(proposalId)+'/schedule',{
+                    method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':csrfToken()},
+                    body:JSON.stringify({documentId})
+                  });
+                  lifecycleStatus.textContent=result.message||'Aprovação registrada. O processamento está agendado para cinco minutos.';
+                  await refreshLifecycle();
+                }catch(error){lifecycleStatus.textContent='Agendamento recusado: '+error.message;}
+                finally{scheduleButton.disabled=false;}
+              });
+              cancelButton.addEventListener('click',async()=>{
+                if(!confirm('Cancelar o agendamento desta correção?'))return;
+                cancelButton.disabled=true;
+                try{
+                  const state=await jsonFetch(apiRoot+'/?documentType='+encodeURIComponent(documentType)+'&documentId='+encodeURIComponent(documentId));
+                  const job=Array.isArray(state.jobs)?state.jobs[0]:null;
+                  if(!job||job.status!=='scheduled')throw new Error('O trabalho já não está aguardando e não pode ser cancelado.');
+                  await jsonFetch(apiRoot+'/'+encodeURIComponent(job.id)+'/cancel',{method:'POST',headers:{'X-CSRF-Token':csrfToken()}});
+                  lifecycleStatus.textContent='Agendamento cancelado. Nenhuma nova escrita será iniciada por este trabalho.';
+                  await refreshLifecycle();
+                }catch(error){lifecycleStatus.textContent='Não foi possível cancelar: '+error.message;await refreshLifecycle();}
+                finally{cancelButton.disabled=false;}
+              });
+              restoreButton.addEventListener('click',async()=>{
+                if(!confirm('Restaurar o HTML original deste backup? Isso fará uma escrita no Blogger e só deve ser usado depois de confirmar que a proposta foi aplicada.'))return;
+                restoreButton.disabled=true;
+                try{
+                  const endpoint=documentType==='page'?'/api/page-proposals/':'/api/proposals/';
+                  const result=await jsonFetch(endpoint+encodeURIComponent(proposalId)+'/restore',{method:'POST',headers:{'X-CSRF-Token':csrfToken()}});
+                  lifecycleStatus.textContent=result.verified||result.restoredBackupId?'Versão original restaurada e verificada.':'Solicitação de restauração concluída; confira a resposta antes de continuar.';
+                  restoreButton.hidden=true;
+                }catch(error){lifecycleStatus.textContent='Restauração bloqueada ou não concluída: '+error.message;restoreButton.disabled=false;}
+              });
+              refreshButton.addEventListener('click',refreshLifecycle);
+              await refreshLifecycle();
             }catch(error){saveStatus.textContent='Não foi possível salvar a proposta: '+error.message;saveButton.disabled=false;}
           });
         }catch(error){previewStatus.textContent='Prévia bloqueada: '+error.message;}
