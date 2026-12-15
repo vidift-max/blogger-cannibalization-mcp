@@ -1,13 +1,13 @@
 {
   "name": "blogger-cannibalization-mcp",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Servidor MCP somente-leitura: feed público Blogger → índice SQLite → análise de canibalização para ChatGPT",
   "type": "module",
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",
     "smoke": "node scripts/smoke.js",
-    "test": "node --test test/parser.test.js test/analysis.test.js",
+    "test": "node --test test/parser.test.js test/analysis.test.js test/http-security.test.js",
     "test:live": "RUN_LIVE=1 node --test test/feed.test.js"
   },
   "engines": { "node": ">=20" },
