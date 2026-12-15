@@ -85,6 +85,7 @@ test('settings reports MCP readiness without exposing credentials', async () => 
   assert.ok(script.includes('/oauth/settings'));
   assert.ok(script.includes('loadMcpSettings'));
   assert.ok(script.includes('authorization.scopes_supported'));
+  assert.ok(script.includes("authorization.scopes_supported?.includes('offline_access')"));
   assert.ok(!script.includes('/mcp/health'));
   assert.ok(!script.includes('data.configured'));
   assert.ok(!script.includes('MCP_EDITORIAL_TOKEN'));

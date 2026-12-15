@@ -11,7 +11,7 @@ const base = {
   redirectUri: 'https://client.example/callback',
   codeChallenge: challenge,
   codeChallengeMethod: 'S256',
-  scope: 'editorial:catalog:read editorial:sync:read',
+  scope: 'editorial:catalog:read editorial:sync:read offline_access',
   resource: 'https://blogger-cannibalization-ai.onrender.com/mcp',
   expectedResource: 'https://blogger-cannibalization-ai.onrender.com/mcp'
 };
@@ -35,6 +35,7 @@ test('consent request stores only transaction hash and requires enabled external
   assert.notEqual(calls[1].values[0], created.transaction);
   assert.equal(calls[1].values[1], base.userId);
   assert.equal(calls[1].values[2], sessionHash);
+  assert.equal(calls[1].values[6], 'editorial:catalog:read editorial:sync:read offline_access');
 });
 
 test('consent request rejects disabled setting, unsafe redirect, resource and PKCE', async () => {

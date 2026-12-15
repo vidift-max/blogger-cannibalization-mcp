@@ -5,6 +5,7 @@ export const EDITORIAL_MCP_SCOPES = Object.freeze([
   'editorial:catalog:read',
   'editorial:sync:read'
 ]);
+export const EDITORIAL_MCP_REFRESH_SCOPE = 'offline_access';
 
 export const EDITORIAL_MCP_ACCESS_TOKEN_TTL_SECONDS = 10 * 60;
 export const EDITORIAL_MCP_REFRESH_TOKEN_TTL_SECONDS = 30 * 24 * 60 * 60;
@@ -18,9 +19,11 @@ export function normalizeEditorialMcpScopes(value) {
     ? value.flatMap(item => String(item).trim().split(/\s+/))
     : String(value || '').trim().split(/\s+/);
   const scopes = [...new Set(requested.filter(Boolean))];
-  if (!scopes.length || scopes.some(scope => !EDITORIAL_MCP_SCOPES.includes(scope))) {
-    throw new Error('invalid_scope');
-  }
+  const hasEditorialScope = scopes.some(scope => EDITORIAL_MCP_SCOPES.includes(scope));
+  const hasOnlySupportedScopes = scopes.every(scope =>
+    EDITORIAL_MCP_SCOPES.includes(scope) || scope === EDITORIAL_MCP_REFRESH_SCOPE
+  );
+  if (!hasEditorialScope || !hasOnlySupportedScopes) throw new Error('invalid_scope');
   return scopes.sort();
 }
 

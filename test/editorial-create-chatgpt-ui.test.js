@@ -25,6 +25,7 @@ test('editorial creation screen presents ChatGPT research before the Claude brie
   assert.match(html, /Monitoramento automático do feed/);
   assert.match(script, /oauth-authorization-server/);
   assert.match(script, /oauth-protected-resource\/mcp/);
+  assert.match(script, /authorization\.scopes_supported\?\.includes\('offline_access'\)/);
   assert.match(script, /discoveryReady/);
   assert.match(script, /campo de URL ao adicionar um servidor MCP personalizado/);
   assert.match(html, /a documentação não lista o plano Free/i);

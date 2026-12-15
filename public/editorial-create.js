@@ -46,6 +46,7 @@
         authorization.authorization_endpoint &&
         authorization.token_endpoint &&
         authorization.registration_endpoint &&
+        authorization.scopes_supported?.includes('offline_access') &&
         requiredScopes.every(scope => authorization.scopes_supported?.includes(scope)) &&
         resource.resource === window.location.origin + '/mcp' &&
         resource.authorization_servers?.includes(authorization.issuer) &&

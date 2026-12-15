@@ -21,6 +21,13 @@ test('MCP OAuth exposes only the two read-only editorial scopes', () => {
   assert.deepEqual(normalizeEditorialMcpScopes(
     'editorial:sync:read editorial:catalog:read editorial:catalog:read'
   ), ['editorial:catalog:read', 'editorial:sync:read']);
+  assert.deepEqual(normalizeEditorialMcpScopes(
+    'offline_access editorial:catalog:read'
+  ), ['editorial:catalog:read', 'offline_access']);
+  assert.deepEqual(normalizeEditorialMcpScopes(
+    'editorial:sync:read offline_access editorial:catalog:read'
+  ), ['editorial:catalog:read', 'editorial:sync:read', 'offline_access']);
+  assert.throws(() => normalizeEditorialMcpScopes('offline_access'));
   assert.throws(() => normalizeEditorialMcpScopes('publish edit'));
   assert.throws(() => normalizeEditorialMcpScopes(''));
 });
