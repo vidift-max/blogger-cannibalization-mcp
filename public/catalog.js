@@ -201,7 +201,10 @@
         ...(forceGa4Refresh ? { refreshGa4: '1' } : {})
       });
       forceGa4Refresh = false;
+      const issueStatesRequest=api('/blogs/'+encodeURIComponent(blogId)+'/issues').then(data=>({data})).catch(error=>({error}));
       const result = await api('/catalog?' + params.toString());
+      const issueStatesResult=await issueStatesRequest;
+      const issueStates=issueStatesResult.data?.issues||[];
       $('items').replaceChildren();
       if (!result.items.length) {
         const row = document.createElement('tr');
@@ -242,6 +245,28 @@
             const title = document.createElement('span');
             title.textContent = item.title || 'Sem título';
             titleWrap.appendChild(title);
+          }
+          const documentType=type==='pages'?'page':'article';
+          const documentIssues=issueStates.filter(issue=>issue.document_type===documentType&&String(issue.document_id)===String(item.id));
+          const pendingIssue=documentIssues.find(issue=>issue.state==='pending');
+          const verifiedIssue=pendingIssue?null:documentIssues.find(issue=>issue.state==='resolved'&&Boolean(issue.verified_at));
+          const visibleIssue=pendingIssue||verifiedIssue;
+          if(visibleIssue&&window.BloggerIssueVisuals){
+            const resolved=Boolean(verifiedIssue);
+            const correctionUrl=documentType==='page'
+              ?'/page-corrections.html?blogId='+encodeURIComponent(blogId)+'&pageId='+encodeURIComponent(item.id)+'#loadPage'
+              :'/professional-audit.html?blogId='+encodeURIComponent(blogId)+'&contentType=article&postId='+encodeURIComponent(item.id)+'&postUrl='+encodeURIComponent(item.url||'')+'#correction-tools-article-'+encodeURIComponent(item.id);
+            window.BloggerIssueVisuals.mark(titleWrap,{
+              id:'catalog-issue:'+documentType+':'+item.id,
+              state:resolved?'resolved':'pending',
+              label:resolved?'Problema corrigido e verificado':'Problema editorial pendente',
+              title:visibleIssue.title||visibleIssue.issue_code||'Alerta editorial',
+              reason:resolved?'A auditoria posterior registrou este problema como resolvido.':'Este documento possui alerta editorial pendente. Abra os detalhes para revisar a evidência.',
+              action:resolved?'Nenhuma ação pendente para este alerta.':'Revise a evidência e prepare uma proposta antes de autorizar qualquer alteração.',
+              url:item.url,
+              correctionUrl,
+              correctionLabel:'Abrir correção deste documento'
+            });
           }
           titleCell.appendChild(titleWrap);
           const viewsCell = document.createElement('td');
@@ -287,7 +312,7 @@
         (result.total ? offset + 1 : 0) + '–' + (offset + result.items.length);
       $('previous').disabled = offset === 0;
       $('next').disabled = !result.hasMore;
-      message('Blog: ' + (result.blog.name || 'Selecionado') + ' · Catálogo sincronizado.' + (result.ga4_views_available ? ' Visualizações GA4: últimos 28 dias + total histórico; consulta em ' + formatDate(result.ga4_views_fetched_at) + (result.ga4_views_stale ? ' (cache desatualizado).' : '.') : ' Visualizações GA4 ainda não disponíveis; confira a associação em Configurações.'));
+      message('Blog: ' + (result.blog.name || 'Selecionado') + ' · Catálogo sincronizado.' + (result.ga4_views_available ? ' Visualizações GA4: últimos 28 dias + total histórico; consulta em ' + formatDate(result.ga4_views_fetched_at) + (result.ga4_views_stale ? ' (cache desatualizado).' : '.') : ' Visualizações GA4 ainda não disponíveis; confira a associação em Configurações.') + (issueStatesResult.error ? ' Alertas editoriais indisponíveis nesta atualização: '+issueStatesResult.error.message+'.' : issueStatesResult.data?.truncated ? ' Histórico de alertas limitado aos 5.000 registros mais recentes.' : ''));
     } catch (error) {
       message(error.message, true);
       $('items').replaceChildren();
@@ -349,8 +374,9 @@
     const blogId = $('blogSelect').value;
     if (!blogId) { status.textContent = 'Selecione um blog antes de executar a auditoria.'; return; }
     button.disabled = true;
-    status.textContent = type==='pages' ? 'Examinando as páginas estáticas conforme sua função: institucionais, contato, políticas, termos e páginas informativas…' : 'Examinando os artigos: estrutura editorial, SEO, conteúdo e oportunidades de melhoria…';
+    status.textContent = 'Sincronizando o blog ativo diretamente do Blogger e executando a auditoria segura…';
     try {
+      // The API endpoint enforces a fresh complete Blogger sync for every client.
       await api('/audit/on-page', { method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({blogId,contentType:type==='pages'?'page':'article'}) });
       status.textContent = 'Auditoria concluída. Abrindo o relatório específico…';
       window.location.assign('/professional-audit.html?blogId='+encodeURIComponent(blogId)+'&contentType='+(type==='pages'?'page':'article'));

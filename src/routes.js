@@ -15,6 +15,7 @@ import {
 } from './security.js';
 import {
   BLOGGER_SCOPE,
+  BLOGGER_READONLY_SCOPE,
   oauthClient,
   listBlogs,
   listPosts,
@@ -49,6 +50,8 @@ import { validateGlobalEditorialAssets, renderEditorialDesignTokens, buildEditor
 import { buildChatGptEditorialPrompt } from './chatgpt-editorial.js';
 import { extractEditorialArchitecture, extractEmbeddedEditorialAssets } from './editorial-html-architecture.js';
 import { createAutoApplyQueueRouter } from './auto-apply-queue.js';
+import { mergeOAuthScopes, hasBloggerReadScope, hasBloggerWriteScope } from './blogger-oauth-scopes.js';
+import { createBloggerWriteOAuthState, verifyBloggerWriteOAuthState } from './blogger-oauth-state.js';
 
 export const router = express.Router();
 router.use('/auto-apply', createAutoApplyQueueRouter({ query, currentUser, requireCsrf }));
@@ -65,6 +68,15 @@ function createOAuthState() {
 }
 
 const ANALYTICS_READONLY_SCOPE = 'https://www.googleapis.com/auth/analytics.readonly';
+
+function createBloggerWriteState(userId, sessionHash) {
+  return createBloggerWriteOAuthState({
+    userId,
+    sessionHash,
+    key: getTokenEncryptionKey(),
+    nonce: randomToken()
+  });
+}
 
 function createAnalyticsOAuthState(userId, sessionHash) {
   const issuedAt = Date.now().toString();
@@ -169,6 +181,91 @@ async function handleSearchConsoleOAuthCallback(req, res) {
   );
   await audit(state.userId, 'google_search_console_readonly_authorized');
   return res.redirect(state.write ? '/indexing.html?gsc=write_connected' : '/indexing.html?gsc=connected');
+}
+
+async function handleBloggerWriteOAuthCallback(req, res) {
+  const state = verifyBloggerWriteOAuthState(req.query.state, getTokenEncryptionKey());
+  const sid = req.cookies?.sid;
+  if (!state || !sid || sha256(sid) !== state.sessionHash) {
+    return res.status(400).send('A validação da autorização de escrita do Blogger falhou. Sua conexão atual não foi alterada.');
+  }
+
+  const session = await query(
+    `SELECT u.id,u.google_sub FROM user_sessions s
+     JOIN app_users u ON u.id=s.user_id
+     WHERE s.id_hash=$1 AND s.user_id=$2 AND s.expires_at>now()`,
+    [state.sessionHash, state.userId]
+  );
+  if (!session.rowCount) {
+    return res.status(401).send('Sua sessão expirou. Entre novamente e solicite a permissão de escrita.');
+  }
+
+  // Consume the signed state atomically before exchanging the authorization code.
+  const consumed = await query(
+    `UPDATE oauth_pending_states SET consumed_at=now()
+     WHERE state_hash=$1 AND user_id=$2 AND session_hash=$3
+       AND purpose='blogger_write' AND expires_at>now() AND consumed_at IS NULL
+     RETURNING user_id`,
+    [sha256(req.query.state), state.userId, state.sessionHash]
+  );
+  if (!consumed.rowCount) {
+    return res.status(400).send('Esta autorização já foi usada ou expirou. Solicite uma nova autorização.');
+  }
+
+  if (typeof req.query.error === 'string') {
+    return res.redirect('/settings.html?bloggerWrite=cancelled');
+  }
+  if (typeof req.query.code !== 'string') {
+    return res.status(400).send('O Google não retornou o código de autorização. Nenhuma permissão foi alterada.');
+  }
+
+  const client = oauthClient();
+  const { tokens } = await client.getToken(req.query.code);
+  if (!tokens?.access_token) {
+    return res.redirect('/settings.html?bloggerWrite=failed');
+  }
+  client.setCredentials(tokens);
+  const { data: profile } = await google.oauth2({ version: 'v2', auth: client }).userinfo.get();
+  if (!profile?.id || profile.id !== session.rows[0].google_sub) {
+    return res.status(403).send('A conta Google autorizada não corresponde à conta conectada. Nenhuma credencial foi alterada.');
+  }
+
+  const prior = await query(
+    'SELECT encrypted_refresh_token,scopes FROM oauth_tokens WHERE user_id=$1',
+    [state.userId]
+  );
+  if (!prior.rowCount || !prior.rows[0].encrypted_refresh_token) {
+    return res.status(409).send('A conexão Blogger existente não foi encontrada. Nenhuma credencial foi substituída.');
+  }
+  const granted = mergeOAuthScopes([], tokens.scope || '');
+  if (!hasBloggerWriteScope(granted)) {
+    return res.redirect('/settings.html?bloggerWrite=scope_missing');
+  }
+
+  let refresh;
+  if (tokens.refresh_token) {
+    refresh = encryptSecret(tokens.refresh_token);
+  } else {
+    // Reuse the prior refresh token only after proving it is decryptable.
+    decryptSecret(prior.rows[0].encrypted_refresh_token);
+    refresh = prior.rows[0].encrypted_refresh_token;
+  }
+  const scopes = mergeOAuthScopes(prior.rows[0].scopes, granted);
+
+  await query(
+    `UPDATE oauth_tokens SET encrypted_access_token=$1,
+       encrypted_refresh_token=$2, token_expiry=COALESCE($3,token_expiry),
+       scopes=$4, updated_at=now() WHERE user_id=$5`,
+    [
+      encryptSecret(tokens.access_token),
+      refresh,
+      tokens.expiry_date ? new Date(tokens.expiry_date) : null,
+      scopes,
+      state.userId
+    ]
+  );
+  await audit(state.userId, 'google_blogger_write_authorized');
+  return res.redirect('/settings.html?bloggerWrite=connected');
 }
 
 async function handleAnalyticsOAuthCallback(req, res) {
@@ -668,6 +765,47 @@ router.post('/integrations/search-console/authorize', currentUser, requireCsrf, 
   } catch (error) { next(error); }
 });
 
+router.post('/integrations/google/blogger/write/authorize', currentUser, requireCsrf, async (req, res, next) => {
+  try {
+    const prior = await query(
+      'SELECT encrypted_refresh_token,scopes FROM oauth_tokens WHERE user_id=$1',
+      [req.user.id]
+    );
+    if (!prior.rowCount || !prior.rows[0].encrypted_refresh_token) {
+      return res.status(409).json({ error: 'google_connection_not_found' });
+    }
+    const scopes = Array.isArray(prior.rows[0].scopes) ? prior.rows[0].scopes : [];
+    if (hasBloggerWriteScope(scopes)) {
+      return res.json({ alreadyAuthorized: true });
+    }
+    const schema = await query("SELECT to_regclass('public.oauth_pending_states') IS NOT NULL AS ready");
+    if (!schema.rows[0]?.ready) {
+      return res.status(503).json({ error: 'blogger_oauth_upgrade_migration_pending' });
+    }
+    await query(
+      "DELETE FROM oauth_pending_states WHERE expires_at < now() - interval '1 day' OR consumed_at < now() - interval '1 day'"
+    );
+    const state = createBloggerWriteState(req.user.id, req.sessionHash);
+    await query(
+      `INSERT INTO oauth_pending_states(state_hash,user_id,session_hash,purpose,expires_at)
+       VALUES($1,$2,$3,'blogger_write',now()+interval '10 minutes')`,
+      [sha256(state), req.user.id, req.sessionHash]
+    );
+    const client = oauthClient();
+    const authorizationUrl = client.generateAuthUrl({
+      access_type: 'offline',
+      include_granted_scopes: true,
+      prompt: 'consent',
+      scope: [BLOGGER_SCOPE],
+      state
+    });
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ authorizationUrl, expiresInSeconds: 600 });
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.post('/integrations/google/analytics/authorize', currentUser, requireCsrf, (req, res, next) => {
   try {
     const client = oauthClient();
@@ -707,8 +845,9 @@ router.get('/auth/google', (req, res) => {
   try {
     authUrl = c.generateAuthUrl({
       access_type: 'offline',
+      include_granted_scopes: true,
       prompt: 'consent',
-      scope: ['openid', 'email', 'profile', BLOGGER_SCOPE],
+      scope: ['openid', 'email', 'profile', BLOGGER_READONLY_SCOPE],
       state
     });
   } catch (error) {
@@ -734,6 +873,14 @@ router.get('/auth/google', (req, res) => {
 
 
 router.get('/oauth/google/callback', async (req, res, next) => {
+  if (typeof req.query.state === 'string' && req.query.state.startsWith('bloggerwrite.')) {
+    try { return await handleBloggerWriteOAuthCallback(req, res); }
+    catch (error) {
+      console.error('[blogger-write-oauth-callback]', error?.code || error?.message || 'callback_failed');
+      return res.redirect('/settings.html?bloggerWrite=failed');
+    }
+  }
+
   if (typeof req.query.state === 'string' && (req.query.state.startsWith('searchconsole.') || req.query.state.startsWith('searchconsolewrite.'))) {
     try { return await handleSearchConsoleOAuthCallback(req, res); }
     catch (error) {
@@ -842,7 +989,7 @@ router.get('/oauth/google/callback', async (req, res, next) => {
       const uid = u.rows[0].id;
 
       const prior = await client.query(
-        'SELECT encrypted_refresh_token FROM oauth_tokens WHERE user_id=$1',
+        'SELECT encrypted_refresh_token, scopes FROM oauth_tokens WHERE user_id=$1',
         [uid]
       );
 
@@ -877,6 +1024,8 @@ router.get('/oauth/google/callback', async (req, res, next) => {
         );
       }
 
+      const grantedScopes = mergeOAuthScopes(prior.rows[0]?.scopes, tokens.scope || '');
+
       await client.query(
         `INSERT INTO oauth_tokens(
           user_id,
@@ -909,9 +1058,7 @@ router.get('/oauth/google/callback', async (req, res, next) => {
           tokens.expiry_date
             ? new Date(tokens.expiry_date)
             : null,
-          (tokens.scope || '')
-            .split(' ')
-            .filter(Boolean)
+          grantedScopes
         ]
       );
 
@@ -990,7 +1137,9 @@ router.get('/integrations/google-scopes', currentUser, async (req, res, next) =>
       : [];
     res.setHeader('Cache-Control', 'no-store');
     return res.json({
-      blogger: scopes.includes(BLOGGER_SCOPE),
+      blogger: hasBloggerReadScope(scopes),
+      bloggerReadonly: scopes.includes(BLOGGER_READONLY_SCOPE),
+      bloggerWrite: scopes.includes(BLOGGER_SCOPE),
       analyticsReadonly: scopes.includes('https://www.googleapis.com/auth/analytics.readonly'),
       analyticsFull: scopes.includes('https://www.googleapis.com/auth/analytics'),
       checkedAt: result.rows[0].updated_at
@@ -1519,8 +1668,8 @@ router.get('/integrations/blogger/pageviews', currentUser, async (req, res, next
 
     const token = await query('SELECT scopes FROM oauth_tokens WHERE user_id=$1', [req.user.id]);
     const scopes = Array.isArray(token.rows[0]?.scopes) ? token.rows[0].scopes : [];
-    if (!scopes.includes(BLOGGER_SCOPE)) {
-      return res.status(403).json({ error: 'blogger_pageviews_scope_required' });
+    if (!hasBloggerReadScope(scopes)) {
+      return res.status(403).json({ error: 'blogger_pageviews_readonly_scope_required' });
     }
 
     const auth = await authForUser(req.user.id);
@@ -2769,7 +2918,7 @@ router.post('/audit/on-page', currentUser, requireCsrf, async (req, res, next) =
     if(!/^[1-9]\d*$/.test(blogId))return res.status(400).json({error:'valid_blog_id_required'});
     if(!['article','page','both'].includes(contentType))return res.status(400).json({error:'invalid_audit_content_type'});
     const owned=await query(
-      `SELECT b.id,b.name,b.url FROM blogs b
+      `SELECT b.id,b.name,b.url,b.blogger_blog_id FROM blogs b
        JOIN editorial_selected_blogs selected ON selected.user_id=b.user_id AND selected.blog_id=b.id
        WHERE b.id=$1 AND b.user_id=$2`,
       [blogId,req.user.id]);
@@ -2779,6 +2928,24 @@ router.post('/audit/on-page', currentUser, requireCsrf, async (req, res, next) =
         ? res.status(409).json({ error: 'blog_not_selected' })
         : res.status(404).json({ error: 'blog_not_found' });
     }
+
+    // Enforce freshness at the API boundary, not only in the browser clients.
+    // Every caller must audit a complete snapshot fetched from the selected live Blogger.
+    const syncResult=await refreshBloggerCatalog(req.user.id,owned.rows[0].blogger_blog_id);
+    if(syncResult?.skipped){
+      return res.status(409).json({
+        error: syncResult.reason || 'blog_sync_unavailable',
+        message: 'A auditoria foi interrompida porque não foi possível sincronizar o blog ativo.'
+      });
+    }
+    const syncedBlog=(syncResult?.results||[]).find(item=>String(item.blog_id)===blogId);
+    if(!syncedBlog || syncedBlog.status!=='success'){
+      return res.status(502).json({
+        error: 'blog_sync_incomplete',
+        message: syncedBlog?.error || 'A auditoria foi interrompida porque a sincronização do Blogger não foi concluída.'
+      });
+    }
+
     const [articles,pages]=await Promise.all([
       contentType==='page'?Promise.resolve({rows:[]}):query(
         `SELECT id,title,url,content_html,content_text,'article' AS content_type
@@ -2815,7 +2982,15 @@ router.post('/audit/on-page', currentUser, requireCsrf, async (req, res, next) =
     const cached=await query(
       `SELECT result FROM analysis_runs WHERE user_id=$1 AND blog_id=$2 AND result->>'contentHash'=$3 ORDER BY id DESC LIMIT 1`,
       [req.user.id,blogId,contentHash]);
-    if(cached.rowCount&&cached.rows[0].result){res.setHeader('Cache-Control','no-store');return res.json({...cached.rows[0].result,cached:true});}
+    if(cached.rowCount&&cached.rows[0].result){
+      const cachedReport=typeof cached.rows[0].result==='string'?JSON.parse(cached.rows[0].result):cached.rows[0].result;
+      // Cached audit results still need to hydrate the issue lifecycle table.
+      // This matters for audits created before lifecycle persistence was enabled
+      // and after a schema migration or a recoverable persistence interruption.
+      const issueLifecycle=await persistEditorialIssueStates(req.user.id,blogId,contentType,cachedReport,contentHash);
+      res.setHeader('Cache-Control','no-store');
+      return res.json({...cachedReport,issueLifecycle,cached:true});
+    }
     const issueLifecycle=await persistEditorialIssueStates(req.user.id,blogId,contentType,report,contentHash);
     const saved={
       issueLifecycle,
@@ -2889,8 +3064,8 @@ router.get('/integrations/blogger/workspace/:section', currentUser, async (req, 
 
     const token = await query('SELECT scopes FROM oauth_tokens WHERE user_id=$1', [req.user.id]);
     const scopes = Array.isArray(token.rows[0]?.scopes) ? token.rows[0].scopes : [];
-    if (!scopes.includes(BLOGGER_SCOPE)) {
-      return res.status(403).json({ error: 'blogger_scope_required' });
+    if (!hasBloggerReadScope(scopes)) {
+      return res.status(403).json({ error: 'blogger_readonly_scope_required' });
     }
 
     const auth = await authForUser(req.user.id);
@@ -2997,13 +3172,59 @@ router.get('/integrations/blogger/workspace/:section/:documentId', currentUser, 
     }
     const token = await query('SELECT scopes FROM oauth_tokens WHERE user_id=$1', [req.user.id]);
     const scopes = Array.isArray(token.rows[0]?.scopes) ? token.rows[0].scopes : [];
-    if (!scopes.includes(BLOGGER_SCOPE)) return res.status(403).json({ error: 'blogger_scope_required' });
+    if (!hasBloggerReadScope(scopes)) return res.status(403).json({ error: 'blogger_readonly_scope_required' });
 
     const auth = await authForUser(req.user.id);
     const blogId = String(selected.rows[0].blogger_blog_id);
     const resource = section === 'posts'
       ? await getPost(auth, blogId, documentId)
       : await getPage(auth, blogId, documentId);
+
+    // A green correction marker is allowed only when an applied proposal exists
+    // for this exact tenant/blog/document and the live Blogger HTML still matches it.
+    let correctionEvidence = null;
+    try {
+      const table = section === 'posts' ? 'posts' : 'pages';
+      const sourceId = section === 'posts' ? 'blogger_post_id' : 'blogger_page_id';
+      const localDocument = await query(
+        `SELECT id FROM ${table}
+         WHERE user_id=$1 AND blog_id=$2 AND ${sourceId}=$3 LIMIT 1`,
+        [req.user.id, selected.rows[0].id, documentId]
+      );
+      if (localDocument.rowCount) {
+        const backupTable = section === 'posts' ? 'post_backups' : 'page_backups';
+        const foreignKey = section === 'posts' ? 'post_id' : 'page_id';
+        const applied = await query(
+          `SELECT id,previous_html,proposed_html,applied_at
+           FROM ${backupTable}
+           WHERE user_id=$1 AND ${foreignKey}=$2 AND status='applied'
+           ORDER BY applied_at DESC NULLS LAST,id DESC LIMIT 10`,
+          [req.user.id, localDocument.rows[0].id]
+        );
+        const matching = applied.rows.find(row =>
+          String(row.previous_html || '').length <= 100000 &&
+          String(resource.content || '').length <= 100000 &&
+          compareProposalRemoteHtml(
+            String(resource.content || ''),
+            String(row.proposed_html || '')
+          ).matches
+        );
+        if (matching) {
+          correctionEvidence = {
+            status: 'verified',
+            proposalId: String(matching.id),
+            appliedAt: matching.applied_at || null,
+            previousHtml: String(matching.previous_html || '')
+          };
+        }
+      }
+    } catch (evidenceError) {
+      // Missing historical schema or no evidence must never block read-only viewing.
+      if (!['42P01', '42703'].includes(evidenceError?.code)) {
+        console.error('[blogger-workspace-correction-evidence]', evidenceError?.code || 'lookup_failed');
+      }
+    }
+
     res.setHeader('Cache-Control', 'no-store, private');
     res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
     await audit(req.user.id, 'blogger_internal_workspace_document_read', {
@@ -3019,7 +3240,10 @@ router.get('/integrations/blogger/workspace/:section/:documentId', currentUser, 
         status: String(resource.status || ''),
         published: resource.published || null,
         updated: resource.updated || null,
-        contentText: stripHtml(String(resource.content || '')).slice(0, 50000)
+        contentText: stripHtml(String(resource.content || '')).slice(0, 50000),
+        contentHtml: String(resource.content || '').slice(0, 100000),
+        contentHtmlTruncated: String(resource.content || '').length > 100000,
+        correctionEvidence
       }
     });
   } catch (error) {
@@ -3028,6 +3252,112 @@ router.get('/integrations/blogger/workspace/:section/:documentId', currentUser, 
     if (status === 403) return res.status(403).json({ error: 'blogger_access_denied' });
     if (status === 404) return res.status(404).json({ error: 'blogger_document_not_found' });
     if (status === 429) return res.status(503).json({ error: 'blogger_rate_limited' });
+    next(error);
+  }
+});
+
+// Encrypted XML snapshot for the currently selected blog, isolated by tenant.
+router.get('/integrations/blogger/theme-architecture', currentUser, async (req, res, next) => {
+  try {
+    const selected = await query(
+      `SELECT b.id,b.name FROM blogs b
+       JOIN editorial_selected_blogs s ON s.user_id=b.user_id AND s.blog_id=b.id
+       WHERE b.user_id=$1 LIMIT 1`,
+      [req.user.id]
+    );
+    if (!selected.rowCount) return res.status(409).json({ error: 'selected_blog_required' });
+    const saved = await query(
+      `SELECT source_name,encrypted_xml,source_sha256,parser_version,created_at
+       FROM blogger_theme_architectures WHERE user_id=$1 AND blog_id=$2
+       ORDER BY created_at DESC,id DESC LIMIT 1`,
+      [req.user.id, selected.rows[0].id]
+    );
+    res.setHeader('Cache-Control', 'no-store, private');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+    if (!saved.rowCount) return res.json({ exists: false, blog: selected.rows[0] });
+    const xml = decryptSecret(saved.rows[0].encrypted_xml);
+    if (!xml || sha256(xml) !== String(saved.rows[0].source_sha256).trim()) {
+      return res.status(409).json({ error: 'theme_snapshot_integrity_failed' });
+    }
+    const versions = await query(
+      `SELECT source_name,source_sha256,parser_version,created_at
+       FROM blogger_theme_architectures
+       WHERE user_id=$1 AND blog_id=$2
+       ORDER BY created_at DESC,id DESC LIMIT 20`,
+      [req.user.id, selected.rows[0].id]
+    );
+    await audit(req.user.id, 'blogger_theme_architecture_read', {
+      blogId: String(selected.rows[0].id), sha256: String(saved.rows[0].source_sha256)
+    });
+    return res.json({
+      exists: true, blog: selected.rows[0], fileName: saved.rows[0].source_name,
+      xml, sha256: String(saved.rows[0].source_sha256).trim(),
+      parserVersion: saved.rows[0].parser_version,
+      updatedAt: saved.rows[0].created_at,
+      versions: versions.rows.map(row => ({
+        fileName: row.source_name, sha256: String(row.source_sha256).trim(),
+        parserVersion: row.parser_version, createdAt: row.created_at
+      }))
+    });
+  } catch (error) {
+    if (error?.code === '42P01') return res.status(503).json({ error: 'theme_storage_migration_required' });
+    next(error);
+  }
+});
+
+router.put('/integrations/blogger/theme-architecture', currentUser, requireCsrf, async (req, res, next) => {
+  try {
+    const xml = typeof req.body?.xml === 'string' ? req.body.xml : '';
+    const fileName = String(req.body?.fileName || 'tema.xml').replace(/[\x00-\x1f]/g, '').trim().slice(0, 255);
+    if (!xml || Buffer.byteLength(xml, 'utf8') > 2_000_000) {
+      return res.status(400).json({ error: 'theme_xml_size_invalid', maxBytes: 2_000_000 });
+    }
+    if (!/<(?:\?xml\b|html\b|!DOCTYPE\b|b:template\b|b:skin\b|b:section\b)/i.test(xml)) {
+      return res.status(400).json({ error: 'theme_xml_format_invalid' });
+    }
+    const selected = await query(
+      `SELECT b.id,b.name FROM blogs b
+       JOIN editorial_selected_blogs s ON s.user_id=b.user_id AND s.blog_id=b.id
+       WHERE b.user_id=$1 LIMIT 1`,
+      [req.user.id]
+    );
+    if (!selected.rowCount) return res.status(409).json({ error: 'selected_blog_required' });
+    const digest = sha256(xml);
+    const previous = await query(
+      `SELECT source_sha256 FROM blogger_theme_architectures
+       WHERE user_id=$1 AND blog_id=$2
+       ORDER BY created_at DESC,id DESC LIMIT 1`,
+      [req.user.id, selected.rows[0].id]
+    );
+    const previousSha256 = previous.rowCount ? String(previous.rows[0].source_sha256).trim() : null;
+    const versionChanged = previousSha256 !== null && previousSha256 !== digest;
+    const encrypted = encryptSecret(xml);
+    const saved = await query(
+      `INSERT INTO blogger_theme_architectures
+         (user_id,blog_id,source_name,encrypted_xml,source_sha256,parser_version)
+       VALUES($1,$2,$3,$4,$5,'1')
+       ON CONFLICT(user_id,blog_id,source_sha256) DO UPDATE SET
+         source_name=EXCLUDED.source_name,
+         encrypted_xml=EXCLUDED.encrypted_xml,
+         parser_version=EXCLUDED.parser_version,
+         created_at=now()
+       RETURNING id,source_name,source_sha256,created_at`,
+      [req.user.id, selected.rows[0].id, fileName || 'tema.xml', encrypted, digest]
+    );
+    await audit(req.user.id, 'blogger_theme_architecture_saved', {
+      blogId: String(selected.rows[0].id), sha256: digest,
+      previousSha256, versionChanged, bytes: Buffer.byteLength(xml, 'utf8')
+    });
+    res.setHeader('Cache-Control', 'no-store, private');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+    return res.json({
+      saved: true, blog: selected.rows[0], fileName: saved.rows[0].source_name,
+      sha256: String(saved.rows[0].source_sha256).trim(),
+      previousSha256, versionChanged,
+      createdAt: saved.rows[0].created_at, versionId: String(saved.rows[0].id)
+    });
+  } catch (error) {
+    if (error?.code === '42P01') return res.status(503).json({ error: 'theme_storage_migration_required' });
     next(error);
   }
 });
@@ -4173,6 +4503,12 @@ router.post(
       }
 
       row = selected.rows[0];
+      const bloggerWriteGrant = await query('SELECT scopes FROM oauth_tokens WHERE user_id=$1', [req.user.id]);
+      const bloggerGrantedScopes = Array.isArray(bloggerWriteGrant.rows[0]?.scopes) ? bloggerWriteGrant.rows[0].scopes : [];
+      if (!bloggerGrantedScopes.includes(BLOGGER_SCOPE)) {
+        await client.query('ROLLBACK');
+        return res.status(403).json({ error: 'blogger_write_scope_required', message: 'Autorize a permissão de escrita do Blogger antes de restaurar este artigo. Nenhuma alteração foi enviada.' });
+      }
       if (row.status !== 'applied') {
         await client.query('ROLLBACK');
         return res.status(409).json({ error: 'backup_not_applied', status: row.status });

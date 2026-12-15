@@ -150,12 +150,16 @@
     const visible=findings.filter(x=>filter==='all'||(filter==='safe'?x.automatic:filter==='manual'?!x.automatic:filter==='high'?(x.priority==='high'||x.priority==='critical'):filter==='performance'?x.code.startsWith('pagespeed:'):filter==='seo'?x.sources.has('Auditoria SEO'):filter==='indexing'?(x.sources.has('Search Console')||x.area.toLowerCase().includes('index')):x.priority===filter));
     if(!visible.length){const empty=document.createElement('div');empty.className='empty';empty.textContent=findings.length?'Nenhum problema corresponde a este filtro.':'Não há achados salvos. Execute as auditorias SEO, Search Console e PageSpeed para preencher a central.';root.append(empty);}
     const displayed=showAllFindings?visible:visible.slice(0,5);
-    let markerCount=0;
     displayed.forEach((item,index)=>{
       const card=document.createElement('article');card.className='issue';
-      const lifecycle=issueStates.find(entry=>entry.source==='editorial_audit'&&entry.document_url===item.url&&entry.issue_code===item.code);
-      const lifecycleState=lifecycle?.state==='resolved'&&item.sources.size===1?'resolved':'pending';
-      if(window.BloggerIssueVisuals && markerCount<5){window.BloggerIssueVisuals.mark(card,{id:item.key,state:lifecycleState,label:(lifecycleState==='resolved'?'Problema resolvido e verificado: ':'Problema pendente: ')+item.title,title:item.title,reason:lifecycleState==='resolved'?'A auditoria completa foi executada novamente e não encontrou este problema.':item.reason,action:item.action,url:item.url,area:item.area,priority:item.priority});markerCount++;}
+      // A finding still present in the current report is always pending.
+      // Only findings absent from a later complete audit may appear as verified.
+      const lifecycleState='pending';
+      const correctionTarget=new URL(item.contentType==='page'?'/page-corrections.html':'/professional-audit.html',location.origin);
+      correctionTarget.searchParams.set('blogId',blogSelect.value);
+      if(item.contentType==='page'){correctionTarget.searchParams.set('pageId',String(item.id));correctionTarget.searchParams.set('pageUrl',item.url);}
+      else {correctionTarget.searchParams.set('contentType','article');correctionTarget.searchParams.set('postId',String(item.id));correctionTarget.searchParams.set('postUrl',item.url);}
+      if(window.BloggerIssueVisuals){window.BloggerIssueVisuals.mark(card,{id:item.key,state:lifecycleState,label:'Problema pendente: '+item.title,title:item.title,reason:item.reason,action:item.action,url:item.url,correctionUrl:correctionTarget.pathname+correctionTarget.search,correctionLabel:item.contentType==='page'?'Abrir correção individual desta página':'Abrir auditoria e correção deste artigo',area:item.area,priority:item.priority});}
       const head=document.createElement('div');head.className='issue-head';
       const check=document.createElement('input');check.type='checkbox';check.checked=selected.has(item.key);check.setAttribute('aria-label','Selecionar '+item.title);
       check.addEventListener('change',()=>{check.checked?selected.add(item.key):selected.delete(item.key);updateSelected();});
@@ -172,19 +176,19 @@
       const safetyNote=document.createElement('p');safetyNote.className='muted';safetyNote.textContent='Segurança: '+(item.safetyReason||'Revisão humana necessária.');content.append(safetyNote);
       const recommendation=document.createElement('p');recommendation.textContent='Próxima ação: '+item.action;content.append(recommendation);
       if(item.savingsMs||item.savingsBytes){const impact=document.createElement('p');impact.className='muted';impact.textContent='Economia estimada: '+(item.savingsMs?Math.round(item.savingsMs)+' ms ':'')+(item.savingsBytes?Math.round(item.savingsBytes/1024)+' KB':'');content.append(impact);}
-      if(item.evidence.length){const evidence=document.createElement('div');evidence.className='evidence-list';const label=document.createElement('p');label.className='muted';label.textContent='Evidências encontradas no conteúdo sincronizado:';evidence.append(label);item.evidence.slice(0,5).forEach((entry,index)=>{if(entry&&typeof entry==='object'&&entry.snippet){const detail=document.createElement('p');detail.className='muted';detail.textContent=entry.detail||'Trecho identificado';const snippet=document.createElement('pre');snippet.className='evidence-snippet';snippet.textContent=entry.snippet;if(window.BloggerIssueVisuals&&markerCount<5){window.BloggerIssueVisuals.mark(snippet,{id:item.key+':evidence:'+index,state:lifecycleState,label:'Trecho de evidência '+(lifecycleState==='resolved'?'corrigido e verificado':'pendente de correção e verificação'),title:item.title,reason:lifecycleState==='resolved'?'A auditoria posterior não identificou mais este problema.':item.reason,action:item.action,url:item.url,area:item.area,priority:item.priority});markerCount++;}evidence.append(detail,snippet);}else{const detail=document.createElement('p');detail.className='muted';detail.textContent=typeof entry==='string'?entry:entry.detail||entry.source||JSON.stringify(entry);evidence.append(detail);}});content.append(evidence);}
+      if(item.evidence.length){const evidence=document.createElement('div');evidence.className='evidence-list';const label=document.createElement('p');label.className='muted';label.textContent='Evidências encontradas no conteúdo sincronizado:';evidence.append(label);item.evidence.slice(0,5).forEach((entry,index)=>{if(entry&&typeof entry==='object'&&entry.snippet){const detail=document.createElement('p');detail.className='muted';detail.textContent=entry.detail||'Trecho identificado';const snippet=document.createElement('pre');snippet.className='evidence-snippet';snippet.textContent=entry.snippet;if(window.BloggerIssueVisuals){window.BloggerIssueVisuals.mark(snippet,{id:item.key+':evidence:'+index,state:lifecycleState,label:'Trecho de evidência pendente de correção e verificação',title:item.title,reason:item.reason,action:item.action,url:item.url,correctionUrl:correctionTarget.pathname+correctionTarget.search,correctionLabel:item.contentType==='page'?'Abrir correção individual desta página':'Abrir auditoria e correção deste artigo',area:item.area,priority:item.priority});}evidence.append(detail,snippet);}else{const detail=document.createElement('p');detail.className='muted';detail.textContent=typeof entry==='string'?entry:entry.detail||entry.source||JSON.stringify(entry);evidence.append(detail);}});content.append(evidence);}
       const guideBox=document.createElement('div');guideBox.className='guide';const strong=document.createElement('strong');strong.textContent='Como resolver profissionalmente';guideBox.append(strong);const list=document.createElement('ol');guide(item).forEach(step=>{const li=document.createElement('li');li.textContent=step;list.append(li)});guideBox.append(list);content.append(guideBox);
       const link=document.createElement('p');const a=document.createElement('a');a.href=item.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Abrir página publicada';link.append(a);content.append(link);
       if(item.contentType==='article'){
         const articleLink=document.createElement('p');const editor=document.createElement('a');
         const target=new URL('/professional-audit.html',location.origin);
-        target.searchParams.set('blogId',blogSelect.value);target.searchParams.set('contentType','article');
+        target.searchParams.set('blogId',blogSelect.value);target.searchParams.set('contentType','article');target.searchParams.set('postId',String(item.id));target.searchParams.set('postUrl',item.url);
         editor.href=target.pathname+target.search;editor.textContent='Abrir auditoria profissional e opções de correção deste artigo';
         articleLink.append(editor);content.append(articleLink);
       }else if(item.contentType==='page'){
         const pageLink=document.createElement('p');const editor=document.createElement('a');
         const target=new URL('/page-corrections.html',location.origin);
-        target.searchParams.set('blogId',blogSelect.value);target.searchParams.set('pageUrl',item.url);
+        target.searchParams.set('blogId',blogSelect.value);target.searchParams.set('pageId',String(item.id));target.searchParams.set('pageUrl',item.url);
         editor.href=target.pathname+target.search;editor.textContent='Abrir correção individual desta página';
         pageLink.append(editor);content.append(pageLink);
       }
@@ -199,7 +203,7 @@
         const title=document.createElement('h3');title.textContent='Resolvido e verificado: '+(entry.title||entry.issue_code);card.append(title);
         const url=document.createElement('p');url.className='muted';url.textContent=(entry.document_url||'Documento')+' · '+entry.document_type;card.append(url);
         const state=document.createElement('p');state.textContent=Number(entry.document_pending_count)===0?'Todos os alertas registrados neste documento foram resolvidos na auditoria posterior.':'Este ponto foi resolvido; ainda existem '+entry.document_pending_count+' outro(s) alerta(s) pendente(s) no documento.';card.append(state);
-        if(window.BloggerIssueVisuals&&markerCount<5){window.BloggerIssueVisuals.mark(card,{id:'resolved:'+entry.id,state:'resolved',label:'Correção verificada: '+entry.title,title:entry.title,reason:state.textContent,action:'Execute uma nova auditoria se o conteúdo mudar.',url:entry.document_url});markerCount++;}
+        if(window.BloggerIssueVisuals){window.BloggerIssueVisuals.mark(card,{id:'resolved:'+entry.id,state:'resolved',label:'Correção verificada: '+entry.title,title:entry.title,reason:state.textContent,action:'Execute uma nova auditoria se o conteúdo mudar.',url:entry.document_url});}
         root.append(card);
       });
       if(resolved.length>30&&!showAllResolved){
@@ -271,7 +275,30 @@
       $('status').textContent=(result.findings?.length||0)+' pares com sinais para revisão. '+(result.note||'Nenhuma alteração foi feita no Blogger.');
     }catch(error){$('status').textContent=error.message;}finally{button.disabled=false;}
   });
-  $('runSeo').addEventListener('click',async()=>{if(!blogSelect.value)return;const button=$('runSeo');button.disabled=true;$('status').textContent='Executando auditoria local dos artigos e páginas…';try{const cookie=document.cookie.split('; ').find(v=>v.startsWith('csrf='));const token=cookie?decodeURIComponent(cookie.slice(5)):'';const response=await fetch('/api/audit/on-page',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','x-csrf-token':token},body:JSON.stringify({blogId:blogSelect.value})});const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.message||result.error||'Não foi possível executar a auditoria SEO.');await loadSelectedBlog();$('status').textContent='Auditoria SEO concluída: '+(result.checked||0)+' conteúdos verificados e '+(result.issueCount||0)+' alertas encontrados. '+$('status').textContent;}catch(error){$('status').textContent=error.message;}finally{button.disabled=false;}});
+  $('runSeo').addEventListener('click',async()=>{
+    if(!blogSelect.value)return;
+    const button=$('runSeo');
+    button.disabled=true;
+    $('status').textContent='Sincronizando o blog ativo diretamente do Blogger e executando a auditoria segura…';
+    try{
+      const cookie=document.cookie.split('; ').find(v=>v.startsWith('csrf='));
+      const token=cookie?decodeURIComponent(cookie.slice(5)):'';
+      // The server endpoint enforces a fresh complete Blogger sync for every client.
+      const response=await fetch('/api/audit/on-page',{
+        method:'POST',credentials:'same-origin',
+        headers:{'Content-Type':'application/json','x-csrf-token':token},
+        body:JSON.stringify({blogId:blogSelect.value})
+      });
+      const result=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(result.message||result.error||'Não foi possível sincronizar e auditar o Blogger.');
+      await loadSelectedBlog();
+      $('status').textContent='Auditoria SEO concluída: '+(result.checked||0)+' conteúdos verificados e '+(result.issueCount||0)+' alertas encontrados.';
+    }catch(error){
+      $('status').textContent=error.message;
+    }finally{
+      button.disabled=false;
+    }
+  });
   $('selectVisible').addEventListener('click',()=>{const filter=filterSelect.value;findings.filter(x=>filter==='all'||(filter==='safe'?x.automatic:filter==='manual'?!x.automatic:filter==='high'?(x.priority==='high'||x.priority==='critical'):filter==='performance'?x.code.startsWith('pagespeed:'):filter==='seo'?x.sources.has('Auditoria SEO'):filter==='indexing'?(x.sources.has('Search Console')||x.area.toLowerCase().includes('index')):x.priority===filter)).forEach(x=>selected.add(x.key));render();});
   $('clearSelection').addEventListener('click',()=>{selected.clear();render();});
   $('selectSafe').addEventListener('click',()=>{findings.filter(x=>x.automatic).forEach(x=>selected.add(x.key));render();});

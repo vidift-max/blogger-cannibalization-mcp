@@ -17,11 +17,45 @@ export const pool = new Pool({
  * Explicit migration runner. It is never called by the web-service startup.
  * Each migration is applied once, under an advisory lock and in its own transaction.
  */
-export async function migrate() {
+export async function getMigrationPlan() {
   const directory = path.join(process.cwd(), 'db/migrations');
-  const files = (await fs.readdir(directory))
+  const all = (await fs.readdir(directory))
     .filter(file => /^\d+_[a-z0-9_-]+\.sql$/i.test(file))
     .sort();
+  const ledger = await pool.query(
+    `SELECT to_regclass('public.schema_migrations') IS NOT NULL AS ready`
+  );
+  if (!ledger.rows[0]?.ready) {
+    return { all, applied: [], pending: all, ledgerReady: false };
+  }
+  const result = await pool.query('SELECT filename FROM schema_migrations');
+  const appliedSet = new Set(result.rows.map(row => row.filename));
+  return {
+    all,
+    applied: all.filter(file => appliedSet.has(file)),
+    pending: all.filter(file => !appliedSet.has(file)),
+    ledgerReady: true
+  };
+}
+
+export async function migrate({ only = null } = {}) {
+  const directory = path.join(process.cwd(), 'db/migrations');
+  const allFiles = (await fs.readdir(directory))
+    .filter(file => /^\d+_[a-z0-9_-]+\.sql$/i.test(file))
+    .sort();
+  const requestedFiles = only === null ? allFiles : (Array.isArray(only) ? only : [only]);
+  if (only !== null && (
+    requestedFiles.length === 0 ||
+    requestedFiles.some(file =>
+      typeof file !== 'string' ||
+      !/^\d+_[a-z0-9_-]+\.sql$/i.test(file) ||
+      !allFiles.includes(file)
+    ) ||
+    new Set(requestedFiles).size !== requestedFiles.length
+  )) {
+    throw new Error('Lista de migrations inválida ou contém arquivo inexistente/duplicado.');
+  }
+  const files = requestedFiles;
   const client = await pool.connect();
   const applied = [];
 

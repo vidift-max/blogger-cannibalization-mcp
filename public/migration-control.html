@@ -18,10 +18,24 @@
   <h1>Central Editorial</h1>
   <h2>Migração controlada do banco</h2>
   <p>Esta ação executa as migrations pendentes no PostgreSQL existente. Não publica, edita ou exclui artigos no Blogger.</p>
-  <p class="warning">Antes de executar, confirme que existe um backup recente e íntegro do banco. Execute uma vez e aguarde a resposta; não atualize a página durante a execução.</p>
+  <p class="warning">ATENÇÃO: o botão executa TODAS as migrations pendentes em sequência, não apenas a migration destacada. A 034 preenche vínculos internos e aplica restrições de propriedade; a 035 cria o armazenamento criptografado do XML do tema; a 036 cria os estados temporários do OAuth. Não execute enquanto a exportação/backup não tiver sido conferida como completa e restaurável. Uma divergência entre a contagem do catálogo e a exportação precisa ser resolvida antes.</p>
+  <p class="warning">Antes de executar, confirme que existe um backup recente e íntegro do banco e que a restauração foi testada. Execute uma vez e aguarde a resposta; não atualize a página durante a execução.</p>
   <p id="session">Verificando sessão...</p>
+  <section aria-labelledby="migrationSafetyTitle">
+    <h3 id="migrationSafetyTitle">Conferências obrigatórias antes de liberar a execução</h3>
+    <p>Use primeiro o <a href="https://github.com/vidift-max/blogger-cannibalization-mcp/blob/feat/blogger-layout-settings-workspace/db/preflight/migrations-034-036-readonly.sql" target="_blank" rel="noopener noreferrer">script SQL de pré-verificação (somente leitura)</a> na cópia isolada do Neon. Não use produção para esse teste.</p>
+    <label><input id="backupVerified" type="checkbox"> Confirmei que o backup/export contém todos os artigos e páginas e que a restauração foi testada.</label>
+    <label><input id="preflightVerified" type="checkbox"> Executei o pré-teste na cópia isolada e não há registros órfãos ou divergências de propriedade.</label>
+    <label><input id="restoreVerified" type="checkbox"> Testei a restauração do backup em uma cópia isolada e conferi as contagens restauradas.</label>
+    <label><input id="bloggerCoverageVerified" type="checkbox"> Conferi a contagem atual de artigos e páginas diretamente na API do Blogger para todos os blogs, incluindo os que faltavam no backup anterior.</label>
+    <label><input id="exportReconciled" type="checkbox"> Comparei os totais individuais da API com o ZIP e confirmei que nenhum blog ou conteúdo esperado está ausente.</label>
+  </section>
+  <section aria-labelledby="migrationReadinessTitle">
+    <h3 id="migrationReadinessTitle">Estruturas necessárias para esta versão</h3>
+    <p id="migrationReadiness" role="status" aria-live="polite">Consultando o registro de migrations…</p>
+  </section>
   <p id="login" hidden>Para continuar, entre primeiro na Central Editorial: <a href="/api/auth/google">Entrar com Google</a>. Depois da autenticação, volte a esta página.</p>
-  <button id="run" disabled>Executar migrations pendentes</button>
+  <button id="run" disabled>Executar TODAS as migrations pendentes</button>
   <pre id="result" aria-live="polite">Aguardando autenticação.</pre>
 </main>
 <script>
@@ -31,6 +45,7 @@
   const output=document.getElementById('result');
   let csrf=null;
   let needsLogin=false;
+  let pendingMigrations=[];
   try{
     const response=await fetch('/api/me',{credentials:'same-origin',cache:'no-store'});
     if(!response.ok){ needsLogin=response.status===401; throw new Error(needsLogin?'Entre primeiro na Central Editorial.':'Não foi possível validar a sessão.'); }
@@ -38,8 +53,55 @@
     csrf=data.csrf;
     if(!csrf) throw new Error('Token CSRF ausente. Saia e entre novamente.');
     status.textContent='Sessão autenticada. A migração está protegida por sessão e CSRF.';
-    output.textContent='Pronto. Toque no botão somente quando desejar executar.';
-    button.disabled=false;
+    output.textContent='A execução permanece bloqueada até as cinco conferências de segurança serem marcadas.';
+    const gateIds = ['backupVerified','preflightVerified','restoreVerified','bloggerCoverageVerified','exportReconciled'];
+    let readinessVerified = false;
+    const updateGate = () => {
+      button.disabled = !csrf || !readinessVerified || !gateIds.every(id => document.getElementById(id)?.checked === true);
+    };
+    gateIds.forEach(id => document.getElementById(id)?.addEventListener('change', updateGate));
+    updateGate();
+    try {
+      const readinessResponse = await fetch('/internal/migrations/status', {
+        credentials: 'same-origin', cache: 'no-store'
+      });
+      const readiness = await readinessResponse.json();
+      const readinessNode = document.getElementById('migrationReadiness');
+      const plan = readiness.migrationPlan || {};
+      pendingMigrations = Array.isArray(plan.pending) ? plan.pending : [];
+      const allowedPending = new Set([
+        '034_tenant_ownership_constraints.sql',
+        '035_blogger_theme_architectures.sql',
+        '036_blogger_oauth_pending_states.sql'
+      ]);
+      const planIsSafe = plan.ledgerReady === true &&
+        pendingMigrations.length > 0 &&
+        pendingMigrations.every(name => allowedPending.has(name));
+      readinessVerified = readinessResponse.ok &&
+        readiness.authorized === true && planIsSafe;
+      updateGate();
+      if (!readinessResponse.ok || readiness.authorized !== true) {
+        readinessNode.textContent = 'Não foi possível consultar o estado das migrations para esta conta.';
+      } else if (plan.ledgerReady !== true) {
+        readinessNode.textContent = 'O registro de migrations ainda não existe. Execução bloqueada até revisão do banco.';
+      } else if (pendingMigrations.length === 0) {
+        readinessNode.textContent = 'Todas as migrations já estão registradas como aplicadas. Nada a executar.';
+      } else {
+        const checks = [
+          ['034 — isolamento por usuário', readiness.tenantOwnershipConstraintsReady],
+          ['035 — arquitetura do tema Blogger', readiness.bloggerThemeArchitecturesReady],
+          ['036 — autorização OAuth de escrita', readiness.bloggerOAuthPendingStatesReady]
+        ];
+        const pendingText = pendingMigrations.join(', ');
+        readinessNode.textContent = 'Pendentes: ' + pendingText + '. ' +
+          checks.map(([label, ready]) => label + ': ' + (ready ? 'instalada' : 'pendente')).join(' · ') +
+          (planIsSafe ? '. Plano limitado às migrations 034–036.' :
+            '. Há migrations anteriores/adicionais pendentes; esta tela não as executará.');
+      }
+    } catch {
+      document.getElementById('migrationReadiness').textContent =
+        'Estado das migrations não confirmado. Nenhuma migration foi executada.';
+    }
   }catch(error){
     status.textContent=error.message;
     if(needsLogin) document.getElementById('login').hidden=false;
@@ -47,14 +109,21 @@
   }
   button.addEventListener('click',async()=>{
     if(!csrf||button.disabled)return;
-    if(!confirm('Confirmar a execução das migrations pendentes no banco existente?'))return;
+    if(!confirm('ATENÇÃO: executar as migrations 034–036 pendentes? Só confirme após backup completo/restaurável, pré-teste limpo, contagem remota de todos os blogs e export reconciliado.'))return;
     button.disabled=true;
     output.textContent='Executando. Aguarde...';
     try{
       const response=await fetch('/internal/migrations/apply',{
         method:'POST',credentials:'same-origin',cache:'no-store',
         headers:{'X-CSRF-Token':csrf,'Content-Type':'application/json'},
-        body:'{}'
+        body:JSON.stringify({
+          backupVerified:document.getElementById('backupVerified').checked,
+          preflightVerified:document.getElementById('preflightVerified').checked,
+          restoreVerified:document.getElementById('restoreVerified').checked,
+          bloggerCoverageVerified:document.getElementById('bloggerCoverageVerified').checked,
+          exportReconciled:document.getElementById('exportReconciled').checked,
+          expectedPendingMigrations:pendingMigrations
+        })
       });
       const data=await response.json();
       output.textContent=JSON.stringify(data,null,2);

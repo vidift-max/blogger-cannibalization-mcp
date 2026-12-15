@@ -13,7 +13,7 @@ test('internal Blogger workspace API enforces tenant, selected blog and Blogger 
   assert.ok(block.includes("WHERE b.user_id=$1 LIMIT 1"));
   assert.ok(block.includes("[req.user.id]"));
   assert.ok(block.includes("SELECT scopes FROM oauth_tokens WHERE user_id=$1"));
-  assert.ok(block.includes("scopes.includes(BLOGGER_SCOPE)"));
+  assert.ok(block.includes("hasBloggerReadScope(scopes)"));
   assert.ok(block.includes("await authForUser(req.user.id)"));
   assert.ok(block.includes("listPosts(auth"));
   assert.ok(block.includes("listPages(auth"));

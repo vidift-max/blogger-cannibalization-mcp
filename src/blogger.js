@@ -1,7 +1,9 @@
 
 import { google } from 'googleapis';
+import { BLOGGER_READONLY_SCOPE, BLOGGER_WRITE_SCOPE } from './blogger-oauth-scopes.js';
 
-export const BLOGGER_SCOPE = 'https://www.googleapis.com/auth/blogger';
+export { BLOGGER_READONLY_SCOPE };
+export const BLOGGER_SCOPE = BLOGGER_WRITE_SCOPE;
 
 export function oauthClient() {
   return new google.auth.OAuth2(
@@ -13,16 +15,33 @@ export function oauthClient() {
 
 export async function listBlogs(auth) {
   const api = google.blogger({ version: 'v3', auth });
-
-  const r = await api.blogs.listByUser({
-    userId: 'self'
-  });
-
-  return (r.data.items || []).map(b => ({
-    blogger_blog_id: String(b.id),
-    name: b.name || 'Blog sem nome',
-    url: b.url || ''
-  }));
+  const blogs = new Map();
+  const seenTokens = new Set();
+  let pageToken;
+  let pagesFetched = 0;
+  do {
+    if (pagesFetched >= 100) throw new Error('Limite de paginação dos blogs atingido.');
+    const response = await api.blogs.listByUser({
+      userId: 'self',
+      maxResults: 500,
+      timeout: 10000,
+      ...(pageToken ? { pageToken } : {})
+    });
+    for (const blog of response.data.items || []) {
+      if (!blog?.id) continue;
+      const id = String(blog.id);
+      blogs.set(id, {
+        blogger_blog_id: id,
+        name: blog.name || 'Blog sem nome',
+        url: blog.url || ''
+      });
+    }
+    pageToken = response.data.nextPageToken ? String(response.data.nextPageToken) : null;
+    pagesFetched += 1;
+    if (pageToken && seenTokens.has(pageToken)) throw new Error('Paginação repetida na lista de blogs.');
+    if (pageToken) seenTokens.add(pageToken);
+  } while (pageToken);
+  return [...blogs.values()];
 }
 
 export function mapBloggerPost(p, requestedStatus) {
@@ -50,6 +69,7 @@ export async function listPosts(auth, blogId) {
   for (const status of ['live', 'draft', 'scheduled']) {
     let pageToken;
     let pages = 0;
+    const seenTokens = new Set();
 
     do {
       const r = await api.posts.list({
@@ -58,7 +78,8 @@ export async function listPosts(auth, blogId) {
         view: 'ADMIN',
         fetchBodies: true,
         maxResults: 500,
-        pageToken
+        timeout: 10000,
+        ...(pageToken ? { pageToken } : {})
       });
 
       for (const p of r.data.items || []) {
@@ -66,8 +87,10 @@ export async function listPosts(auth, blogId) {
         byId.set(mapped.blogger_post_id, mapped);
       }
 
-      pageToken = r.data.nextPageToken;
+      pageToken = r.data.nextPageToken ? String(r.data.nextPageToken) : null;
       pages++;
+      if (pageToken && seenTokens.has(pageToken)) throw new Error('Paginação repetida nos artigos.');
+      if (pageToken) seenTokens.add(pageToken);
     } while (pageToken && pages < 100);
 
     if (pageToken) {
@@ -87,13 +110,15 @@ export async function listPages(auth, blogId) {
   let pageToken;
   const all = [];
   let pages = 0;
+  const seenTokens = new Set();
 
   do {
     const r = await api.pages.list({
       blogId,
       fetchBodies: true,
       maxResults: 500,
-      pageToken
+      timeout: 10000,
+      ...(pageToken ? { pageToken } : {})
     });
 
     for (const p of r.data.items || []) {
@@ -107,8 +132,10 @@ export async function listPages(auth, blogId) {
       });
     }
 
-    pageToken = r.data.nextPageToken;
+    pageToken = r.data.nextPageToken ? String(r.data.nextPageToken) : null;
     pages++;
+    if (pageToken && seenTokens.has(pageToken)) throw new Error('Paginação repetida nas páginas.');
+    if (pageToken) seenTokens.add(pageToken);
   } while (pageToken && pages < 100);
 
   if (pageToken) {

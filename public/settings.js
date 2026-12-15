@@ -58,13 +58,19 @@
         button.hidden = true;
         return;
       }
-      if (data.proposalLifecycleReady && data.internalPageLabelsReady && data.ga4PageviewsReady && data.searchConsoleIndexingReady && data.searchConsoleInspectionErrorsReady && data.onPageAuditRunsReady && data.searchConsoleRedirectDiagnosticsReady && data.indexingRecoveryReady && data.indexingRemediationActionsReady && data.pagespeedReportsReady && data.proposalBackupIntegrityReady && data.pagespeedBatchesReady && data.pageProposalBackupsReady && data.catalogSchemaReconciliationReady && data.editorialDraftsReady && data.editorialDraftAssetsReady && data.editorialGlobalAssetLibraryReady && data.editorialHtmlArchitectureReady && data.editorialDraftArchitecturePinReady && data.editorialHtmlArchitectureScopesReady && data.editorialResearchSessionsReady && data.editorialMediaAssetsReady && data.editorialMcpOauthGrantsReady && data.editorialMcpAuthorizationRequestsReady && data.editorialSelectedBlogReady && data.editorialDraftCssPositionReady && data.editorialMediaSlotConfirmationReady && data.editorialAssetsPerBlogReady && data.editorialAutoApplyQueueReady && data.editorialBlogProfilesReady && data.editorialIssueStatesReady && data.tenantOwnershipConstraintsReady) {
+      if (data.initialSchemaReady && data.editorialSyncReady && data.proposalLifecycleMigrationReady && data.proposalLifecycleReady && data.internalPageLabelsReady && data.ga4PageviewsReady && data.searchConsoleIndexingReady && data.searchConsoleInspectionErrorsReady && data.onPageAuditRunsReady && data.searchConsoleRedirectDiagnosticsReady && data.indexingRecoveryReady && data.indexingRemediationActionsReady && data.pagespeedReportsReady && data.proposalBackupIntegrityReady && data.pagespeedBatchesReady && data.pageProposalBackupsReady && data.catalogSchemaReconciliationReady && data.editorialDraftsReady && data.editorialDraftAssetsReady && data.editorialGlobalAssetLibraryReady && data.editorialHtmlArchitectureReady && data.editorialDraftArchitecturePinReady && data.editorialHtmlArchitectureScopesReady && data.editorialResearchSessionsReady && data.editorialMediaAssetsReady && data.editorialMcpOauthGrantsReady && data.editorialMcpAuthorizationRequestsReady && data.editorialSelectedBlogReady && data.editorialDraftCssPositionReady && data.editorialMediaSlotConfirmationReady && data.editorialAssetsPerBlogReady && data.editorialAutoApplyQueueReady && data.editorialBlogProfilesReady && data.editorialIssueStatesReady && data.tenantOwnershipConstraintsReady && data.bloggerThemeArchitecturesReady && data.bloggerOAuthPendingStatesReady) {
         message.textContent = 'Estrutura atualizada. Biblioteca editorial, HTML, CSS, JavaScript e histórico de versões estão prontos.';
         message.style.color = '#027a48';
         button.hidden = true;
         return;
       }
-      message.textContent = !data.proposalLifecycleReady
+      message.textContent = !data.initialSchemaReady
+        ? 'A estrutura inicial do banco está pendente (migração 001).'
+        : !data.editorialSyncReady
+          ? 'A estrutura de sincronização editorial está pendente (migração 002).'
+        : !data.proposalLifecycleMigrationReady
+          ? 'A migração inicial do ciclo de vida das propostas está pendente (migração 003).'
+        : !data.proposalLifecycleReady
         ? 'A atualização estrutural das propostas está pendente. Nenhum artigo do Blogger será alterado.'
         : !data.internalPageLabelsReady
           ? 'A atualização das tags internas das páginas está pendente. Ela altera somente a estrutura do banco, não as páginas publicadas.'
@@ -102,36 +108,15 @@
                       ? 'O histórico de alertas está pendente (migração 033). Ele registra alertas pendentes, resolvidos após nova auditoria e reabertos se o problema reaparecer.'
                     : !data.tenantOwnershipConstraintsReady
                       ? 'A proteção de propriedade por usuário e Blogger está pendente (migração 034). Ela adiciona restrições no banco para impedir associações cruzadas; se encontrar dados inconsistentes, interrompe sem reatribuir registros.'
-                    : 'Há migrações estruturais pendentes: ' + [['010_indexing_recovery.sql', data.indexingRecoveryReady], ['011_indexing_remediation_actions.sql', data.indexingRemediationActionsReady], ['012_pagespeed_reports.sql', data.pagespeedReportsReady], ['013_proposal_backup_integrity.sql', data.proposalBackupIntegrityReady], ['014_pagespeed_batches.sql', data.pagespeedBatchesReady], ['015_page_proposal_backups.sql', data.pageProposalBackupsReady], ['016_catalog_schema_reconciliation.sql', data.catalogSchemaReconciliationReady], ['017_editorial_drafts.sql', data.editorialDraftsReady], ['018_editorial_draft_assets.sql', data.editorialDraftAssetsReady], ['019_editorial_global_asset_library.sql', data.editorialGlobalAssetLibraryReady], ['020_editorial_html_architecture.sql', data.editorialHtmlArchitectureReady], ['021_editorial_draft_architecture_pin.sql', data.editorialDraftArchitecturePinReady], ['022_editorial_html_architecture_scopes.sql', data.editorialHtmlArchitectureScopesReady], ['023_editorial_research_sessions.sql', data.editorialResearchSessionsReady], ['024_editorial_media_assets.sql', data.editorialMediaAssetsReady], ['025_editorial_mcp_oauth_grants.sql', data.editorialMcpOauthGrantsReady], ['026_editorial_mcp_authorization_requests.sql', data.editorialMcpAuthorizationRequestsReady], ['027_editorial_selected_blog.sql', data.editorialSelectedBlogReady], ['028_editorial_draft_css_position.sql', data.editorialDraftCssPositionReady], ['029_editorial_media_slot_confirmation.sql', data.editorialMediaSlotConfirmationReady], ['030_editorial_assets_per_blog.sql', data.editorialAssetsPerBlogReady], ['031_editorial_auto_apply_queue.sql', data.editorialAutoApplyQueueReady], ['032_editorial_blog_profiles.sql', data.editorialBlogProfilesReady], ['033_editorial_issue_states.sql', data.editorialIssueStatesReady], ['034_tenant_ownership_constraints.sql', data.tenantOwnershipConstraintsReady]].filter(([, ready]) => ready === false).map(([name]) => name).join(', ') + '. Elas criam estruturas internas no banco, sem alterar artigos, páginas, tema, anúncios, URLs ou redirecionamentos.';
+                    : !data.bloggerThemeArchitecturesReady
+                      ? 'A estrutura criptografada para guardar versões do XML do tema por usuário e blog está pendente (migração 035). Não modifica o tema publicado.'
+                    : !data.bloggerOAuthPendingStatesReady
+                      ? 'A tabela de autorizações adicionais do Blogger está pendente (migração 036). Ela guarda apenas estados OAuth temporários e de uso único.'
+                    : 'Há migrações estruturais pendentes: ' + [['010_indexing_recovery.sql', data.indexingRecoveryReady], ['011_indexing_remediation_actions.sql', data.indexingRemediationActionsReady], ['012_pagespeed_reports.sql', data.pagespeedReportsReady], ['013_proposal_backup_integrity.sql', data.proposalBackupIntegrityReady], ['014_pagespeed_batches.sql', data.pagespeedBatchesReady], ['015_page_proposal_backups.sql', data.pageProposalBackupsReady], ['016_catalog_schema_reconciliation.sql', data.catalogSchemaReconciliationReady], ['017_editorial_drafts.sql', data.editorialDraftsReady], ['018_editorial_draft_assets.sql', data.editorialDraftAssetsReady], ['019_editorial_global_asset_library.sql', data.editorialGlobalAssetLibraryReady], ['001_initial.sql', data.initialSchemaReady], ['002_editorial_sync.sql', data.editorialSyncReady], ['003_proposal_lifecycle_states.sql', data.proposalLifecycleMigrationReady], ['020_editorial_html_architecture.sql', data.editorialHtmlArchitectureReady], ['021_editorial_draft_architecture_pin.sql', data.editorialDraftArchitecturePinReady], ['022_editorial_html_architecture_scopes.sql', data.editorialHtmlArchitectureScopesReady], ['023_editorial_research_sessions.sql', data.editorialResearchSessionsReady], ['024_editorial_media_assets.sql', data.editorialMediaAssetsReady], ['025_editorial_mcp_oauth_grants.sql', data.editorialMcpOauthGrantsReady], ['026_editorial_mcp_authorization_requests.sql', data.editorialMcpAuthorizationRequestsReady], ['027_editorial_selected_blog.sql', data.editorialSelectedBlogReady], ['028_editorial_draft_css_position.sql', data.editorialDraftCssPositionReady], ['029_editorial_media_slot_confirmation.sql', data.editorialMediaSlotConfirmationReady], ['030_editorial_assets_per_blog.sql', data.editorialAssetsPerBlogReady], ['031_editorial_auto_apply_queue.sql', data.editorialAutoApplyQueueReady], ['032_editorial_blog_profiles.sql', data.editorialBlogProfilesReady], ['033_editorial_issue_states.sql', data.editorialIssueStatesReady], ['034_tenant_ownership_constraints.sql', data.tenantOwnershipConstraintsReady], ['035_blogger_theme_architectures.sql', data.bloggerThemeArchitecturesReady], ['036_blogger_oauth_pending_states.sql', data.bloggerOAuthPendingStatesReady]].filter(([, ready]) => ready === false).map(([name]) => name).join(', ') + '. Elas criam estruturas internas no banco, sem alterar artigos, páginas, tema, anúncios, URLs ou redirecionamentos.';
       button.hidden = false;
       message.style.color = '#b54708';
-      button.onclick = async () => {
-        if (!window.confirm('Confirma aplicar as migrações estruturais pendentes no banco configurado para esta aplicação? Confirme que existe um backup recente. Nenhum artigo, página, tema, anúncio ou URL será publicado ou modificado.')) return;
-        button.disabled = true;
-        message.textContent = 'Aplicando atualização estrutural…';
-        message.style.color = '#667085';
-        try {
-          const csrf = document.cookie.split('; ').find(item => item.startsWith('csrf='));
-          const token = csrf ? decodeURIComponent(csrf.slice(5)) : '';
-          if (!token) throw new Error('Atualize a página e entre novamente para validar a sessão.');
-          const applied = await fetch('/internal/migrations/apply', {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'x-csrf-token': token }
-          });
-          const result = await applied.json().catch(() => ({}));
-          if (!applied.ok) throw new Error(result.message || result.error || 'Falha ao aplicar migrações.');
-          message.textContent = result.applied?.length
-            ? 'Atualização concluída: ' + result.applied.join(', ')
-            : 'Nenhuma migração pendente. Estrutura atualizada.';
-          message.style.color = '#027a48';
-          button.hidden = true;
-          await loadMigrationStatus();
-        } catch (error) {
-          message.textContent = error.message;
-          message.style.color = '#b42318';
-          button.disabled = false;
-        }
+      button.onclick = () => {
+        window.location.assign('/migration-control.html');
       };
     } catch {
       message.textContent = 'Não foi possível verificar a estrutura do banco. Nenhuma migração foi executada.';
@@ -301,6 +286,17 @@
       }
       if (!response.ok) throw new Error('scope_status_unavailable');
       const data = await response.json();
+      const bloggerStatus = document.getElementById('bloggerWriteScopeStatus');
+      const bloggerButton = document.getElementById('authorizeBloggerWrite');
+      if (bloggerStatus) {
+        bloggerStatus.textContent = data.bloggerWrite
+          ? 'Permissão de escrita já concedida. A plataforma ainda exige aprovação explícita antes de cada alteração.'
+          : data.bloggerReadonly
+            ? 'Conexão Blogger somente leitura ativa. A permissão de escrita só será solicitada quando você decidir habilitar edição/publicação.'
+            : 'Nenhuma permissão Blogger de leitura foi encontrada nesta conexão. Entre novamente com a conta Google vinculada ao Blogger.';
+        bloggerStatus.style.color = data.bloggerWrite ? '#027a48' : '#b54708';
+      }
+      if (bloggerButton) bloggerButton.hidden = !data.blogger || data.bloggerWrite;
       const analyticsGranted = data.analyticsReadonly || data.analyticsFull;
       target.textContent = analyticsGranted
         ? 'Permissão de leitura do Google Analytics já concedida. Associe cada blog à propriedade GA4 correta abaixo.'
@@ -315,6 +311,55 @@
       target.textContent = 'Não foi possível consultar as permissões Google. Nenhuma configuração foi modificada.';
       target.style.color = '#b42318';
     }
+  }
+
+  const bloggerWriteButton = document.getElementById('authorizeBloggerWrite');
+  const bloggerWriteActionStatus = document.getElementById('bloggerWriteActionStatus');
+  if (bloggerWriteButton) {
+    const writeResult = new URLSearchParams(window.location.search).get('bloggerWrite');
+    if (writeResult && bloggerWriteActionStatus) {
+      bloggerWriteActionStatus.textContent = writeResult === 'connected'
+        ? 'Permissão de escrita concedida. Nenhum artigo ou página foi alterado.'
+        : writeResult === 'cancelled'
+          ? 'Autorização cancelada. A conexão de leitura foi preservada.'
+          : writeResult === 'scope_missing'
+            ? 'O Google não confirmou a permissão de escrita. Nenhuma alteração foi feita.'
+            : 'Não foi possível concluir a autorização. A conexão anterior foi preservada.';
+      bloggerWriteActionStatus.style.color = writeResult === 'connected' ? '#027a48' : '#b54708';
+    }
+    bloggerWriteButton.addEventListener('click', async () => {
+      bloggerWriteButton.disabled = true;
+      if (bloggerWriteActionStatus) bloggerWriteActionStatus.textContent = 'Preparando a autorização adicional do Google…';
+      try {
+        const csrfCookie = document.cookie.split('; ').find(item => item.startsWith('csrf='));
+        const csrf = csrfCookie ? decodeURIComponent(csrfCookie.slice(5)) : '';
+        if (!csrf) throw new Error('Sessão expirada. Atualize a página e entre novamente.');
+        const response = await fetch('/api/integrations/google/blogger/write/authorize', {
+          method: 'POST',
+          credentials: 'same-origin',
+          cache: 'no-store',
+          headers: { 'x-csrf-token': csrf }
+        });
+        const result = await response.json().catch(() => ({}));
+        if (result.alreadyAuthorized) {
+          if (bloggerWriteActionStatus) bloggerWriteActionStatus.textContent = 'A permissão de escrita já está ativa.';
+          bloggerWriteButton.hidden = true;
+          return;
+        }
+        if (!response.ok || typeof result.authorizationUrl !== 'string') {
+          throw new Error(result.message || result.error || 'Não foi possível iniciar a autorização.');
+        }
+        window.location.assign(result.authorizationUrl);
+      } catch (error) {
+        if (bloggerWriteActionStatus) {
+          bloggerWriteActionStatus.textContent = error.message === 'blogger_oauth_upgrade_migration_pending'
+            ? 'A estrutura segura dessa autorização ainda não foi instalada no banco. A conexão Blogger atual continua preservada; nenhuma alteração foi feita.'
+            : error.message;
+          bloggerWriteActionStatus.style.color = '#b42318';
+        }
+        bloggerWriteButton.disabled = false;
+      }
+    });
   }
 
   const ga4Button = document.getElementById('authorizeGa4');
@@ -356,6 +401,74 @@
         }
         ga4Button.disabled = false;
       }
+    });
+  }
+
+  const coverageButton = document.getElementById('runBloggerCoverage');
+  if (coverageButton) {
+    coverageButton.addEventListener('click', async () => {
+      const statusNode = document.getElementById('bloggerCoverageStatus');
+      const resultsNode = document.getElementById('bloggerCoverageResults');
+      coverageButton.disabled = true;
+      statusNode.textContent = 'Consultando a API do Blogger. A operação é somente leitura…';
+      resultsNode.replaceChildren();
+      try {
+        const response = await fetch('/api/integrations/blogger/backup-coverage', {
+          credentials: 'same-origin',
+          cache: 'no-store',
+          headers: { accept: 'application/json' }
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok && response.status !== 206) {
+          const messages = {
+            blogger_readonly_scope_required: 'A conexão do Blogger precisa da permissão de leitura.',
+            backup_coverage_rate_limited: 'Aguarde cinco minutos antes de repetir a conferência.',
+            backup_coverage_blog_limit: 'A conta tem mais blogs do que o limite seguro desta conferência.',
+            blogger_account_has_no_blogs: 'Nenhum blog foi encontrado nesta conta Blogger.',
+            backup_coverage_unavailable: 'Não foi possível consultar a API do Blogger.'
+          };
+          throw new Error(messages[data.error] || 'A consulta não pôde ser concluída.');
+        }
+        const summary = document.createElement('p');
+        summary.textContent = data.complete
+          ? 'Conferência concluída: ' + data.completeBlogCount + ' de ' + data.blogCount + ' blogs foram lidos integralmente.'
+          : 'Conferência parcial: ' + data.completeBlogCount + ' de ' + data.blogCount + ' blogs foram lidos integralmente. Não considere a contagem completa.';
+        resultsNode.appendChild(summary);
+        for (const blog of data.blogs || []) {
+          const row = document.createElement('div');
+          row.style.cssText = 'padding:10px 0;border-top:1px solid #e5e7eb';
+          const heading = document.createElement('strong');
+          heading.textContent = String(blog.name || 'Blog sem nome');
+          const detail = document.createElement('p');
+          detail.className = 'muted';
+          detail.textContent = blog.complete === true
+            ? String(blog.articles) + ' artigos · ' + String(blog.pages) + ' páginas · paginação completa'
+            : 'Contagem incompleta. Nenhum número deve ser usado como total final.';
+          row.append(heading, detail);
+          resultsNode.appendChild(row);
+        }
+        statusNode.textContent = 'Fonte: Blogger API v3. Nenhum conteúdo foi baixado, salvo ou sincronizado.';
+      } catch (error) {
+        statusNode.textContent = error.message;
+      } finally {
+        coverageButton.disabled = false;
+      }
+    });
+  }
+
+  const downloadBloggerBackup = document.getElementById('downloadBloggerContentBackup');
+  if (downloadBloggerBackup) {
+    downloadBloggerBackup.addEventListener('click', () => {
+      downloadBloggerBackup.disabled = true;
+      const originalLabel = downloadBloggerBackup.textContent;
+      downloadBloggerBackup.textContent = 'Preparando ZIP do Blogger…';
+      const statusNode = document.getElementById('bloggerCoverageStatus');
+      if (statusNode) statusNode.textContent = 'A exportação lê os blogs conectados em modo somente leitura. O navegador iniciará o download quando o ZIP estiver pronto.';
+      window.location.assign('/api/integrations/blogger/backup-export');
+      window.setTimeout(() => {
+        downloadBloggerBackup.disabled = false;
+        downloadBloggerBackup.textContent = originalLabel;
+      }, 15000);
     });
   }
 

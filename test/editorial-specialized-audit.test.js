@@ -24,8 +24,7 @@ test('article and page catalog buttons request their own audit type',async()=>{
  const script=await read('../public/catalog.js');
  assert.match(script,/contentType:type==='pages'\?'page':'article'/);
  assert.match(script,/contentType='\+\(type==='pages'\?'page':'article'\)/);
- assert.match(script,/Examinando as páginas estáticas conforme sua função/);
- assert.match(script,/Examinando os artigos/);
+ assert.match(script,/Sincronizando o blog ativo diretamente do Blogger e executando a auditoria segura/);
 });
 
 test('professional audit report loads and returns to the matching content catalog',async()=>{

@@ -1,68 +1,368 @@
 <!doctype html>
 <html lang="pt-BR">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Tema, esquema e HTML/XML — Blogger SEO Intelligence</title><link rel="stylesheet" href="/blogger-shell.css">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Layout e Gadgets — Blogger SEO Intelligence</title><link rel="stylesheet" href="/blogger-shell.css">
 <style>
-.theme-audit-findings{padding-left:20px;line-height:1.6}
-.theme-audit-findings li{margin:10px 0;padding:10px;border:1px solid #e7e9ec;border-radius:8px}
-.theme-audit-findings .warning{border-left:4px solid #d97706}
-.theme-audit-findings .ok{border-left:4px solid #16a34a}
-.theme-audit-findings .info{border-left:4px solid #64748b}
-#themeXmlInput{width:100%;max-width:100%;box-sizing:border-box;font:12px/1.5 ui-monospace,monospace}
-#themeAuditSummary{padding:12px 0;font-weight:600}
+.wrap{max-width:1120px;margin:auto;padding:18px;color:#202938;font-family:Arial,sans-serif}
 .card{background:#fff;border:1px solid #e7e9ec;border-radius:13px;padding:20px;margin:14px 0}
-.notice{background:#fff7ed;border-left:4px solid #f57c24;padding:14px;border-radius:8px;line-height:1.55}
-.muted{color:#667085;font-size:13px;line-height:1.6}
-.button{display:inline-block;background:#175cd3;color:#fff;padding:11px 15px;border-radius:8px;text-decoration:none;font-weight:600}
-.section-tag{display:inline-block;padding:4px 9px;border-radius:20px;background:#eef4ff;color:#175cd3;font-size:11px;font-weight:700}
+.muted{color:#667085;font-size:13px;line-height:1.6}.notice{background:#fff7ed;border-left:4px solid #f57c24;padding:14px;border-radius:8px;line-height:1.55}
+.step{display:grid;grid-template-columns:38px 1fr;gap:12px;padding:14px 0;border-bottom:1px solid #eaecf0}.step:last-child{border-bottom:0}
+.step-number{width:34px;height:34px;border-radius:50%;background:#fff0e4;color:#b95510;display:grid;place-items:center;font-weight:800}
+.button{display:inline-block;background:#175cd3;color:#fff;padding:11px 15px;border-radius:8px;text-decoration:none;font-weight:600;border:0;cursor:pointer}
+.button.secondary{background:#475467}input[type=file]{width:100%;padding:14px;border:1px dashed #98a2b3;border-radius:10px;background:#f9fafb}
+#themeXmlInput{width:100%;max-width:100%;box-sizing:border-box;font:12px/1.5 ui-monospace,monospace}
+#themeAuditSummary{padding:12px 0;font-weight:600}.theme-audit-findings{padding-left:20px;line-height:1.6}
+.theme-audit-findings li{margin:10px 0;padding:10px;border:1px solid #e7e9ec;border-radius:8px}
+.theme-audit-findings .warning{border-left:4px solid #d97706}.theme-audit-findings .ok{border-left:4px solid #16a34a}.theme-audit-findings .info{border-left:4px solid #64748b}
+.status{padding:10px;border-radius:8px;background:#f2f4f7;margin-top:10px;font-size:13px}
+.theme-architecture-section{border:1px solid #d0d5dd;border-radius:10px;padding:12px;margin:10px 0;background:#f9fafb}
+.theme-architecture-section p,.theme-architecture-section li{font-size:12px;line-height:1.5;color:#475467}
+.theme-architecture-section ul{padding-left:20px}
+.theme-layout-map-grid{display:grid;grid-template-columns:1fr 2fr 1fr;gap:10px;margin:12px 0}
+.theme-layout-zone{border:1px solid #d0d5dd;border-radius:10px;padding:12px;background:#f8fafc;min-height:72px}
+.theme-layout-zone[data-role="header"],.theme-layout-zone[data-role="navigation"],.theme-layout-zone[data-role="footer"]{grid-column:1/-1}
+.theme-layout-zone[data-role="main"]{background:#eff8ff}
+.theme-layout-zone strong{display:block;margin-bottom:6px}
+.theme-layout-zone p,.theme-gadget-recommendation li{font-size:12px;line-height:1.5;color:#475467}
+.theme-gadget-recommendations{border:1px solid #d0d5dd;border-radius:10px;padding:14px;margin:12px 0}
+.guide-visual{display:block;width:100%;max-width:100%;height:auto;margin:12px 0;border:1px solid #d0d5dd;border-radius:12px;background:#f8fafc}
+.guide-step-image{display:block;width:100%;height:auto;max-width:100%;border-radius:12px}
+.guide-controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0}.guide-controls p{flex:1;text-align:center;margin:0}
+@media(max-width:640px){.guide-controls button{flex:1 1 120px}}
+@media(max-width:640px){.guide-visual{min-height:190px}.step{grid-template-columns:34px minmax(0,1fr)}}
+@media(max-width:640px){.theme-layout-map-grid{grid-template-columns:1fr}.theme-layout-zone[data-role]{grid-column:1/-1}}
+@media(max-width:640px){.wrap{padding:10px}.card{padding:15px}}
 </style></head>
 <body><main class="wrap">
-<h1>Tema</h1>
-<p class="muted">Consulte e organize as áreas de aparência do Blogger. O painel diferencia o que consegue analisar do que precisa ser aberto no Blogger oficial.</p>
-
+<h1>Layout e Gadgets</h1>
+<p class="muted">Examinamos primeiro o tema real do blog. Depois identificamos as áreas do Layout e orientamos a instalação de Gadgets conforme a família do tema e a categoria editorial.</p>
+<section class="card" id="xml-required">
+<h2>Antes de começar: precisamos do arquivo do tema</h2>
+<p>Você não precisa saber o que é XML. O XML é apenas o arquivo de backup do tema do Blogger. Você vai baixá-lo e selecioná-lo aqui, sem abrir nem editar o arquivo.</p>
+<div class="step"><span class="step-number">1</span><div><strong>Abra o Blogger</strong><p class="muted">Em outra aba, entre em <a href="https://www.blogger.com/" target="_blank" rel="noopener noreferrer">blogger.com</a>, escolha o blog que deseja examinar e abra o menu Tema.</p></div></div>
+<div class="step"><span class="step-number">2</span><div><strong>Faça o backup do tema</strong><p class="muted">Na página Tema, localize a opção de backup (o nome pode variar conforme a interface) e toque em Fazer backup ou Baixar.</p></div></div>
+<div class="step"><span class="step-number">3</span><div><strong>Localize o arquivo baixado</strong><p class="muted">No tablet Android, o arquivo normalmente fica na pasta Downloads. Ele costuma terminar em .xml. Não abra nem altere esse arquivo.</p></div></div>
+<div class="step"><span class="step-number">4</span><div><strong>Envie o arquivo para esta análise</strong><p class="muted">Toque no botão abaixo, escolha Arquivos/Meus Arquivos, abra Downloads e selecione o XML que acabou de baixar.</p></div></div>
+<label for="themeXmlFile"><strong>Selecionar o arquivo XML do tema</strong></label>
+<input id="themeXmlFile" type="file" accept=".xml,.txt,.html,application/xml,text/xml,text/html">
+<p id="themeFileStatus" class="status" role="status" aria-live="polite">Nenhum arquivo selecionado.</p>
+<div id="themeXmlVersionHistory" class="muted" aria-live="polite"></div>
+<p class="muted">O arquivo é lido como texto, sem executar scripts ou código do tema. A plataforma tenta guardar uma cópia criptografada na sua conta, vinculada ao blog ativo. Se o armazenamento seguro ainda não estiver habilitado, a tela informa e mantém uma cópia apenas neste navegador/tablet.</p>
+</section>
+<section class="card" id="public-html-snapshot">
+<h2>Capturar HTML público automaticamente</h2>
+<p class="muted">Busca a página inicial pública do blog que está selecionado na plataforma. Não pede para você copiar o código nem aceita um endereço digitado manualmente.</p>
+<button id="capturePublicBlogHtml" class="button" type="button">Capturar HTML público do blog</button>
+<p id="publicHtmlSnapshotStatus" class="status" role="status" aria-live="polite">A captura é somente leitura. Nenhum conteúdo será publicado ou alterado.</p>
+<details id="publicHtmlSnapshotDetails" hidden>
+<summary>Ver HTML capturado e identificação da captura</summary>
+<pre id="publicHtmlSnapshotMeta" class="muted" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
+<pre id="publicHtmlSnapshotSource" style="max-height:420px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#f8fafc;border:1px solid #d0d5dd;padding:12px;border-radius:8px"></pre>
+</details>
+<p class="notice"><strong>Limite importante:</strong> isto é o HTML público renderizado da página inicial. Não é o XML original do tema e não revela de forma garantida todas as seções internas, Gadgets ou configurações do Blogger. Para examinar a arquitetura completa do tema, continue usando o backup XML nesta mesma página.</p>
+</section>
 <section class="card" id="layout">
-<span class="section-tag">Painel Blogger original · Esquema</span>
-<h2>Esquema do Blogger e gadgets</h2>
-<p class="muted">Esta área corresponde ao Esquema/Layout do Blogger.com, onde o usuário organiza gadgets, cabeçalho, menus, barras laterais, rodapé e outros componentes do tema.</p>
-<div class="notice"><strong>Limite técnico atual:</strong> a API oficial do Blogger não oferece operações completas para ler, reorganizar, adicionar, remover ou editar gadgets e layout. Não vamos mostrar controles falsos nem afirmar que um gadget foi corrigido quando a alteração não foi gravada.</div>
-<p class="muted">Use o painel oficial para conferir a posição e as configurações reais dos gadgets. Quando a integração de leitura e edição segura estiver disponível, os diagnósticos poderão apontar o componente e o trecho exato, comparar a proposta e solicitar aprovação antes de aplicar.</p>
-<a class="button" href="https://www.blogger.com/" data-bc-blogger-route="layout" target="_blank" rel="noopener noreferrer">Abrir Esquema do Blogger ativo</a>
-</section>
-
-<section class="card" id="themeAudit">
-<h2>Inspeção local do XML/HTML do tema</h2>
-<p class="muted">No Blogger, faça uma cópia de segurança do tema e copie o XML completo. Cole abaixo para uma inspeção estática de HTML/XML, CSS, JavaScript, metadados, responsividade e gadgets. A análise acontece neste navegador: o conteúdo não é enviado ao servidor, não é armazenado e nenhum código do tema é executado.</p>
-<label for="themeXmlInput">XML/HTML do tema Blogger</label>
-<textarea id="themeXmlInput" rows="14" maxlength="2000000" spellcheck="false" placeholder="Cole aqui o XML completo do tema. Limite: 2 MB."></textarea>
+<h2>Exame da arquitetura do Layout</h2>
+<p class="muted">Depois de carregar o XML, a ferramenta faz uma inspeção estática de seções, widgets, CSS, JavaScript, responsividade e metadados. O XML é a fonte principal para identificar a arquitetura; a categoria editorial será confirmada separadamente pelo conteúdo do blog.</p>
+<textarea id="themeXmlInput" rows="10" maxlength="2000000" spellcheck="false" placeholder="O conteúdo do arquivo selecionado aparecerá aqui para análise."></textarea>
 <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
-<button id="runThemeAudit" class="button" type="button">Analisar tema neste tablet</button>
-<button id="clearThemeAudit" class="button" type="button" style="background:#475467">Limpar</button>
+<button id="runThemeAudit" class="button" type="button">Examinar meu tema</button>
+<button id="clearThemeAudit" class="button secondary" type="button">Limpar análise</button>
 </div>
-<p id="themeAuditStatus" class="muted" role="status" aria-live="polite">Aguardando o XML do tema. Nenhuma alteração será enviada ao Blogger.</p>
+<p id="themeAuditStatus" class="muted" role="status" aria-live="polite">O exame só será liberado depois de selecionar o XML.</p>
 <div id="themeAuditSummary" hidden></div>
+<div id="themeArchitectureInventory" aria-live="polite"></div>
+<div id="themeLayoutMap" aria-live="polite"></div>
+<div id="themeGadgetRecommendations" aria-live="polite"></div>
+<div class="card" style="background:#f8fafc">
+<label for="blogEditorialCategory"><strong>Categoria editorial do blog</strong></label>
+<select id="blogEditorialCategory">
+<option value="">Ainda não sei / preciso de ajuda</option><option>Finanças</option><option>Games</option><option>Marketing</option><option>Viagens</option><option>Saúde e bem-estar</option><option>Educação</option><option>Tecnologia</option><option>Outro</option>
+</select>
+<p class="muted">A categoria será cruzada com a arquitetura do tema para recomendar um modelo. Você pode pedir ao sistema que examine o perfil e os títulos reais do blog; a sugestão só será aplicada depois da sua confirmação.</p>
+<button id="detectEditorialCategory" class="button secondary" type="button">Identificar categoria pelo conteúdo do blog</button>
+<p id="editorialCategoryStatus" class="muted" role="status" aria-live="polite">A categoria ainda não foi confirmada.</p>
+<button id="copyLayoutPrompt" class="button secondary" type="button">Copiar orientação e abrir ChatGPT</button>
+<a class="button" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Abrir ChatGPT</a>
+</div>
+<section class="theme-gadget-recommendations" id="gadgetInstallGuide">
+<h3>Guia visual de instalação, etapa por etapa</h3>
+<p class="muted">O desenho abaixo é ilustrativo; o mapa acima usa as seções encontradas no XML do seu tema.</p>
+<figure>
+<svg class="guide-visual" viewBox="0 0 720 310" role="img" aria-label="Esquema ilustrativo com cabeçalho, navegação, barra lateral, conteúdo, segunda lateral e rodapé" style="width:100%;height:auto">
+<rect x="8" y="8" width="704" height="294" rx="12" fill="#f8fafc" stroke="#98a2b3"/>
+<rect x="28" y="24" width="664" height="42" rx="6" fill="#dbeafe" stroke="#60a5fa"/>
+<text x="360" y="50" text-anchor="middle" font-size="16" fill="#1d4ed8">Cabeçalho</text>
+<rect x="28" y="76" width="664" height="30" rx="5" fill="#e0e7ff" stroke="#818cf8"/>
+<text x="360" y="96" text-anchor="middle" font-size="13" fill="#3730a3">Navegação</text>
+<rect x="28" y="116" width="150" height="128" rx="6" fill="#fef3c7" stroke="#f59e0b"/>
+<text x="103" y="174" text-anchor="middle" font-size="13" fill="#92400e">Barra lateral</text>
+<text x="103" y="193" text-anchor="middle" font-size="11" fill="#92400e">Gadgets</text>
+<rect x="190" y="116" width="356" height="128" rx="6" fill="#dcfce7" stroke="#22c55e"/>
+<text x="368" y="174" text-anchor="middle" font-size="15" fill="#166534">Conteúdo principal</text>
+<text x="368" y="194" text-anchor="middle" font-size="11" fill="#166534">Artigos e páginas</text>
+<rect x="558" y="116" width="134" height="128" rx="6" fill="#fef3c7" stroke="#f59e0b"/>
+<text x="625" y="174" text-anchor="middle" font-size="12" fill="#92400e">Outra lateral</text>
+<text x="625" y="193" text-anchor="middle" font-size="11" fill="#92400e">Gadgets</text>
+<rect x="28" y="254" width="664" height="30" rx="5" fill="#e5e7eb" stroke="#9ca3af"/>
+<text x="360" y="274" text-anchor="middle" font-size="13" fill="#374151">Rodapé</text>
+</svg>
+<figcaption class="muted">Exemplo genérico de áreas. Nem todos os temas têm duas laterais ou usam esta disposição.</figcaption>
+</figure>
+<ol>
+<li>Confira no mapa o nome e o ID exatos da seção indicada para o Gadget.</li>
+<li>Abra o Blogger em outra aba e entre em Layout.</li>
+<li>Localize a mesma seção. Só toque em Adicionar um Gadget se o XML indicar que a seção permite adição.</li>
+<li>Escolha o tipo de Gadget recomendado e configure apenas os campos apresentados pelo Blogger.</li>
+<li>Salve no Blogger e volte a esta plataforma.</li>
+<li>Envie uma captura de tela do Layout para conferirmos a posição e o estado antes de prosseguir.</li>
+</ol>
+<div class="guide-controls" aria-label="Navegação do guia de instalação">
+ <button id="gadgetGuidePrevious" type="button" class="button secondary" disabled>Voltar</button>
+ <p id="gadgetGuideStepStatus" class="muted" role="status" aria-live="polite">Etapa 1 de 6</p>
+ <button id="gadgetGuideNext" type="button" class="button">Próxima</button>
+</div>
+<p class="notice"><strong>Não desative nem remova Gadgets às cegas.</strong> Se um Gadget estiver bloqueado, se a seção estiver no limite ou se houver dúvida sobre dependências, pare e peça ajuda contextual pelo botão do próprio Gadget.</p>
+</section>
 <ul id="themeAuditFindings" class="theme-audit-findings" aria-live="polite"></ul>
-<p class="notice"><strong>Limite:</strong> esta é uma inspeção estática preliminar do texto fornecido. Ela não comprova que o tema publicado corresponde ao XML colado, não executa testes de navegador e não aplica correções. Confirme os achados no Blogger antes de qualquer alteração.</p>
+<div class="notice"><strong>Importante:</strong> esta análise textual identifica indícios da estrutura. Não consegue provar sozinha que o XML corresponde ao tema atualmente publicado nem altera o Blogger. A instalação de Gadgets será guiada, etapa por etapa, no painel oficial.</div>
 </section>
-
-<section class="card" id="html-root">
-<span class="section-tag">Painel Blogger original · HTML/XML</span>
-<h2>HTML/XML raiz do tema</h2>
-<p class="muted">Área destinada à inspeção do código-fonte completo do tema Blogger, incluindo estrutura XML, marcação HTML, CSS, JavaScript, metadados, widgets e referências aos gadgets.</p>
-<div class="notice"><strong>Proteção do tema:</strong> o painel ainda não possui uma conexão de leitura/gravação do tema raiz pela API oficial. Não será feita edição automática nem será exibido um editor que não consiga salvar no Blogger. Antes de qualquer intervenção, faça e confirme uma cópia do tema no Blogger.</div>
-<p class="muted">A inspeção local acima aponta padrões encontrados no XML que você colar, mas não consegue confirmar o conteúdo atualmente publicado nem localizar com precisão cada ocorrência no editor do Blogger. A comparação original/proposta, o destaque de trechos e a confirmação verde após gravação real ainda dependem de uma integração segura de leitura e escrita do tema.</p>
-<a class="button" href="https://www.blogger.com/" data-bc-blogger-route="theme-html" target="_blank" rel="noopener noreferrer">Abrir HTML/XML do Blogger ativo</a>
-</section>
-
 <section class="card">
-<h2>Auditoria de tema e segurança</h2>
+<h2>O que será preparado depois do exame</h2>
 <ul>
-<li>Preservar uma cópia original e o histórico de versões.</li>
-<li>Separar problemas de HTML/XML, CSS, JavaScript, metadados e gadgets.</li>
-<li>Não aplicar correções em massa sem aprovação do escopo exato.</li>
-<li>Revalidar o tema depois da gravação antes de marcar qualquer item como resolvido.</li>
-<li>Manter o diagnóstico restrito ao Blogger ativo selecionado.</li>
+<li>Identificação da família, variante e versão/geração do tema, quando os metadados permitirem.</li>
+<li>Mapa das seções reais: cabeçalho, conteúdo, laterais, rodapé e demais áreas encontradas.</li>
+<li>Inventário de Gadgets, IDs, visibilidade, bloqueios e limites de cada seção.</li>
+<li>Confirmação da categoria editorial e recomendação de arquitetura compatível.</li>
+<li>Guia visual de instalação com instruções específicas para cada Gadget.</li>
+<li>Ajuda contextual: copiar um prompt específico e abrir o ChatGPT quando o guia não resolver.</li>
 </ul>
-<p class="muted">Nenhuma alteração no tema, no layout ou nos gadgets é realizada por esta tela nesta versão.</p>
+<p class="muted">Nenhum Gadget será marcado para remover ou desativar sem verificar sua função e possíveis dependências. A plataforma não instala nem move Gadgets pela API oficial; o usuário executa a etapa no Blogger e pode enviar uma captura de tela para conferência.</p>
 </section>
 </main>
-<script type="module" src="/theme-audit.js"></script><script src="/blogger-shell.js" defer></script></body></html>
+<script type="module" src="/theme-public-snapshot.js"></script>
+<script type="module" src="/theme-audit.js"></script>
+<script type="module">
+(() => {
+ const input=document.getElementById('themeXmlFile');
+ const source=document.getElementById('themeXmlInput');
+ const status=document.getElementById('themeFileStatus');
+ const run=document.getElementById('runThemeAudit');
+ const clear=document.getElementById('clearThemeAudit');
+ const layout=document.getElementById('layout');
+ const nextSection=layout?.nextElementSibling;
+ const DB='bc-theme-xml-local-v1';
+ let blogId='';
+ let restoreReady=Promise.resolve();
+ const history=document.getElementById('themeXmlVersionHistory');
+ const renderVersions=versions=>{
+  history.replaceChildren();
+  if(!Array.isArray(versions)||!versions.length)return;
+  const heading=document.createElement('strong');heading.textContent='Histórico de versões do XML guardadas na conta';history.append(heading);
+  const list=document.createElement('ul');
+  for(const version of versions){
+   const item=document.createElement('li');
+   const date=version.createdAt?new Date(version.createdAt).toLocaleString():'data não informada';
+   item.textContent=date+' · '+(version.fileName||'tema.xml')+' · SHA-256 '+String(version.sha256||'').slice(0,12);
+   list.append(item);
+  }
+  history.append(list);
+ };
+ const setUnlocked=value=>{
+  if(layout)layout.hidden=!value;
+  if(nextSection)nextSection.hidden=!value;
+  if(!value)document.getElementById('themeArchitectureInventory')?.replaceChildren();
+ };
+ const openDb=()=>new Promise((resolve,reject)=>{
+  const request=indexedDB.open(DB,1);
+  request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('themes'))request.result.createObjectStore('themes',{keyPath:'key'});};
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>reject(request.error);
+ });
+ const localRead=async()=>{
+  const db=await openDb();
+  const value=await new Promise((resolve,reject)=>{
+   const tx=db.transaction('themes','readonly');
+   const req=tx.objectStore('themes').get(blogId);
+   req.onsuccess=()=>resolve(req.result);
+   req.onerror=()=>reject(req.error);
+  });
+  db.close();
+  return value;
+ };
+ const localWrite=async value=>{
+  const db=await openDb();
+  await new Promise((resolve,reject)=>{
+   const tx=db.transaction('themes','readwrite');
+   tx.objectStore('themes').put(value);
+   tx.oncomplete=resolve;
+   tx.onerror=()=>reject(tx.error);
+  });
+  db.close();
+ };
+ const csrf=()=>{
+  const item=document.cookie.split('; ').find(value=>value.startsWith('csrf='));
+  return item?decodeURIComponent(item.slice(5)):'';
+ };
+ const api=async(url,options={})=>{
+  const headers={...(options.headers||{})};
+  if(options.body)headers['content-type']='application/json';
+  if(options.method&&options.method!=='GET')headers['x-csrf-token']=csrf();
+  const response=await fetch(url,{credentials:'same-origin',cache:'no-store',...options,headers});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok){const error=new Error(data.error||'request_failed');error.status=response.status;throw error;}
+  return data;
+ };
+ const validateThemeRoot=raw=>{
+  const parsed=new DOMParser().parseFromString(String(raw||''),'application/xml');
+  if(parsed.getElementsByTagName('parsererror').length)throw new Error('xml_malformed');
+  const root=parsed.documentElement;
+  const rootName=String(root?.localName||root?.nodeName||'').split(':').pop().toLowerCase();
+  if(rootName!=='html')throw new Error('xml_root_invalid');
+  // Accept only Blogger's section namespace; generic HTML <section> elements
+  // must never unlock the Blogger Layout analyzer.
+  const sections=parsed.getElementsByTagNameNS('http://www.google.com/2005/gml/b','section');
+  if(!sections.length)throw new Error('blogger_sections_missing');
+  return {rootName,sectionCount:sections.length};
+ };
+ const unlockAndAnalyze=()=>{
+  try{validateThemeRoot(source.value);}
+  catch(error){setUnlocked(false);status.textContent=error.message==='xml_root_invalid'?'O arquivo não possui a raiz <html> esperada de um tema Blogger. O Layout continua bloqueado.':'O XML não está bem formado ou não contém seções Blogger válidas. O Layout continua bloqueado.';return false;}
+  setUnlocked(true);
+  status.textContent='Raiz XML e seções Blogger validadas. O exame será executado localmente, sem enviar o código do tema ao ChatGPT.';
+  run.click();
+  return true;
+ };
+ const restore=async()=>{
+  setUnlocked(false);
+  try{
+   const selected=await api('/api/integrations/corrections/blogs');
+   blogId=String(selected.selectedBlogId||'');
+   if(!blogId){status.textContent='Selecione um blog na Visão geral antes de enviar o XML.';return;}
+   try{
+    const remote=await api('/api/integrations/blogger/theme-architecture');
+    if(remote.exists&&typeof remote.xml==='string'){
+     source.value=remote.xml;
+     renderVersions(remote.versions);
+     status.textContent='XML recuperado do armazenamento seguro da sua conta para '+(remote.blog?.name||'o blog selecionado')+'.';
+     unlockAndAnalyze();
+     return;
+    }
+   }catch(error){
+    if(error.status!==503&&error.status!==404)throw error;
+   }
+   try{
+    const local=await localRead();
+    if(local?.content){
+     source.value=local.content;
+     status.textContent='XML recuperado deste navegador para o blog selecionado: '+local.name+'. Para sincronizar com sua conta, envie o arquivo novamente quando o armazenamento seguro estiver habilitado.';
+     unlockAndAnalyze();
+     return;
+    }
+   }catch{}
+   status.textContent='Antes de entrar no exame do Layout, baixe o XML do tema no Blogger e selecione o arquivo aqui.';
+  }catch(error){
+   status.textContent='Não foi possível confirmar o blog ativo. Volte à Visão geral, selecione um blog e tente novamente.';
+  }
+ };
+ restoreReady=restore();
+ input.addEventListener('change',async()=>{
+  const file=input.files?.[0];
+  if(!file)return;
+  await restoreReady;
+  if(!blogId){status.textContent='Nenhum blog ativo foi confirmado. Selecione o blog na Visão geral primeiro.';input.value='';return;}
+  if(file.size>2_000_000){status.textContent='O arquivo ultrapassa 2 MB. No Blogger, baixe novamente o backup do tema e confira o arquivo selecionado.';input.value='';return;}
+  try{
+   const content=await file.text();
+   try{validateThemeRoot(content);}
+   catch(error){status.textContent=error.message==='xml_root_invalid'?'A raiz do arquivo não é <html>. Selecione o backup original do tema Blogger.':'O XML está incompleto, malformado ou não contém uma seção Blogger. O Layout permanece bloqueado.';return;}
+   source.value=content;
+   let localSaved=false;
+   try{await localWrite({key:blogId,name:file.name,content,updatedAt:new Date().toISOString()});localSaved=true;}catch{}
+   let cloudSaved=false;
+   let cloudMessage='O armazenamento seguro da conta ainda não está disponível; a cópia ficou somente neste navegador.';
+   try{
+    const saved=await api('/api/integrations/blogger/theme-architecture',{
+     method:'PUT',body:JSON.stringify({fileName:file.name,xml:content})
+    });
+    cloudSaved=saved.saved===true;
+    if(cloudSaved){
+     cloudMessage=saved.versionChanged
+      ?'Mudança detectada no XML. Nova versão criptografada salva; a versão anterior foi preservada no histórico.'
+      :'XML criptografado e salvo na conta para este blog.';
+     try{const latest=await api('/api/integrations/blogger/theme-architecture');renderVersions(latest.versions);}catch{}
+    }
+   }catch(error){
+    if(error.status===503)cloudMessage='O armazenamento na conta aguarda a ativação da estrutura de banco necessária; a cópia local foi preservada.';
+    else if(error.status===403)cloudMessage='A sessão de segurança expirou ou não autorizou o envio. Entre novamente; a cópia local foi preservada.';
+    else cloudMessage='Não foi possível sincronizar com a conta agora; a cópia local foi preservada.';
+   }
+   status.textContent='Arquivo carregado: '+file.name+'. '+(cloudSaved?cloudMessage:(localSaved?cloudMessage:'Não foi possível guardar uma cópia. O exame continuará nesta sessão.'));
+   unlockAndAnalyze();
+  }catch{
+   status.textContent='Não foi possível ler o arquivo neste tablet. Tente selecionar novamente o XML baixado do Blogger.';
+  }
+ });
+ clear.addEventListener('click',()=>{
+  source.value='';input.value='';
+  document.getElementById('themeAuditSummary').hidden=true;
+  document.getElementById('themeAuditFindings').replaceChildren();
+  setUnlocked(false);
+  status.textContent='Análise limpa. A cópia salva não foi apagada; selecione o XML novamente para reabrir o exame.';
+ });
+ document.getElementById('detectEditorialCategory').addEventListener('click',async()=>{
+  if(!blogId){status.textContent='Selecione um blog ativo antes de examinar a categoria.';return;}
+  const button=document.getElementById('detectEditorialCategory');
+  const note=document.getElementById('editorialCategoryStatus');
+  button.disabled=true;note.textContent='Examinando o perfil editorial e os títulos do blog ativo…';
+  try{
+   const result=await api('/api/blogs/'+encodeURIComponent(blogId)+'/profile/scan',{method:'POST',body:'{}'});
+   const profile=result.profile||{};
+   const evidence=result.evidence||{};
+   const source=[profile.niche||'',profile.purpose||'',...(evidence.titles_sampled||[])].join(' ').toLowerCase();
+   const mappings=[
+    ['Finanças',/finan|finance|money|invest|credit|cr[eé]dito|cart[aã]o|econom/],
+    ['Games',/games?|gaming|videogame|video game|jogos?|gamer/],
+    ['Marketing',/marketing|seo|publicidade|ads|vendas|sales|neg[oó]cios/],
+    ['Viagens',/travel|viagem|turismo|destinos?|hot[eé]is|hotel/],
+    ['Saúde e bem-estar',/sa[uú]de|health|wellness|fitness|nutri/],
+    ['Educação',/educa|education|escola|curso|aprendiz/],
+    ['Tecnologia',/tecnologia|technology|software|hardware|tech/]
+   ];
+   const match=mappings.find(([,pattern])=>pattern.test(source));
+   if(match){
+    document.getElementById('blogEditorialCategory').value=match[0];
+    note.textContent='Sugestão: '+match[0]+'. Confiança do exame: '+Math.round((result.scan?.confidence||0)*100)+'%. Revise e confirme a categoria antes de continuar.';
+   }else{
+    note.textContent='O conteúdo examinado não permitiu uma classificação segura. Escolha a categoria manualmente; não foi feita nenhuma suposição.';
+   }
+  }catch(error){note.textContent='Não foi possível examinar o catálogo agora: '+error.message;}
+  finally{button.disabled=false;}
+ });
+ const gadgetGuideItems=[...document.querySelectorAll('#gadgetInstallGuide ol > li')];
+ const gadgetGuidePrevious=document.getElementById('gadgetGuidePrevious');
+ const gadgetGuideNext=document.getElementById('gadgetGuideNext');
+ const gadgetGuideStepStatus=document.getElementById('gadgetGuideStepStatus');
+ let gadgetGuideIndex=0;
+ const renderGadgetGuideStep=()=>{
+  gadgetGuideItems.forEach((item,index)=>{item.hidden=index!==gadgetGuideIndex;});
+  if(gadgetGuidePrevious)gadgetGuidePrevious.disabled=gadgetGuideIndex===0;
+  if(gadgetGuideNext)gadgetGuideNext.disabled=gadgetGuideIndex===gadgetGuideItems.length-1;
+  if(gadgetGuideStepStatus)gadgetGuideStepStatus.textContent='Etapa '+(gadgetGuideIndex+1)+' de '+gadgetGuideItems.length;
+ };
+ gadgetGuidePrevious?.addEventListener('click',()=>{gadgetGuideIndex=Math.max(0,gadgetGuideIndex-1);renderGadgetGuideStep();});
+ gadgetGuideNext?.addEventListener('click',()=>{gadgetGuideIndex=Math.min(gadgetGuideItems.length-1,gadgetGuideIndex+1);renderGadgetGuideStep();});
+ renderGadgetGuideStep();
+ document.getElementById('copyLayoutPrompt').addEventListener('click',async()=>{
+  const chatWindow=window.open('https://chatgpt.com/','_blank','noopener,noreferrer');
+  const raw=source.value||'';
+  const structuralTags=[...raw.matchAll(/<b:section\b[^>]*>|<b:widget\b[^>]*>/gi)].map(match=>match[0]).slice(0,160);
+  const category=document.getElementById('blogEditorialCategory').value||'a identificar';
+  const prompt='Analise a arquitetura de Layout de um blog Blogger. Categoria editorial: '+category+'. Abaixo estão somente as tags de abertura de seções e Gadgets extraídas do XML, sem scripts nem conteúdo integral. Identifique limites, showaddelement, growth, IDs, tipos, bloqueios e visibilidade. Recomende uma organização profissional para desktop e celular, sem inventar seções ausentes e sem recomendar remoções sem verificar dependências. Explique como instalar cada item manualmente no Blogger, em português e passo a passo para tablet Android.\n\nEstrutura extraída:\n'+structuralTags.join('\n');
+  try{await navigator.clipboard.writeText(prompt);status.textContent=chatWindow?'Orientação copiada e ChatGPT aberto em outra aba. Cole a mensagem para receber ajuda.':'Orientação copiada. Se o navegador bloqueou a nova aba, toque em Abrir ChatGPT e cole a mensagem.';}
+  catch{status.textContent='Não foi possível copiar automaticamente. Tente novamente pela página HTTPS.';}
+ });
+})();
+</script>
+<script src="/blogger-shell.js" defer></script></body></html>

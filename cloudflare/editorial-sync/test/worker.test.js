@@ -14,22 +14,29 @@ test("accepts only the exact HTTPS editorial sync endpoint", () => {
   assert.throws(() => validateSyncUrl(`${syncUrl}?next=https://example.com`));
 });
 
-test("health endpoint reports readiness without exposing the secret", async () => {
-  const response = await worker.fetch(new Request("https://worker.example/healthz"), env);
-  const body = await response.json();
-  assert.equal(response.status, 200);
-  assert.equal(body.ok, true);
-  assert.equal(body.service, "blogger-editorial-catalog-sync");
-  assert.equal(body.configured, true);
-  assert.equal(JSON.stringify(body).includes(env.EDITORIAL_SYNC_TOKEN), false);
+test("root and health endpoints report readiness without exposing the secret", async () => {
+  for (const path of ["/", "/healthz"]) {
+    const response = await worker.fetch(new Request(`https://worker.example${path}`), env);
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(body.ok, true);
+    assert.equal(body.service, "blogger-editorial-catalog-sync");
+    assert.equal(body.configured, true);
+    assert.equal(JSON.stringify(body).includes(env.EDITORIAL_SYNC_TOKEN), false);
+  }
 });
 
-test("health endpoint reports missing configuration", async () => {
-  const response = await worker.fetch(new Request("https://worker.example/healthz"), { EDITORIAL_SYNC_URL: syncUrl });
+test("root health endpoint reports missing configuration", async () => {
+  const response = await worker.fetch(new Request("https://worker.example/"), { EDITORIAL_SYNC_URL: syncUrl });
   const body = await response.json();
   assert.equal(response.status, 503);
   assert.equal(body.ok, false);
   assert.equal(body.configured, false);
+});
+
+test("favicon requests are handled without a missing-resource log", async () => {
+  const response = await worker.fetch(new Request("https://worker.example/favicon.ico"), env);
+  assert.equal(response.status, 204);
 });
 
 test("unknown routes are not exposed", async () => {
@@ -137,4 +144,13 @@ test("daily catalog sync failure does not reject the scheduled task", async () =
     assert.equal(calls.includes(autoUrl), true);
     assert.equal(calls.includes(syncUrl), true);
   } finally { globalThis.fetch = originalFetch; }
+});
+
+
+test('Worker Preview config uses a non-routable endpoint and does not define a production token', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const config = await readFile(new URL('../wrangler.toml', import.meta.url), 'utf8');
+  assert.match(config, /\[previews\.vars\]/);
+  assert.match(config, /EDITORIAL_SYNC_URL = "https:\/\/preview\.invalid\/internal\/editorial-sync"/);
+  assert.doesNotMatch(config, /\[previews\.vars\][\s\S]*?EDITORIAL_SYNC_TOKEN/);
 });

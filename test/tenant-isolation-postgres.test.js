@@ -80,7 +80,8 @@ test('PostgreSQL isolates Blogger catalog and reusable HTML architecture by user
       'editorial_drafts_blog_owner_fk',
       'editorial_draft_versions_draft_owner_fk',
       'editorial_drafts_asset_library_owner_fk',
-      'editorial_drafts_architecture_owner_fk'
+      'editorial_drafts_architecture_owner_fk',
+      'blogger_theme_architectures_blog_owner_fk'
     ]) {
       assert.ok(enforcedOwnership.has(constraint),
         'database must enforce tenant ownership through ' + constraint);
@@ -243,6 +244,18 @@ test('PostgreSQL isolates Blogger catalog and reusable HTML architecture by user
         (97002, 71001, 81002, 1, '.blog-two{}', '', '{}'::jsonb, TRUE),
         (98001, 71002, 82001, 1, '.tenant-b{}', '', '{}'::jsonb, TRUE)
     `);
+
+    await client.query(`
+      INSERT INTO blogger_theme_architectures
+        (user_id,blog_id,source_name,encrypted_xml,source_sha256)
+      VALUES(71001,81001,'tema-a.xml','encrypted-a',repeat('a',64))
+    `);
+    await assert.rejects(
+      client.query(`INSERT INTO blogger_theme_architectures
+        (user_id,blog_id,source_name,encrypted_xml,source_sha256)
+        VALUES(71001,82001,'tema-cross-tenant.xml','encrypted-cross-tenant',repeat('d',64))`),
+      /foreign key/i
+    );
 
     const selectedBlogId = 81001;
     const corpus = await client.query(`

@@ -11,8 +11,8 @@
 .tile strong{display:block;margin-bottom:6px}.muted{color:#667085;font-size:13px;line-height:1.5}
 </style></head>
 <body><main class="wrap">
-<h1>Configurações</h1><p class="muted">Ferramentas avançadas e integrações ficam agrupadas aqui para manter a navegação principal simples.</p>
-<section class="card"><h2>Configurações nativas do Blogger</h2><div class="grid"><a class="tile" href="/blogger-settings.html"><strong>Definições do Blogger</strong><span class="muted">Inventário individual por blog: informações verificadas, configurações não expostas pela API e orientações para revisar no painel oficial.</span></a></div></section>
+<h1>Configurações da plataforma</h1><p class="muted">Ferramentas avançadas e integrações ficam agrupadas aqui para manter a navegação principal simples.</p>
+
 <section class="card"><h2>SEO e conteúdo</h2><div class="grid">
 <a class="tile" href="/indexing.html"><strong>Central de Indexação</strong><span class="muted">Diagnóstico e recuperação de indexação no Google; piloto com os dois domínios financeiros.</span></a>
 <a class="tile" href="/analysis.html"><strong>Análise SEO</strong><span class="muted">Canibalização, oportunidades e monitoramento do feed.</span></a>
@@ -27,6 +27,13 @@
 <a class="tile" href="https://search.google.com/search-console" target="_blank" rel="noopener noreferrer"><strong>Google Search Console</strong><span class="muted">Acesse os dados de desempenho de pesquisa.</span></a>
 <a class="tile" href="https://www.google.com/adsense/" target="_blank" rel="noopener noreferrer"><strong>Google AdSense</strong><span class="muted">Gerencie sua conta e configurações de monetização.</span></a>
 </div></section>
+<section class="card" id="bloggerWriteAuthorization">
+<h2>Permissão de escrita do Blogger</h2>
+<p class="muted">A conexão inicial usa somente leitura. Quando você solicitar uma ação que realmente precise editar ou publicar conteúdo, poderá autorizar a permissão de escrita separadamente no Google. Isso não publica nem altera nada por si só.</p>
+<div id="bloggerWriteScopeStatus" class="muted" role="status" aria-live="polite">Verificando permissões Blogger…</div>
+<button id="authorizeBloggerWrite" type="button" hidden>Autorizar edição e publicação no Blogger</button>
+<p id="bloggerWriteActionStatus" class="muted" role="status" aria-live="polite"></p>
+</section>
 <section class="card"><h2>Google Analytics 4 — visualizações individuais</h2>
 <p class="muted">Verificação somente de leitura das permissões Google já concedidas. Esta tela não altera sua autorização nem solicita acesso novo automaticamente.</p>
 <div id="ga4ScopeStatus" class="muted" role="status" aria-live="polite">Verificando permissões Google…</div>
@@ -65,16 +72,26 @@ Permitir conexão de plataformas de IA
 </section>
 <section class="card" id="databaseBackups">
 <h2>Backups do banco de dados</h2>
-<p class="muted">Crie uma cópia administrativa dos dados desta aplicação. O arquivo é preparado em segundo plano, validado (ZIP, JSONL, contagens e SHA-256) e só então o download é liberado. Esta exportação não substitui backups individuais de propostas nem inclui tokens OAuth ou sessões ativas.</p>
+<p class="muted">Crie uma cópia administrativa dos dados desta aplicação. O arquivo é preparado em segundo plano, validado (ZIP, JSONL, contagens e SHA-256) e só então o download é liberado. Esta exportação contém o banco de dados interno, mas não é um pacote de exportação integral dos artigos e páginas publicados no Blogger nem do XML do tema. Também não inclui tokens OAuth ou sessões ativas.</p>
 <p class="muted">Disponível somente para a conta administrativa autorizada no servidor. Mantenha esta página aberta durante a preparação; o download pode ser repetido se a transferência for interrompida.</p>
 <a class="tile" style="display:inline-block;font-weight:700" href="/internal/data-export/download">Criar e baixar backup verificado</a>
 <p class="muted">O status final e a validação aparecem antes do início do download. Não aplique migrações até ter baixado e guardado uma cópia recente.</p>
+</section>
+<section class="card" id="bloggerBackupCoverage">
+<h2>Conferir cobertura dos blogs no backup</h2>
+<p class="muted">Consulta somente a quantidade atual de artigos e páginas diretamente na API do Blogger para cada blog conectado. Não baixa o conteúdo, não sincroniza o catálogo local e não altera nada no Blogger.</p>
+<p class="warning" role="note">A auditoria do arquivo de 03/12/2026 encontrou o Vitanique sem arquivos de artigos ou páginas. Esse backup não deve ser tratado como completo até uma nova comparação.</p>
+<button id="runBloggerCoverage" type="button">Conferir artigos e páginas no Blogger</button>
+<button id="downloadBloggerContentBackup" type="button">Baixar exportação completa de artigos e páginas</button>
+<p class="muted">Gera um ZIP separado do backup do banco interno, com arquivos JSONL por blog e manifesto individual de quantidades e hashes. Inclui artigos publicados, rascunhos, programados e páginas; não inclui XML do tema nem Gadgets.</p>
+<p id="bloggerCoverageStatus" class="muted" role="status" aria-live="polite">A consulta só começa quando você tocar no botão.</p>
+<div id="bloggerCoverageResults" aria-live="polite"></div>
 </section>
 <section class="card" id="migrationCard">
 <h2>Atualização estrutural segura</h2>
 <p class="muted">Verifica e aplica, quando necessário, as estruturas internas das propostas, integrações e da biblioteca editorial. Inclui a migração 018 para armazenar HTML e arquivos técnicos legados dos rascunhos e a migração 019 para a biblioteca global versionada de CSS/JavaScript do usuário, organizada por blog. Inclui também o perfil global do Blogger ativo (migração 032) e o histórico de alertas com verificação e reabertura (migração 033). Backups antigos permanecem como não verificados: o sistema não calcula hashes retroativos que poderiam mascarar corrupção. A operação só aparece para a conta autorizada e exige confirmação explícita. Nenhum artigo, página ou tema do Blogger é alterado ou publicado.</p>
 <div id="migrationStatus" class="muted" role="status" aria-live="polite">Verificando estrutura…</div>
-<button id="applyMigration" type="button" hidden>Aplicar atualizações estruturais</button>
+<button id="applyMigration" type="button" hidden>Revisar migrations pendentes</button>
 </section>
 <section class="card"><h2>Segurança</h2><p class="muted">As alterações em artigos continuam dependendo de uma proposta revisada e de uma aprovação explícita. Nenhuma publicação automática é executada por esta tela.</p></section>
 </main><script src="/settings.js" defer></script>

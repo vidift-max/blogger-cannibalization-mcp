@@ -37,9 +37,12 @@ function jsonResponse(payload, status = 200) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (request.method === "GET" && url.pathname === "/healthz") {
+    if (request.method === "GET" && (url.pathname === "/" || url.pathname === "/healthz")) {
       const configured = isConfigured(env);
       return jsonResponse({ ok: configured, service: SERVICE_NAME, configured }, configured ? 200 : 503);
+    }
+    if (request.method === "GET" && url.pathname === "/favicon.ico") {
+      return new Response(null, { status: 204, headers: { "Cache-Control": "public, max-age=86400" } });
     }
     return jsonResponse({ error: "not_found" }, 404);
   },

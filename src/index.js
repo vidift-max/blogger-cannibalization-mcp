@@ -6,7 +6,7 @@ import { inspectEncryptedSecret } from './oauth-diagnostics.js';
 import { router, currentUser, requireCsrf, authForUser } from './routes.js';
 import { handleEditorialMcp, handleReadOnlyEditorialFeed, getEditorialMcpConfig } from './editorial-mcp.js';
 import { refreshBloggerCatalog } from './routes.js';
-import { getPost, updatePost, getPage, updatePage } from './blogger.js';
+import { getPost, updatePost, getPage, updatePage, listBlogs } from './blogger.js';
 import { processDueAutoApplyJobs } from './auto-apply-processor.js';
 import { authorizeEditorialMcpRequest, editorialMcpUserId } from './editorial-mcp-auth.js';
 import { migrationControlRouter } from './migration-control.js';
@@ -18,11 +18,13 @@ import { createEditorialMcpTokenStore } from './editorial-mcp-oauth-tokens.js';
 import { handleOAuthEditorialMcp } from './editorial-mcp-oauth-server.js';
 import { buildEditorialMcpMetadata } from './editorial-mcp-oauth-metadata.js';
 import { query as dbQuery } from './db.js';
+import { createBloggerPublicSnapshotRouter } from './blogger-public-snapshot-routes.js';
+import { createBloggerBackupCoverageRouter } from './blogger-backup-coverage-routes.js';
 
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '3mb' }));
 app.use(cookieParser());
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -265,6 +267,8 @@ app.post('/internal/oauth-diagnostics', async (req, res) => {
 });
 
 app.use('/api/editorial/media', editorialMediaRouter);
+app.use('/api', createBloggerPublicSnapshotRouter({ currentUser }));
+app.use('/api', createBloggerBackupCoverageRouter({ currentUser, query: dbQuery, authForUser, listBlogs }));
 app.use('/api', router);
 app.use((err, _req, res, _next) => {
   console.error('[request]', err.message);

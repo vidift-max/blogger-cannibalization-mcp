@@ -17,7 +17,8 @@ test('normal dashboard does not expose development database migration controls',
 test('migration action is located in settings and gated by server authorization', () => {
   assert.ok(settings.includes('id="applyMigration"'));
   assert.ok(settingsScript.includes('/internal/migrations/status'));
-  assert.ok(settingsScript.includes('/internal/migrations/apply'));
+  assert.ok(settingsScript.includes("window.location.assign('/migration-control.html')"));
+  assert.ok(!settingsScript.includes('/internal/migrations/apply'));
   assert.ok(settingsScript.includes('window.confirm('));
   assert.ok(settingsScript.includes('x-csrf-token'));
   assert.ok(route.includes("migrationControlRouter.get('/status'"));
@@ -45,6 +46,9 @@ test('migration status endpoint does not disclose details to unauthorized users'
 
 test('migration status tracks all editorial migrations through 030 in API and settings UI', () => {
   const migrations = [
+    '001_initial.sql',
+    '002_editorial_sync.sql',
+    '003_proposal_lifecycle_states.sql',
     '020_editorial_html_architecture.sql',
     '021_editorial_draft_architecture_pin.sql',
     '022_editorial_html_architecture_scopes.sql',
@@ -56,7 +60,9 @@ test('migration status tracks all editorial migrations through 030 in API and se
     '028_editorial_draft_css_position.sql',
     '029_editorial_media_slot_confirmation.sql',
     '030_editorial_assets_per_blog.sql',
-    '034_tenant_ownership_constraints.sql'
+    '034_tenant_ownership_constraints.sql',
+    '035_blogger_theme_architectures.sql',
+    '036_blogger_oauth_pending_states.sql'
   ];
   for (const migration of migrations) {
     assert.ok(route.includes(migration), `API status must track ${migration}`);
@@ -84,4 +90,96 @@ test('migration readiness exposes database-enforced tenant ownership protection'
   assert.ok(settingsScript.includes('data.tenantOwnershipConstraintsReady'));
   assert.ok(settingsScript.includes('034_tenant_ownership_constraints.sql'));
   assert.ok(settingsScript.includes('proteção de propriedade por usuário e Blogger'));
+});
+
+test('recovery migration notice cannot silently apply every pending migration', async () => {
+  const recovery = read('../public/recovery-migration.js');
+  assert.ok(recovery.includes("href = '/migration-control.html'"));
+  assert.ok(recovery.includes('Revisar todas as migrations pendentes'));
+  assert.ok(!recovery.includes("fetch('/internal/migrations/apply'"));
+  assert.ok(recovery.includes('inclusive isolamento de usuários, arquitetura do tema e OAuth'));
+});
+
+test('settings readiness tracks Blogger theme and OAuth schemas before marking the database current', () => {
+  assert.ok(route.includes("filename='035_blogger_theme_architectures.sql'"));
+  assert.ok(route.includes("filename='036_blogger_oauth_pending_states.sql'"));
+  assert.ok(settingsScript.includes('data.bloggerThemeArchitecturesReady'));
+  assert.ok(settingsScript.includes('data.bloggerOAuthPendingStatesReady'));
+  assert.ok(settingsScript.includes('035_blogger_theme_architectures.sql'));
+  assert.ok(settingsScript.includes('036_blogger_oauth_pending_states.sql'));
+});
+
+
+test('migration execution requires server-validated safety acknowledgements, not only browser checkboxes', async () => {
+  const migrationPage = await read('../public/migration-control.html');
+  assert.ok(route.includes('const confirmations = req.body || {}'));
+  assert.ok(route.includes('confirmations.backupVerified !== true'));
+  assert.ok(route.includes('confirmations.preflightVerified !== true'));
+  assert.ok(route.includes('confirmations.restoreVerified !== true'));
+  assert.ok(route.includes('confirmations.bloggerCoverageVerified !== true'));
+  assert.ok(route.includes('confirmations.exportReconciled !== true'));
+  assert.ok(route.includes("'bloggerCoverageVerified', 'exportReconciled'"));
+  assert.ok(migrationPage.includes('cinco conferências de segurança'));
+  assert.ok(migrationPage.includes('todos os blogs'));
+  assert.ok(migrationPage.includes('export reconciliado'));
+  assert.ok(migrationPage.includes('bloggerCoverageVerified:document.getElementById'));
+  assert.ok(migrationPage.includes('exportReconciled:document.getElementById'));
+  assert.ok(route.includes("error: 'migration_safety_confirmations_required'"));
+  assert.ok(migrationPage.includes('backupVerified:document.getElementById'));
+  assert.ok(migrationPage.includes('preflightVerified:document.getElementById'));
+  assert.ok(migrationPage.includes('restoreVerified:document.getElementById'));
+  assert.ok(migrationPage.includes('Executar TODAS as migrations pendentes'));
+});
+
+
+test('controlled migration runner verifies the complete pending plan and never applies older unrelated migrations', async () => {
+  const database = await read('../src/db.js');
+  const migrationPage = await read('../public/migration-control.html');
+  assert.ok(database.includes('export async function getMigrationPlan()'));
+  assert.ok(database.includes('SELECT filename FROM schema_migrations'));
+  assert.ok(route.includes('getMigrationPlan()'));
+  assert.ok(route.includes('expectedPendingMigrations'));
+  assert.ok(route.includes("error: 'migration_plan_changed'"));
+  assert.ok(route.includes("error: 'unreviewed_migrations_pending'"));
+  assert.ok(route.includes("'034_tenant_ownership_constraints.sql'"));
+  assert.ok(route.includes("'035_blogger_theme_architectures.sql'"));
+  assert.ok(route.includes("'036_blogger_oauth_pending_states.sql'"));
+  assert.ok(route.includes('await migrate({ only: plan.pending })'));
+  assert.ok(!route.includes('for (const filename of plan.pending)'));
+  assert.ok(database.includes('const requestedFiles = only === null ? allFiles : (Array.isArray(only) ? only : [only])'));
+  assert.ok(database.includes('new Set(requestedFiles).size !== requestedFiles.length'));
+  assert.ok(migrationPage.includes('pendingMigrations = Array.isArray(plan.pending)'));
+  assert.ok(migrationPage.includes('plan.ledgerReady === true'));
+  assert.ok(migrationPage.includes('expectedPendingMigrations:pendingMigrations'));
+  assert.ok(migrationPage.includes('Há migrations anteriores/adicionais pendentes'));
+});
+
+
+test('settings readiness includes all foundational database migrations', () => {
+  assert.ok(route.includes("filename='001_initial.sql'"));
+  assert.ok(route.includes("filename='002_editorial_sync.sql'"));
+  assert.ok(route.includes("filename='003_proposal_lifecycle_states.sql'"));
+  assert.ok(route.includes('initialSchemaReady'));
+  assert.ok(route.includes('editorialSyncReady'));
+  assert.ok(route.includes('proposalLifecycleMigrationReady'));
+  assert.ok(settingsScript.includes('data.initialSchemaReady'));
+  assert.ok(settingsScript.includes('data.editorialSyncReady'));
+  assert.ok(settingsScript.includes('data.proposalLifecycleMigrationReady'));
+});
+
+test('settings offers a manual read-only remote Blogger coverage check and renders API values as text', () => {
+  assert.ok(settings.includes('id="bloggerBackupCoverage"'));
+  assert.ok(settings.includes('id="runBloggerCoverage"'));
+  assert.ok(settings.includes('Vitanique'));
+  assert.ok(settingsScript.includes("fetch('/api/integrations/blogger/backup-coverage'"));
+  assert.ok(settingsScript.includes('document.createElement'));
+  assert.ok(settingsScript.includes('heading.textContent'));
+  assert.ok(settingsScript.includes('detail.textContent'));
+  assert.ok(settingsScript.includes('Nenhum conteúdo foi baixado, salvo ou sincronizado.'));
+});
+
+test('database backup description explicitly distinguishes local database export from Blogger content and theme exports', () => {
+  assert.ok(settings.includes('banco de dados interno'));
+  assert.ok(settings.includes('não é um pacote de exportação integral dos artigos e páginas publicados no Blogger'));
+  assert.ok(settings.includes('nem do XML do tema'));
 });

@@ -96,7 +96,7 @@ body{padding:0!important;margin:0!important;background:var(--bc-bg)!important;co
 .bc-issue-panel-close{border:1px solid #d0d5dd;background:#f9fafb;color:#344054;border-radius:8px;padding:7px 10px;font-size:12px;font-weight:650}
 .bc-issue-panel-body{padding:14px 15px;font-size:13px;line-height:1.55}
 .bc-issue-panel-description,.bc-issue-panel-recommendation{margin:0 0 10px}
-.bc-issue-panel-link{display:inline-block;color:#b95510;font-weight:700}
+.bc-issue-panel-link,.bc-issue-panel-correction{display:inline-block;color:#b95510;font-weight:700;margin:0 12px 8px 0}.bc-issue-panel-correction{padding:8px 11px;border-radius:8px;background:#fff0e4;border:1px solid #f2c7a8;text-decoration:none}
 @media(max-width:640px){.bc-issue-panel{right:10px;bottom:10px;width:calc(100vw - 20px)}}
 
 .bc-profile-status{display:inline-block;max-width:300px;font-size:11px;line-height:1.35;color:#667085;text-align:right}
@@ -144,3 +144,17 @@ body{padding:0!important;margin:0!important;background:var(--bc-bg)!important;co
 .bc-native-full-content{margin-top:12px;border-top:1px solid #edf0f2;padding-top:10px}
 .bc-native-full-content summary{cursor:pointer;color:#b95510;font-size:13px;font-weight:700}
 .bc-native-full-text{white-space:pre-wrap;overflow-wrap:anywhere;max-height:65vh;overflow:auto;padding:14px;margin-top:10px;border-radius:10px;background:#f7f8f9;color:#30363b;font:13px/1.65 system-ui,sans-serif}
+
+/* Leitura segura do HTML real do Blogger: texto, nunca execução. */
+.bc-native-html-source{display:block;max-height:520px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#101828;color:#e6edf3;border-radius:10px;padding:14px;font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace}
+.bc-native-html-heading{margin:16px 0 8px;font-size:14px;color:#344054}
+.bc-native-note{font-size:12px;line-height:1.5;color:#667085}
+
+.bc-native-correction-confirmed{color:#067647;font-size:13px;font-weight:700;margin:12px 0}
+.bc-native-html-diff{max-height:560px;overflow:auto;background:#101828;color:#e6edf3;border-radius:10px;padding:10px;font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace}
+.bc-native-html-line{display:grid;grid-template-columns:16px 42px minmax(0,1fr);gap:7px;min-height:19px;white-space:pre}
+.bc-native-green-dot{color:#12b76a;font-size:11px;align-self:start}
+.bc-native-line-spacer{width:10px}
+.bc-native-line-number{color:#98a2b3;text-align:right;user-select:none}
+.bc-native-line-code{font:inherit;white-space:pre;overflow:visible}
+.bc-native-previous-html{margin-top:12px}

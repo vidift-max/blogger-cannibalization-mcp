@@ -21,7 +21,8 @@
     const description=document.createElement('p');description.className='bc-issue-panel-description';
     const recommendation=document.createElement('p');recommendation.className='bc-issue-panel-recommendation';
     const link=document.createElement('a');link.className='bc-issue-panel-link';link.target='_blank';link.rel='noopener noreferrer';link.textContent='Abrir conteúdo relacionado';
-    body.append(description,recommendation,link);
+    const correction=document.createElement('a');correction.className='bc-issue-panel-correction';correction.hidden=true;correction.textContent='Abrir correção individual';
+    body.append(description,recommendation,correction,link);
     panel.append(head,body);
     document.body.append(panel);
     return panel;
@@ -34,6 +35,11 @@
     root.querySelector('.bc-issue-panel-description').textContent=issue.reason||issue.label||'Este ponto precisa ser revisado.';
     root.querySelector('.bc-issue-panel-recommendation').textContent=issue.action?'Próxima ação sugerida: '+issue.action:'Acesse a Central de Correções para comparar a evidência e preparar uma proposta.';
     const link=root.querySelector('.bc-issue-panel-link');
+    const correction=root.querySelector('.bc-issue-panel-correction');
+    let correctionUrl='';
+    try{const parsed=new URL(issue.correctionUrl||'',location.origin);if(parsed.origin===location.origin)correctionUrl=parsed.pathname+parsed.search+parsed.hash;}catch{}
+    correction.hidden=!correctionUrl;
+    if(correctionUrl){correction.href=correctionUrl;correction.textContent=issue.correctionLabel||'Abrir correção individual';}else correction.removeAttribute('href');
     let safeUrl='';
     try{const parsed=new URL(issue.url||'',location.origin);if(['http:','https:'].includes(parsed.protocol))safeUrl=parsed.href;}catch{}
     link.hidden=!safeUrl;

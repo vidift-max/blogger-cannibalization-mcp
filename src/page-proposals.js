@@ -191,6 +191,10 @@ router.post('/page-proposals/:id/restore', currentUser, requireCsrf, async(req,r
          WHERE pb.id=$1 AND pb.user_id=$2 AND p.user_id=$2 AND b.user_id=$2`,[id,req.user.id]);
       if(!selected.rowCount)return res.status(404).json({error:'page_backup_not_found'});
       row=selected.rows[0];
+      const bloggerScopes=await query('SELECT scopes FROM oauth_tokens WHERE user_id=$1',[req.user.id]);
+      const grantedScopes=Array.isArray(bloggerScopes.rows[0]?.scopes)?bloggerScopes.rows[0].scopes:[];
+      if(!grantedScopes.includes('https://www.googleapis.com/auth/blogger'))
+        return res.status(403).json({error:'blogger_write_scope_required',message:'Autorize a permissão de escrita do Blogger antes de restaurar esta página. Nenhuma alteração foi enviada.'});
       if(row.status!=='applied')return res.status(409).json({error:'page_backup_not_applied'});
       const integrity=verifyProposalBackupIntegrity(row);
       if(!integrity.valid)return res.status(409).json({error:'page_backup_integrity_invalid'});
