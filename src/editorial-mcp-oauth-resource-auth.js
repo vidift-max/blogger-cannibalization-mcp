@@ -22,7 +22,7 @@ export function createEditorialMcpBearerAuth({ validateAccessToken, resourceUrl 
     'Bearer',
     ...(error ? [`error="${error}"`] : []),
     `resource_metadata="${metadataUrl}"`
-  ].join(' ');
+  ].join(', ').replace(/^Bearer, /, 'Bearer ');
 
   return async function editorialMcpBearerAuth(req, res, next) {
     res.setHeader('Cache-Control', 'no-store');
