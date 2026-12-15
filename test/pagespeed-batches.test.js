@@ -30,7 +30,7 @@ test('normalizes www and non-www pilot blog hosts consistently', async () => {
   assert.equal(normalizePageSpeedHost('not-a-url'), '');
 });
 
-test('whole-blog audit panel is placed after the blog selection card', async () => {
+test('PageSpeed route no longer restricts selected tenant blogs to the two pilot domains', async () => {\n  const { readFileSync } = await import('node:fs');\n  const source = readFileSync(new URL('../src/pagespeed-routes.js', import.meta.url), 'utf8');\n  assert.doesNotMatch(source, /PILOT_HOSTS/);\n  assert.match(source, /function allowedBlog\\(blog\\)/);\n  assert.match(source, /editorial_selected_blogs/);\n});\n\ntest('whole-blog audit panel is placed after the blog selection card', async () => {
   const { readFileSync } = await import('node:fs');
   const source = readFileSync(new URL('../public/performance.js', import.meta.url), 'utf8');
   assert.match(source, /insertBefore\(batchPanel, result\.closest\('\.card'\)\)/);
