@@ -79,7 +79,7 @@ function compareType(oldRecords, currentRecords, type, currentComplete = false) 
     unchanged, missing, added, divergent,
     duplicateIds: { old: oldSide.duplicates, current: currentSide.duplicates },
     oldCoverage: 'present',
-    currentCoverage: 'present'
+    currentCoverage: currentComplete ? 'present' : 'incomplete'
   };
 }
 
