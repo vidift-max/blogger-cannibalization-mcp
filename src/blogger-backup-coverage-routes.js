@@ -182,6 +182,7 @@ export function createBloggerBackupCoverageRouter({
           await produce(async value => {
             const line = JSON.stringify(value) + '\n';
             const size = Buffer.byteLength(line);
+            if (size > 10 * 1024 * 1024) throw new Error('blogger_backup_document_size_limit');
             bytes += size;
             uncompressedBytes += size;
             if (uncompressedBytes > archiveLimit) throw new Error('blogger_backup_size_limit');
@@ -204,6 +205,8 @@ export function createBloggerBackupCoverageRouter({
         if (!/^\d+$/.test(blogId)) throw new Error('blogger_backup_invalid_blog_id');
         const prefix = 'blogs/' + String(index + 1).padStart(2, '0') + '-' + blogId;
         const seenPosts = new Set();
+        let totalApiPages = 0;
+        let totalDocuments = 0;
         const statuses = { LIVE: 0, DRAFT: 0, SCHEDULED: 0 };
         const articles = await addJsonlEntry(prefix + '/articles.jsonl', async write => {
           for (const status of ['live', 'draft', 'scheduled']) {
@@ -211,7 +214,7 @@ export function createBloggerBackupCoverageRouter({
             const seenTokens = new Set();
             let pagesFetched = 0;
             do {
-              if (pagesFetched >= 100) throw new Error('blogger_backup_article_pagination_limit');
+              if (pagesFetched >= 100 || totalApiPages >= 100) throw new Error('blogger_backup_article_pagination_limit');
               const response = await api.posts.list({
                 blogId,
                 status,
@@ -221,10 +224,13 @@ export function createBloggerBackupCoverageRouter({
                 timeout: 10000,
                 ...(pageToken ? { pageToken } : {})
               });
+              totalApiPages += 1;
               for (const post of response.data.items || []) {
                 const id = String(post.id || '');
                 if (!id || seenPosts.has(id)) continue;
                 seenPosts.add(id);
+                totalDocuments += 1;
+                if (totalDocuments > 20000) throw new Error('blogger_backup_document_limit');
                 const item = { ...post, status: String(post.status || status).toUpperCase() };
                 if (!Object.prototype.hasOwnProperty.call(statuses, item.status)) statuses[item.status] = 0;
                 statuses[item.status] += 1;
@@ -243,7 +249,7 @@ export function createBloggerBackupCoverageRouter({
           const seenTokens = new Set();
           let pagesFetched = 0;
           do {
-            if (pagesFetched >= 100) throw new Error('blogger_backup_page_pagination_limit');
+            if (pagesFetched >= 100 || totalApiPages >= 100) throw new Error('blogger_backup_page_pagination_limit');
             const response = await api.pages.list({
               blogId,
               fetchBodies: true,
@@ -251,10 +257,13 @@ export function createBloggerBackupCoverageRouter({
               timeout: 10000,
               ...(pageToken ? { pageToken } : {})
             });
+            totalApiPages += 1;
             for (const page of response.data.items || []) {
               const id = String(page.id || '');
               if (!id || seenPages.has(id)) continue;
               seenPages.add(id);
+              totalDocuments += 1;
+              if (totalDocuments > 20000) throw new Error('blogger_backup_document_limit');
               await write(page);
             }
             pageToken = response.data.nextPageToken ? String(response.data.nextPageToken) : null;
@@ -290,7 +299,9 @@ export function createBloggerBackupCoverageRouter({
         blogs: manifestBlogs,
         note: 'Exportação somente leitura. Inclui artigos publicados, rascunhos, programados e páginas. Não inclui XML do tema, Gadgets, configurações nativas nem tokens OAuth.'
       };
-      archive.append(JSON.stringify(manifest, null, 2), { name: 'manifest.json' });
+      const manifestText = JSON.stringify(manifest, null, 2);
+      if (uncompressedBytes + Buffer.byteLength(manifestText) > archiveLimit) throw new Error('blogger_backup_size_limit');
+      archive.append(manifestText, { name: 'manifest.json' });
       await archive.finalize();
     } catch (error) {
       if (archive) archive.abort();
