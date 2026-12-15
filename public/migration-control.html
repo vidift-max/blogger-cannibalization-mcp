@@ -26,7 +26,9 @@
     <p>Use primeiro o <a href="https://github.com/vidift-max/blogger-cannibalization-mcp/blob/feat/blogger-layout-settings-workspace/db/preflight/migrations-034-036-readonly.sql" target="_blank" rel="noopener noreferrer">script SQL de pré-verificação (somente leitura)</a> na cópia isolada do Neon. Não use produção para esse teste.</p>
     <label><input id="backupVerified" type="checkbox"> Confirmei que o backup/export contém todos os artigos e páginas e que a restauração foi testada.</label>
     <label><input id="preflightVerified" type="checkbox"> Executei o pré-teste na cópia isolada e não há registros órfãos ou divergências de propriedade.</label>
-    <label><input id="restoreVerified" type="checkbox"> Conferi a diferença entre o catálogo e a exportação; a contagem de artigos está explicada e reconciliada.</label>
+    <label><input id="restoreVerified" type="checkbox"> Testei a restauração do backup em uma cópia isolada e conferi as contagens restauradas.</label>
+    <label><input id="bloggerCoverageVerified" type="checkbox"> Conferi a contagem atual de artigos e páginas diretamente na API do Blogger para todos os blogs, incluindo os que faltavam no backup anterior.</label>
+    <label><input id="exportReconciled" type="checkbox"> Comparei os totais individuais da API com o ZIP e confirmei que nenhum blog ou conteúdo esperado está ausente.</label>
   </section>
   <section aria-labelledby="migrationReadinessTitle">
     <h3 id="migrationReadinessTitle">Estruturas necessárias para esta versão</h3>
@@ -51,8 +53,8 @@
     csrf=data.csrf;
     if(!csrf) throw new Error('Token CSRF ausente. Saia e entre novamente.');
     status.textContent='Sessão autenticada. A migração está protegida por sessão e CSRF.';
-    output.textContent='A execução permanece bloqueada até as três conferências de segurança serem marcadas.';
-    const gateIds = ['backupVerified','preflightVerified','restoreVerified'];
+    output.textContent='A execução permanece bloqueada até as cinco conferências de segurança serem marcadas.';
+    const gateIds = ['backupVerified','preflightVerified','restoreVerified','bloggerCoverageVerified','exportReconciled'];
     let readinessVerified = false;
     const updateGate = () => {
       button.disabled = !csrf || !readinessVerified || !gateIds.every(id => document.getElementById(id)?.checked === true);
@@ -107,7 +109,7 @@
   }
   button.addEventListener('click',async()=>{
     if(!csrf||button.disabled)return;
-    if(!confirm('ATENÇÃO: executar TODAS as migrations pendentes em sequência? Só confirme após backup completo/restaurável, pré-teste limpo e contagens reconciliadas.'))return;
+    if(!confirm('ATENÇÃO: executar as migrations 034–036 pendentes? Só confirme após backup completo/restaurável, pré-teste limpo, contagem remota de todos os blogs e export reconciliado.'))return;
     button.disabled=true;
     output.textContent='Executando. Aguarde...';
     try{
@@ -118,6 +120,8 @@
           backupVerified:document.getElementById('backupVerified').checked,
           preflightVerified:document.getElementById('preflightVerified').checked,
           restoreVerified:document.getElementById('restoreVerified').checked,
+          bloggerCoverageVerified:document.getElementById('bloggerCoverageVerified').checked,
+          exportReconciled:document.getElementById('exportReconciled').checked,
           expectedPendingMigrations:pendingMigrations
         })
       });
