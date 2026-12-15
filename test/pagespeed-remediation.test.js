@@ -42,3 +42,25 @@ test('carries bounded Lighthouse evidence into the proposal plan', () => {
   assert.deepEqual(plan.actions[0].evidence, evidence);
   assert.equal(plan.actions[0].automaticExecutionAllowed, false);
 });
+
+test('explains common PageSpeed findings in plain Portuguese without exposing technical labels as the main message', () => {
+  const plan = buildPageSpeedRemediationPlan({
+    opportunities: [
+      { id: 'uses-responsive-images', title: 'Properly size images' },
+      { id: 'unused-javascript', title: 'Reduce unused JavaScript' }
+    ]
+  });
+  assert.equal(plan.actions[0].friendlyTitle, 'Algumas imagens estão maiores do que precisam');
+  assert.match(plan.actions[0].userExplanation, /tempo de carregamento/);
+  assert.match(plan.actions[1].friendlyTitle, /scripts/);
+  assert.match(plan.actions[1].nextStep, /anúncios/);
+  assert.equal(plan.actions[0].automaticExecutionAllowed, false);
+});
+
+test('unknown findings receive a safe plain-language explanation and remain recommendation-only', () => {
+  const plan = buildPageSpeedRemediationPlan({ diagnostics: [{ id: 'future-lighthouse-check', title: 'Future audit' }] });
+  assert.equal(plan.actions[0].friendlyTitle, 'Encontramos um ponto que merece atenção');
+  assert.match(plan.actions[0].userExplanation, /detalhe técnico/);
+  assert.equal(plan.actions[0].executionMode, 'recommendation_only');
+  assert.equal(plan.actions[0].automaticExecutionAllowed, false);
+});
