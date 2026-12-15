@@ -1,5 +1,4 @@
 import http from 'node:http';
-import { timingSafeEqual } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -8,11 +7,11 @@ import { config } from './config.js';
 import { openStore } from './store.js';
 import { makeSyncGuard, syncIndex } from './feed.js';
 import { registerTools } from './tools.js';
+import { isAuthorized, readJsonBody } from './http-security.js';
 
 mkdirSync(dirname(config.dbPath), { recursive: true });
 const store = openStore();
 const ensureFresh = makeSyncGuard(store);
-const MAX_BODY_BYTES = 1024 * 1024;
 
 function createServer() {
   const server = new McpServer(
@@ -23,36 +22,6 @@ function createServer() {
   return server;
 }
 
-function checkAuth(req) {
-  if (!config.authToken) return process.env.NODE_ENV !== 'production';
-  const supplied = Buffer.from(req.headers.authorization || '', 'utf8');
-  const expected = Buffer.from(`Bearer ${config.authToken}`, 'utf8');
-  return supplied.length === expected.length && timingSafeEqual(supplied, expected);
-}
-
-async function readBody(req) {
-  if (req.method !== 'POST') return undefined;
-  const chunks = [];
-  let size = 0;
-  for await (const chunk of req) {
-    size += chunk.length;
-    if (size > MAX_BODY_BYTES) {
-      const error = new Error('Request body exceeds 1 MiB limit.');
-      error.statusCode = 413;
-      throw error;
-    }
-    chunks.push(chunk);
-  }
-  const raw = Buffer.concat(chunks).toString('utf8');
-  if (!raw) return undefined;
-  try {
-    return JSON.parse(raw);
-  } catch {
-    const error = new Error('Invalid JSON request body.');
-    error.statusCode = 400;
-    throw error;
-  }
-}
 
 const httpServer = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
@@ -73,7 +42,7 @@ const httpServer = http.createServer(async (req, res) => {
       res.writeHead(405, { allow: 'GET, POST, DELETE' });
       return res.end();
     }
-    if (!checkAuth(req)) {
+    if (!isAuthorized(req, config.authToken, process.env.NODE_ENV === 'production')) {
       res.writeHead(401, { 'www-authenticate': 'Bearer', 'cache-control': 'no-store' });
       return res.end(JSON.stringify({ error: 'unauthorized' }));
     }
@@ -81,7 +50,7 @@ const httpServer = http.createServer(async (req, res) => {
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
     res.on('close', () => transport.close());
     await createServer().connect(transport);
-    await transport.handleRequest(req, res, await readBody(req));
+    await transport.handleRequest(req, res, await readJsonBody(req));
   } catch (err) {
     if (res.headersSent) {
       res.destroy(err);
