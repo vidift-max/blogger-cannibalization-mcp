@@ -14,6 +14,13 @@ test('backup coverage endpoint is read-only, authenticated, scoped and bounded',
   assert.ok(route.includes('blogs.length > 12'));
   assert.ok(route.includes('maxPages: 100'));
   assert.ok(route.includes('5 * 60 * 1000'));
+  assert.ok(route.includes('lastAttempt.size > 5000'));
+  assert.ok(route.includes('lastAttempt.delete(key)'));
+  assert.ok(route.includes('previous !== undefined'));
+  assert.ok(route.includes('res.status(complete ? 200 : 206)'));
+  assert.ok(route.includes('fetchBodies: false'));
+  assert.ok(!route.includes('accessToken'));
+  assert.ok(!route.includes('refreshToken'));
   assert.ok(route.includes('persisted: false'));
   assert.ok(route.includes("status: 'incomplete'"));
   assert.ok(!route.includes('INSERT INTO'));
