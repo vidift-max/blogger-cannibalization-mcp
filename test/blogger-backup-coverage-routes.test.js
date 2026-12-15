@@ -32,3 +32,29 @@ test('backup coverage endpoint is read-only, authenticated, scoped and bounded',
   assert.ok(index.includes('createBloggerBackupCoverageRouter'));
   assert.ok(index.includes('app.use(\'/api\', createBloggerBackupCoverageRouter'));
 });
+
+test('Blogger content export downloads a separate per-blog ZIP with complete manifests and no database writes', async () => {
+  const route = await read('../src/blogger-backup-coverage-routes.js');
+  const blogger = await read('../src/blogger.js');
+  const page = await read('../public/settings.html');
+  const script = await read('../public/settings.js');
+  assert.ok(route.includes("router.get('/integrations/blogger/backup-export', currentUser"));
+  assert.ok(route.includes("res.setHeader('Content-Type', 'application/zip')"));
+  assert.ok(route.includes('blogger-content-export'));
+  assert.ok(route.includes('articles.jsonl'));
+  assert.ok(route.includes('pages.jsonl'));
+  assert.ok(route.includes('sha256'));
+  assert.ok(route.includes('fetchBodies: true'));
+  assert.ok(route.includes("for (const status of ['live', 'draft', 'scheduled'])"));
+  assert.ok(route.includes('blogger_backup_article_pagination_cycle'));
+  assert.ok(route.includes('blogger_backup_page_pagination_cycle'));
+  assert.ok(route.includes('30 * 60 * 1000'));
+  assert.ok(route.includes('blogger_backup_size_limit'));
+  assert.ok(!route.includes('INSERT INTO'));
+  assert.ok(!route.includes('UPDATE '));
+  assert.ok(!route.includes('DELETE '));
+  assert.ok(blogger.includes('Paginação repetida nos artigos.'));
+  assert.ok(blogger.includes('Paginação repetida nas páginas.'));
+  assert.ok(page.includes('id="downloadBloggerContentBackup"'));
+  assert.ok(script.includes("window.location.assign('/api/integrations/blogger/backup-export')"));
+});
