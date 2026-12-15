@@ -43,7 +43,7 @@ const EXCLUDED_EXPORT_TABLES = new Set([
   'oauth_tokens', 'user_sessions', 'schema_migrations',
   'editorial_mcp_access_tokens', 'editorial_mcp_refresh_tokens',
   'editorial_mcp_authorization_codes', 'editorial_mcp_authorization_requests',
-  'editorial_mcp_clients'
+  'editorial_mcp_clients', 'oauth_pending_states'
 ]);
 
 const KEYLESS_EXPORT_TABLES = new Set([
@@ -64,6 +64,7 @@ const EXPORT_QUERIES = {
   correction_batch_items: 'SELECT * FROM correction_batch_items WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
   editorial_asset_library_versions: 'SELECT * FROM editorial_asset_library_versions WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
   editorial_auto_apply_jobs: 'SELECT * FROM editorial_auto_apply_jobs WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
+  blogger_theme_architectures: 'SELECT * FROM blogger_theme_architectures WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
   editorial_blog_profiles: 'SELECT * FROM editorial_blog_profiles WHERE user_id=$1 ORDER BY blog_id LIMIT $2 OFFSET $3',
   editorial_draft_versions: 'SELECT * FROM editorial_draft_versions WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
   editorial_drafts: 'SELECT * FROM editorial_drafts WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
@@ -488,7 +489,8 @@ async function streamDatabaseExport(req, res, next, exportPool, { preserveArchiv
         editorial_mcp_refresh_tokens: 'MCP refresh-token hashes are credentials and are intentionally omitted.',
         editorial_mcp_authorization_codes: 'Short-lived MCP authorization codes are intentionally omitted.',
         editorial_mcp_authorization_requests: 'Short-lived MCP authorization requests and session hashes are intentionally omitted.',
-        editorial_mcp_clients: 'Platform-wide OAuth client registrations are not user-owned application data.'
+        editorial_mcp_clients: 'Platform-wide OAuth client registrations are not user-owned application data.',
+        oauth_pending_states: 'Short-lived, session-bound OAuth state records are intentionally omitted.'
       },
       import_note: 'Restore JSONL rows preserving primary keys, then restore each sequence last_value and is_called state after preventing source writes.'
     };
