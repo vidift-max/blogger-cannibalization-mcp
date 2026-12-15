@@ -14,8 +14,9 @@ import { validateExportArchive } from './export-archive-validator.js';
 const { Pool } = pg;
 const legacyPool = process.env.LEGACY_DATABASE_URL
   ? new Pool({
-      connectionString: process.env.LEGACY_DATABASE_URL,
-      ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : undefined,
+      connectionString: buildDatabaseConnectionString(process.env.LEGACY_DATABASE_URL, {
+        production: process.env.NODE_ENV === 'production'
+      }),
       max: 2,
       connectionTimeoutMillis: 10000,
       idleTimeoutMillis: 30000
