@@ -153,9 +153,11 @@ export function createBloggerBackupCoverageRouter({
       archive.on('error', error => {
         if (!res.destroyed) res.destroy(error);
       });
-      archive.pipe(limiter).pipe(res);
       res.setHeader('Content-Type', 'application/zip');
       res.setHeader('Content-Disposition', 'attachment; filename="blogger-content-backup.zip"');
+      const onClientClose = () => { if (!res.writableEnded && archive) archive.abort(); };
+      res.once('close', onClientClose);
+      archive.pipe(limiter).pipe(res);
 
       const writeChunk = async (stream, chunk) => {
         if (stream.destroyed) throw new Error('blogger_backup_stream_closed');
@@ -313,6 +315,7 @@ export function createBloggerBackupCoverageRouter({
       const archiveDone = archive.finalize();
       await archiveDone;
       await finished(res);
+      res.off('close', onClientClose);
     } catch (error) {
       if (archive) archive.abort();
       if (!res.headersSent && !res.destroyed) {
