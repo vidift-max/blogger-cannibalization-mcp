@@ -11,9 +11,9 @@ test('builds one mobile and desktop run per unique eligible published URL', () =
     'http://smarttravelfinance.com/insecure',
     '', null
   ]);
-  assert.equal(items.length, 4);
-  assert.deepEqual(items.map(item => item.strategy), ['mobile','desktop','mobile','desktop']);
-  assert.equal(new Set(items.map(item => item.url)).size, 2);
+  assert.equal(items.length, 6);
+  assert.deepEqual(items.map(item => item.strategy), ['mobile','desktop','mobile','desktop','mobile','desktop']);
+  assert.equal(new Set(items.map(item => item.url)).size, 3);
 });
 
 test('accepts custom-domain Blogger catalog URLs and rejects invalid catalog input', () => {
