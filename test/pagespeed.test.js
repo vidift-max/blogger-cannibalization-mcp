@@ -36,6 +36,25 @@ test('normalizes Lighthouse scores, metrics, opportunities and diagnostics', () 
   assert.equal(report.strategy, 'mobile');
 });
 
+test('records the requested URL and exact PageSpeed audit configuration', () => {
+  const report = normalizePageSpeedReport({
+    lighthouseResult: {
+      finalDisplayedUrl: 'https://customer.example/final',
+      lighthouseVersion: '12.2.0',
+      categories: { performance: { score: 1 } },
+      audits: {}
+    }
+  }, 'desktop', { requestedUrl: 'https://customer.example/requested' });
+  assert.equal(report.requestedUrl, 'https://customer.example/requested');
+  assert.deepEqual(report.configuration, {
+    apiVersion: 'v5',
+    strategy: 'desktop',
+    categories: ['performance', 'accessibility', 'best-practices', 'seo']
+  });
+  assert.equal(report.lighthouseVersion, '12.2.0');
+  assert.ok(report.requestedAt);
+});
+
 test('rejects incomplete Lighthouse responses', () => {
   assert.throws(() => normalizePageSpeedReport({}), /pagespeed_report_incomplete/);
 });
