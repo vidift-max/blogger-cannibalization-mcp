@@ -30,7 +30,7 @@ test('PageSpeed workspace recognizes the processor applied terminal state before
   assert.match(source, /Continuar proposta salva/);
   assert.match(source, /recoverBatchForBlog/);
   assert.match(source, /\/api\/integrations\/pagespeed\/batches\?blogId=/);
-  assert.match(source, /Prefer server latest/);
+  assert.match(source, /recovered\.batch\?\.id/);
   assert.match(source, /jobs\.find\(job=>String\(job\.proposal_id\)===proposalId\)/);
   assert.match(source, /requestId !== proposalLifecycleRequest/, 'stale requests must not render lifecycle controls for a previous URL');
 });
