@@ -10,6 +10,7 @@ async function withServer(query, run) {
   app.use(express.json());
   app.use(createAutoApplyQueueRouter({
     query,
+    pool: { connect: async () => ({ query, release() {} }) },
     currentUser: (req, _res, next) => { req.user = { id: 7 }; next(); },
     requireCsrf: (_req, _res, next) => next()
   }));
@@ -63,6 +64,8 @@ test('article and page proposals can only be scheduled with a valid owned pendin
     assert.match(insert.sql, /now\(\)\+interval '5 minutes'/);
     assert.deepEqual(insert.values.slice(0, 5), [7, 11, type, '19', '31']);
     assert.ok(calls.some(call => call.sql.includes("'proposal_auto_apply_scheduled'")));
+    assert.ok(calls.some(call => call.sql === 'BEGIN'));
+    assert.ok(calls.some(call => call.sql === 'COMMIT'));
   }
 });
 
@@ -104,6 +107,7 @@ test('cancel endpoint changes only the requesting user scheduled job', async () 
   assert.match(updateSql, /user_id=\$2 AND status='scheduled'/);
   assert.match(updateSql, /cancelled_at=now\(\)/);
   assert.deepEqual(updateValues, ['91', 7]);
+  assert.ok(updateSql.includes("status='scheduled'"));
 });
 
 test('cancel endpoint refuses jobs already claimed or owned by another user', async () => {
@@ -132,4 +136,26 @@ test('queue status endpoint scopes results to the signed-in user and selected bl
   assert.match(captured.sql, /user_id=\$1/);
   assert.match(captured.sql, /editorial_selected_blogs/);
   assert.deepEqual(captured.values, [7, 'page', '19']);
+});
+
+test('queue schedule rolls back the new job if its audit event cannot be recorded', async () => {
+  const calls = [];
+  const query = async (sql) => {
+    calls.push(sql);
+    if (sql.includes('SELECT pb.*')) return { rowCount: 1, rows: [validBackup()] };
+    if (sql.includes('INSERT INTO editorial_auto_apply_jobs')) return { rowCount: 1, rows: [{ id: 92, status: 'scheduled' }] };
+    if (sql.includes('INSERT INTO audit_events')) throw new Error('audit store unavailable');
+    return { rowCount: 1, rows: [] };
+  };
+  await withServer(query, async base => {
+    const response = await fetch(base + '/article/31/schedule', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ documentId: '19' })
+    });
+    assert.equal(response.status, 500);
+  });
+  assert.ok(calls.includes('BEGIN'));
+  assert.ok(calls.some(sql => sql.includes('INSERT INTO editorial_auto_apply_jobs')));
+  assert.ok(calls.includes('ROLLBACK'));
+  assert.equal(calls.includes('COMMIT'), false);
 });
