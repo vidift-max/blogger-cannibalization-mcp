@@ -60,3 +60,37 @@ test('redirect count is bounded and every redirect URL remains HTTPS', async () 
   }), /blog_redirect_limit/);
   assert.equal(requests, 5);
 });
+
+test('rejects DNS responses containing any private address and normalizes DNS errors', async () => {
+  await assert.rejects(fetchPublicBlogHtml('https://blog.example.org/', {
+    lookup: async () => [
+      { address: '8.8.8.8', family: 4 },
+      { address: '10.1.2.3', family: 4 }
+    ],
+    requestOnce: async () => {
+      throw new Error('must_not_connect');
+    }
+  }), /blog_host_not_public/);
+  await assert.rejects(fetchPublicBlogHtml('https://blog.example.org/', {
+    lookup: async () => { throw new Error('ENOTFOUND'); },
+    requestOnce: async () => { throw new Error('must_not_connect'); }
+  }), /blog_dns_resolution_failed/);
+});
+
+test('rejects non-HTML responses and oversized HTML snapshots', async () => {
+  await assert.rejects(fetchPublicBlogHtml('https://blog.example.org/', {
+    lookup: async () => [{ address: '8.8.8.8', family: 4 }],
+    requestOnce: async () => ({ status: 200, contentType: 'application/json', html: '{}' })
+  }), /blog_response_not_html/);
+  await assert.rejects(fetchPublicBlogHtml('https://blog.example.org/', {
+    lookup: async () => [{ address: '8.8.8.8', family: 4 }],
+    requestOnce: async () => ({ status: 200, contentType: 'text/html', html: 'x'.repeat(1_500_001) })
+  }), /blog_html_too_large_or_empty/);
+});
+
+test('rejects redirects to insecure HTTP destinations', async () => {
+  await assert.rejects(fetchPublicBlogHtml('https://blog.example.org/', {
+    lookup: async () => [{ address: '8.8.8.8', family: 4 }],
+    requestOnce: async () => ({ status: 301, location: 'http://blog.example.org/insecure' })
+  }), /blog_url_not_allowed/);
+});
