@@ -248,13 +248,13 @@
                   const state=await jsonFetch(apiRoot+'/?documentType='+encodeURIComponent(documentType)+'&documentId='+encodeURIComponent(documentId));
                   const jobs=Array.isArray(state.jobs)?state.jobs:[];
                   const latest=jobs[0];
-                  scheduleButton.hidden=Boolean(latest&&['scheduled','running','completed'].includes(latest.status));
+                  scheduleButton.hidden=Boolean(latest&&['scheduled','applying','applied'].includes(latest.status));
                   cancelButton.hidden=!(latest&&latest.status==='scheduled');
-                  restoreButton.hidden=!(latest&&latest.status==='completed');
+                  restoreButton.hidden=!(latest&&latest.status==='applied');
                   if(!latest){
                     lifecycleStatus.textContent='Proposta salva e backup íntegro. A publicação ainda não foi autorizada. Use o botão de aprovação somente quando quiser iniciar a contagem de cinco minutos.';
                   }else{
-                    lifecycleStatus.textContent='Situação da fila: '+latest.status+'. Agendamento: '+(latest.due_at?new Date(latest.due_at).toLocaleString():'não informado')+'.';
+                    lifecycleStatus.textContent='Situação da fila: '+latest.status+'. Agendamento: '+(latest.due_at?new Date(latest.due_at).toLocaleString():'não informado')+'.'+(latest.failure_code?' Motivo: '+latest.failure_code+'.':'');
                   }
                 }catch(error){
                   lifecycleStatus.textContent='Não foi possível consultar a situação: '+error.message;
