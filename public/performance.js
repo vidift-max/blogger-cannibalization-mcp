@@ -493,6 +493,20 @@
     }
     return data.batch;
   }
+  async function recoverBatchForBlog() {
+    if (!blogSelect.value) return null;
+    const storageKey='pagespeedActiveBatch:'+blogSelect.value;
+    activeBatchId=localStorage.getItem(storageKey);
+    if(activeBatchId){
+      try{return await loadBatch();}
+      catch{localStorage.removeItem(storageKey);activeBatchId=null;}
+    }
+    const recovered=await jsonFetch('/api/integrations/pagespeed/batches?blogId='+encodeURIComponent(blogSelect.value));
+    activeBatchId=recovered.batch?.id?String(recovered.batch.id):null;
+    if(!activeBatchId)return null;
+    localStorage.setItem(storageKey,activeBatchId);
+    return await loadBatch();
+  }
   function scheduleBatchStep(delay = 31000) {
     clearTimeout(batchTimer);
     batchTimer = setTimeout(runBatchStep, delay);
@@ -555,35 +569,27 @@
   urlSelect.addEventListener('change',()=>loadExistingProposalLifecycle().catch(showError));
   blogSelect.addEventListener('change', async () => {
     clearTimeout(batchTimer);
-    activeBatchId = localStorage.getItem('pagespeedActiveBatch:' + blogSelect.value);
-    if (activeBatchId) {
-      try {
-        const batch = await loadBatch();
-        if (batch.pending > 0 || batch.running > 0 || ['queued','running'].includes(batch.status)) scheduleBatchStep(0);
-      } catch (error) { batchStatus.textContent = 'Não foi possível recuperar a fila salva: ' + error.message; }
-    } else {
-      batchStatus.textContent = 'Nenhuma auditoria em lote ativa para este blog.';
-      batchCounts.textContent = '';
-      batchProgress.value = 0;
-    }
-  });
-  if (activeBatchId) {
-    loadBatch().then(batch => {
+    try {
+      const batch=await recoverBatchForBlog();
       if (batch && (batch.pending > 0 || batch.running > 0 || ['queued','running'].includes(batch.status))) scheduleBatchStep(0);
-    }).catch(error => { batchStatus.textContent = 'Não foi possível recuperar a fila: ' + error.message; });
-  }
+      if (!batch) {
+        batchStatus.textContent = 'Nenhuma auditoria salva para este blog.';
+        batchCounts.textContent = '';
+        batchProgress.value = 0;
+        batchIssues.replaceChildren();
+      }
+    } catch (error) { batchStatus.textContent = 'Não foi possível recuperar a auditoria salva: ' + error.message; }
+  });
 
   blogSelect.addEventListener('change',()=>loadUrls().catch(showError));
   mobileRun.addEventListener('click',()=>run('mobile',mobileRun));
   desktopRun.addEventListener('click',()=>run('desktop',desktopRun));
   loadBlogs().then(async ()=>{
     status.textContent='Catálogo carregado. Escolha uma URL para analisar.';
-    activeBatchId = localStorage.getItem('pagespeedActiveBatch:' + blogSelect.value);
-    if (activeBatchId) {
-      try {
-        const batch = await loadBatch();
-        if (batch && (batch.pending > 0 || batch.running > 0 || ['queued','running'].includes(batch.status))) scheduleBatchStep(0);
-      } catch (error) { batchStatus.textContent = 'Não foi possível recuperar a fila: ' + error.message; }
-    }
+    try {
+      const batch=await recoverBatchForBlog();
+      if (batch && (batch.pending > 0 || batch.running > 0 || ['queued','running'].includes(batch.status))) scheduleBatchStep(0);
+      if (!batch) batchStatus.textContent='Nenhuma auditoria salva para este blog.';
+    } catch (error) { batchStatus.textContent = 'Não foi possível recuperar a auditoria salva: ' + error.message; }
   }).catch(showError);
 })();
