@@ -16,7 +16,6 @@
 <section class="card"><h2>SEO e conteúdo</h2><div class="grid">
 <a class="tile" href="/indexing.html"><strong>Central de Indexação</strong><span class="muted">Diagnóstico e recuperação de indexação no Google; piloto com os dois domínios financeiros.</span></a>
 <a class="tile" href="/analysis.html"><strong>Análise SEO</strong><span class="muted">Canibalização, oportunidades e monitoramento do feed.</span></a>
-<a class="tile" href="/cross-blog-analysis.html"><strong>Análise entre blogs</strong><span class="muted">Compare artigos dos nove blogs e identifique possíveis conflitos entre eles, sem alterar publicações.</span></a>
 <a class="tile" href="/proposals.html"><strong>Propostas e backups</strong><span class="muted">Compare original e corrigido, acompanhe o estado e restaure versões.</span></a>
 </div></section>
 <section class="card pagespeed-feature" aria-labelledby="pagespeedFeatureTitle">
@@ -89,8 +88,8 @@ Permitir conexão de plataformas de IA
 <p class="muted">A integração MCP de Claude continua somente leitura. A autorização do MCP permite consultar o catálogo ativo, não publicar nem corrigir diretamente o Blogger.</p>
 </section>
 <section class="card"><h2>Sincronização automática</h2>
-<p class="muted">A rotina diária do catálogo está preparada no GitHub Actions. Ela só será considerada ativa após a confirmação dos secrets EDITORIAL_SYNC_URL e EDITORIAL_SYNC_TOKEN e de uma execução agendada bem-sucedida.</p>
-<div id="scheduleStatus" class="muted">Automação preparada; ativação ainda não confirmada.</div>
+<p class="muted">O Worker Cloudflare está configurado para verificar a fila de tarefas autorizadas a cada minuto e sincronizar o catálogo do Blogger diariamente às 08:17 UTC. O agendamento está publicado; a conclusão de cada sincronização deve ser confirmada pelo estado do catálogo do blog ativo.</p>
+<div id="scheduleStatus" class="muted">Agendamento Cloudflare configurado; consulte o estado de sincronização do blog ativo para confirmar cada execução.</div>
 </section>
 <section class="card" id="databaseBackups">
 <h2>Backups do banco de dados</h2>

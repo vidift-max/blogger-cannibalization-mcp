@@ -90,8 +90,10 @@ test('settings reports MCP readiness without exposing credentials', async () => 
   assert.ok(!script.includes('data.configured'));
   assert.ok(!script.includes('MCP_EDITORIAL_TOKEN'));
   assert.ok(!script.includes('MCP_EDITORIAL_USER_ID'));
-  assert.ok(settings.includes('EDITORIAL_SYNC_URL'));
-  assert.ok(settings.includes('EDITORIAL_SYNC_TOKEN'));
+  assert.doesNotMatch(settings, /cross-blog-analysis\.html|Análise entre blogs/);
+  assert.match(settings, /Worker Cloudflare/);
+  assert.match(settings, /08:17 UTC/);
+  assert.doesNotMatch(settings, /GitHub Actions|EDITORIAL_SYNC_URL|EDITORIAL_SYNC_TOKEN/);
 });
 
 test('public dashboard no longer exposes development database migration controls', async () => {
