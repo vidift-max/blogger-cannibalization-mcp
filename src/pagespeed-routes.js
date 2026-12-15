@@ -1,7 +1,7 @@
 import express from 'express';
 import { normalizePageSpeedUrl, requestPageSpeedReport } from './pagespeed.js';
 import { buildPageSpeedRemediationPlan } from './pagespeed-remediation.js';
-import { buildPageSpeedBatchItems, normalizePageSpeedHost } from './pagespeed-batches.js';
+import { buildPageSpeedBatchItems, normalizePageSpeedHost, aggregatePageSpeedReports } from './pagespeed-batches.js';
 
 const PILOT_HOSTS = new Set(['statesidemoney.com', 'smarttravelfinance.com']);
 const recentRuns = new Map();
@@ -160,6 +160,31 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
       );
       res.setHeader('Cache-Control', 'no-store');
       return res.json({ batch: publicBatch(found.rows[0]), items: items.rows });
+    } catch (error) {
+      if (error.code === '42P01') return res.status(503).json({ error: 'pagespeed_batch_schema_pending' });
+      next(error);
+    }
+  });
+
+  router.get('/integrations/pagespeed/batches/:id/summary', currentUser, async (req, res, next) => {
+    try {
+      if (!/^[1-9]\\d*$/.test(String(req.params.id))) return res.status(400).json({ error: 'invalid_batch_id' });
+      const batch = await query(BATCH_SELECT, [req.params.id, req.user.id]);
+      if (!batch.rowCount) return res.status(404).json({ error: 'pagespeed_batch_not_found' });
+      const reports = await query(
+        `SELECT i.url,i.strategy,r.report
+         FROM pagespeed_batch_items i
+         JOIN pagespeed_reports r ON r.id=i.report_id
+         WHERE i.batch_id=$1 AND i.user_id=$2 AND i.status='completed'
+         ORDER BY i.id`,
+        [req.params.id, req.user.id]
+      );
+      res.setHeader('Cache-Control', 'no-store');
+      return res.json({
+        batchId: String(req.params.id),
+        analyzedRuns: reports.rowCount,
+        issues: aggregatePageSpeedReports(reports.rows)
+      });
     } catch (error) {
       if (error.code === '42P01') return res.status(503).json({ error: 'pagespeed_batch_schema_pending' });
       next(error);
