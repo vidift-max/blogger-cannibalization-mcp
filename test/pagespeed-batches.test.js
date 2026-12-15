@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPageSpeedBatchItems } from '../src/pagespeed-batches.js';
+import { buildPageSpeedBatchItems, aggregatePageSpeedReports } from '../src/pagespeed-batches.js';
 
 test('builds one mobile and desktop run per unique eligible published URL', () => {
   const items = buildPageSpeedBatchItems([
@@ -34,4 +34,36 @@ test('whole-blog audit panel is placed after the blog selection card', async () 
   const source = readFileSync(new URL('../public/performance.js', import.meta.url), 'utf8');
   assert.match(source, /insertBefore\(batchPanel, result\.closest\('\.card'\)\)/);
   assert.doesNotMatch(source, /section\.card:nth-of-type\(2\)/);
+});
+
+test('groups the same finding across mobile and desktop without double-counting one URL', () => {
+  const issues = aggregatePageSpeedReports([
+    { url: 'https://smarttravelfinance.com/a', strategy: 'mobile', report: { remediationPlan: { actions: [{ id: 'unused-javascript', friendlyTitle: 'Scripts podem pesar', targetScope: 'theme_template_or_external_dependency', priority: 'medium' }] } } },
+    { url: 'https://smarttravelfinance.com/a', strategy: 'desktop', report: { remediationPlan: { actions: [{ id: 'unused-javascript', friendlyTitle: 'Scripts podem pesar', targetScope: 'theme_template_or_external_dependency', priority: 'medium' }] } } }
+  ]);
+  assert.equal(issues.length, 1);
+  assert.equal(issues[0].urlCount, 1);
+  assert.equal(issues[0].mobileCount, 1);
+  assert.equal(issues[0].desktopCount, 1);
+  assert.equal(issues[0].recurringAcrossPages, false);
+});
+
+test('flags repeated findings as possible shared causes, not confirmed theme defects', () => {
+  const issues = aggregatePageSpeedReports([
+    { url: 'https://smarttravelfinance.com/a', strategy: 'mobile', report: { remediationPlan: { actions: [{ id: 'unused-css-rules', title: 'Unused CSS', targetScope: 'theme_template', priority: 'medium' }] } } },
+    { url: 'https://smarttravelfinance.com/b', strategy: 'desktop', report: { remediationPlan: { actions: [{ id: 'unused-css-rules', title: 'Unused CSS', targetScope: 'theme_template', priority: 'medium' }] } } }
+  ]);
+  assert.equal(issues[0].urlCount, 2);
+  assert.equal(issues[0].recurringAcrossPages, true);
+  assert.equal(issues[0].possibleSharedCause, true);
+  assert.equal(issues[0].urls.length, 2);
+});
+
+test('ignores malformed report rows and invalid URLs in grouped PageSpeed results', () => {
+  const issues = aggregatePageSpeedReports([
+    { url: 'http://smarttravelfinance.com/a', strategy: 'mobile', report: { opportunities: [{ id: 'unused-css-rules' }] } },
+    { url: 'https://smarttravelfinance.com/a', strategy: 'tablet', report: { opportunities: [{ id: 'unused-css-rules' }] } },
+    { url: 'https://smarttravelfinance.com/a', strategy: 'mobile', report: '{broken' }
+  ]);
+  assert.deepEqual(issues, []);
 });
