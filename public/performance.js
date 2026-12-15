@@ -61,6 +61,8 @@
     for (const item of data.urls || []) {
       const opt = document.createElement('option');
       opt.value = item.url;
+      opt.dataset.documentId = item.id;
+      opt.dataset.contentType = item.contentType;
       opt.textContent = (item.contentType === 'page' ? '[Página] ' : '[Artigo] ') + item.title + ' — ' + item.url;
       urlSelect.appendChild(opt);
     }
@@ -167,6 +169,56 @@
     }
     const note=document.createElement('p');note.className='muted';note.textContent=report.dataCaveat+' Esta medição não é uma garantia de ranking e não substitui os dados reais de campo.';
     result.appendChild(note);
+
+    const selectedOption=urlSelect.selectedOptions[0];
+    if(selectedOption?.dataset.documentId&&['article','page'].includes(selectedOption.dataset.contentType)){
+      const actions=document.createElement('section');
+      actions.className='item';
+      const actionHeading=document.createElement('h3');
+      actionHeading.textContent='Prévia de correção segura';
+      const actionText=document.createElement('p');
+      actionText.className='muted';
+      actionText.textContent='A plataforma vai conferir novamente o documento publicado e usar este relatório salvo. A prévia não altera o Blogger.';
+      const previewButton=document.createElement('button');
+      previewButton.type='button';
+      previewButton.textContent='Gerar prévia para este '+(selectedOption.dataset.contentType==='page'?'página':'artigo');
+      const previewStatus=document.createElement('p');
+      previewStatus.className='muted';
+      actions.append(actionHeading,actionText,previewButton,previewStatus);
+      result.appendChild(actions);
+      previewButton.addEventListener('click',async()=>{
+        previewButton.disabled=true;
+        previewStatus.textContent='Conferindo documento e relatório salvo…';
+        try{
+          const type=selectedOption.dataset.contentType;
+          const endpoint=type==='page'?'/api/pages/'+encodeURIComponent(selectedOption.dataset.documentId)+'/pagespeed-preview':'/api/posts/'+encodeURIComponent(selectedOption.dataset.documentId)+'/pagespeed-preview';
+          const preview=await jsonFetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':csrfToken()},body:JSON.stringify({reportId:data.id})});
+          if(!preview.changed){
+            previewStatus.textContent='Nenhuma correção automática segura correspondeu aos achados deste relatório. Nenhuma alteração foi feita.';
+            return;
+          }
+          previewStatus.textContent=preview.candidates.length+' tipo(s) de ajuste encontrado(s). Revise todo o HTML antes de salvar a proposta.';
+          const editor=document.createElement('textarea');
+          editor.rows=14;editor.style.width='100%';editor.setAttribute('aria-label','HTML proposto para revisão');editor.value=preview.html;
+          const saveButton=document.createElement('button');
+          saveButton.type='button';saveButton.textContent='Salvar proposta e backup SHA-256';
+          const saveStatus=document.createElement('p');saveStatus.className='muted';
+          actions.append(editor,saveButton,saveStatus);
+          saveButton.addEventListener('click',async()=>{
+            if(editor.value===preview.html&&!confirm('Você revisou o HTML acima e deseja salvar uma proposta com backup? Nada será publicado agora.'))return;
+            if(editor.value===preview.html&& !confirm('Confirmar novamente: salvar esta proposta individual para aprovação posterior?'))return;
+            saveButton.disabled=true;saveStatus.textContent='Conferindo novamente o Blogger e criando backup…';
+            try{
+              const type=preview.documentType;
+              const proposalEndpoint=type==='page'?'/api/pages/'+encodeURIComponent(preview.page.id)+'/proposals':'/api/posts/'+encodeURIComponent(preview.article.id)+'/proposals';
+              const saved=await jsonFetch(proposalEndpoint,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':csrfToken()},body:JSON.stringify({html:editor.value})});
+              saveStatus.textContent='Proposta '+saved.proposal.id+' salva com backup. A publicação continua pendente de aprovação individual.';
+            }catch(error){saveStatus.textContent='Não foi possível salvar a proposta: '+error.message;saveButton.disabled=false;}
+          });
+        }catch(error){previewStatus.textContent='Prévia bloqueada: '+error.message;}
+        finally{previewButton.disabled=false;}
+      });
+    }
     status.textContent='Diagnóstico salvo. ID '+data.id+' · '+new Date(data.createdAt).toLocaleString();
     status.className='muted good';
   }
