@@ -465,6 +465,7 @@ async function streamDatabaseExport(req, res, next, exportPool, { preserveArchiv
       version: 1,
       created_at: new Date().toISOString(),
       user_id: req.exportUserId,
+      export_scope: 'authorized_user_application_data_only',
       source: {
         database_name: sourceInfo.rows[0].database_name,
         postgres_version: sourceInfo.rows[0].postgres_version,
