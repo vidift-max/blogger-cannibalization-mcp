@@ -19,6 +19,9 @@ import { handleOAuthEditorialMcp } from './editorial-mcp-oauth-server.js';
 import { buildEditorialMcpMetadata } from './editorial-mcp-oauth-metadata.js';
 import { query as dbQuery } from './db.js';
 import { createBloggerPublicSnapshotRouter } from './blogger-public-snapshot-routes.js';
+import { createBloggerBackupCoverageRouter } from './blogger-backup-coverage-routes.js';
+import { listBlogs } from './blogger.js';
+import { hasBloggerReadScope } from './blogger-oauth-scopes.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -267,6 +270,7 @@ app.post('/internal/oauth-diagnostics', async (req, res) => {
 
 app.use('/api/editorial/media', editorialMediaRouter);
 app.use('/api', createBloggerPublicSnapshotRouter({ currentUser }));
+app.use('/api', createBloggerBackupCoverageRouter({ currentUser, query: dbQuery, authForUser, listBlogs }));
 app.use('/api', router);
 app.use((err, _req, res, _next) => {
   console.error('[request]', err.message);
