@@ -65,7 +65,7 @@
       async function refreshState(){
         stateText.textContent='Consultando a situação da proposta…';
         const state=await jsonFetch(root+'/?documentType='+encodeURIComponent(type)+'&documentId='+encodeURIComponent(documentId));
-        latestJob=Array.isArray(state.jobs)?state.jobs[0]:null;
+        latestJob=Array.isArray(state.jobs)?state.jobs.find(job=>String(job.proposal_id)===String(proposal.id))||null:null;
         approve.hidden=proposal.status!=='pending' || Boolean(latestJob&&latestJob.status!=='cancelled');
         cancel.hidden=!(latestJob&&latestJob.status==='scheduled');
         restore.hidden=!(proposal.status==='applied'&&latestJob&&latestJob.status==='applied');
@@ -347,7 +347,7 @@
                 try{
                   const state=await jsonFetch(apiRoot+'/?documentType='+encodeURIComponent(documentType)+'&documentId='+encodeURIComponent(documentId));
                   const jobs=Array.isArray(state.jobs)?state.jobs:[];
-                  const latest=jobs[0];
+                  const latest=jobs.find(job=>String(job.proposal_id)===proposalId)||null;
                   scheduleButton.hidden=Boolean(latest&&latest.status!=='cancelled');
                   cancelButton.hidden=!(latest&&latest.status==='scheduled');
                   restoreButton.hidden=!(latest&&latest.status==='applied');
@@ -378,7 +378,7 @@
                 cancelButton.disabled=true;
                 try{
                   const state=await jsonFetch(apiRoot+'/?documentType='+encodeURIComponent(documentType)+'&documentId='+encodeURIComponent(documentId));
-                  const job=Array.isArray(state.jobs)?state.jobs[0]:null;
+                  const job=Array.isArray(state.jobs)?state.jobs.find(item=>String(item.proposal_id)===proposalId)||null:null;
                   if(!job||job.status!=='scheduled')throw new Error('O trabalho já não está aguardando e não pode ser cancelado.');
                   await jsonFetch(apiRoot+'/'+encodeURIComponent(job.id)+'/cancel',{method:'POST',headers:{'X-CSRF-Token':csrfToken()}});
                   lifecycleStatus.textContent='Agendamento cancelado. Nenhuma nova escrita será iniciada por este trabalho.';
