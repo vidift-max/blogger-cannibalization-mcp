@@ -116,6 +116,10 @@ test('migration execution requires server-validated safety acknowledgements, not
   assert.ok(route.includes('confirmations.backupVerified !== true'));
   assert.ok(route.includes('confirmations.preflightVerified !== true'));
   assert.ok(route.includes('confirmations.restoreVerified !== true'));
+  assert.ok(route.includes('confirmations.bloggerCoverageVerified !== true'));
+  assert.ok(route.includes('confirmations.exportReconciled !== true'));
+  assert.ok(migrationPage.includes('bloggerCoverageVerified:document.getElementById'));
+  assert.ok(migrationPage.includes('exportReconciled:document.getElementById'));
   assert.ok(route.includes("error: 'migration_safety_confirmations_required'"));
   assert.ok(migrationPage.includes('backupVerified:document.getElementById'));
   assert.ok(migrationPage.includes('preflightVerified:document.getElementById'));
