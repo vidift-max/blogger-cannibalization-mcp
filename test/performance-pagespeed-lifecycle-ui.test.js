@@ -28,4 +28,5 @@ test('PageSpeed workspace recognizes the processor applied terminal state before
   assert.match(source, /\/api\/page-proposals\?blogId=/);
   assert.match(source, /\/api\/proposals/);
   assert.match(source, /Continuar proposta salva/);
+  assert.match(source, /jobs\.find\(job=>String\(job\.proposal_id\)===proposalId\)/);
 });
