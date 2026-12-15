@@ -50,6 +50,8 @@ test('Blogger content export downloads a separate per-blog ZIP with complete man
   assert.ok(route.includes('blogger_backup_page_pagination_cycle'));
   assert.ok(route.includes('30 * 60 * 1000'));
   assert.ok(route.includes('blogger_backup_size_limit'));
+  assert.ok(route.includes('blogger_backup_archive_limit'));
+  assert.ok(route.includes('await finished(res)'));
   assert.ok(route.includes('totalApiPages >= 100'));
   assert.ok(route.includes('totalDocuments > 20000'));
   assert.ok(route.includes('blogger_backup_document_size_limit'));
