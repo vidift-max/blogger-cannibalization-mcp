@@ -115,7 +115,7 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
     try {
       const blogId = String(req.body?.blogId || '');
       if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'pagespeed_invalid_request' });
-      const blogResult = await query('SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2', [blogId, req.user.id]);
+      const blogResult = await query(`SELECT b.id,b.name,b.url FROM blogs b\n        JOIN editorial_selected_blogs selected ON selected.user_id=b.user_id AND selected.blog_id=b.id\n        WHERE b.id=$1 AND b.user_id=$2`, [blogId, req.user.id]);
       const blog = blogResult.rows[0];
       if (!allowedBlog(blog)) return res.status(404).json({ error: 'pilot_blog_not_found' });
       const catalog = await query(
