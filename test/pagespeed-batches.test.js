@@ -51,6 +51,21 @@ test('PageSpeed route binds every catalog URL to the selected blog host', async 
   assert.equal(source.includes('isPageSpeedUrlForBlog(row.url, blog.url)'), true);
 });
 
+test('batch creation uses the exported tenant URL ownership helper', async () => {
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync(new URL('../src/pagespeed-routes.js', import.meta.url), 'utf8');
+  assert.match(source, /catalog\.rows\.filter\(row => isPageSpeedUrlForBlog\(row\.url, blog\.url\)\)/);
+  assert.doesNotMatch(source, /belongsToBlog\(/);
+});
+
+test('selected blog catalog is not silently truncated at 500 URLs', async () => {
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync(new URL('../src/pagespeed-routes.js', import.meta.url), 'utf8');
+  const catalogQuery = source.split("router.get('/integrations/pagespeed/blogs'")[1].split("router.post('/integrations/pagespeed/run'")[0];
+  assert.match(catalogQuery, /ORDER BY title/);
+  assert.doesNotMatch(catalogQuery, /LIMIT 500/);
+});
+
 test('whole-blog audit panel is placed after the blog selection card', async () => {
   const { readFileSync } = await import('node:fs');
   const source = readFileSync(new URL('../public/performance.js', import.meta.url), 'utf8');
