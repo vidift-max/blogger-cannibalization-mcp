@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -49,16 +49,33 @@ test('export bounds memory, limits concurrent work, and writes to disk before re
 });
 
 
-test('export query map covers every non-credential application table in migrations', () => {
-  const migrations = [
-    readFileSync(new URL('../db/migrations/001_initial.sql', import.meta.url), 'utf8'),
-    readFileSync(new URL('../db/migrations/002_editorial_sync.sql', import.meta.url), 'utf8')
-  ].join('\\n');
-  const declared = [...migrations.matchAll(/CREATE TABLE IF NOT EXISTS ([a-z_]+)/gi)]
-    .map(match => match[1])
-    .filter(table => !['oauth_tokens', 'user_sessions'].includes(table));
-  const queryKeys = [...source.matchAll(/^  ([a-z_]+):/gm)].map(match => match[1]);
-  assert.deepEqual([...queryKeys].sort(), [...declared].sort());
+test('export query map covers every user-owned application table from all migrations and fails closed on unknown tables', () => {
+  const migrationDirectory = new URL('../db/migrations/', import.meta.url);
+  const migrations = readdirSync(migrationDirectory)
+    .filter(name => /^\\d+_.*\\.sql$/.test(name))
+    .map(name => readFileSync(new URL(name, migrationDirectory), 'utf8'))
+    .join('\\n');
+  const declared = [...migrations.matchAll(/CREATE TABLE(?: IF NOT EXISTS)? ([a-z_]+)/gi)]
+    .map(match => match[1]);
+  const excluded = [
+    'oauth_tokens', 'user_sessions', 'schema_migrations',
+    'editorial_mcp_access_tokens', 'editorial_mcp_refresh_tokens',
+    'editorial_mcp_authorization_codes', 'editorial_mcp_authorization_requests',
+    'editorial_mcp_clients'
+  ];
+  const expected = [...new Set(declared)].filter(table => !excluded.includes(table)).sort();
+  const queryKeys = [...source.matchAll(/^  ([a-z_]+):/gm)].map(match => match[1]).sort();
+  assert.deepEqual(queryKeys, expected);
+  assert.ok(source.includes('export_unmapped_application_tables'));
+  for (const table of expected) {
+    if (['editorial_blog_profiles', 'editorial_mcp_user_settings', 'editorial_selected_blogs', 'indexing_recovery_settings'].includes(table)) {
+      assert.match(source, new RegExp(table + ': \'SELECT \\* FROM ' + table + ' WHERE user_id=\\$1 ORDER BY'));
+    } else if (table === 'app_users') {
+      assert.match(source, /app_users: 'SELECT \\* FROM app_users WHERE id=\\$1 AND id>\\$2 ORDER BY id LIMIT \\$3'/);
+    } else {
+      assert.match(source, new RegExp(table + ': \'SELECT \\* FROM ' + table + ' WHERE user_id=\\$1 AND id>\\$2 ORDER BY id LIMIT \\$3\''));
+    }
+  }
 });
 
 async function makeArchive(directory, entries, { store = false } = {}) {
