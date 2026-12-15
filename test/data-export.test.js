@@ -89,14 +89,15 @@ async function makeArchive(directory, entries, { store = false } = {}) {
   return path;
 }
 
-function fixtureEntries({ checksumOverride, rowValue = { id: 1, title: 'safe test row' }, rawRow, sequenceOverride = [] } = {}) {
+function fixtureEntries({ table = 'blogs', checksumOverride, rowValue = { id: 1, title: 'safe test row' }, rawRow, sequenceOverride = [] } = {}) {
   const row = rawRow ?? (JSON.stringify(rowValue) + String.fromCharCode(10));
   const hash = createHash('sha256').update(row).digest('hex');
+  const rowCount = row.split(String.fromCharCode(10)).filter(Boolean).length;
   return [
     ['manifest.json', JSON.stringify({
       format: 'blogger-database-export',
       version: 1,
-      tables: ['blogs'],
+      tables: [table],
       source: {
         database_name: 'fixture_db',
         postgres_version: '18.6',
@@ -114,7 +115,7 @@ function fixtureEntries({ checksumOverride, rowValue = { id: 1, title: 'safe tes
     ['schema-columns.json', '[]'],
     ['schema-snapshot.json', JSON.stringify({
       schema: 'public',
-      tables: [{ table_name: 'blogs' }],
+      tables: [{ table_name: table }],
       columns: [],
       constraints: [],
       indexes: [],
@@ -123,11 +124,11 @@ function fixtureEntries({ checksumOverride, rowValue = { id: 1, title: 'safe tes
       extensions: [],
       sequences: sequenceOverride
     })],
-    ['data/blogs.jsonl', row],
+    ['data/' + table + '.jsonl', row],
     ['row-counts.json', JSON.stringify({
-      row_counts: { blogs: 1 },
-      table_checksums: { blogs: { sha256: checksumOverride || hash, bytes: Buffer.byteLength(row) } },
-      total_rows: 1
+      row_counts: { [table]: rowCount },
+      table_checksums: { [table]: { sha256: checksumOverride || hash, bytes: Buffer.byteLength(row) } },
+      total_rows: rowCount
     })]
   ];
 }
@@ -137,6 +138,24 @@ test('native incremental CRC-32 matches the ZIP standard known vector', () => {
   let checksum = updateCrc32(0, Buffer.from('1234'));
   checksum = updateCrc32(checksum, Buffer.from('56789'));
   assert.equal(checksum, 0xcbf43926);
+});
+
+test('keyless tenant tables validate their declared composite or user primary keys', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'export-keyless-test-'));
+  try {
+    const fixtures = [
+      ['editorial_blog_profiles', { user_id: 7, blog_id: 12, confirmed_profile: 'finance' }],
+      ['editorial_mcp_user_settings', { user_id: 7, external_connections_enabled: false }],
+      ['editorial_selected_blogs', { user_id: 7, blog_id: 12 }],
+      ['indexing_recovery_settings', { user_id: 7, blog_id: 12, automatic_recovery_enabled: false }]
+    ];
+    for (const [table, rowValue] of fixtures) {
+      const path = await makeArchive(directory, fixtureEntries({ table, rowValue }));
+      assert.deepEqual(await validateExportArchive(path), { tables: 1, totalRows: 1, sequences: 0 });
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
 
 test('completed ZIP passes central-directory, table-count, byte-count and SHA-256 validation', async () => {
