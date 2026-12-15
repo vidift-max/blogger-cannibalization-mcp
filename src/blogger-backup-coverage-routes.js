@@ -134,12 +134,15 @@ export function createBloggerBackupCoverageRouter({
 
       const api = google.blogger({ version: 'v3', auth });
       const archiveLimit = 128 * 1024 * 1024;
+      const exportStartedAt = now();
       let uncompressedBytes = 0;
+      let archiveBytes = 0;
       const manifestBlogs = [];
       archive = new ZipArchive({ zlib: { level: 1 } });
       const limiter = new Transform({
         transform(chunk, _encoding, callback) {
-          if (uncompressedBytes > archiveLimit) return callback(new Error('blogger_backup_size_limit'));
+          archiveBytes += chunk.length;
+          if (archiveBytes > archiveLimit) return callback(new Error('blogger_backup_archive_limit'));
           callback(null, chunk);
         }
       });
@@ -199,6 +202,7 @@ export function createBloggerBackupCoverageRouter({
       };
 
       for (let index = 0; index < blogs.length; index += 1) {
+        if (now() - exportStartedAt > 15 * 60 * 1000) throw new Error('blogger_backup_time_limit');
         if (res.destroyed) throw new Error('blogger_backup_client_disconnected');
         const blog = blogs[index];
         const blogId = String(blog.blogger_blog_id || '');
@@ -214,6 +218,7 @@ export function createBloggerBackupCoverageRouter({
             const seenTokens = new Set();
             let pagesFetched = 0;
             do {
+              if (now() - exportStartedAt > 15 * 60 * 1000) throw new Error('blogger_backup_time_limit');
               if (pagesFetched >= 100 || totalApiPages >= 100) throw new Error('blogger_backup_article_pagination_limit');
               const response = await api.posts.list({
                 blogId,
@@ -249,6 +254,7 @@ export function createBloggerBackupCoverageRouter({
           const seenTokens = new Set();
           let pagesFetched = 0;
           do {
+            if (now() - exportStartedAt > 15 * 60 * 1000) throw new Error('blogger_backup_time_limit');
             if (pagesFetched >= 100 || totalApiPages >= 100) throw new Error('blogger_backup_page_pagination_limit');
             const response = await api.pages.list({
               blogId,
@@ -301,6 +307,7 @@ export function createBloggerBackupCoverageRouter({
       };
       const manifestText = JSON.stringify(manifest, null, 2);
       if (uncompressedBytes + Buffer.byteLength(manifestText) > archiveLimit) throw new Error('blogger_backup_size_limit');
+      if (now() - exportStartedAt > 15 * 60 * 1000) throw new Error('blogger_backup_time_limit');
       archive.append(manifestText, { name: 'manifest.json' });
       await archive.finalize();
     } catch (error) {
