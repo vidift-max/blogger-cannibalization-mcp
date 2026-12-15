@@ -63,8 +63,11 @@ function compareType(oldRecords, currentRecords, type, currentComplete = false) 
   const unchanged = [];
   for (const [id, oldRecord] of oldSide.index) {
     const current = currentSide.index.get(id);
-    if (!current && currentComplete) missing.push(id);
-    else if (current.hash !== oldRecord.hash) divergent.push(id);
+    if (!current) {
+      if (currentComplete) missing.push(id);
+      continue;
+    }
+    if (current.hash !== oldRecord.hash) divergent.push(id);
     else unchanged.push(id);
   }
   for (const id of currentSide.index.keys()) {
