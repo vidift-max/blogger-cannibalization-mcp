@@ -94,7 +94,7 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
         JOIN editorial_selected_blogs selected ON selected.user_id=b.user_id AND selected.blog_id=b.id
         WHERE b.id=$1 AND b.user_id=$2`, [blogId, req.user.id]);
       const blog = blogResult.rows[0];
-      if (!allowedBlog(blog)) return res.status(404).json({ error: 'pilot_blog_not_found' });
+      if (!allowedBlog(blog)) return res.status(404).json({ error: 'selected_blog_not_found' });
       const catalog = await query(
         `SELECT url FROM posts WHERE user_id=$1 AND blog_id=$2 AND availability_status='available'
          UNION ALL SELECT url FROM pages WHERE user_id=$1 AND blog_id=$2 AND availability_status='available'`,
@@ -131,7 +131,7 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
         JOIN editorial_selected_blogs selected ON selected.user_id=b.user_id AND selected.blog_id=b.id
         WHERE b.id=$1 AND b.user_id=$2`, [blogId, req.user.id]);
       const blog = blogResult.rows[0];
-      if (!allowedBlog(blog)) return res.status(404).json({ error: 'pilot_blog_not_found' });
+      if (!allowedBlog(blog)) return res.status(404).json({ error: 'selected_blog_not_found' });
       const catalog = await query(
         `SELECT url FROM posts WHERE user_id=$1 AND blog_id=$2 AND availability_status='available'
          UNION ALL SELECT url FROM pages WHERE user_id=$1 AND blog_id=$2 AND availability_status='available'`,
@@ -359,7 +359,7 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
       const owned = await query(`SELECT b.id,b.url FROM blogs b
         JOIN editorial_selected_blogs selected ON selected.user_id=b.user_id AND selected.blog_id=b.id
         WHERE b.id=$1 AND b.user_id=$2`, [blogId, req.user.id]);
-      if (!allowedBlog(owned.rows[0])) return res.status(404).json({ error: 'pilot_blog_not_found' });
+      if (!allowedBlog(owned.rows[0])) return res.status(404).json({ error: 'selected_blog_not_found' });
       const saved = await query(
         `SELECT id,url,strategy,report,created_at FROM pagespeed_reports
          WHERE user_id=$1 AND blog_id=$2 ORDER BY created_at DESC LIMIT 20`,
