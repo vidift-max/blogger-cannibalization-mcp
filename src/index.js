@@ -21,7 +21,6 @@ import { query as dbQuery } from './db.js';
 import { createBloggerPublicSnapshotRouter } from './blogger-public-snapshot-routes.js';
 import { createBloggerBackupCoverageRouter } from './blogger-backup-coverage-routes.js';
 import { listBlogs } from './blogger.js';
-import { hasBloggerReadScope } from './blogger-oauth-scopes.js';
 
 const app = express();
 app.disable('x-powered-by');
