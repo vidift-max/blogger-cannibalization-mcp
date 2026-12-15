@@ -89,3 +89,28 @@ test('PageSpeed batch rejects a blog outside the authenticated user selection', 
     }
   });
 });
+
+test('PageSpeed catalog returns more than 500 eligible articles and pages', async () => {
+  const rows = Array.from({ length: 520 }, (_, index) => ({
+    url: 'https://large-customer.example/post-' + index,
+    title: 'Post ' + index,
+    content_type: index % 10 === 0 ? 'page' : 'article'
+  }));
+  const query = async (sql) => {
+    if (sql.includes('SELECT b.id,b.name,b.url FROM blogs')) {
+      return { rowCount: 1, rows: [{ id: 12, name: 'Large Blog', url: 'https://large-customer.example/' }] };
+    }
+    if (sql.includes("SELECT url,title,'article' AS content_type")) return { rowCount: rows.length, rows };
+    throw new Error('Unexpected query in test: ' + sql.slice(0, 90));
+  };
+  await withServer({
+    query,
+    run: async baseUrl => {
+      const response = await fetch(baseUrl + '/integrations/pagespeed/blogs?blogId=12');
+      const body = await response.json();
+      assert.equal(response.status, 200);
+      assert.equal(body.urls.length, 520);
+      assert.equal(body.selectedBlog.id, 12);
+    }
+  });
+});
