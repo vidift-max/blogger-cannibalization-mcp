@@ -67,3 +67,19 @@ test('ignores malformed report rows and invalid URLs in grouped PageSpeed result
   ]);
   assert.deepEqual(issues, []);
 });
+
+
+test('keeps the batch creation SQL free of escaped newline sequences', async () => {
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync(new URL('../src/pagespeed-routes.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /FROM blogs b\\n\s+JOIN editorial_selected_blogs/);
+  assert.match(source, /FROM blogs b\n\s+JOIN editorial_selected_blogs/);
+});
+
+test('uses a numeric batch ID validator in the summary endpoint', async () => {
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync(new URL('../src/pagespeed-routes.js', import.meta.url), 'utf8');
+  const summaryRoute = source.split("router.get('/integrations/pagespeed/batches/:id/summary'")[1].split("router.post('/integrations/pagespeed/batches/:id/step'")[0];
+  assert.match(summaryRoute, /\/\^\[1-9\]\\d\*\$\//);
+  assert.doesNotMatch(summaryRoute, /\\\\\\\\d/);
+});
