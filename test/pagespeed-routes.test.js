@@ -100,7 +100,7 @@ test('PageSpeed catalog returns more than 500 eligible articles and pages', asyn
     if (sql.includes('SELECT b.id,b.name,b.url FROM blogs')) {
       return { rowCount: 1, rows: [{ id: 12, name: 'Large Blog', url: 'https://large-customer.example/' }] };
     }
-    if (sql.includes("SELECT url,title,'article' AS content_type")) return { rowCount: rows.length, rows };
+    if (sql.includes("SELECT id,url,title,'article' AS content_type")) return { rowCount: rows.length, rows };
     throw new Error('Unexpected query in test: ' + sql.slice(0, 90));
   };
   await withServer({
