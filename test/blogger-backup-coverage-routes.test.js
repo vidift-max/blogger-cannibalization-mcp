@@ -59,8 +59,8 @@ test('Blogger content export downloads a separate per-blog ZIP with complete man
   assert.ok(route.includes('blogger_backup_already_in_progress'));
   assert.ok(route.includes('exportLockAcquired'));
   assert.ok(route.includes('finally {'));
-  assert.ok(route.includes("import archiver from 'archiver'"));
-  assert.ok(route.includes("archiver('zip', { zlib: { level: 1 } })"));
+  assert.ok(route.includes("import { ZipArchive } from 'archiver'"));
+  assert.ok(route.includes("new ZipArchive({ zlib: { level: 1 } })"));
   assert.ok(route.includes('await finished(res)'));
   const coverageOnly = route.slice(0, route.indexOf("router.get('/integrations/blogger/backup-export'"));
   assert.ok(!coverageOnly.includes('lastExportAttempt.set'));
@@ -82,8 +82,8 @@ test('Blogger content export downloads a separate per-blog ZIP with complete man
 });
 
 test('Archiver factory used by the Blogger export produces a ZIP stream', async () => {
-  const archiver = (await import('archiver')).default;
-  const archive = archiver('zip', { zlib: { level: 1 } });
+  const { ZipArchive } = await import('archiver');
+  const archive = new ZipArchive({ zlib: { level: 1 } });
   const chunks = [];
   archive.on('data', chunk => chunks.push(chunk));
   const done = new Promise((resolve, reject) => {
