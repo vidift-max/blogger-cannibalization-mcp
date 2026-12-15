@@ -13,6 +13,7 @@ export function createBloggerBackupCoverageRouter({
   const router = express.Router();
   const lastAttempt = new Map();
   const lastExportAttempt = new Map();
+  const exportsInProgress = new Set();
 
   router.get('/integrations/blogger/backup-coverage', currentUser, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store, private');
@@ -41,6 +42,7 @@ export function createBloggerBackupCoverageRouter({
       }
       lastAttempt.set(userId, currentTime);
 
+      lastExportAttempt.set(userId, currentTime);
       const auth = await authForUser(req.user.id);
       const blogs = await listBlogs(auth);
       if (!blogs.length) return res.status(409).json({ error: 'blogger_account_has_no_blogs' });
@@ -102,14 +104,24 @@ export function createBloggerBackupCoverageRouter({
     res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
     res.setHeader('Pragma', 'no-cache');
     let archive;
+    let exportUserId;
+    let exportLockAcquired = false;
+    let exportSucceeded = false;
     try {
       const userId = String(req.user.id);
+      exportUserId = userId;
       const token = await query('SELECT scopes FROM oauth_tokens WHERE user_id=$1', [req.user.id]);
       const scopes = Array.isArray(token.rows[0]?.scopes) ? token.rows[0].scopes : [];
       if (!hasBloggerReadScope(scopes)) {
         return res.status(403).json({ error: 'blogger_readonly_scope_required' });
       }
 
+      if (exportsInProgress.has(userId)) {
+        res.setHeader('Retry-After', '60');
+        return res.status(409).json({ error: 'blogger_backup_already_in_progress' });
+      }
+      exportsInProgress.add(userId);
+      exportLockAcquired = true;
       const currentTime = now();
       const previous = lastExportAttempt.get(userId);
       if (previous !== undefined && currentTime - previous < 30 * 60 * 1000) {
@@ -131,8 +143,6 @@ export function createBloggerBackupCoverageRouter({
       if (blogs.length > 12) {
         return res.status(413).json({ error: 'blogger_backup_blog_limit', limit: 12 });
       }
-      lastExportAttempt.set(userId, currentTime);
-
       const api = google.blogger({ version: 'v3', auth });
       const archiveLimit = 128 * 1024 * 1024;
       const exportStartedAt = now();
@@ -316,8 +326,10 @@ export function createBloggerBackupCoverageRouter({
       await archiveDone;
       await finished(res);
       res.off('close', onClientClose);
+      exportSucceeded = true;
     } catch (error) {
       if (archive) archive.abort();
+      if (!exportSucceeded && exportUserId) lastExportAttempt.delete(exportUserId);
       if (!res.headersSent && !res.destroyed) {
         const code = ['blogger_backup_size_limit', 'blogger_backup_archive_limit'].includes(error.message) ? 413 : 502;
         return res.status(code).json({
@@ -326,6 +338,8 @@ export function createBloggerBackupCoverageRouter({
         });
       }
       if (!res.destroyed) res.destroy(error);
+    } finally {
+      if (exportLockAcquired && exportUserId) exportsInProgress.delete(exportUserId);
     }
   });
 
