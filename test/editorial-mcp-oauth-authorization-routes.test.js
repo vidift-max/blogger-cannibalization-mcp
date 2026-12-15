@@ -14,8 +14,10 @@ test('OAuth authorization endpoint requires the existing authenticated session m
   assert.match(sessions, /export function requireCsrf\(/);
 });
 
-test('OAuth authorization only offers blogs owned by the authenticated user', () => {
-  assert.match(routes, /SELECT id,name,url FROM blogs WHERE user_id=\$1 ORDER BY name ASC/);
+test('OAuth authorization offers only the currently selected Blogger owned by the authenticated user', () => {
+  assert.match(routes, /JOIN editorial_selected_blogs selected/);
+  assert.match(routes, /selected\.blog_id=b\.id/);
+  assert.match(routes, /WHERE b\.user_id=\$1 ORDER BY b\.name ASC/);
   assert.match(routes, /userId: String\(req\.user\.id\)/);
   assert.match(routes, /sessionHash: req\.sessionHash/);
   assert.match(routes, /blogId: String\(req\.body\?\.blog_id \|\| ''\)/);
