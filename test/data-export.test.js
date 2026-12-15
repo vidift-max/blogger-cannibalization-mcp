@@ -52,7 +52,7 @@ test('export bounds memory, limits concurrent work, and writes to disk before re
 test('export query map covers every user-owned application table from all migrations and fails closed on unknown tables', () => {
   const migrationDirectory = new URL('../db/migrations/', import.meta.url);
   const migrations = readdirSync(migrationDirectory)
-    .filter(name => /^\\d+_.*\\.sql$/.test(name))
+    .filter(name => /^\d+_.*\.sql$/.test(name))
     .map(name => readFileSync(new URL(name, migrationDirectory), 'utf8'))
     .join('\\n');
   const declared = [...migrations.matchAll(/CREATE TABLE(?: IF NOT EXISTS)? ([a-z][a-z0-9_]*)/gi)]
