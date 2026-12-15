@@ -16,6 +16,12 @@ export function normalizePageSpeedHost(value) {
   catch { return ''; }
 }
 
+export function isPageSpeedUrlForBlog(value, blogUrl) {
+  const page = normalizePageSpeedUrl(value);
+  const blog = normalizePageSpeedUrl(blogUrl);
+  return Boolean(page && blog && normalizePageSpeedHost(page) === normalizePageSpeedHost(blog));
+}
+
 
 function priorityRank(value) {
   return value === 'high' ? 1 : value === 'medium' ? 2 : 3;
