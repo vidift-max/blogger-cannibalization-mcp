@@ -496,16 +496,27 @@
   async function recoverBatchForBlog() {
     if (!blogSelect.value) return null;
     const storageKey='pagespeedActiveBatch:'+blogSelect.value;
-    activeBatchId=localStorage.getItem(storageKey);
-    if(activeBatchId){
-      try{return await loadBatch();}
-      catch{localStorage.removeItem(storageKey);activeBatchId=null;}
+    const storedId=localStorage.getItem(storageKey);
+    try {
+      const recovered=await jsonFetch('/api/integrations/pagespeed/batches?blogId='+encodeURIComponent(blogSelect.value));
+      activeBatchId=recovered.batch?.id?String(recovered.batch.id):null;
+      if(activeBatchId){
+        localStorage.setItem(storageKey,activeBatchId);
+        return await loadBatch();
+      }
+      if(storedId){
+        activeBatchId=storedId;
+        try{return await loadBatch();}
+        catch{localStorage.removeItem(storageKey);activeBatchId=null;}
+      }
+      return null;
+    } catch(error) {
+      if(storedId){
+        activeBatchId=storedId;
+        return await loadBatch();
+      }
+      throw error;
     }
-    const recovered=await jsonFetch('/api/integrations/pagespeed/batches?blogId='+encodeURIComponent(blogSelect.value));
-    activeBatchId=recovered.batch?.id?String(recovered.batch.id):null;
-    if(!activeBatchId)return null;
-    localStorage.setItem(storageKey,activeBatchId);
-    return await loadBatch();
   }
   function scheduleBatchStep(delay = 31000) {
     clearTimeout(batchTimer);
