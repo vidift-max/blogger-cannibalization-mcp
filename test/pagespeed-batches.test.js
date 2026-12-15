@@ -27,6 +27,7 @@ test('normalizes www and non-www pilot blog hosts consistently', async () => {
   assert.equal(normalizePageSpeedHost('https://www.smarttravelfinance.com/'), 'smarttravelfinance.com');
   assert.equal(normalizePageSpeedHost('https://smarttravelfinance.com/'), 'smarttravelfinance.com');
   assert.equal(normalizePageSpeedHost('https://WWW.STATESIDEMONEY.COM/'), 'statesidemoney.com');
+  assert.equal(normalizePageSpeedHost('https://www.new-customer-blog.net/post'), 'new-customer-blog.net');
   assert.equal(normalizePageSpeedHost('not-a-url'), '');
 });
 
