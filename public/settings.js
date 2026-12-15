@@ -456,6 +456,22 @@
     });
   }
 
+  const downloadBloggerBackup = document.getElementById('downloadBloggerContentBackup');
+  if (downloadBloggerBackup) {
+    downloadBloggerBackup.addEventListener('click', () => {
+      downloadBloggerBackup.disabled = true;
+      const originalLabel = downloadBloggerBackup.textContent;
+      downloadBloggerBackup.textContent = 'Preparando ZIP do Blogger…';
+      const statusNode = document.getElementById('bloggerCoverageStatus');
+      if (statusNode) statusNode.textContent = 'A exportação lê os blogs conectados em modo somente leitura. O navegador iniciará o download quando o ZIP estiver pronto.';
+      window.location.assign('/api/integrations/blogger/backup-export');
+      window.setTimeout(() => {
+        downloadBloggerBackup.disabled = false;
+        downloadBloggerBackup.textContent = originalLabel;
+      }, 15000);
+    });
+  }
+
   if (status) loadMcpStatus();
   loadMcpSettings();
   loadMcpConnections();
