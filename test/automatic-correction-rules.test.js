@@ -36,6 +36,21 @@ test('skips ambiguous figures with multiple images or captions', () => {
   assert.equal(result.reason, 'no_unambiguous_figure_caption');
 });
 
+test('does not rewrite figure-like markup inside comments, scripts, or styles', () => {
+  const embedded = '<figure><img src="fake.png"><figcaption>Fake caption</figcaption></figure>';
+  const html = '<script>const template = ' + JSON.stringify(embedded) + ';</script>' +
+    '<!-- ' + embedded + ' -->' +
+    '<style>.x::after{content:' + JSON.stringify(embedded) + ';}</style>' +
+    '<figure><img src="real.png"><figcaption>Real caption</figcaption></figure>';
+  const result = proposeFigureCaptionAlt(html);
+  assert.equal(result.changed, true);
+  assert.equal(result.changes, 1);
+  assert.ok(result.html.includes('<script>const template = ' + JSON.stringify(embedded) + ';</script>'));
+  assert.ok(result.html.includes('<!-- ' + embedded + ' -->'));
+  assert.ok(result.html.includes('<style>.x::after{content:' + JSON.stringify(embedded) + ';}</style>'));
+  assert.match(result.html, /<img src="real\.png" alt="Real caption">/);
+});
+
 test('skips empty, missing, and overlong captions', () => {
   for (const caption of ['', '<strong></strong>', 'x'.repeat(181)]) {
     const html = '<figure><img src="a"><figcaption>' + caption + '</figcaption></figure>';
