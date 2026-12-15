@@ -33,7 +33,7 @@ test('authorization code exchange validates PKCE and stores only token hashes', 
   assert.ok(tokens.access_token.length >= 40);
   assert.ok(tokens.refresh_token.length >= 40);
   assert.equal(tokens.scope, grant.scope);
-  assert.ok(tokens.scope.split(/\\s+/).includes('offline_access'));
+  assert.ok(tokens.scope.split(/\s+/).includes('offline_access'));
   assert.notEqual(calls[1].values[5], tokens.access_token);
   assert.notEqual(calls[1].values[6], tokens.refresh_token);
   assert.match(calls[1].sql, /consumed_at=now\(\)/);
