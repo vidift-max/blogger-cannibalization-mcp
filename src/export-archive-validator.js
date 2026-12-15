@@ -45,7 +45,7 @@ function validateManifest(manifest) {
     throw new Error('export_manifest_invalid');
   }
   if (!Array.isArray(manifest.tables) || !manifest.tables.length ||
-      manifest.tables.some(table => typeof table !== 'string' || !/^[a-z_]+$/.test(table)) ||
+      manifest.tables.some(table => typeof table !== 'string' || !/^[a-z][a-z0-9_]*$/.test(table)) ||
       new Set(manifest.tables).size !== manifest.tables.length) {
     throw new Error('export_manifest_tables_missing');
   }
@@ -232,7 +232,7 @@ export async function validateExportArchive(filePath, { onProgress } = {}) {
       if (!Number.isInteger(entry.crc32) || entry.crc32 < 0 || entry.crc32 > 0xffffffff) {
         return fail(new Error('export_entry_crc_missing'));
       }
-      const tableMatch = /^data\/([a-z_]+)\.jsonl$/.exec(entry.fileName);
+      const tableMatch = /^data\/([a-z][a-z0-9_]*)\.jsonl$/.exec(entry.fileName);
       const isMetadata = ['manifest.json', 'row-counts.json', 'schema-columns.json', 'schema-snapshot.json'].includes(entry.fileName);
       const hash = tableMatch ? createHash('sha256') : null;
       const ids = tableMatch ? new Set() : null;
