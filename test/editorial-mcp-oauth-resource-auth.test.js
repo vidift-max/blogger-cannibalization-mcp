@@ -13,19 +13,35 @@ function response() {
   };
 }
 
-test('rejects missing and malformed bearer tokens before resolving a grant', async () => {
+test('advertises protected-resource metadata for missing and malformed bearer tokens', async () => {
   let calls = 0;
   const middleware = createEditorialMcpBearerAuth({
     resourceUrl: 'https://example.test/mcp',
     validateAccessToken: async () => { calls += 1; return null; }
   });
+  const expected = 'Bearer resource_metadata="https://example.test/.well-known/oauth-protected-resource/mcp"';
   for (const authorization of [undefined, 'Basic abc', 'Bearer short', 'Bearer abc extra']) {
     const res = response();
     await middleware({ headers: { authorization } }, res, () => assert.fail('next must not run'));
     assert.equal(res.statusCode, 401);
-    assert.equal(res.headers['WWW-Authenticate'], 'Bearer');
+    assert.equal(res.headers['WWW-Authenticate'], expected);
   }
   assert.equal(calls, 0);
+});
+
+test('advertises metadata and invalid_token for grants that fail validation', async () => {
+  const middleware = createEditorialMcpBearerAuth({
+    resourceUrl: 'https://example.test/mcp',
+    validateAccessToken: async () => ({
+      userId: '7', blogId: '41', clientId: 'x',
+      scopes: ['other:write'], resource: 'https://example.test/mcp'
+    })
+  });
+  const res = response();
+  await middleware({ headers: { authorization: 'Bearer ' + 'B'.repeat(43) } }, res, () => assert.fail('next must not run'));
+  assert.equal(res.statusCode, 401);
+  assert.equal(res.body.error, 'invalid_token');
+  assert.equal(res.headers['WWW-Authenticate'], 'Bearer error="invalid_token" resource_metadata="https://example.test/.well-known/oauth-protected-resource/mcp"');
 });
 
 test('binds immutable user and one Blogger exclusively from the validated OAuth grant', async () => {
