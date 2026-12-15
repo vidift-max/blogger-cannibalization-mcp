@@ -117,20 +117,31 @@ function validateSchemaSnapshot(schemaSnapshot, manifest, columnsText) {
   }
 }
 
+const EXPORT_PRIMARY_KEY_FIELDS = Object.freeze({
+  editorial_blog_profiles: ['user_id', 'blog_id'],
+  editorial_mcp_user_settings: ['user_id'],
+  editorial_selected_blogs: ['user_id', 'blog_id'],
+  indexing_recovery_settings: ['user_id', 'blog_id']
+});
+
 function validateJsonlLine(line, ids, table) {
   if (!line) throw new Error(`export_jsonl_blank_line:${table}`);
   if (line.length > MAX_JSONL_LINE_CHARS) throw new Error(`export_jsonl_line_too_large:${table}`);
   let row;
   try { row = JSON.parse(line); }
   catch { throw new Error(`export_jsonl_invalid_json:${table}`); }
+  const keyFields = EXPORT_PRIMARY_KEY_FIELDS[table] || ['id'];
   if (!row || typeof row !== 'object' || Array.isArray(row) ||
-      (typeof row.id !== 'number' && typeof row.id !== 'string') ||
-      !/^[1-9]\d*$/.test(String(row.id))) {
+      keyFields.some(field => {
+        const value = row[field];
+        return (typeof value !== 'number' && typeof value !== 'string') ||
+          !/^[1-9]\d*$/.test(String(value));
+      })) {
     throw new Error(`export_jsonl_invalid_primary_key:${table}`);
   }
-  const id = String(row.id);
-  if (ids.has(id)) throw new Error(`export_jsonl_duplicate_primary_key:${table}`);
-  ids.add(id);
+  const key = keyFields.map(field => String(row[field])).join(':');
+  if (ids.has(key)) throw new Error(`export_jsonl_duplicate_primary_key:${table}`);
+  ids.add(key);
 }
 
 export async function validateExportArchive(filePath, { onProgress } = {}) {
