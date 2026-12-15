@@ -23,10 +23,11 @@
   <p id="session">Verificando sessão...</p>
   <section aria-labelledby="migrationSafetyTitle">
     <h3 id="migrationSafetyTitle">Conferências obrigatórias antes de liberar a execução</h3>
+    <p class="warning">Importante: estas caixas registram a confirmação do administrador; a plataforma não consegue verificar automaticamente um snapshot externo do Neon, uma restauração feita no painel do Neon ou a correspondência entre a API do Blogger e o ZIP. Marque cada item somente depois de conferir essas evidências separadamente.</p>
     <p>Use primeiro o <a href="https://github.com/vidift-max/blogger-cannibalization-mcp/blob/feature/pagespeed-intelligent-central/db/preflight/migrations-034-036-readonly.sql" target="_blank" rel="noopener noreferrer">script SQL de pré-verificação (somente leitura)</a> na cópia isolada do Neon. Não use produção para esse teste.</p>
-    <label><input id="backupVerified" type="checkbox"> Confirmei que o backup/export contém todos os artigos e páginas e que a restauração foi testada.</label>
+    <label><input id="backupVerified" type="checkbox"> Confirmei que existe backup recente do banco PostgreSQL/Neon e export completo dos artigos e páginas.</label>
     <label><input id="preflightVerified" type="checkbox"> Executei o pré-teste na cópia isolada e não há registros órfãos ou divergências de propriedade.</label>
-    <label><input id="restoreVerified" type="checkbox"> Testei a restauração do backup em uma cópia isolada e conferi as contagens restauradas.</label>
+    <label><input id="restoreVerified" type="checkbox"> Restaurei o backup do banco em uma cópia isolada e conferi contagens e integridade dos dados.</label>
     <label><input id="bloggerCoverageVerified" type="checkbox"> Conferi a contagem atual de artigos e páginas diretamente na API do Blogger para todos os blogs, incluindo os que faltavam no backup anterior.</label>
     <label><input id="exportReconciled" type="checkbox"> Comparei os totais individuais da API com o ZIP e confirmei que nenhum blog ou conteúdo esperado está ausente.</label>
   </section>
