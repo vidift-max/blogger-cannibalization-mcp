@@ -231,11 +231,13 @@ migrationControlRouter.post('/apply', requireUser, requireCsrf, async (req, res)
   if (
     confirmations.backupVerified !== true ||
     confirmations.preflightVerified !== true ||
-    confirmations.restoreVerified !== true
+    confirmations.restoreVerified !== true ||
+    confirmations.bloggerCoverageVerified !== true ||
+    confirmations.exportReconciled !== true
   ) {
     return res.status(400).json({
       error: 'migration_safety_confirmations_required',
-      required: ['backupVerified', 'preflightVerified', 'restoreVerified']
+      required: ['backupVerified', 'preflightVerified', 'restoreVerified', 'bloggerCoverageVerified', 'exportReconciled']
     });
   }
 
