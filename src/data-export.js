@@ -7,6 +7,7 @@ import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pool } from './db.js';
+import { buildDatabaseConnectionString } from './database-connection.js';
 import { sha256 } from './security.js';
 import pg from 'pg';
 import { validateExportArchive } from './export-archive-validator.js';
