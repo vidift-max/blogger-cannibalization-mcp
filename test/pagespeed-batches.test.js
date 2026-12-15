@@ -33,22 +33,22 @@ test('normalizes www and non-www pilot blog hosts consistently', async () => {
 test('PageSpeed route no longer restricts selected tenant blogs to the two pilot domains', async () => {
   const { readFileSync } = await import('node:fs');
   const source = readFileSync(new URL('../src/pagespeed-routes.js', import.meta.url), 'utf8');
-  assert.doesNotMatch(source, /PILOT_HOSTS/);
-  assert.match(source, /function allowedBlog\\(blog\\)/);
-  assert.match(source, /editorial_selected_blogs/);
+  assert.equal(source.includes('PILOT_HOSTS'), false);
+  assert.equal(source.includes('function allowedBlog(blog)'), true);
+  assert.equal(source.includes('editorial_selected_blogs'), true);
 });
 
 test('normalizes www host aliases when binding catalog URLs to a tenant blog', async () => {
   const { readFileSync } = await import('node:fs');
   const source = readFileSync(new URL('../src/pagespeed-routes.js', import.meta.url), 'utf8');
-  assert.match(source, /replace\\(\\/\\^www\\\\\\\\\\.\\//);
+  assert.equal(source.includes("replace(/^www\\./, '')"), true);
 });
 
 test('PageSpeed route binds every catalog URL to the selected blog host', async () => {
   const { readFileSync } = await import('node:fs');
   const source = readFileSync(new URL('../src/pagespeed-routes.js', import.meta.url), 'utf8');
-  assert.match(source, /function belongsToBlog\\(value, blogUrl\\)/);
-  assert.match(source, /catalog\\.rows\\.filter\\(row => belongsToBlog\\(row\\.url, blog\\.url\\)\\)/);
+  assert.equal(source.includes('function belongsToBlog(value, blogUrl)'), true);
+  assert.equal(source.includes('belongsToBlog(row.url, blog.url)'), true);
 });
 
 test('whole-blog audit panel is placed after the blog selection card', async () => {
