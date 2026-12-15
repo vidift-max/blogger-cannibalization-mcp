@@ -2,6 +2,7 @@ import express from 'express';
 import { google } from 'googleapis';
 import { ZipArchive } from 'archiver';
 import { PassThrough, Transform } from 'node:stream';
+import { finished } from 'node:stream/promises';
 import { createHash } from 'node:crypto';
 import { hasBloggerReadScope } from './blogger-oauth-scopes.js';
 import { inspectBloggerBlogInventory } from './blogger-inventory.js';
@@ -309,11 +310,13 @@ export function createBloggerBackupCoverageRouter({
       if (uncompressedBytes + Buffer.byteLength(manifestText) > archiveLimit) throw new Error('blogger_backup_size_limit');
       if (now() - exportStartedAt > 15 * 60 * 1000) throw new Error('blogger_backup_time_limit');
       archive.append(manifestText, { name: 'manifest.json' });
-      await archive.finalize();
+      const archiveDone = archive.finalize();
+      await archiveDone;
+      await finished(res);
     } catch (error) {
       if (archive) archive.abort();
       if (!res.headersSent && !res.destroyed) {
-        const code = error.message === 'blogger_backup_size_limit' ? 413 : 502;
+        const code = ['blogger_backup_size_limit', 'blogger_backup_archive_limit'].includes(error.message) ? 413 : 502;
         return res.status(code).json({
           error: error.message.startsWith('blogger_backup_') ? error.message : 'blogger_backup_export_failed',
           complete: false
