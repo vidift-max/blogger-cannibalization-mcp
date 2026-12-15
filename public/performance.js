@@ -22,6 +22,7 @@
       not_authenticated: 'Entre novamente para executar o diagnóstico.',
       pagespeed_rate_limited: 'Limite preventivo atingido. Aguarde um minuto antes de repetir.',
       pagespeed_quota_exceeded: 'A cota da API PageSpeed foi atingida. Tente mais tarde.',
+      selected_blog_not_found: 'O blog selecionado não está mais ativo na sua conta. Atualize a lista e tente novamente.',
       pagespeed_url_not_in_catalog: 'A URL não pertence ao catálogo publicado deste blog. Atualize o catálogo e tente novamente.',
       pagespeed_request_rejected: 'O Google recusou a consulta. Verifique a cota e a configuração da API.',
       pagespeed_timeout: 'A análise demorou mais que o limite permitido. Tente novamente.',
