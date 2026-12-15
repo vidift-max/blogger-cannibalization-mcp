@@ -17,6 +17,103 @@
     if (!response.ok) throw new Error(data.error || 'Falha ao consultar PageSpeed.');
     return data;
   }
+  async function loadExistingProposalLifecycle() {
+    const selected = urlSelect.selectedOptions[0];
+    const type = selected?.dataset.contentType;
+    const documentId = selected?.dataset.documentId;
+    if (!documentId || !['article','page'].includes(type) || !urlSelect.value) return;
+    document.getElementById('existingProposalLifecycle')?.remove();
+    try {
+      const listUrl = type === 'page'
+        ? '/api/page-proposals?blogId=' + encodeURIComponent(blogSelect.value)
+        : '/api/proposals';
+      const listed = await jsonFetch(listUrl);
+      const proposals = (listed.proposals || []).filter(item =>
+        item.url === urlSelect.value && ['pending','applied'].includes(item.status));
+      const proposal = proposals[0];
+      if (!proposal) return;
+      const panel = document.createElement('section');
+      panel.id = 'existingProposalLifecycle';
+      panel.className = 'card';
+      const heading = document.createElement('h3');
+      heading.textContent = 'Continuar proposta salva';
+      const summary = document.createElement('p');
+      summary.className = 'muted';
+      summary.textContent = 'Há uma proposta individual salva para este documento: ' + (proposal.title || urlSelect.value) + '. Você pode continuar de onde parou.';
+      const stateText = document.createElement('p');
+      stateText.className = 'muted';
+      stateText.setAttribute('role','status');
+      const controls = document.createElement('div');
+      controls.className = 'row';
+      const approve = document.createElement('button');
+      approve.type = 'button';
+      approve.textContent = 'Aprovar e agendar por 5 minutos';
+      const refresh = document.createElement('button');
+      refresh.type = 'button';
+      refresh.textContent = 'Atualizar situação';
+      const cancel = document.createElement('button');
+      cancel.type = 'button';
+      cancel.textContent = 'Cancelar agendamento';
+      const restore = document.createElement('button');
+      restore.type = 'button';
+      restore.textContent = 'Restaurar versão original';
+      controls.append(approve,refresh,cancel,restore);
+      panel.append(heading,summary,stateText,controls);
+      result.appendChild(panel);
+      const root='/api/auto-apply';
+      let latestJob=null;
+      async function refreshState(){
+        stateText.textContent='Consultando a situação da proposta…';
+        const state=await jsonFetch(root+'/?documentType='+encodeURIComponent(type)+'&documentId='+encodeURIComponent(documentId));
+        latestJob=Array.isArray(state.jobs)?state.jobs[0]:null;
+        approve.hidden=proposal.status!=='pending' || Boolean(latestJob&&latestJob.status!=='cancelled');
+        cancel.hidden=!(latestJob&&latestJob.status==='scheduled');
+        restore.hidden=!(proposal.status==='applied'&&latestJob&&latestJob.status==='applied');
+        stateText.textContent='Proposta: '+proposal.status+'.'+(latestJob?' Fila: '+latestJob.status+'.':' Ainda não foi agendada.');
+        if(latestJob?.failure_code)stateText.textContent+=' Motivo: '+latestJob.failure_code+'.';
+        if(latestJob?.due_at)stateText.textContent+=' Horário previsto: '+new Date(latestJob.due_at).toLocaleString()+'.';
+      }
+      approve.addEventListener('click',async()=>{
+        if(!confirm('Autorizar esta proposta? O Blogger só será atualizado após cinco minutos e depois de nova conferência do conteúdo e do backup.'))return;
+        approve.disabled=true;
+        try{
+          await jsonFetch(root+'/'+encodeURIComponent(type)+'/'+encodeURIComponent(proposal.id)+'/schedule',{
+            method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':csrfToken()},
+            body:JSON.stringify({documentId})
+          });
+          await refreshState();
+        }catch(error){stateText.textContent='Não foi possível agendar: '+error.message;}
+        finally{approve.disabled=false;}
+      });
+      cancel.addEventListener('click',async()=>{
+        if(!latestJob||latestJob.status!=='scheduled'||!confirm('Cancelar este agendamento?'))return;
+        cancel.disabled=true;
+        try{
+          await jsonFetch(root+'/'+encodeURIComponent(latestJob.id)+'/cancel',{method:'POST',headers:{'X-CSRF-Token':csrfToken()}});
+          await refreshState();
+        }catch(error){stateText.textContent='Não foi possível cancelar: '+error.message;}
+        finally{cancel.disabled=false;}
+      });
+      restore.addEventListener('click',async()=>{
+        if(!confirm('Restaurar o HTML original salvo no backup? Esta ação escreve no Blogger.'))return;
+        restore.disabled=true;
+        try{
+          const endpoint=type==='page'?'/api/page-proposals/':'/api/proposals/';
+          await jsonFetch(endpoint+encodeURIComponent(proposal.id)+'/restore',{method:'POST',headers:{'X-CSRF-Token':csrfToken()}});
+          stateText.textContent='Restauração concluída e verificada.';
+          restore.hidden=true;
+        }catch(error){stateText.textContent='Restauração bloqueada ou não confirmada: '+error.message;restore.disabled=false;}
+      });
+      refresh.addEventListener('click',()=>refreshState().catch(error=>{stateText.textContent='Falha ao consultar a fila: '+error.message;}));
+      await refreshState();
+    } catch(error) {
+      const panel=document.createElement('p');
+      panel.id='existingProposalLifecycle';
+      panel.className='muted warn';
+      panel.textContent='Não foi possível recuperar uma proposta anterior: '+error.message;
+      result.appendChild(panel);
+    }
+  }
   function showError(error) {
     const messages = {
       not_authenticated: 'Entre novamente para executar o diagnóstico.',
@@ -72,6 +169,7 @@
       empty.textContent = 'Nenhuma URL publicada encontrada. Atualize o catálogo na Central de Indexação.';
       urlSelect.appendChild(empty);
     }
+    await loadExistingProposalLifecycle();
   }
   function metric(label, value, suffix = '') {
     const card = document.createElement('div');
@@ -211,6 +309,7 @@
               const type=preview.documentType;
               const proposalEndpoint=type==='page'?'/api/pages/'+encodeURIComponent(preview.page.id)+'/proposals':'/api/posts/'+encodeURIComponent(preview.article.id)+'/proposals';
               const saved=await jsonFetch(proposalEndpoint,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':csrfToken()},body:JSON.stringify({html:editor.value})});
+              document.getElementById('existingProposalLifecycle')?.remove();
               const proposalId=String(saved.proposal.id);
               saveStatus.textContent='Proposta '+proposalId+' salva com backup SHA-256. Nada foi publicado.';
               const lifecycle=document.createElement('section');
