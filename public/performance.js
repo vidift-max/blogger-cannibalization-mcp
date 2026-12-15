@@ -248,7 +248,7 @@
                   const state=await jsonFetch(apiRoot+'/?documentType='+encodeURIComponent(documentType)+'&documentId='+encodeURIComponent(documentId));
                   const jobs=Array.isArray(state.jobs)?state.jobs:[];
                   const latest=jobs[0];
-                  scheduleButton.hidden=Boolean(latest&&['scheduled','applying','applied'].includes(latest.status));
+                  scheduleButton.hidden=Boolean(latest&&latest.status!=='cancelled');
                   cancelButton.hidden=!(latest&&latest.status==='scheduled');
                   restoreButton.hidden=!(latest&&latest.status==='applied');
                   if(!latest){
