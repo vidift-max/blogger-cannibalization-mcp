@@ -12,7 +12,7 @@ const accessToken = 'c'.repeat(43);
 const grant = {
   code_hash: 'd'.repeat(64), user_id: '42', client_id: clientId, blog_id: '9',
   redirect_uri: 'https://client.example/callback', code_challenge: challenge,
-  code_challenge_method: 'S256', scope: 'editorial:catalog:read editorial:sync:read',
+  code_challenge_method: 'S256', scope: 'editorial:catalog:read editorial:sync:read offline_access',
   resource
 };
 
@@ -32,6 +32,8 @@ test('authorization code exchange validates PKCE and stores only token hashes', 
   assert.equal(tokens.expires_in, 600);
   assert.ok(tokens.access_token.length >= 40);
   assert.ok(tokens.refresh_token.length >= 40);
+  assert.equal(tokens.scope, grant.scope);
+  assert.ok(tokens.scope.split(/\\s+/).includes('offline_access'));
   assert.notEqual(calls[1].values[5], tokens.access_token);
   assert.notEqual(calls[1].values[6], tokens.refresh_token);
   assert.match(calls[1].sql, /consumed_at=now\(\)/);
