@@ -14,8 +14,10 @@ test('backup coverage endpoint is read-only, authenticated, scoped and bounded',
   assert.ok(route.includes('blogs.length > 12'));
   assert.ok(route.includes('maxPages: 100'));
   assert.ok(route.includes('5 * 60 * 1000'));
-  assert.ok(route.includes('lastAttempt.size > 5000'));
+  assert.ok(route.includes('lastAttempt.size >= 5000'));
   assert.ok(route.includes('lastAttempt.delete(key)'));
+  assert.ok(route.includes('backup_coverage_capacity_reached'));
+  assert.ok(route.includes('res.status(503)'));
   assert.ok(route.includes('previous !== undefined'));
   assert.ok(route.includes('res.status(complete ? 200 : 206)'));
   const inventory = await read('../src/blogger-inventory.js');
