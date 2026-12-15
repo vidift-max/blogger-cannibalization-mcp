@@ -37,6 +37,8 @@
         blogger_readonly_scope_required: 'Conecte o Blogger com a permissão de leitura.',
         selected_blog_url_missing: 'O endereço público do blog não está cadastrado.',
         blog_host_not_public: 'O endereço não pôde ser validado como um servidor público seguro.',
+        blog_dns_resolution_failed: 'Não foi possível validar o endereço público do blog no DNS.',
+        blog_snapshot_rate_limited: 'Você atingiu o limite de três capturas por minuto. Aguarde um pouco e tente novamente.',
         blog_response_not_html: 'O endereço não respondeu com uma página HTML pública.',
         blog_html_too_large: 'A página excede o limite seguro de captura.',
         blog_html_too_large_or_empty: 'A página veio vazia ou excedeu o limite seguro.',
