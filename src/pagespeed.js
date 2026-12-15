@@ -1,9 +1,7 @@
-const PILOT_HOSTS = new Set(['statesidemoney.com', 'smarttravelfinance.com']);
-
 export function normalizePageSpeedUrl(value) {
   try {
     const url = new URL(String(value || ''));
-    if (url.protocol !== 'https:' || !PILOT_HOSTS.has(url.hostname.toLowerCase().replace(/^www\./, ''))) return null;
+    if (url.protocol !== 'https:' || !url.hostname || url.username || url.password) return null;
     url.hash = '';
     return url.toString();
   } catch {
