@@ -266,7 +266,8 @@
         batchStatus.textContent += ' · próxima consulta em aproximadamente 31 segundos';
         scheduleBatchStep(31000);
       } else {
-        batchStatus.textContent = 'Análise do blog finalizada. Veja abaixo os problemas que aparecem em várias páginas.';\n        await loadBatchSummary().catch(error => { batchIssues.textContent = 'Não foi possível carregar o resumo dos problemas: ' + error.message; });
+        batchStatus.textContent = 'Análise do blog finalizada. Veja abaixo os problemas que aparecem em várias páginas.';
+        await loadBatchSummary().catch(error => { batchIssues.textContent = 'Não foi possível carregar o resumo dos problemas: ' + error.message; });
       }
     } catch (error) {
       if (error.message === 'pagespeed_rate_limited') {
