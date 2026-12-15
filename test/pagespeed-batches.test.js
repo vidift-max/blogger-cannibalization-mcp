@@ -28,3 +28,10 @@ test('normalizes www and non-www pilot blog hosts consistently', async () => {
   assert.equal(normalizePageSpeedHost('https://WWW.STATESIDEMONEY.COM/'), 'statesidemoney.com');
   assert.equal(normalizePageSpeedHost('not-a-url'), '');
 });
+
+test('whole-blog audit panel is placed after the blog selection card', async () => {
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync(new URL('../public/performance.js', import.meta.url), 'utf8');
+  assert.match(source, /insertBefore\(batchPanel, result\.closest\('\.card'\)\)/);
+  assert.doesNotMatch(source, /section\.card:nth-of-type\(2\)/);
+});
