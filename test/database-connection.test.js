@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { buildDatabaseConnectionString } from '../src/database-connection.js';
 
 test('production database URLs explicitly require full TLS verification', () => {
@@ -32,4 +33,12 @@ test('rejects missing or invalid production database URLs', () => {
   assert.throws(() => buildDatabaseConnectionString('', { production: true }), /database_url_required/);
   assert.throws(() => buildDatabaseConnectionString('not-a-url', { production: true }), /database_url_invalid/);
   assert.throws(() => buildDatabaseConnectionString('https://example.com/db', { production: true }), /database_url_invalid/);
+});
+
+
+test('legacy export PostgreSQL pool uses the same production TLS normalization', async () => {
+  const source = await readFile(new URL('../src/data-export.js', import.meta.url), 'utf8');
+  assert.match(source, /buildDatabaseConnectionString/);
+  assert.match(source, /process\.env\.LEGACY_DATABASE_URL/);
+  assert.doesNotMatch(source, /rejectUnauthorized:\s*false/);
 });
