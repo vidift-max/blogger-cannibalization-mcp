@@ -42,7 +42,6 @@ export function createBloggerBackupCoverageRouter({
       }
       lastAttempt.set(userId, currentTime);
 
-      lastExportAttempt.set(userId, currentTime);
       const auth = await authForUser(req.user.id);
       const blogs = await listBlogs(auth);
       if (!blogs.length) return res.status(409).json({ error: 'blogger_account_has_no_blogs' });
@@ -140,6 +139,7 @@ export function createBloggerBackupCoverageRouter({
       const auth = await authForUser(req.user.id);
       const blogs = await listBlogs(auth);
       if (!blogs.length) return res.status(409).json({ error: 'blogger_account_has_no_blogs' });
+      lastExportAttempt.set(userId, currentTime);
       if (blogs.length > 12) {
         return res.status(413).json({ error: 'blogger_backup_blog_limit', limit: 12 });
       }
