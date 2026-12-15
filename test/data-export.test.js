@@ -55,7 +55,7 @@ test('export query map covers every user-owned application table from all migrat
     .filter(name => /^\\d+_.*\\.sql$/.test(name))
     .map(name => readFileSync(new URL(name, migrationDirectory), 'utf8'))
     .join('\\n');
-  const declared = [...migrations.matchAll(/CREATE TABLE(?: IF NOT EXISTS)? ([a-z_]+)/gi)]
+  const declared = [...migrations.matchAll(/CREATE TABLE(?: IF NOT EXISTS)? ([a-z][a-z0-9_]*)/gi)]
     .map(match => match[1]);
   const excluded = [
     'oauth_tokens', 'user_sessions', 'schema_migrations',
@@ -64,7 +64,7 @@ test('export query map covers every user-owned application table from all migrat
     'editorial_mcp_clients'
   ];
   const expected = [...new Set(declared)].filter(table => !excluded.includes(table)).sort();
-  const queryKeys = [...source.matchAll(/^  ([a-z_]+):/gm)].map(match => match[1]).sort();
+  const queryKeys = [...source.matchAll(/^  ([a-z][a-z0-9_]*):/gm)].map(match => match[1]).sort();
   assert.deepEqual(queryKeys, expected);
   assert.ok(source.includes('export_unmapped_application_tables'));
   for (const table of expected) {
