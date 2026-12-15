@@ -15,16 +15,33 @@ export function oauthClient() {
 
 export async function listBlogs(auth) {
   const api = google.blogger({ version: 'v3', auth });
-
-  const r = await api.blogs.listByUser({
-    userId: 'self'
-  });
-
-  return (r.data.items || []).map(b => ({
-    blogger_blog_id: String(b.id),
-    name: b.name || 'Blog sem nome',
-    url: b.url || ''
-  }));
+  const blogs = new Map();
+  const seenTokens = new Set();
+  let pageToken;
+  let pagesFetched = 0;
+  do {
+    if (pagesFetched >= 100) throw new Error('Limite de paginação dos blogs atingido.');
+    const response = await api.blogs.listByUser({
+      userId: 'self',
+      maxResults: 500,
+      timeout: 10000,
+      ...(pageToken ? { pageToken } : {})
+    });
+    for (const blog of response.data.items || []) {
+      if (!blog?.id) continue;
+      const id = String(blog.id);
+      blogs.set(id, {
+        blogger_blog_id: id,
+        name: blog.name || 'Blog sem nome',
+        url: blog.url || ''
+      });
+    }
+    pageToken = response.data.nextPageToken ? String(response.data.nextPageToken) : null;
+    pagesFetched += 1;
+    if (pageToken && seenTokens.has(pageToken)) throw new Error('Paginação repetida na lista de blogs.');
+    if (pageToken) seenTokens.add(pageToken);
+  } while (pageToken);
+  return [...blogs.values()];
 }
 
 export function mapBloggerPost(p, requestedStatus) {
