@@ -29,17 +29,33 @@
   async function showEditorialMcpLinkWhenReady() {
     const container = $('editorialMcpLink');
     if (!container) return;
+    const status = $('editorialMcpStatus');
     try {
-      const response = await fetch('/mcp/health', { cache: 'no-store' });
-      if (!response.ok) return;
-      const health = await response.json();
-      const status = $('editorialMcpStatus');
-      if (status) status.textContent = health.configured === true
-        ? 'Serviço MCP configurado. A autorização/conexão com o ChatGPT ainda precisa estar concluída.'
-        : 'Endereço disponível para copiar, mas o serviço MCP ainda não está configurado.';
+      const [authorizationResponse, resourceResponse] = await Promise.all([
+        fetch('/.well-known/oauth-authorization-server', { cache: 'no-store' }),
+        fetch('/.well-known/oauth-protected-resource/mcp', { cache: 'no-store' })
+      ]);
+      if (!authorizationResponse.ok || !resourceResponse.ok) throw new Error('oauth_discovery_unavailable');
+      const [authorization, resource] = await Promise.all([
+        authorizationResponse.json(),
+        resourceResponse.json()
+      ]);
+      const requiredScopes = ['editorial:catalog:read', 'editorial:sync:read'];
+      const discoveryReady = Boolean(
+        authorization.issuer &&
+        authorization.authorization_endpoint &&
+        authorization.token_endpoint &&
+        authorization.registration_endpoint &&
+        requiredScopes.every(scope => authorization.scopes_supported?.includes(scope)) &&
+        resource.resource === window.location.origin + '/mcp' &&
+        resource.authorization_servers?.includes(authorization.issuer) &&
+        requiredScopes.every(scope => resource.scopes_supported?.includes(scope))
+      );
+      if (status) status.textContent = discoveryReady
+        ? 'OAuth do MCP publicado e pronto para conexão. Adicione o endereço na plataforma de IA e conclua a autorização para consultar o catálogo.'
+        : 'O servidor respondeu, mas a descoberta OAuth ainda não passou em todas as verificações. Você ainda pode copiar o endereço.';
     } catch {
-      const status = $('editorialMcpStatus');
-      if (status) status.textContent = 'Não foi possível verificar agora se o serviço MCP está configurado. Você ainda pode copiar o endereço.';
+      if (status) status.textContent = 'Não foi possível verificar a descoberta OAuth agora. Você ainda pode copiar o endereço.';
     }
   }
   showEditorialMcpLinkWhenReady();
@@ -49,14 +65,14 @@
     try {
       await navigator.clipboard.writeText(link.href);
       $('copyEditorialMcpEndpoint').textContent = 'Copiado';
-      if ($('editorialMcpStatus')) $('editorialMcpStatus').textContent = 'Endereço copiado. Abra o ChatGPT, cole-o na conversa e siga as instruções de conexão MCP.';
+      if ($('editorialMcpStatus')) $('editorialMcpStatus').textContent = 'Endereço copiado. No ChatGPT web, use Plugins → + → Adicionar servidor MCP personalizado e cole no campo de URL; depois conclua a autorização OAuth.';
     } catch {
       const range = document.createRange();
       range.selectNodeContents(link);
       const selection = window.getSelection();
       selection.removeAllRanges();
       selection.addRange(range);
-      if ($('editorialMcpStatus')) $('editorialMcpStatus').textContent = 'Selecione o endereço acima e use Copiar no menu do tablet; depois cole-o na conversa do ChatGPT.';
+      if ($('editorialMcpStatus')) $('editorialMcpStatus').textContent = 'Selecione o endereço acima e use Copiar no menu do tablet; depois cole-o no campo de URL ao adicionar um servidor MCP personalizado no ChatGPT web, se sua conta oferecer esse recurso.';
     }
   });
   const csrf = () => {

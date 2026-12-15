@@ -80,10 +80,13 @@ test('settings reports MCP readiness without exposing credentials', async () => 
     read('../public/settings.js')
   ]);
   assert.ok(settings.includes('settings.js'));
-  assert.ok(script.includes('/mcp/health'));
+  assert.ok(script.includes('/.well-known/oauth-authorization-server'));
+  assert.ok(script.includes('/.well-known/oauth-protected-resource/mcp'));
   assert.ok(script.includes('/oauth/settings'));
   assert.ok(script.includes('loadMcpSettings'));
-  assert.ok(script.includes('data.configured'));
+  assert.ok(script.includes('authorization.scopes_supported'));
+  assert.ok(!script.includes('/mcp/health'));
+  assert.ok(!script.includes('data.configured'));
   assert.ok(!script.includes('MCP_EDITORIAL_TOKEN'));
   assert.ok(!script.includes('MCP_EDITORIAL_USER_ID'));
   assert.ok(settings.includes('EDITORIAL_SYNC_URL'));

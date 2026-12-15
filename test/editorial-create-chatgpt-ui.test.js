@@ -23,8 +23,12 @@ test('editorial creation screen presents ChatGPT research before the Claude brie
   assert.match(html, /id="copyEditorialMcpEndpoint"/);
   assert.match(html, /id="editorialMcpStatus"/);
   assert.match(html, /Monitoramento automático do feed/);
-  assert.match(script, /health\.configured === true/);
-  assert.match(script, /cole-o na conversa do ChatGPT/);
+  assert.match(script, /oauth-authorization-server/);
+  assert.match(script, /oauth-protected-resource\/mcp/);
+  assert.match(script, /discoveryReady/);
+  assert.match(script, /campo de URL ao adicionar um servidor MCP personalizado/);
+  assert.match(html, /a documentação não lista o plano Free/i);
+  assert.doesNotMatch(script, /health\.configured === true/);
   assert.match(script, /researchDateMode/); assert.match(script, /selections\.specific_date/);
   assert.match(html, /Selecione o Blogger de destino/);
   assert.match(html, /<select id="researchCategory">/);
@@ -352,7 +356,7 @@ test('shared Blogger floating plus opens article/page creation from the editoria
   assert.ok(html.indexOf('id="chatgptPromptPanel"') < html.indexOf('id="briefPanel"'));
 });
 
-test('MCP endpoint is shown above the ChatGPT prompt only when health reports configured, while activation stays in settings', async () => {
+test('MCP endpoint is shown above the ChatGPT prompt when OAuth discovery is valid, while activation stays in settings', async () => {
   const html = await readFile(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
   const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
   const settings = await readFile(new URL('../public/settings.html', import.meta.url), 'utf8');
@@ -364,8 +368,10 @@ test('MCP endpoint is shown above the ChatGPT prompt only when health reports co
   assert.ok(link > researchHeading && link < dateSelector, 'MCP link must appear directly below the external research heading');
   assert.ok(link < prompt, 'MCP link must remain inside the editorial creation screen before the ChatGPT prompt');
   assert.match(html, /id="editorialMcpEndpoint" href="https:\/\/blogger-cannibalization-ai\.onrender\.com\/mcp"/);
-  assert.match(script, /fetch\('\/mcp\/health'/);
-  assert.match(script, /health\.configured === true/);
+  assert.match(script, /fetch\('\/\.well-known\/oauth-authorization-server'/);
+  assert.match(script, /fetch\('\/\.well-known\/oauth-protected-resource\/mcp'/);
+  assert.match(script, /discoveryReady/);
+  assert.doesNotMatch(script, /fetch\('\/mcp\/health'/);
   assert.match(script, /copyEditorialMcpEndpoint/);
   assert.match(settings, /id="mcpExternalEnabled"/);
   assert.match(settings, /id="saveMcpExternalEnabled"/);
