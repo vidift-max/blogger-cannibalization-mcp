@@ -43,7 +43,7 @@
     if (!blogs.length) {
       const option = document.createElement('option');
       option.value = '';
-      option.textContent = 'Nenhum blog-piloto encontrado';
+      option.textContent = 'Nenhum blog selecionado encontrado';
       blogSelect.appendChild(option);
       return;
     }
@@ -285,7 +285,7 @@
     } finally { batchBusy = false; }
   }
   startBatch.addEventListener('click', async () => {
-    if (!blogSelect.value) { batchStatus.textContent = 'Selecione um blog-piloto.'; return; }
+    if (!blogSelect.value) { batchStatus.textContent = 'Selecione um dos seus blogs ativos.'; return; }
     if (!confirm('Analisar todos os artigos e páginas publicados deste blog em celular e computador? Cada página será processada individualmente, respeitando o intervalo de segurança da API do Google.')) return;
     startBatch.disabled = true;
     try {
