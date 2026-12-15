@@ -106,8 +106,12 @@ test('settings readiness tracks Blogger theme and OAuth schemas before marking t
   assert.ok(route.includes("filename='036_blogger_oauth_pending_states.sql'"));
   assert.ok(settingsScript.includes('data.bloggerThemeArchitecturesReady'));
   assert.ok(settingsScript.includes('data.bloggerOAuthPendingStatesReady'));
+  assert.ok(settingsScript.includes('data.postBackupVerificationFailedReady'));
   assert.ok(settingsScript.includes('035_blogger_theme_architectures.sql'));
   assert.ok(settingsScript.includes('036_blogger_oauth_pending_states.sql'));
+  assert.ok(settingsScript.includes('data.postBackupVerificationFailedReady'));
+  assert.ok(settingsScript.includes('037_post_backup_verification_failed.sql'));
+  assert.ok(settingsScript.includes('A estrutura para registrar falha de verificação do backup de artigos está pendente (migração 037).'));
 });
 
 
