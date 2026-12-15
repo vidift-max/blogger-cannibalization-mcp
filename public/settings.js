@@ -2,13 +2,36 @@
   const status = document.getElementById('mcpStatus');
 
   async function loadMcpStatus() {
+    if (!status) return;
     try {
-      const response = await fetch('/mcp/health', { cache: 'no-store' });
-      if (!response.ok) throw new Error('health_unavailable');
-      const data = await response.json();
-      status.textContent = data.configured ? 'Servidor MCP configurado; o uso externo ainda depende da conclusão e publicação aprovada do fluxo OAuth.' : 'Servidor MCP online, mas o transporte OAuth/MCP ainda não está pronto para uso externo.';
-      status.style.color = data.configured ? '#027a48' : '#b54708';
-    } catch { status.textContent = 'Não foi possível verificar o servidor MCP.'; status.style.color = '#b42318'; }
+      const [authorizationResponse, resourceResponse] = await Promise.all([
+        fetch('/.well-known/oauth-authorization-server', { cache: 'no-store' }),
+        fetch('/.well-known/oauth-protected-resource/mcp', { cache: 'no-store' })
+      ]);
+      if (!authorizationResponse.ok || !resourceResponse.ok) throw new Error('oauth_discovery_unavailable');
+      const [authorization, resource] = await Promise.all([
+        authorizationResponse.json(),
+        resourceResponse.json()
+      ]);
+      const requiredScopes = ['editorial:catalog:read', 'editorial:sync:read'];
+      const discoveryReady = Boolean(
+        authorization.issuer &&
+        authorization.authorization_endpoint &&
+        authorization.token_endpoint &&
+        authorization.registration_endpoint &&
+        requiredScopes.every(scope => authorization.scopes_supported?.includes(scope)) &&
+        resource.resource === window.location.origin + '/mcp' &&
+        resource.authorization_servers?.includes(authorization.issuer) &&
+        requiredScopes.every(scope => resource.scopes_supported?.includes(scope))
+      );
+      status.textContent = discoveryReady
+        ? 'OAuth do servidor MCP publicado e pronto para conexão. Falta adicionar o endereço na plataforma de IA e concluir a autorização desta conta.'
+        : 'O servidor respondeu, mas a descoberta OAuth ainda não passou em todas as verificações.';
+      status.style.color = discoveryReady ? '#027a48' : '#b54708';
+    } catch {
+      status.textContent = 'Não foi possível verificar a descoberta OAuth do servidor MCP.';
+      status.style.color = '#b42318';
+    }
   }
   const mcpCsrf = () => { const item = document.cookie.split('; ').find(value => value.startsWith('csrf=')); return item ? decodeURIComponent(item.slice(5)) : ''; };
   async function mcpRequest(path, options = {}) {
@@ -24,7 +47,12 @@
     const toggle = document.getElementById('mcpExternalEnabled'); const message = document.getElementById('mcpConnectionSettingStatus');
     if (!toggle) return;
     try { const data = await mcpRequest('/oauth/settings'); toggle.checked = data.enabled === true; if (message) message.textContent = data.enabled ? 'Conexões externas permitidas. Cada plataforma ainda precisa da sua própria autorização.' : 'Conexões externas desativadas.'; }
-    catch { if (message) message.textContent = 'Não foi possível carregar a preferência. A migration OAuth pode estar pendente.'; toggle.disabled = true; }
+    catch (error) {
+      if (message) message.textContent = error.message === 'not_authenticated'
+        ? 'Entre na plataforma para consultar e alterar esta preferência.'
+        : 'Não foi possível consultar a preferência. Atualize a página e tente novamente.';
+      toggle.disabled = true;
+    }
   }
   async function loadMcpConnections() {
     const root = document.getElementById('mcpConnections'); if (!root) return; root.replaceChildren();
@@ -38,7 +66,11 @@
         revoke.addEventListener('click', async () => { if (!window.confirm('Revogar todos os tokens desta plataforma nesta conta?')) return; revoke.disabled = true; try { await mcpRequest('/oauth/connections/' + encodeURIComponent(connection.client_id), { method: 'DELETE' }); await loadMcpConnections(); } catch (error) { label.textContent = error.message; revoke.disabled = false; } });
         row.append(label, revoke); root.appendChild(row);
       }
-    } catch { root.textContent = 'Não foi possível carregar conexões. A estrutura OAuth pode ainda não estar disponível neste ambiente.'; }
+    } catch (error) {
+      root.textContent = error.message === 'not_authenticated'
+        ? 'Entre na plataforma para consultar as plataformas autorizadas nesta conta.'
+        : 'Não foi possível carregar as conexões. Atualize a página e tente novamente.';
+    }
   }
 
   async function loadMigrationStatus() {
@@ -50,6 +82,12 @@
         credentials: 'same-origin',
         cache: 'no-store'
       });
+      if (response.status === 401) {
+        message.textContent = 'Entre na plataforma para consultar o estado das migrations.';
+        message.style.color = '#b54708';
+        button.hidden = true;
+        return;
+      }
       if (!response.ok) throw new Error('status_unavailable');
       const data = await response.json();
       if (!data.authorized) {
@@ -121,7 +159,7 @@
         window.location.assign('/migration-control.html');
       };
     } catch {
-      message.textContent = 'Não foi possível verificar a estrutura do banco. Nenhuma migração foi executada.';
+      message.textContent = 'Não foi possível consultar o estado das migrations. Nenhuma migração foi executada por esta consulta.';
       message.style.color = '#b42318';
       button.hidden = true;
     }
@@ -480,7 +518,7 @@
   document.getElementById('saveMcpExternalEnabled')?.addEventListener('click', async event => {
     const button = event.currentTarget; const toggle = document.getElementById('mcpExternalEnabled'); const message = document.getElementById('mcpConnectionSettingStatus'); button.disabled = true;
     try { const data = await mcpRequest('/oauth/settings', { method: 'POST', body: JSON.stringify({ enabled: toggle.checked }) }); message.textContent = data.enabled ? 'Conexões externas ativadas. Cada plataforma deve ser autorizada separadamente.' : 'Conexões externas desativadas. Tokens existentes deixam de ser aceitos imediatamente.'; message.style.color = '#027a48'; }
-    catch (error) { message.textContent = error.message + ' A migration OAuth pode estar pendente.'; message.style.color = '#b42318'; }
+    catch (error) { message.textContent = error.message + ' Verifique sua sessão e tente novamente.'; message.style.color = '#b42318'; }
     finally { button.disabled = false; }
   });
   loadMigrationStatus();
