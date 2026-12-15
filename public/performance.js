@@ -267,6 +267,7 @@
     }
     const note=document.createElement('p');note.className='muted';note.textContent=report.dataCaveat+' Esta medição não é uma garantia de ranking e não substitui os dados reais de campo.';
     result.appendChild(note);
+    loadExistingProposalLifecycle().catch(()=>{});
 
     const selectedOption=urlSelect.selectedOptions[0];
     if(selectedOption?.dataset.documentId&&['article','page'].includes(selectedOption.dataset.contentType)){
@@ -546,6 +547,7 @@
       scheduleBatchStep(0);
     } catch (error) { batchStatus.textContent = error.message; }
   });
+  urlSelect.addEventListener('change',()=>loadExistingProposalLifecycle().catch(showError));
   blogSelect.addEventListener('change', async () => {
     clearTimeout(batchTimer);
     activeBatchId = localStorage.getItem('pagespeedActiveBatch:' + blogSelect.value);
