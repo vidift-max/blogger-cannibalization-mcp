@@ -82,6 +82,8 @@ Permitir conexão de plataformas de IA
 <p class="muted">Consulta somente a quantidade atual de artigos e páginas diretamente na API do Blogger para cada blog conectado. Não baixa o conteúdo, não sincroniza o catálogo local e não altera nada no Blogger.</p>
 <p class="warning" role="note">A auditoria do arquivo de 03/12/2026 encontrou o Vitanique sem arquivos de artigos ou páginas. Esse backup não deve ser tratado como completo até uma nova comparação.</p>
 <button id="runBloggerCoverage" type="button">Conferir artigos e páginas no Blogger</button>
+<button id="downloadBloggerContentBackup" type="button">Baixar exportação completa de artigos e páginas</button>
+<p class="muted">Gera um ZIP separado do backup do banco interno, com arquivos JSONL por blog e manifesto individual de quantidades e hashes. Inclui artigos publicados, rascunhos, programados e páginas; não inclui XML do tema nem Gadgets.</p>
 <p id="bloggerCoverageStatus" class="muted" role="status" aria-live="polite">A consulta só começa quando você tocar no botão.</p>
 <div id="bloggerCoverageResults" aria-live="polite"></div>
 </section>
