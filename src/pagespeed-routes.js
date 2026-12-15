@@ -1,17 +1,13 @@
 import express from 'express';
 import { normalizePageSpeedUrl, requestPageSpeedReport } from './pagespeed.js';
 import { buildPageSpeedRemediationPlan } from './pagespeed-remediation.js';
-import { buildPageSpeedBatchItems, aggregatePageSpeedReports } from './pagespeed-batches.js';
+import { buildPageSpeedBatchItems, normalizePageSpeedHost, aggregatePageSpeedReports } from './pagespeed-batches.js';
 
 const recentRuns = new Map();
 
-function hostOf(value) {
-  try { return new URL(String(value || '')).hostname.toLowerCase().replace(/^www\./, ''); }
-  catch { return ''; }
-}
 function belongsToBlog(value, blogUrl) {
-  const candidateHost = hostOf(value);
-  return Boolean(candidateHost && candidateHost === hostOf(blogUrl));
+  const candidateHost = normalizePageSpeedHost(value);
+  return Boolean(candidateHost && candidateHost === normalizePageSpeedHost(blogUrl));
 }
 
 function allowedBlog(blog) {
