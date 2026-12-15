@@ -184,13 +184,14 @@
   // Durable, browser-resumable batch runner: one PSI request per step, spaced to honor 2/min/user.
   const batchPanel = document.createElement('section');
   batchPanel.className = 'card';
-  batchPanel.innerHTML = '<h2>Analisar todos os artigos e páginas</h2><p class="muted">A plataforma percorre todas as páginas publicadas do blog selecionado, uma por vez, em celular e computador. O progresso fica salvo no banco e pode ser retomado se você sair e voltar. Cada URL recebe medições oficiais do Google; os problemas são organizados para orientar as próximas correções.</p><div class="row"><button id="startBatch" type="button">Analisar o blog inteiro</button><button id="retryBatch" type="button" disabled>Repetir análises com falha</button></div><p id="batchStatus" class="muted" role="status" aria-live="polite">Nenhuma análise completa iniciada.</p><progress id="batchProgress" max="1" value="0" style="width:100%"></progress><p id="batchCounts" class="muted"></p>';
+  batchPanel.innerHTML = '<h2>Analisar todos os artigos e páginas</h2><p class="muted">A plataforma percorre todas as páginas publicadas do blog selecionado, uma por vez, em celular e computador. O progresso fica salvo no banco e pode ser retomado se você sair e voltar. Cada URL recebe medições oficiais do Google; os problemas são organizados para orientar as próximas correções.</p><div class="row"><button id="startBatch" type="button">Analisar o blog inteiro</button><button id="retryBatch" type="button" disabled>Repetir análises com falha</button></div><p id="batchStatus" class="muted" role="status" aria-live="polite">Nenhuma análise completa iniciada.</p><progress id="batchProgress" max="1" value="0" style="width:100%"></progress><p id="batchCounts" class="muted"></p><div id="batchIssues" aria-live="polite"></div>';
   document.querySelector('main.wrap').insertBefore(batchPanel, result.closest('.card'));
   const startBatch = document.getElementById('startBatch');
   const retryBatch = document.getElementById('retryBatch');
   const batchStatus = document.getElementById('batchStatus');
   const batchProgress = document.getElementById('batchProgress');
   const batchCounts = document.getElementById('batchCounts');
+  const batchIssues = document.getElementById('batchIssues');
   let activeBatchId = localStorage.getItem('pagespeedActiveBatch:' + (blogSelect.value || ''));
   let batchTimer = null;
   let batchBusy = false;
@@ -203,10 +204,50 @@
     retryBatch.disabled = batch.failed < 1;
     startBatch.disabled = ['queued','running'].includes(batch.status);
   }
+  function renderBatchSummary(data) {
+    batchIssues.replaceChildren();
+    const heading = document.createElement('h3');
+    heading.textContent = 'Problemas encontrados em vários artigos e páginas';
+    batchIssues.appendChild(heading);
+    const issues = Array.isArray(data.issues) ? data.issues : [];
+    if (!issues.length) {
+      const empty = document.createElement('p');
+      empty.className = 'muted';
+      empty.textContent = 'Nenhum problema recorrente foi identificado nos relatórios concluídos.';
+      batchIssues.appendChild(empty);
+      return;
+    }
+    for (const issue of issues) {
+      const card = document.createElement('article');
+      card.className = 'item';
+      const title = document.createElement('h3');
+      title.textContent = issue.title || issue.id;
+      const coverage = document.createElement('p');
+      coverage.className = 'muted';
+      coverage.textContent = issue.urlCount + ' página(s) afetada(s) · ' + issue.mobileCount + ' medições mobile · ' + issue.desktopCount + ' medições desktop';
+      const explanation = document.createElement('p');
+      explanation.textContent = issue.explanation || 'O PageSpeed identificou um ponto que merece investigação.';
+      const next = document.createElement('p');
+      next.className = 'muted';
+      next.textContent = issue.possibleSharedCause
+        ? 'Possível causa compartilhada: aparece em várias páginas e pode estar ligada ao tema ou a um recurso comum. Ainda precisa ser confirmada.'
+        : (issue.nextStep || issue.handlingLabel || 'A origem precisa ser verificada antes de corrigir.');
+      card.append(title, coverage, explanation, next);
+      batchIssues.appendChild(card);
+    }
+  }
+  async function loadBatchSummary() {
+    if (!activeBatchId) return;
+    const data = await jsonFetch('/api/integrations/pagespeed/batches/' + encodeURIComponent(activeBatchId) + '/summary');
+    renderBatchSummary(data);
+  }
   async function loadBatch() {
     if (!activeBatchId) return null;
     const data = await jsonFetch('/api/integrations/pagespeed/batches/' + encodeURIComponent(activeBatchId));
     paintBatch(data.batch);
+    if (['completed','partial','failed'].includes(data.batch.status)) {
+      await loadBatchSummary().catch(() => {});
+    }
     return data.batch;
   }
   function scheduleBatchStep(delay = 31000) {
@@ -225,7 +266,7 @@
         batchStatus.textContent += ' · próxima consulta em aproximadamente 31 segundos';
         scheduleBatchStep(31000);
       } else {
-        batchStatus.textContent = 'Auditoria finalizada. Consulte os relatórios salvos no histórico.';
+        batchStatus.textContent = 'Análise do blog finalizada. Veja abaixo os problemas que aparecem em várias páginas.';\n        await loadBatchSummary().catch(error => { batchIssues.textContent = 'Não foi possível carregar o resumo dos problemas: ' + error.message; });
       }
     } catch (error) {
       if (error.message === 'pagespeed_rate_limited') {
