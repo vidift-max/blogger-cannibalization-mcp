@@ -128,11 +128,17 @@
       result.appendChild(summary);
       for (const action of report.remediationPlan.actions) {
         const box = document.createElement('article'); box.className = 'item';
-        const title = document.createElement('h3'); title.textContent = action.title + ' · ' + action.priority.toUpperCase();
-        const area = document.createElement('p'); area.className = 'muted'; area.textContent = action.area + ' · alvo provável: ' + action.targetScope + ' · risco: ' + action.risk;
-        const detail = document.createElement('p'); detail.textContent = action.action;
-        const reason = document.createElement('p'); reason.className = 'muted'; reason.textContent = action.reason;
-        box.append(title, area, detail, reason);
+        const title = document.createElement('h3'); title.textContent = action.friendlyTitle || action.title;
+        const area = document.createElement('p'); area.className = 'muted'; area.textContent = action.handlingLabel || 'Vamos avaliar a solução mais segura.';
+        const detail = document.createElement('p'); detail.textContent = action.userExplanation || action.action;
+        const reason = document.createElement('p'); reason.className = 'muted'; reason.textContent = action.nextStep || action.reason;
+        box.append(title, detail, area, reason);
+        const technical = document.createElement('details');
+        const summary = document.createElement('summary'); summary.textContent = 'Ver detalhes técnicos';
+        const technicalText = document.createElement('p'); technicalText.className = 'muted';
+        technicalText.textContent = [action.area, 'alvo: ' + action.targetScope, 'risco: ' + action.risk, action.action, action.reason].join(' · ');
+        technical.append(summary, technicalText);
+        box.appendChild(technical);
         for (const evidence of action.evidence || []) {
           const evidenceLine = document.createElement('p');
           evidenceLine.className = 'muted';
