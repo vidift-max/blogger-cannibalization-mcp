@@ -13,6 +13,17 @@ export function createEditorialMcpBearerAuth({ validateAccessToken, resourceUrl 
     throw new Error('editorial_mcp_resource_required');
   }
 
+  const resource = new URL(resourceUrl);
+  const metadataUrl = new URL(
+    '/.well-known/oauth-protected-resource' + resource.pathname,
+    resource.origin
+  ).toString();
+  const challenge = error => [
+    'Bearer',
+    ...(error ? [`error="${error}"`] : []),
+    `resource_metadata="${metadataUrl}"`
+  ].join(' ');
+
   return async function editorialMcpBearerAuth(req, res, next) {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Pragma', 'no-cache');
@@ -20,7 +31,7 @@ export function createEditorialMcpBearerAuth({ validateAccessToken, resourceUrl 
 
     const token = parseEditorialMcpBearerToken(req.get?.('authorization') || req.headers?.authorization);
     if (!token) {
-      res.setHeader('WWW-Authenticate', 'Bearer');
+      res.setHeader('WWW-Authenticate', challenge());
       return res.status(401).json({ error: 'invalid_token' });
     }
 
@@ -34,7 +45,7 @@ export function createEditorialMcpBearerAuth({ validateAccessToken, resourceUrl 
           !grant.clientId || grant.resource !== resourceUrl ||
           !Array.isArray(grant.scopes) ||
           !grant.scopes.some(scope => READ_SCOPES.has(scope))) {
-        res.setHeader('WWW-Authenticate', 'Bearer error="invalid_token"');
+        res.setHeader('WWW-Authenticate', challenge('invalid_token'));
         return res.status(401).json({ error: 'invalid_token' });
       }
 
