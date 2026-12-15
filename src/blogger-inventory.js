@@ -49,6 +49,7 @@ export async function inspectBloggerBlogInventory({ api, blogId, maxPages = 100 
         view: 'ADMIN',
         fetchBodies: false,
         maxResults: 500,
+        timeout: 10000,
         fields: 'items(id,status),nextPageToken'
       },
       item => item?.id ? {
@@ -67,6 +68,7 @@ export async function inspectBloggerBlogInventory({ api, blogId, maxPages = 100 
       blogId: String(blogId),
       fetchBodies: false,
       maxResults: 500,
+      timeout: 10000,
       fields: 'items(id),nextPageToken'
     },
     item => item?.id ? { id: String(item.id), value: { id: String(item.id) } } : null,
