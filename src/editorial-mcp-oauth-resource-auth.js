@@ -18,11 +18,12 @@ export function createEditorialMcpBearerAuth({ validateAccessToken, resourceUrl 
     '/.well-known/oauth-protected-resource' + resource.pathname,
     resource.origin
   ).toString();
-  const challenge = error => [
-    'Bearer',
-    ...(error ? [`error="${error}"`] : []),
-    `resource_metadata="${metadataUrl}"`
-  ].join(', ').replace(/^Bearer, /, 'Bearer ');
+  const challenge = error => {
+    const parameters = [];
+    if (error) parameters.push(`error="${error}"`);
+    parameters.push(`resource_metadata="${metadataUrl}"`);
+    return `Bearer ${parameters.join(', ')}`;
+  };
 
   return async function editorialMcpBearerAuth(req, res, next) {
     res.setHeader('Cache-Control', 'no-store');
