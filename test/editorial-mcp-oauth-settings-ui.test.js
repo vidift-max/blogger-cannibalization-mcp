@@ -5,12 +5,14 @@ const routes = readFileSync(new URL('../src/editorial-mcp-oauth-routes.js', impo
 const settings = readFileSync(new URL('../public/settings.html', import.meta.url), 'utf8');
 const script = readFileSync(new URL('../public/settings.js', import.meta.url), 'utf8');
 
-test('OAuth consent is a tablet-friendly form with one owned Blogger selection and CSRF', () => {
+test('OAuth consent offers only the currently selected owned Blogger and requires CSRF', () => {
   assert.match(routes, /<select id="blog_id" name="blog_id" required>/);
   assert.match(routes, /name="transaction"/);
   assert.match(routes, /id="csrfToken"/);
   assert.match(routes, /document\.cookie\.match/);
-  assert.match(routes, /WHERE user_id=\$1 ORDER BY name ASC/);
+  assert.match(routes, /JOIN editorial_selected_blogs selected/);
+  assert.match(routes, /selected\.blog_id=b\.id/);
+  assert.match(routes, /WHERE b\.user_id=\$1 ORDER BY b\.name ASC/);
   assert.match(routes, /router\.post\('\/oauth\/authorize\/approve', authenticateUser, requireCsrf,/);
 });
 
