@@ -59,16 +59,16 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
         return res.json({ blogs, selectedBlog: null, urls: [] });
       }
       const catalog = await query(
-        `SELECT url,title,'article' AS content_type FROM posts
+        `SELECT id,url,title,'article' AS content_type FROM posts
          WHERE user_id=$1 AND blog_id=$2 AND availability_status='available'
          UNION ALL
-         SELECT url,title,'page' AS content_type FROM pages
+         SELECT id,url,title,'page' AS content_type FROM pages
          WHERE user_id=$1 AND blog_id=$2 AND availability_status='available'
          ORDER BY title`,
         [req.user.id, selected.id]
       );
       const urls = catalog.rows.filter(row => isPageSpeedUrlForBlog(row.url, selected.url) && normalizePageSpeedUrl(row.url))
-        .map(row => ({ url: normalizePageSpeedUrl(row.url), title: String(row.title || row.url), contentType: row.content_type }));
+        .map(row => ({ id: String(row.id), url: normalizePageSpeedUrl(row.url), title: String(row.title || row.url), contentType: row.content_type }));
       res.setHeader('Cache-Control', 'no-store');
       return res.json({ blogs, selectedBlog: selected, urls });
     } catch (error) { next(error); }
