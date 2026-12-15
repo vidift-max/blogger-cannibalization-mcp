@@ -1,13 +1,17 @@
 import pg from 'pg';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { buildDatabaseConnectionString } from './database-connection.js';
 
 const { Pool } = pg;
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL não configurada.');
 
+const connectionString = buildDatabaseConnectionString(process.env.DATABASE_URL, {
+  production: process.env.NODE_ENV === 'production'
+});
+
 export const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : undefined,
+  connectionString,
   max: 10,
   connectionTimeoutMillis: 10000,
   idleTimeoutMillis: 30000
