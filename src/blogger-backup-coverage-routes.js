@@ -163,6 +163,10 @@ export function createBloggerBackupCoverageRouter({
       archive.on('error', error => {
         if (!res.destroyed) res.destroy(error);
       });
+      limiter.on('error', error => {
+        if (archive) archive.abort();
+        if (!res.destroyed) res.destroy(error);
+      });
       res.setHeader('Content-Type', 'application/zip');
       res.setHeader('Content-Disposition', 'attachment; filename="blogger-content-backup.zip"');
       const onClientClose = () => { if (!res.writableEnded && archive) archive.abort(); };
