@@ -44,6 +44,8 @@ import { SEARCH_CONSOLE_SCOPE, createSearchConsoleRouter } from './search-consol
 import { createIndexingRecoveryRouter } from './indexing-recovery.js';
 import { createPageSpeedRouter } from './pagespeed-routes.js';
 import { createPageProposalsRouter } from './page-proposals.js';
+import { buildPageSpeedHtmlPreview } from './pagespeed-html-preview.js';
+import { normalizePageSpeedUrl } from './pagespeed.js';
 import { buildClaudeEditorialPackage, buildEditorialDraft, normalizeEditorialSources, validateClaudeEditorialResponse } from './claude-editorial.js';
 import { assessEditorialCatalogReadiness } from './editorial-readiness.js';
 import { validateGlobalEditorialAssets, renderEditorialDesignTokens, buildEditorialExportBundle, applyEditorialDraftCss } from './editorial-asset-library.js';
@@ -2809,6 +2811,43 @@ router.post('/posts/:postId/generate', currentUser, requireCsrf, async (req, res
       message: 'Prévia automática criada. Nada foi salvo nem publicado no Blogger.'
     });
   } catch (error) { next(error); }
+});
+
+router.post('/posts/:postId/pagespeed-preview', currentUser, requireCsrf, async(req,res,next)=>{
+  try{
+    const postId=parsePositiveBigIntId(req.params.postId);
+    const reportId=parsePositiveBigIntId(req.body?.reportId);
+    if(!postId||!reportId)return res.status(400).json({error:'invalid_pagespeed_preview_request'});
+    const selected=await query(
+      `SELECT p.id,p.title,p.url,p.blogger_post_id,p.content_html,b.id AS blog_id,b.blogger_blog_id
+       FROM posts p JOIN blogs b ON b.id=p.blog_id AND b.user_id=p.user_id
+       JOIN editorial_selected_blogs active ON active.user_id=p.user_id AND active.blog_id=p.blog_id
+       WHERE p.id=$1 AND p.user_id=$2`,
+      [postId,req.user.id]);
+    if(!selected.rowCount)return res.status(404).json({error:'post_not_found_or_not_in_active_blog'});
+    const post=selected.rows[0];
+    const reportResult=await query(
+      `SELECT url,strategy,report FROM pagespeed_reports
+       WHERE id=$1 AND user_id=$2 AND blog_id=$3`,
+      [reportId,req.user.id,post.blog_id]);
+    if(!reportResult.rowCount)return res.status(404).json({error:'pagespeed_report_not_found'});
+    const savedReport=reportResult.rows[0];
+    if(normalizePageSpeedUrl(savedReport.url)!==normalizePageSpeedUrl(post.url))
+      return res.status(409).json({error:'pagespeed_report_url_mismatch'});
+    const report=typeof savedReport.report==='string'?JSON.parse(savedReport.report):savedReport.report;
+    if(!report||report.strategy!==savedReport.strategy||report.requestedUrl&&normalizePageSpeedUrl(report.requestedUrl)!==normalizePageSpeedUrl(post.url))
+      return res.status(409).json({error:'pagespeed_report_invalid'});
+    const auth=await authForUser(req.user.id);
+    const live=await getPost(auth,post.blogger_blog_id,post.blogger_post_id);
+    if(!live||String(live.id)!==String(post.blogger_post_id)||String(live.title||'')!==String(post.title||'')||String(live.url||'')!==String(post.url||''))
+      return res.status(409).json({error:'post_identity_mismatch',message:'A identidade do artigo mudou. Nenhuma prévia foi criada.'});
+    if(!compareProposalRemoteHtml(live.content||'',post.content_html||'').matches)
+      return res.status(409).json({error:'post_sync_stale',message:'O artigo publicado difere do catálogo sincronizado. Atualize a sincronização antes de gerar a prévia.'});
+    const preview=buildPageSpeedHtmlPreview({report,html:live.content||''});
+    res.setHeader('Cache-Control','no-store');
+    return res.json({ok:true,documentType:'article',article:{id:String(post.id),title:live.title,url:live.url},
+      reportId:String(reportId),strategy:savedReport.strategy,...preview});
+  }catch(error){next(error);}
 });
 
 function attachSameTypeCannibalizationIssues(report,documents,contentType){
