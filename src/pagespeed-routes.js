@@ -154,6 +154,37 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
     }
   });
 
+  // Recovers the latest persisted batch for a selected blog without relying on browser storage.
+  router.get('/integrations/pagespeed/batches', currentUser, async (req, res, next) => {
+    try {
+      const blogId = String(req.query.blogId || '');
+      if (!/^[1-9]\\d*$/.test(blogId)) return res.status(400).json({ error: 'invalid_blog_id' });
+      const owned = await query(
+        `SELECT b.id,b.url FROM blogs b
+         JOIN editorial_selected_blogs selected ON selected.user_id=b.user_id AND selected.blog_id=b.id
+         WHERE b.id=$1 AND b.user_id=$2`,
+        [blogId, req.user.id]
+      );
+      if (!allowedBlog(owned.rows[0])) return res.status(404).json({ error: 'selected_blog_not_found' });
+      const latest = await query(
+        `SELECT id FROM pagespeed_batches
+         WHERE user_id=$1 AND blog_id=$2
+         ORDER BY id DESC LIMIT 1`,
+        [req.user.id, blogId]
+      );
+      if (!latest.rowCount) {
+        res.setHeader('Cache-Control', 'no-store');
+        return res.json({ batch: null });
+      }
+      const found = await query(BATCH_SELECT, [latest.rows[0].id, req.user.id]);
+      res.setHeader('Cache-Control', 'no-store');
+      return res.json({ batch: found.rowCount ? publicBatch(found.rows[0]) : null });
+    } catch (error) {
+      if (error.code === '42P01') return res.status(503).json({ error: 'pagespeed_batch_schema_pending' });
+      next(error);
+    }
+  });
+
   router.get('/integrations/pagespeed/batches/:id', currentUser, async (req, res, next) => {
     try {
       if (!/^[1-9]\d*$/.test(String(req.params.id))) return res.status(400).json({ error: 'invalid_batch_id' });
