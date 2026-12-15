@@ -126,7 +126,7 @@ export async function fetchPublicBlogHtml(blogUrl, dependencies = {}) {
       continue;
     }
     if (Number(response.status) !== 200) throw new Error('blog_response_unavailable');
-    if (!/^text\\/html(?:\\s*;|$)/i.test(String(response.contentType || ''))) {
+    if (!/^text\/html(?:\s*;|$)/i.test(String(response.contentType || ''))) {
       throw new Error('blog_response_not_html');
     }
     const html = String(response.html || '');
