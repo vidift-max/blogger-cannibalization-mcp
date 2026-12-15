@@ -72,14 +72,18 @@ test('ignores malformed report rows and invalid URLs in grouped PageSpeed result
 test('keeps the batch creation SQL free of escaped newline sequences', async () => {
   const { readFileSync } = await import('node:fs');
   const source = readFileSync(new URL('../src/pagespeed-routes.js', import.meta.url), 'utf8');
-  assert.doesNotMatch(source, /FROM blogs b\\n\s+JOIN editorial_selected_blogs/);
-  assert.match(source, /FROM blogs b\n\s+JOIN editorial_selected_blogs/);
+  const slash = String.fromCharCode(92);
+  const newline = String.fromCharCode(10);
+  const validSql = 'FROM blogs b' + newline + '        JOIN editorial_selected_blogs';
+  const invalidSql = 'FROM blogs b' + slash + 'n        JOIN editorial_selected_blogs';
+  assert.equal(source.includes(validSql), true);
+  assert.equal(source.includes(invalidSql), false);
 });
 
 test('uses a numeric batch ID validator in the summary endpoint', async () => {
   const { readFileSync } = await import('node:fs');
   const source = readFileSync(new URL('../src/pagespeed-routes.js', import.meta.url), 'utf8');
   const summaryRoute = source.split("router.get('/integrations/pagespeed/batches/:id/summary'")[1].split("router.post('/integrations/pagespeed/batches/:id/step'")[0];
-  assert.match(summaryRoute, /\/\^\[1-9\]\\d\*\$\//);
-  assert.doesNotMatch(summaryRoute, /\\\\\\\\d/);
+  const expectedGuard = "if (!/^[1-9]" + String.fromCharCode(92) + "d*$/.test(String(req.params.id)))";
+  assert.equal(summaryRoute.includes(expectedGuard), true);
 });
