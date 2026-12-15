@@ -23,10 +23,9 @@ export function buildChatGptEditorialPrompt(input = {}) {
   const category = clean(input.category || 'News', 100);
   const contentType = CONTENT_TYPES.has(input.contentType) ? input.contentType : 'news';
   const market = clean(input.market || 'United States', 100);
-  const blogId = clean(input.blogId || '', 200);
   const blogName = clean(input.blogName || '', 150);
   const blogUrl = clean(input.blogUrl || '', 500);
-  if (!blogId || !blogName) throw new Error('blog_selection_required');
+  if (!blogName) throw new Error('blog_selection_required');
   const topic = clean(input.topic || '', 500);
   const extra = clean(input.extraInstructions || '', 1200);
   const dateInstruction = dateMode === 'range'
@@ -36,13 +35,13 @@ export function buildChatGptEditorialPrompt(input = {}) {
     : dateMode === 'yesterday'
       ? 'Use yesterday relative to the current date at the time of research; state the exact calendar date and timezone used.'
       : 'Use only stories published on or clearly updated on ' + requestedDate + '; state the publication date and distinguish it from event date.';
-  const metadata = { topic_or_question: topic || null, selected_blogger: { id: blogId, name: blogName, url: blogUrl || null }, date_mode: dateMode, specific_date: dateMode === 'specific' ? requestedDate : null, date_start: dateMode === 'range' ? dateStart : null, date_end: dateMode === 'range' ? dateEnd : null, language, category, content_type: contentType, market, extra_instructions: extra || null };
+  const metadata = { topic_or_question: topic || null, selected_blogger: { name: blogName, url: blogUrl || null }, date_mode: dateMode, specific_date: dateMode === 'specific' ? requestedDate : null, date_start: dateMode === 'range' ? dateStart : null, date_end: dateMode === 'range' ? dateEnd : null, language, category, content_type: contentType, market, extra_instructions: extra || null };
   const prompt = [
     '# EDITORIAL RESEARCH — CHATGPT',
     'You are the editorial research and anti-cannibalization analyst for the user’s Blogger SEO Intelligence workspace.',
-    'REQUIRED FIRST ACTION — before any external web/news search, call the connected Blogger Editorial Central MCP tool get_editorial_brief with blog_id equal to the selected Blogger ID shown below, and a query combining the selected category, market and content type. The tool refreshes only that selected Blogger and analyzes only its existing articles AND pages.',
-    'Do not begin external research unless get_editorial_brief succeeds, reports selected_blog.id matching the selected Blogger ID, editorial_decision_safe=true, sync_complete=true, and freshness.status="fresh" for that selected Blogger. If any condition fails, stop and explain which blog/catalog condition needs attention. Never claim the feed was checked unless the tool actually returned successfully in this conversation.',
-    'Verify selected_blog.id and selected_blog.name at the response root, then inspect corpus_size, brief.relevant_documents, brief.occupied_topics and brief.cannibalization_findings. Ignore documents from every other Blogger; this tool response must contain only the selected Blogger. The MCP response uses these exact field names; do not expect a related_documents field. Use the full-corpus analysis to avoid existing topics, repeated pages, duplicate search intent and keyword cannibalization. Treat similarity scores as evidence for human review, not proof of search performance.',
+    'REQUIRED FIRST ACTION — before any external web/news search, call the connected Blogger Editorial Central MCP tool get_selected_blog_editorial_brief. It accepts a topic string and does NOT accept blog_id. Use a topic combining the user's subject, selected category, market and content type. The OAuth connection itself is already bound to the single Blogger the owner approved; the tool refreshes and analyzes only that authorized Blogger's existing articles AND pages.',
+    'Do not begin external research unless get_selected_blog_editorial_brief succeeds, reports blog.name matching the authorized Blogger name below, editorial_decision_safe=true, sync_complete=true, and freshness.status="fresh". If any condition fails, stop and explain which blog/catalog condition needs attention. Never claim the feed was checked unless this exact tool actually returned successfully in this conversation.',
+    'Verify blog.name and blog.url at the response root, then inspect total_documents and brief.relevant_documents, brief.occupied_topics and brief.cannibalization_findings. The MCP response is already scoped to the single Blogger approved in OAuth consent; never ask for a blog_id or attempt to switch blogs through tool arguments. Use the returned articles and pages to avoid existing topics, repeated pages, duplicate search intent and keyword cannibalization. Treat similarity scores as evidence for human review, not proof of search performance.',
     'Research focus: use the user topic/question below as the main angle when supplied; if it is empty, discover differentiated stories within the selected category and market.',
     'Only after the editorial gate passes, research current external news from trustworthy primary sources and reputable publishers. Verify each story, dates, facts and source URLs. Do not invent publication dates, statistics, quotes or sources. Do not select a story that substantially duplicates existing coverage.',
     'Return 5 to 10 differentiated candidate stories, each with headline, exact publication date, publisher, verified source URL, summary, why it matters to the selected market, proposed unique angle, and a short overlap assessment against the Blogger catalog. Mark uncertain facts clearly.',
