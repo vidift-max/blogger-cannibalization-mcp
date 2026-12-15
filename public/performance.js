@@ -178,7 +178,7 @@
   // Durable, browser-resumable batch runner: one PSI request per step, spaced to honor 2/min/user.
   const batchPanel = document.createElement('section');
   batchPanel.className = 'card';
-  batchPanel.innerHTML = '<h2>Auditoria completa do blog</h2><p class="muted">Analisa todas as URLs publicadas do catálogo em celular e computador. O progresso fica salvo no banco. Para evitar custos e respeitar a cota, esta versão processa uma consulta a cada 31 segundos enquanto esta página estiver aberta; se fechar, poderá retomar ao voltar.</p><div class="row"><button id="startBatch" type="button">Iniciar auditoria completa</button><button id="retryBatch" type="button" disabled>Repetir falhas</button></div><p id="batchStatus" class="muted" role="status" aria-live="polite">Nenhuma auditoria em lote ativa.</p><progress id="batchProgress" max="1" value="0" style="width:100%"></progress><p id="batchCounts" class="muted"></p>';
+  batchPanel.innerHTML = '<h2>Analisar todos os artigos e páginas</h2><p class="muted">A plataforma percorre todas as páginas publicadas do blog selecionado, uma por vez, em celular e computador. O progresso fica salvo no banco e pode ser retomado se você sair e voltar. Cada URL recebe medições oficiais do Google; os problemas são organizados para orientar as próximas correções.</p><div class="row"><button id="startBatch" type="button">Analisar o blog inteiro</button><button id="retryBatch" type="button" disabled>Repetir análises com falha</button></div><p id="batchStatus" class="muted" role="status" aria-live="polite">Nenhuma análise completa iniciada.</p><progress id="batchProgress" max="1" value="0" style="width:100%"></progress><p id="batchCounts" class="muted"></p>';
   document.querySelector('main.wrap').insertBefore(batchPanel, document.querySelector('section.card:nth-of-type(2)'));
   const startBatch = document.getElementById('startBatch');
   const retryBatch = document.getElementById('retryBatch');
@@ -238,7 +238,7 @@
   }
   startBatch.addEventListener('click', async () => {
     if (!blogSelect.value) { batchStatus.textContent = 'Selecione um blog-piloto.'; return; }
-    if (!confirm('Criar auditoria de todas as URLs publicadas deste blog, em celular e computador? Isso fará duas consultas PageSpeed por URL, respeitando o intervalo de segurança.')) return;
+    if (!confirm('Analisar todos os artigos e páginas publicados deste blog em celular e computador? Cada página será processada individualmente, respeitando o intervalo de segurança da API do Google.')) return;
     startBatch.disabled = true;
     try {
       const data = await jsonFetch('/api/integrations/pagespeed/batches', {
