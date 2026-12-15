@@ -168,7 +168,7 @@ export function buildPageSpeedRemediationPlan(report = {}) {
       workflowStatus: 'recommendation_only',
       persistedProposal: false,
       reviewRequired: true,
-      approvalRequired: false,
+      approvalRequired: true,
       automaticExecutionAllowed: false
     });
   }
@@ -192,5 +192,34 @@ export function buildPageSpeedRemediationPlan(report = {}) {
       userApprovalRequired: true
     },
     actions
+  };
+}
+
+
+/**
+ * Fail-closed execution gate for future PageSpeed fixers.
+ * A recommendation is never executable merely because Lighthouse reported it.
+ */
+export function evaluatePageSpeedCorrectionEligibility({
+  action,
+  transformerValidated = false,
+  backupVerified = false,
+  bloggerWriteScope = false,
+  explicitApproval = false,
+  rollbackReady = false
+} = {}) {
+  const blockers = [];
+  if (!action || action.executionMode !== 'validated_transformer') blockers.push('transformer_not_validated');
+  if (!action || action.automaticExecutionAllowed !== true) blockers.push('action_not_allowlisted');
+  if (!transformerValidated) blockers.push('transformer_validation_missing');
+  if (!backupVerified) blockers.push('verified_backup_required');
+  if (!bloggerWriteScope) blockers.push('blogger_write_scope_required');
+  if (!explicitApproval) blockers.push('explicit_user_approval_required');
+  if (!rollbackReady) blockers.push('rollback_not_ready');
+  if (!action || !['low'].includes(action.risk)) blockers.push('risk_not_low');
+  return {
+    eligible: blockers.length === 0,
+    mode: blockers.length === 0 ? 'approved_execution' : 'blocked',
+    blockers
   };
 }
