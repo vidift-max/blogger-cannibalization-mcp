@@ -1,6 +1,6 @@
 import express from 'express';
 import { google } from 'googleapis';
-import { ZipArchive } from 'archiver';
+import archiver from 'archiver';
 import { PassThrough, Transform } from 'node:stream';
 import { finished } from 'node:stream/promises';
 import { createHash } from 'node:crypto';
@@ -139,7 +139,7 @@ export function createBloggerBackupCoverageRouter({
       let uncompressedBytes = 0;
       let archiveBytes = 0;
       const manifestBlogs = [];
-      archive = new ZipArchive({ zlib: { level: 1 } });
+      archive = archiver('zip', { zlib: { level: 1 } });
       const limiter = new Transform({
         transform(chunk, _encoding, callback) {
           archiveBytes += chunk.length;
