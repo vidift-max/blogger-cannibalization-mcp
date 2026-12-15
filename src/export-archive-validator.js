@@ -58,6 +58,9 @@ function validateManifest(manifest) {
   if (excludedCredentialTables.some(name => manifest.tables.includes(name))) {
     throw new Error('export_contains_excluded_table');
   }
+  if (manifest.export_scope !== undefined && manifest.export_scope !== 'authorized_user_application_data_only') {
+    throw new Error('export_scope_invalid');
+  }
   const source = manifest.source;
   if (!source || typeof source.database_name !== 'string' || !source.database_name ||
       typeof source.postgres_version !== 'string' || !source.postgres_version ||
