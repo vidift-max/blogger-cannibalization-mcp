@@ -100,6 +100,8 @@ function requestPinnedHttps(url, address) {
       }));
       response.on('error', reject);
     });
+    const absoluteTimeout = setTimeout(() => request.destroy(new Error('blog_fetch_timeout')), TIMEOUT_MS);
+    request.on('close', () => clearTimeout(absoluteTimeout));
     request.on('timeout', () => request.destroy(new Error('blog_fetch_timeout')));
     request.on('error', reject);
     request.end();
