@@ -129,7 +129,7 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
          UNION ALL SELECT url FROM pages WHERE user_id=$1 AND blog_id=$2 AND availability_status='available'`,
         [req.user.id, blogId]
       );
-      const items = buildPageSpeedBatchItems(catalog.rows.filter(row => belongsToBlog(row.url, blog.url)).map(row => row.url));
+      const items = buildPageSpeedBatchItems(catalog.rows.filter(row => isPageSpeedUrlForBlog(row.url, blog.url)).map(row => row.url));
       const urls = [...new Set(items.map(item => item.url))];
       if (!items.length) return res.status(409).json({ error: 'pagespeed_catalog_empty' });
       const created = await query(
