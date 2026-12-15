@@ -205,8 +205,7 @@
           const saveStatus=document.createElement('p');saveStatus.className='muted';
           actions.append(editor,saveButton,saveStatus);
           saveButton.addEventListener('click',async()=>{
-            if(editor.value===preview.html&&!confirm('Você revisou o HTML acima e deseja salvar uma proposta com backup? Nada será publicado agora.'))return;
-            if(editor.value===preview.html&& !confirm('Confirmar novamente: salvar esta proposta individual para aprovação posterior?'))return;
+            if(!confirm('Você revisou o HTML acima e deseja salvar uma proposta com backup? Nada será publicado agora.'))return;
             saveButton.disabled=true;saveStatus.textContent='Conferindo novamente o Blogger e criando backup…';
             try{
               const type=preview.documentType;
