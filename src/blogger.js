@@ -69,6 +69,7 @@ export async function listPosts(auth, blogId) {
   for (const status of ['live', 'draft', 'scheduled']) {
     let pageToken;
     let pages = 0;
+    const seenTokens = new Set();
 
     do {
       const r = await api.posts.list({
@@ -77,7 +78,8 @@ export async function listPosts(auth, blogId) {
         view: 'ADMIN',
         fetchBodies: true,
         maxResults: 500,
-        pageToken
+        timeout: 10000,
+        ...(pageToken ? { pageToken } : {})
       });
 
       for (const p of r.data.items || []) {
@@ -85,8 +87,10 @@ export async function listPosts(auth, blogId) {
         byId.set(mapped.blogger_post_id, mapped);
       }
 
-      pageToken = r.data.nextPageToken;
+      pageToken = r.data.nextPageToken ? String(r.data.nextPageToken) : null;
       pages++;
+      if (pageToken && seenTokens.has(pageToken)) throw new Error('Paginação repetida nos artigos.');
+      if (pageToken) seenTokens.add(pageToken);
     } while (pageToken && pages < 100);
 
     if (pageToken) {
@@ -106,13 +110,15 @@ export async function listPages(auth, blogId) {
   let pageToken;
   const all = [];
   let pages = 0;
+  const seenTokens = new Set();
 
   do {
     const r = await api.pages.list({
       blogId,
       fetchBodies: true,
       maxResults: 500,
-      pageToken
+      timeout: 10000,
+      ...(pageToken ? { pageToken } : {})
     });
 
     for (const p of r.data.items || []) {
@@ -126,8 +132,10 @@ export async function listPages(auth, blogId) {
       });
     }
 
-    pageToken = r.data.nextPageToken;
+    pageToken = r.data.nextPageToken ? String(r.data.nextPageToken) : null;
     pages++;
+    if (pageToken && seenTokens.has(pageToken)) throw new Error('Paginação repetida nas páginas.');
+    if (pageToken) seenTokens.add(pageToken);
   } while (pageToken && pages < 100);
 
   if (pageToken) {
