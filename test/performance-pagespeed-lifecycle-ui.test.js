@@ -24,4 +24,8 @@ test('PageSpeed workspace recognizes the processor applied terminal state before
   assert.match(source, /\/api\/proposals\//);
   assert.match(source, /\/restore/);
   assert.match(source, /Versão original restaurada e verificada/);
+  assert.match(source, /loadExistingProposalLifecycle/);
+  assert.match(source, /\/api\/page-proposals\?blogId=/);
+  assert.match(source, /\/api\/proposals/);
+  assert.match(source, /Continuar proposta salva/);
 });
