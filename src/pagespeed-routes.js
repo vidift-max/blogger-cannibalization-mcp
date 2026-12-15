@@ -1,14 +1,17 @@
 import express from 'express';
 import { normalizePageSpeedUrl, requestPageSpeedReport } from './pagespeed.js';
 import { buildPageSpeedRemediationPlan } from './pagespeed-remediation.js';
-import { buildPageSpeedBatchItems, normalizePageSpeedHost, aggregatePageSpeedReports } from './pagespeed-batches.js';
+import { buildPageSpeedBatchItems, aggregatePageSpeedReports } from './pagespeed-batches.js';
 
-const PILOT_HOSTS = new Set(['statesidemoney.com', 'smarttravelfinance.com']);
 const recentRuns = new Map();
 
-function hostOf(value) { return normalizePageSpeedHost(value); }
 function allowedBlog(blog) {
-  return Boolean(blog && PILOT_HOSTS.has(hostOf(blog.url)));
+  try {
+    const url = new URL(String(blog?.url || ''));
+    return url.protocol === 'https:' && Boolean(url.hostname) && !url.username && !url.password;
+  } catch {
+    return false;
+  }
 }
 function rateLimit(userId) {
   const now = Date.now();
