@@ -87,3 +87,23 @@ test('canonicalizes object key order when hashing content snapshots', () => {
   });
   assert.deepEqual(result.blogs[0].articles.unchanged, ['1']);
 });
+test('does not report missing documents when the current export or blog manifest is incomplete', () => {
+  const result = compareBloggerBackupRecords({
+    oldBlogs: [{
+      bloggerBlogId: '505',
+      articles: [{ id: '1', title: 'Present' }, { id: '2', title: 'Not fetched' }],
+      pages: []
+    }],
+    currentBlogs: [{
+      bloggerBlogId: '505', complete: false,
+      articles: [{ id: '1', title: 'Present' }],
+      pages: []
+    }],
+    currentManifestComplete: false
+  });
+  const articles = result.blogs[0].articles;
+  assert.deepEqual(articles.unchanged, ['1']);
+  assert.deepEqual(articles.missing, []);
+  assert.equal(articles.currentCoverage, 'incomplete');
+  assert.equal(result.totals.articles.incompleteCurrentBlogs, 1);
+});
