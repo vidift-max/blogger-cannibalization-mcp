@@ -1,14 +1,10 @@
 import express from 'express';
 import { normalizePageSpeedUrl, requestPageSpeedReport } from './pagespeed.js';
 import { buildPageSpeedRemediationPlan } from './pagespeed-remediation.js';
-import { buildPageSpeedBatchItems, normalizePageSpeedHost, aggregatePageSpeedReports } from './pagespeed-batches.js';
+import { buildPageSpeedBatchItems, isPageSpeedUrlForBlog, aggregatePageSpeedReports } from './pagespeed-batches.js';
 
 const recentRuns = new Map();
 
-function belongsToBlog(value, blogUrl) {
-  const candidateHost = normalizePageSpeedHost(value);
-  return Boolean(candidateHost && candidateHost === normalizePageSpeedHost(blogUrl));
-}
 
 function allowedBlog(blog) {
   try {
@@ -71,7 +67,7 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
          ORDER BY title LIMIT 500`,
         [req.user.id, selected.id]
       );
-      const urls = catalog.rows.filter(row => belongsToBlog(row.url, selected.url) && normalizePageSpeedUrl(row.url))
+      const urls = catalog.rows.filter(row => isPageSpeedUrlForBlog(row.url, selected.url) && normalizePageSpeedUrl(row.url))
         .map(row => ({ url: normalizePageSpeedUrl(row.url), title: String(row.title || row.url), contentType: row.content_type }));
       res.setHeader('Cache-Control', 'no-store');
       return res.json({ blogs, selectedBlog: selected, urls });
@@ -96,7 +92,7 @@ export function createPageSpeedRouter({ currentUser, requireCsrf, query, audit }
          UNION ALL SELECT url FROM pages WHERE user_id=$1 AND blog_id=$2 AND availability_status='available'`,
         [req.user.id, blogId]
       );
-      const catalogUrls = new Set(catalog.rows.filter(row => belongsToBlog(row.url, blog.url)).map(row => normalizePageSpeedUrl(row.url)).filter(Boolean));
+      const catalogUrls = new Set(catalog.rows.filter(row => isPageSpeedUrlForBlog(row.url, blog.url)).map(row => normalizePageSpeedUrl(row.url)).filter(Boolean));
       if (!catalogUrls.has(url)) return res.status(404).json({ error: 'pagespeed_url_not_in_catalog' });
       if (!rateLimit(req.user.id)) return res.status(429).json({ error: 'pagespeed_rate_limited' });
       const report = await requestPageSpeedReport(url, strategy, { apiKey: process.env.GOOGLE_PAGESPEED_API_KEY || '' });
