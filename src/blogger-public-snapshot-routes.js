@@ -3,10 +3,26 @@ import { query } from './db.js';
 import { hasBloggerReadScope } from './blogger-oauth-scopes.js';
 import { fetchPublicBlogHtml } from './blogger-public-html.js';
 
-export function createBloggerPublicSnapshotRouter({ currentUser }) {
+export function createBloggerPublicSnapshotRouter({ currentUser, fetchHtml = fetchPublicBlogHtml, now = Date.now }) {
   const router = express.Router();
+  const captureAttempts = new Map();
   router.get('/integrations/blogger/public-html-snapshot', currentUser, async (req, res, next) => {
     try {
+      const userKey = String(req.user.id);
+      const currentTime = now();
+      const previous = captureAttempts.get(userKey) || [];
+      const recent = previous.filter(timestamp => currentTime - timestamp < 60_000);
+      if (recent.length >= 3) {
+        res.setHeader('Retry-After', String(Math.max(1, Math.ceil((60_000 - (currentTime - recent[0])) / 1000))));
+        return res.status(429).json({ error: 'blog_snapshot_rate_limited' });
+      }
+      recent.push(currentTime);
+      captureAttempts.set(userKey, recent);
+      if (captureAttempts.size > 5000) {
+        for (const [key, timestamps] of captureAttempts) {
+          if (!timestamps.some(timestamp => currentTime - timestamp < 60_000)) captureAttempts.delete(key);
+        }
+      }
       const selected = await query(
         `SELECT b.id,b.name,b.url
          FROM blogs b
@@ -20,7 +36,7 @@ export function createBloggerPublicSnapshotRouter({ currentUser }) {
       if (!hasBloggerReadScope(scopes)) return res.status(403).json({ error: 'blogger_readonly_scope_required' });
       const blog = selected.rows[0];
       if (!blog.url) return res.status(409).json({ error: 'selected_blog_url_missing' });
-      const snapshot = await fetchPublicBlogHtml(blog.url);
+      const snapshot = await fetchHtml(blog.url);
       await query(
         `INSERT INTO audit_events(user_id,event_type,details) VALUES($1,'blogger_public_html_snapshot_captured',$2::jsonb)`,
         [req.user.id, JSON.stringify({ blogId: String(blog.id), sha256: snapshot.sha256, bytes: snapshot.bytes, finalHost: new URL(snapshot.finalUrl).hostname })]
