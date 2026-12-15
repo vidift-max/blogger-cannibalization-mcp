@@ -35,6 +35,8 @@ test('manual migration screen displays 034–037 readiness without auto-running 
   assert.ok(page.includes('bloggerThemeArchitecturesReady'));
   assert.ok(page.includes('bloggerOAuthPendingStatesReady'));
   assert.ok(page.includes('Plano limitado às migrations 034–037.'));
+  assert.ok(page.includes('estas caixas registram a confirmação do administrador'));
+  assert.ok(page.includes('não consegue verificar automaticamente um snapshot externo do Neon'));
   assert.ok(page.includes('037 permite registrar quando a verificação de gravação de um backup de artigo falha'));
   assert.ok(page.includes('037_post_backup_verification_failed.sql'));
   assert.ok(page.includes('Há migrations anteriores/adicionais pendentes'));
