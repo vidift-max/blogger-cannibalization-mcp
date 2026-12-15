@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPageSpeedRemediationPlan } from '../src/pagespeed-remediation.js';
+import { buildPageSpeedRemediationPlan, evaluatePageSpeedCorrectionEligibility } from '../src/pagespeed-remediation.js';
 
 test('turns Lighthouse opportunities into ranked recommendations for manual review', () => {
   const plan = buildPageSpeedRemediationPlan({
@@ -14,7 +14,7 @@ test('turns Lighthouse opportunities into ranked recommendations for manual revi
   assert.equal(plan.actions[0].executionMode, 'recommendation_only');
   assert.equal(plan.actions[0].persistedProposal, false);
   assert.equal(plan.actions[0].reviewRequired, true);
-  assert.equal(plan.actions[0].approvalRequired, false);
+  assert.equal(plan.actions[0].approvalRequired, true);
   assert.equal(plan.actions[0].targetScope, 'theme_template_or_external_dependency');
   assert.equal(plan.summary.automaticExecutionAllowed, 0);
 });
@@ -63,4 +63,52 @@ test('unknown findings receive a safe plain-language explanation and remain reco
   assert.match(plan.actions[0].userExplanation, /detalhe técnico/);
   assert.equal(plan.actions[0].executionMode, 'recommendation_only');
   assert.equal(plan.actions[0].automaticExecutionAllowed, false);
+});
+
+
+test('blocks every correction unless all explicit safety prerequisites are satisfied', () => {
+  const action = {
+    executionMode: 'validated_transformer',
+    automaticExecutionAllowed: true,
+    risk: 'low'
+  };
+  const blocked = evaluatePageSpeedCorrectionEligibility({ action });
+  assert.equal(blocked.eligible, false);
+  assert.equal(blocked.mode, 'blocked');
+  assert.deepEqual(blocked.blockers, [
+    'transformer_validation_missing',
+    'verified_backup_required',
+    'blogger_write_scope_required',
+    'explicit_user_approval_required',
+    'rollback_not_ready'
+  ]);
+  const ready = evaluatePageSpeedCorrectionEligibility({
+    action,
+    transformerValidated: true,
+    backupVerified: true,
+    bloggerWriteScope: true,
+    explicitApproval: true,
+    rollbackReady: true
+  });
+  assert.equal(ready.eligible, true);
+  assert.equal(ready.mode, 'approved_execution');
+  assert.deepEqual(ready.blockers, []);
+});
+
+test('does not allow recommendations or high-risk theme changes through the execution gate', () => {
+  const recommendation = buildPageSpeedRemediationPlan({
+    opportunities: [{ id: 'unused-javascript', title: 'Reduce unused JavaScript' }]
+  }).actions[0];
+  const result = evaluatePageSpeedCorrectionEligibility({
+    action: recommendation,
+    transformerValidated: true,
+    backupVerified: true,
+    bloggerWriteScope: true,
+    explicitApproval: true,
+    rollbackReady: true
+  });
+  assert.equal(result.eligible, false);
+  assert.ok(result.blockers.includes('transformer_not_validated'));
+  assert.ok(result.blockers.includes('action_not_allowlisted'));
+  assert.ok(result.blockers.includes('risk_not_low'));
 });
