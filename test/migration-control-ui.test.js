@@ -6,6 +6,7 @@ const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const dashboard = read('../public/index.html');
 const settings = read('../public/settings.html');
 const settingsScript = read('../public/settings.js');
+const migrationControl = read('../public/migration-control.html');
 const route = read('../src/migration-control.js');
 
 test('normal dashboard does not expose development database migration controls', () => {
@@ -197,7 +198,8 @@ test('migration 037 is tracked by readiness and included in the explicitly allow
   assert.ok(route.includes("'037_post_backup_verification_failed.sql'"));
   assert.ok(settingsScript.includes('037_post_backup_verification_failed.sql'));
   assert.ok(settingsScript.includes('data.postBackupVerificationFailedReady'));
-  assert.ok(settingsScript.includes('037 — estado de verificação do backup de artigos'));
-  assert.ok(settingsScript.includes('Plano limitado às migrations 034–037.'));
+  assert.ok(migrationControl.includes('037 — estado de verificação do backup de artigos'));
+  assert.ok(migrationControl.includes('Plano limitado às migrations 034–037.'));
+  assert.ok(migrationControl.includes('executar as migrations 034–037 pendentes?'));
   assert.ok(settings.includes('a 037 alinha os estados de verificação dos backups de artigos'));
 });
