@@ -42,6 +42,7 @@ test('Blogger content export downloads a separate per-blog ZIP with complete man
   assert.ok(route.includes("res.setHeader('Content-Type', 'application/zip')"));
   assert.ok(route.includes('res.once(\'close\', onClientClose)'));
   assert.ok(route.includes('archive.abort()'));
+  assert.ok(route.includes("limiter.on('error', error =>"));
   assert.ok(route.indexOf("res.setHeader('Content-Type', 'application/zip')") < route.indexOf('archive.pipe(limiter).pipe(res)'));
   assert.ok(route.includes('blogger-content-export'));
   assert.ok(route.includes('articles.jsonl'));
