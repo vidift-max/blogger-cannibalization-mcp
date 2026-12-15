@@ -404,6 +404,58 @@
     });
   }
 
+  const coverageButton = document.getElementById('runBloggerCoverage');
+  if (coverageButton) {
+    coverageButton.addEventListener('click', async () => {
+      const statusNode = document.getElementById('bloggerCoverageStatus');
+      const resultsNode = document.getElementById('bloggerCoverageResults');
+      coverageButton.disabled = true;
+      statusNode.textContent = 'Consultando a API do Blogger. A operação é somente leitura…';
+      resultsNode.replaceChildren();
+      try {
+        const response = await fetch('/api/integrations/blogger/backup-coverage', {
+          credentials: 'same-origin',
+          cache: 'no-store',
+          headers: { accept: 'application/json' }
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok && response.status !== 206) {
+          const messages = {
+            blogger_readonly_scope_required: 'A conexão do Blogger precisa da permissão de leitura.',
+            backup_coverage_rate_limited: 'Aguarde cinco minutos antes de repetir a conferência.',
+            backup_coverage_blog_limit: 'A conta tem mais blogs do que o limite seguro desta conferência.',
+            blogger_account_has_no_blogs: 'Nenhum blog foi encontrado nesta conta Blogger.',
+            backup_coverage_unavailable: 'Não foi possível consultar a API do Blogger.'
+          };
+          throw new Error(messages[data.error] || 'A consulta não pôde ser concluída.');
+        }
+        const summary = document.createElement('p');
+        summary.textContent = data.complete
+          ? 'Conferência concluída: ' + data.completeBlogCount + ' de ' + data.blogCount + ' blogs foram lidos integralmente.'
+          : 'Conferência parcial: ' + data.completeBlogCount + ' de ' + data.blogCount + ' blogs foram lidos integralmente. Não considere a contagem completa.';
+        resultsNode.appendChild(summary);
+        for (const blog of data.blogs || []) {
+          const row = document.createElement('div');
+          row.style.cssText = 'padding:10px 0;border-top:1px solid #e5e7eb';
+          const heading = document.createElement('strong');
+          heading.textContent = String(blog.name || 'Blog sem nome');
+          const detail = document.createElement('p');
+          detail.className = 'muted';
+          detail.textContent = blog.complete === true
+            ? String(blog.articles) + ' artigos · ' + String(blog.pages) + ' páginas · paginação completa'
+            : 'Contagem incompleta. Nenhum número deve ser usado como total final.';
+          row.append(heading, detail);
+          resultsNode.appendChild(row);
+        }
+        statusNode.textContent = 'Fonte: Blogger API v3. Nenhum conteúdo foi baixado, salvo ou sincronizado.';
+      } catch (error) {
+        statusNode.textContent = error.message;
+      } finally {
+        coverageButton.disabled = false;
+      }
+    });
+  }
+
   if (status) loadMcpStatus();
   loadMcpSettings();
   loadMcpConnections();
