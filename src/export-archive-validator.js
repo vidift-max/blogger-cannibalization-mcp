@@ -53,7 +53,7 @@ function validateManifest(manifest) {
     'oauth_tokens', 'user_sessions', 'schema_migrations',
     'editorial_mcp_access_tokens', 'editorial_mcp_refresh_tokens',
     'editorial_mcp_authorization_codes', 'editorial_mcp_authorization_requests',
-    'editorial_mcp_clients'
+    'editorial_mcp_clients', 'oauth_pending_states'
   ];
   if (excludedCredentialTables.some(name => manifest.tables.includes(name))) {
     throw new Error('export_contains_excluded_table');
