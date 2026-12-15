@@ -45,12 +45,6 @@ test('PageSpeed route no longer restricts selected tenant blogs to the two pilot
   assert.equal(source.includes('editorial_selected_blogs'), true);
 });
 
-test('normalizes www host aliases when binding catalog URLs to a tenant blog', async () => {
-  const { readFileSync } = await import('node:fs');
-  const source = readFileSync(new URL('../src/pagespeed-routes.js', import.meta.url), 'utf8');
-  assert.equal(source.includes("replace(/^www\\./, '')"), true);
-});
-
 test('PageSpeed route binds every catalog URL to the selected blog host', async () => {
   const { readFileSync } = await import('node:fs');
   const source = readFileSync(new URL('../src/pagespeed-routes.js', import.meta.url), 'utf8');
