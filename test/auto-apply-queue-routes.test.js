@@ -103,7 +103,7 @@ test('cancel endpoint changes only the requesting user scheduled job', async () 
   });
   assert.match(updateSql, /user_id=\$2 AND status='scheduled'/);
   assert.match(updateSql, /cancelled_at=now\(\)/);
-  assert.deepEqual(updateValues, [91, 7]);
+  assert.deepEqual(updateValues, ['91', 7]);
 });
 
 test('cancel endpoint refuses jobs already claimed or owned by another user', async () => {
