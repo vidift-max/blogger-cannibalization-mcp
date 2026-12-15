@@ -125,6 +125,10 @@ export async function fetchPublicBlogHtml(blogUrl, dependencies = {}) {
       current = validatePublicBlogUrl(redirected);
       continue;
     }
+    if (Number(response.status) !== 200) throw new Error('blog_response_unavailable');
+    if (!/^text\\/html(?:\\s*;|$)/i.test(String(response.contentType || ''))) {
+      throw new Error('blog_response_not_html');
+    }
     const html = String(response.html || '');
     const bytes = Buffer.byteLength(html, 'utf8');
     if (!html || bytes > MAX_BYTES) throw new Error('blog_html_too_large_or_empty');
