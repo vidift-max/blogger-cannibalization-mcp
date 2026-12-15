@@ -7,6 +7,7 @@ import { validateLivePageIdentity } from '../src/page-identity.js';
 import { validatePageContentIdentity } from '../src/page-content-identity.js';
 
 const migration = readFileSync(new URL('../db/migrations/031_editorial_auto_apply_queue.sql', import.meta.url), 'utf8');
+const articleBackupStatusMigration = readFileSync(new URL('../db/migrations/037_post_backup_verification_failed.sql', import.meta.url), 'utf8');
 const queueSource = readFileSync(new URL('../src/auto-apply-queue.js', import.meta.url), 'utf8');
 const pageSource = readFileSync(new URL('../public/professional-audit.html', import.meta.url), 'utf8');
 const afSource = readFileSync(new URL('../public/page-corrections.html', import.meta.url), 'utf8');
@@ -218,4 +219,56 @@ test('article backup restoration requires Blogger write scope before remote upda
   assert.ok(start >= 0, 'article restore route must exist');
   assert.ok(restore.indexOf('bloggerWriteGrant') < restore.indexOf('updatePost('));
   assert.match(restore, /blogger_write_scope_required/);
+});
+
+
+test('article backup schema permits the processor verification_failed state after uncertain remote read-back', async () => {
+  assert.match(articleBackupStatusMigration, /'verification_failed'/);
+  const original = '<p>Original article</p>';
+  const proposed = '<p>Proposed article</p>';
+  const hashes = createProposalBackupIntegrityFields(original, proposed);
+  const job = { id: 101, user_id: 7, blog_id: 12, document_type: 'article',
+    document_id: 33, proposal_id: 44, original_html_sha256: hashes.previousHtmlSha256 };
+  const proposal = { ...hashes, previous_html: original, proposed_html: proposed,
+    integrity_version: 1, blogger_post_id: 'post-33', title: 'Test article',
+    url: 'https://example.com/test', local_updated_at: null, blogger_blog_id: 'blog-12' };
+  let dueReturned = false;
+  const claimStatements = [];
+  const claimClient = {
+    async query(sql) {
+      claimStatements.push(sql);
+      if (sql.includes('SELECT * FROM editorial_auto_apply_jobs')) {
+        if (dueReturned) return { rowCount: 0, rows: [] };
+        dueReturned = true; return { rowCount: 1, rows: [job] };
+      }
+      if (sql.includes('SELECT pb.*')) return { rowCount: 1, rows: [proposal] };
+      if (sql.includes('SELECT scopes FROM oauth_tokens')) return {
+        rowCount: 1, rows: [{ scopes: ['https://www.googleapis.com/auth/blogger'] }]
+      };
+      if (sql.includes("UPDATE post_backups SET status='applying'")) return { rowCount: 1, rows: [{ id: 44 }] };
+      return { rowCount: 1, rows: [] };
+    },
+    release() {}
+  };
+  const outerStatements = [];
+  let liveReads = 0;
+  const result = await processDueAutoApplyJobs({
+    pool: { async connect() { return claimClient; } },
+    query: async sql => { outerStatements.push(sql); return { rowCount: 1, rows: [] }; },
+    authForUser: async () => ({ userId: 7 }),
+    getPost: async () => {
+      liveReads += 1;
+      return {
+        id: 'post-33', title: 'Test article', url: 'https://example.com/test',
+        content: liveReads === 1 ? original : '<p>Unexpected remote content</p>'
+      };
+    },
+    updatePost: async () => {},
+    getPage: async () => null, updatePage: async () => {},
+    stripHtml: value => value, maxJobs: 1
+  });
+  assert.deepEqual(result, { claimed: 1, applied: 0, blocked: 0, failed: 0, uncertain: 1 });
+  assert.ok(outerStatements.some(sql => sql.includes("UPDATE post_backups SET status='verification_failed'")));
+  assert.ok(outerStatements.some(sql => sql.includes("failure_code='remote_verification_failed'")));
+  assert.equal(liveReads, 2);
 });
