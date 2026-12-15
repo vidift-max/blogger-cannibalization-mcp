@@ -6,7 +6,7 @@ import { inspectEncryptedSecret } from './oauth-diagnostics.js';
 import { router, currentUser, requireCsrf, authForUser } from './routes.js';
 import { handleEditorialMcp, handleReadOnlyEditorialFeed, getEditorialMcpConfig } from './editorial-mcp.js';
 import { refreshBloggerCatalog } from './routes.js';
-import { getPost, updatePost, getPage, updatePage } from './blogger.js';
+import { getPost, updatePost, getPage, updatePage, listBlogs } from './blogger.js';
 import { processDueAutoApplyJobs } from './auto-apply-processor.js';
 import { authorizeEditorialMcpRequest, editorialMcpUserId } from './editorial-mcp-auth.js';
 import { migrationControlRouter } from './migration-control.js';
@@ -20,7 +20,6 @@ import { buildEditorialMcpMetadata } from './editorial-mcp-oauth-metadata.js';
 import { query as dbQuery } from './db.js';
 import { createBloggerPublicSnapshotRouter } from './blogger-public-snapshot-routes.js';
 import { createBloggerBackupCoverageRouter } from './blogger-backup-coverage-routes.js';
-import { listBlogs } from './blogger.js';
 
 const app = express();
 app.disable('x-powered-by');
