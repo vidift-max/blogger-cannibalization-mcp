@@ -56,7 +56,7 @@ import { mergeOAuthScopes, hasBloggerReadScope, hasBloggerWriteScope } from './b
 import { createBloggerWriteOAuthState, verifyBloggerWriteOAuthState } from './blogger-oauth-state.js';
 
 export const router = express.Router();
-router.use('/auto-apply', createAutoApplyQueueRouter({ query, currentUser, requireCsrf }));
+router.use('/auto-apply', createAutoApplyQueueRouter({ query, pool, currentUser, requireCsrf }));
 
 const SESSION_MS = 14 * 24 * 60 * 60 * 1000;
 
