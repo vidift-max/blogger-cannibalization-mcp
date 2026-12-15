@@ -38,7 +38,7 @@ test('rejects missing or invalid production database URLs', () => {
 
 test('legacy export PostgreSQL pool uses the same production TLS normalization', async () => {
   const source = await readFile(new URL('../src/data-export.js', import.meta.url), 'utf8');
-  assert.match(source, /import \\{ buildDatabaseConnectionString \\} from '\\.\\/database-connection\\.js'/);
+  assert.match(source, /import \{ buildDatabaseConnectionString \} from '\.\/database-connection\.js'/);
   assert.match(source, /buildDatabaseConnectionString/);
   assert.match(source, /process\.env\.LEGACY_DATABASE_URL/);
   assert.doesNotMatch(source, /rejectUnauthorized:\s*false/);
