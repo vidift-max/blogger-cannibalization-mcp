@@ -38,7 +38,10 @@ export function aggregatePageSpeedReports(entries) {
     if (!url || !strategy) continue;
     const actions = Array.isArray(report.remediationPlan?.actions)
       ? report.remediationPlan.actions
-      : [...(report.opportunities || []), ...(report.diagnostics || [])];
+      : [
+          ...(Array.isArray(report.opportunities) ? report.opportunities : []),
+          ...(Array.isArray(report.diagnostics) ? report.diagnostics : [])
+        ];
     const seenInReport = new Set();
     for (const finding of actions) {
       const id = String(finding?.id || '').trim();
