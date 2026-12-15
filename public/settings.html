@@ -77,6 +77,14 @@ Permitir conexão de plataformas de IA
 <a class="tile" style="display:inline-block;font-weight:700" href="/internal/data-export/download">Criar e baixar backup verificado</a>
 <p class="muted">O status final e a validação aparecem antes do início do download. Não aplique migrações até ter baixado e guardado uma cópia recente.</p>
 </section>
+<section class="card" id="bloggerBackupCoverage">
+<h2>Conferir cobertura dos blogs no backup</h2>
+<p class="muted">Consulta somente a quantidade atual de artigos e páginas diretamente na API do Blogger para cada blog conectado. Não baixa o conteúdo, não sincroniza o catálogo local e não altera nada no Blogger.</p>
+<p class="warning" role="note">A auditoria do arquivo de 03/12/2026 encontrou o Vitanique sem arquivos de artigos ou páginas. Esse backup não deve ser tratado como completo até uma nova comparação.</p>
+<button id="runBloggerCoverage" type="button">Conferir artigos e páginas no Blogger</button>
+<p id="bloggerCoverageStatus" class="muted" role="status" aria-live="polite">A consulta só começa quando você tocar no botão.</p>
+<div id="bloggerCoverageResults" aria-live="polite"></div>
+</section>
 <section class="card" id="migrationCard">
 <h2>Atualização estrutural segura</h2>
 <p class="muted">Verifica e aplica, quando necessário, as estruturas internas das propostas, integrações e da biblioteca editorial. Inclui a migração 018 para armazenar HTML e arquivos técnicos legados dos rascunhos e a migração 019 para a biblioteca global versionada de CSS/JavaScript do usuário, organizada por blog. Inclui também o perfil global do Blogger ativo (migração 032) e o histórico de alertas com verificação e reabertura (migração 033). Backups antigos permanecem como não verificados: o sistema não calcula hashes retroativos que poderiam mascarar corrupção. A operação só aparece para a conta autorizada e exige confirmação explícita. Nenhum artigo, página ou tema do Blogger é alterado ou publicado.</p>
