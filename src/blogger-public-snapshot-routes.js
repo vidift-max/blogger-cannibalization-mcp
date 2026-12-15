@@ -55,9 +55,9 @@ export function createBloggerPublicSnapshotRouter({ currentUser, fetchHtml = fet
     } catch (error) {
       const known = new Map([
         ['blog_url_invalid',400],['blog_url_not_allowed',400],['blog_host_not_public',400],
-        ['blog_response_not_html',415],['blog_response_unavailable',502],
+        ['blog_response_not_html',415],['blog_response_unavailable',502],['blog_dns_resolution_failed',502],
         ['blog_html_too_large',413],['blog_html_too_large_or_empty',413],
-        ['blog_fetch_timeout',504],['blog_redirect_limit',502]
+        ['blog_fetch_timeout',504],['blog_redirect_limit',502],['blog_snapshot_rate_limited',429]
       ]);
       if (known.has(error?.message)) return res.status(known.get(error.message)).json({ error: error.message });
       next(error);
