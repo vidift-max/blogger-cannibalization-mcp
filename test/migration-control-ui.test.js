@@ -118,6 +118,10 @@ test('migration execution requires server-validated safety acknowledgements, not
   assert.ok(route.includes('confirmations.restoreVerified !== true'));
   assert.ok(route.includes('confirmations.bloggerCoverageVerified !== true'));
   assert.ok(route.includes('confirmations.exportReconciled !== true'));
+  assert.ok(route.includes("'bloggerCoverageVerified', 'exportReconciled'"));
+  assert.ok(migrationPage.includes('cinco conferências de segurança'));
+  assert.ok(migrationPage.includes('todos os blogs'));
+  assert.ok(migrationPage.includes('export reconciliado'));
   assert.ok(migrationPage.includes('bloggerCoverageVerified:document.getElementById'));
   assert.ok(migrationPage.includes('exportReconciled:document.getElementById'));
   assert.ok(route.includes("error: 'migration_safety_confirmations_required'"));
@@ -172,4 +176,10 @@ test('settings offers a manual read-only remote Blogger coverage check and rende
   assert.ok(settingsScript.includes('heading.textContent'));
   assert.ok(settingsScript.includes('detail.textContent'));
   assert.ok(settingsScript.includes('Nenhum conteúdo foi baixado, salvo ou sincronizado.'));
+});
+
+test('database backup description explicitly distinguishes local database export from Blogger content and theme exports', () => {
+  assert.ok(settings.includes('banco de dados interno'));
+  assert.ok(settings.includes('não é um pacote de exportação integral dos artigos e páginas publicados no Blogger'));
+  assert.ok(settings.includes('nem do XML do tema'));
 });
