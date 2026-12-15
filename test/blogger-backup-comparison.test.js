@@ -108,3 +108,18 @@ test('does not report missing documents when the current export or blog manifest
   assert.equal(articles.currentCoverage, 'incomplete');
   assert.equal(result.totals.articles.incompleteCurrentBlogs, 1);
 });
+
+test('reports missing records only when both the blog and the global current manifest are complete', () => {
+  const oldBlogs = [{ bloggerBlogId: '606', articles: [{ id: '1' }, { id: '2' }], pages: [] }];
+  const currentBlogs = [{ bloggerBlogId: '606', complete: true, articles: [{ id: '1' }], pages: [] }];
+  const incompleteManifest = compareBloggerBackupRecords({
+    oldBlogs, currentBlogs, currentManifestComplete: false
+  });
+  assert.deepEqual(incompleteManifest.blogs[0].articles.missing, []);
+  assert.equal(incompleteManifest.blogs[0].articles.currentCoverage, 'incomplete');
+  const completeManifest = compareBloggerBackupRecords({
+    oldBlogs, currentBlogs, currentManifestComplete: true
+  });
+  assert.deepEqual(completeManifest.blogs[0].articles.missing, ['2']);
+  assert.equal(completeManifest.blogs[0].articles.currentCoverage, 'present');
+});
