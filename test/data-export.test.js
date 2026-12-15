@@ -17,8 +17,7 @@ test('database export scopes every table to the authenticated owner', () => {
   for (const table of ['blogs', 'posts', 'pages', 'post_backups', 'analysis_runs', 'sync_runs', 'audit_events', 'correction_batches']) {
     assert.ok(source.includes(`${table}: 'SELECT * FROM ${table} WHERE user_id=$1 AND id>$2`), `${table} query must be owner-scoped`);
   }
-  assert.ok(source.includes('JOIN correction_batches batch ON batch.id=item.batch_id'));
-  assert.ok(source.includes('WHERE batch.user_id=$1 AND item.id>$2'));
+  assert.ok(source.includes("correction_batch_items: 'SELECT * FROM correction_batch_items WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3'"));
 });
 
 test('database export excludes credentials and uses a consistent read-only snapshot', () => {
@@ -69,11 +68,11 @@ test('export query map covers every user-owned application table from all migrat
   assert.ok(source.includes('export_unmapped_application_tables'));
   for (const table of expected) {
     if (['editorial_blog_profiles', 'editorial_mcp_user_settings', 'editorial_selected_blogs', 'indexing_recovery_settings'].includes(table)) {
-      assert.match(source, new RegExp(table + ': \'SELECT \\* FROM ' + table + ' WHERE user_id=\\$1 ORDER BY'));
+      assert.ok(source.includes(table + ": 'SELECT * FROM " + table + ' WHERE user_id=$1 ORDER BY'), table + ' must be owner-scoped and offset-paginated');
     } else if (table === 'app_users') {
-      assert.match(source, /app_users: 'SELECT \\* FROM app_users WHERE id=\\$1 AND id>\\$2 ORDER BY id LIMIT \\$3'/);
+      assert.ok(source.includes("app_users: 'SELECT * FROM app_users WHERE id=$1 AND id>$2 ORDER BY id LIMIT $3'"));
     } else {
-      assert.match(source, new RegExp(table + ': \'SELECT \\* FROM ' + table + ' WHERE user_id=\\$1 AND id>\\$2 ORDER BY id LIMIT \\$3\''));
+      assert.ok(source.includes(table + ": 'SELECT * FROM " + table + ' WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3\''), table + ' must be owner-scoped and id-paginated');
     }
   }
 });
