@@ -54,7 +54,15 @@ test('Blogger content export downloads a separate per-blog ZIP with complete man
   assert.ok(route.includes('30 * 60 * 1000'));
   assert.ok(route.includes('blogger_backup_size_limit'));
   assert.ok(route.includes('blogger_backup_archive_limit'));
+  assert.ok(route.includes('exportsInProgress'));
+  assert.ok(route.includes('blogger_backup_already_in_progress'));
+  assert.ok(route.includes('exportLockAcquired'));
+  assert.ok(route.includes('finally {'));
+  assert.ok(route.includes("import archiver from 'archiver'"));
+  assert.ok(route.includes("archiver('zip', { zlib: { level: 1 } })"));
   assert.ok(route.includes('await finished(res)'));
+  const coverageOnly = route.slice(0, route.indexOf("router.get('/integrations/blogger/backup-export'"));
+  assert.ok(!coverageOnly.includes('lastExportAttempt.set'));
   assert.ok(route.includes('totalApiPages >= 100'));
   assert.ok(route.includes('totalDocuments > 20000'));
   assert.ok(route.includes('blogger_backup_document_size_limit'));
@@ -70,4 +78,21 @@ test('Blogger content export downloads a separate per-blog ZIP with complete man
   assert.ok(blogger.includes('maxResults: 500'));
   assert.ok(page.includes('id="downloadBloggerContentBackup"'));
   assert.ok(script.includes("window.location.assign('/api/integrations/blogger/backup-export')"));
+});
+
+test('Archiver factory used by the Blogger export produces a ZIP stream', async () => {
+  const archiver = (await import('archiver')).default;
+  const archive = archiver('zip', { zlib: { level: 1 } });
+  const chunks = [];
+  archive.on('data', chunk => chunks.push(chunk));
+  const done = new Promise((resolve, reject) => {
+    archive.once('end', resolve);
+    archive.once('error', reject);
+  });
+  archive.append('validacao de arquivo', { name: 'check.txt' });
+  await archive.finalize();
+  await done;
+  const output = Buffer.concat(chunks);
+  assert.ok(output.length > 22);
+  assert.equal(output.readUInt32LE(0), 0x04034b50);
 });
