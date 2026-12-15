@@ -26,12 +26,15 @@ export function createBloggerBackupCoverageRouter({
         res.setHeader('Retry-After', String(Math.ceil((5 * 60 * 1000 - (currentTime - previous)) / 1000)));
         return res.status(429).json({ error: 'backup_coverage_rate_limited' });
       }
-      lastAttempt.set(userId, currentTime);
-      if (lastAttempt.size > 5000) {
+      if (lastAttempt.size >= 5000) {
         for (const [key, timestamp] of lastAttempt) {
           if (currentTime - timestamp >= 5 * 60 * 1000) lastAttempt.delete(key);
         }
       }
+      if (lastAttempt.size >= 5000) {
+        return res.status(503).json({ error: 'backup_coverage_capacity_reached' });
+      }
+      lastAttempt.set(userId, currentTime);
 
       const auth = await authForUser(req.user.id);
       const blogs = await listBlogs(auth);
