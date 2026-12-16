@@ -12,11 +12,13 @@ test('Blogger theme guide explains how to download and upload the theme backup',
   assert.match(html, /support\.google\.com\/blogger\/answer\/41387/);
 });
 
-test('Blogger theme guide explains how to copy HTML without displaying source code', () => {
+test('Blogger theme guide provides a direct HTML paste box and background analysis', () => {
   assert.match(html, /Editar HTML/);
   assert.match(html, /Selecionar tudo/);
-  assert.match(html, /id="pasteThemeHtml"/);
-  assert.match(html, /navigator\.clipboard\.readText\(\)/);
+  assert.match(html, /id="themeHtmlPasteInput"/);
+  assert.match(html, /id="analyzePastedThemeHtml"/);
+  assert.match(html, /source\.value=pasted/);
+  assert.doesNotMatch(html, /navigator\.clipboard\.readText\(\)/);
   assert.match(html, /themeXmlInput[^>]*hidden/);
 });
 
