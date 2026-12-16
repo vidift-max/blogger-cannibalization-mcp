@@ -71,7 +71,8 @@ Nenhum conteúdo será alterado sem aprovação.
   Conectar com Google
 </a>
 <p id="authStatus" class="status error" role="status" aria-live="polite" hidden></p>
-<p class="muted" style="font-size:13px">Para manter a sessão, conclua o login e continue usando a plataforma no mesmo navegador. Se o Google abrir o Chrome, continue nele; a sessão do Chrome não é compartilhada com o navegador interno do ChatGPT.</p>
+<a class="btn" id="openPlatformInChrome" href="/" hidden>Abrir plataforma no Chrome</a>
+<p class="muted" style="font-size:13px">Para manter a sessão, abra a plataforma e conclua o login no mesmo navegador. No Android, prefira abrir a plataforma no Chrome antes de conectar o Google. O Chrome e o navegador interno do ChatGPT não compartilham cookies.</p>
 
 </section>
 
@@ -189,6 +190,14 @@ function esc(s){
     }[c])
   );
 
+}
+
+function configureChromeLaunch(){
+  const link=document.querySelector('#openPlatformInChrome');
+  if(!link || !/Android/i.test(navigator.userAgent)) return;
+  const target=new URL('/',window.location.origin);
+  link.href='intent://'+target.host+'/#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url='+encodeURIComponent(target.href)+';end';
+  link.hidden=false;
 }
 
 
@@ -389,6 +398,7 @@ document.querySelector('#logout').onclick=async()=>{
 };
 
 
+configureChromeLaunch();
 init();
 
 </script>
