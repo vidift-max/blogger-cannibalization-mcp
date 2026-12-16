@@ -50,7 +50,8 @@ const EXCLUDED_EXPORT_TABLES = new Set([
 
 const KEYLESS_EXPORT_TABLES = new Set([
   'editorial_blog_profiles', 'editorial_mcp_user_settings',
-  'editorial_selected_blogs', 'indexing_recovery_settings'
+  'editorial_selected_blogs', 'indexing_recovery_settings',
+  'guided_layout_captures', 'guided_layout_mission_progress'
 ]);
 
 const EXPORT_QUERIES = {
@@ -77,6 +78,8 @@ const EXPORT_QUERIES = {
   editorial_research_sessions: 'SELECT * FROM editorial_research_sessions WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
   editorial_selected_blogs: 'SELECT * FROM editorial_selected_blogs WHERE user_id=$1 ORDER BY blog_id LIMIT $2 OFFSET $3',
   ga4_pageview_cache: 'SELECT * FROM ga4_pageview_cache WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
+  guided_layout_captures: 'SELECT * FROM guided_layout_captures WHERE user_id=$1 ORDER BY created_at,id LIMIT $2 OFFSET $3',
+  guided_layout_mission_progress: 'SELECT * FROM guided_layout_mission_progress WHERE user_id=$1 ORDER BY blog_id,mission_id LIMIT $2 OFFSET $3',
   indexing_recovery_runs: 'SELECT * FROM indexing_recovery_runs WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
   indexing_recovery_settings: 'SELECT * FROM indexing_recovery_settings WHERE user_id=$1 ORDER BY blog_id LIMIT $2 OFFSET $3',
   indexing_remediation_actions: 'SELECT * FROM indexing_remediation_actions WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',

@@ -71,7 +71,7 @@ test('export query map covers every user-owned application table from all migrat
   assert.deepEqual(queryKeys, expected);
   assert.ok(source.includes('export_unmapped_application_tables'));
   for (const table of expected) {
-    if (['editorial_blog_profiles', 'editorial_mcp_user_settings', 'editorial_selected_blogs', 'indexing_recovery_settings'].includes(table)) {
+    if (['editorial_blog_profiles', 'editorial_mcp_user_settings', 'editorial_selected_blogs', 'indexing_recovery_settings', 'guided_layout_captures', 'guided_layout_mission_progress'].includes(table)) {
       assert.ok(source.includes(table + ": 'SELECT * FROM " + table + ' WHERE user_id=$1 ORDER BY'), table + ' must be owner-scoped and offset-paginated');
     } else if (table === 'app_users') {
       assert.ok(source.includes("app_users: 'SELECT * FROM app_users WHERE id=$1 AND id>$2 ORDER BY id LIMIT $3'"));

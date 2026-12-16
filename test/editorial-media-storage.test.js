@@ -4,7 +4,10 @@ import {
   getEditorialMediaStorageConfig,
   editorialMediaPublicUrl,
   signEditorialMediaRequest,
-  putEditorialMediaObject
+  putEditorialMediaObject,
+  getEditorialPrivateCaptureStorageConfig,
+  putPrivateEditorialCaptureObject,
+  getPrivateEditorialCaptureObject
 } from '../src/editorial-media-storage.js';
 
 const env = {
@@ -90,5 +93,96 @@ test('upload adapter fails closed when storage is missing or R2 rejects the writ
       fetchImpl: async () => new Response(null, { status: 403 })
     }),
     /editorial_media_storage_upload_failed/
+  );
+});
+
+test('private capture storage does not require a public media domain', () => {
+  const config = getEditorialPrivateCaptureStorageConfig({
+    GUIDED_CAPTURE_R2_ACCOUNT_ID: 'a'.repeat(32),
+    GUIDED_CAPTURE_R2_BUCKET: 'private-captures',
+    GUIDED_CAPTURE_R2_ACCESS_KEY_ID: 'private-access',
+    GUIDED_CAPTURE_R2_SECRET_ACCESS_KEY: 's'.repeat(40),
+    GUIDED_CAPTURE_R2_PRIVATE_BUCKET_CONFIRMED: 'true'
+  });
+  assert.ok(config);
+  assert.equal(config.publicBaseUrl, null);
+  assert.equal(getEditorialPrivateCaptureStorageConfig({}), null);
+});
+
+test('private capture upload signs no-store policy and never returns a public URL', async () => {
+  const config = getEditorialPrivateCaptureStorageConfig({
+    GUIDED_CAPTURE_R2_ACCOUNT_ID: 'a'.repeat(32),
+    GUIDED_CAPTURE_R2_BUCKET: 'private-captures',
+    GUIDED_CAPTURE_R2_ACCESS_KEY_ID: 'private-access',
+    GUIDED_CAPTURE_R2_SECRET_ACCESS_KEY: 's'.repeat(40),
+    GUIDED_CAPTURE_R2_PRIVATE_BUCKET_CONFIRMED: 'true'
+  });
+  let request;
+  const result = await putPrivateEditorialCaptureObject({
+    config,
+    objectKey: 'users/12/blogs/7/layout-captures/abc.webp',
+    contentType: 'image/webp',
+    body: Buffer.from('private-image'),
+    now: new Date('2026-12-16T12:00:00.000Z'),
+    fetchImpl: async (url, options) => {
+      request = { url, options };
+      return new Response(null, { status: 200, headers: { etag: '"private"' } });
+    }
+  });
+  assert.equal(request.options.method, 'PUT');
+  assert.equal(request.options.headers['cache-control'], 'private, no-store');
+  assert.equal(result.objectKey, 'users/12/blogs/7/layout-captures/abc.webp');
+  assert.equal(Object.hasOwn(result, 'publicUrl'), false);
+});
+
+test('private capture download uses authenticated signed GET and returns bytes', async () => {
+  const config = getEditorialPrivateCaptureStorageConfig({
+    GUIDED_CAPTURE_R2_ACCOUNT_ID: 'a'.repeat(32),
+    GUIDED_CAPTURE_R2_BUCKET: 'private-captures',
+    GUIDED_CAPTURE_R2_ACCESS_KEY_ID: 'private-access',
+    GUIDED_CAPTURE_R2_SECRET_ACCESS_KEY: 's'.repeat(40),
+    GUIDED_CAPTURE_R2_PRIVATE_BUCKET_CONFIRMED: 'true'
+  });
+  let request;
+  const object = await getPrivateEditorialCaptureObject({
+    config,
+    objectKey: 'users/12/blogs/7/layout-captures/abc.webp',
+    now: new Date('2026-12-16T12:00:00.000Z'),
+    fetchImpl: async (url, options) => {
+      request = { url, options };
+      return new Response(Buffer.from('private-image'), { status: 200, headers: { 'content-type': 'image/webp' } });
+    }
+  });
+  assert.equal(request.options.method, 'GET');
+  assert.equal(request.options.headers['cache-control'], 'private, no-store');
+  assert.equal(object.body.toString(), 'private-image');
+  assert.equal(object.contentType, 'image/webp');
+});
+
+test('private capture object adapter enforces the five-megabyte limit on writes and reads', async () => {
+  const config = getEditorialPrivateCaptureStorageConfig({
+    GUIDED_CAPTURE_R2_ACCOUNT_ID: 'a'.repeat(32),
+    GUIDED_CAPTURE_R2_BUCKET: 'private-captures',
+    GUIDED_CAPTURE_R2_ACCESS_KEY_ID: 'private-access',
+    GUIDED_CAPTURE_R2_SECRET_ACCESS_KEY: 's'.repeat(40),
+    GUIDED_CAPTURE_R2_PRIVATE_BUCKET_CONFIRMED: 'true'
+  });
+  await assert.rejects(
+    putPrivateEditorialCaptureObject({
+      config,
+      objectKey: 'users/12/blogs/7/layout-captures/large.webp',
+      contentType: 'image/webp',
+      body: Buffer.alloc(5 * 1024 * 1024 + 1),
+      fetchImpl: async () => { throw new Error('must_not_fetch'); }
+    }),
+    /editorial_capture_body_too_large/
+  );
+  await assert.rejects(
+    getPrivateEditorialCaptureObject({
+      config,
+      objectKey: 'users/12/blogs/7/layout-captures/large.webp',
+      fetchImpl: async () => new Response(Buffer.alloc(5 * 1024 * 1024 + 1), { status: 200 })
+    }),
+    /editorial_capture_object_too_large/
   );
 });

@@ -16,7 +16,8 @@ test('capture missions have a hard maximum of six images and explicit user confi
   assert.match(capture, /MAX_PER_MISSION = 6/);
   assert.match(html, /data-mission-confirm/);
   assert.match(html, /data-confirm-mission disabled/);
-  assert.match(capture, /confirmButton\.disabled = !confirmBox\.checked/);
+  assert.match(capture, /const ready = Boolean\(confirmBox\.checked && pending\.length && reviewed\)/);
+  assert.match(capture, /confirmBox\.addEventListener\('change', updateConfirmAvailability\)/);
   assert.match(capture, /if \(!confirmBox\.checked\) return/);
 });
 
@@ -64,4 +65,45 @@ test('reopened sessions do not count progress from a different XML structure', (
   assert.match(capture, /savedProgress\?\.architectureKey === architectureKey/);
   assert.match(capture, /missionIndex = Math\.max\(0, Math\.min\(missions\.length/);
   assert.match(capture, /for \(const item of savedCaptures\) if \(item\.digest\) seenDigests\.add/);
+});
+
+test('guided capture requires a user visual comparison for every XML section or widget', () => {
+  assert.match(html, /data-visual-evidence/);
+  assert.match(capture, /renderVisualEvidence\(mission\)/);
+  assert.match(capture, /Aparece na captura/);
+  assert.match(capture, /Não aparece na captura/);
+  assert.match(capture, /Não consegui confirmar/);
+  assert.match(capture, /reviewComplete/);
+  assert.match(capture, /Antes de confirmar, marque o resultado visual/);
+});
+
+test('visual evidence is persisted with mission progress and included in the written guide', () => {
+  assert.match(capture, /evidenceByMission/);
+  assert.match(capture, /evidenceByMission,\s*nextIndex/);
+  assert.match(capture, /buildWrittenGuide\(architecture, missions, category, summary, evidenceByMission\)/);
+  assert.match(capture, /conferência visual=/);
+  assert.match(capture, /não localizada na captura/);
+  assert.match(capture, /não altere o XML por tentativa/);
+});
+
+test('visual checklist is explicitly user-reviewed and not represented as automated AI image recognition', () => {
+  assert.match(capture, /Esta conferência é feita por você/);
+  assert.match(capture, /não é uma decisão automática por IA/);
+});
+
+test('capture optimization rejects almost blank white or black images before saving and uses compressed WebP', () => {
+  assert.match(capture, /getImageData\(0, 0, canvas\.width, canvas\.height\)/);
+  assert.match(capture, /variance < 1\.4/);
+  assert.match(capture, /tela praticamente branca ou preta/);
+  assert.match(capture, /'image\/webp', 0\.84/);
+});
+
+test('written guide gives precise safe activation and visibility steps using XML and visual evidence', () => {
+  assert.match(capture, /Blogger abra Layout/);
+  assert.match(capture, /habilite-a → Salvar/);
+  assert.match(capture, /XML declara o Gadget visível/);
+  assert.match(capture, /XML declara visible=false/);
+  assert.match(capture, /mobile=no/);
+  assert.match(capture, /Gadget como bloqueado/);
+  assert.match(capture, /não exclua o Gadget como atalho/);
 });

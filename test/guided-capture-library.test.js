@@ -27,10 +27,11 @@ test('user can explicitly download or delete an individual saved capture', () =>
   assert.match(library, /window\.confirm\(/);
 });
 
-test('gallery clearly discloses local-only storage and does not upload images', () => {
+test('gallery discloses local storage and never uploads images without explicit consent', () => {
   assert.match(html, /ficam guardadas neste navegador e neste tablet/);
   assert.match(library, /não foram enviadas para um servidor/);
-  assert.doesNotMatch(library, /fetch\s*\(/);
+  assert.match(library, /centralButton\?\.addEventListener\('click', \(\) => syncLocalToCentral/);
+  assert.match(library, /window\.confirm\('Enviar '/);
   assert.doesNotMatch(library, /XMLHttpRequest/);
 });
 

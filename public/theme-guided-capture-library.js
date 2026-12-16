@@ -104,11 +104,134 @@ function renderLibrary(root, captures, status) {
   }
 }
 
+function csrfToken() {
+  const item = document.cookie.split('; ').find(value => value.startsWith('csrf='));
+  return item ? decodeURIComponent(item.slice(5)) : '';
+}
+
+async function apiJson(url, options = {}) {
+  const headers = { ...(options.headers || {}) };
+  if (options.method && options.method !== 'GET') headers['x-csrf-token'] = csrfToken();
+  if (options.body && !(options.body instanceof FormData)) headers['content-type'] = 'application/json';
+  const response = await fetch(url, { credentials: 'same-origin', cache: 'no-store', ...options, headers });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || data.message || 'Falha na operação da galeria central.');
+  return data;
+}
+
+function blockerMessage(blockers = []) {
+  const labels = {
+    migration_038_not_applied: 'a atualização segura do banco ainda não foi aplicada',
+    private_object_storage_not_configured: 'o armazenamento privado ainda não está configurado'
+  };
+  return blockers.map(item => labels[item] || item).join('; ') || 'serviço indisponível';
+}
+
+async function loadCentralGallery(root, blogId, status) {
+  const list = root.querySelector('[data-central-capture-list]');
+  list.replaceChildren();
+  const data = await apiJson('/api/editorial/media/guided-captures?blogId=' + encodeURIComponent(blogId));
+  for (const item of data.captures || []) {
+    const card = document.createElement('article');
+    card.className = 'saved-capture-item';
+    const image = document.createElement('img');
+    image.src = '/api/editorial/media/guided-captures/' + encodeURIComponent(item.id) + '/content';
+    image.alt = 'Captura privada: ' + item.mission_title;
+    image.loading = 'lazy';
+    const details = document.createElement('div');
+    const title = document.createElement('strong');
+    title.textContent = item.mission_title + ' · captura ' + item.capture_order;
+    const meta = document.createElement('p');
+    meta.textContent = new Date(item.created_at).toLocaleString() + ' · ' + Math.round(item.byte_size / 1024) + ' KB';
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'button danger';
+    remove.textContent = 'Excluir da galeria central';
+    remove.addEventListener('click', async () => {
+      if (!window.confirm('Excluir permanentemente esta captura da galeria central privada?')) return;
+      remove.disabled = true;
+      try {
+        const deletion = await apiJson('/api/editorial/media/guided-captures/' + encodeURIComponent(item.id), { method: 'DELETE' });
+        status.textContent = deletion.missionProgressReset
+          ? 'Captura central excluída e progresso central reiniciado. A cópia local deste tablet permanece guardada.'
+          : 'Captura excluída da galeria central.';
+        await loadCentralGallery(root, blogId, status);
+      } catch (error) {
+        remove.disabled = false;
+        status.textContent = error.message;
+      }
+    });
+    details.append(title, meta, remove);
+    card.append(image, details);
+    list.append(card);
+  }
+  if (!(data.captures || []).length) list.textContent = 'Nenhuma captura foi enviada para a galeria central deste blog.';
+  return data;
+}
+
+async function syncLocalToCentral(root, blogId, status, button) {
+  button.disabled = true;
+  try {
+    const readiness = await apiJson('/api/editorial/media/guided-captures/readiness');
+    if (!readiness.ready) {
+      status.textContent = 'Armazenamento central ainda indisponível: ' + blockerMessage(readiness.blockers) + '. As capturas continuam guardadas localmente.';
+      return;
+    }
+    const captures = await readCaptures(blogId);
+    const eligible = captures.filter(item => item.architectureFingerprint && item.evidence && item.missionNextIndex);
+    if (!eligible.length) {
+      status.textContent = 'Não há capturas novas com conferência visual aprovada para enviar. Refaça e confirme uma missão para gerar evidências compatíveis.';
+      return;
+    }
+    if (!window.confirm('Enviar ' + eligible.length + ' captura(s) deste blog para a galeria central PRIVADA? As imagens mostram o painel do Blogger e só poderão ser vistas por esta conta autenticada. O envio usará o armazenamento configurado pela plataforma.')) return;
+    const progressByMission = new Map();
+    let sent = 0;
+    for (const item of eligible) {
+      const form = new FormData();
+      form.append('file', item.blob, 'layout-' + item.order + '.webp');
+      form.append('blogId', String(blogId));
+      form.append('missionId', item.missionId);
+      form.append('missionTitle', item.missionTitle || 'Área do Layout');
+      form.append('order', String(item.order));
+      form.append('architectureFingerprint', item.architectureFingerprint);
+      form.append('evidence', JSON.stringify(item.evidence));
+      try {
+        await apiJson('/api/editorial/media/guided-captures', { method: 'POST', body: form });
+        sent++;
+      } catch (error) {
+        if (!/duplicate/i.test(error.message)) throw error;
+      }
+      progressByMission.set(item.missionId, item);
+      status.textContent = 'Enviando capturas privadas… ' + sent + ' de ' + eligible.length;
+    }
+    for (const [missionId, item] of progressByMission) {
+      await apiJson('/api/editorial/media/guided-captures/progress', {
+        method: 'PUT',
+        body: JSON.stringify({
+          blogId: String(blogId),
+          missionId,
+          architectureFingerprint: item.architectureFingerprint,
+          evidence: item.evidence,
+          nextIndex: item.missionNextIndex
+        })
+      });
+    }
+    status.textContent = sent + ' captura(s) sincronizada(s) com a galeria central privada.';
+    await loadCentralGallery(root, blogId, status);
+  } catch (error) {
+    status.textContent = 'Não foi possível sincronizar as capturas: ' + error.message + '. As cópias locais não foram apagadas.';
+  } finally {
+    button.disabled = false;
+  }
+}
+
 function initCaptureLibrary() {
   const root = document.getElementById('guidedCaptureLibrary');
   if (!root) return;
   const status = root.querySelector('[data-saved-capture-status]');
   const refresh = root.querySelector('[data-refresh-saved-captures]');
+  const centralStatus = root.querySelector('[data-central-capture-status]');
+  const centralButton = root.querySelector('[data-sync-central-captures]');
   const load = async () => {
     const blogId = String(window.__selectedBloggerBlogId || '');
     if (!blogId) {
@@ -121,10 +244,24 @@ function initCaptureLibrary() {
       const captures = await readCaptures(blogId);
       renderLibrary(root, captures, status);
       status.textContent = 'Galeria local atualizada. As imagens permanecem neste navegador e não foram enviadas para um servidor.';
+      if (centralStatus && centralButton) {
+        try {
+          const readiness = await apiJson('/api/editorial/media/guided-captures/readiness');
+          centralButton.disabled = !readiness.ready;
+          centralStatus.textContent = readiness.ready
+            ? 'Armazenamento central privado disponível. O envio só ocorre quando você tocar no botão e confirmar.'
+            : 'Modo local: ' + blockerMessage(readiness.blockers) + '. Nenhuma imagem foi enviada.';
+          if (readiness.ready) await loadCentralGallery(root, blogId, centralStatus);
+        } catch {
+          centralButton.disabled = true;
+          centralStatus.textContent = 'Não foi possível verificar a galeria central. As capturas continuam somente neste navegador.';
+        }
+      }
     } catch {
       status.textContent = 'Não foi possível abrir a galeria local. Verifique se o navegador permite armazenamento neste site.';
     }
   };
+  centralButton?.addEventListener('click', () => syncLocalToCentral(root, String(window.__selectedBloggerBlogId || ''), centralStatus, centralButton));
   refresh?.addEventListener('click', load);
   root.addEventListener('guided-capture-library:changed', load);
   window.addEventListener('blogger:selected-blog-changed', load);

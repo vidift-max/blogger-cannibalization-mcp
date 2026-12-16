@@ -27,12 +27,21 @@ function classify(section) {
 function makeMissions(architecture) {
   const missions = [{ id: 'layout-overview', role: 'overview', title: 'Layout completo', sections: architecture.sections }];
   const groups = new Map();
+  let sectionIndex = 0;
   for (const section of architecture.sections) {
     const role = classify(section);
     if (role === 'other') {
-      missions.push({ id: 'section-' + section.id, role, title: section.name || 'Outra seção', sections: [section] });
+      const safeId = String(section.id || 'section').replace(/[^a-zA-Z0-9_-]/g, '-').replace(/-+/g, '-').slice(0, 80);
+      missions.push({
+        id: 'section-' + sectionIndex + '-' + safeId,
+        role,
+        title: String(section.name || 'Outra seção').slice(0, 180),
+        sections: [section]
+      });
+      sectionIndex++;
       continue;
     }
+    sectionIndex++;
     if (!groups.has(role)) groups.set(role, []);
     groups.get(role).push(section);
   }
@@ -95,10 +104,12 @@ async function readApprovedCaptures(blogId) {
   }
 }
 
-function architectureFingerprint(architecture) {
-  return architecture.sections.map(section =>
+async function architectureFingerprint(architecture) {
+  const stable = architecture.sections.map(section =>
     [section.id, section.name, (section.widgets || []).map(widget => widget.id).join(',')].join(':')
   ).join('|');
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(stable));
+  return [...new Uint8Array(digest)].map(value => value.toString(16).padStart(2, '0')).join('');
 }
 
 async function imageDigest(blob) {
@@ -132,11 +143,27 @@ async function toWebP(blob) {
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(width * scale);
   canvas.height = Math.round(height * scale);
-  const context = canvas.getContext('2d', { alpha: false });
+  const context = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
   context.drawImage(image, 0, 0, canvas.width, canvas.height);
   image.close?.();
+  const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+  const sampleStep = Math.max(4, Math.floor(pixels.length / (4096 * 4)) * 4);
+  let sampleCount = 0;
+  let luminanceSum = 0;
+  let luminanceSquared = 0;
+  for (let index = 0; index < pixels.length; index += sampleStep) {
+    const luminance = 0.2126 * pixels[index] + 0.7152 * pixels[index + 1] + 0.0722 * pixels[index + 2];
+    luminanceSum += luminance;
+    luminanceSquared += luminance * luminance;
+    sampleCount++;
+  }
+  const averageLuminance = luminanceSum / Math.max(1, sampleCount);
+  const variance = luminanceSquared / Math.max(1, sampleCount) - averageLuminance * averageLuminance;
+  if (variance < 1.4 && (averageLuminance > 248 || averageLuminance < 7)) {
+    throw new Error('A captura parece quase vazia (tela praticamente branca ou preta). Abra a área do Layout e capture novamente.');
+  }
   const converted = await new Promise((resolve, reject) => {
-    canvas.toBlob(value => value ? resolve(value) : reject(new Error('Não foi possível otimizar a imagem.')), 'image/webp', 0.9);
+    canvas.toBlob(value => value ? resolve(value) : reject(new Error('Não foi possível otimizar a imagem.')), 'image/webp', 0.84);
   });
   if (converted.type !== 'image/webp') throw new Error('Este navegador não conseguiu gerar WebP. A imagem não foi guardada; tente enviar outra captura.');
   return { blob: converted, width: canvas.width, height: canvas.height };
@@ -162,7 +189,7 @@ function textInstructions(mission, category, architecture) {
   return lines;
 }
 
-function buildWrittenGuide(architecture, missions, category, captureSummary) {
+function buildWrittenGuide(architecture, missions, category, captureSummary, evidenceByMission = {}) {
   const sections = [];
   sections.push('GUIA DE MELHORIAS DO LAYOUT');
   sections.push('Categoria editorial: ' + (category || 'não confirmada'));
@@ -175,10 +202,36 @@ function buildWrittenGuide(architecture, missions, category, captureSummary) {
     sections.push(mission.title.toUpperCase());
     sections.push('1. Abra o Blogger e selecione o blog analisado.');
     sections.push('2. Entre em Tema/Layout conforme a área solicitada e localize: ' + mission.sections.map(section => section.name + ' (ID ' + section.id + ')').join('; ') + '.');
-    if (widgets.length) {
-      sections.push('3. Confira os Gadgets que o XML registra nesta área:');
-      widgets.forEach(widget => sections.push('   - ' + widget.title + ' (' + widget.type + ', ID ' + widget.id + '): visível=' + widget.visible + '; bloqueado=' + widget.locked + '. Preserve o item até confirmar sua função na tela e no blog.'));
-      sections.push('4. Para cada Gadget, abra Editar, confira título, conteúdo, visibilidade e posição. Altere somente os campos que o Blogger realmente apresentar e salve.');
+    const evidence = evidenceByMission[mission.id] || {};
+    if (mission.role === 'overview') {
+      sections.push('Conferência visual feita pelo usuário para as seções:');
+      mission.sections.forEach(section => {
+        const state = evidence[section.id] || 'not_reviewed';
+        const label = state === 'visible' ? 'identificada na captura' : state === 'not_visible' ? 'não localizada na captura' : state === 'uncertain' ? 'não foi possível confirmar' : 'não revisada';
+        sections.push('   - ' + section.name + ': ' + label + '.');
+      });
+    } else if (widgets.length) {
+      sections.push('3. Compare os Gadgets do XML com a conferência visual registrada:');
+      widgets.forEach(widget => {
+        const state = evidence[widget.id] || 'not_reviewed';
+        const label = state === 'visible' ? 'identificado na captura' : state === 'not_visible' ? 'não localizado na captura' : state === 'uncertain' ? 'não foi possível confirmar' : 'não revisado';
+        sections.push('   - ' + widget.title + ' (' + widget.type + ', ID ' + widget.id + '): XML visível=' + widget.visible + '; bloqueado=' + widget.locked + '; mobile=' + widget.mobile + '; conferência visual=' + label + '.');
+        const xmlHidden = String(widget.visible).toLowerCase() === 'false';
+        const xmlLocked = String(widget.locked).toLowerCase() === 'true';
+        const mobileHidden = String(widget.mobile).toLowerCase() === 'no';
+        if (xmlLocked) sections.push('     PROTEÇÃO: o XML marca este Gadget como bloqueado. Não recomendo remover, mover ou substituir. Primeiro confirme a finalidade e as dependências do tema.');
+        if (state === 'not_visible' && xmlHidden) {
+          sections.push('     DIVERGÊNCIA: o XML também declara visible=false. Para tentar ativar, no Blogger abra Layout → localize este Gadget (se aparecer) → Editar → procure uma opção de exibição/visibilidade e habilite-a → Salvar. Se essa opção não existir ou o Gadget não aparecer no Layout, não altere o XML por tentativa; peça uma revisão específica do tema.');
+        } else if (state === 'not_visible') {
+          sections.push('     CONFERIR: o XML declara o Gadget visível, mas ele não foi localizado na captura. No Blogger abra Layout → ' + mission.sections.map(section => section.name).join('/') + ' → role a página até o fim da área → expanda blocos recolhidos → procure o título acima → Editar. Compare também a página pública antes de concluir que está ausente.');
+        } else if (state === 'visible' && xmlHidden) {
+          sections.push('     DIVERGÊNCIA: o XML declara visible=false, mas você marcou que o Gadget aparece na captura. Não altere nada ainda; confira se a captura mostra a área correta e se o tema aplica condições de exibição.');
+        } else if (state === 'uncertain') {
+          sections.push('     REVISÃO PENDENTE: tire uma captura mais próxima do Gadget e confira o título no Blogger antes de decidir.');
+        }
+        if (mobileHidden) sections.push('     MOBILE: o XML declara mobile=no. Confira a página pública em um tablet/celular; se o Gadget deveria aparecer em telas pequenas, revise a opção de exibição móvel antes de alterar.');
+      });
+      sections.push('4. Para revisar um Gadget: Blogger → Layout → localize o bloco pelo título → Editar (ícone de lápis) → confira título e conteúdo → altere somente opções realmente exibidas → Salvar. Para desativar, use apenas uma opção explícita de visibilidade, se existir; não exclua o Gadget como atalho.');
     } else {
       sections.push('3. O XML não lista Gadgets nesta seção. Verifique visualmente se a área precisa de algum elemento antes de adicionar um.');
       sections.push('4. Se for necessário adicionar, use Adicionar um Gadget somente quando a seção permitir essa ação e escolha um recurso compatível com a categoria do blog.');
@@ -222,6 +275,7 @@ function init() {
   const status = root.querySelector('[data-capture-status]');
   const progress = root.querySelector('[data-mission-progress]');
   const missionSuccess = root.querySelector('[data-mission-success]');
+  const visualEvidence = root.querySelector('[data-visual-evidence]');
   const gallery = root.querySelector('[data-capture-list]');
   const nextLink = root.querySelector('[data-open-layout]');
   const report = document.getElementById('guidedLayoutReport');
@@ -236,6 +290,7 @@ function init() {
   let missionIndex = 0;
   let pending = [];
   let seenDigests = new Set();
+  let evidenceByMission = {};
   let stream = null;
   let video = null;
   let reportBuilt = false;
@@ -247,6 +302,73 @@ function init() {
     if (captureButton) { captureButton.disabled = false; captureButton.textContent = 'Conectar captura de tela'; }
     if (video) video.srcObject = null;
     video = null;
+  };
+  const updateConfirmAvailability = () => {
+    const mission = missions[missionIndex];
+    if (!mission) return;
+    const expected = mission.role === 'overview'
+      ? mission.sections.map(section => section.id)
+      : mission.sections.flatMap(section => (section.widgets || []).map(widget => widget.id));
+    const evidence = evidenceByMission[mission.id] || {};
+    const reviewed = expected.length === 0
+      ? Boolean(visualEvidence?.querySelector('[data-empty-area-review]')?.checked)
+      : expected.every(id => ['visible', 'not_visible', 'uncertain'].includes(evidence[id]));
+    const ready = Boolean(confirmBox.checked && pending.length && reviewed);
+    confirmButton.disabled = !ready;
+    confirmButton.classList.toggle('is-ready', ready);
+  };
+  const renderVisualEvidence = mission => {
+    if (!visualEvidence) return;
+    visualEvidence.replaceChildren();
+    const heading = document.createElement('strong');
+    heading.textContent = mission.role === 'overview' ? 'Conferência visual das seções' : 'Compare o XML com a tela do Blogger';
+    visualEvidence.append(heading);
+    const help = document.createElement('p');
+    help.className = 'muted';
+    help.textContent = 'Esta conferência é feita por você, olhando a captura. Ela ajuda a comparar o que o XML declara com o que aparece no Layout; não é uma decisão automática por IA.';
+    visualEvidence.append(help);
+    const expected = mission.role === 'overview'
+      ? mission.sections.map(section => ({ id: section.id, title: section.name, detail: 'Seção do XML' }))
+      : mission.sections.flatMap(section => (section.widgets || []).map(widget => ({
+          id: widget.id, title: widget.title, detail: widget.type + ' · seção ' + section.name
+        })));
+    if (!expected.length) {
+      const label = document.createElement('label');
+      label.className = 'guide-capture-confirm';
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.dataset.emptyAreaReview = 'true';
+      input.addEventListener('change', () => {
+        evidenceByMission[mission.id] ||= {};
+        evidenceByMission[mission.id].__emptyAreaReviewed = input.checked ? 'visible' : 'uncertain';
+        updateConfirmAvailability();
+      });
+      label.append(input, document.createTextNode(' Conferi a área na captura; não há Gadgets declarados no XML para esta seção.'));
+      visualEvidence.append(label);
+      return;
+    }
+    for (const item of expected) {
+      const row = document.createElement('div');
+      row.className = 'visual-evidence-row';
+      const copy = document.createElement('div');
+      const title = document.createElement('strong');
+      title.textContent = item.title;
+      const detail = document.createElement('small');
+      detail.textContent = item.detail;
+      copy.append(title, detail);
+      const select = document.createElement('select');
+      select.setAttribute('aria-label', 'Conferência visual: ' + item.title);
+      select.dataset.evidenceId = item.id;
+      select.innerHTML = '<option value="">Escolha…</option><option value="visible">Aparece na captura</option><option value="not_visible">Não aparece na captura</option><option value="uncertain">Não consegui confirmar</option>';
+      select.value = evidenceByMission[mission.id]?.[item.id] || '';
+      select.addEventListener('change', () => {
+        evidenceByMission[mission.id] ||= {};
+        evidenceByMission[mission.id][item.id] = select.value;
+        updateConfirmAvailability();
+      });
+      row.append(copy, select);
+      visualEvidence.append(row);
+    }
   };
   const renderMission = () => {
     const mission = missions[missionIndex];
@@ -260,6 +382,7 @@ function init() {
     count.textContent = pending.length + '/' + MAX_PER_MISSION;
     progress.textContent = 'Missão ' + (missionIndex + 1) + ' de ' + missions.length;
     confirmBox.checked = false;
+    renderVisualEvidence(mission);
     confirmButton.disabled = true;
     confirmButton.classList.remove('is-ready');
     gallery.replaceChildren();
@@ -272,7 +395,7 @@ function init() {
       preview.style.cssText = 'object-fit:cover;border:1px solid #d0d5dd;border-radius:6px';
       gallery.append(preview);
     }
-    setStatus('Pronto para capturar. A missão só será enviada para verificação quando você marcar a caixa e confirmar.');
+    setStatus('Pronto para capturar. Revise também a lista visual do XML antes de confirmar a missão.');
   };
   const loadArchitecture = async (xml, selectedBlogId) => {
     try {
@@ -281,9 +404,10 @@ function init() {
       blogId = String(selectedBlogId || '');
       if (!blogId) throw new Error('Não foi possível identificar o blog selecionado.');
       missions = makeMissions(architecture);
-      architectureKey = architectureFingerprint(architecture);
+      architectureKey = await architectureFingerprint(architecture);
       missionIndex = 0;
       pending = [];
+      evidenceByMission = {};
       seenDigests = new Set();
       try {
         const [savedProgress, savedCaptures] = await Promise.all([
@@ -293,6 +417,23 @@ function init() {
         for (const item of savedCaptures) if (item.digest) seenDigests.add(item.digest);
         if (savedProgress?.architectureKey === architectureKey) {
           missionIndex = Math.max(0, Math.min(missions.length, Number(savedProgress.nextIndex) || 0));
+          evidenceByMission = savedProgress.evidenceByMission && typeof savedProgress.evidenceByMission === 'object' ? savedProgress.evidenceByMission : {};
+        }
+        try {
+          const readiness = await fetch('/api/editorial/media/guided-captures/readiness', { credentials: 'same-origin', cache: 'no-store' }).then(response => response.ok ? response.json() : null);
+          if (readiness?.ready) {
+            const remote = await fetch('/api/editorial/media/guided-captures?blogId=' + encodeURIComponent(blogId), { credentials: 'same-origin', cache: 'no-store' }).then(response => response.ok ? response.json() : null);
+            if (remote?.mode === 'central_private') {
+              for (const capture of remote.captures || []) seenDigests.add(capture.sha256);
+              const matching = (remote.progress || []).filter(item => item.architecture_fingerprint === architectureKey);
+              if (matching.length) {
+                missionIndex = Math.max(missionIndex, ...matching.map(item => Number(item.next_index) || 0));
+                for (const item of matching) evidenceByMission[item.mission_id] = item.evidence || {};
+              }
+            }
+          }
+        } catch {
+          // Central storage is optional; local recovery remains available.
         }
       } catch {
         reportStatus.textContent = 'Não foi possível recuperar o progresso local. As missões começarão do início; as capturas aprovadas continuam na galeria.';
@@ -354,6 +495,7 @@ function init() {
       preview.height = 72;
       preview.style.cssText = 'object-fit:cover;border:1px solid #d0d5dd;border-radius:6px';
       gallery.append(preview);
+      updateConfirmAvailability();
       setStatus('Captura ' + pending.length + ' recebida e otimizada em WebP (' + Math.round(item.size / 1024) + ' KB). Confira se a área está inteira e legível.');
     } catch (error) {
       setStatus(error.message || 'Não foi possível validar esta captura.');
@@ -401,13 +543,28 @@ function init() {
   };
   const confirmMission = async () => {
     if (!confirmBox.checked) return;
+    const missionForReview = missions[missionIndex];
+    const expectedForReview = missionForReview.role === 'overview'
+      ? missionForReview.sections.map(section => section.id)
+      : missionForReview.sections.flatMap(section => (section.widgets || []).map(widget => widget.id));
+    const reviewComplete = expectedForReview.length
+      ? expectedForReview.every(id => ['visible', 'not_visible', 'uncertain'].includes(evidenceByMission[missionForReview.id]?.[id]))
+      : Boolean(visualEvidence?.querySelector('[data-empty-area-review]')?.checked);
+    if (!reviewComplete) { setStatus('Antes de confirmar, marque o resultado visual de cada seção ou Gadget listado.'); return; }
     if (!pending.length) { setStatus('Faça pelo menos uma captura antes de confirmar esta missão.'); return; }
     confirmButton.disabled = true;
     confirmButton.textContent = 'Verificando capturas…';
     try {
       const mission = missions[missionIndex];
+      const missionEvidence = evidenceByMission[mission.id] || {};
       for (const item of pending) {
-        await persistCapture({ ...item, url: undefined });
+        await persistCapture({
+          ...item,
+          url: undefined,
+          architectureFingerprint: architectureKey,
+          evidence: missionEvidence,
+          missionNextIndex: missionIndex + 1
+        });
         seenDigests.add(item.digest);
       }
       const completedMissionIds = missions.slice(0, missionIndex + 1).map(item => item.id);
@@ -417,6 +574,7 @@ function init() {
         blogId,
         architectureKey,
         completedMissionIds,
+        evidenceByMission,
         nextIndex: missionIndex + 1,
         updatedAt: new Date().toISOString()
       });
@@ -442,7 +600,7 @@ function init() {
     const category = categorySelect?.value || '';
     const summary = missions.map(mission => mission.title).join(', ');
     reportHeading.textContent = 'Orientações do Layout — ' + (category || 'categoria a confirmar');
-    const guide = buildWrittenGuide(architecture, missions, category, summary);
+    const guide = buildWrittenGuide(architecture, missions, category, summary, evidenceByMission);
     writtenReport.replaceChildren();
     const pre = document.createElement('pre');
     pre.textContent = guide;
@@ -470,10 +628,7 @@ function init() {
     if (file) await addImage(file);
     uploadInput.value = '';
   });
-  confirmBox.addEventListener('change', () => {
-    confirmButton.disabled = !confirmBox.checked;
-    confirmButton.classList.toggle('is-ready', confirmBox.checked);
-  });
+  confirmBox.addEventListener('change', updateConfirmAvailability);
   confirmButton.addEventListener('click', confirmMission);
   document.addEventListener('blogger-theme:validated', event => loadArchitecture(event.detail?.xml || xmlInput?.value || '', event.detail?.blogId || ''));
   fileInput?.addEventListener('change', () => {
