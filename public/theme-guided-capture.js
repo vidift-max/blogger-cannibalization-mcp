@@ -377,6 +377,22 @@ function init() {
           missionIndex = Math.max(0, Math.min(missions.length, Number(savedProgress.nextIndex) || 0));
           evidenceByMission = savedProgress.evidenceByMission && typeof savedProgress.evidenceByMission === 'object' ? savedProgress.evidenceByMission : {};
         }
+        try {
+          const readiness = await fetch('/api/editorial/media/guided-captures/readiness', { credentials: 'same-origin', cache: 'no-store' }).then(response => response.ok ? response.json() : null);
+          if (readiness?.ready) {
+            const remote = await fetch('/api/editorial/media/guided-captures?blogId=' + encodeURIComponent(blogId), { credentials: 'same-origin', cache: 'no-store' }).then(response => response.ok ? response.json() : null);
+            if (remote?.mode === 'central_private') {
+              for (const capture of remote.captures || []) seenDigests.add(capture.sha256);
+              const matching = (remote.progress || []).filter(item => item.architecture_fingerprint === architectureKey);
+              if (matching.length) {
+                missionIndex = Math.max(missionIndex, ...matching.map(item => Number(item.next_index) || 0));
+                for (const item of matching) evidenceByMission[item.mission_id] = item.evidence || {};
+              }
+            }
+          }
+        } catch {
+          // Central storage is optional; local recovery remains available.
+        }
       } catch {
         reportStatus.textContent = 'Não foi possível recuperar o progresso local. As missões começarão do início; as capturas aprovadas continuam na galeria.';
       }
@@ -498,8 +514,15 @@ function init() {
     confirmButton.textContent = 'Verificando capturas…';
     try {
       const mission = missions[missionIndex];
+      const missionEvidence = evidenceByMission[mission.id] || {};
       for (const item of pending) {
-        await persistCapture({ ...item, url: undefined });
+        await persistCapture({
+          ...item,
+          url: undefined,
+          architectureFingerprint: architectureKey,
+          evidence: missionEvidence,
+          missionNextIndex: missionIndex + 1
+        });
         seenDigests.add(item.digest);
       }
       const completedMissionIds = missions.slice(0, missionIndex + 1).map(item => item.id);
