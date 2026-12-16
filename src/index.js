@@ -126,7 +126,7 @@ app.use('/internal/editorial-sync', (req, res, next) => {
   next();
 });
 app.post('/internal/editorial-sync', async (req, res) => {
-  const expectedToken = String(process.env.EDITORIAL_SYNC_TOKEN || '');
+  const expectedToken = String(process.env.OAUTH_DIAGNOSTICS_TOKEN || '');
   const authorization = req.get('authorization') || '';
   const match = authorization.match(/^Bearer ([A-Za-z0-9._~-]{32,})$/);
   if (!expectedToken || !match || !safeEqual(sha256(match[1]), sha256(expectedToken))) {
