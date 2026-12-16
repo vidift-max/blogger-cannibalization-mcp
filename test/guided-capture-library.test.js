@@ -38,3 +38,9 @@ test('gallery can initialize the IndexedDB object store without depending on cap
   assert.match(library, /onupgradeneeded/);
   assert.match(library, /createObjectStore\(STORE, \{ keyPath: 'id' \}\)/);
 });
+
+test('deleting a capture also invalidates the saved mission progress', () => {
+  assert.match(library, /deleteCapture\(id, blogId\)/);
+  assert.match(library, /delete\('progress:' \+ blogId\)/);
+  assert.match(library, /O progresso das missões será reiniciado/);
+});
