@@ -178,7 +178,7 @@
 <p class="muted">Além da cópia do tema, vamos conferir o HTML que os visitantes realmente recebem. Não é preciso copiar nenhum código: a plataforma captura a página pública do blog ativo automaticamente.</p>
 <div class="step"><span class="step-number">1</span><div><strong>Confirme o blog ativo</strong><p class="muted">Confira se o endereço exibido na plataforma é o blog que você quer analisar.</p></div></div>
 <div class="step"><span class="step-number">2</span><div><strong>Peça a captura da página</strong><p class="muted">Toque no botão abaixo. A plataforma vai consultar a página pública e guardar os dados necessários para a verificação.</p></div></div>
-<div class="step"><span class="step-number">3</span><div><strong>Envie também uma imagem do Layout</strong><p class="muted">No Blogger, abra Layout e tire capturas de tela das áreas de cabeçalho, laterais, conteúdo e rodapé. Anexe essas imagens na conversa de suporte da plataforma se quiser que a equipe confira a disposição visual com você.</p></div></div>
+<div class="step"><span class="step-number">3</span><div><strong>Use a captura guiada do Layout</strong><p class="muted">Para conferir cabeçalho, laterais, conteúdo, rodapé e Gadgets, volte à ferramenta de captura guiada acima. Ela organiza as imagens por missão e prepara as orientações no próprio menu.</p></div></div>
 <button id="capturePublicBlogHtml" class="button" type="button">Capturar HTML público do blog</button>
 <p id="publicHtmlSnapshotStatus" class="status" role="status" aria-live="polite">A captura é somente leitura. Nenhum conteúdo será publicado ou alterado.</p>
 <details id="publicHtmlSnapshotDetails" hidden aria-hidden="true">
@@ -212,27 +212,11 @@
 <button id="copyLayoutPrompt" class="button secondary" type="button">Copiar orientação e abrir ChatGPT</button>
 <a class="button" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Abrir ChatGPT</a>
 </div>
-<section class="theme-gadget-recommendations" id="gadgetInstallGuide">
-<h3>Guia visual de instalação, etapa por etapa</h3>
-<p class="muted">O desenho abaixo é ilustrativo; o mapa acima usa as seções encontradas no XML do seu tema.</p>
-<p class="muted">As instruções abaixo acompanham o procedimento oficial do Blogger. A galeria de capturas reais da interface será vinculada por etapa; não usamos desenhos como se fossem telas do seu Blogger.</p>
-<ol>
-<li>Confira no mapa o nome e o ID exatos da seção indicada para o Gadget.</li>
-<li>Abra o Blogger em outra aba e entre em Layout.</li>
-<li>Localize a mesma seção. Só toque em Adicionar um Gadget se o XML indicar que a seção permite adição.</li>
-<li>Escolha o tipo de Gadget recomendado e configure apenas os campos apresentados pelo Blogger.</li>
-<li>Salve no Blogger e volte a esta plataforma.</li>
-<li>Envie uma captura de tela do Layout para conferirmos a posição e o estado antes de prosseguir.</li>
-</ol>
-<div class="guide-controls" aria-label="Navegação do guia de instalação">
- <button id="gadgetGuidePrevious" type="button" class="button secondary" disabled>Voltar</button>
- <p id="gadgetGuideStepStatus" class="muted" role="status" aria-live="polite">Etapa 1 de 6</p>
- <button id="gadgetGuideNext" type="button" class="button">Próxima</button>
-</div>
-<p class="notice"><strong>Não desative nem remova Gadgets às cegas.</strong> Se um Gadget estiver bloqueado, se a seção estiver no limite ou se houver dúvida sobre dependências, pare e peça ajuda contextual pelo botão do próprio Gadget.</p>
+<section class="notice" id="guidedLayoutWorkflowNotice">
+<strong>Inspeção visual do Layout:</strong> as áreas e os Gadgets serão conferidos pelo fluxo de capturas guiadas acima. Depois de carregar o XML, siga as missões, envie as capturas de cada área e confirme a conferência. Ao concluir, a plataforma gera orientações organizadas por seção. Não usamos um guia genérico de instalação nem alteramos o Blogger automaticamente.
 </section>
 <ul id="themeAuditFindings" class="theme-audit-findings" aria-live="polite" hidden></ul>
-<div class="notice"><strong>Importante:</strong> esta análise textual identifica indícios da estrutura. Não consegue provar sozinha que o XML corresponde ao tema atualmente publicado nem altera o Blogger. A instalação de Gadgets será guiada, etapa por etapa, no painel oficial.</div>
+<div class="notice"><strong>Importante:</strong> esta análise textual identifica indícios da estrutura. Não consegue provar sozinha que o XML corresponde ao tema atualmente publicado nem altera o Blogger. As orientações por seção serão geradas a partir do XML e das capturas confirmadas. A execução das alterações continua manual no Blogger.</div>
 </section>
 <section class="card" id="technical-exam-details" hidden aria-hidden="true">
 <h2>O que será preparado depois do exame</h2>
@@ -241,7 +225,7 @@
 <li>Mapa das seções reais: cabeçalho, conteúdo, laterais, rodapé e demais áreas encontradas.</li>
 <li>Inventário de Gadgets, IDs, visibilidade, bloqueios e limites de cada seção.</li>
 <li>Confirmação da categoria editorial e recomendação de arquitetura compatível.</li>
-<li>Guia visual de instalação com instruções específicas para cada Gadget.</li>
+<li>Relatório de orientação por área, baseado no XML e nas capturas confirmadas.</li>
 <li>Ajuda contextual: copiar um prompt específico e abrir o ChatGPT quando o guia não resolver.</li>
 </ul>
 <p class="muted">Nenhum Gadget será marcado para remover ou desativar sem verificar sua função e possíveis dependências. A plataforma não instala nem move Gadgets pela API oficial; o usuário executa a etapa no Blogger e pode enviar uma captura de tela para conferência.</p>
