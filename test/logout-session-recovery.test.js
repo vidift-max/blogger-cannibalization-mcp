@@ -31,3 +31,11 @@ test('logout screen provides compact progress and a retry message without an ale
   assert.ok(logoutHandler.length > 0, 'logout handler should be present');
   assert.doesNotMatch(logoutHandler, /alert\(/);
 });
+
+test('session cookies are marked Secure when the request is HTTPS behind the trusted proxy', async () => {
+  const routes = await readFile(new URL('../src/routes.js', import.meta.url), 'utf8');
+  assert.match(routes, /function sessionCookieOptions\(req\)/);
+  assert.match(routes, /process\.env\.COOKIE_SECURE === 'true' \|\| req\.secure === true/);
+  assert.match(routes, /\.\.\.sessionCookieOptions\(req\)/);
+  assert.match(routes, /secure: sessionCookieOptions\(req\)\.secure/);
+});
