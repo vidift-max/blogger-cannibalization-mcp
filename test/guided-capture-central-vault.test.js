@@ -69,3 +69,10 @@ test('central capture multipart parser accepts all six metadata fields and full 
     assert.match(library, new RegExp("form\\.append\\('" + field + "'"));
   }
 });
+
+
+test('central mission completion requires non-empty visual evidence and a matching uploaded capture', () => {
+  assert.match(routes, /!evidence \|\| !Object\.keys\(evidence\)\.length/);
+  assert.match(routes, /SELECT 1 FROM guided_layout_captures[\s\S]*architecture_fingerprint=\$4 AND status='ready'/);
+  assert.match(routes, /guided_capture_progress_requires_capture/);
+});
