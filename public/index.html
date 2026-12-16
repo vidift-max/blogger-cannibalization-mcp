@@ -70,6 +70,8 @@ Nenhum conteúdo será alterado sem aprovação.
 >
   Conectar com Google
 </a>
+<p id="authStatus" class="status error" role="status" aria-live="polite" hidden></p>
+<p class="muted" style="font-size:13px">Para manter a sessão, conclua o login e continue usando a plataforma no mesmo navegador. Se o Google abrir o Chrome, continue nele; a sessão do Chrome não é compartilhada com o navegador interno do ChatGPT.</p>
 
 </section>
 
@@ -153,17 +155,21 @@ async function api(path,opts={}){
 
   const r=await fetch('/api'+path,{
     ...opts,
-    headers
+    headers,
+    credentials:'same-origin',
+    cache:'no-store'
   });
 
   const data=await r.json().catch(()=>({}));
 
   if(!r.ok){
-    throw Error(
+    const error=new Error(
       data.message ||
       data.error ||
       'Falha na solicitação'
     );
+    error.status=r.status;
+    throw error;
   }
 
   return data;
@@ -203,9 +209,13 @@ async function init(){
     document.querySelector('#load').click();
 
   }catch(e){
-
-    // Usuário ainda não conectado.
-
+    const status=document.querySelector('#authStatus');
+    if(status){
+      status.textContent=e.status===401
+        ? 'Esta sessão não está ativa neste navegador. Se você concluiu o login no Chrome, abra e continue usando a plataforma no próprio Chrome. O navegador interno do ChatGPT e o Chrome podem manter sessões separadas.'
+        : 'Não foi possível verificar sua sessão neste momento. Verifique a conexão e tente novamente.';
+      status.hidden=false;
+    }
   }
 
 }
