@@ -83,7 +83,7 @@ test('visual evidence is persisted with mission progress and included in the wri
   assert.match(capture, /buildWrittenGuide\(architecture, missions, category, summary, evidenceByMission\)/);
   assert.match(capture, /conferência visual=/);
   assert.match(capture, /não localizada na captura/);
-  assert.match(capture, /Não excluir nem reinstalar até confirmar/);
+  assert.match(capture, /não altere o XML por tentativa/);
 });
 
 test('visual checklist is explicitly user-reviewed and not represented as automated AI image recognition', () => {
