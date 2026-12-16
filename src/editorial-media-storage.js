@@ -49,11 +49,12 @@ export function getEditorialMediaStorageConfig(env = process.env) {
 }
 
 export function getEditorialPrivateCaptureStorageConfig(env = process.env) {
-  const accountId = String(env.EDITORIAL_MEDIA_R2_ACCOUNT_ID || '').trim();
-  const bucket = String(env.EDITORIAL_MEDIA_R2_BUCKET || '').trim();
-  const accessKeyId = String(env.EDITORIAL_MEDIA_R2_ACCESS_KEY_ID || '').trim();
-  const secretAccessKey = String(env.EDITORIAL_MEDIA_R2_SECRET_ACCESS_KEY || '');
-  if (!accountId || !bucket || !accessKeyId || !secretAccessKey) return null;
+  const accountId = String(env.GUIDED_CAPTURE_R2_ACCOUNT_ID || '').trim();
+  const bucket = String(env.GUIDED_CAPTURE_R2_BUCKET || '').trim();
+  const accessKeyId = String(env.GUIDED_CAPTURE_R2_ACCESS_KEY_ID || '').trim();
+  const secretAccessKey = String(env.GUIDED_CAPTURE_R2_SECRET_ACCESS_KEY || '');
+  const privateBucketConfirmed = String(env.GUIDED_CAPTURE_R2_PRIVATE_BUCKET_CONFIRMED || '').trim() === 'true';
+  if (!accountId || !bucket || !accessKeyId || !secretAccessKey || !privateBucketConfirmed) return null;
   if (!/^[a-f0-9]{32}$/i.test(accountId)) return null;
   if (!/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(bucket)) return null;
   if (accessKeyId.length > 128 || secretAccessKey.length < 32 || secretAccessKey.length > 256) return null;
