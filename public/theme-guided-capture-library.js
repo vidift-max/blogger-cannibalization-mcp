@@ -28,12 +28,13 @@ async function readCaptures(blogId) {
   }
 }
 
-async function deleteCapture(id) {
+async function deleteCapture(id, blogId) {
   const db = await openCaptureDb();
   try {
     await new Promise((resolve, reject) => {
       const tx = db.transaction(STORE, 'readwrite');
       tx.objectStore(STORE).delete(id);
+      tx.objectStore(STORE).delete('progress:' + blogId);
       tx.oncomplete = resolve;
       tx.onerror = () => reject(tx.error);
       tx.onabort = () => reject(tx.error || new Error('A remoção foi cancelada.'));
@@ -87,9 +88,9 @@ function renderLibrary(root, captures, status) {
       if (!window.confirm('Excluir esta captura guardada neste navegador?')) return;
       remove.disabled = true;
       try {
-        await deleteCapture(item.id);
+        await deleteCapture(item.id, item.blogId);
         card.remove();
-        status.textContent = 'Captura excluída deste navegador.';
+        status.textContent = 'Captura excluída. O progresso das missões foi reiniciado para que a área possa ser conferida novamente.';
         root.dispatchEvent(new CustomEvent('guided-capture-library:changed'));
       } catch {
         remove.disabled = false;
