@@ -76,3 +76,12 @@ test('central mission completion requires non-empty visual evidence and a matchi
   assert.match(routes, /SELECT 1 FROM guided_layout_captures[\s\S]*architecture_fingerprint=\$4 AND status='ready'/);
   assert.match(routes, /guided_capture_progress_requires_capture/);
 });
+
+
+test('guided capture reports whether restored progress came from this browser or the private central gallery', () => {
+  assert.match(capture, /recoveredLocalProgress/);
+  assert.match(capture, /recoveredCentralProgress/);
+  assert.match(capture, /Progresso recuperado da galeria central privada/);
+  assert.match(capture, /Progresso recuperado deste navegador/);
+  assert.match(capture, /XML analisado:[\s\S]*recoveryNote/);
+});
