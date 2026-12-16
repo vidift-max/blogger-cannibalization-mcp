@@ -234,7 +234,7 @@ app.post('/internal/oauth-diagnostics', async (req, res) => {
     return res.status(401).json({ error: 'unauthorized' });
   }
   const userId = String(process.env.MIGRATION_ALLOWED_USER_ID || '');
-  if (!/^[1-9]\\d*$/.test(userId)) {
+  if (!/^[1-9]\d*$/.test(userId)) {
     return res.status(503).json({ error: 'oauth_diagnostics_user_not_configured' });
   }
 
