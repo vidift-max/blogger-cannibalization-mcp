@@ -143,11 +143,27 @@ async function toWebP(blob) {
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(width * scale);
   canvas.height = Math.round(height * scale);
-  const context = canvas.getContext('2d', { alpha: false });
+  const context = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
   context.drawImage(image, 0, 0, canvas.width, canvas.height);
   image.close?.();
+  const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+  const sampleStep = Math.max(4, Math.floor(pixels.length / (4096 * 4)) * 4);
+  let sampleCount = 0;
+  let luminanceSum = 0;
+  let luminanceSquared = 0;
+  for (let index = 0; index < pixels.length; index += sampleStep) {
+    const luminance = 0.2126 * pixels[index] + 0.7152 * pixels[index + 1] + 0.0722 * pixels[index + 2];
+    luminanceSum += luminance;
+    luminanceSquared += luminance * luminance;
+    sampleCount++;
+  }
+  const averageLuminance = luminanceSum / Math.max(1, sampleCount);
+  const variance = luminanceSquared / Math.max(1, sampleCount) - averageLuminance * averageLuminance;
+  if (variance < 1.4 && (averageLuminance > 248 || averageLuminance < 7)) {
+    throw new Error('A captura parece quase vazia (tela praticamente branca ou preta). Abra a área do Layout e capture novamente.');
+  }
   const converted = await new Promise((resolve, reject) => {
-    canvas.toBlob(value => value ? resolve(value) : reject(new Error('Não foi possível otimizar a imagem.')), 'image/webp', 0.9);
+    canvas.toBlob(value => value ? resolve(value) : reject(new Error('Não foi possível otimizar a imagem.')), 'image/webp', 0.84);
   });
   if (converted.type !== 'image/webp') throw new Error('Este navegador não conseguiu gerar WebP. A imagem não foi guardada; tente enviar outra captura.');
   return { blob: converted, width: canvas.width, height: canvas.height };
