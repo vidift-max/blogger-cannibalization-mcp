@@ -1304,28 +1304,37 @@ router.get('/me', currentUser, (req, res) => {
 });
 
 
-router.post(
-  '/auth/logout',
-  currentUser,
-  requireCsrf,
-  async (req, res, next) => {
-    try {
-      await query(
-        'DELETE FROM user_sessions WHERE id_hash=$1',
-        [req.sessionHash]
+router.post('/auth/logout', async (req, res, next) => {
+  // Always clear this browser's local session cookies, even when the database
+  // session has already expired and currentUser would reject the request.
+  // Server-side revocation still requires the session-bound CSRF token.
+  const sid = req.cookies?.sid;
+  const csrf = req.cookies?.csrf;
+  const clearOptions = {
+    ...cookieOptions,
+    secure: cookieOptions.secure || req.secure === true
+  };
+  res.clearCookie('sid', clearOptions);
+  res.clearCookie('csrf', clearOptions);
+  res.setHeader('Cache-Control', 'no-store');
+
+  try {
+    if (sid && csrf) {
+      const idHash = sha256(sid);
+      const session = await query(
+        'SELECT user_id,csrf_hash FROM user_sessions WHERE id_hash=$1 LIMIT 1',
+        [idHash]
       );
-
-      res.clearCookie('sid', { path: '/' });
-      res.clearCookie('csrf', { path: '/' });
-
-      await audit(req.user.id, 'logout');
-
-      res.json({ ok: true });
-    } catch (e) {
-      next(e);
+      if (session.rowCount && safeEqual(sha256(csrf), session.rows[0].csrf_hash)) {
+        await query('DELETE FROM user_sessions WHERE id_hash=$1', [idHash]);
+        await audit(session.rows[0].user_id, 'logout');
+      }
     }
+    return res.json({ ok: true });
+  } catch (error) {
+    return next(error);
   }
-);
+});
 
 
 router.post(
