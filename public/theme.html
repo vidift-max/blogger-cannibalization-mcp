@@ -11,7 +11,7 @@
 .step-number{width:34px;height:34px;border-radius:50%;background:#fff0e4;color:#b95510;display:grid;place-items:center;font-weight:800}
 .button{display:inline-block;background:#175cd3;color:#fff;padding:11px 15px;border-radius:8px;text-decoration:none;font-weight:600;border:0;cursor:pointer}
 .button.secondary{background:#475467}input[type=file]{width:100%;padding:14px;border:1px dashed #98a2b3;border-radius:10px;background:#f9fafb}
-#themeXmlInput{width:100%;max-width:100%;box-sizing:border-box;font:12px/1.5 ui-monospace,monospace}
+#themeXmlInput{width:100%;max-width:100%;box-sizing:border-box;font:12px/1.5 ui-monospace,monospace}#themeHtmlPasteInput{display:block;width:100%;min-height:190px;box-sizing:border-box;margin:10px 0;padding:12px;border:1px solid #98a2b3;border-radius:10px;font:12px/1.5 ui-monospace,monospace;background:#fff;color:#202938}
 #themeAuditSummary{padding:12px 0;font-weight:600}.theme-audit-findings{padding-left:20px;line-height:1.6}
 .theme-audit-findings li{margin:10px 0;padding:10px;border:1px solid #e7e9ec;border-radius:8px}
 .theme-audit-findings .warning{border-left:4px solid #d97706}.theme-audit-findings .ok{border-left:4px solid #16a34a}.theme-audit-findings .info{border-left:4px solid #64748b}
@@ -53,15 +53,12 @@
 <p class="muted">A análise acontece em segundo plano. Você verá recomendações práticas, sem precisar abrir ou interpretar arquivos técnicos. Sua cópia original não será alterada.</p>
 </section>
 <section class="card" id="theme-html-guide">
-<h2>Também podemos conferir o HTML do tema</h2>
-<p class="muted">Se você quiser uma verificação mais detalhada, pode copiar o conteúdo da área de edição do próprio Blogger. Não precisa ler nem modificar nada.</p>
-<div class="step"><span class="step-number">1</span><div><strong>Volte ao Blogger e abra Tema</strong><p class="muted">No menu lateral, entre em Tema e abra o menu de opções ao lado de Personalizar.</p></div></div>
-<div class="step"><span class="step-number">2</span><div><strong>Entre em Editar HTML</strong><p class="muted">Escolha Editar HTML. O Blogger abrirá o conteúdo do tema. Não digite, apague ou altere nada.</p></div></div>
-<div class="step"><span class="step-number">3</span><div><strong>Copie todo o conteúdo</strong><p class="muted">Toque dentro do editor, escolha Selecionar tudo e depois Copiar. Volte para esta plataforma.</p></div></div>
-<div class="step"><span class="step-number">4</span><div><strong>Envie para a verificação</strong><p class="muted">Toque no botão abaixo. Se o navegador permitir acesso à área de transferência, a plataforma recebe o conteúdo e faz a análise sem mostrar o código na tela.</p></div></div>
-<button id="pasteThemeHtml" class="button" type="button">Usar HTML que copiei</button>
-<p id="themeHtmlPasteStatus" class="status" role="status" aria-live="polite">O conteúdo será analisado em segundo plano. Nada será salvo no Blogger.</p>
-<p class="muted">Se a cópia não funcionar, use a captura automática do HTML público logo abaixo. Ela verifica o que os visitantes recebem no site, enquanto a cópia do tema ajuda a examinar a estrutura interna.</p>
+<h2>Colar o HTML do tema</h2>
+<p class="muted">No Blogger, abra Tema → menu de opções → Editar HTML. Toque dentro do editor, escolha Selecionar tudo e depois Copiar. Volte e cole todo o conteúdo nesta caixa. Não altere nem salve nada no Blogger.</p>
+<label for="themeHtmlPasteInput"><strong>HTML copiado do editor do Blogger</strong></label>
+<textarea id="themeHtmlPasteInput" rows="9" maxlength="2000000" placeholder="Toque aqui e escolha Colar. O código será usado somente para examinar a estrutura do tema." autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+<button id="analyzePastedThemeHtml" class="button" type="button">Examinar HTML colado</button>
+<p id="themeHtmlPasteStatus" class="status" role="status" aria-live="polite">Cole o HTML completo e toque em Examinar. O código não será exibido em relatórios nem enviado ao Blogger.</p>
 </section>
 <section class="card" id="public-html-snapshot">
 <h2>Capturar HTML público automaticamente</h2>
@@ -264,16 +261,22 @@
   }
  };
  restoreReady=restore();
- document.getElementById('pasteThemeHtml')?.addEventListener('click',async()=>{
+ document.getElementById('analyzePastedThemeHtml')?.addEventListener('click',()=>{
   const note=document.getElementById('themeHtmlPasteStatus');
-  try{
-   const copied=await navigator.clipboard.readText();
-   if(!copied.trim())throw new Error('empty');
-   source.value=copied;
-   if(unlockAndAnalyze())note.textContent='Recebemos o conteúdo copiado. A análise foi iniciada em segundo plano; nenhum código será exibido.';
-   else note.textContent='O conteúdo copiado não parece ser o tema completo deste blog. Volte ao Blogger e copie todo o conteúdo do editor.';
-  }catch{
-   note.textContent='O navegador não liberou a área de transferência. Você ainda pode usar a captura automática do HTML público abaixo ou selecionar o arquivo de backup do tema.';
+  const pasted=document.getElementById('themeHtmlPasteInput')?.value||'';
+  if(!pasted.trim()){
+   note.textContent='Cole o HTML completo do editor do Blogger nesta caixa antes de examinar.';
+   return;
+  }
+  if(pasted.length>2_000_000){
+   note.textContent='O conteúdo ultrapassa o limite de 2 MB. Copie novamente o HTML completo e tente outra vez.';
+   return;
+  }
+  source.value=pasted;
+  if(unlockAndAnalyze()){
+   note.textContent='HTML recebido e examinado. A estrutura foi processada em segundo plano; o código não será mostrado no diagnóstico e nada foi alterado no Blogger.';
+  }else{
+   note.textContent='Não foi possível reconhecer a estrutura completa de um tema Blogger. Confira se copiou todo o conteúdo de Editar HTML.';
   }
  });
  input.addEventListener('change',async()=>{
