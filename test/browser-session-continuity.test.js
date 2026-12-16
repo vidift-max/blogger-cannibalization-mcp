@@ -27,4 +27,5 @@ test('Android users can reopen the platform in Chrome before authenticating', ()
   assert.match(indexHtml, /intent:\/\//);
   assert.match(indexHtml, /package=com\.android\.chrome/);
   assert.match(indexHtml, /S\.browser_fallback_url/);
+  assert.match(indexHtml, /!\/Android\/i\.test\(navigator\.userAgent\)/);
 });
