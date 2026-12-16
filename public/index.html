@@ -87,9 +87,10 @@ Nenhum conteúdo será alterado sem aprovação.
 Carregar blogs
 </button>
 
-<button id="logout" class="secondary">
+<button id="logout" class="secondary" type="button">
 Sair
 </button>
+<p id="logoutStatus" class="status" role="status" aria-live="polite"></p>
 
 
 
@@ -377,24 +378,19 @@ document.querySelector('#activeBlogSelect').addEventListener('change',async even
 
 
 document.querySelector('#logout').onclick=async()=>{
-
+  const button=document.querySelector('#logout');
+  const status=document.querySelector('#logoutStatus');
+  button.disabled=true;
+  status.textContent='Encerrando sua sessão com segurança…';
   try{
-
-    await api(
-      '/auth/logout',
-      {
-        method:'POST'
-      }
-    );
-
-    location.reload();
-
-  }catch(e){
-
-    alert(e.message);
-
+    await api('/auth/logout',{method:'POST'});
+    csrf='';
+    status.textContent='Sessão encerrada. Você pode conectar novamente quando quiser.';
+    window.location.replace('/?logout=1');
+  }catch(error){
+    status.textContent='Não foi possível confirmar o encerramento da sessão. Verifique sua conexão e tente novamente. Nenhum conteúdo do Blogger foi alterado.';
+    button.disabled=false;
   }
-
 };
 
 
