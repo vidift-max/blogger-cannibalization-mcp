@@ -192,6 +192,7 @@ function init() {
   const stopStream = () => {
     if (stream) stream.getTracks().forEach(track => track.stop());
     stream = null;
+    if (captureButton) { captureButton.disabled = false; captureButton.textContent = 'Ativar captura de tela'; }
     if (video) video.srcObject = null;
     video = null;
   };
@@ -232,7 +233,8 @@ function init() {
       seenDigests = new Set();
       reportBuilt = false;
       report.hidden = true;
-      report.replaceChildren();
+      writtenReport.replaceChildren();
+      reportStatus.textContent = '';
       root.hidden = false;
       frame.hidden = false;
       renderMission();
@@ -300,7 +302,9 @@ function init() {
       await video.play();
       const track = stream.getVideoTracks()[0];
       track?.addEventListener('ended', () => { stopStream(); setStatus('Compartilhamento encerrado. Você ainda pode enviar capturas pela galeria.'); }, { once: true });
-      captureButton.disabled = true;\n      captureButton.textContent = 'Captura de tela ativada';\n      setStatus('Tela compartilhada. Selecione a aba do Blogger na janela de compartilhamento e use Capturar tela para registrar a imagem.');
+      captureButton.disabled = true;
+      captureButton.textContent = 'Captura de tela ativada';
+      setStatus('Tela compartilhada. Selecione a aba do Blogger na janela de compartilhamento e use Capturar tela para registrar a imagem.');
     } catch {
       stopStream();
       setStatus('O compartilhamento foi cancelado ou não é compatível neste dispositivo. Use Enviar captura da galeria.');
