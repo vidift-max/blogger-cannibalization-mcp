@@ -207,7 +207,7 @@ function init() {
   const stopStream = () => {
     if (stream) stream.getTracks().forEach(track => track.stop());
     stream = null;
-    if (captureButton) { captureButton.disabled = false; captureButton.textContent = 'Ativar captura de tela'; }
+    if (captureButton) { captureButton.disabled = false; captureButton.textContent = 'Conectar captura de tela'; }
     if (video) video.srcObject = null;
     video = null;
   };
