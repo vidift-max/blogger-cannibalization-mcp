@@ -65,3 +65,27 @@ test('reopened sessions do not count progress from a different XML structure', (
   assert.match(capture, /missionIndex = Math\.max\(0, Math\.min\(missions\.length/);
   assert.match(capture, /for \(const item of savedCaptures\) if \(item\.digest\) seenDigests\.add/);
 });
+
+test('guided capture requires a user visual comparison for every XML section or widget', () => {
+  assert.match(html, /data-visual-evidence/);
+  assert.match(capture, /renderVisualEvidence\(mission\)/);
+  assert.match(capture, /Aparece na captura/);
+  assert.match(capture, /Não aparece na captura/);
+  assert.match(capture, /Não consegui confirmar/);
+  assert.match(capture, /reviewComplete/);
+  assert.match(capture, /Antes de confirmar, marque o resultado visual/);
+});
+
+test('visual evidence is persisted with mission progress and included in the written guide', () => {
+  assert.match(capture, /evidenceByMission/);
+  assert.match(capture, /evidenceByMission,\s*nextIndex/);
+  assert.match(capture, /buildWrittenGuide\(architecture, missions, category, summary, evidenceByMission\)/);
+  assert.match(capture, /conferência visual=/);
+  assert.match(capture, /não localizada na captura/);
+  assert.match(capture, /Não excluir nem reinstalar até confirmar/);
+});
+
+test('visual checklist is explicitly user-reviewed and not represented as automated AI image recognition', () => {
+  assert.match(capture, /Esta conferência é feita por você/);
+  assert.match(capture, /não é uma decisão automática por IA/);
+});
