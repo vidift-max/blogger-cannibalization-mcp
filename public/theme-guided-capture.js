@@ -95,10 +95,12 @@ async function readApprovedCaptures(blogId) {
   }
 }
 
-function architectureFingerprint(architecture) {
-  return architecture.sections.map(section =>
+async function architectureFingerprint(architecture) {
+  const stable = architecture.sections.map(section =>
     [section.id, section.name, (section.widgets || []).map(widget => widget.id).join(',')].join(':')
   ).join('|');
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(stable));
+  return [...new Uint8Array(digest)].map(value => value.toString(16).padStart(2, '0')).join('');
 }
 
 async function imageDigest(blob) {
@@ -360,7 +362,7 @@ function init() {
       blogId = String(selectedBlogId || '');
       if (!blogId) throw new Error('Não foi possível identificar o blog selecionado.');
       missions = makeMissions(architecture);
-      architectureKey = architectureFingerprint(architecture);
+      architectureKey = await architectureFingerprint(architecture);
       missionIndex = 0;
       pending = [];
       evidenceByMission = {};
