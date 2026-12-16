@@ -54,7 +54,7 @@
 <p class="muted">Examinamos primeiro o tema real do blog. Depois identificamos as áreas do Layout e orientamos a instalação de Gadgets conforme a família do tema e a categoria editorial.</p>
 <section class="card" id="xml-required">
 <h2>Antes de começar: precisamos do arquivo do tema</h2>
-<p>Vamos conferir a aparência e a organização do seu blog. Primeiro, guarde uma cópia do tema seguindo estas etapas. Você só precisa baixar o arquivo e enviá-lo aqui.</p>
+<p>Vamos conferir a aparência e a organização do seu blog. Primeiro, guarde uma cópia do tema seguindo estas etapas. Você só precisa baixar o arquivo e enviá-lo aqui.</p><p class="muted">Você não precisa saber o que é XML: basta baixar a cópia do tema e enviar o arquivo nesta página.</p>
 <div class="step"><span class="step-number">1</span><div><strong>Entre no Blogger e escolha seu blog</strong><p class="muted">Abra <a href="https://www.blogger.com/" target="_blank" rel="noopener noreferrer">Blogger</a>, entre na sua conta e selecione o blog que aparece como ativo nesta plataforma.</p></div></div>
 <div class="step"><span class="step-number">2</span><div><strong>Abra a área Tema</strong><p class="muted">No menu lateral do Blogger, toque em <strong>Tema</strong>.</p></div></div>
 <div class="step"><span class="step-number">3</span><div><strong>Abra as opções do tema</strong><p class="muted">Ao lado de <strong>Personalizar</strong>, toque na seta para baixo ou no menu de opções. Escolha <strong>Backup</strong>.</p></div></div>
@@ -105,7 +105,7 @@
 <p id="themeHtmlPasteStatus" class="status" role="status" aria-live="polite">Cole o HTML completo e toque em Examinar. O código não será exibido em relatórios nem enviado ao Blogger.</p>
 </section>
 <section class="card" id="public-html-snapshot">
-<h2>Capturar HTML público automaticamente</h2>
+<h2>Capturar HTML público automaticamente</h2><p class="muted">Captura automática do HTML público: verificamos a página que os visitantes recebem, sem exigir que você copie o código.</p>
 <p class="muted">Além da cópia do tema, vamos conferir o HTML que os visitantes realmente recebem. Não é preciso copiar nenhum código: a plataforma captura a página pública do blog ativo automaticamente.</p>
 <div class="step"><span class="step-number">1</span><div><strong>Confirme o blog ativo</strong><p class="muted">Confira se o endereço exibido na plataforma é o blog que você quer analisar.</p></div></div>
 <div class="step"><span class="step-number">2</span><div><strong>Peça a captura da página</strong><p class="muted">Toque no botão abaixo. A plataforma vai consultar a página pública e guardar os dados necessários para a verificação.</p></div></div>
@@ -207,9 +207,9 @@
   }
   history.append(list);
  };
- const setUnlocked=()=>{
+ const setUnlocked=value=>{
   // Keep the technical analyzer private; only the visual customer guide remains visible.
-  if(layout)layout.hidden=false;
+  if(layout)layout.hidden=!value;
   if(nextSection)nextSection.hidden=true;
   document.getElementById('themeArchitectureInventory')?.replaceChildren();
  };
