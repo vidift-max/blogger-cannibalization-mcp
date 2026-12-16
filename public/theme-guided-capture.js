@@ -1,0 +1,426 @@
+import { extractBloggerLayoutArchitecture, gadgetPlanForCategory, sectionCanAcceptGadget } from './theme-audit.js';
+
+const DB_NAME = 'bc-guided-layout-capture-v1';
+const STORE = 'approved-captures';
+const MAX_PER_MISSION = 6;
+const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
+
+const roleLabels = {
+  header: 'Cabeçalho',
+  navigation: 'Menu e navegação',
+  sidebar: 'Barra lateral',
+  main: 'Área principal',
+  footer: 'Rodapé',
+  other: 'Outras seções'
+};
+
+function classify(section) {
+  const text = [section.id, section.name, section.className].join(' ').toLowerCase();
+  if (/(header|cabec|topo|top-banner)/.test(text)) return 'header';
+  if (/(nav|menu|navigation|navega)/.test(text)) return 'navigation';
+  if (/(footer|rodap|bottom)/.test(text)) return 'footer';
+  if (/(sidebar|side-bar|aside|lateral)/.test(text)) return 'sidebar';
+  if (/(main|content|conteudo|blog|post)/.test(text)) return 'main';
+  return 'other';
+}
+
+function makeMissions(architecture) {
+  const missions = [{ id: 'layout-overview', role: 'overview', title: 'Layout completo', sections: architecture.sections }];
+  const groups = new Map();
+  for (const section of architecture.sections) {
+    const role = classify(section);
+    if (role === 'other') {
+      missions.push({ id: 'section-' + section.id, role, title: section.name || 'Outra seção', sections: [section] });
+      continue;
+    }
+    if (!groups.has(role)) groups.set(role, []);
+    groups.get(role).push(section);
+  }
+  for (const role of ['header', 'navigation', 'sidebar', 'main', 'footer']) {
+    const sections = groups.get(role) || [];
+    if (sections.length) missions.push({ id: role, role, title: roleLabels[role], sections });
+  }
+  return missions.slice(0, 30);
+}
+
+function openDb() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, 1);
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains(STORE)) request.result.createObjectStore(STORE, { keyPath: 'id' });
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function persistCapture(record) {
+  const db = await openDb();
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    tx.objectStore(STORE).put(record);
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error);
+  });
+  db.close();
+}
+
+async function imageDigest(blob) {
+  if (!crypto.subtle) return String(blob.size) + ':' + blob.type;
+  const bytes = await blob.arrayBuffer();
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return [...new Uint8Array(digest)].map(value => value.toString(16).padStart(2, '0')).join('');
+}
+
+function decodeImage(blob) {
+  if (typeof createImageBitmap === 'function') return createImageBitmap(blob);
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(blob);
+    const image = new Image();
+    image.onload = () => { URL.revokeObjectURL(url); resolve(image); };
+    image.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Não foi possível abrir esta imagem.')); };
+    image.src = url;
+  });
+}
+
+async function toWebP(blob) {
+  if (blob.size > MAX_IMAGE_BYTES) throw new Error('A imagem original ultrapassa 20 MB. Reduza a captura ou envie uma imagem menor.');
+  const image = await decodeImage(blob);
+  const width = image.width;
+  const height = image.height;
+  if (!width || !height || width < 800 || height < 450) {
+    image.close?.();
+    throw new Error('A captura está pequena demais. Use uma captura de tela com pelo menos 800 × 450 pixels.');
+  }
+  const scale = Math.min(1, 1920 / width, 1920 / height);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(height * scale);
+  const context = canvas.getContext('2d', { alpha: false });
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  image.close?.();
+  const converted = await new Promise((resolve, reject) => {
+    canvas.toBlob(value => value ? resolve(value) : reject(new Error('Não foi possível otimizar a imagem.')), 'image/webp', 0.9);
+  });
+  if (converted.type !== 'image/webp') throw new Error('Este navegador não conseguiu gerar WebP. A imagem não foi guardada; tente enviar outra captura.');
+  return { blob: converted, width: canvas.width, height: canvas.height };
+}
+
+function textInstructions(mission, category, architecture) {
+  const widgets = mission.sections.flatMap(section => section.widgets || []);
+  const lines = [];
+  lines.push('Área identificada no XML: ' + mission.title + '.');
+  lines.push('Seções: ' + mission.sections.map(section => section.name + ' (ID ' + section.id + ')').join('; ') + '.');
+  if (widgets.length) {
+    lines.push('Gadgets encontrados: ' + widgets.map(widget => widget.title + ' [' + widget.type + ', ' + widget.id + ', visível: ' + widget.visible + ', bloqueado: ' + widget.locked + ']').join('; ') + '.');
+  } else {
+    lines.push('O XML não declarou Gadgets nesta área. Isso não prova que a área esteja vazia na tela publicada.');
+  }
+  if (mission.role === 'overview') {
+    lines.push('Capture a visão geral do Layout, incluindo o início e o final da página. Se a tela for longa, use até seis capturas complementares sem repetir o mesmo trecho.');
+    lines.push('Depois da captura, abra cada área identificada nas missões seguintes e registre seus Gadgets.');
+  } else {
+    lines.push('No Blogger, abra Layout e localize a seção pelo nome/ID indicado. Capture a área inteira e os detalhes necessários para que os nomes dos Gadgets e suas opções fiquem legíveis.');
+  }
+  lines.push('Não desative, remova ou instale um Gadget apenas por esta lista. A recomendação deve considerar a finalidade do blog (' + (category || 'categoria ainda não confirmada') + '), a função do elemento e as dependências do tema.');
+  return lines;
+}
+
+function buildWrittenGuide(architecture, missions, category, captureSummary) {
+  const sections = [];
+  sections.push('GUIA DE MELHORIAS DO LAYOUT');
+  sections.push('Categoria editorial: ' + (category || 'não confirmada'));
+  sections.push('Base estrutural: ' + architecture.totalSections + ' seções e ' + architecture.totalWidgets + ' Gadgets identificados no XML.');
+  sections.push('Capturas concluídas: ' + captureSummary + '.');
+  sections.push('As recomendações abaixo são textuais. Nenhuma imagem será inserida nesta área de correções.');
+  for (const mission of missions) {
+    const widgets = mission.sections.flatMap(section => section.widgets || []);
+    sections.push('');
+    sections.push(mission.title.toUpperCase());
+    sections.push('1. Abra o Blogger e selecione o blog analisado.');
+    sections.push('2. Entre em Tema/Layout conforme a área solicitada e localize: ' + mission.sections.map(section => section.name + ' (ID ' + section.id + ')').join('; ') + '.');
+    if (widgets.length) {
+      sections.push('3. Confira os Gadgets que o XML registra nesta área:');
+      widgets.forEach(widget => sections.push('   - ' + widget.title + ' (' + widget.type + ', ID ' + widget.id + '): visível=' + widget.visible + '; bloqueado=' + widget.locked + '. Preserve o item até confirmar sua função na tela e no blog.'));
+      sections.push('4. Para cada Gadget, abra Editar, confira título, conteúdo, visibilidade e posição. Altere somente os campos que o Blogger realmente apresentar e salve.');
+    } else {
+      sections.push('3. O XML não lista Gadgets nesta seção. Verifique visualmente se a área precisa de algum elemento antes de adicionar um.');
+      sections.push('4. Se for necessário adicionar, use Adicionar um Gadget somente quando a seção permitir essa ação e escolha um recurso compatível com a categoria do blog.');
+    }
+    const categoryPlan = category ? gadgetPlanForCategory(category).filter(([, , role]) => role === mission.role) : [];
+    for (const [label, type] of categoryPlan) {
+      const existing = widgets.find(widget => String(widget.type).toLowerCase() === String(type).toLowerCase());
+      if (existing) {
+        sections.push('REVISAR / MANTER: ' + label + '. O XML já registra o Gadget ' + existing.title + ' (' + existing.id + '). Não instale outro igual. Abra Editar e confira título, conteúdo e visibilidade antes de mudar.');
+      } else {
+        const target = mission.sections.find(section => sectionCanAcceptGadget(section));
+        if (target) {
+          sections.push('SUGESTÃO DE ADIÇÃO: ' + label + ' (' + type + '). A seção ' + target.name + ' permite adicionar Gadgets segundo os atributos encontrados no XML. No Blogger, abra Layout → ' + target.name + ' → Adicionar um Gadget → procure o recurso correspondente → configure e salve. Faça isso somente se o recurso fizer sentido para o conteúdo publicado.');
+        } else {
+          sections.push('NÃO FORÇAR INSTALAÇÃO: ' + label + ' (' + type + ') seria uma opção para esta categoria, mas nenhuma seção desta área foi identificada como disponível para receber um Gadget. Não ultrapasse maxwidgets nem altere o XML para forçar a inclusão.');
+        }
+      }
+    }
+    sections.push('5. Volte à plataforma e marque esta área como revisada depois de executar as alterações que considerar adequadas.');
+    sections.push('Observação: a inspeção estrutural não determina sozinha que um Gadget está errado. Não recomendamos desativar ou remover itens sem evidência da função e do estado publicado.');
+  }
+  return sections.join('\n');
+}
+
+function init() {
+  const root = document.getElementById('guidedLayoutCapture');
+  if (!root) return;
+  const xmlInput = document.getElementById('themeXmlInput');
+  const fileInput = document.getElementById('themeXmlFile');
+  const htmlPaste = document.getElementById('themeHtmlPasteInput');
+  const pasteButton = document.getElementById('analyzePastedThemeHtml');
+  const categorySelect = document.getElementById('blogEditorialCategory');
+  const missionTitle = root.querySelector('[data-mission-title]');
+  const missionInstruction = root.querySelector('[data-mission-instruction]');
+  const count = root.querySelector('[data-capture-count]');
+  const captureButton = root.querySelector('[data-capture-screen]');
+  const uploadInput = root.querySelector('[data-upload-capture]');
+  const uploadButton = root.querySelector('[data-upload-button]');
+  const confirmBox = root.querySelector('[data-mission-confirm]');
+  const confirmButton = root.querySelector('[data-confirm-mission]');
+  const status = root.querySelector('[data-capture-status]');
+  const progress = root.querySelector('[data-mission-progress]');
+  const missionSuccess = root.querySelector('[data-mission-success]');
+  const gallery = root.querySelector('[data-capture-list]');
+  const nextLink = root.querySelector('[data-open-layout]');
+  const report = document.getElementById('guidedLayoutReport');
+  const reportHeading = report?.querySelector('[data-report-heading]');
+  const reportStatus = report?.querySelector('[data-report-status]');
+  const writtenReport = report?.querySelector('[data-written-report]');
+  const frame = document.getElementById('guidedCaptureFrame');
+  let blogId = '';
+  let architecture = null;
+  let missions = [];
+  let missionIndex = 0;
+  let pending = [];
+  let seenDigests = new Set();
+  let stream = null;
+  let video = null;
+  let reportBuilt = false;
+
+  const setStatus = message => { status.textContent = message; };
+  const stopStream = () => {
+    if (stream) stream.getTracks().forEach(track => track.stop());
+    stream = null;
+    if (captureButton) { captureButton.disabled = false; captureButton.textContent = 'Conectar captura de tela'; }
+    if (video) video.srcObject = null;
+    video = null;
+  };
+  const renderMission = () => {
+    const mission = missions[missionIndex];
+    if (!mission) return;
+    missionTitle.textContent = 'Missão ' + (missionIndex + 1) + ' — ' + mission.title;
+    missionInstruction.textContent = mission.role === 'overview'
+      ? 'A ferramenta já está ativa. Clique em Abrir Layout, confira toda a página e depois volte para conectar a captura da aba do Blogger. Registre a visão geral sem repetir trechos.'
+      : 'No Blogger, abra a área indicada e capture toda a seção, incluindo todos os Gadgets e detalhes legíveis. Volte à plataforma para capturar a aba compartilhada. Use até cinco capturas; a sexta é excepcional.';
+    nextLink.href = 'https://www.blogger.com/blog/layout/' + encodeURIComponent(blogId);
+    nextLink.hidden = false;
+    count.textContent = pending.length + '/' + MAX_PER_MISSION;
+    progress.textContent = 'Missão ' + (missionIndex + 1) + ' de ' + missions.length;
+    confirmBox.checked = false;
+    confirmButton.disabled = true;
+    confirmButton.classList.remove('is-ready');
+    gallery.replaceChildren();
+    for (const item of pending) {
+      const preview = document.createElement('img');
+      preview.src = item.url;
+      preview.alt = 'Prévia da captura ' + item.order;
+      preview.width = 112;
+      preview.height = 72;
+      preview.style.cssText = 'object-fit:cover;border:1px solid #d0d5dd;border-radius:6px';
+      gallery.append(preview);
+    }
+    setStatus('Pronto para capturar. A missão só será enviada para verificação quando você marcar a caixa e confirmar.');
+  };
+  const loadArchitecture = (xml, selectedBlogId) => {
+    try {
+      architecture = extractBloggerLayoutArchitecture(xml);
+      if (!architecture.sections.length) throw new Error('O XML não contém seções Blogger reconhecíveis.');
+      blogId = String(selectedBlogId || '');
+      if (!blogId) throw new Error('Não foi possível identificar o blog selecionado.');
+      missions = makeMissions(architecture);
+      missionIndex = 0;
+      pending = [];
+      seenDigests = new Set();
+      reportBuilt = false;
+      report.hidden = true;
+      writtenReport.replaceChildren();
+      reportStatus.textContent = '';
+      root.hidden = false;
+      frame.hidden = false;
+      renderMission();
+      reportStatus.textContent = 'XML analisado: ' + architecture.totalSections + ' seções e ' + architecture.totalWidgets + ' Gadgets. Missões preparadas.';
+      document.getElementById('detectEditorialCategory')?.click();
+    } catch (error) {
+      root.hidden = true;
+      frame.hidden = true;
+      reportStatus.textContent = 'A captura guiada não foi liberada: ' + error.message;
+    }
+  };
+  const addImage = async rawBlob => {
+    if (!missions.length || reportBuilt) return;
+    if (pending.length >= MAX_PER_MISSION) {
+      setStatus('Limite de seis capturas atingido nesta missão. Confirme a etapa ou revise as imagens já adicionadas.');
+      return;
+    }
+    try {
+      const optimized = await toWebP(rawBlob);
+      const digest = await imageDigest(optimized.blob);
+      if (seenDigests.has(digest) || pending.some(item => item.digest === digest)) {
+        setStatus('Esta imagem é duplicada e foi descartada automaticamente. Capture uma parte diferente da área.');
+        return;
+      }
+      const item = {
+        id: blogId + ':' + missions[missionIndex].id + ':' + (pending.length + 1) + ':' + Date.now(),
+        blogId,
+        missionId: missions[missionIndex].id,
+        missionTitle: missions[missionIndex].title,
+        order: pending.length + 1,
+        digest,
+        width: optimized.width,
+        height: optimized.height,
+        mimeType: 'image/webp',
+        size: optimized.blob.size,
+        capturedAt: new Date().toISOString(),
+        blob: optimized.blob
+      };
+      item.url = URL.createObjectURL(optimized.blob);
+      pending.push(item);
+      count.textContent = pending.length + '/' + MAX_PER_MISSION;
+      const preview = document.createElement('img');
+      preview.src = item.url;
+      preview.alt = 'Prévia da captura ' + item.order;
+      preview.width = 112;
+      preview.height = 72;
+      preview.style.cssText = 'object-fit:cover;border:1px solid #d0d5dd;border-radius:6px';
+      gallery.append(preview);
+      setStatus('Captura ' + pending.length + ' recebida e otimizada em WebP (' + Math.round(item.size / 1024) + ' KB). Confira se a área está inteira e legível.');
+    } catch (error) {
+      setStatus(error.message || 'Não foi possível validar esta captura.');
+    }
+  };
+  const beginScreenShare = async () => {
+    if (!navigator.mediaDevices?.getDisplayMedia) {
+      setStatus('Este navegador não oferece captura direta de tela aqui. Use Enviar captura da galeria do tablet.');
+      return;
+    }
+    try {
+      stopStream();
+      stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+      video = document.createElement('video');
+      video.muted = true;
+      video.playsInline = true;
+      video.srcObject = stream;
+      await video.play();
+      const track = stream.getVideoTracks()[0];
+      track?.addEventListener('ended', () => { stopStream(); setStatus('Compartilhamento encerrado. Você ainda pode enviar capturas pela galeria.'); }, { once: true });
+      captureButton.disabled = true;
+      captureButton.textContent = 'Captura de tela ativada';
+      setStatus('Tela compartilhada. Selecione a aba do Blogger na janela de compartilhamento e use Capturar tela para registrar a imagem.');
+    } catch {
+      stopStream();
+      setStatus('O compartilhamento foi cancelado ou não é compatível neste dispositivo. Use Enviar captura da galeria.');
+    }
+  };
+  const captureFrame = async () => {
+    if (!video || video.readyState < 2) {
+      setStatus('Primeiro inicie a captura de tela ou envie um print da galeria.');
+      return;
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    if (!canvas.width || !canvas.height) {
+      setStatus('A tela compartilhada ainda não está pronta. Aguarde e tente novamente.');
+      return;
+    }
+    canvas.getContext('2d', { alpha: false }).drawImage(video, 0, 0);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', 0.92));
+    if (!blob) { setStatus('Falha ao gerar a captura. Tente novamente ou envie um print.'); return; }
+    await addImage(blob);
+  };
+  const confirmMission = async () => {
+    if (!confirmBox.checked) return;
+    if (!pending.length) { setStatus('Faça pelo menos uma captura antes de confirmar esta missão.'); return; }
+    confirmButton.disabled = true;
+    confirmButton.textContent = 'Verificando capturas…';
+    try {
+      const mission = missions[missionIndex];
+      for (const item of pending) {
+        await persistCapture({ ...item, url: undefined });
+        seenDigests.add(item.digest);
+      }
+      missionSuccess.hidden = false;
+      missionSuccess.textContent = '✓ Missão cumprida: ' + mission.title + '.';
+      setStatus('Capturas registradas. Resolução, formato, tamanho e duplicatas foram verificados. A cobertura visual completa ainda depende da conferência do conteúdo da imagem.');
+      pending.forEach(item => URL.revokeObjectURL(item.url));
+      pending = [];
+      missionIndex++;
+      confirmButton.textContent = 'Confirmar missão';
+      if (missionIndex < missions.length) renderMission();
+      else finishMissions();
+    } catch (error) {
+      confirmButton.disabled = false;
+      confirmButton.textContent = 'Confirmar missão';
+      setStatus('Não foi possível guardar as capturas: ' + error.message + '. Elas continuam nesta etapa; tente confirmar novamente.');
+    }
+  };
+  const finishMissions = () => {
+    stopStream();
+    root.hidden = true;
+    frame.hidden = true;
+    const category = categorySelect?.value || '';
+    const summary = missions.map(mission => mission.title).join(', ');
+    reportHeading.textContent = 'Orientações do Layout — ' + (category || 'categoria a confirmar');
+    const guide = buildWrittenGuide(architecture, missions, category, summary);
+    writtenReport.replaceChildren();
+    const pre = document.createElement('pre');
+    pre.textContent = guide;
+    pre.style.cssText = 'white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;line-height:1.65;margin:0';
+    writtenReport.append(pre);
+    report.hidden = false;
+    reportBuilt = true;
+    reportStatus.textContent = 'Todas as missões foram confirmadas. Volte à plataforma e consulte as orientações escritas abaixo. As capturas aprovadas ficam guardadas separadamente; o relatório não exibe imagens.';
+    const message = document.createElement('p');
+    message.className = 'notice';
+    message.textContent = 'Todas as capturas foram concluídas! Volte à Blogger SEO Intelligence para consultar as correções e orientações personalizadas por área.';
+    writtenReport.prepend(message);
+    report.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  captureButton.addEventListener('click', async () => {
+    if (!stream) await beginScreenShare();
+    else await captureFrame();
+  });
+  captureButton.addEventListener('contextmenu', event => event.preventDefault());
+  root.querySelector('[data-take-frame]')?.addEventListener('click', captureFrame);
+  uploadButton.addEventListener('click', () => uploadInput.click());
+  uploadInput.addEventListener('change', async () => {
+    const file = uploadInput.files?.[0];
+    if (file) await addImage(file);
+    uploadInput.value = '';
+  });
+  confirmBox.addEventListener('change', () => {
+    confirmButton.disabled = !confirmBox.checked;
+    confirmButton.classList.toggle('is-ready', confirmBox.checked);
+  });
+  confirmButton.addEventListener('click', confirmMission);
+  document.addEventListener('blogger-theme:validated', event => loadArchitecture(event.detail?.xml || xmlInput?.value || '', event.detail?.blogId || ''));
+  fileInput?.addEventListener('change', () => {
+    if (xmlInput?.value) loadArchitecture(xmlInput.value, window.__selectedBloggerBlogId || '');
+  });
+  pasteButton?.addEventListener('click', () => {
+    if (xmlInput?.value && !root.hidden) return;
+    const xml = xmlInput?.value || htmlPaste?.value || '';
+    if (xml && window.__selectedBloggerBlogId) loadArchitecture(xml, window.__selectedBloggerBlogId);
+  });
+  window.addEventListener('pagehide', stopStream);
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
+else init();

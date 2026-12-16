@@ -33,13 +33,28 @@
 @media(max-width:640px){.guide-visual{min-height:190px}.step{grid-template-columns:34px minmax(0,1fr)}}
 @media(max-width:640px){.theme-layout-map-grid{grid-template-columns:1fr}.theme-layout-zone[data-role]{grid-column:1/-1}}
 @media(max-width:640px){.wrap{padding:10px}.card{padding:15px}}
+#guidedCaptureFrame{position:fixed;inset:0;border:3px solid #f59e0b;box-sizing:border-box;z-index:10000;pointer-events:none}
+#guidedLayoutCapture{position:fixed;left:14px;bottom:14px;z-index:10001;width:min(440px,calc(100vw - 28px));max-height:52vh;overflow:auto;background:transparent;border:0;border-radius:0;padding:0;margin:0;box-shadow:none;color:#202938}
+#guidedLayoutCapture h2,#guidedLayoutCapture h3,#guidedLayoutCapture p{margin:4px 0}
+#guidedLayoutCapture .guide-capture-progress{margin:4px 0}
+#guidedLayoutCapture .status{background:transparent;padding:4px 0}
+#guidedLayoutCapture .guide-capture-confirm{font-size:13px}
+#guidedLayoutCapture .guide-capture-gallery img{width:76px;height:52px}
+.guide-capture-progress{font-weight:700;color:#b45309;margin:10px 0}
+.guide-capture-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.guide-capture-gallery{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.guide-capture-confirm{display:flex;gap:9px;align-items:flex-start;margin:14px 0;font-weight:600}
+.guide-capture-confirm input{width:20px;height:20px;flex:0 0 auto}
+.button[data-confirm-mission].is-ready{background:#15803d}
+#guidedLayoutReport pre{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:640px){.guide-capture-actions .button{flex:1 1 100%}}
 </style></head>
 <body><main class="wrap">
 <h1>Layout e Gadgets</h1>
 <p class="muted">Examinamos primeiro o tema real do blog. Depois identificamos as áreas do Layout e orientamos a instalação de Gadgets conforme a família do tema e a categoria editorial.</p>
 <section class="card" id="xml-required">
 <h2>Antes de começar: precisamos do arquivo do tema</h2>
-<p>Vamos conferir a aparência e a organização do seu blog. Primeiro, guarde uma cópia do tema seguindo estas etapas. Você só precisa baixar o arquivo e enviá-lo aqui.</p>
+<p>Vamos conferir a aparência e a organização do seu blog. Primeiro, guarde uma cópia do tema seguindo estas etapas. Você só precisa baixar o arquivo e enviá-lo aqui.</p><p class="muted">Você não precisa saber o que é XML: basta baixar a cópia do tema e enviar o arquivo nesta página.</p>
 <div class="step"><span class="step-number">1</span><div><strong>Entre no Blogger e escolha seu blog</strong><p class="muted">Abra <a href="https://www.blogger.com/" target="_blank" rel="noopener noreferrer">Blogger</a>, entre na sua conta e selecione o blog que aparece como ativo nesta plataforma.</p></div></div>
 <div class="step"><span class="step-number">2</span><div><strong>Abra a área Tema</strong><p class="muted">No menu lateral do Blogger, toque em <strong>Tema</strong>.</p></div></div>
 <div class="step"><span class="step-number">3</span><div><strong>Abra as opções do tema</strong><p class="muted">Ao lado de <strong>Personalizar</strong>, toque na seta para baixo ou no menu de opções. Escolha <strong>Backup</strong>.</p></div></div>
@@ -52,6 +67,35 @@
 <div id="themeXmlVersionHistory" class="muted" aria-live="polite"></div>
 <p class="muted">A análise acontece em segundo plano. Você verá recomendações práticas, sem precisar abrir ou interpretar arquivos técnicos. Sua cópia original não será alterada.</p>
 </section>
+<div id="guidedCaptureFrame" hidden aria-hidden="true"></div>
+<section class="card" id="guidedLayoutCapture" hidden aria-labelledby="guidedCaptureHeading">
+<h2 id="guidedCaptureHeading">Captura guiada do Layout</h2>
+<p class="muted">As missões são montadas a partir das seções encontradas no XML do blog selecionado. Abra o Layout pelo atalho, capture uma área por vez e confirme quando terminar.</p>
+<div class="guide-capture-progress" data-mission-progress aria-live="polite">Aguardando XML válido.</div>
+<p data-mission-success hidden style="color:#15803d;font-weight:700" role="status" aria-live="polite"></p>
+<h3 data-mission-title>Missão</h3>
+<p data-mission-instruction>Envie o XML do tema para preparar as missões.</p>
+<p><a class="button" data-open-layout href="https://www.blogger.com/" target="_blank" rel="noopener noreferrer" hidden>Abrir Layout do Blogger</a></p>
+<div class="guide-capture-actions">
+<button class="button secondary" type="button" data-capture-screen>Conectar captura de tela</button>
+<button class="button" type="button" data-take-frame><span aria-hidden="true">◎</span> Capturar tela</button>
+<button class="button secondary" type="button" data-upload-button>Enviar print da galeria</button>
+<input type="file" accept="image/png,image/jpeg,image/webp" data-upload-capture hidden>
+</div>
+<p class="muted">Até 5 capturas recomendadas; 6 é o limite máximo por missão. As imagens são otimizadas para WebP quando o navegador oferece suporte.</p>
+<p><strong>Capturas desta missão: <span data-capture-count>0/6</span></strong></p>
+<div data-capture-list class="guide-capture-gallery" aria-label="Capturas desta missão"></div>
+<label class="guide-capture-confirm"><input type="checkbox" data-mission-confirm> Confirmo que terminei as capturas desta área.</label>
+<button class="button" type="button" data-confirm-mission disabled>Confirmar missão</button>
+<p class="status" data-capture-status role="status" aria-live="polite">Ative a captura ou envie um print da galeria.</p>
+</section>
+<section class="card" id="guidedLayoutReport" hidden aria-labelledby="guidedReportHeading">
+<h2 id="guidedReportHeading">Correções e orientações do Layout</h2>
+<p class="muted">Este resultado é somente escrito e organizado por área. Não serão exibidas imagens ilustrativas ou miniaturas nesta seção.</p>
+<h3 data-report-heading>Orientações do Layout</h3>
+<p class="status" data-report-status role="status" aria-live="polite"></p>
+<div data-written-report></div>
+</section>
 <section class="card" id="theme-html-guide">
 <h2>Colar o HTML do tema</h2>
 <p class="muted">No Blogger, abra Tema → menu de opções → Editar HTML. Toque dentro do editor, escolha Selecionar tudo e depois Copiar. Volte e cole todo o conteúdo nesta caixa. Não altere nem salve nada no Blogger.</p>
@@ -61,7 +105,7 @@
 <p id="themeHtmlPasteStatus" class="status" role="status" aria-live="polite">Cole o HTML completo e toque em Examinar. O código não será exibido em relatórios nem enviado ao Blogger.</p>
 </section>
 <section class="card" id="public-html-snapshot">
-<h2>Capturar HTML público automaticamente</h2>
+<h2>Capturar HTML público automaticamente</h2><p class="muted">Captura automática do HTML público: verificamos a página que os visitantes recebem, sem exigir que você copie o código.</p>
 <p class="muted">Além da cópia do tema, vamos conferir o HTML que os visitantes realmente recebem. Não é preciso copiar nenhum código: a plataforma captura a página pública do blog ativo automaticamente.</p>
 <div class="step"><span class="step-number">1</span><div><strong>Confirme o blog ativo</strong><p class="muted">Confira se o endereço exibido na plataforma é o blog que você quer analisar.</p></div></div>
 <div class="step"><span class="step-number">2</span><div><strong>Peça a captura da página</strong><p class="muted">Toque no botão abaixo. A plataforma vai consultar a página pública e guardar os dados necessários para a verificação.</p></div></div>
@@ -136,6 +180,7 @@
 </main>
 <script type="module" src="/theme-public-snapshot.js"></script>
 <script type="module" src="/theme-audit.js"></script>
+<script type="module" src="/theme-guided-capture.js"></script>
 <script type="module">
 (() => {
  const input=document.getElementById('themeXmlFile');
@@ -162,9 +207,9 @@
   }
   history.append(list);
  };
- const setUnlocked=()=>{
+ const setUnlocked=value=>{
   // Keep the technical analyzer private; only the visual customer guide remains visible.
-  if(layout)layout.hidden=false;
+  if(layout)layout.hidden=!value;
   if(nextSection)nextSection.hidden=true;
   document.getElementById('themeArchitectureInventory')?.replaceChildren();
  };
@@ -226,6 +271,7 @@
   setUnlocked(true);
   status.textContent='Raiz XML e seções Blogger validadas. O exame será executado localmente, sem enviar o código do tema ao ChatGPT.';
   run.click();
+  document.dispatchEvent(new CustomEvent('blogger-theme:validated',{detail:{xml:source.value,blogId}}));
   return true;
  };
  const restore=async()=>{
