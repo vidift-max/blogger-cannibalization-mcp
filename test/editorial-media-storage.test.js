@@ -98,10 +98,11 @@ test('upload adapter fails closed when storage is missing or R2 rejects the writ
 
 test('private capture storage does not require a public media domain', () => {
   const config = getEditorialPrivateCaptureStorageConfig({
-    EDITORIAL_MEDIA_R2_ACCOUNT_ID: 'a'.repeat(32),
-    EDITORIAL_MEDIA_R2_BUCKET: 'private-captures',
-    EDITORIAL_MEDIA_R2_ACCESS_KEY_ID: 'private-access',
-    EDITORIAL_MEDIA_R2_SECRET_ACCESS_KEY: 's'.repeat(40)
+    GUIDED_CAPTURE_R2_ACCOUNT_ID: 'a'.repeat(32),
+    GUIDED_CAPTURE_R2_BUCKET: 'private-captures',
+    GUIDED_CAPTURE_R2_ACCESS_KEY_ID: 'private-access',
+    GUIDED_CAPTURE_R2_SECRET_ACCESS_KEY: 's'.repeat(40),
+    GUIDED_CAPTURE_R2_PRIVATE_BUCKET_CONFIRMED: 'true'
   });
   assert.ok(config);
   assert.equal(config.publicBaseUrl, null);
@@ -110,10 +111,11 @@ test('private capture storage does not require a public media domain', () => {
 
 test('private capture upload signs no-store policy and never returns a public URL', async () => {
   const config = getEditorialPrivateCaptureStorageConfig({
-    EDITORIAL_MEDIA_R2_ACCOUNT_ID: 'a'.repeat(32),
-    EDITORIAL_MEDIA_R2_BUCKET: 'private-captures',
-    EDITORIAL_MEDIA_R2_ACCESS_KEY_ID: 'private-access',
-    EDITORIAL_MEDIA_R2_SECRET_ACCESS_KEY: 's'.repeat(40)
+    GUIDED_CAPTURE_R2_ACCOUNT_ID: 'a'.repeat(32),
+    GUIDED_CAPTURE_R2_BUCKET: 'private-captures',
+    GUIDED_CAPTURE_R2_ACCESS_KEY_ID: 'private-access',
+    GUIDED_CAPTURE_R2_SECRET_ACCESS_KEY: 's'.repeat(40),
+    GUIDED_CAPTURE_R2_PRIVATE_BUCKET_CONFIRMED: 'true'
   });
   let request;
   const result = await putPrivateEditorialCaptureObject({
@@ -135,10 +137,11 @@ test('private capture upload signs no-store policy and never returns a public UR
 
 test('private capture download uses authenticated signed GET and returns bytes', async () => {
   const config = getEditorialPrivateCaptureStorageConfig({
-    EDITORIAL_MEDIA_R2_ACCOUNT_ID: 'a'.repeat(32),
-    EDITORIAL_MEDIA_R2_BUCKET: 'private-captures',
-    EDITORIAL_MEDIA_R2_ACCESS_KEY_ID: 'private-access',
-    EDITORIAL_MEDIA_R2_SECRET_ACCESS_KEY: 's'.repeat(40)
+    GUIDED_CAPTURE_R2_ACCOUNT_ID: 'a'.repeat(32),
+    GUIDED_CAPTURE_R2_BUCKET: 'private-captures',
+    GUIDED_CAPTURE_R2_ACCESS_KEY_ID: 'private-access',
+    GUIDED_CAPTURE_R2_SECRET_ACCESS_KEY: 's'.repeat(40),
+    GUIDED_CAPTURE_R2_PRIVATE_BUCKET_CONFIRMED: 'true'
   });
   let request;
   const object = await getPrivateEditorialCaptureObject({
