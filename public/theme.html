@@ -52,6 +52,17 @@
 <div id="themeXmlVersionHistory" class="muted" aria-live="polite"></div>
 <p class="muted">A análise acontece em segundo plano. Você verá recomendações práticas, sem precisar abrir ou interpretar arquivos técnicos. Sua cópia original não será alterada.</p>
 </section>
+<section class="card" id="theme-html-guide">
+<h2>Também podemos conferir o HTML do tema</h2>
+<p class="muted">Se você quiser uma verificação mais detalhada, pode copiar o conteúdo da área de edição do próprio Blogger. Não precisa ler nem modificar nada.</p>
+<div class="step"><span class="step-number">1</span><div><strong>Volte ao Blogger e abra Tema</strong><p class="muted">No menu lateral, entre em Tema e abra o menu de opções ao lado de Personalizar.</p></div></div>
+<div class="step"><span class="step-number">2</span><div><strong>Entre em Editar HTML</strong><p class="muted">Escolha Editar HTML. O Blogger abrirá o conteúdo do tema. Não digite, apague ou altere nada.</p></div></div>
+<div class="step"><span class="step-number">3</span><div><strong>Copie todo o conteúdo</strong><p class="muted">Toque dentro do editor, escolha Selecionar tudo e depois Copiar. Volte para esta plataforma.</p></div></div>
+<div class="step"><span class="step-number">4</span><div><strong>Envie para a verificação</strong><p class="muted">Toque no botão abaixo. Se o navegador permitir acesso à área de transferência, a plataforma recebe o conteúdo e faz a análise sem mostrar o código na tela.</p></div></div>
+<button id="pasteThemeHtml" class="button" type="button">Usar HTML que copiei</button>
+<p id="themeHtmlPasteStatus" class="status" role="status" aria-live="polite">O conteúdo será analisado em segundo plano. Nada será salvo no Blogger.</p>
+<p class="muted">Se a cópia não funcionar, use a captura automática do HTML público logo abaixo. Ela verifica o que os visitantes recebem no site, enquanto a cópia do tema ajuda a examinar a estrutura interna.</p>
+</section>
 <section class="card" id="public-html-snapshot">
 <h2>Capturar HTML público automaticamente</h2>
 <p class="muted">Além da cópia do tema, vamos conferir o HTML que os visitantes realmente recebem. Não é preciso copiar nenhum código: a plataforma captura a página pública do blog ativo automaticamente.</p>
@@ -94,27 +105,7 @@
 <section class="theme-gadget-recommendations" id="gadgetInstallGuide">
 <h3>Guia visual de instalação, etapa por etapa</h3>
 <p class="muted">O desenho abaixo é ilustrativo; o mapa acima usa as seções encontradas no XML do seu tema.</p>
-<figure>
-<svg class="guide-visual" viewBox="0 0 720 310" role="img" aria-label="Esquema ilustrativo com cabeçalho, navegação, barra lateral, conteúdo, segunda lateral e rodapé" style="width:100%;height:auto">
-<rect x="8" y="8" width="704" height="294" rx="12" fill="#f8fafc" stroke="#98a2b3"/>
-<rect x="28" y="24" width="664" height="42" rx="6" fill="#dbeafe" stroke="#60a5fa"/>
-<text x="360" y="50" text-anchor="middle" font-size="16" fill="#1d4ed8">Cabeçalho</text>
-<rect x="28" y="76" width="664" height="30" rx="5" fill="#e0e7ff" stroke="#818cf8"/>
-<text x="360" y="96" text-anchor="middle" font-size="13" fill="#3730a3">Navegação</text>
-<rect x="28" y="116" width="150" height="128" rx="6" fill="#fef3c7" stroke="#f59e0b"/>
-<text x="103" y="174" text-anchor="middle" font-size="13" fill="#92400e">Barra lateral</text>
-<text x="103" y="193" text-anchor="middle" font-size="11" fill="#92400e">Gadgets</text>
-<rect x="190" y="116" width="356" height="128" rx="6" fill="#dcfce7" stroke="#22c55e"/>
-<text x="368" y="174" text-anchor="middle" font-size="15" fill="#166534">Conteúdo principal</text>
-<text x="368" y="194" text-anchor="middle" font-size="11" fill="#166534">Artigos e páginas</text>
-<rect x="558" y="116" width="134" height="128" rx="6" fill="#fef3c7" stroke="#f59e0b"/>
-<text x="625" y="174" text-anchor="middle" font-size="12" fill="#92400e">Outra lateral</text>
-<text x="625" y="193" text-anchor="middle" font-size="11" fill="#92400e">Gadgets</text>
-<rect x="28" y="254" width="664" height="30" rx="5" fill="#e5e7eb" stroke="#9ca3af"/>
-<text x="360" y="274" text-anchor="middle" font-size="13" fill="#374151">Rodapé</text>
-</svg>
-<figcaption class="muted">Exemplo genérico de áreas. Nem todos os temas têm duas laterais ou usam esta disposição.</figcaption>
-</figure>
+<p class="muted">As instruções abaixo acompanham o procedimento oficial do Blogger. A galeria de capturas reais da interface será vinculada por etapa; não usamos desenhos como se fossem telas do seu Blogger.</p>
 <ol>
 <li>Confira no mapa o nome e o ID exatos da seção indicada para o Gadget.</li>
 <li>Abra o Blogger em outra aba e entre em Layout.</li>
@@ -174,10 +165,11 @@
   }
   history.append(list);
  };
- const setUnlocked=value=>{
-  if(layout)layout.hidden=!value;
-  if(nextSection)nextSection.hidden=!value;
-  if(!value)document.getElementById('themeArchitectureInventory')?.replaceChildren();
+ const setUnlocked=()=>{
+  // Keep the technical analyzer private; only its customer-facing recommendations may be rendered.
+  if(layout)layout.hidden=true;
+  if(nextSection)nextSection.hidden=true;
+  document.getElementById('themeArchitectureInventory')?.replaceChildren();
  };
  const openDb=()=>new Promise((resolve,reject)=>{
   const request=indexedDB.open(DB,1);
@@ -272,6 +264,18 @@
   }
  };
  restoreReady=restore();
+ document.getElementById('pasteThemeHtml')?.addEventListener('click',async()=>{
+  const note=document.getElementById('themeHtmlPasteStatus');
+  try{
+   const copied=await navigator.clipboard.readText();
+   if(!copied.trim())throw new Error('empty');
+   source.value=copied;
+   if(unlockAndAnalyze())note.textContent='Recebemos o conteúdo copiado. A análise foi iniciada em segundo plano; nenhum código será exibido.';
+   else note.textContent='O conteúdo copiado não parece ser o tema completo deste blog. Volte ao Blogger e copie todo o conteúdo do editor.';
+  }catch{
+   note.textContent='O navegador não liberou a área de transferência. Você ainda pode usar a captura automática do HTML público abaixo ou selecionar o arquivo de backup do tema.';
+  }
+ });
  input.addEventListener('change',async()=>{
   const file=input.files?.[0];
   if(!file)return;
