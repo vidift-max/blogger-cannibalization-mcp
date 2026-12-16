@@ -321,12 +321,22 @@ editorialMediaRouter.put('/guided-captures/progress', currentUser, requireCsrf, 
   const evidence = parseEvidence(req.body?.evidence);
   const nextIndex = Number(req.body?.nextIndex);
   if (!/^[1-9]\d*$/.test(blogId) || !/^[a-zA-Z0-9_-]{1,120}$/.test(missionId) ||
-      !/^[a-f0-9]{64}$/.test(architectureFingerprint) || !evidence ||
+      !/^[a-f0-9]{64}$/.test(architectureFingerprint) || !evidence || !Object.keys(evidence).length ||
       !Number.isInteger(nextIndex) || nextIndex < 1 || nextIndex > 30) {
     return res.status(400).json({ error: 'guided_capture_progress_invalid' });
   }
   try {
     if (!await selectedCaptureBlog(req.user.id, blogId)) return res.status(404).json({ error: 'editorial_media_blog_not_selected' });
+    const evidenceCapture = await pool.query(
+      `SELECT 1 FROM guided_layout_captures
+       WHERE user_id=$1 AND blog_id=$2 AND mission_id=$3
+         AND architecture_fingerprint=$4 AND status='ready'
+       LIMIT 1`,
+      [req.user.id, blogId, missionId, architectureFingerprint]
+    );
+    if (!evidenceCapture.rowCount) {
+      return res.status(409).json({ error: 'guided_capture_progress_requires_capture' });
+    }
     const saved = await pool.query(
       `INSERT INTO guided_layout_mission_progress
        (user_id,blog_id,mission_id,architecture_fingerprint,evidence,next_index,completed_at,updated_at)
