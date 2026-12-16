@@ -238,10 +238,13 @@ async function initializeFeedMonitor(blogId, blog){
     if(!checkbox.checked) throw new Error('O monitoramento não confirmou a ativação.');
     const checks=Array.isArray(result.checks)?result.checks:[];
     const latest=checks.find(item=>String(item.blogId)===String(blogId));
+    const previous=state.lastCheck?.details||{};
+    const counts=latest||((Number.isInteger(Number(previous.articles))&&Number.isInteger(Number(previous.pages)))
+      ?{articles:Number(previous.articles),pages:Number(previous.pages)}:null);
     status.className='feed-monitor-status success';
-    status.textContent=latest
-      ? 'Feed ativo. Verificação inicial concluída: '+latest.articles+' artigos e '+latest.pages+' páginas reconhecidos no catálogo do blog.'
-      : 'Feed ativo. A conferência completa será atualizada após a próxima sincronização do blog.';
+    status.textContent=counts
+      ? 'Feed ativo. Última verificação: '+counts.articles+' artigos e '+counts.pages+' páginas reconhecidos no catálogo do blog.'
+      : 'Feed ativo. A conferência inicial será concluída após a próxima sincronização do blog.';
   }catch(error){
     checkbox.checked=false;
     status.className='feed-monitor-status error';
