@@ -8,7 +8,7 @@ import { handleEditorialMcp, handleReadOnlyEditorialFeed, getEditorialMcpConfig 
 import { refreshBloggerCatalog } from './routes.js';
 import { getPost, updatePost, getPage, updatePage, listBlogs } from './blogger.js';
 import { processDueAutoApplyJobs } from './auto-apply-processor.js';
-import { authorizeEditorialMcpRequest, editorialMcpUserId } from './editorial-mcp-auth.js';
+
 import { migrationControlRouter } from './migration-control.js';
 import { dataExportRouter, closeLegacyExportPool } from './data-export.js';
 import { editorialMediaRouter } from './editorial-media-routes.js';
@@ -224,12 +224,19 @@ app.post('/internal/auto-apply-due', async (req, res) => {
 });
 
 app.post('/internal/oauth-diagnostics', async (req, res) => {
-  if (!authorizeEditorialMcpRequest(req)) {
+  // Dedicated internal caller authentication; the route returns metadata only.
+  // Keep this separate from the intentionally disabled legacy global MCP auth.
+  const expectedToken = String(process.env.OAUTH_DIAGNOSTICS_TOKEN || '');
+  const authorization = req.get('authorization') || '';
+  const match = authorization.match(/^Bearer ([A-Za-z0-9._~-]{32,})$/);
+  if (!expectedToken || !match || !safeEqual(sha256(match[1]), sha256(expectedToken))) {
     res.setHeader('WWW-Authenticate', 'Bearer');
     return res.status(401).json({ error: 'unauthorized' });
   }
-  const userId = editorialMcpUserId();
-  if (!userId) return res.status(503).json({ error: 'editorial_sync_not_configured' });
+  const userId = String(process.env.MIGRATION_ALLOWED_USER_ID || '');
+  if (!/^[1-9]\d*$/.test(userId)) {
+    return res.status(503).json({ error: 'oauth_diagnostics_user_not_configured' });
+  }
 
   const rateKey = `oauth-diagnostics:${req.ip}:${Math.floor(Date.now() / 60000)}`;
   const attempts = (buckets.get(rateKey) || 0) + 1;
