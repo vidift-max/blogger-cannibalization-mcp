@@ -97,3 +97,13 @@ test('capture optimization rejects almost blank white or black images before sav
   assert.match(capture, /tela praticamente branca ou preta/);
   assert.match(capture, /'image\/webp', 0\.84/);
 });
+
+test('written guide gives precise safe activation and visibility steps using XML and visual evidence', () => {
+  assert.match(capture, /Blogger abra Layout/);
+  assert.match(capture, /habilite-a → Salvar/);
+  assert.match(capture, /XML declara o Gadget visível/);
+  assert.match(capture, /XML declara visible=false/);
+  assert.match(capture, /mobile=no/);
+  assert.match(capture, /Gadget como bloqueado/);
+  assert.match(capture, /não exclua o Gadget como atalho/);
+});
