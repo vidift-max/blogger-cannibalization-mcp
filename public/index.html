@@ -108,7 +108,7 @@ Sair
   <h2>Monitoramento do feed</h2>
   <label class="feed-monitor-row" for="feedMonitorEnabled">
     <input id="feedMonitorEnabled" type="checkbox" checked disabled>
-    <span><span class="feed-monitor-title">Manter o feed ativo para reconhecer os artigos do blog</span><br><span class="muted">A plataforma ativa esta verificação assim que o blog é carregado. Ela acompanha o catálogo do blog selecionado e confere os artigos e páginas reconhecidos após a sincronização.</span></span>
+    <span><span class="feed-monitor-title">Manter o feed ativo para reconhecer os artigos do blog</span><br><span class="muted">A plataforma ativa esta verificação assim que o blog é carregado. Ela acompanha os artigos e páginas do catálogo atualizado pela sincronização com a API do Blogger. Importante: esta versão não consulta diretamente o endereço público Atom/RSS; a conferência depende da sincronização do catálogo.</span></span>
   </label>
   <p id="feedMonitorStatus" class="feed-monitor-status" role="status" aria-live="polite">Aguardando a seleção do blog ativo.</p>
 </section>
