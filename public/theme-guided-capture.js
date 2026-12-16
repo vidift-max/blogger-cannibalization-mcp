@@ -65,6 +65,42 @@ async function persistCapture(record) {
   db.close();
 }
 
+async function readCaptureProgress(blogId) {
+  const db = await openDb();
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, 'readonly');
+      const request = tx.objectStore(STORE).get('progress:' + blogId);
+      request.onsuccess = () => resolve(request.result || null);
+      request.onerror = () => reject(request.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+
+async function readApprovedCaptures(blogId) {
+  const db = await openDb();
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, 'readonly');
+      const request = tx.objectStore(STORE).getAll();
+      request.onsuccess = () => resolve((request.result || []).filter(item =>
+        item && item.blogId === blogId && item.blob instanceof Blob
+      ));
+      request.onerror = () => reject(request.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+
+function architectureFingerprint(architecture) {
+  return architecture.sections.map(section =>
+    [section.id, section.name, (section.widgets || []).map(widget => widget.id).join(',')].join(':')
+  ).join('|');
+}
+
 async function imageDigest(blob) {
   if (!crypto.subtle) return String(blob.size) + ':' + blob.type;
   const bytes = await blob.arrayBuffer();
@@ -195,6 +231,7 @@ function init() {
   const frame = document.getElementById('guidedCaptureFrame');
   let blogId = '';
   let architecture = null;
+  let architectureKey = '';
   let missions = [];
   let missionIndex = 0;
   let pending = [];
@@ -237,24 +274,42 @@ function init() {
     }
     setStatus('Pronto para capturar. A missão só será enviada para verificação quando você marcar a caixa e confirmar.');
   };
-  const loadArchitecture = (xml, selectedBlogId) => {
+  const loadArchitecture = async (xml, selectedBlogId) => {
     try {
       architecture = extractBloggerLayoutArchitecture(xml);
       if (!architecture.sections.length) throw new Error('O XML não contém seções Blogger reconhecíveis.');
       blogId = String(selectedBlogId || '');
       if (!blogId) throw new Error('Não foi possível identificar o blog selecionado.');
       missions = makeMissions(architecture);
+      architectureKey = architectureFingerprint(architecture);
       missionIndex = 0;
       pending = [];
       seenDigests = new Set();
+      try {
+        const [savedProgress, savedCaptures] = await Promise.all([
+          readCaptureProgress(blogId),
+          readApprovedCaptures(blogId)
+        ]);
+        for (const item of savedCaptures) if (item.digest) seenDigests.add(item.digest);
+        if (savedProgress?.architectureKey === architectureKey) {
+          missionIndex = Math.max(0, Math.min(missions.length, Number(savedProgress.nextIndex) || 0));
+        }
+      } catch {
+        reportStatus.textContent = 'Não foi possível recuperar o progresso local. As missões começarão do início; as capturas aprovadas continuam na galeria.';
+      }
       reportBuilt = false;
       report.hidden = true;
       writtenReport.replaceChildren();
       reportStatus.textContent = '';
       root.hidden = false;
       frame.hidden = false;
-      renderMission();
-      reportStatus.textContent = 'XML analisado: ' + architecture.totalSections + ' seções e ' + architecture.totalWidgets + ' Gadgets. Missões preparadas.';
+      if (missionIndex < missions.length) {
+        renderMission();
+        if (missionIndex > 0) reportStatus.textContent = 'Progresso recuperado neste navegador: ' + missionIndex + ' de ' + missions.length + ' missões já confirmadas.';
+      } else {
+        finishMissions();
+      }
+      if (missionIndex < missions.length) reportStatus.textContent = 'XML analisado: ' + architecture.totalSections + ' seções e ' + architecture.totalWidgets + ' Gadgets. Missões preparadas.';
       document.getElementById('detectEditorialCategory')?.click();
     } catch (error) {
       root.hidden = true;
@@ -355,6 +410,16 @@ function init() {
         await persistCapture({ ...item, url: undefined });
         seenDigests.add(item.digest);
       }
+      const completedMissionIds = missions.slice(0, missionIndex + 1).map(item => item.id);
+      await persistCapture({
+        id: 'progress:' + blogId,
+        kind: 'progress',
+        blogId,
+        architectureKey,
+        completedMissionIds,
+        nextIndex: missionIndex + 1,
+        updatedAt: new Date().toISOString()
+      });
       missionSuccess.hidden = false;
       missionSuccess.textContent = '✓ Missão cumprida: ' + mission.title + '.';
       setStatus('Capturas registradas. Resolução, formato, tamanho e duplicatas foram verificados. A cobertura visual completa ainda depende da conferência do conteúdo da imagem.');
