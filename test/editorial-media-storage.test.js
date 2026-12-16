@@ -158,3 +158,31 @@ test('private capture download uses authenticated signed GET and returns bytes',
   assert.equal(object.body.toString(), 'private-image');
   assert.equal(object.contentType, 'image/webp');
 });
+
+test('private capture object adapter enforces the five-megabyte limit on writes and reads', async () => {
+  const config = getEditorialPrivateCaptureStorageConfig({
+    GUIDED_CAPTURE_R2_ACCOUNT_ID: 'a'.repeat(32),
+    GUIDED_CAPTURE_R2_BUCKET: 'private-captures',
+    GUIDED_CAPTURE_R2_ACCESS_KEY_ID: 'private-access',
+    GUIDED_CAPTURE_R2_SECRET_ACCESS_KEY: 's'.repeat(40),
+    GUIDED_CAPTURE_R2_PRIVATE_BUCKET_CONFIRMED: 'true'
+  });
+  await assert.rejects(
+    putPrivateEditorialCaptureObject({
+      config,
+      objectKey: 'users/12/blogs/7/layout-captures/large.webp',
+      contentType: 'image/webp',
+      body: Buffer.alloc(5 * 1024 * 1024 + 1),
+      fetchImpl: async () => { throw new Error('must_not_fetch'); }
+    }),
+    /editorial_capture_body_too_large/
+  );
+  await assert.rejects(
+    getPrivateEditorialCaptureObject({
+      config,
+      objectKey: 'users/12/blogs/7/layout-captures/large.webp',
+      fetchImpl: async () => new Response(Buffer.alloc(5 * 1024 * 1024 + 1), { status: 200 })
+    }),
+    /editorial_capture_object_too_large/
+  );
+});
