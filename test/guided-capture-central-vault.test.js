@@ -49,3 +49,11 @@ test('cross-device resume uses the same XML fingerprint and private central prog
   assert.match(capture, /item\.evidence/);
   assert.match(migration, /guided_layout_mission_progress/);
 });
+
+test('server does not mistake capture-order conflicts for duplicate-image retries', () => {
+  assert.match(routes, /guided_layout_captures_no_duplicate_hash/);
+  assert.match(routes, /guided_capture_duplicate/);
+  assert.match(routes, /guided_layout_captures_mission_order_unique/);
+  assert.match(routes, /guided_capture_order_conflict/);
+  assert.match(library, /if \(!\/duplicate\/i\.test\(error\.message\)\) throw error/);
+});
