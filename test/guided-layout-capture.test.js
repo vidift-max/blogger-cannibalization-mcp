@@ -173,3 +173,13 @@ test('guided Layout interface has responsive tablet, notebook and desktop breakp
   assert.match(html, /max-height:min\(62dvh,680px\)/);
   assert.match(html, /prefers-reduced-motion:reduce/);
 });
+
+
+test('Layout menu replaces the generic step-by-step Gadget guide with guided screenshot inspection', () => {
+  assert.doesNotMatch(html, /id="gadgetInstallGuide"/);
+  assert.doesNotMatch(html, /gadgetGuidePrevious|gadgetGuideNext|gadgetGuideStepStatus/);
+  assert.match(html, /id="guidedLayoutWorkflowNotice"/);
+  assert.match(html, /ferramenta de captura guiada/);
+  assert.doesNotMatch(html, /Anexe essas imagens na conversa de suporte/);
+  assert.match(html, /Orientações por seção serão geradas a partir do XML e das capturas confirmadas/);
+});
