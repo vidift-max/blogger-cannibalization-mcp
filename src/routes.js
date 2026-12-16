@@ -372,10 +372,16 @@ function oauthStateFailureReason(state) {
 
 const cookieOptions = {
   httpOnly: true,
-  secure: process.env.COOKIE_SECURE === 'true',
   sameSite: 'lax',
   path: '/'
 };
+
+function sessionCookieOptions(req) {
+  return {
+    ...cookieOptions,
+    secure: process.env.COOKIE_SECURE === 'true' || req.secure === true
+  };
+}
 
 export async function currentUser(req, res, next) {
   try {
@@ -1093,7 +1099,7 @@ router.get('/oauth/google/callback', async (req, res, next) => {
         'sid',
         sid,
         {
-          ...cookieOptions,
+          ...sessionCookieOptions(req),
           maxAge: SESSION_MS
         }
       );
@@ -1103,7 +1109,7 @@ router.get('/oauth/google/callback', async (req, res, next) => {
         csrf,
         {
           httpOnly: false,
-          secure: cookieOptions.secure,
+          secure: sessionCookieOptions(req).secure,
           sameSite: 'lax',
           path: '/',
           maxAge: SESSION_MS
@@ -1310,10 +1316,7 @@ router.post('/auth/logout', async (req, res, next) => {
   // Server-side revocation still requires the session-bound CSRF token.
   const sid = req.cookies?.sid;
   const csrf = req.cookies?.csrf;
-  const clearOptions = {
-    ...cookieOptions,
-    secure: cookieOptions.secure || req.secure === true
-  };
+  const clearOptions = sessionCookieOptions(req);
   res.clearCookie('sid', clearOptions);
   res.clearCookie('csrf', clearOptions);
   res.setHeader('Cache-Control', 'no-store');
