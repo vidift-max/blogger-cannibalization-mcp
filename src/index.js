@@ -8,7 +8,7 @@ import { handleEditorialMcp, handleReadOnlyEditorialFeed, getEditorialMcpConfig 
 import { refreshBloggerCatalog } from './routes.js';
 import { getPost, updatePost, getPage, updatePage, listBlogs } from './blogger.js';
 import { processDueAutoApplyJobs } from './auto-apply-processor.js';
-import { authorizeEditorialMcpRequest, editorialMcpUserId } from './editorial-mcp-auth.js';
+
 import { migrationControlRouter } from './migration-control.js';
 import { dataExportRouter, closeLegacyExportPool } from './data-export.js';
 import { editorialMediaRouter } from './editorial-media-routes.js';
@@ -223,13 +223,10 @@ app.post('/internal/auto-apply-due', async (req, res) => {
   }
 });
 
-app.post('/internal/oauth-diagnostics', async (req, res) => {
-  if (!authorizeEditorialMcpRequest(req)) {
-    res.setHeader('WWW-Authenticate', 'Bearer');
-    return res.status(401).json({ error: 'unauthorized' });
-  }
-  const userId = editorialMcpUserId();
-  if (!userId) return res.status(503).json({ error: 'editorial_sync_not_configured' });
+app.post('/internal/oauth-diagnostics', currentUser, requireCsrf, async (req, res) => {
+  // This diagnostic is read-only and must use the signed-in user's session.
+  // Never depend on the intentionally disabled legacy global MCP bearer auth.
+  const userId = String(req.user.id);
 
   const rateKey = `oauth-diagnostics:${req.ip}:${Math.floor(Date.now() / 60000)}`;
   const attempts = (buckets.get(rateKey) || 0) + 1;
