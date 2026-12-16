@@ -1,4 +1,4 @@
-name: One-time OAuth token diagnostics
+name: OAuth token diagnostics (manual)
 
 on:
   workflow_dispatch:
@@ -8,25 +8,21 @@ permissions:
 
 jobs:
   diagnose:
-    name: Inspect stored OAuth token encryption
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - name: Validate diagnostic secret
-        shell: bash
+      - name: Call read-only OAuth diagnostics
         env:
-          EDITORIAL_SYNC_TOKEN: ${{ secrets.EDITORIAL_SYNC_TOKEN }}
-        run: |
-          test -n "$EDITORIAL_SYNC_TOKEN" || { echo "Missing EDITORIAL_SYNC_TOKEN"; exit 1; }
-
-      - name: Run read-only OAuth diagnostics
-        shell: bash
-        env:
-          EDITORIAL_SYNC_TOKEN: ${{ secrets.EDITORIAL_SYNC_TOKEN }}
+          OAUTH_DIAGNOSTICS_TOKEN: ${{ secrets.OAUTH_DIAGNOSTICS_TOKEN }}
         run: |
           set -euo pipefail
-          curl --silent --show-error --fail-with-body --max-time 60 \
+          if [ -z "${OAUTH_DIAGNOSTICS_TOKEN:-}" ]; then
+            echo "Missing repository secret OAUTH_DIAGNOSTICS_TOKEN"
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error \
             --request POST \
-            --header "Authorization: Bearer ${EDITORIAL_SYNC_TOKEN}" \
-            --header "Accept: application/json" \
+            --header "Authorization: Bearer ${OAUTH_DIAGNOSTICS_TOKEN}" \
+            --header "Content-Type: application/json" \
+            --data '{}' \
             "https://blogger-cannibalization-ai.onrender.com/internal/oauth-diagnostics"
