@@ -1,4 +1,4 @@
-import { extractBloggerLayoutArchitecture } from './theme-audit.js';
+import { extractBloggerLayoutArchitecture, gadgetPlanForCategory, sectionCanAcceptGadget } from './theme-audit.js';
 
 const DB_NAME = 'bc-guided-layout-capture-v1';
 const STORE = 'approved-captures';
@@ -147,6 +147,20 @@ function buildWrittenGuide(architecture, missions, category, captureSummary) {
       sections.push('3. O XML não lista Gadgets nesta seção. Verifique visualmente se a área precisa de algum elemento antes de adicionar um.');
       sections.push('4. Se for necessário adicionar, use Adicionar um Gadget somente quando a seção permitir essa ação e escolha um recurso compatível com a categoria do blog.');
     }
+    const categoryPlan = category ? gadgetPlanForCategory(category).filter(([, , role]) => role === mission.role) : [];
+    for (const [label, type] of categoryPlan) {
+      const existing = widgets.find(widget => String(widget.type).toLowerCase() === String(type).toLowerCase());
+      if (existing) {
+        sections.push('REVISAR / MANTER: ' + label + '. O XML já registra o Gadget ' + existing.title + ' (' + existing.id + '). Não instale outro igual. Abra Editar e confira título, conteúdo e visibilidade antes de mudar.');
+      } else {
+        const target = mission.sections.find(section => sectionCanAcceptGadget(section));
+        if (target) {
+          sections.push('SUGESTÃO DE ADIÇÃO: ' + label + ' (' + type + '). A seção ' + target.name + ' permite adicionar Gadgets segundo os atributos encontrados no XML. No Blogger, abra Layout → ' + target.name + ' → Adicionar um Gadget → procure o recurso correspondente → configure e salve. Faça isso somente se o recurso fizer sentido para o conteúdo publicado.');
+        } else {
+          sections.push('NÃO FORÇAR INSTALAÇÃO: ' + label + ' (' + type + ') seria uma opção para esta categoria, mas nenhuma seção desta área foi identificada como disponível para receber um Gadget. Não ultrapasse maxwidgets nem altere o XML para forçar a inclusão.');
+        }
+      }
+    }
     sections.push('5. Volte à plataforma e marque esta área como revisada depois de executar as alterações que considerar adequadas.');
     sections.push('Observação: a inspeção estrutural não determina sozinha que um Gadget está errado. Não recomendamos desativar ou remover itens sem evidência da função e do estado publicado.');
   }
@@ -241,6 +255,7 @@ function init() {
       frame.hidden = false;
       renderMission();
       reportStatus.textContent = 'XML analisado: ' + architecture.totalSections + ' seções e ' + architecture.totalWidgets + ' Gadgets. Missões preparadas.';
+      document.getElementById('detectEditorialCategory')?.click();
     } catch (error) {
       root.hidden = true;
       frame.hidden = true;
