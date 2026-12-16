@@ -70,6 +70,9 @@ Nenhum conteúdo será alterado sem aprovação.
 >
   Conectar com Google
 </a>
+<p id="authStatus" class="status error" role="status" aria-live="polite" hidden></p>
+<a class="btn" id="openPlatformInChrome" href="/" hidden>Abrir plataforma no Chrome</a>
+<p class="muted" style="font-size:13px">Para manter a sessão, abra a plataforma e conclua o login no mesmo navegador. No Android, prefira abrir a plataforma no Chrome antes de conectar o Google. O Chrome e o navegador interno do ChatGPT não compartilham cookies.</p>
 
 </section>
 
@@ -84,9 +87,10 @@ Nenhum conteúdo será alterado sem aprovação.
 Carregar blogs
 </button>
 
-<button id="logout" class="secondary">
+<button id="logout" class="secondary" type="button">
 Sair
 </button>
+<p id="logoutStatus" class="status" role="status" aria-live="polite"></p>
 
 
 
@@ -153,17 +157,21 @@ async function api(path,opts={}){
 
   const r=await fetch('/api'+path,{
     ...opts,
-    headers
+    headers,
+    credentials:'same-origin',
+    cache:'no-store'
   });
 
   const data=await r.json().catch(()=>({}));
 
   if(!r.ok){
-    throw Error(
+    const error=new Error(
       data.message ||
       data.error ||
       'Falha na solicitação'
     );
+    error.status=r.status;
+    throw error;
   }
 
   return data;
@@ -185,6 +193,14 @@ function esc(s){
 
 }
 
+function configureChromeLaunch(){
+  const link=document.querySelector('#openPlatformInChrome');
+  if(!link || !/Android/i.test(navigator.userAgent)) return;
+  const target=new URL('/',window.location.origin);
+  link.href='intent://'+target.host+'/#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url='+encodeURIComponent(target.href)+';end';
+  link.hidden=false;
+}
+
 
 async function init(){
 
@@ -203,9 +219,13 @@ async function init(){
     document.querySelector('#load').click();
 
   }catch(e){
-
-    // Usuário ainda não conectado.
-
+    const status=document.querySelector('#authStatus');
+    if(status){
+      status.textContent=e.status===401
+        ? 'Esta sessão não está ativa neste navegador. Se você concluiu o login no Chrome, abra e continue usando a plataforma no próprio Chrome. O navegador interno do ChatGPT e o Chrome podem manter sessões separadas.'
+        : 'Não foi possível verificar sua sessão neste momento. Verifique a conexão e tente novamente.';
+      status.hidden=false;
+    }
   }
 
 }
@@ -358,27 +378,23 @@ document.querySelector('#activeBlogSelect').addEventListener('change',async even
 
 
 document.querySelector('#logout').onclick=async()=>{
-
+  const button=document.querySelector('#logout');
+  const status=document.querySelector('#logoutStatus');
+  button.disabled=true;
+  status.textContent='Encerrando sua sessão com segurança…';
   try{
-
-    await api(
-      '/auth/logout',
-      {
-        method:'POST'
-      }
-    );
-
-    location.reload();
-
-  }catch(e){
-
-    alert(e.message);
-
+    await api('/auth/logout',{method:'POST'});
+    csrf='';
+    status.textContent='Sessão encerrada. Você pode conectar novamente quando quiser.';
+    window.location.replace('/?logout=1');
+  }catch(error){
+    status.textContent='Não foi possível confirmar o encerramento da sessão. Verifique sua conexão e tente novamente. Nenhum conteúdo do Blogger foi alterado.';
+    button.disabled=false;
   }
-
 };
 
 
+configureChromeLaunch();
 init();
 
 </script>

@@ -37,7 +37,9 @@
     };
     const api = async url => {
       const response = await fetch(url, {
-        method: 'GET', credentials: 'same-origin', cache: 'no-store',
+        method: 'GET',
+        credentials: 'same-origin',
+        cache: 'no-store',
         headers: { 'Accept': 'application/json' }
       });
       const data = await response.json().catch(() => ({}));
@@ -265,7 +267,7 @@
         }
       } catch (error) {
         const messages = {
-          401: 'Sua sessão da plataforma expirou. Entre novamente na Blogger SEO Intelligence.',
+          401: 'A sessão da plataforma não está disponível neste navegador. Se o login foi concluído no Chrome, continue usando a plataforma no Chrome; sessões de navegadores diferentes não são compartilhadas.',
           403: 'A conexão Google não tem a autorização necessária para consultar o Blogger. Reconecte sua conta Google pela opção de integração da plataforma.',
           409: 'Selecione um blog ativo na Visão geral e confirme a conexão Google.',
           429: 'Muitas consultas em sequência. Aguarde um pouco e tente novamente.'
