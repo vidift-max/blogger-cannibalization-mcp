@@ -3,7 +3,7 @@ import { extractBloggerLayoutArchitecture } from './theme-audit.js';
 const DB_NAME = 'bc-guided-layout-capture-v1';
 const STORE = 'approved-captures';
 const MAX_PER_MISSION = 6;
-const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 
 const roleLabels = {
   header: 'Cabeçalho',
