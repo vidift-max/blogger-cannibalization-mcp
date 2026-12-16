@@ -6,7 +6,10 @@ import { currentUser, requireCsrf } from './routes.js';
 import {
   getEditorialMediaStorageConfig,
   putEditorialMediaObject,
-  deleteEditorialMediaObject
+  deleteEditorialMediaObject,
+  getEditorialPrivateCaptureStorageConfig,
+  putPrivateEditorialCaptureObject,
+  getPrivateEditorialCaptureObject
 } from './editorial-media-storage.js';
 
 export const editorialMediaRouter = express.Router();
@@ -79,6 +82,35 @@ async function validateImageBytes(buffer) {
   };
 }
 
+const CAPTURE_MAX_BYTES = 5 * 1024 * 1024;
+const CAPTURE_MAX_PER_BLOG = 100;
+const CAPTURE_MAX_BLOG_BYTES = 100 * 1024 * 1024;
+const CAPTURE_MAX_USER_BYTES = 500 * 1024 * 1024;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function parseEvidence(value) {
+  let evidence;
+  try { evidence = typeof value === 'string' ? JSON.parse(value) : value; }
+  catch { return null; }
+  if (!evidence || typeof evidence !== 'object' || Array.isArray(evidence)) return null;
+  const entries = Object.entries(evidence);
+  if (entries.length > 500) return null;
+  for (const [key, state] of entries) {
+    if (!key || key.length > 180 || !['visible','not_visible','uncertain'].includes(state)) return null;
+  }
+  return evidence;
+}
+
+async function selectedCaptureBlog(userId, blogId) {
+  const result = await pool.query(
+    `SELECT b.id FROM editorial_selected_blogs s
+     JOIN blogs b ON b.id=s.blog_id AND b.user_id=s.user_id
+     WHERE s.user_id=$1 AND s.blog_id=$2 LIMIT 1`,
+    [userId, blogId]
+  );
+  return result.rowCount > 0;
+}
+
 editorialMediaRouter.get('/readiness', async (req, res) => {
   res.setHeader('Cache-Control', 'no-store, private');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
@@ -126,6 +158,236 @@ editorialMediaRouter.get('/readiness', async (req, res) => {
   } catch (error) {
     console.error('[editorial-media-readiness]', error?.code || 'readiness_check_failed');
     return res.status(503).json({ error: 'media_readiness_unavailable' });
+  }
+});
+
+
+editorialMediaRouter.get('/guided-captures/readiness', currentUser, async (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store, private');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  try {
+    const schema = await pool.query(
+      `SELECT
+        to_regclass(current_schema() || '.guided_layout_captures') IS NOT NULL AS captures_ready,
+        to_regclass(current_schema() || '.guided_layout_mission_progress') IS NOT NULL AS progress_ready`
+    );
+    const checks = {
+      capturesSchema: schema.rows[0]?.captures_ready === true,
+      progressSchema: schema.rows[0]?.progress_ready === true,
+      privateObjectStorage: Boolean(getEditorialPrivateCaptureStorageConfig())
+    };
+    return res.json({
+      ready: Object.values(checks).every(Boolean),
+      mode: Object.values(checks).every(Boolean) ? 'central_private' : 'local_only',
+      checks,
+      blockers: [
+        ...(!checks.capturesSchema || !checks.progressSchema ? ['migration_038_not_applied'] : []),
+        ...(!checks.privateObjectStorage ? ['private_object_storage_not_configured'] : [])
+      ],
+      limits: { maxFileBytes: CAPTURE_MAX_BYTES, maxCapturesPerBlog: CAPTURE_MAX_PER_BLOG, maxBytesPerBlog: CAPTURE_MAX_BLOG_BYTES, maxBytesPerUser: CAPTURE_MAX_USER_BYTES }
+    });
+  } catch (error) {
+    console.error('[guided-capture-readiness]', error?.code || 'readiness_failed');
+    return res.status(503).json({ error: 'guided_capture_readiness_unavailable' });
+  }
+});
+
+editorialMediaRouter.get('/guided-captures', currentUser, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, private');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  const blogId = String(req.query.blogId || '');
+  if (!/^[1-9]\\d*$/.test(blogId)) return res.status(400).json({ error: 'editorial_media_blog_required' });
+  try {
+    if (!await selectedCaptureBlog(req.user.id, blogId)) return res.status(404).json({ error: 'editorial_media_blog_not_selected' });
+    const [captures, progress] = await Promise.all([
+      pool.query(
+        `SELECT id,blog_id,mission_id,mission_title,capture_order,mime_type,byte_size,width,height,sha256,architecture_fingerprint,created_at
+         FROM guided_layout_captures
+         WHERE user_id=$1 AND blog_id=$2 AND status='ready'
+         ORDER BY created_at ASC,capture_order ASC`,
+        [req.user.id, blogId]
+      ),
+      pool.query(
+        `SELECT mission_id,architecture_fingerprint,evidence,next_index,completed_at,updated_at
+         FROM guided_layout_mission_progress
+         WHERE user_id=$1 AND blog_id=$2
+         ORDER BY updated_at ASC`,
+        [req.user.id, blogId]
+      )
+    ]);
+    return res.json({ mode: 'central_private', captures: captures.rows, progress: progress.rows });
+  } catch (error) {
+    if (error?.code === '42P01') return res.status(503).json({ error: 'guided_capture_schema_pending' });
+    console.error('[guided-capture-list]', error?.code || 'list_failed');
+    return res.status(503).json({ error: 'guided_capture_list_failed' });
+  }
+});
+
+editorialMediaRouter.post('/guided-captures', currentUser, requireCsrf, parseMediaUpload, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, private');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  const blogId = String(req.body?.blogId || '');
+  const missionId = String(req.body?.missionId || '');
+  const missionTitle = String(req.body?.missionTitle || '').trim();
+  const order = Number(req.body?.order);
+  const architectureFingerprint = String(req.body?.architectureFingerprint || '');
+  const evidence = parseEvidence(req.body?.evidence || '{}');
+  if (!/^[1-9]\\d*$/.test(blogId)) return res.status(400).json({ error: 'editorial_media_blog_required' });
+  if (!/^[a-zA-Z0-9_-]{1,120}$/.test(missionId) || !missionTitle || missionTitle.length > 180) return res.status(400).json({ error: 'guided_capture_mission_invalid' });
+  if (!Number.isInteger(order) || order < 1 || order > 6) return res.status(400).json({ error: 'guided_capture_order_invalid' });
+  if (!/^[a-f0-9]{64}$/.test(architectureFingerprint) || !evidence) return res.status(400).json({ error: 'guided_capture_evidence_invalid' });
+  if (!req.file?.buffer?.length) return res.status(400).json({ error: 'editorial_media_file_required' });
+  if (req.file.size > CAPTURE_MAX_BYTES) return res.status(413).json({ error: 'guided_capture_file_too_large', maxBytes: CAPTURE_MAX_BYTES });
+  const config = getEditorialPrivateCaptureStorageConfig();
+  if (!config) return res.status(503).json({ error: 'guided_capture_private_storage_not_configured' });
+
+  let image;
+  try { image = await validateImageBytes(req.file.buffer); }
+  catch (error) {
+    const code = String(error?.message || '');
+    if (code === 'editorial_image_decoder_unavailable') return res.status(503).json({ error: 'image_decoder_not_installed' });
+    if (code.startsWith('editorial_image_')) return res.status(422).json({ error: code });
+    return res.status(422).json({ error: 'guided_capture_image_invalid' });
+  }
+  if (image.mimeType !== 'image/webp' || image.byteSize > CAPTURE_MAX_BYTES ||
+      image.width < 800 || image.height < 450 || image.width > 1920 || image.height > 1920) {
+    return res.status(422).json({ error: 'guided_capture_image_constraints_invalid' });
+  }
+
+  const digest = createHash('sha256').update(image.buffer).digest('hex');
+  const id = randomUUID();
+  const objectKey = 'users/' + req.user.id + '/blogs/' + blogId + '/layout-captures/' + id + '.webp';
+  let stored = false;
+  try {
+    if (!await selectedCaptureBlog(req.user.id, blogId)) return res.status(404).json({ error: 'editorial_media_blog_not_selected' });
+    const quota = await pool.query(
+      `SELECT COUNT(*) FILTER (WHERE status='ready')::int AS total_count,
+              COALESCE(SUM(byte_size) FILTER (WHERE status='ready'),0)::bigint AS total_bytes,
+              COUNT(*) FILTER (WHERE status='ready' AND blog_id=$2)::int AS blog_count,
+              COALESCE(SUM(byte_size) FILTER (WHERE status='ready' AND blog_id=$2),0)::bigint AS blog_bytes
+       FROM guided_layout_captures WHERE user_id=$1`,
+      [req.user.id, blogId]
+    );
+    const q = quota.rows[0];
+    if (Number(q.blog_count) >= CAPTURE_MAX_PER_BLOG || Number(q.blog_bytes) + image.byteSize > CAPTURE_MAX_BLOG_BYTES ||
+        Number(q.total_bytes) + image.byteSize > CAPTURE_MAX_USER_BYTES) {
+      return res.status(413).json({ error: 'guided_capture_storage_quota_reached' });
+    }
+    const missionCount = await pool.query(
+      `SELECT COUNT(*)::int AS count FROM guided_layout_captures
+       WHERE user_id=$1 AND blog_id=$2 AND mission_id=$3 AND status='ready'`,
+      [req.user.id, blogId, missionId]
+    );
+    if (Number(missionCount.rows[0]?.count || 0) >= 6) return res.status(409).json({ error: 'guided_capture_mission_limit_reached' });
+    await putPrivateEditorialCaptureObject({ config, objectKey, contentType: 'image/webp', body: image.buffer });
+    stored = true;
+    const inserted = await pool.query(
+      `INSERT INTO guided_layout_captures
+       (id,user_id,blog_id,mission_id,mission_title,capture_order,object_key,mime_type,byte_size,width,height,sha256,architecture_fingerprint)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,'image/webp',$8,$9,$10,$11,$12)
+       RETURNING id,blog_id,mission_id,mission_title,capture_order,mime_type,byte_size,width,height,sha256,architecture_fingerprint,created_at`,
+      [id, req.user.id, blogId, missionId, missionTitle, order, objectKey, image.byteSize, image.width, image.height, digest, architectureFingerprint]
+    );
+    return res.status(201).json({ capture: inserted.rows[0] });
+  } catch (error) {
+    if (stored) {
+      try { await deleteEditorialMediaObject({ config, objectKey }); }
+      catch { console.error('[guided-capture-cleanup] orphan_object_cleanup_failed'); }
+    }
+    if (error?.code === '42P01') return res.status(503).json({ error: 'guided_capture_schema_pending' });
+    if (error?.code === '23505') return res.status(409).json({ error: 'guided_capture_duplicate' });
+    console.error('[guided-capture-upload]', error?.code || 'upload_failed');
+    return res.status(503).json({ error: 'guided_capture_upload_failed' });
+  }
+});
+
+editorialMediaRouter.put('/guided-captures/progress', currentUser, requireCsrf, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, private');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  const blogId = String(req.body?.blogId || '');
+  const missionId = String(req.body?.missionId || '');
+  const architectureFingerprint = String(req.body?.architectureFingerprint || '');
+  const evidence = parseEvidence(req.body?.evidence);
+  const nextIndex = Number(req.body?.nextIndex);
+  if (!/^[1-9]\\d*$/.test(blogId) || !/^[a-zA-Z0-9_-]{1,120}$/.test(missionId) ||
+      !/^[a-f0-9]{64}$/.test(architectureFingerprint) || !evidence ||
+      !Number.isInteger(nextIndex) || nextIndex < 1 || nextIndex > 30) {
+    return res.status(400).json({ error: 'guided_capture_progress_invalid' });
+  }
+  try {
+    if (!await selectedCaptureBlog(req.user.id, blogId)) return res.status(404).json({ error: 'editorial_media_blog_not_selected' });
+    const saved = await pool.query(
+      `INSERT INTO guided_layout_mission_progress
+       (user_id,blog_id,mission_id,architecture_fingerprint,evidence,next_index,completed_at,updated_at)
+       VALUES ($1,$2,$3,$4,$5::jsonb,$6,now(),now())
+       ON CONFLICT(user_id,blog_id,mission_id) DO UPDATE SET
+        architecture_fingerprint=EXCLUDED.architecture_fingerprint,
+        evidence=EXCLUDED.evidence,next_index=EXCLUDED.next_index,
+        completed_at=now(),updated_at=now()
+       RETURNING mission_id,architecture_fingerprint,evidence,next_index,completed_at,updated_at`,
+      [req.user.id, blogId, missionId, architectureFingerprint, JSON.stringify(evidence), nextIndex]
+    );
+    return res.json({ progress: saved.rows[0] });
+  } catch (error) {
+    if (error?.code === '42P01') return res.status(503).json({ error: 'guided_capture_schema_pending' });
+    console.error('[guided-capture-progress]', error?.code || 'progress_failed');
+    return res.status(503).json({ error: 'guided_capture_progress_failed' });
+  }
+});
+
+editorialMediaRouter.get('/guided-captures/:captureId/content', currentUser, async (req, res) => {
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  const id = String(req.params.captureId || '');
+  if (!UUID_PATTERN.test(id)) return res.status(400).json({ error: 'guided_capture_id_invalid' });
+  const config = getEditorialPrivateCaptureStorageConfig();
+  if (!config) return res.status(503).json({ error: 'guided_capture_private_storage_not_configured' });
+  try {
+    const found = await pool.query(
+      `SELECT c.object_key,c.mime_type,c.byte_size
+       FROM guided_layout_captures c
+       JOIN editorial_selected_blogs s ON s.blog_id=c.blog_id AND s.user_id=c.user_id
+       WHERE c.id=$1 AND c.user_id=$2 AND c.status='ready' LIMIT 1`,
+      [id, req.user.id]
+    );
+    if (!found.rowCount) return res.status(404).json({ error: 'guided_capture_not_found' });
+    const object = await getPrivateEditorialCaptureObject({ config, objectKey: found.rows[0].object_key });
+    if (!object || object.body.length !== Number(found.rows[0].byte_size)) return res.status(503).json({ error: 'guided_capture_object_unavailable' });
+    res.type('image/webp');
+    res.setHeader('Content-Length', String(object.body.length));
+    return res.send(object.body);
+  } catch (error) {
+    if (error?.code === '42P01') return res.status(503).json({ error: 'guided_capture_schema_pending' });
+    console.error('[guided-capture-content]', error?.code || 'content_failed');
+    return res.status(503).json({ error: 'guided_capture_content_failed' });
+  }
+});
+
+editorialMediaRouter.delete('/guided-captures/:captureId', currentUser, requireCsrf, async (req, res) => {
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  const id = String(req.params.captureId || '');
+  if (!UUID_PATTERN.test(id)) return res.status(400).json({ error: 'guided_capture_id_invalid' });
+  const config = getEditorialPrivateCaptureStorageConfig();
+  if (!config) return res.status(503).json({ error: 'guided_capture_private_storage_not_configured' });
+  let objectKey;
+  try {
+    const found = await pool.query(
+      `SELECT c.object_key FROM guided_layout_captures c
+       JOIN editorial_selected_blogs s ON s.blog_id=c.blog_id AND s.user_id=c.user_id
+       WHERE c.id=$1 AND c.user_id=$2 AND c.status='ready' LIMIT 1`,
+      [id, req.user.id]
+    );
+    if (!found.rowCount) return res.status(404).json({ error: 'guided_capture_not_found' });
+    objectKey = found.rows[0].object_key;
+    await pool.query(`UPDATE guided_layout_captures SET status='deleting' WHERE id=$1 AND user_id=$2`, [id, req.user.id]);
+    await deleteEditorialMediaObject({ config, objectKey });
+    await pool.query('DELETE FROM guided_layout_captures WHERE id=$1 AND user_id=$2', [id, req.user.id]);
+    return res.json({ ok: true, deletedCaptureId: id });
+  } catch (error) {
+    console.error('[guided-capture-delete]', error?.code || 'delete_failed');
+    return res.status(503).json({ error: 'guided_capture_delete_failed' });
   }
 });
 
