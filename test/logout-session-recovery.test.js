@@ -24,5 +24,10 @@ test('logout screen provides compact progress and a retry message without an ale
   assert.match(indexHtml, /Encerrando sua sessão com segurança/);
   assert.match(indexHtml, /Sessão encerrada/);
   assert.match(indexHtml, /tente novamente/);
-  assert.doesNotMatch(indexHtml, /alert\(e\.message\)/);
+  const logoutHandler = indexHtml.slice(
+    indexHtml.indexOf("document.querySelector('#logout').onclick"),
+    indexHtml.indexOf('\n\n\ninit();')
+  );
+  assert.ok(logoutHandler.length > 0, 'logout handler should be present');
+  assert.doesNotMatch(logoutHandler, /alert\(/);
 });
