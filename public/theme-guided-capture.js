@@ -27,12 +27,21 @@ function classify(section) {
 function makeMissions(architecture) {
   const missions = [{ id: 'layout-overview', role: 'overview', title: 'Layout completo', sections: architecture.sections }];
   const groups = new Map();
+  let sectionIndex = 0;
   for (const section of architecture.sections) {
     const role = classify(section);
     if (role === 'other') {
-      missions.push({ id: 'section-' + section.id, role, title: section.name || 'Outra seção', sections: [section] });
+      const safeId = String(section.id || 'section').replace(/[^a-zA-Z0-9_-]/g, '-').replace(/-+/g, '-').slice(0, 80);
+      missions.push({
+        id: 'section-' + sectionIndex + '-' + safeId,
+        role,
+        title: String(section.name || 'Outra seção').slice(0, 180),
+        sections: [section]
+      });
+      sectionIndex++;
       continue;
     }
+    sectionIndex++;
     if (!groups.has(role)) groups.set(role, []);
     groups.get(role).push(section);
   }
