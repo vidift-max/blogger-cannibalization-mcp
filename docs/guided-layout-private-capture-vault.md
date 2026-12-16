@@ -31,4 +31,4 @@ Esses limites são travas da aplicação, não garantia de custo zero. O uso aci
 
 ## Estado inicial
 
-A migration `038_guided_layout_capture_vault.sql` cria apenas as tabelas de metadados e progresso. Ela não foi aplicada automaticamente. Enquanto a migration e as variáveis do bucket privado não estiverem prontas, a aplicação permanece em modo local e não envia imagens.
+A migration `038_guided_layout_capture_vault.sql` cria apenas as tabelas de metadados e progresso. Ela não foi aplicada automaticamente. O backup PostgreSQL inclui esses metadados e o caminho opaco do objeto, mas não baixa os bytes do R2; uma restauração que precise recuperar as imagens depende de preservar o mesmo bucket privado e seus objetos. Enquanto a migration e as variáveis do bucket privado não estiverem prontas, a aplicação permanece em modo local e não envia imagens.
