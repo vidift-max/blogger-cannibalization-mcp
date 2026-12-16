@@ -295,7 +295,13 @@ editorialMediaRouter.post('/guided-captures', currentUser, requireCsrf, parseMed
       catch { console.error('[guided-capture-cleanup] orphan_object_cleanup_failed'); }
     }
     if (error?.code === '42P01') return res.status(503).json({ error: 'guided_capture_schema_pending' });
-    if (error?.code === '23505') return res.status(409).json({ error: 'guided_capture_duplicate' });
+    if (error?.code === '23505' && error?.constraint === 'guided_layout_captures_no_duplicate_hash') {
+      return res.status(409).json({ error: 'guided_capture_duplicate' });
+    }
+    if (error?.code === '23505' && error?.constraint === 'guided_layout_captures_mission_order_unique') {
+      return res.status(409).json({ error: 'guided_capture_order_conflict' });
+    }
+    if (error?.code === '23505') return res.status(409).json({ error: 'guided_capture_conflict' });
     console.error('[guided-capture-upload]', error?.code || 'upload_failed');
     return res.status(503).json({ error: 'guided_capture_upload_failed' });
   }
