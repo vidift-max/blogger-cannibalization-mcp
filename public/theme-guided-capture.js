@@ -1,4 +1,5 @@
 import { extractBloggerLayoutArchitecture, gadgetPlanForCategory, sectionCanAcceptGadget } from './theme-audit.js';
+import { architectureFingerprintSource } from './theme-architecture-fingerprint.js';
 
 const DB_NAME = 'bc-guided-layout-capture-v1';
 const STORE = 'approved-captures';
@@ -105,9 +106,7 @@ async function readApprovedCaptures(blogId) {
 }
 
 async function architectureFingerprint(architecture) {
-  const stable = architecture.sections.map(section =>
-    [section.id, section.name, (section.widgets || []).map(widget => widget.id).join(',')].join(':')
-  ).join('|');
+  const stable = architectureFingerprintSource(architecture);
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(stable));
   return [...new Uint8Array(digest)].map(value => value.toString(16).padStart(2, '0')).join('');
 }
