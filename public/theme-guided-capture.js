@@ -256,7 +256,7 @@ function init() {
         return;
       }
       const item = {
-        id: blogId + ':' + missions[missionIndex].id + ':' + (pending.length + 1),
+        id: blogId + ':' + missions[missionIndex].id + ':' + (pending.length + 1) + ':' + Date.now(),
         blogId,
         missionId: missions[missionIndex].id,
         missionTitle: missions[missionIndex].title,
@@ -299,7 +299,7 @@ function init() {
       await video.play();
       const track = stream.getVideoTracks()[0];
       track?.addEventListener('ended', () => { stopStream(); setStatus('Compartilhamento encerrado. Você ainda pode enviar capturas pela galeria.'); }, { once: true });
-      setStatus('Tela compartilhada. Selecione a aba do Blogger na janela de compartilhamento e volte à plataforma para capturar a imagem.');
+      captureButton.disabled = true;\n      captureButton.textContent = 'Captura de tela ativada';\n      setStatus('Tela compartilhada. Selecione a aba do Blogger na janela de compartilhamento e use Capturar tela para registrar a imagem.');
     } catch {
       stopStream();
       setStatus('O compartilhamento foi cancelado ou não é compatível neste dispositivo. Use Enviar captura da galeria.');
