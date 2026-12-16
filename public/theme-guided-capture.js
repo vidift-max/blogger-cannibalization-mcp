@@ -375,7 +375,7 @@ function init() {
     missionTitle.textContent = 'Missão ' + (missionIndex + 1) + ' — ' + mission.title;
     missionInstruction.textContent = mission.role === 'overview'
       ? 'A ferramenta já está ativa. Clique em Abrir Layout, confira toda a página e depois volte para conectar a captura da aba do Blogger. Registre a visão geral sem repetir trechos.'
-      : 'No Blogger, abra a área indicada e capture toda a seção, incluindo todos os Gadgets e detalhes legíveis. Volte à plataforma para capturar a aba compartilhada. Use até cinco capturas; a sexta é excepcional.';
+      : 'No Blogger, abra a área indicada e capture toda a seção, incluindo todos os Gadgets e detalhes legíveis. A borda laranja marca apenas esta plataforma: o navegador não permite desenhar por cima do Blogger em outra aba. Volte aqui, conecte a captura de tela e selecione a aba do Blogger; se o tablet não oferecer esse recurso, envie uma captura pela galeria. Use até cinco capturas; a sexta é excepcional.';
     nextLink.href = 'https://www.blogger.com/blog/layout/' + encodeURIComponent(blogId);
     nextLink.hidden = false;
     count.textContent = pending.length + '/' + MAX_PER_MISSION;
