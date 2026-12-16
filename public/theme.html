@@ -64,6 +64,44 @@
 @media(max-width:480px){.saved-capture-item{grid-template-columns:1fr}.saved-capture-item img{width:100%;height:auto;max-height:220px}}
 
 @media(max-width:640px){.guide-capture-actions .button{flex:1 1 100%}}
+
+/* Layout guiado: controles confortáveis em tablet, notebook e desktop. */
+.guide-capture-actions .button,
+#guidedLayoutCapture button,
+#guidedLayoutCapture a.button{min-height:44px;box-sizing:border-box}
+#guidedLayoutCapture{width:min(520px,calc(100vw - 32px));max-height:min(62dvh,680px);overscroll-behavior:contain}
+#guidedLayoutCapture .guide-capture-confirm{line-height:1.5;min-height:44px;align-items:center}
+#guidedLayoutCapture .guide-capture-confirm input{width:22px;height:22px}
+.visual-evidence-row select{min-height:44px}
+@media(max-width:900px){
+  .theme-layout-map-grid{grid-template-columns:1fr}
+  .theme-layout-zone[data-role]{grid-column:1/-1}
+  .wrap{padding:14px}
+}
+@media(min-width:641px) and (max-width:1024px){
+  #guidedLayoutCapture{left:12px;bottom:12px;width:min(500px,calc(100vw - 24px));max-height:56dvh}
+  #guidedLayoutCapture h2{font-size:1.25rem}
+  #guidedLayoutCapture p,#guidedLayoutCapture label{font-size:14px;line-height:1.5}
+  .guide-capture-actions{gap:10px}
+  .guide-capture-actions .button{flex:1 1 190px}
+}
+@media(max-width:640px){
+  #guidedLayoutCapture{left:10px;bottom:10px;width:calc(100vw - 20px);max-height:48dvh}
+  #guidedLayoutCapture .visual-evidence{max-height:22dvh;overflow:auto}
+  #guidedLayoutCapture .guide-capture-actions .button{flex:1 1 100%;min-height:46px}
+  .visual-evidence-row{grid-template-columns:minmax(0,1fr)}
+  .visual-evidence-row select{min-height:46px;font-size:14px}
+}
+@media(max-height:520px) and (orientation:landscape){
+  #guidedLayoutCapture{max-height:42dvh;width:min(460px,calc(100vw - 24px))}
+  #guidedLayoutCapture .visual-evidence{max-height:16dvh;overflow:auto}
+  #guidedLayoutCapture .guide-capture-actions{margin:6px 0}
+  #guidedLayoutCapture .guide-capture-actions .button{min-height:40px}
+}
+@media(prefers-reduced-motion:reduce){
+  #guidedLayoutCapture *{scroll-behavior:auto!important;animation:none!important;transition:none!important}
+}
+
 </style></head>
 <body><main class="wrap">
 <h1>Layout e Gadgets</h1>
