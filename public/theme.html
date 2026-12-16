@@ -45,6 +45,7 @@
 .guide-capture-gallery{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 .guide-capture-confirm{display:flex;gap:9px;align-items:flex-start;margin:14px 0;font-weight:600}
 .guide-capture-confirm input{width:20px;height:20px;flex:0 0 auto}
+.button[data-confirm-mission].is-ready{background:#15803d}
 #guidedLayoutReport pre{white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:640px){.guide-capture-actions .button{flex:1 1 100%}}
 </style></head>
@@ -71,6 +72,7 @@
 <h2 id="guidedCaptureHeading">Captura guiada do Layout</h2>
 <p class="muted">As missões são montadas a partir das seções encontradas no XML do blog selecionado. Abra o Layout pelo atalho, capture uma área por vez e confirme quando terminar.</p>
 <div class="guide-capture-progress" data-mission-progress aria-live="polite">Aguardando XML válido.</div>
+<p data-mission-success hidden style="color:#15803d;font-weight:700" role="status" aria-live="polite"></p>
 <h3 data-mission-title>Missão</h3>
 <p data-mission-instruction>Envie o XML do tema para preparar as missões.</p>
 <p><a class="button" data-open-layout href="https://www.blogger.com/" target="_blank" rel="noopener noreferrer" hidden>Abrir Layout do Blogger</a></p>
