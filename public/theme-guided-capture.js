@@ -173,9 +173,10 @@ function init() {
   const progress = root.querySelector('[data-mission-progress]');
   const gallery = root.querySelector('[data-capture-list]');
   const nextLink = root.querySelector('[data-open-layout]');
-  const report = root.querySelector('[data-written-report]');
-  const reportHeading = root.querySelector('[data-report-heading]');
-  const reportStatus = root.querySelector('[data-report-status]');
+  const report = document.getElementById('guidedLayoutReport');
+  const reportHeading = report?.querySelector('[data-report-heading]');
+  const reportStatus = report?.querySelector('[data-report-status]');
+  const writtenReport = report?.querySelector('[data-written-report]');
   const frame = document.getElementById('guidedCaptureFrame');
   let blogId = '';
   let architecture = null;
@@ -354,18 +355,18 @@ function init() {
     const summary = missions.map(mission => mission.title).join(', ');
     reportHeading.textContent = 'Orientações do Layout — ' + (category || 'categoria a confirmar');
     const guide = buildWrittenGuide(architecture, missions, category, summary);
-    report.replaceChildren();
+    writtenReport.replaceChildren();
     const pre = document.createElement('pre');
     pre.textContent = guide;
     pre.style.cssText = 'white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;line-height:1.65;margin:0';
-    report.append(pre);
+    writtenReport.append(pre);
     report.hidden = false;
     reportBuilt = true;
     reportStatus.textContent = 'Todas as missões foram confirmadas. Volte à plataforma e consulte as orientações escritas abaixo. As capturas aprovadas ficam guardadas separadamente; o relatório não exibe imagens.';
     const message = document.createElement('p');
     message.className = 'notice';
     message.textContent = 'Todas as capturas foram concluídas! Volte à Blogger SEO Intelligence para consultar as correções e orientações personalizadas por área.';
-    report.prepend(message);
+    writtenReport.prepend(message);
     report.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
