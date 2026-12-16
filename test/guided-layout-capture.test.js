@@ -161,3 +161,15 @@ test('guided capture explains the platform-only border and Android gallery fallb
   assert.match(capture, /não permite desenhar por cima do Blogger em outra aba/);
   assert.match(capture, /envie uma captura pela galeria/);
 });
+
+
+test('guided Layout interface has responsive tablet, notebook and desktop breakpoints with touch-sized controls', () => {
+  assert.match(html, /@media\(max-width:900px\)/);
+  assert.match(html, /@media\(min-width:641px\) and \(max-width:1024px\)/);
+  assert.match(html, /@media\(max-width:640px\)/);
+  assert.match(html, /@media\(max-height:520px\) and \(orientation:landscape\)/);
+  assert.match(html, /min-height:44px/);
+  assert.match(html, /min-height:46px/);
+  assert.match(html, /max-height:min\(62dvh,680px\)/);
+  assert.match(html, /prefers-reduced-motion:reduce/);
+});
