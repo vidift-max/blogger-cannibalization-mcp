@@ -78,16 +78,16 @@
 </details>
 <p class="notice"><strong>Limite importante:</strong> isto é o HTML público renderizado da página inicial. Não é o XML original do tema e não revela de forma garantida todas as seções internas, Gadgets ou configurações do Blogger. Para examinar a arquitetura completa do tema, continue usando o backup XML nesta mesma página.</p>
 </section>
-<section class="card" id="layout" hidden aria-hidden="true">
+<section class="card" id="layout">
 <h2>Exame da arquitetura do Layout</h2>
 <p class="muted">Depois de carregar o XML, a ferramenta faz uma inspeção estática de seções, widgets, CSS, JavaScript, responsividade e metadados. O XML é a fonte principal para identificar a arquitetura; a categoria editorial será confirmada separadamente pelo conteúdo do blog.</p>
 <textarea id="themeXmlInput" rows="10" maxlength="2000000" spellcheck="false" hidden aria-hidden="true" tabindex="-1"></textarea>
-<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
-<button id="runThemeAudit" class="button" type="button">Examinar meu tema</button>
-<button id="clearThemeAudit" class="button secondary" type="button">Limpar análise</button>
+<div style="display:none" aria-hidden="true">
+<button id="runThemeAudit" type="button" tabindex="-1">Executar análise interna</button>
+<button id="clearThemeAudit" type="button" tabindex="-1">Limpar análise interna</button>
 </div>
-<p id="themeAuditStatus" class="muted" role="status" aria-live="polite">O exame só será liberado depois de selecionar o XML.</p>
-<div id="themeAuditSummary" hidden></div>
+<p id="themeAuditStatus" class="muted" hidden aria-hidden="true" role="status" aria-live="polite">A análise está sendo preparada.</p>
+<div id="themeAuditSummary" hidden aria-hidden="true"></div>
 <div id="themeArchitectureInventory" aria-live="polite" hidden></div>
 <div id="themeLayoutMap" aria-live="polite" hidden></div>
 <div id="themeGadgetRecommendations" aria-live="polite" hidden></div>
@@ -166,8 +166,8 @@
   history.append(list);
  };
  const setUnlocked=()=>{
-  // Keep the technical analyzer private; only its customer-facing recommendations may be rendered.
-  if(layout)layout.hidden=true;
+  // Keep the technical analyzer private; only the visual customer guide remains visible.
+  if(layout)layout.hidden=false;
   if(nextSection)nextSection.hidden=true;
   document.getElementById('themeArchitectureInventory')?.replaceChildren();
  };
