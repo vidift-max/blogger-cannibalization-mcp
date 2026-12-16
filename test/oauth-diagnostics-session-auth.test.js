@@ -10,6 +10,7 @@ test('OAuth diagnostics authenticates the one-time workflow caller and scopes it
   const route = source.slice(start, end);
   assert.ok(route.includes('EDITORIAL_SYNC_TOKEN'));
   assert.ok(route.includes('MIGRATION_ALLOWED_USER_ID'));
+  assert.ok(route.includes("if (!/^[1-9]\\d*$/.test(userId))"));
   assert.ok(route.includes("authorization.match(/^Bearer"));
   assert.ok(route.includes('safeEqual(sha256(match[1]), sha256(expectedToken))'));
   assert.ok(!route.includes('authorizeEditorialMcpRequest'));
