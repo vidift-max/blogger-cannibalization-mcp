@@ -85,7 +85,7 @@ function renderLibrary(root, captures, status) {
     remove.className = 'button danger';
     remove.textContent = 'Excluir captura';
     remove.addEventListener('click', async () => {
-      if (!window.confirm('Excluir esta captura guardada neste navegador?')) return;
+      if (!window.confirm('Excluir esta captura? O progresso das missões será reiniciado para evitar considerar concluída uma área sem todas as evidências.')) return;
       remove.disabled = true;
       try {
         await deleteCapture(item.id, item.blogId);
