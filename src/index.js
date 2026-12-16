@@ -226,7 +226,7 @@ app.post('/internal/auto-apply-due', async (req, res) => {
 app.post('/internal/oauth-diagnostics', async (req, res) => {
   // Dedicated internal caller authentication; the route returns metadata only.
   // Keep this separate from the intentionally disabled legacy global MCP auth.
-  const expectedToken = String(process.env.EDITORIAL_SYNC_TOKEN || '');
+  const expectedToken = String(process.env.OAUTH_DIAGNOSTICS_TOKEN || '');
   const authorization = req.get('authorization') || '';
   const match = authorization.match(/^Bearer ([A-Za-z0-9._~-]{32,})$/);
   if (!expectedToken || !match || !safeEqual(sha256(match[1]), sha256(expectedToken))) {
