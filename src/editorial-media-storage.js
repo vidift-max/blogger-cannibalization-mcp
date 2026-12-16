@@ -48,6 +48,18 @@ export function getEditorialMediaStorageConfig(env = process.env) {
   };
 }
 
+export function getEditorialPrivateCaptureStorageConfig(env = process.env) {
+  const accountId = String(env.EDITORIAL_MEDIA_R2_ACCOUNT_ID || '').trim();
+  const bucket = String(env.EDITORIAL_MEDIA_R2_BUCKET || '').trim();
+  const accessKeyId = String(env.EDITORIAL_MEDIA_R2_ACCESS_KEY_ID || '').trim();
+  const secretAccessKey = String(env.EDITORIAL_MEDIA_R2_SECRET_ACCESS_KEY || '');
+  if (!accountId || !bucket || !accessKeyId || !secretAccessKey) return null;
+  if (!/^[a-f0-9]{32}$/i.test(accountId)) return null;
+  if (!/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(bucket)) return null;
+  if (accessKeyId.length > 128 || secretAccessKey.length < 32 || secretAccessKey.length > 256) return null;
+  return { accountId, bucket, accessKeyId, secretAccessKey, publicBaseUrl: null };
+}
+
 export function editorialMediaPublicUrl(config, objectKey) {
   const key = safeObjectKey(objectKey);
   const base = new URL(config.publicBaseUrl);
@@ -56,7 +68,7 @@ export function editorialMediaPublicUrl(config, objectKey) {
   return base.href;
 }
 
-export function signEditorialMediaRequest({ config, method, objectKey, contentType = 'application/octet-stream', body = Buffer.alloc(0), now = new Date() }) {
+export function signEditorialMediaRequest({ config, method, objectKey, contentType = 'application/octet-stream', body = Buffer.alloc(0), cacheControl = 'public, max-age=31536000, immutable', now = new Date() }) {
   const key = safeObjectKey(objectKey);
   const dateStamp = now.toISOString().replace(/[:-]|\.\d{3}/g, '').slice(0, 8);
   const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, '');
@@ -64,7 +76,7 @@ export function signEditorialMediaRequest({ config, method, objectKey, contentTy
   const canonicalUri = '/' + encodePathSegment(config.bucket) + '/' + key.split('/').map(encodePathSegment).join('/');
   const payloadHash = sha256(body);
   const headers = {
-    'cache-control': 'public, max-age=31536000, immutable',
+    'cache-control': cacheControl,
     'content-type': String(contentType).trim().toLowerCase(),
     host,
     'x-amz-content-sha256': payloadHash,
@@ -131,6 +143,43 @@ export async function putEditorialMediaObject({ config, objectKey, contentType, 
   };
 }
 
+
+export async function putPrivateEditorialCaptureObject({ config, objectKey, contentType, body, fetchImpl = fetch, now = new Date() }) {
+  if (!config) throw new Error('editorial_capture_storage_unavailable');
+  if (!Buffer.isBuffer(body) || !body.length) throw new Error('editorial_capture_body_required');
+  const signed = signEditorialMediaRequest({
+    config, method: 'PUT', objectKey, contentType, body,
+    cacheControl: 'private, no-store', now
+  });
+  let response;
+  try {
+    response = await fetchImpl(signed.url, { method: 'PUT', headers: signed.headers, body });
+  } catch {
+    throw new Error('editorial_capture_storage_request_failed');
+  }
+  if (!response.ok) throw new Error('editorial_capture_storage_upload_failed');
+  return { objectKey: safeObjectKey(objectKey), etag: response.headers?.get?.('etag') || null };
+}
+
+export async function getPrivateEditorialCaptureObject({ config, objectKey, fetchImpl = fetch, now = new Date() }) {
+  if (!config) throw new Error('editorial_capture_storage_unavailable');
+  const signed = signEditorialMediaRequest({
+    config, method: 'GET', objectKey, contentType: 'application/octet-stream',
+    body: Buffer.alloc(0), cacheControl: 'private, no-store', now
+  });
+  let response;
+  try {
+    response = await fetchImpl(signed.url, { method: 'GET', headers: signed.headers });
+  } catch {
+    throw new Error('editorial_capture_storage_request_failed');
+  }
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error('editorial_capture_storage_read_failed');
+  return {
+    body: Buffer.from(await response.arrayBuffer()),
+    contentType: response.headers?.get?.('content-type') || 'application/octet-stream'
+  };
+}
 
 export async function deleteEditorialMediaObject({ config, objectKey, fetchImpl = fetch, now = new Date() }) {
   if (!config) throw new Error('editorial_media_storage_unavailable');
