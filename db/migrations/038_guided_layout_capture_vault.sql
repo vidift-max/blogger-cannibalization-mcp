@@ -19,7 +19,9 @@ CREATE TABLE IF NOT EXISTS guided_layout_captures (
   CONSTRAINT guided_layout_captures_blog_owner_fk
     FOREIGN KEY (blog_id,user_id) REFERENCES blogs(id,user_id) ON DELETE CASCADE,
   CONSTRAINT guided_layout_captures_no_duplicate_hash
-    UNIQUE (user_id,blog_id,sha256)
+    UNIQUE (user_id,blog_id,sha256),
+  CONSTRAINT guided_layout_captures_mission_order_unique
+    UNIQUE (user_id,blog_id,mission_id,capture_order)
 );
 
 CREATE INDEX IF NOT EXISTS guided_layout_captures_blog_history_idx
