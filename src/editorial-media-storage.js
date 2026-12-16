@@ -1,6 +1,7 @@
 import { createHash, createHmac } from 'node:crypto';
 
 const sha256 = value => createHash('sha256').update(value).digest('hex');
+const MAX_PRIVATE_CAPTURE_BYTES = 5 * 1024 * 1024;
 const hmac = (key, value, encoding) => createHmac('sha256', key).update(value, 'utf8').digest(encoding);
 
 function encodePathSegment(value) {
@@ -148,6 +149,7 @@ export async function putEditorialMediaObject({ config, objectKey, contentType, 
 export async function putPrivateEditorialCaptureObject({ config, objectKey, contentType, body, fetchImpl = fetch, now = new Date() }) {
   if (!config) throw new Error('editorial_capture_storage_unavailable');
   if (!Buffer.isBuffer(body) || !body.length) throw new Error('editorial_capture_body_required');
+  if (body.length > MAX_PRIVATE_CAPTURE_BYTES) throw new Error('editorial_capture_body_too_large');
   const signed = signEditorialMediaRequest({
     config, method: 'PUT', objectKey, contentType, body,
     cacheControl: 'private, no-store', now
@@ -176,8 +178,12 @@ export async function getPrivateEditorialCaptureObject({ config, objectKey, fetc
   }
   if (response.status === 404) return null;
   if (!response.ok) throw new Error('editorial_capture_storage_read_failed');
+  const declaredLength = Number(response.headers?.get?.('content-length') || 0);
+  if (declaredLength > MAX_PRIVATE_CAPTURE_BYTES) throw new Error('editorial_capture_object_too_large');
+  const body = Buffer.from(await response.arrayBuffer());
+  if (body.length > MAX_PRIVATE_CAPTURE_BYTES) throw new Error('editorial_capture_object_too_large');
   return {
-    body: Buffer.from(await response.arrayBuffer()),
+    body,
     contentType: response.headers?.get?.('content-type') || 'application/octet-stream'
   };
 }
