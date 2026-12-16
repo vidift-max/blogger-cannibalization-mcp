@@ -154,3 +154,10 @@ test('architecture fingerprint safely normalizes missing optional XML attributes
   assert.doesNotThrow(() => architectureFingerprintSource(minimal));
   assert.equal(architectureFingerprintSource(minimal), architectureFingerprintSource(minimal));
 });
+
+
+test('guided capture explains the platform-only border and Android gallery fallback', async () => {
+  assert.match(capture, /borda laranja marca apenas esta plataforma/);
+  assert.match(capture, /não permite desenhar por cima do Blogger em outra aba/);
+  assert.match(capture, /envie uma captura pela galeria/);
+});
