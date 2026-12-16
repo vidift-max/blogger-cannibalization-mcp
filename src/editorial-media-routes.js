@@ -196,7 +196,7 @@ editorialMediaRouter.get('/guided-captures', currentUser, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store, private');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
   const blogId = String(req.query.blogId || '');
-  if (!/^[1-9]\\d*$/.test(blogId)) return res.status(400).json({ error: 'editorial_media_blog_required' });
+  if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'editorial_media_blog_required' });
   try {
     if (!await selectedCaptureBlog(req.user.id, blogId)) return res.status(404).json({ error: 'editorial_media_blog_not_selected' });
     const [captures, progress] = await Promise.all([
@@ -232,7 +232,7 @@ editorialMediaRouter.post('/guided-captures', currentUser, requireCsrf, parseMed
   const order = Number(req.body?.order);
   const architectureFingerprint = String(req.body?.architectureFingerprint || '');
   const evidence = parseEvidence(req.body?.evidence || '{}');
-  if (!/^[1-9]\\d*$/.test(blogId)) return res.status(400).json({ error: 'editorial_media_blog_required' });
+  if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'editorial_media_blog_required' });
   if (!/^[a-zA-Z0-9_-]{1,120}$/.test(missionId) || !missionTitle || missionTitle.length > 180) return res.status(400).json({ error: 'guided_capture_mission_invalid' });
   if (!Number.isInteger(order) || order < 1 || order > 6) return res.status(400).json({ error: 'guided_capture_order_invalid' });
   if (!/^[a-f0-9]{64}$/.test(architectureFingerprint) || !evidence) return res.status(400).json({ error: 'guided_capture_evidence_invalid' });
@@ -309,7 +309,7 @@ editorialMediaRouter.put('/guided-captures/progress', currentUser, requireCsrf, 
   const architectureFingerprint = String(req.body?.architectureFingerprint || '');
   const evidence = parseEvidence(req.body?.evidence);
   const nextIndex = Number(req.body?.nextIndex);
-  if (!/^[1-9]\\d*$/.test(blogId) || !/^[a-zA-Z0-9_-]{1,120}$/.test(missionId) ||
+  if (!/^[1-9]\d*$/.test(blogId) || !/^[a-zA-Z0-9_-]{1,120}$/.test(missionId) ||
       !/^[a-f0-9]{64}$/.test(architectureFingerprint) || !evidence ||
       !Number.isInteger(nextIndex) || nextIndex < 1 || nextIndex > 30) {
     return res.status(400).json({ error: 'guided_capture_progress_invalid' });
@@ -395,7 +395,7 @@ editorialMediaRouter.delete('/assets/:assetId', currentUser, requireCsrf, async 
   res.setHeader('Cache-Control', 'no-store, private');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
   const assetId = String(req.params.assetId || '');
-  if (!/^[1-9]\\d*$/.test(assetId)) return res.status(400).json({ error: 'editorial_media_asset_id_invalid' });
+  if (!/^[1-9]\d*$/.test(assetId)) return res.status(400).json({ error: 'editorial_media_asset_id_invalid' });
   let asset;
   let remoteObjectDeleted = false;
   try {
