@@ -8,7 +8,7 @@ test('OAuth diagnostics authenticates the one-time workflow caller and scopes it
   const end = source.indexOf("\n});", start);
   assert.ok(start >= 0 && end > start);
   const route = source.slice(start, end);
-  assert.ok(route.includes('EDITORIAL_SYNC_TOKEN'));
+  assert.ok(route.includes('OAUTH_DIAGNOSTICS_TOKEN'));
   assert.ok(route.includes('MIGRATION_ALLOWED_USER_ID'));
   assert.ok(route.includes("if (!/^[1-9]\\d*$/.test(userId))"));
   assert.ok(route.includes("authorization.match(/^Bearer"));
