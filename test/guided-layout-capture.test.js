@@ -30,7 +30,7 @@ test('guided capture offers direct screen sharing and gallery upload fallback', 
 
 test('capture images are checked, deduplicated and optimized to WebP before persistence', () => {
   assert.match(capture, /image\/webp/);
-  assert.match(capture, /MAX_IMAGE_BYTES = 8 \* 1024 \* 1024/);
+  assert.match(capture, /MAX_IMAGE_BYTES = 20 \* 1024 \* 1024/);
   assert.match(capture, /imageDigest/);
   assert.match(capture, /seenDigests\.has\(digest\)/);
   assert.match(capture, /persistCapture/);
