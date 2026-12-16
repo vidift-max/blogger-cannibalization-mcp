@@ -408,6 +408,8 @@ function init() {
       pending = [];
       evidenceByMission = {};
       seenDigests = new Set();
+      let recoveredLocalProgress = false;
+      let recoveredCentralProgress = false;
       try {
         const [savedProgress, savedCaptures] = await Promise.all([
           readCaptureProgress(blogId),
@@ -417,6 +419,7 @@ function init() {
         if (savedProgress?.architectureKey === architectureKey) {
           missionIndex = Math.max(0, Math.min(missions.length, Number(savedProgress.nextIndex) || 0));
           evidenceByMission = savedProgress.evidenceByMission && typeof savedProgress.evidenceByMission === 'object' ? savedProgress.evidenceByMission : {};
+          recoveredLocalProgress = missionIndex > 0;
         }
         try {
           const readiness = await fetch('/api/editorial/media/guided-captures/readiness', { credentials: 'same-origin', cache: 'no-store' }).then(response => response.ok ? response.json() : null);
@@ -428,6 +431,7 @@ function init() {
               if (matching.length) {
                 missionIndex = Math.max(missionIndex, ...matching.map(item => Number(item.next_index) || 0));
                 for (const item of matching) evidenceByMission[item.mission_id] = item.evidence || {};
+                recoveredCentralProgress = matching.some(item => Number(item.next_index) > 0);
               }
             }
           }
@@ -445,11 +449,17 @@ function init() {
       frame.hidden = false;
       if (missionIndex < missions.length) {
         renderMission();
-        if (missionIndex > 0) reportStatus.textContent = 'Progresso recuperado neste navegador: ' + missionIndex + ' de ' + missions.length + ' missões já confirmadas.';
       } else {
         finishMissions();
       }
-      if (missionIndex < missions.length) reportStatus.textContent = 'XML analisado: ' + architecture.totalSections + ' seções e ' + architecture.totalWidgets + ' Gadgets. Missões preparadas.';
+      if (missionIndex < missions.length) {
+        const recoveryNote = missionIndex > 0
+          ? recoveredCentralProgress
+            ? ' Progresso recuperado da galeria central privada' + (recoveredLocalProgress ? ' e deste navegador' : '') + ': ' + missionIndex + ' de ' + missions.length + ' missões já confirmadas.'
+            : ' Progresso recuperado deste navegador: ' + missionIndex + ' de ' + missions.length + ' missões já confirmadas.'
+          : '';
+        reportStatus.textContent = 'XML analisado: ' + architecture.totalSections + ' seções e ' + architecture.totalWidgets + ' Gadgets. Missões preparadas.' + recoveryNote;
+      }
       document.getElementById('detectEditorialCategory')?.click();
     } catch (error) {
       root.hidden = true;
