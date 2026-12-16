@@ -8,12 +8,12 @@ const library = await readFile(new URL('../public/theme-guided-capture-library.j
 const capture = await readFile(new URL('../public/theme-guided-capture.js', import.meta.url), 'utf8');
 const html = await readFile(new URL('../public/theme.html', import.meta.url), 'utf8');
 
-test('central capture APIs are authenticated and writes require CSRF', () => {
-  assert.match(routes, /editorialMediaRouter\.get\('\/guided-captures\/readiness', currentUser/);
-  assert.match(routes, /get\('\/guided-captures', currentUser/);
-  assert.match(routes, /editorialMediaRouter\.post\('\/guided-captures', currentUser, requireCsrf/);
-  assert.match(routes, /editorialMediaRouter\.put\('\/guided-captures\/progress', currentUser, requireCsrf/);
-  assert.match(routes, /editorialMediaRouter\.delete\('\/guided-captures\/:captureId', currentUser, requireCsrf/);
+  assert.match(routes, /editorialMediaRouter\.get\('\\/guided-captures\\/readiness', currentUser/);
+  assert.match(routes, /editorialMediaRouter\.get\('\\/guided-captures', currentUser/);
+  assert.match(routes, /editorialMediaRouter\.post\('\\/guided-captures', currentUser, requireCsrf/);
+  assert.match(routes, /editorialMediaRouter\.put\('\\/guided-captures\\/progress', currentUser, requireCsrf/);
+  assert.match(routes, /editorialMediaRouter\.delete\('\\/guided-captures\\/:captureId', currentUser, requireCsrf/);
+  assert.match(routes, /editorialMediaRouter\.get\('\\/guided-captures\\/:captureId\\/content', currentUser/);
   assert.match(routes, /get\('\/guided-captures\/:captureId\/content', currentUser/);
 });
 
