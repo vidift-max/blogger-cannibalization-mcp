@@ -57,3 +57,15 @@ test('server does not mistake capture-order conflicts for duplicate-image retrie
   assert.match(routes, /guided_capture_order_conflict/);
   assert.match(library, /if \(!\/duplicate\/i\.test\(error\.message\)\) throw error/);
 });
+
+
+test('central capture multipart parser accepts all six metadata fields and full evidence JSON', () => {
+  assert.match(routes, /const MAX_MULTIPART_FIELDS = 6/);
+  assert.match(routes, /const MAX_MULTIPART_FIELD_BYTES = 64 \* 1024/);
+  assert.match(routes, /fields: MAX_MULTIPART_FIELDS, fieldSize: MAX_MULTIPART_FIELD_BYTES/);
+  const appendedFields = ['blogId', 'missionId', 'missionTitle', 'order', 'architectureFingerprint', 'evidence'];
+  assert.equal(appendedFields.length, 6);
+  for (const field of appendedFields) {
+    assert.match(library, new RegExp("form\\.append\\('" + field + "'"));
+  }
+});

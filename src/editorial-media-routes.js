@@ -26,9 +26,14 @@ const decoder = async () => {
   }
 };
 
+const MAX_MULTIPART_FIELDS = 6;
+const MAX_MULTIPART_FIELD_BYTES = 64 * 1024;
+
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: MAX_BYTES, files: 1, fields: 5, fieldSize: 2048 }
+  // Guided capture sends six scalar fields alongside its single image file.
+  // Evidence JSON can exceed 2 KB for themes with many widgets.
+  limits: { fileSize: MAX_BYTES, files: 1, fields: MAX_MULTIPART_FIELDS, fieldSize: MAX_MULTIPART_FIELD_BYTES }
 });
 
 function parseMediaUpload(req, res, next) {
