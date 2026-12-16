@@ -215,10 +215,23 @@ function buildWrittenGuide(architecture, missions, category, captureSummary, evi
       widgets.forEach(widget => {
         const state = evidence[widget.id] || 'not_reviewed';
         const label = state === 'visible' ? 'identificado na captura' : state === 'not_visible' ? 'não localizado na captura' : state === 'uncertain' ? 'não foi possível confirmar' : 'não revisado';
-        sections.push('   - ' + widget.title + ' (' + widget.type + ', ID ' + widget.id + '): XML visível=' + widget.visible + '; bloqueado=' + widget.locked + '; conferência visual=' + label + '.');
-        if (state === 'not_visible') sections.push('     AÇÃO: abrir a área no Blogger e verificar se o Gadget está oculto, recolhido, abaixo da dobra ou ausente. Não excluir nem reinstalar até confirmar no blog publicado.');
+        sections.push('   - ' + widget.title + ' (' + widget.type + ', ID ' + widget.id + '): XML visível=' + widget.visible + '; bloqueado=' + widget.locked + '; mobile=' + widget.mobile + '; conferência visual=' + label + '.');
+        const xmlHidden = String(widget.visible).toLowerCase() === 'false';
+        const xmlLocked = String(widget.locked).toLowerCase() === 'true';
+        const mobileHidden = String(widget.mobile).toLowerCase() === 'no';
+        if (xmlLocked) sections.push('     PROTEÇÃO: o XML marca este Gadget como bloqueado. Não recomendo remover, mover ou substituir. Primeiro confirme a finalidade e as dependências do tema.');
+        if (state === 'not_visible' && xmlHidden) {
+          sections.push('     DIVERGÊNCIA: o XML também declara visible=false. Para tentar ativar, no Blogger abra Layout → localize este Gadget (se aparecer) → Editar → procure uma opção de exibição/visibilidade e habilite-a → Salvar. Se essa opção não existir ou o Gadget não aparecer no Layout, não altere o XML por tentativa; peça uma revisão específica do tema.');
+        } else if (state === 'not_visible') {
+          sections.push('     CONFERIR: o XML declara o Gadget visível, mas ele não foi localizado na captura. No Blogger abra Layout → ' + mission.sections.map(section => section.name).join('/') + ' → role a página até o fim da área → expanda blocos recolhidos → procure o título acima → Editar. Compare também a página pública antes de concluir que está ausente.');
+        } else if (state === 'visible' && xmlHidden) {
+          sections.push('     DIVERGÊNCIA: o XML declara visible=false, mas você marcou que o Gadget aparece na captura. Não altere nada ainda; confira se a captura mostra a área correta e se o tema aplica condições de exibição.');
+        } else if (state === 'uncertain') {
+          sections.push('     REVISÃO PENDENTE: tire uma captura mais próxima do Gadget e confira o título no Blogger antes de decidir.');
+        }
+        if (mobileHidden) sections.push('     MOBILE: o XML declara mobile=no. Confira a página pública em um tablet/celular; se o Gadget deveria aparecer em telas pequenas, revise a opção de exibição móvel antes de alterar.');
       });
-      sections.push('4. Para cada Gadget, abra Editar, confira título, conteúdo, visibilidade e posição. Altere somente os campos que o Blogger realmente apresentar e salve.');
+      sections.push('4. Para revisar um Gadget: Blogger → Layout → localize o bloco pelo título → Editar (ícone de lápis) → confira título e conteúdo → altere somente opções realmente exibidas → Salvar. Para desativar, use apenas uma opção explícita de visibilidade, se existir; não exclua o Gadget como atalho.');
     } else {
       sections.push('3. O XML não lista Gadgets nesta seção. Verifique visualmente se a área precisa de algum elemento antes de adicionar um.');
       sections.push('4. Se for necessário adicionar, use Adicionar um Gadget somente quando a seção permitir essa ação e escolha um recurso compatível com a categoria do blog.');
