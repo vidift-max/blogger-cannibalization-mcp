@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { architectureFingerprintSource } from '../public/theme-architecture-fingerprint.js';
 
 const html = await readFile(new URL('../public/theme.html', import.meta.url), 'utf8');
 const capture = await readFile(new URL('../public/theme-guided-capture.js', import.meta.url), 'utf8');
@@ -106,4 +107,50 @@ test('written guide gives precise safe activation and visibility steps using XML
   assert.match(capture, /mobile=no/);
   assert.match(capture, /Gadget como bloqueado/);
   assert.match(capture, /não exclua o Gadget como atalho/);
+});
+
+
+test('architecture fingerprint changes when any guidance-relevant Blogger XML attribute changes', () => {
+  const base = {
+    version: { templateVersion: '2', layoutsVersion: '3' },
+    familyCandidates: ['Emporio'],
+    sections: [{
+      id: 'sidebar',
+      name: 'Barra lateral',
+      className: 'sidebar',
+      maxWidgets: '10',
+      showAddElement: 'yes',
+      growth: 'vertical',
+      widgets: [{
+        id: 'PopularPosts1',
+        type: 'PopularPosts',
+        title: 'Artigos populares',
+        locked: 'false',
+        visible: 'true',
+        mobile: 'yes'
+      }]
+    }]
+  };
+  const original = architectureFingerprintSource(base);
+  assert.equal(architectureFingerprintSource(base), original);
+  const variants = [
+    { ...base, sections: [{ ...base.sections[0], widgets: [{ ...base.sections[0].widgets[0], visible: 'false' }] }] },
+    { ...base, sections: [{ ...base.sections[0], widgets: [{ ...base.sections[0].widgets[0], locked: 'true' }] }] },
+    { ...base, sections: [{ ...base.sections[0], widgets: [{ ...base.sections[0].widgets[0], mobile: 'no' }] }] },
+    { ...base, sections: [{ ...base.sections[0], widgets: [{ ...base.sections[0].widgets[0], title: 'Mais populares' }] }] },
+    { ...base, sections: [{ ...base.sections[0], widgets: [{ ...base.sections[0].widgets[0], type: 'HTML' }] }] },
+    { ...base, sections: [{ ...base.sections[0], showAddElement: 'no' }] },
+    { ...base, sections: [{ ...base.sections[0], maxWidgets: '4' }] },
+    { ...base, version: { ...base.version, templateVersion: '4' } },
+    { ...base, familyCandidates: ['Contempo'] }
+  ];
+  for (const changed of variants) {
+    assert.notEqual(architectureFingerprintSource(changed), original);
+  }
+});
+
+test('architecture fingerprint safely normalizes missing optional XML attributes', () => {
+  const minimal = { sections: [{ id: 'main', widgets: [{ id: 'Blog1' }] }] };
+  assert.doesNotThrow(() => architectureFingerprintSource(minimal));
+  assert.equal(architectureFingerprintSource(minimal), architectureFingerprintSource(minimal));
 });
