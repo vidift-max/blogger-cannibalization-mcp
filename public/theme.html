@@ -452,20 +452,7 @@
   }catch(error){note.textContent='Não foi possível examinar o catálogo agora: '+error.message;}
   finally{button.disabled=false;}
  });
- const gadgetGuideItems=[...document.querySelectorAll('#gadgetInstallGuide ol > li')];
- const gadgetGuidePrevious=document.getElementById('gadgetGuidePrevious');
- const gadgetGuideNext=document.getElementById('gadgetGuideNext');
- const gadgetGuideStepStatus=document.getElementById('gadgetGuideStepStatus');
- let gadgetGuideIndex=0;
- const renderGadgetGuideStep=()=>{
-  gadgetGuideItems.forEach((item,index)=>{item.hidden=index!==gadgetGuideIndex;});
-  if(gadgetGuidePrevious)gadgetGuidePrevious.disabled=gadgetGuideIndex===0;
-  if(gadgetGuideNext)gadgetGuideNext.disabled=gadgetGuideIndex===gadgetGuideItems.length-1;
-  if(gadgetGuideStepStatus)gadgetGuideStepStatus.textContent='Etapa '+(gadgetGuideIndex+1)+' de '+gadgetGuideItems.length;
- };
- gadgetGuidePrevious?.addEventListener('click',()=>{gadgetGuideIndex=Math.max(0,gadgetGuideIndex-1);renderGadgetGuideStep();});
- gadgetGuideNext?.addEventListener('click',()=>{gadgetGuideIndex=Math.min(gadgetGuideItems.length-1,gadgetGuideIndex+1);renderGadgetGuideStep();});
- renderGadgetGuideStep();
+
  document.getElementById('copyLayoutPrompt').addEventListener('click',async()=>{
   const chatWindow=window.open('https://chatgpt.com/','_blank','noopener,noreferrer');
   const raw=source.value||'';
