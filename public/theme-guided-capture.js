@@ -84,7 +84,7 @@ function decodeImage(blob) {
 }
 
 async function toWebP(blob) {
-  if (blob.size > MAX_IMAGE_BYTES) throw new Error('A imagem ultrapassa 8 MB. Reduza a captura ou envie uma imagem menor.');
+  if (blob.size > MAX_IMAGE_BYTES) throw new Error('A imagem original ultrapassa 20 MB. Reduza a captura ou envie uma imagem menor.');
   const image = await decodeImage(blob);
   const width = image.width;
   const height = image.height;
