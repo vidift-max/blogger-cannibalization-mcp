@@ -435,6 +435,7 @@ function init() {
       preview.height = 72;
       preview.style.cssText = 'object-fit:cover;border:1px solid #d0d5dd;border-radius:6px';
       gallery.append(preview);
+      updateConfirmAvailability();
       setStatus('Captura ' + pending.length + ' recebida e otimizada em WebP (' + Math.round(item.size / 1024) + ' KB). Confira se a área está inteira e legível.');
     } catch (error) {
       setStatus(error.message || 'Não foi possível validar esta captura.');
