@@ -22,3 +22,10 @@ test('feed monitor reports recognized article and page counts and never claims s
   assert.match(html, /Não foi possível confirmar a ativação do feed/);
   assert.match(html, /checkbox\.checked=false/);
 });
+
+
+test('feed monitor discloses that checks use the Blogger API catalog and not the public Atom or RSS URL', () => {
+  assert.match(html, /catálogo atualizado pela sincronização com a API do Blogger/);
+  assert.match(html, /não consulta diretamente o endereço público Atom\/RSS/);
+  assert.match(html, /conferência depende da sincronização do catálogo/);
+});
