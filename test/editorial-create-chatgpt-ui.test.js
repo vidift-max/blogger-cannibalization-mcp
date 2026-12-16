@@ -28,7 +28,7 @@ test('editorial creation screen presents ChatGPT research before the Claude brie
   assert.match(script, /authorization\.scopes_supported\?\.includes\('offline_access'\)/);
   assert.match(script, /discoveryReady/);
   assert.match(script, /campo de URL ao adicionar um servidor MCP personalizado/);
-  assert.match(html, /a documentação não lista o plano Free/i);
+  assert.match(html, /não indica disponibilidade no plano Free/i);
   assert.doesNotMatch(script, /health\.configured === true/);
   assert.match(script, /researchDateMode/); assert.match(script, /selections\.specific_date/);
   assert.match(html, /Selecione o Blogger de destino/);
