@@ -372,22 +372,34 @@ editorialMediaRouter.delete('/guided-captures/:captureId', currentUser, requireC
   const config = getEditorialPrivateCaptureStorageConfig();
   if (!config) return res.status(503).json({ error: 'guided_capture_private_storage_not_configured' });
   let objectKey;
+  let blogId;
+  let objectDeleted = false;
   try {
     const found = await pool.query(
-      `SELECT c.object_key FROM guided_layout_captures c
+      `SELECT c.object_key,c.blog_id FROM guided_layout_captures c
        JOIN editorial_selected_blogs s ON s.blog_id=c.blog_id AND s.user_id=c.user_id
        WHERE c.id=$1 AND c.user_id=$2 AND c.status='ready' LIMIT 1`,
       [id, req.user.id]
     );
     if (!found.rowCount) return res.status(404).json({ error: 'guided_capture_not_found' });
     objectKey = found.rows[0].object_key;
+    blogId = found.rows[0].blog_id;
     await pool.query(`UPDATE guided_layout_captures SET status='deleting' WHERE id=$1 AND user_id=$2`, [id, req.user.id]);
     await deleteEditorialMediaObject({ config, objectKey });
+    objectDeleted = true;
     await pool.query('DELETE FROM guided_layout_captures WHERE id=$1 AND user_id=$2', [id, req.user.id]);
-    return res.json({ ok: true, deletedCaptureId: id });
+    // Restart this blog's guided review so a deleted screenshot cannot leave
+    // a mission marked complete without its evidence.
+    await pool.query('DELETE FROM guided_layout_mission_progress WHERE user_id=$1 AND blog_id=$2', [req.user.id, blogId]);
+    return res.json({ ok: true, deletedCaptureId: id, missionProgressReset: true });
   } catch (error) {
+    if (!objectDeleted && id) {
+      try {
+        await pool.query(`UPDATE guided_layout_captures SET status='ready' WHERE id=$1 AND user_id=$2 AND status='deleting'`, [id, req.user.id]);
+      } catch {}
+    }
     console.error('[guided-capture-delete]', error?.code || 'delete_failed');
-    return res.status(503).json({ error: 'guided_capture_delete_failed' });
+    return res.status(503).json({ error: objectDeleted ? 'guided_capture_delete_progress_reset_failed' : 'guided_capture_delete_failed' });
   }
 });
 
