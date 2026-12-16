@@ -171,6 +171,7 @@ function init() {
   const confirmButton = root.querySelector('[data-confirm-mission]');
   const status = root.querySelector('[data-capture-status]');
   const progress = root.querySelector('[data-mission-progress]');
+  const missionSuccess = root.querySelector('[data-mission-success]');
   const gallery = root.querySelector('[data-capture-list]');
   const nextLink = root.querySelector('[data-open-layout]');
   const report = document.getElementById('guidedLayoutReport');
@@ -209,6 +210,7 @@ function init() {
     progress.textContent = 'Missão ' + (missionIndex + 1) + ' de ' + missions.length;
     confirmBox.checked = false;
     confirmButton.disabled = true;
+    confirmButton.classList.remove('is-ready');
     gallery.replaceChildren();
     for (const item of pending) {
       const preview = document.createElement('img');
@@ -338,7 +340,9 @@ function init() {
         await persistCapture({ ...item, url: undefined });
         seenDigests.add(item.digest);
       }
-      setStatus('Capturas registradas. Resolução, formato, tamanho e duplicatas foram verificados. A cobertura visual completa ainda depende da conferência do conteúdo da imagem; a confirmação do usuário não é tratada como prova automática de que nada ficou faltando.');
+      missionSuccess.hidden = false;
+      missionSuccess.textContent = '✓ Missão cumprida: ' + mission.title + '.';
+      setStatus('Capturas registradas. Resolução, formato, tamanho e duplicatas foram verificados. A cobertura visual completa ainda depende da conferência do conteúdo da imagem.');
       pending.forEach(item => URL.revokeObjectURL(item.url));
       pending = [];
       missionIndex++;
@@ -386,7 +390,10 @@ function init() {
     if (file) await addImage(file);
     uploadInput.value = '';
   });
-  confirmBox.addEventListener('change', () => { confirmButton.disabled = !confirmBox.checked; });
+  confirmBox.addEventListener('change', () => {
+    confirmButton.disabled = !confirmBox.checked;
+    confirmButton.classList.toggle('is-ready', confirmBox.checked);
+  });
   confirmButton.addEventListener('click', confirmMission);
   document.addEventListener('blogger-theme:validated', event => loadArchitecture(event.detail?.xml || xmlInput?.value || '', event.detail?.blogId || ''));
   fileInput?.addEventListener('change', () => {
