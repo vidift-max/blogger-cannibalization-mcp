@@ -151,8 +151,10 @@ async function loadCentralGallery(root, blogId, status) {
       if (!window.confirm('Excluir permanentemente esta captura da galeria central privada?')) return;
       remove.disabled = true;
       try {
-        await apiJson('/api/editorial/media/guided-captures/' + encodeURIComponent(item.id), { method: 'DELETE' });
-        status.textContent = 'Captura excluída da galeria central.';
+        const deletion = await apiJson('/api/editorial/media/guided-captures/' + encodeURIComponent(item.id), { method: 'DELETE' });
+        status.textContent = deletion.missionProgressReset
+          ? 'Captura central excluída e progresso central reiniciado. A cópia local deste tablet permanece guardada.'
+          : 'Captura excluída da galeria central.';
         await loadCentralGallery(root, blogId, status);
       } catch (error) {
         remove.disabled = false;
