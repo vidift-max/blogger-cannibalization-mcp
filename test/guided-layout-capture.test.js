@@ -50,3 +50,18 @@ test('screen indicator is a thin orange frame without shadow or dark overlay', (
   assert.match(html, /#guidedLayoutCapture\{[^}]*background:transparent;[^}]*box-shadow:none/s);
   assert.doesNotMatch(html, /#guidedCaptureFrame\{[^}]*box-shadow:/s);
 });
+
+test('approved mission progress and image fingerprints can be restored after reopening the page', () => {
+  assert.match(capture, /readCaptureProgress\(blogId\)/);
+  assert.match(capture, /readApprovedCaptures\(blogId\)/);
+  assert.match(capture, /architectureFingerprint\(architecture\)/);
+  assert.match(capture, /savedProgress\?\.architectureKey === architectureKey/);
+  assert.match(capture, /nextIndex: missionIndex \+ 1/);
+  assert.match(capture, /progress:' \+ blogId/);
+});
+
+test('reopened sessions do not count progress from a different XML structure', () => {
+  assert.match(capture, /savedProgress\?\.architectureKey === architectureKey/);
+  assert.match(capture, /missionIndex = Math\.max\(0, Math\.min\(missions\.length/);
+  assert.match(capture, /for \(const item of savedCaptures\) if \(item\.digest\) seenDigests\.add/);
+});
