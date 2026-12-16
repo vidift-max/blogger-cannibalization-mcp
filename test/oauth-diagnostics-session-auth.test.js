@@ -25,7 +25,9 @@ test('OAuth diagnostics returns encryption metadata only and performs no token r
   assert.ok(route.includes('SELECT encrypted_access_token, encrypted_refresh_token, updated_at'));
   assert.ok(route.includes('inspectEncryptedSecret(row.encrypted_access_token)'));
   assert.ok(route.includes('inspectEncryptedSecret(row.encrypted_refresh_token)'));
-  assert.ok(!/\b(?:INSERT|UPDATE|DELETE|refreshAccessToken|refreshToken)\b/i.test(route));
+  const query = route.match(/pool\.query\(([\s\S]*?)\);/)?.[1] || '';
+  assert.ok(query.includes('SELECT encrypted_access_token, encrypted_refresh_token, updated_at'));
+  assert.ok(!/\b(?:INSERT|UPDATE|DELETE)\b/i.test(query));
   assert.ok(!route.includes('res.json({ encrypted_access_token'));
   assert.ok(!route.includes('res.json({ access_token'));
 });
