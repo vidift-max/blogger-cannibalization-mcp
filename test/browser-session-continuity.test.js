@@ -21,3 +21,10 @@ test('internal Blogger workspace gives actionable guidance when its platform ses
   assert.match(workspaceJs, /credentials:\s*'same-origin'/);
   assert.match(workspaceJs, /cache:\s*'no-store'/);
 });
+
+test('Android users can reopen the platform in Chrome before authenticating', () => {
+  assert.match(indexHtml, /openPlatformInChrome/);
+  assert.match(indexHtml, /intent:\/\//);
+  assert.match(indexHtml, /package=com\.android\.chrome/);
+  assert.match(indexHtml, /S\.browser_fallback_url/);
+});
