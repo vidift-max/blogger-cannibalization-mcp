@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const html = await readFile(new URL('../public/theme.html', import.meta.url), 'utf8');
+const library = await readFile(new URL('../public/theme-guided-capture-library.js', import.meta.url), 'utf8');
+
+test('approved captures have a customer-facing local gallery', () => {
+  assert.match(html, /id="guidedCaptureLibrary"/);
+  assert.match(html, /data-saved-capture-list/);
+  assert.match(html, /data-refresh-saved-captures/);
+  assert.match(html, /theme-guided-capture-library\.js/);
+});
+
+test('gallery is scoped to the currently selected blog and only reads approved capture blobs', () => {
+  assert.match(library, /window\.__selectedBloggerBlogId/);
+  assert.match(library, /item\.blogId === String\(blogId\)/);
+  assert.match(library, /item\.blob instanceof Blob/);
+  assert.match(library, /getAll\(\)/);
+});
+
+test('user can explicitly download or delete an individual saved capture', () => {
+  assert.match(library, /download\.download =/);
+  assert.match(library, /Baixar imagem/);
+  assert.match(library, /Excluir captura/);
+  assert.match(library, /objectStore\(STORE\)\.delete\(id\)/);
+  assert.match(library, /window\.confirm\(/);
+});
+
+test('gallery clearly discloses local-only storage and does not upload images', () => {
+  assert.match(html, /ficam guardadas neste navegador e neste tablet/);
+  assert.match(library, /não foram enviadas para um servidor/);
+  assert.doesNotMatch(library, /fetch\s*\(/);
+  assert.doesNotMatch(library, /XMLHttpRequest/);
+});
+
+test('gallery can initialize the IndexedDB object store without depending on capture order', () => {
+  assert.match(library, /onupgradeneeded/);
+  assert.match(library, /createObjectStore\(STORE, \{ keyPath: 'id' \}\)/);
+});
