@@ -16,7 +16,8 @@ test('capture missions have a hard maximum of six images and explicit user confi
   assert.match(capture, /MAX_PER_MISSION = 6/);
   assert.match(html, /data-mission-confirm/);
   assert.match(html, /data-confirm-mission disabled/);
-  assert.match(capture, /confirmButton\.disabled = !confirmBox\.checked/);
+  assert.match(capture, /const ready = Boolean\(confirmBox\.checked && pending\.length && reviewed\)/);
+  assert.match(capture, /confirmBox\.addEventListener\('change', updateConfirmAvailability\)/);
   assert.match(capture, /if \(!confirmBox\.checked\) return/);
 });
 
