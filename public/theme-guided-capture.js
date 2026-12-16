@@ -300,7 +300,11 @@ function init() {
       const input = document.createElement('input');
       input.type = 'checkbox';
       input.dataset.emptyAreaReview = 'true';
-      input.addEventListener('change', updateConfirmAvailability);
+      input.addEventListener('change', () => {
+        evidenceByMission[mission.id] ||= {};
+        evidenceByMission[mission.id].__emptyAreaReviewed = input.checked ? 'visible' : 'uncertain';
+        updateConfirmAvailability();
+      });
       label.append(input, document.createTextNode(' Conferi a área na captura; não há Gadgets declarados no XML para esta seção.'));
       visualEvidence.append(label);
       return;
