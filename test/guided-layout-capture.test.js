@@ -90,3 +90,10 @@ test('visual checklist is explicitly user-reviewed and not represented as automa
   assert.match(capture, /Esta conferência é feita por você/);
   assert.match(capture, /não é uma decisão automática por IA/);
 });
+
+test('capture optimization rejects almost blank white or black images before saving and uses compressed WebP', () => {
+  assert.match(capture, /getImageData\(0, 0, canvas\.width, canvas\.height\)/);
+  assert.match(capture, /variance < 1\.4/);
+  assert.match(capture, /tela praticamente branca ou preta/);
+  assert.match(capture, /'image\/webp', 0\.84/);
+});
