@@ -39,7 +39,7 @@ button:disabled{opacity:.6;cursor:not-allowed}
   border-top:1px solid #eaecf0;
   padding:12px 0
 }
-.status{padding:8px 0}.overview-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:14px 0}.overview-stat{padding:14px;border:1px solid #eaecf0;border-radius:10px;background:#fbfcfe}.overview-stat strong{display:block;font-size:24px;color:#202124}.overview-stat span{font-size:12px;color:#667085}.status.error{color:#b42318}
+.status{padding:8px 0}.overview-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:14px 0}.overview-stat{padding:14px;border:1px solid #eaecf0;border-radius:10px;background:#fbfcfe}.overview-stat strong{display:block;font-size:24px;color:#202124}.overview-stat span{font-size:12px;color:#667085}.status.error{color:#b42318}.feed-monitor-card{border:1px solid #b2ddff;background:#eff8ff}.feed-monitor-row{display:flex;gap:12px;align-items:flex-start}.feed-monitor-row input{width:22px;height:22px;margin-top:2px;accent-color:#1570ef}.feed-monitor-title{font-weight:700}.feed-monitor-status{margin:8px 0 0;padding:10px;border-radius:8px;background:#fff;font-size:13px}.feed-monitor-status.error{color:#b42318;background:#fef3f2}.feed-monitor-status.success{color:#067647;background:#ecfdf3}
 a{overflow-wrap:anywhere}
 </style>
   <link rel="stylesheet" href="/blogger-shell.css">
@@ -102,6 +102,15 @@ Sair
     <div class="overview-stat"><strong id="overviewLastSync">—</strong><span>Última sincronização bem-sucedida</span></div>
   </div>
   <p id="overview-status" class="status" role="status" aria-live="polite"></p>
+</section>
+
+<section class="card feed-monitor-card" id="feedMonitorCard" hidden>
+  <h2>Monitoramento do feed</h2>
+  <label class="feed-monitor-row" for="feedMonitorEnabled">
+    <input id="feedMonitorEnabled" type="checkbox" checked disabled>
+    <span><span class="feed-monitor-title">Manter o feed ativo para reconhecer os artigos do blog</span><br><span class="muted">A plataforma ativa esta verificação assim que o blog é carregado. Ela acompanha o catálogo do blog selecionado e confere os artigos e páginas reconhecidos após a sincronização.</span></span>
+  </label>
+  <p id="feedMonitorStatus" class="feed-monitor-status" role="status" aria-live="polite">Aguardando a seleção do blog ativo.</p>
 </section>
 
 <section class="card" id="professionalAudit">
@@ -202,6 +211,45 @@ async function init(){
 }
 
 
+async function initializeFeedMonitor(blogId, blog){
+  const card=document.querySelector('#feedMonitorCard');
+  const checkbox=document.querySelector('#feedMonitorEnabled');
+  const status=document.querySelector('#feedMonitorStatus');
+  card.hidden=!blogId;
+  if(!blogId){
+    checkbox.checked=false;
+    status.textContent='Selecione um blog para ativar o monitoramento automaticamente.';
+    status.className='feed-monitor-status';
+    return;
+  }
+  checkbox.checked=false;
+  checkbox.disabled=true;
+  status.className='feed-monitor-status';
+  status.textContent='Ativando e verificando o feed de '+(blog?.name||'seu blog')+'…';
+  try{
+    const state=await api('/blogs/'+encodeURIComponent(blogId)+'/feed-monitor');
+    let result=state;
+    if(!state.enabled){
+      result=await api('/blogs/'+encodeURIComponent(blogId)+'/feed-monitor',{
+        method:'POST',body:JSON.stringify({enabled:true})
+      });
+    }
+    checkbox.checked=result.enabled===true;
+    if(!checkbox.checked) throw new Error('O monitoramento não confirmou a ativação.');
+    const checks=Array.isArray(result.checks)?result.checks:[];
+    const latest=checks.find(item=>String(item.blogId)===String(blogId));
+    status.className='feed-monitor-status success';
+    status.textContent=latest
+      ? 'Feed ativo. Verificação inicial concluída: '+latest.articles+' artigos e '+latest.pages+' páginas reconhecidos no catálogo do blog.'
+      : 'Feed ativo. A conferência completa será atualizada após a próxima sincronização do blog.';
+  }catch(error){
+    checkbox.checked=false;
+    status.className='feed-monitor-status error';
+    status.textContent='Não foi possível confirmar a ativação do feed: '+error.message+' O catálogo não será considerado monitorado até a verificação ser concluída.';
+  }
+}
+
+
 document.querySelector('#load').onclick=async()=>{
 
   try{
@@ -226,6 +274,7 @@ document.querySelector('#load').onclick=async()=>{
       : 'Nenhum blog ativo. Escolha um abaixo antes de abrir Artigos ou Páginas.';
     document.querySelector('#overviewStats').hidden=false;
     document.querySelector('#overviewBlogs').textContent=String(data.blogs.length);
+    await initializeFeedMonitor(data.selectedBlogId, selectedBlog);
     try {
       const sync=await api('/sync/status');
       const states=sync.blogs||[];
@@ -294,7 +343,8 @@ document.querySelector('#activeBlogSelect').addEventListener('change',async even
   status.textContent='Salvando blog ativo…';
   try{
     await api('/blogs/selected',{method:'PUT',body:JSON.stringify({blogId})});
-    status.textContent='Blog ativo salvo. Artigos, Páginas e monitoramento usarão somente este blog.';
+    status.textContent='Blog ativo salvo. Ativando o monitoramento do feed…';
+    await initializeFeedMonitor(blogId, null);
     document.querySelector('#load').click();
   }catch(error){
     status.textContent='Não foi possível selecionar o blog: '+error.message;
