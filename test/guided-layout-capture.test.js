@@ -63,7 +63,7 @@ test('each focused screenshot is followed immediately by guidance scoped to its 
   assert.match(capture, /const focusGroups = new Map\(\)/);
   assert.match(capture, /Ponto analisado: ' \+ focusTitle/);
   assert.match(capture, /focusedWidget/);
-  assert.match(capture, /focusedMission = \{\.\.\.mission, title: focusTitle, sections: \[\{ \.\.\.focusedWidget\.section, widgets: \[focusedWidget\.widget\] \}\] \}/);
+  assert.match(capture, /focusedMission = \{\s*\.\.\.mission, title: focusTitle, sections: \[\{\s*\.\.\.focusedWidget\.section, widgets: \[focusedWidget\.widget\] \}\] \}/);
   assert.match(capture, /focusBlock\.append\(figure\)[\s\S]*?focusBlock\.append\(instructions\)/);
   assert.match(html, /\.layout-report-focus h5/);
 });
@@ -73,7 +73,7 @@ test('each screenshot can be associated with the section or Gadget it focuses on
   assert.match(capture, /Ponto principal desta imagem/);
   assert.match(capture, /item\.focusId = select\.value/);
   assert.match(capture, /item\.focusTitle = selected\?\.title \|\| mission\.title/);
-  assert.match(capture, /foco: ' \+ \(item\.focusTitle \|\| mission\.title\)/);
+  assert.match(capture, /foco: ' \+ focusTitle/);
   assert.match(html, /indique o ponto principal mostrado nela/);
   assert.match(html, /guide-capture-item select/);
 });
