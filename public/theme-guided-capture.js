@@ -622,15 +622,18 @@ function init() {
     writtenReport.append(message);
 
     let approvedCaptures = [];
+    let captureReadFailed = false;
     try {
       approvedCaptures = await readApprovedCaptures(blogId);
     } catch {
+      captureReadFailed = true;
       reportStatus.textContent = 'As orientações foram preparadas, mas não foi possível recuperar as imagens aprovadas deste navegador. Não considere o relatório completo até reabrir a galeria e confirmar as capturas.';
     }
     const reportCaptures = approvedCaptures
       .filter(item => item.architectureFingerprint === architectureKey && item.missionId && item.blob instanceof Blob)
       .sort((a, b) => String(a.missionId).localeCompare(String(b.missionId)) || Number(a.order) - Number(b.order));
     let displayedImages = 0;
+    let missionsWithImages = 0;
 
     for (const mission of missions) {
       const card = document.createElement('article');
@@ -641,6 +644,7 @@ function init() {
 
       const missionCaptures = reportCaptures.filter(item => item.missionId === mission.id);
       if (missionCaptures.length) {
+        missionsWithImages++;
         for (const item of missionCaptures) {
           const figure = document.createElement('figure');
           figure.className = 'layout-report-capture';
@@ -676,8 +680,10 @@ function init() {
 
     report.hidden = false;
     reportBuilt = true;
-    if (displayedImages !== reportCaptures.length) {
-      reportStatus.textContent = 'Relatório preparado com ' + displayedImages + ' captura(s) vinculada(s) às missões. Algumas imagens podem não estar disponíveis neste navegador; confira os avisos de cada área.';
+    if (captureReadFailed || missionsWithImages !== missions.length || displayedImages !== reportCaptures.length) {
+      reportStatus.textContent = 'Relatório preparado com ' + displayedImages + ' captura(s) vinculada(s) às missões. ' +
+        (captureReadFailed ? 'Não foi possível ler a galeria local. ' : '') +
+        'Algumas imagens originais não estão disponíveis neste navegador; confira os avisos de cada área antes de considerar o relatório completo.';
     } else {
       reportStatus.textContent = 'Todas as missões foram confirmadas. O relatório exibe ' + displayedImages + ' captura(s) original(is), agrupadas por área e seguidas das orientações correspondentes. A conferência visual continua sendo manual.';
     }
