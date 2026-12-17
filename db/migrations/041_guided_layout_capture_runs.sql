@@ -145,10 +145,23 @@ CREATE INDEX IF NOT EXISTS guided_layout_capture_run_progress_run_idx
 -- This also makes a migration-before-deploy rollout fail closed on the older API.
 CREATE OR REPLACE FUNCTION enforce_guided_layout_capture_run_required()
 RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+ run_fingerprint CHAR(64);
 BEGIN
  IF NEW.capture_run_id IS NULL THEN
   RAISE EXCEPTION 'guided_layout_capture_run_required'
    USING ERRCODE='23514', CONSTRAINT='guided_layout_capture_run_required';
+ END IF;
+ SELECT architecture_fingerprint INTO run_fingerprint
+ FROM guided_layout_capture_runs
+ WHERE id=NEW.capture_run_id AND user_id=NEW.user_id AND blog_id=NEW.blog_id;
+ IF NOT FOUND THEN
+  RAISE EXCEPTION 'guided_layout_capture_run_owner_mismatch'
+   USING ERRCODE='23503', CONSTRAINT='guided_layout_capture_run_owner_mismatch';
+ END IF;
+ IF NEW.architecture_fingerprint IS DISTINCT FROM run_fingerprint THEN
+  RAISE EXCEPTION 'guided_layout_capture_run_fingerprint_mismatch'
+   USING ERRCODE='23514', CONSTRAINT='guided_layout_capture_run_fingerprint_mismatch';
  END IF;
  RETURN NEW;
 END;
@@ -156,10 +169,15 @@ $$;
 
 DROP TRIGGER IF EXISTS guided_layout_captures_require_run ON guided_layout_captures;
 CREATE TRIGGER guided_layout_captures_require_run
- BEFORE INSERT OR UPDATE OF capture_run_id ON guided_layout_captures
+ BEFORE INSERT OR UPDATE OF capture_run_id,architecture_fingerprint ON guided_layout_captures
  FOR EACH ROW EXECUTE FUNCTION enforce_guided_layout_capture_run_required();
 
 DROP TRIGGER IF EXISTS guided_layout_capture_reservations_require_run ON guided_layout_capture_reservations;
 CREATE TRIGGER guided_layout_capture_reservations_require_run
- BEFORE INSERT OR UPDATE OF capture_run_id ON guided_layout_capture_reservations
+ BEFORE INSERT OR UPDATE OF capture_run_id,architecture_fingerprint ON guided_layout_capture_reservations
+ FOR EACH ROW EXECUTE FUNCTION enforce_guided_layout_capture_run_required();
+
+DROP TRIGGER IF EXISTS guided_layout_capture_run_progress_require_run ON guided_layout_capture_run_progress;
+CREATE TRIGGER guided_layout_capture_run_progress_require_run
+ BEFORE INSERT OR UPDATE OF capture_run_id,architecture_fingerprint ON guided_layout_capture_run_progress
  FOR EACH ROW EXECUTE FUNCTION enforce_guided_layout_capture_run_required();
