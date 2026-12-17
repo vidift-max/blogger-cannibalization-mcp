@@ -38,13 +38,44 @@ test('capture images are checked, deduplicated and optimized to WebP before pers
   assert.match(capture, /persistCapture/);
 });
 
-test('correction report is generated automatically and contains text only', () => {
-  assert.match(capture, /finishMissions\(\)/);
-  assert.match(capture, /buildWrittenGuide\(/);
-  assert.match(capture, /Todas as capturas foram concluídas/);
-  assert.doesNotMatch(capture, /createElement\(['"]img['"]\).*report/i);
+test('capture validation accepts portrait and landscape mobile screenshots with minimum readable dimensions', () => {
+  assert.match(capture, /Math\.max\(width, height\) < 800/);
+  assert.match(capture, /Math\.min\(width, height\) < 360/);
+  assert.match(capture, /800 pixels no lado maior e 360 pixels no lado menor, em qualquer orientação/);
+});
+
+test('correction report displays each mission original screenshots before its matching instructions', () => {
+  assert.match(capture, /const finishMissions = async/);
+  assert.match(capture, /readApprovedCaptures\(blogId\)/);
+  assert.match(capture, /item\.architectureFingerprint === architectureKey/);
+  assert.match(capture, /item\.missionId === mission\.id/);
+  assert.match(capture, /createElement\('img'\)/);
+  assert.match(capture, /Captura registrada nesta missão/);
+  assert.match(capture, /buildWrittenGuide\(architecture, \[mission\]/);
+  assert.match(capture, /layout-report-evidence-missing/);
   assert.match(html, /id="guidedLayoutReport"/);
-  assert.match(html, /Não serão exibidas imagens ilustrativas ou miniaturas nesta seção/);
+  assert.match(html, /capturas registradas na missão correspondente/);
+  assert.match(html, /\.layout-report-capture img/);
+  assert.match(html, /\.layout-report-instructions/);
+});
+
+test('each focused screenshot is followed immediately by guidance scoped to its section or Gadget', () => {
+  assert.match(capture, /const focusGroups = new Map\(\)/);
+  assert.match(capture, /Ponto analisado: ' \+ focusTitle/);
+  assert.match(capture, /focusedWidget/);
+  assert.match(capture, /focusedMission = \{[\s\S]*?focusedWidget\.section, widgets: \[focusedWidget\.widget\]/);
+  assert.match(capture, /focusBlock\.append\(figure\)[\s\S]*?focusBlock\.append\(instructions\)/);
+  assert.match(html, /\.layout-report-focus h5/);
+});
+
+test('each screenshot can be associated with the section or Gadget it focuses on', () => {
+  assert.match(capture, /focusOptionsForMission/);
+  assert.match(capture, /Ponto principal desta imagem/);
+  assert.match(capture, /item\.focusId = select\.value/);
+  assert.match(capture, /item\.focusTitle = selected\?\.title \|\| mission\.title/);
+  assert.match(capture, /foco: ' \+ focusTitle/);
+  assert.match(html, /indique o ponto principal mostrado nela/);
+  assert.match(html, /guide-capture-item select/);
 });
 
 test('screen indicator is a thin orange frame without shadow or dark overlay', () => {
@@ -81,7 +112,7 @@ test('guided capture requires a user visual comparison for every XML section or 
 test('visual evidence is persisted with mission progress and included in the written guide', () => {
   assert.match(capture, /evidenceByMission/);
   assert.match(capture, /evidenceByMission,\s*nextIndex/);
-  assert.match(capture, /buildWrittenGuide\(architecture, missions, category, summary, evidenceByMission\)/);
+  assert.match(capture, /buildWrittenGuide\(architecture, \[mission\], category, summary, evidenceByMission\)/);
   assert.match(capture, /conferência visual=/);
   assert.match(capture, /não localizada na captura/);
   assert.match(capture, /não altere o XML por tentativa/);
