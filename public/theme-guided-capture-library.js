@@ -28,13 +28,20 @@ async function readCaptures(blogId) {
   }
 }
 
-async function deleteCapture(id, blogId) {
+async function deleteCapture(id, blogId, captureRunId) {
   const db = await openCaptureDb();
   try {
     await new Promise((resolve, reject) => {
       const tx = db.transaction(STORE, 'readwrite');
-      tx.objectStore(STORE).delete(id);
-      tx.objectStore(STORE).delete('progress:' + blogId);
+      const store = tx.objectStore(STORE);
+      store.delete(id);
+      if (captureRunId) {
+        store.delete('progress:' + blogId + ':' + captureRunId);
+        const active = store.get('active-run:' + blogId);
+        active.onsuccess = () => {
+          if (active.result?.captureRunId === captureRunId) store.delete('active-run:' + blogId);
+        };
+      }
       tx.oncomplete = resolve;
       tx.onerror = () => reject(tx.error);
       tx.onabort = () => reject(tx.error || new Error('A remoção foi cancelada.'));
@@ -50,7 +57,7 @@ function renderLibrary(root, captures, status) {
   list.replaceChildren();
   const groups = new Map();
   for (const item of captures) {
-    const key = item.missionTitle || item.missionId || 'Área não identificada';
+    const key = (item.captureRunId ? item.captureRunId.slice(0, 8) : 'legado') + ' · ' + (item.missionTitle || item.missionId || 'Área não identificada');
     groups.set(key, (groups.get(key) || 0) + 1);
   }
   summary.textContent = captures.length
@@ -69,7 +76,7 @@ function renderLibrary(root, captures, status) {
     image.addEventListener('error', () => URL.revokeObjectURL(url), { once: true });
     const details = document.createElement('div');
     const title = document.createElement('strong');
-    title.textContent = (item.missionTitle || 'Área do Layout') + ' · captura ' + (item.order || 1);
+    title.textContent = (item.missionTitle || 'Área do Layout') + ' · captura ' + (item.order || 1) + ' · rodada ' + (item.captureRunId ? item.captureRunId.slice(0, 8) : 'legado sem identificação');
     const meta = document.createElement('p');
     const date = item.capturedAt ? new Date(item.capturedAt).toLocaleString() : 'data não informada';
     meta.textContent = date + ' · ' + Math.round((item.size || item.blob.size) / 1024) + ' KB · ' + (item.width || '?') + ' × ' + (item.height || '?');
@@ -88,7 +95,7 @@ function renderLibrary(root, captures, status) {
       if (!window.confirm('Excluir esta captura? O progresso das missões será reiniciado para evitar considerar concluída uma área sem todas as evidências.')) return;
       remove.disabled = true;
       try {
-        await deleteCapture(item.id, item.blogId);
+        await deleteCapture(item.id, item.blogId, item.captureRunId);
         card.remove();
         status.textContent = 'Captura excluída. O progresso das missões foi reiniciado para que a área possa ser conferida novamente.';
         root.dispatchEvent(new CustomEvent('guided-capture-library:changed'));
@@ -179,7 +186,7 @@ async function syncLocalToCentral(root, blogId, status, button) {
       return;
     }
     const captures = await readCaptures(blogId);
-    const eligible = captures.filter(item => item.architectureFingerprint && item.evidence && item.missionNextIndex);
+    const eligible = captures.filter(item => item.captureRunId && item.architectureFingerprint && item.evidence && item.missionNextIndex);
     if (!eligible.length) {
       status.textContent = 'Não há capturas novas com conferência visual aprovada para enviar. Refaça e confirme uma missão para gerar evidências compatíveis.';
       return;
