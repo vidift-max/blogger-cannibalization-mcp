@@ -139,3 +139,27 @@ CREATE TABLE IF NOT EXISTS guided_layout_capture_run_progress (
 );
 CREATE INDEX IF NOT EXISTS guided_layout_capture_run_progress_run_idx
  ON guided_layout_capture_run_progress(user_id,blog_id,capture_run_id,updated_at DESC);
+
+
+-- Existing rows may remain legacy NULL-run, but all new writes must identify a run.
+-- This also makes a migration-before-deploy rollout fail closed on the older API.
+CREATE OR REPLACE FUNCTION enforce_guided_layout_capture_run_required()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ IF NEW.capture_run_id IS NULL THEN
+  RAISE EXCEPTION 'guided_layout_capture_run_required'
+   USING ERRCODE='23514', CONSTRAINT='guided_layout_capture_run_required';
+ END IF;
+ RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS guided_layout_captures_require_run ON guided_layout_captures;
+CREATE TRIGGER guided_layout_captures_require_run
+ BEFORE INSERT OR UPDATE OF capture_run_id ON guided_layout_captures
+ FOR EACH ROW EXECUTE FUNCTION enforce_guided_layout_capture_run_required();
+
+DROP TRIGGER IF EXISTS guided_layout_capture_reservations_require_run ON guided_layout_capture_reservations;
+CREATE TRIGGER guided_layout_capture_reservations_require_run
+ BEFORE INSERT OR UPDATE OF capture_run_id ON guided_layout_capture_reservations
+ FOR EACH ROW EXECUTE FUNCTION enforce_guided_layout_capture_run_required();
