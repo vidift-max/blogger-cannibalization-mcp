@@ -192,7 +192,7 @@ async function syncLocalToCentral(root, blogId, status, button) {
       return;
     }
     const captures = await readCaptures(blogId);
-    const eligible = captures.filter(item => item.captureRunId && item.architectureFingerprint && item.evidence && item.missionNextIndex);
+    const eligible = captures.filter(item => item.captureRunId && item.architectureFingerprint && item.evidence && item.missionNextIndex && !item.centralImported);
     if (!eligible.length) {
       status.textContent = 'Não há capturas novas com conferência visual aprovada para enviar. Refaça e confirme uma missão para gerar evidências compatíveis.';
       return;
