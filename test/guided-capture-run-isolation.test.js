@@ -16,7 +16,7 @@ test('central Layout inspection runs are created or resumed only for the authent
   assert.match(routes, /guided_capture_run_active_elsewhere_requires_resume/);
   assert.match(migration, /guided_layout_capture_runs_one_active_fingerprint/);
   assert.match(routes, /source_capture_run_id=\$3/);
-  assert.match(routes, /alreadyCompleted: active\.rows\[0\]\.status === 'completed'/);
+  assert.match(routes, /alreadyCompleted: selectedRun\.rows\[0\]\.status === 'completed'/);
 });
 
 test('central gallery requires a run ID and never includes legacy or other-run captures', () => {
