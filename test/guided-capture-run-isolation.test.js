@@ -11,7 +11,9 @@ const deleteRouteEnd = routes.indexOf("editorialMediaRouter.delete('/assets/:ass
 const deleteRoute = routes.slice(deleteRouteStart, deleteRouteEnd);
 
 test('capture-run endpoints accept ordinary numeric Blogger blog IDs', () => {
-  assert.equal(routes.split('^[1-9]\\\\d*
+  assert.equal(routes.includes(String.raw`^[1-9]\\d*$`), false);
+  assert.equal(routes.includes(String.raw`^[1-9]\d*$`), true);
+});
   assert.match(routes, /post\('\/guided-captures\/runs', currentUser, requireCsrf/);
   assert.match(routes, /get\('\/guided-captures\/runs\/active', currentUser/);
   assert.match(routes, /selectedCaptureBlog\(req\.user\.id, blogId\)/);
