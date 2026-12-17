@@ -48,6 +48,7 @@ test('orphan reconciliation only deletes recorded stale keys and is idempotent',
 test('central readiness fails closed until reservation migration is present', () => {
   assert.match(routes, /reservationSchema: schema\.rows\[0\]\?\.reservations_ready === true/);
   assert.match(routes, /migration_039_not_applied/);
+  assert.match(routes, /guided-captures\/reconcile/);
 });
 
 test('capture instructions work with a phone as well as a tablet', () => {
