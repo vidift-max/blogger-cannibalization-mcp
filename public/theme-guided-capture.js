@@ -75,12 +75,12 @@ async function persistCapture(record) {
   db.close();
 }
 
-async function readCaptureProgress(blogId) {
+async function readCaptureProgress(blogId, captureRunId) {
   const db = await openDb();
   try {
     return await new Promise((resolve, reject) => {
       const tx = db.transaction(STORE, 'readonly');
-      const request = tx.objectStore(STORE).get('progress:' + blogId);
+      const request = tx.objectStore(STORE).get('progress:' + blogId + ':' + captureRunId);
       request.onsuccess = () => resolve(request.result || null);
       request.onerror = () => reject(request.error);
     });
@@ -89,14 +89,14 @@ async function readCaptureProgress(blogId) {
   }
 }
 
-async function readApprovedCaptures(blogId) {
+async function readApprovedCaptures(blogId, captureRunId) {
   const db = await openDb();
   try {
     return await new Promise((resolve, reject) => {
       const tx = db.transaction(STORE, 'readonly');
       const request = tx.objectStore(STORE).getAll();
       request.onsuccess = () => resolve((request.result || []).filter(item =>
-        item && item.blogId === blogId && item.blob instanceof Blob
+        item && item.blogId === blogId && item.captureRunId === captureRunId && item.blob instanceof Blob
       ));
       request.onerror = () => reject(request.error);
     });
@@ -285,6 +285,7 @@ function init() {
   let blogId = '';
   let architecture = null;
   let architectureKey = '';
+  let captureRunId = '';
   let missions = [];
   let missionIndex = 0;
   let pending = [];
@@ -454,11 +455,32 @@ function init() {
       evidenceByMission = {};
       seenDigests = new Set();
       let recoveredLocalProgress = false;
+      const dbActiveRun = await (async () => {
+        const db = await openDb();
+        try {
+          return await new Promise((resolve, reject) => {
+            const tx = db.transaction(STORE, 'readonly');
+            const request = tx.objectStore(STORE).get('active-run:' + blogId);
+            request.onsuccess = () => resolve(request.result || null);
+            request.onerror = () => reject(request.error);
+          });
+        } finally { db.close(); }
+      })();
+      if (dbActiveRun?.architectureKey === architectureKey && dbActiveRun.status === 'active' &&
+          /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(dbActiveRun.captureRunId || '')) {
+        captureRunId = dbActiveRun.captureRunId;
+      } else {
+        captureRunId = crypto.randomUUID();
+        await persistCapture({
+          id: 'active-run:' + blogId, kind: 'active-run', blogId, captureRunId, architectureKey,
+          status: 'active', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
+        });
+      }
       let recoveredCentralProgress = false;
       try {
         const [savedProgress, savedCaptures] = await Promise.all([
-          readCaptureProgress(blogId),
-          readApprovedCaptures(blogId)
+          readCaptureProgress(blogId, captureRunId),
+          readApprovedCaptures(blogId, captureRunId)
         ]);
         for (const item of savedCaptures) if (item.digest) seenDigests.add(item.digest);
         if (savedProgress?.architectureKey === architectureKey) {
@@ -471,8 +493,8 @@ function init() {
           if (readiness?.ready) {
             const remote = await fetch('/api/editorial/media/guided-captures?blogId=' + encodeURIComponent(blogId), { credentials: 'same-origin', cache: 'no-store' }).then(response => response.ok ? response.json() : null);
             if (remote?.mode === 'central_private') {
-              for (const capture of remote.captures || []) seenDigests.add(capture.sha256);
-              const matching = (remote.progress || []).filter(item => item.architecture_fingerprint === architectureKey);
+              for (const capture of remote.captures || []) if (capture.capture_run_id === captureRunId) seenDigests.add(capture.sha256);
+              const matching = (remote.progress || []).filter(item => item.architecture_fingerprint === architectureKey && item.capture_run_id === captureRunId);
               if (matching.length) {
                 missionIndex = Math.max(missionIndex, ...matching.map(item => Number(item.next_index) || 0));
                 for (const item of matching) evidenceByMission[item.mission_id] = item.evidence || {};
@@ -527,8 +549,9 @@ function init() {
         return;
       }
       const item = {
-        id: blogId + ':' + missions[missionIndex].id + ':' + (pending.length + 1) + ':' + Date.now(),
+        id: captureRunId + ':' + missions[missionIndex].id + ':' + (pending.length + 1) + ':' + Date.now(),
         blogId,
+        captureRunId,
         missionId: missions[missionIndex].id,
         missionTitle: missions[missionIndex].title,
         order: pending.length + 1,
@@ -611,6 +634,7 @@ function init() {
           ...item,
           url: undefined,
           architectureFingerprint: architectureKey,
+          captureRunId,
           evidence: missionEvidence,
           missionNextIndex: missionIndex + 1
         });
@@ -618,9 +642,10 @@ function init() {
       }
       const completedMissionIds = missions.slice(0, missionIndex + 1).map(item => item.id);
       await persistCapture({
-        id: 'progress:' + blogId,
+        id: 'progress:' + blogId + ':' + captureRunId,
         kind: 'progress',
         blogId,
+        captureRunId,
         architectureKey,
         completedMissionIds,
         evidenceByMission,
@@ -659,13 +684,13 @@ function init() {
     let approvedCaptures = [];
     let captureReadFailed = false;
     try {
-      approvedCaptures = await readApprovedCaptures(blogId);
+      approvedCaptures = await readApprovedCaptures(blogId, captureRunId);
     } catch {
       captureReadFailed = true;
       reportStatus.textContent = 'As orientações foram preparadas, mas não foi possível recuperar as imagens aprovadas deste navegador. Não considere o relatório completo até reabrir a galeria e confirmar as capturas.';
     }
     const reportCaptures = approvedCaptures
-      .filter(item => item.architectureFingerprint === architectureKey && item.missionId && item.blob instanceof Blob)
+      .filter(item => item.captureRunId === captureRunId && item.architectureFingerprint === architectureKey && item.missionId && item.blob instanceof Blob)
       .sort((a, b) => String(a.missionId).localeCompare(String(b.missionId)) || Number(a.order) - Number(b.order));
     let displayedImages = 0;
     let missionsWithImages = 0;
@@ -760,6 +785,14 @@ function init() {
         'Algumas capturas registradas não estão disponíveis neste navegador; confira os avisos de cada área antes de considerar o relatório completo.';
     } else {
       reportStatus.textContent = 'Todas as missões foram confirmadas. O relatório exibe ' + displayedImages + ' captura(s) registrada(s), agrupadas por área e seguidas das orientações correspondentes. A conferência visual continua sendo manual.';
+    }
+    try {
+      await persistCapture({
+        id: 'active-run:' + blogId, kind: 'active-run', blogId, captureRunId,
+        architectureKey, status: 'completed', updatedAt: new Date().toISOString()
+      });
+    } catch {
+      reportStatus.textContent += ' Não foi possível registrar localmente o encerramento desta rodada; revise antes de iniciar outra inspeção.';
     }
     report.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
