@@ -213,12 +213,16 @@ editorialMediaRouter.get('/guided-captures/readiness', currentUser, async (_req,
       `SELECT
         to_regclass(current_schema() || '.guided_layout_captures') IS NOT NULL AS captures_ready,
         to_regclass(current_schema() || '.guided_layout_mission_progress') IS NOT NULL AS progress_ready,
-        to_regclass(current_schema() || '.guided_layout_capture_reservations') IS NOT NULL AS reservations_ready`
+        to_regclass(current_schema() || '.guided_layout_capture_reservations') IS NOT NULL AS reservations_ready,
+        to_regclass(current_schema() || '.guided_layout_capture_runs') IS NOT NULL AS runs_ready,
+        to_regclass(current_schema() || '.guided_layout_capture_run_progress') IS NOT NULL AS run_progress_ready`
     );
     const checks = {
       capturesSchema: schema.rows[0]?.captures_ready === true,
       progressSchema: schema.rows[0]?.progress_ready === true,
       reservationSchema: schema.rows[0]?.reservations_ready === true,
+      captureRunsSchema: schema.rows[0]?.runs_ready === true,
+      runProgressSchema: schema.rows[0]?.run_progress_ready === true,
       privateObjectStorage: Boolean(getEditorialPrivateCaptureStorageConfig())
     };
     return res.json({
@@ -228,6 +232,7 @@ editorialMediaRouter.get('/guided-captures/readiness', currentUser, async (_req,
       blockers: [
         ...(!checks.capturesSchema || !checks.progressSchema ? ['migration_038_not_applied'] : []),
         ...(!checks.reservationSchema ? ['migration_039_not_applied'] : []),
+        ...(!checks.captureRunsSchema || !checks.runProgressSchema ? ['migration_041_not_applied'] : []),
         ...(!checks.privateObjectStorage ? ['private_object_storage_not_configured'] : [])
       ],
       limits: { maxFileBytes: CAPTURE_MAX_BYTES, maxCapturesPerBlog: CAPTURE_MAX_PER_BLOG, maxBytesPerBlog: CAPTURE_MAX_BLOG_BYTES, maxBytesPerUser: CAPTURE_MAX_USER_BYTES }
@@ -300,6 +305,26 @@ editorialMediaRouter.post('/guided-captures/runs/:runId/complete', currentUser, 
     if (error?.code === '42P01') return res.status(503).json({ error: 'guided_capture_run_schema_pending' });
     console.error('[guided-capture-run-complete]', error?.code || 'run_complete_failed');
     return res.status(503).json({ error: 'guided_capture_run_complete_failed' });
+  }
+});
+
+editorialMediaRouter.get('/guided-captures/runs', currentUser, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, private');
+  const blogId = String(req.query.blogId || '');
+  if (!/^[1-9]\\d*$/.test(blogId)) return res.status(400).json({ error: 'editorial_media_blog_required' });
+  try {
+    if (!await selectedCaptureBlog(req.user.id, blogId)) return res.status(404).json({ error: 'editorial_media_blog_not_selected' });
+    const runs = await pool.query(
+      `SELECT id,architecture_fingerprint,status,created_at,updated_at,completed_at
+       FROM guided_layout_capture_runs WHERE user_id=$1 AND blog_id=$2
+       ORDER BY created_at DESC LIMIT 30`,
+      [req.user.id, blogId]
+    );
+    return res.json({ runs: runs.rows });
+  } catch (error) {
+    if (error?.code === '42P01') return res.status(503).json({ error: 'guided_capture_run_schema_pending' });
+    console.error('[guided-capture-run-list]', error?.code || 'run_list_failed');
+    return res.status(503).json({ error: 'guided_capture_run_list_failed' });
   }
 });
 
