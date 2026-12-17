@@ -166,6 +166,15 @@ test('migration 041 isolates capture runs, preserves legacy rows and rejects new
       ),
       error => error.code === '23503'
     );
+    await assert.rejects(
+      client.query(
+        `INSERT INTO guided_layout_capture_run_progress
+         (user_id,blog_id,capture_run_id,mission_id,architecture_fingerprint)
+         VALUES (7,12,$1,'sidebar',$2)`,
+        [runA, fingerprintB]
+      ),
+      error => error.code === '23514' && error.constraint === 'guided_layout_capture_run_fingerprint_mismatch'
+    );
   } finally {
     try { await client.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`); } catch {}
     client.release();
