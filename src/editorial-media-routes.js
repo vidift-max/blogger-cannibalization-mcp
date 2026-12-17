@@ -115,7 +115,7 @@ async function reconcileStaleCaptureReservations({ userId, config }) {
       [String(userId)]
     );
     const stale = await client.query(
-      `SELECT upload_id,object_key
+      `SELECT upload_id,blog_id,object_key
        FROM guided_layout_capture_reservations
        WHERE user_id=$1 AND created_at < now() - interval '24 hours'
        ORDER BY created_at
@@ -124,6 +124,8 @@ async function reconcileStaleCaptureReservations({ userId, config }) {
       [userId]
     );
     for (const row of stale.rows) {
+      const expectedKey = 'users/' + userId + '/blogs/' + row.blog_id + '/layout-captures/' + row.upload_id + '.webp';
+      if (row.object_key !== expectedKey) throw new Error('guided_capture_reservation_key_scope_invalid');
       // Delete only the exact private key recorded for this user's reservation.
       // Storage DELETE treats 404 as success, so retries are idempotent.
       await deleteEditorialMediaObject({ config, objectKey: row.object_key });
