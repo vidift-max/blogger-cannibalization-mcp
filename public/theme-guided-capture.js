@@ -690,8 +690,8 @@ function init() {
           image.loading = 'lazy';
           image.decoding = 'async';
           const caption = document.createElement('figcaption');
-          caption.textContent = 'Captura registrada nesta missão · imagem ' + item.order + ' · '
-            (item.width || '?') + ' × ' + (item.height || '?') + ' · ' +
+          caption.textContent = 'Captura registrada nesta missão · foco: ' + (item.focusTitle || mission.title) +
+            ' · imagem ' + item.order + ' · ' + (item.width || '?') + ' × ' + (item.height || '?') + ' · ' +
             Math.round((item.size || item.blob.size) / 1024) + ' KB';
           figure.append(image, caption);
           card.append(figure);
