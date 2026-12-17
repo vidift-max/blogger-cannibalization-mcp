@@ -618,7 +618,8 @@ editorialMediaRouter.get('/guided-captures/:captureId/content', currentUser, asy
   res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   const id = String(req.params.captureId || '');
-  if (!UUID_PATTERN.test(id)) return res.status(400).json({ error: 'guided_capture_id_invalid' });
+  const runId = String(req.query.captureRunId || '');
+  if (!UUID_PATTERN.test(id) || !UUID_PATTERN.test(runId)) return res.status(400).json({ error: 'guided_capture_run_required' });
   const config = getEditorialPrivateCaptureStorageConfig();
   if (!config) return res.status(503).json({ error: 'guided_capture_private_storage_not_configured' });
   try {
@@ -626,8 +627,8 @@ editorialMediaRouter.get('/guided-captures/:captureId/content', currentUser, asy
       `SELECT c.object_key,c.mime_type,c.byte_size
        FROM guided_layout_captures c
        JOIN editorial_selected_blogs s ON s.blog_id=c.blog_id AND s.user_id=c.user_id
-       WHERE c.id=$1 AND c.user_id=$2 AND c.status='ready' LIMIT 1`,
-      [id, req.user.id]
+       WHERE c.id=$1 AND c.user_id=$2 AND c.capture_run_id=$3 AND c.status='ready' LIMIT 1`,
+      [id, req.user.id, runId]
     );
     if (!found.rowCount) return res.status(404).json({ error: 'guided_capture_not_found' });
     const object = await getPrivateEditorialCaptureObject({ config, objectKey: found.rows[0].object_key });
@@ -656,8 +657,8 @@ editorialMediaRouter.delete('/guided-captures/:captureId', currentUser, requireC
     const found = await pool.query(
       `SELECT c.object_key,c.blog_id FROM guided_layout_captures c
        JOIN editorial_selected_blogs s ON s.blog_id=c.blog_id AND s.user_id=c.user_id
-       WHERE c.id=$1 AND c.user_id=$2 AND c.status='ready' LIMIT 1`,
-      [id, req.user.id]
+       WHERE c.id=$1 AND c.user_id=$2 AND c.capture_run_id=$3 AND c.status='ready' LIMIT 1`,
+      [id, req.user.id, runId]
     );
     if (!found.rowCount) return res.status(404).json({ error: 'guided_capture_not_found' });
     objectKey = found.rows[0].object_key;
@@ -668,7 +669,7 @@ editorialMediaRouter.delete('/guided-captures/:captureId', currentUser, requireC
     await pool.query('DELETE FROM guided_layout_captures WHERE id=$1 AND user_id=$2', [id, req.user.id]);
     // Restart this blog's guided review so a deleted screenshot cannot leave
     // a mission marked complete without its evidence.
-    await pool.query('DELETE FROM guided_layout_mission_progress WHERE user_id=$1 AND blog_id=$2', [req.user.id, blogId]);
+    await pool.query('DELETE FROM guided_layout_capture_run_progress WHERE user_id=$1 AND blog_id=$2 AND capture_run_id=$3', [req.user.id, blogId, runId]);
     return res.json({ ok: true, deletedCaptureId: id, missionProgressReset: true });
   } catch (error) {
     if (!objectDeleted && id) {
