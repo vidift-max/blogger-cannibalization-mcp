@@ -215,7 +215,14 @@ editorialMediaRouter.get('/guided-captures/readiness', currentUser, async (_req,
         to_regclass(current_schema() || '.guided_layout_mission_progress') IS NOT NULL AS progress_ready,
         to_regclass(current_schema() || '.guided_layout_capture_reservations') IS NOT NULL AS reservations_ready,
         to_regclass(current_schema() || '.guided_layout_capture_runs') IS NOT NULL AS runs_ready,
-        to_regclass(current_schema() || '.guided_layout_capture_run_progress') IS NOT NULL AS run_progress_ready`
+        to_regclass(current_schema() || '.guided_layout_capture_run_progress') IS NOT NULL AS run_progress_ready,
+        (SELECT COUNT(*) = 2 FROM information_schema.columns
+         WHERE table_schema=current_schema()
+           AND table_name IN ('guided_layout_captures','guided_layout_capture_reservations')
+           AND column_name='capture_run_id') AS capture_run_columns_ready,
+        EXISTS (SELECT 1 FROM information_schema.columns
+         WHERE table_schema=current_schema() AND table_name='guided_layout_capture_runs'
+           AND column_name='source_capture_run_id') AS source_run_column_ready`
     );
     const checks = {
       capturesSchema: schema.rows[0]?.captures_ready === true,
@@ -223,6 +230,8 @@ editorialMediaRouter.get('/guided-captures/readiness', currentUser, async (_req,
       reservationSchema: schema.rows[0]?.reservations_ready === true,
       captureRunsSchema: schema.rows[0]?.runs_ready === true,
       runProgressSchema: schema.rows[0]?.run_progress_ready === true,
+      captureRunColumns: schema.rows[0]?.capture_run_columns_ready === true,
+      sourceRunColumn: schema.rows[0]?.source_run_column_ready === true,
       privateObjectStorage: Boolean(getEditorialPrivateCaptureStorageConfig())
     };
     return res.json({
@@ -232,7 +241,7 @@ editorialMediaRouter.get('/guided-captures/readiness', currentUser, async (_req,
       blockers: [
         ...(!checks.capturesSchema || !checks.progressSchema ? ['migration_038_not_applied'] : []),
         ...(!checks.reservationSchema ? ['migration_039_not_applied'] : []),
-        ...(!checks.captureRunsSchema || !checks.runProgressSchema ? ['migration_041_not_applied'] : []),
+        ...(!checks.captureRunsSchema || !checks.runProgressSchema || !checks.captureRunColumns || !checks.sourceRunColumn ? ['migration_041_not_applied'] : []),
         ...(!checks.privateObjectStorage ? ['private_object_storage_not_configured'] : [])
       ],
       limits: { maxFileBytes: CAPTURE_MAX_BYTES, maxCapturesPerBlog: CAPTURE_MAX_PER_BLOG, maxBytesPerBlog: CAPTURE_MAX_BLOG_BYTES, maxBytesPerUser: CAPTURE_MAX_USER_BYTES }
