@@ -122,7 +122,7 @@ document.getElementById('csrfToken').value=match?decodeURIComponent(match[1]):''
       }
     });
 
-    router.post('/oauth/authorize/approve', authenticateUser, oauthUserRateLimit, requireCsrf, async (req, res) => {
+    router.post('/oauth/authorize/approve', authenticateUser, requireCsrf, oauthUserRateLimit, async (req, res) => {
       try {
         const approved = await consent.approveRequest({
           transaction: req.body?.transaction,
@@ -154,7 +154,7 @@ document.getElementById('csrfToken').value=match?decodeURIComponent(match[1]):''
       }
     });
 
-    router.post('/oauth/settings', authenticateUser, oauthUserRateLimit, requireCsrf, async (req, res) => {
+    router.post('/oauth/settings', authenticateUser, requireCsrf, oauthUserRateLimit, async (req, res) => {
       try {
         if (typeof req.body?.enabled !== 'boolean') return sendOAuthError(res, 'invalid_request');
         const result = await query(
