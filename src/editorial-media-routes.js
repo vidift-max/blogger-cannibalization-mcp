@@ -347,10 +347,11 @@ editorialMediaRouter.post('/guided-captures', currentUser, requireCsrf, parseMed
   const order = Number(req.body?.order);
   const architectureFingerprint = String(req.body?.architectureFingerprint || '');
   const evidence = parseEvidence(req.body?.evidence || '{}');
+  const captureRunId = String(req.body?.captureRunId || '');
   if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'editorial_media_blog_required' });
   if (!/^[a-zA-Z0-9_-]{1,120}$/.test(missionId) || !missionTitle || missionTitle.length > 180) return res.status(400).json({ error: 'guided_capture_mission_invalid' });
   if (!Number.isInteger(order) || order < 1 || order > 6) return res.status(400).json({ error: 'guided_capture_order_invalid' });
-  if (!/^[a-f0-9]{64}$/.test(architectureFingerprint) || !evidence) return res.status(400).json({ error: 'guided_capture_evidence_invalid' });
+  if (!/^[a-f0-9]{64}$/.test(architectureFingerprint) || !evidence || !UUID_PATTERN.test(captureRunId)) return res.status(400).json({ error: 'guided_capture_run_required' });
   if (!req.file?.buffer?.length) return res.status(400).json({ error: 'editorial_media_file_required' });
   if (req.file.size > CAPTURE_MAX_BYTES) return res.status(413).json({ error: 'guided_capture_file_too_large', maxBytes: CAPTURE_MAX_BYTES });
   const config = getEditorialPrivateCaptureStorageConfig();
@@ -398,14 +399,19 @@ editorialMediaRouter.post('/guided-captures', currentUser, requireCsrf, parseMed
         error.code = 'GUIDED_CAPTURE_BLOG_NOT_SELECTED';
         throw error;
       }
+      const run = await client.query(
+        `SELECT id FROM guided_layout_capture_runs WHERE id=$1 AND user_id=$2 AND blog_id=$3 AND architecture_fingerprint=$4 AND status='active' FOR UPDATE`,
+        [captureRunId, req.user.id, blogId, architectureFingerprint]
+      );
+      if (!run.rowCount) { const error = new Error('guided_capture_run_not_active'); error.code = 'GUIDED_CAPTURE_RUN_NOT_ACTIVE'; throw error; }
 
       const existing = await client.query(
         `SELECT
           EXISTS (SELECT 1 FROM guided_layout_captures
-                  WHERE user_id=$1 AND blog_id=$2 AND sha256=$3) AS duplicate_hash,
+                  WHERE user_id=$1 AND blog_id=$2 AND capture_run_id=$6 AND sha256=$3) AS duplicate_hash,
           EXISTS (SELECT 1 FROM guided_layout_captures
-                  WHERE user_id=$1 AND blog_id=$2 AND mission_id=$4 AND capture_order=$5) AS order_conflict`,
-        [req.user.id, blogId, digest, missionId, order]
+                  WHERE user_id=$1 AND blog_id=$2 AND capture_run_id=$6 AND mission_id=$4 AND capture_order=$5) AS order_conflict`,
+        [req.user.id, blogId, digest, missionId, order, captureRunId]
       );
       if (existing.rows[0]?.duplicate_hash) {
         const error = new Error('guided_capture_duplicate');
@@ -448,10 +454,10 @@ editorialMediaRouter.post('/guided-captures', currentUser, requireCsrf, parseMed
       }
       await client.query(
         `INSERT INTO guided_layout_capture_reservations
-         (upload_id,user_id,blog_id,mission_id,mission_title,capture_order,object_key,byte_size,sha256,architecture_fingerprint)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+         (upload_id,user_id,blog_id,mission_id,mission_title,capture_order,object_key,byte_size,sha256,architecture_fingerprint,capture_run_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
         [id, req.user.id, blogId, missionId, missionTitle, order, objectKey,
-          image.byteSize, digest, architectureFingerprint]
+          image.byteSize, digest, architectureFingerprint, captureRunId]
       );
       reservationCreated = true;
       await client.query('COMMIT');
@@ -500,12 +506,12 @@ editorialMediaRouter.post('/guided-captures', currentUser, requireCsrf, parseMed
       const saved = reservation.rows[0];
       const result = await finalize.query(
         `INSERT INTO guided_layout_captures
-         (id,user_id,blog_id,mission_id,mission_title,capture_order,object_key,mime_type,byte_size,width,height,sha256,architecture_fingerprint)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,'image/webp',$8,$9,$10,$11,$12)
-         RETURNING id,blog_id,mission_id,mission_title,capture_order,mime_type,byte_size,width,height,sha256,architecture_fingerprint,created_at`,
+         (id,user_id,blog_id,mission_id,mission_title,capture_order,object_key,mime_type,byte_size,width,height,sha256,architecture_fingerprint,capture_run_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,'image/webp',$8,$9,$10,$11,$12,$13)
+         RETURNING id,blog_id,mission_id,mission_title,capture_order,mime_type,byte_size,width,height,sha256,architecture_fingerprint,capture_run_id,created_at`,
         [id, req.user.id, saved.blog_id, saved.mission_id, saved.mission_title,
           saved.capture_order, saved.object_key, saved.byte_size, image.width, image.height,
-          saved.sha256, saved.architecture_fingerprint]
+          saved.sha256, saved.architecture_fingerprint, saved.capture_run_id]
       );
       await finalize.query(
         'DELETE FROM guided_layout_capture_reservations WHERE upload_id=$1 AND user_id=$2',
