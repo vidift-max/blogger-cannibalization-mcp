@@ -87,7 +87,7 @@ test('guided capture requires a user visual comparison for every XML section or 
 test('visual evidence is persisted with mission progress and included in the written guide', () => {
   assert.match(capture, /evidenceByMission/);
   assert.match(capture, /evidenceByMission,\s*nextIndex/);
-  assert.match(capture, /buildWrittenGuide\(architecture, missions, category, summary, evidenceByMission\)/);
+  assert.match(capture, /buildWrittenGuide\(architecture, \[mission\], category, summary, evidenceByMission\)/);
   assert.match(capture, /conferência visual=/);
   assert.match(capture, /não localizada na captura/);
   assert.match(capture, /não altere o XML por tentativa/);
