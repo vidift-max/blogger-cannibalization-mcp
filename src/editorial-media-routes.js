@@ -462,6 +462,7 @@ editorialMediaRouter.post('/guided-captures', currentUser, requireCsrf, parseMed
         await deleteEditorialMediaObject({ config, objectKey });
         objectCleanupSucceeded = true;
       } catch {
+        // Keep the durable reservation so the stale reconciler can retry this exact key.
         console.error('[guided-capture-cleanup] orphan_object_cleanup_failed');
       }
     }
