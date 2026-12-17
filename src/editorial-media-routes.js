@@ -366,15 +366,15 @@ editorialMediaRouter.post('/guided-captures', currentUser, requireCsrf, parseMed
 
       const quota = await client.query(
         `SELECT
-          ((SELECT COUNT(*) FROM guided_layout_captures WHERE user_id=$1 AND status='ready') +
+          ((SELECT COUNT(*) FROM guided_layout_captures WHERE user_id=$1) +
            (SELECT COUNT(*) FROM guided_layout_capture_reservations WHERE user_id=$1))::int AS total_count,
-          ((SELECT COALESCE(SUM(byte_size),0) FROM guided_layout_captures WHERE user_id=$1 AND status='ready') +
+          ((SELECT COALESCE(SUM(byte_size),0) FROM guided_layout_captures WHERE user_id=$1) +
            (SELECT COALESCE(SUM(byte_size),0) FROM guided_layout_capture_reservations WHERE user_id=$1))::bigint AS total_bytes,
-          ((SELECT COUNT(*) FROM guided_layout_captures WHERE user_id=$1 AND blog_id=$2 AND status='ready') +
+          ((SELECT COUNT(*) FROM guided_layout_captures WHERE user_id=$1 AND blog_id=$2) +
            (SELECT COUNT(*) FROM guided_layout_capture_reservations WHERE user_id=$1 AND blog_id=$2))::int AS blog_count,
-          ((SELECT COALESCE(SUM(byte_size),0) FROM guided_layout_captures WHERE user_id=$1 AND blog_id=$2 AND status='ready') +
+          ((SELECT COALESCE(SUM(byte_size),0) FROM guided_layout_captures WHERE user_id=$1 AND blog_id=$2) +
            (SELECT COALESCE(SUM(byte_size),0) FROM guided_layout_capture_reservations WHERE user_id=$1 AND blog_id=$2))::bigint AS blog_bytes,
-          ((SELECT COUNT(*) FROM guided_layout_captures WHERE user_id=$1 AND blog_id=$2 AND mission_id=$3 AND status='ready') +
+          ((SELECT COUNT(*) FROM guided_layout_captures WHERE user_id=$1 AND blog_id=$2 AND mission_id=$3) +
            (SELECT COUNT(*) FROM guided_layout_capture_reservations WHERE user_id=$1 AND blog_id=$2 AND mission_id=$3))::int AS mission_count`,
         [req.user.id, blogId, missionId]
       );
