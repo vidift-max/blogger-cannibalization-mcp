@@ -11,8 +11,8 @@ const deleteRouteEnd = routes.indexOf("editorialMediaRouter.delete('/assets/:ass
 const deleteRoute = routes.slice(deleteRouteStart, deleteRouteEnd);
 
 test('capture-run endpoints accept ordinary numeric Blogger blog IDs', () => {
+  assert.equal(routes.split(String.raw`^[1-9]\d*$`).length - 1, 5);
   assert.equal(routes.includes(String.raw`^[1-9]\\d*$`), false);
-  assert.equal(routes.includes(String.raw`^[1-9]\d*$`), true);
 });
 
 test('central Layout inspection runs are created or resumed only for the authenticated owner and selected blog', () => {
