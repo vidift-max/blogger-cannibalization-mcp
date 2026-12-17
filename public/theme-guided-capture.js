@@ -503,29 +503,11 @@ function init() {
         try {
           const readiness = await fetch('/api/editorial/media/guided-captures/readiness', { credentials: 'same-origin', cache: 'no-store' }).then(response => response.ok ? response.json() : null);
           if (readiness?.ready) {
-            const csrf = document.cookie.split('; ').find(value => value.startsWith('csrf='));
-            const csrfToken = csrf ? decodeURIComponent(csrf.slice(5)) : '';
-            const startRun = async sourceCaptureRunId => fetch('/api/editorial/media/guided-captures/runs', {
-              method: 'POST', credentials: 'same-origin', cache: 'no-store',
-              headers: { 'content-type': 'application/json', 'x-csrf-token': csrfToken },
-              body: JSON.stringify({ blogId, architectureFingerprint: architectureKey, sourceCaptureRunId })
-            });
-            let startedResponse = await startRun(captureRunId);
-            let started = startedResponse.ok ? await startedResponse.json() : null;
-            if (started?.alreadyCompleted) {
-              captureRunId = createCaptureRunId();
-              missionIndex = 0;
-              evidenceByMission = {};
-              seenDigests = new Set();
-              recoveredLocalProgress = false;
-              await persistCapture({
-                id: 'active-run:' + blogId, kind: 'active-run', blogId, captureRunId, architectureKey,
-                status: 'active', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
-              });
-              startedResponse = await startRun(captureRunId);
-              started = startedResponse.ok ? await startedResponse.json() : null;
-            }
-            serverCaptureRunId = started?.run?.id || '';
+            const activeUrl = '/api/editorial/media/guided-captures/runs/active?blogId=' + encodeURIComponent(blogId) +
+              '&architectureFingerprint=' + encodeURIComponent(architectureKey);
+            const active = await fetch(activeUrl, { credentials: 'same-origin', cache: 'no-store' })
+              .then(response => response.ok ? response.json() : null);
+            serverCaptureRunId = active?.run?.id || '';
             if (serverCaptureRunId) {
               const remote = await fetch('/api/editorial/media/guided-captures?blogId=' + encodeURIComponent(blogId) +
                 '&captureRunId=' + encodeURIComponent(serverCaptureRunId), { credentials: 'same-origin', cache: 'no-store' })
