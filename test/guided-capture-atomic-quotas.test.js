@@ -4,6 +4,8 @@ import { readFile } from 'node:fs/promises';
 
 const routes = await readFile(new URL('../src/editorial-media-routes.js', import.meta.url), 'utf8');
 const migration = await readFile(new URL('../db/migrations/039_guided_layout_capture_reservations.sql', import.meta.url), 'utf8');
+const theme = await readFile(new URL('../public/theme.html', import.meta.url), 'utf8');
+const captureUi = await readFile(new URL('../public/theme-guided-capture.js', import.meta.url), 'utf8');
 
 test('capture quota reservations are durable and tenant-scoped', () => {
   assert.match(migration, /CREATE TABLE IF NOT EXISTS guided_layout_capture_reservations/);
@@ -43,4 +45,10 @@ test('orphan reconciliation only deletes recorded stale keys and is idempotent',
 test('central readiness fails closed until reservation migration is present', () => {
   assert.match(routes, /reservationSchema: schema\.rows\[0\]\?\.reservations_ready === true/);
   assert.match(routes, /migration_039_not_applied/);
+});
+
+test('capture instructions work with a phone as well as a tablet', () => {
+  assert.match(theme, /neste dispositivo/);
+  assert.match(captureUi, /galeria do dispositivo/);
+  assert.doesNotMatch(captureUi, /galeria do tablet/);
 });
