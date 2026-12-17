@@ -70,7 +70,7 @@ app.use('/oauth', createPostgresRateLimiter({
   pool, scope: 'oauth:ip', limit: 30, identity: req => req.ip,
   errorCode: 'oauth_rate_limit_exceeded'
 }));
-app.use(createEditorialMcpOAuthRouter({ authenticateUser: currentUser, requireCsrf }));
+app.use(createEditorialMcpOAuthRouter({ authenticateUser: currentUser, requireCsrf, rateLimitPool: pool }));
 app.use(express.static('public'));
 // Render liveness check: this endpoint must not depend on external services.
 // Database availability is reported separately by /readyz.
