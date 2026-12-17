@@ -152,7 +152,9 @@ test('keyless tenant tables validate their declared composite or user primary ke
       ['editorial_blog_profiles', { user_id: 7, blog_id: 12, confirmed_profile: 'finance' }],
       ['editorial_mcp_user_settings', { user_id: 7, external_connections_enabled: false }],
       ['editorial_selected_blogs', { user_id: 7, blog_id: 12 }],
-      ['indexing_recovery_settings', { user_id: 7, blog_id: 12, automatic_recovery_enabled: false }]
+      ['indexing_recovery_settings', { user_id: 7, blog_id: 12, automatic_recovery_enabled: false }],
+      ['guided_layout_capture_runs', { id: '7b3c2a10-4d5e-4f60-8a70-123456789abc', user_id: 7, blog_id: 12 }],
+      ['guided_layout_capture_run_progress', { user_id: 7, blog_id: 12, capture_run_id: '7b3c2a10-4d5e-4f60-8a70-123456789abc', mission_id: 'header' }]
     ];
     for (const [table, rowValue] of fixtures) {
       const path = await makeArchive(directory, fixtureEntries({ table, rowValue }));
