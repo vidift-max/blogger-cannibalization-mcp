@@ -11,6 +11,8 @@ test('central Layout inspection runs are created or resumed only for the authent
   assert.match(routes, /selectedCaptureBlog\(req\.user\.id, blogId\)/);
   assert.match(routes, /WHERE user_id=\$1 AND blog_id=\$2 AND architecture_fingerprint=\$3 AND status='active'/);
   assert.match(routes, /guided_capture_runs_one_active_fingerprint/);
+  assert.match(routes, /source_capture_run_id=\$3/);
+  assert.match(routes, /alreadyCompleted: active\.rows\[0\]\.status === 'completed'/);
 });
 
 test('central gallery requires a run ID and never includes legacy or other-run captures', () => {
@@ -38,6 +40,8 @@ test('central capture client creates a server run, sends its ID, completes it an
   assert.match(library, /guided-captures\/runs/);
   assert.match(library, /form\.append\('captureRunId', serverRunId\)/);
   assert.match(library, /captureRunId: serverRunId/);
+  assert.match(library, /sourceCaptureRunId: items\[0\]\.captureRunId/);
+  assert.match(library, /if \(started\.alreadyCompleted\)/);
   assert.match(library, /guided-captures\/runs\/'.*\/complete/);
   assert.match(library, /captureRunId=' \+ encodeURIComponent\(run\.id\)/);
 });
@@ -46,5 +50,7 @@ test('migration binds runs, captures, reservations and progress to the same user
   assert.match(migration, /UNIQUE \(id,user_id,blog_id\)/);
   assert.match(migration, /FOREIGN KEY \(capture_run_id,user_id,blog_id\)/);
   assert.match(migration, /guided_layout_capture_run_progress/);
+  assert.match(migration, /source_capture_run_id UUID/);
+  assert.match(migration, /guided_layout_capture_runs_source_run_unique/);
   assert.match(migration, /WHERE capture_run_id IS NOT NULL/);
 });
