@@ -47,7 +47,7 @@ app.use('/mcp', (req, res, next) => {
 app.use('/mcp', createPostgresRateLimiter({
   pool, scope: 'mcp:ip', limit: 60, identity: req => req.ip,
   errorCode: 'mcp_rate_limit_exceeded',
-  skip: req => req.path === '/health'
+  skip: req => req.path === '/health' || req.originalUrl?.split('?')[0] === '/mcp/health'
 }));
 app.use('/api', (req, res, next) => {
   const key = `${req.ip}:${Math.floor(Date.now() / 60000)}`;
