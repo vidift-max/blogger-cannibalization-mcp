@@ -434,9 +434,9 @@ editorialMediaRouter.post('/guided-captures', currentUser, requireCsrf, parseMed
            (SELECT COUNT(*) FROM guided_layout_capture_reservations WHERE user_id=$1 AND blog_id=$2))::int AS blog_count,
           ((SELECT COALESCE(SUM(byte_size),0) FROM guided_layout_captures WHERE user_id=$1 AND blog_id=$2) +
            (SELECT COALESCE(SUM(byte_size),0) FROM guided_layout_capture_reservations WHERE user_id=$1 AND blog_id=$2))::bigint AS blog_bytes,
-          ((SELECT COUNT(*) FROM guided_layout_captures WHERE user_id=$1 AND blog_id=$2 AND mission_id=$3) +
-           (SELECT COUNT(*) FROM guided_layout_capture_reservations WHERE user_id=$1 AND blog_id=$2 AND mission_id=$3))::int AS mission_count`,
-        [req.user.id, blogId, missionId]
+          ((SELECT COUNT(*) FROM guided_layout_captures WHERE user_id=$1 AND blog_id=$2 AND capture_run_id=$4 AND mission_id=$3) +
+           (SELECT COUNT(*) FROM guided_layout_capture_reservations WHERE user_id=$1 AND blog_id=$2 AND capture_run_id=$4 AND mission_id=$3))::int AS mission_count`,
+        [req.user.id, blogId, missionId, captureRunId]
       );
       const q = quota.rows[0];
       if (Number(q.blog_count) >= CAPTURE_MAX_PER_BLOG ||
@@ -560,10 +560,10 @@ editorialMediaRouter.post('/guided-captures', currentUser, requireCsrf, parseMed
     if (error?.code === 'GUIDED_CAPTURE_DUPLICATE') return res.status(409).json({ error: 'guided_capture_duplicate' });
     if (error?.code === 'GUIDED_CAPTURE_ORDER_CONFLICT') return res.status(409).json({ error: 'guided_capture_order_conflict' });
     if (error?.code === 'GUIDED_CAPTURE_RESERVATION_MISSING') return res.status(503).json({ error: 'guided_capture_reservation_missing' });
-    if (error?.code === '23505' && ['guided_layout_capture_reservations_no_duplicate_hash','guided_layout_captures_no_duplicate_hash'].includes(error?.constraint)) {
+    if (error?.code === '23505' && ['guided_layout_capture_reservations_no_duplicate_hash','guided_layout_captures_no_duplicate_hash','guided_layout_capture_reservations_run_no_duplicate_hash','guided_layout_captures_run_no_duplicate_hash'].includes(error?.constraint)) {
       return res.status(409).json({ error: 'guided_capture_duplicate' });
     }
-    if (error?.code === '23505' && ['guided_layout_capture_reservations_mission_order_unique','guided_layout_captures_mission_order_unique'].includes(error?.constraint)) {
+    if (error?.code === '23505' && ['guided_layout_capture_reservations_mission_order_unique','guided_layout_captures_mission_order_unique','guided_layout_capture_reservations_run_mission_order_unique','guided_layout_captures_run_mission_order_unique'].includes(error?.constraint)) {
       return res.status(409).json({ error: 'guided_capture_order_conflict' });
     }
     if (error?.code === '23505') return res.status(409).json({ error: 'guided_capture_conflict' });
