@@ -194,7 +194,7 @@ function buildWrittenGuide(architecture, missions, category, captureSummary, evi
   sections.push('Categoria editorial: ' + (category || 'não confirmada'));
   sections.push('Base estrutural: ' + architecture.totalSections + ' seções e ' + architecture.totalWidgets + ' Gadgets identificados no XML.');
   sections.push('Capturas concluídas: ' + captureSummary + '.');
-  sections.push('As recomendações abaixo são textuais. Nenhuma imagem será inserida nesta área de correções.');
+  sections.push('As capturas originais de cada missão são exibidas junto das orientações correspondentes no relatório.');
   for (const mission of missions) {
     const widgets = mission.sections.flatMap(section => section.widgets || []);
     sections.push('');
@@ -293,6 +293,10 @@ function init() {
   let stream = null;
   let video = null;
   let reportBuilt = false;
+  const reportImageUrls = [];
+  const clearReportImageUrls = () => {
+    for (const url of reportImageUrls.splice(0)) URL.revokeObjectURL(url);
+  };
 
   const setStatus = message => { status.textContent = message; };
   const stopStream = () => {
@@ -442,6 +446,7 @@ function init() {
         reportStatus.textContent = 'Não foi possível recuperar o progresso local. As missões começarão do início; as capturas aprovadas continuam na galeria.';
       }
       reportBuilt = false;
+      clearReportImageUrls();
       report.hidden = true;
       writtenReport.replaceChildren();
       reportStatus.textContent = '';
@@ -602,26 +607,80 @@ function init() {
       setStatus('Não foi possível guardar as capturas: ' + error.message + '. Elas continuam nesta etapa; tente confirmar novamente.');
     }
   };
-  const finishMissions = () => {
+  const finishMissions = async () => {
     stopStream();
     root.hidden = true;
     frame.hidden = true;
     const category = categorySelect?.value || '';
     const summary = missions.map(mission => mission.title).join(', ');
     reportHeading.textContent = 'Orientações do Layout — ' + (category || 'categoria a confirmar');
-    const guide = buildWrittenGuide(architecture, missions, category, summary, evidenceByMission);
     writtenReport.replaceChildren();
-    const pre = document.createElement('pre');
-    pre.textContent = guide;
-    pre.style.cssText = 'white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;line-height:1.65;margin:0';
-    writtenReport.append(pre);
-    report.hidden = false;
-    reportBuilt = true;
-    reportStatus.textContent = 'Todas as missões foram confirmadas. Volte à plataforma e consulte as orientações escritas abaixo. As capturas aprovadas ficam guardadas separadamente; o relatório não exibe imagens.';
+    clearReportImageUrls();
     const message = document.createElement('p');
     message.className = 'notice';
-    message.textContent = 'Todas as capturas foram concluídas! Volte à Blogger SEO Intelligence para consultar as correções e orientações personalizadas por área.';
-    writtenReport.prepend(message);
+    message.textContent = 'Todas as missões foram confirmadas. Em cada área, confira primeiro a captura original e depois as orientações correspondentes. As alterações continuam sendo feitas manualmente no Blogger.';
+    writtenReport.append(message);
+
+    let approvedCaptures = [];
+    try {
+      approvedCaptures = await readApprovedCaptures(blogId);
+    } catch {
+      reportStatus.textContent = 'As orientações foram preparadas, mas não foi possível recuperar as imagens aprovadas deste navegador. Não considere o relatório completo até reabrir a galeria e confirmar as capturas.';
+    }
+    const reportCaptures = approvedCaptures
+      .filter(item => item.architectureFingerprint === architectureKey && item.missionId && item.blob instanceof Blob)
+      .sort((a, b) => String(a.missionId).localeCompare(String(b.missionId)) || Number(a.order) - Number(b.order));
+    let displayedImages = 0;
+
+    for (const mission of missions) {
+      const card = document.createElement('article');
+      card.className = 'layout-report-mission';
+      const heading = document.createElement('h4');
+      heading.textContent = mission.title;
+      card.append(heading);
+
+      const missionCaptures = reportCaptures.filter(item => item.missionId === mission.id);
+      if (missionCaptures.length) {
+        for (const item of missionCaptures) {
+          const figure = document.createElement('figure');
+          figure.className = 'layout-report-capture';
+          const image = document.createElement('img');
+          const url = URL.createObjectURL(item.blob);
+          reportImageUrls.push(url);
+          image.src = url;
+          image.alt = 'Captura original da missão ' + mission.title + ', imagem ' + item.order;
+          image.loading = 'lazy';
+          image.decoding = 'async';
+          const caption = document.createElement('figcaption');
+          caption.textContent = 'Captura original desta missão · imagem ' + item.order + ' · ' +
+            (item.width || '?') + ' × ' + (item.height || '?') + ' · ' +
+            Math.round((item.size || item.blob.size) / 1024) + ' KB';
+          figure.append(image, caption);
+          card.append(figure);
+          displayedImages++;
+        }
+      } else {
+        const missing = document.createElement('p');
+        missing.className = 'layout-report-evidence-missing';
+        missing.textContent = 'A captura original desta missão não foi encontrada neste navegador. As recomendações abaixo não devem ser interpretadas como confirmação visual automática.';
+        card.append(missing);
+      }
+
+      const guide = buildWrittenGuide(architecture, [mission], category, summary, evidenceByMission);
+      const instructions = document.createElement('pre');
+      instructions.className = 'layout-report-instructions';
+      instructions.textContent = guide;
+      card.append(instructions);
+      writtenReport.append(card);
+    }
+
+    report.hidden = false;
+    reportBuilt = true;
+    if (displayedImages !== reportCaptures.length) {
+      reportStatus.textContent = 'Relatório preparado com ' + displayedImages + ' captura(s) vinculada(s) às missões. Algumas imagens podem não estar disponíveis neste navegador; confira os avisos de cada área.';
+    } else {
+      reportStatus.textContent = 'Todas as missões foram confirmadas. O relatório exibe ' + displayedImages + ' captura(s) original(is), agrupadas por área e seguidas das orientações correspondentes. A conferência visual continua sendo manual.';
+    }
     report.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
