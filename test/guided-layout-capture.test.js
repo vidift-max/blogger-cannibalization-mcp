@@ -90,7 +90,25 @@ test('approved mission progress and image fingerprints can be restored after reo
   assert.match(capture, /architectureFingerprint\(architecture\)/);
   assert.match(capture, /savedProgress\?\.architectureKey === architectureKey/);
   assert.match(capture, /nextIndex: missionIndex \+ 1/);
-  assert.match(capture, /progress:' \+ blogId/);
+  assert.match(capture, /progress:' \+ blogId \+ ':' \+ captureRunId/);
+});
+
+
+test('new Layout inspections isolate captures and progress by a unique run ID', () => {
+  assert.match(capture, /let captureRunId = ''/);
+  assert.match(capture, /captureRunId = crypto\.randomUUID\(\)/);
+  assert.match(capture, /id: 'active-run:' \+ blogId/);
+  assert.match(capture, /dbActiveRun\?\.status === 'active'/);
+  assert.match(capture, /dbActiveRun\?\.architectureKey === architectureKey/);
+  assert.match(capture, /item\.captureRunId === captureRunId/);
+  assert.match(capture, /id: 'progress:' \+ blogId \+ ':' \+ captureRunId/);
+  assert.match(capture, /status: 'completed'/);
+  assert.match(capture, /readApprovedCaptures\(blogId, captureRunId\)/);
+});
+
+test('legacy Layout captures without a run ID cannot enter a new inspection report', () => {
+  assert.match(capture, /item && item\.blogId === blogId && item\.captureRunId === captureRunId/);
+  assert.match(capture, /item\.captureRunId === captureRunId && item\.architectureFingerprint === architectureKey/);
 });
 
 test('reopened sessions do not count progress from a different XML structure', () => {
