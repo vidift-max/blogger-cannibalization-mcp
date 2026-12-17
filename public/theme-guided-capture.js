@@ -375,7 +375,7 @@ function init() {
     missionTitle.textContent = 'Missão ' + (missionIndex + 1) + ' — ' + mission.title;
     missionInstruction.textContent = mission.role === 'overview'
       ? 'A ferramenta já está ativa. Clique em Abrir Layout, confira toda a página e depois volte para conectar a captura da aba do Blogger. Registre a visão geral sem repetir trechos.'
-      : 'No Blogger, abra a área indicada e capture toda a seção, incluindo todos os Gadgets e detalhes legíveis. A borda laranja marca apenas esta plataforma: o navegador não permite desenhar por cima do Blogger em outra aba. Volte aqui, conecte a captura de tela e selecione a aba do Blogger; se o dispositivo não oferecer esse recurso, envie uma captura pela galeria. Use até cinco capturas; a sexta é excepcional.';
+      : 'No Blogger, abra a área indicada e capture toda a seção, incluindo todos os Gadgets e detalhes legíveis. A borda laranja marca apenas esta plataforma: o navegador não permite desenhar por cima do Blogger em outra aba. Volte aqui, conecte a captura de tela e selecione a tela ou aba do Blogger, conforme as opções do navegador; se o dispositivo não oferecer esse recurso, envie uma captura pela galeria. Use até cinco capturas; a sexta é excepcional.';
     nextLink.href = 'https://www.blogger.com/blog/layout/' + encodeURIComponent(blogId);
     nextLink.hidden = false;
     count.textContent = pending.length + '/' + MAX_PER_MISSION;
@@ -527,7 +527,7 @@ function init() {
       track?.addEventListener('ended', () => { stopStream(); setStatus('Compartilhamento encerrado. Você ainda pode enviar capturas pela galeria.'); }, { once: true });
       captureButton.disabled = true;
       captureButton.textContent = 'Captura de tela ativada';
-      setStatus('Tela compartilhada. Selecione a aba do Blogger na janela de compartilhamento e use Capturar tela para registrar a imagem.');
+      setStatus('Tela compartilhada. Selecione a tela ou aba do Blogger, conforme as opções oferecidas pelo navegador, e use Capturar tela para registrar a imagem.');
     } catch {
       stopStream();
       setStatus('O compartilhamento foi cancelado ou não é compatível neste dispositivo. Use Enviar captura da galeria.');
