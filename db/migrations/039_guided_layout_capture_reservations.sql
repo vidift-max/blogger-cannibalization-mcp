@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS guided_layout_capture_reservations (
   mission_id TEXT NOT NULL CHECK (char_length(mission_id) BETWEEN 1 AND 120),
   mission_title TEXT NOT NULL CHECK (char_length(mission_title) BETWEEN 1 AND 180),
   capture_order SMALLINT NOT NULL CHECK (capture_order BETWEEN 1 AND 6),
-  object_key TEXT NOT NULL UNIQUE,
+  object_key TEXT NOT NULL UNIQUE CHECK (object_key = 'users/' || user_id::text || '/blogs/' || blog_id::text || '/layout-captures/' || upload_id::text || '.webp'),
   byte_size BIGINT NOT NULL CHECK (byte_size BETWEEN 1 AND 5242880),
   sha256 CHAR(64) NOT NULL CHECK (sha256 ~ '^[a-f0-9]{64}$'),
   architecture_fingerprint CHAR(64) NOT NULL CHECK (architecture_fingerprint ~ '^[a-f0-9]{64}$'),
