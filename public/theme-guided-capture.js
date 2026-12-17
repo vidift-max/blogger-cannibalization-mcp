@@ -756,7 +756,7 @@ function init() {
     if (captureReadFailed || missionsWithImages !== missions.length || displayedImages !== reportCaptures.length) {
       reportStatus.textContent = 'Relatório preparado com ' + displayedImages + ' captura(s) vinculada(s) às missões. ' +
         (captureReadFailed ? 'Não foi possível ler a galeria local. ' : '') +
-        'Algumas imagens originais não estão disponíveis neste navegador; confira os avisos de cada área antes de considerar o relatório completo.';
+        'Algumas capturas registradas não estão disponíveis neste navegador; confira os avisos de cada área antes de considerar o relatório completo.';
     } else {
       reportStatus.textContent = 'Todas as missões foram confirmadas. O relatório exibe ' + displayedImages + ' captura(s) registrada(s), agrupadas por área e seguidas das orientações correspondentes. A conferência visual continua sendo manual.';
     }
