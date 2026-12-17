@@ -297,6 +297,7 @@ function init() {
   let architectureKey = '';
   let captureRunId = '';
   let serverCaptureRunId = '';
+  let centralImagesUnavailable = false;
   let missions = [];
   let missionIndex = 0;
   let pending = [];
@@ -463,6 +464,7 @@ function init() {
       architectureKey = await architectureFingerprint(architecture);
       missionIndex = 0;
       serverCaptureRunId = '';
+      centralImagesUnavailable = false;
       pending = [];
       evidenceByMission = {};
       seenDigests = new Set();
@@ -489,7 +491,6 @@ function init() {
         });
       }
       let recoveredCentralProgress = false;
-      let centralImagesUnavailable = false;
       try {
         const [savedProgress, savedCaptures] = await Promise.all([
           readCaptureProgress(blogId, captureRunId),
