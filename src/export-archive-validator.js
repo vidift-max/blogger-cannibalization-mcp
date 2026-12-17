@@ -142,7 +142,7 @@ function validateJsonlLine(line, ids, table) {
       return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value));
     }
     if (field === 'mission_id') return typeof value === 'string' && /^[a-zA-Z0-9_-]{1,120}$/.test(value);
-    return /^[1-9]\\d*$/.test(String(value));
+    return /^[1-9]\d*$/.test(String(value));
   };
   if (!row || typeof row !== 'object' || Array.isArray(row) ||
       keyFields.some(field => !validKey(field, row[field]))) {
