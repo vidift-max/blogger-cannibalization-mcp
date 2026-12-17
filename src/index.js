@@ -20,6 +20,7 @@ import { buildEditorialMcpMetadata } from './editorial-mcp-oauth-metadata.js';
 import { query as dbQuery } from './db.js';
 import { createBloggerPublicSnapshotRouter } from './blogger-public-snapshot-routes.js';
 import { createBloggerBackupCoverageRouter } from './blogger-backup-coverage-routes.js';
+import { createPostgresRateLimiter } from './request-rate-limiter.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -43,6 +44,11 @@ app.use('/mcp', (req, res, next) => {
   if (count > 60) return res.status(429).json({ error: 'mcp_rate_limit_exceeded' });
   next();
 });
+app.use('/mcp', createPostgresRateLimiter({
+  pool, scope: 'mcp:ip', limit: 60, identity: req => req.ip,
+  errorCode: 'mcp_rate_limit_exceeded',
+  skip: req => req.path === '/health' || req.originalUrl?.split('?')[0] === '/mcp/health'
+}));
 app.use('/api', (req, res, next) => {
   const key = `${req.ip}:${Math.floor(Date.now() / 60000)}`;
   const count = (buckets.get(key) || 0) + 1;
@@ -60,7 +66,11 @@ app.use('/oauth', (req, res, next) => {
   if (count > 30) return res.status(429).json({ error: 'oauth_rate_limit_exceeded' });
   next();
 });
-app.use(createEditorialMcpOAuthRouter({ authenticateUser: currentUser, requireCsrf }));
+app.use('/oauth', createPostgresRateLimiter({
+  pool, scope: 'oauth:ip', limit: 30, identity: req => req.ip,
+  errorCode: 'oauth_rate_limit_exceeded'
+}));
+app.use(createEditorialMcpOAuthRouter({ authenticateUser: currentUser, requireCsrf, rateLimitPool: pool }));
 app.use(express.static('public'));
 // Render liveness check: this endpoint must not depend on external services.
 // Database availability is reported separately by /readyz.
@@ -114,7 +124,26 @@ const editorialMcpBearerAuth = editorialMcpResourceUrl
       res.setHeader('WWW-Authenticate', 'Bearer');
       res.status(503).json({ error: 'editorial_mcp_resource_not_configured' });
     };
-app.post('/mcp', editorialMcpBearerAuth, handleOAuthEditorialMcp);
+const editorialMcpUserRateLimit = createPostgresRateLimiter({
+  pool, scope: 'mcp:user', limit: 120,
+  identity: req => req.editorialMcpAuth?.userId,
+  errorCode: 'mcp_user_rate_limit_exceeded'
+});
+const editorialMcpClientRateLimit = createPostgresRateLimiter({
+  pool, scope: 'mcp:client', limit: 300,
+  identity: req => req.editorialMcpAuth?.clientId,
+  errorCode: 'mcp_client_rate_limit_exceeded'
+});
+const editorialMcpGrantRateLimit = createPostgresRateLimiter({
+  pool, scope: 'mcp:grant', limit: 60,
+  identity: req => {
+    const auth = req.editorialMcpAuth;
+    return auth ? [auth.userId, auth.clientId, auth.blogId].join(':') : null;
+  },
+  errorCode: 'mcp_grant_rate_limit_exceeded'
+});
+app.post('/mcp', editorialMcpBearerAuth, editorialMcpUserRateLimit,
+  editorialMcpClientRateLimit, editorialMcpGrantRateLimit, handleOAuthEditorialMcp);
 app.use('/internal/migrations', migrationControlRouter);
 app.use('/internal/data-export', dataExportRouter);
 app.use('/internal/editorial-sync', (req, res, next) => {

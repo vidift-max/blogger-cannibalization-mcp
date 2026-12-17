@@ -9,7 +9,7 @@ const sessions = readFileSync(new URL('../src/routes.js', import.meta.url), 'utf
 test('OAuth authorization endpoint requires the existing authenticated session middleware', () => {
   assert.match(routes, /router\.get\('\/oauth\/authorize', authenticateUser,/);
   assert.match(routes, /router\.post\('\/oauth\/authorize\/approve', authenticateUser, requireCsrf,/);
-  assert.match(app, /createEditorialMcpOAuthRouter\(\{ authenticateUser: currentUser, requireCsrf \}\)/);
+  assert.match(app, /createEditorialMcpOAuthRouter\(\{ authenticateUser: currentUser, requireCsrf, rateLimitPool: pool \}\)/);
   assert.match(sessions, /export async function currentUser\(/);
   assert.match(sessions, /export function requireCsrf\(/);
 });
