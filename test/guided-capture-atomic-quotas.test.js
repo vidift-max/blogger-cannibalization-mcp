@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const routes = await readFile(new URL('../src/editorial-media-routes.js', import.meta.url), 'utf8');
+const migration = await readFile(new URL('../db/migrations/039_guided_layout_capture_reservations.sql', import.meta.url), 'utf8');
+
+test('capture quota reservations are durable and tenant-scoped', () => {
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS guided_layout_capture_reservations/);
+  assert.match(migration, /FOREIGN KEY \(blog_id,user_id\) REFERENCES blogs\(id,user_id\)/);
+  assert.match(migration, /UNIQUE \(user_id,blog_id,sha256\)/);
+  assert.match(migration, /UNIQUE \(user_id,blog_id,mission_id,capture_order\)/);
+  assert.match(migration, /object_key TEXT NOT NULL UNIQUE/);
+});
+
+test('quota checks include active reservations under a cross-instance transaction lock', () => {
+  assert.match(routes, /pg_advisory_xact_lock\(hashtextextended\(\$1::text, 7319052026\)\)/);
+  assert.match(routes, /guided_layout_capture_reservations WHERE user_id=\$1/);
+  assert.match(routes, /guided_layout_capture_reservations WHERE user_id=\$1 AND blog_id=\$2/);
+  assert.match(routes, /guided_layout_capture_reservations WHERE user_id=\$1 AND blog_id=\$2 AND mission_id=\$3/);
+  assert.match(routes, /FOR UPDATE OF s,b/);
+});
+
+test('capture finalization promotes the reservation and cleanup preserves recoverability', () => {
+  assert.match(routes, /INSERT INTO guided_layout_captures/);
+  assert.match(routes, /DELETE FROM guided_layout_capture_reservations WHERE upload_id=\$1 AND user_id=\$2/);
+  assert.match(routes, /orphan_object_cleanup_failed/);
+  assert.match(routes, /Keep the durable reservation/);
+});
+
+test('orphan reconciliation only deletes recorded stale keys and is idempotent', () => {
+  assert.match(routes, /created_at < now\(\) - interval '24 hours'/);
+  assert.match(routes, /FOR UPDATE SKIP LOCKED/);
+  assert.match(routes, /Delete only the exact private key recorded/);
+  assert.match(routes, /Storage DELETE treats 404 as success/);
+  assert.doesNotMatch(routes, /listPrivateEditorialCaptureObjects|listBucketObjects/);
+});
+
+test('central readiness fails closed until reservation migration is present', () => {
+  assert.match(routes, /reservationSchema: schema\.rows\[0\]\?\.reservations_ready === true/);
+  assert.match(routes, /migration_039_not_applied/);
+});
