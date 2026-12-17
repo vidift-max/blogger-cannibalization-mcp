@@ -215,3 +215,11 @@ test('Layout menu replaces the generic step-by-step Gadget guide with guided scr
   assert.match(html, /id="guidedLayoutWorkflowNotice"/);
   assert.match(html, /orientações organizadas por seção/);
 });
+
+
+test('focused screenshots can target a section even when that section contains Gadgets', () => {
+  assert.match(capture, /const sectionOptions = mission\.sections\.map\(section =>/);
+  assert.match(capture, /const widgetOptions = mission\.sections\.flatMap\(section => \(section\.widgets \|\| \[\]\)\.map\(widget =>/);
+  assert.match(capture, /return \[\.\.\.sectionOptions, \.\.\.widgetOptions\]/);
+  assert.match(capture, /focusedSection = focusId === '__whole_mission__' \? null :[\s\S]*?mission\.sections\.find\(section => String\(section\.id\) === String\(focusId\)\)/);
+});
