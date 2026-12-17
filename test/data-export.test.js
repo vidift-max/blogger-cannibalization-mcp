@@ -64,7 +64,7 @@ test('export query map covers every user-owned application table from all migrat
     'oauth_tokens', 'user_sessions', 'schema_migrations',
     'editorial_mcp_access_tokens', 'editorial_mcp_refresh_tokens',
     'editorial_mcp_authorization_codes', 'editorial_mcp_authorization_requests',
-    'editorial_mcp_clients', 'oauth_pending_states', 'guided_layout_capture_reservations'
+    'editorial_mcp_clients', 'oauth_pending_states', 'guided_layout_capture_reservations', 'request_rate_limit_buckets'
   ];
   const expected = [...new Set(declared)].filter(table => !excluded.includes(table)).sort();
   const queryKeys = [...source.matchAll(/^  ([a-z][a-z0-9_]*):/gm)].map(match => match[1]).sort();
