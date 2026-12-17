@@ -212,7 +212,7 @@ document.getElementById('csrfToken').value=match?decodeURIComponent(match[1]):''
       }
     });
 
-    router.delete('/oauth/connections/:clientId', authenticateUser, oauthUserRateLimit, requireCsrf, async (req, res) => {
+    router.delete('/oauth/connections/:clientId', authenticateUser, requireCsrf, oauthUserRateLimit, async (req, res) => {
       try {
         const clientId = String(req.params.clientId || '');
         const refresh = await query(
