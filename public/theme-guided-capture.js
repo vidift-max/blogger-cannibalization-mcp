@@ -373,6 +373,55 @@ function init() {
       visualEvidence.append(row);
     }
   };
+  const focusOptionsForMission = mission => {
+    if (mission.role === 'overview') {
+      return mission.sections.map(section => ({ id: section.id, title: section.name || section.id }));
+    }
+    const widgets = mission.sections.flatMap(section => (section.widgets || []).map(widget => ({
+      id: widget.id,
+      title: widget.title || widget.id
+    })));
+    return widgets.length ? widgets : mission.sections.map(section => ({
+      id: section.id,
+      title: section.name || section.id
+    }));
+  };
+  const renderPendingGallery = mission => {
+    gallery.replaceChildren();
+    for (const item of pending) {
+      const card = document.createElement('div');
+      card.className = 'guide-capture-item';
+      const preview = document.createElement('img');
+      preview.src = item.url;
+      preview.alt = 'Prévia da captura ' + item.order;
+      preview.width = 112;
+      preview.height = 72;
+      preview.style.cssText = 'object-fit:cover;border:1px solid #d0d5dd;border-radius:6px';
+      const label = document.createElement('label');
+      label.className = 'guide-capture-focus';
+      label.textContent = 'Ponto principal desta imagem';
+      const select = document.createElement('select');
+      select.setAttribute('aria-label', 'Ponto principal da captura ' + item.order);
+      const general = document.createElement('option');
+      general.value = '';
+      general.textContent = 'Área inteira / visão geral';
+      select.append(general);
+      for (const option of focusOptionsForMission(mission)) {
+        const choice = document.createElement('option');
+        choice.value = option.id;
+        choice.textContent = option.title;
+        select.append(choice);
+      }
+      select.value = item.focusId || '';
+      select.addEventListener('change', () => {
+        item.focusId = select.value;
+        const selected = focusOptionsForMission(mission).find(option => option.id === item.focusId);
+        item.focusTitle = selected?.title || mission.title;
+      });
+      card.append(preview, label, select);
+      gallery.append(card);
+    }
+  };
   const renderMission = () => {
     const mission = missions[missionIndex];
     if (!mission) return;
@@ -388,16 +437,7 @@ function init() {
     renderVisualEvidence(mission);
     confirmButton.disabled = true;
     confirmButton.classList.remove('is-ready');
-    gallery.replaceChildren();
-    for (const item of pending) {
-      const preview = document.createElement('img');
-      preview.src = item.url;
-      preview.alt = 'Prévia da captura ' + item.order;
-      preview.width = 112;
-      preview.height = 72;
-      preview.style.cssText = 'object-fit:cover;border:1px solid #d0d5dd;border-radius:6px';
-      gallery.append(preview);
-    }
+    renderPendingGallery(mission);
     setStatus('Pronto para capturar. Revise também a lista visual do XML antes de confirmar a missão.');
   };
   const loadArchitecture = async (xml, selectedBlogId) => {
@@ -502,13 +542,7 @@ function init() {
       item.url = URL.createObjectURL(optimized.blob);
       pending.push(item);
       count.textContent = pending.length + '/' + MAX_PER_MISSION;
-      const preview = document.createElement('img');
-      preview.src = item.url;
-      preview.alt = 'Prévia da captura ' + item.order;
-      preview.width = 112;
-      preview.height = 72;
-      preview.style.cssText = 'object-fit:cover;border:1px solid #d0d5dd;border-radius:6px';
-      gallery.append(preview);
+      renderPendingGallery(missions[missionIndex]);
       updateConfirmAvailability();
       setStatus('Captura ' + pending.length + ' recebida e otimizada em WebP (' + Math.round(item.size / 1024) + ' KB). Confira se a área está inteira e legível.');
     } catch (error) {
