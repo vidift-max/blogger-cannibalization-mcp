@@ -576,38 +576,35 @@ editorialMediaRouter.put('/guided-captures/progress', currentUser, requireCsrf, 
   res.setHeader('Cache-Control', 'no-store, private');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
   const blogId = String(req.body?.blogId || '');
+  const runId = String(req.body?.captureRunId || '');
   const missionId = String(req.body?.missionId || '');
   const architectureFingerprint = String(req.body?.architectureFingerprint || '');
   const evidence = parseEvidence(req.body?.evidence);
   const nextIndex = Number(req.body?.nextIndex);
-  if (!/^[1-9]\d*$/.test(blogId) || !/^[a-zA-Z0-9_-]{1,120}$/.test(missionId) ||
-      !/^[a-f0-9]{64}$/.test(architectureFingerprint) || !evidence || !Object.keys(evidence).length ||
-      !Number.isInteger(nextIndex) || nextIndex < 1 || nextIndex > 30) {
+  if (!/^[1-9]\\d*$/.test(blogId) || !UUID_PATTERN.test(runId) ||
+      !/^[a-zA-Z0-9_-]{1,120}$/.test(missionId) || !/^[a-f0-9]{64}$/.test(architectureFingerprint) ||
+      !evidence || !Object.keys(evidence).length || !Number.isInteger(nextIndex) || nextIndex < 1 || nextIndex > 30) {
     return res.status(400).json({ error: 'guided_capture_progress_invalid' });
   }
   try {
     if (!await selectedCaptureBlog(req.user.id, blogId)) return res.status(404).json({ error: 'editorial_media_blog_not_selected' });
-    const evidenceCapture = await pool.query(
-      `SELECT 1 FROM guided_layout_captures
-       WHERE user_id=$1 AND blog_id=$2 AND mission_id=$3
-         AND architecture_fingerprint=$4 AND status='ready'
-       LIMIT 1`,
-      [req.user.id, blogId, missionId, architectureFingerprint]
-    );
-    if (!evidenceCapture.rowCount) {
-      return res.status(409).json({ error: 'guided_capture_progress_requires_capture' });
-    }
     const saved = await pool.query(
-      `INSERT INTO guided_layout_mission_progress
-       (user_id,blog_id,mission_id,architecture_fingerprint,evidence,next_index,completed_at,updated_at)
-       VALUES ($1,$2,$3,$4,$5::jsonb,$6,now(),now())
-       ON CONFLICT(user_id,blog_id,mission_id) DO UPDATE SET
-        architecture_fingerprint=EXCLUDED.architecture_fingerprint,
-        evidence=EXCLUDED.evidence,next_index=EXCLUDED.next_index,
-        completed_at=now(),updated_at=now()
+      `INSERT INTO guided_layout_capture_run_progress
+       (user_id,blog_id,capture_run_id,mission_id,architecture_fingerprint,evidence,next_index,completed_at,updated_at)
+       SELECT $1,$2,r.id,$4,$5,$6::jsonb,$7,now(),now()
+       FROM guided_layout_capture_runs r
+       WHERE r.id=$3 AND r.user_id=$1 AND r.blog_id=$2
+         AND r.architecture_fingerprint=$5 AND r.status='active'
+         AND EXISTS (SELECT 1 FROM guided_layout_captures c
+           WHERE c.user_id=$1 AND c.blog_id=$2 AND c.capture_run_id=r.id
+             AND c.mission_id=$4 AND c.architecture_fingerprint=$5 AND c.status='ready')
+       ON CONFLICT(user_id,blog_id,capture_run_id,mission_id) DO UPDATE SET
+        architecture_fingerprint=EXCLUDED.architecture_fingerprint,evidence=EXCLUDED.evidence,
+        next_index=EXCLUDED.next_index,completed_at=now(),updated_at=now()
        RETURNING mission_id,architecture_fingerprint,evidence,next_index,completed_at,updated_at`,
-      [req.user.id, blogId, missionId, architectureFingerprint, JSON.stringify(evidence), nextIndex]
+      [req.user.id, blogId, runId, missionId, architectureFingerprint, JSON.stringify(evidence), nextIndex]
     );
+    if (!saved.rowCount) return res.status(409).json({ error: 'guided_capture_progress_requires_active_run_evidence' });
     return res.json({ progress: saved.rows[0] });
   } catch (error) {
     if (error?.code === '42P01') return res.status(503).json({ error: 'guided_capture_schema_pending' });
