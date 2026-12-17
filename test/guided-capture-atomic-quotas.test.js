@@ -55,6 +55,7 @@ test('capture instructions work with a phone as well as a tablet', () => {
   assert.match(theme, /neste dispositivo/);
   assert.match(theme, /@media\(max-height:520px\)[\s\S]*?min-height:44px/);
   assert.match(captureUi, /galeria do dispositivo/);
+  assert.match(captureUi, /tela ou aba do Blogger/);
   assert.doesNotMatch(captureUi, /galeria do tablet/);
 });
 
