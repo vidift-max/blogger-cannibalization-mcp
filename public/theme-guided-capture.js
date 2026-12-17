@@ -509,6 +509,9 @@ function init() {
               .then(response => response.ok ? response.json() : null);
             serverCaptureRunId = active?.run?.id || '';
             if (serverCaptureRunId) {
+              for (const saved of savedCaptures) {
+                await persistCapture({ ...saved, serverCaptureRunId });
+              }
               const remote = await fetch('/api/editorial/media/guided-captures?blogId=' + encodeURIComponent(blogId) +
                 '&captureRunId=' + encodeURIComponent(serverCaptureRunId), { credentials: 'same-origin', cache: 'no-store' })
                 .then(response => response.ok ? response.json() : null);
