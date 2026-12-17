@@ -50,6 +50,10 @@
 
 .guide-capture-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
 .guide-capture-gallery{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.guide-capture-item{display:flex;flex-direction:column;gap:6px;width:min(220px,100%);padding:8px;border:1px solid #d0d5dd;border-radius:9px;background:rgba(255,255,255,.96)}
+.guide-capture-item img{width:100%;height:120px;object-fit:contain}
+.guide-capture-focus{font-size:12px;font-weight:600}
+.guide-capture-item select{width:100%;min-height:44px;padding:8px;border:1px solid #98a2b3;border-radius:7px;background:#fff}
 .guide-capture-confirm{display:flex;gap:9px;align-items:flex-start;margin:14px 0;font-weight:600}
 .guide-capture-confirm input{width:20px;height:20px;flex:0 0 auto}
 .button[data-confirm-mission].is-ready{background:#15803d}
@@ -145,6 +149,7 @@
 </div>
 <p class="muted">Até 5 capturas recomendadas; 6 é o limite máximo por missão. As imagens são otimizadas para WebP quando o navegador oferece suporte.</p>
 <p><strong>Capturas desta missão: <span data-capture-count>0/6</span></strong></p>
+<p class="muted">Depois de cada imagem, indique o ponto principal mostrado nela. Assim, o relatório poderá aproximar a captura do Gadget ou da seção que precisa de atenção.</p>
 <div data-capture-list class="guide-capture-gallery" aria-label="Capturas desta missão"></div>
 <div data-visual-evidence class="visual-evidence" aria-label="Conferência visual da área"></div>
 <label class="guide-capture-confirm"><input type="checkbox" data-mission-confirm> Confirmo que terminei as capturas desta área.</label>
