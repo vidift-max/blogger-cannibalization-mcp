@@ -134,9 +134,9 @@ async function toWebP(blob) {
   const image = await decodeImage(blob);
   const width = image.width;
   const height = image.height;
-  if (!width || !height || width < 800 || height < 450) {
+  if (!width || !height || Math.max(width, height) < 800 || Math.min(width, height) < 360) {
     image.close?.();
-    throw new Error('A captura está pequena demais. Use uma captura de tela com pelo menos 800 × 450 pixels.');
+    throw new Error('A captura está pequena demais. Use uma imagem com pelo menos 800 pixels no lado maior e 360 pixels no lado menor, em qualquer orientação.');
   }
   const scale = Math.min(1, 1920 / width, 1920 / height);
   const canvas = document.createElement('canvas');
