@@ -194,7 +194,7 @@ function buildWrittenGuide(architecture, missions, category, captureSummary, evi
   sections.push('Categoria editorial: ' + (category || 'não confirmada'));
   sections.push('Base estrutural: ' + architecture.totalSections + ' seções e ' + architecture.totalWidgets + ' Gadgets identificados no XML.');
   sections.push('Capturas concluídas: ' + captureSummary + '.');
-  sections.push('As capturas originais de cada missão são exibidas junto das orientações correspondentes no relatório.');
+  sections.push('As capturas registradas de cada missão são exibidas junto das orientações correspondentes no relatório.');
   for (const mission of missions) {
     const widgets = mission.sections.flatMap(section => section.widgets || []);
     sections.push('');
