@@ -747,7 +747,7 @@ function init() {
     const xml = xmlInput?.value || htmlPaste?.value || '';
     if (xml && window.__selectedBloggerBlogId) loadArchitecture(xml, window.__selectedBloggerBlogId);
   });
-  window.addEventListener('pagehide', stopStream);
+  window.addEventListener('pagehide', () => { stopStream(); clearReportImageUrls(); });
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
