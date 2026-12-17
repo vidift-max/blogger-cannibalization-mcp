@@ -238,6 +238,21 @@ editorialMediaRouter.get('/guided-captures/readiness', currentUser, async (_req,
   }
 });
 
+editorialMediaRouter.post('/guided-captures/reconcile', currentUser, requireCsrf, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, private');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  const config = getEditorialPrivateCaptureStorageConfig();
+  if (!config) return res.status(503).json({ error: 'guided_capture_private_storage_not_configured' });
+  try {
+    const reconciled = await reconcileStaleCaptureReservations({ userId: req.user.id, config });
+    return res.json({ ok: true, reconciled });
+  } catch (error) {
+    if (error?.code === '42P01') return res.status(503).json({ error: 'guided_capture_schema_pending' });
+    console.error('[guided-capture-reconcile]', error?.code || 'reconcile_failed');
+    return res.status(503).json({ error: 'guided_capture_reconciliation_failed' });
+  }
+});
+
 editorialMediaRouter.get('/guided-captures', currentUser, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store, private');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
