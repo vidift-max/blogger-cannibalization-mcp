@@ -20,7 +20,7 @@ test('quota checks include active reservations under a cross-instance transactio
   assert.match(routes, /pg_advisory_xact_lock\(hashtextextended\(\$1::text, 7319052026\)\)/);
   assert.match(routes, /guided_layout_capture_reservations WHERE user_id=\$1/);
   assert.match(routes, /guided_layout_capture_reservations WHERE user_id=\$1 AND blog_id=\$2/);
-  assert.match(routes, /guided_layout_capture_reservations WHERE user_id=\$1 AND blog_id=\$2 AND mission_id=\$3/);
+  assert.match(routes, /guided_layout_capture_reservations WHERE user_id=\$1 AND blog_id=\$2 AND capture_run_id=\$4 AND mission_id=\$3/);
   assert.match(routes, /FOR UPDATE OF s,b/);
 });
 
