@@ -28,7 +28,7 @@ test('user can explicitly download or delete an individual saved capture', () =>
 });
 
 test('gallery discloses local storage and never uploads images without explicit consent', () => {
-  assert.match(html, /ficam guardadas neste navegador e neste tablet/);
+  assert.match(html, /ficam guardadas neste navegador e neste dispositivo/);
   assert.match(library, /não foram enviadas para um servidor/);
   assert.match(library, /centralButton\?\.addEventListener\('click', \(\) => syncLocalToCentral/);
   assert.match(library, /window\.confirm\('Enviar '/);
