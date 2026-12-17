@@ -303,6 +303,7 @@ editorialMediaRouter.post('/guided-captures', currentUser, requireCsrf, parseMed
   const objectKey = 'users/' + req.user.id + '/blogs/' + blogId + '/layout-captures/' + id + '.webp';
   let stored = false;
   let putAttempted = false;
+  let finalizeCommitAttempted = false;
   let reservationCreated = false;
   try {
     // Reconcile only this account's old, persisted reservations. Never list the
@@ -444,6 +445,7 @@ editorialMediaRouter.post('/guided-captures', currentUser, requireCsrf, parseMed
         'DELETE FROM guided_layout_capture_reservations WHERE upload_id=$1 AND user_id=$2',
         [id, req.user.id]
       );
+      finalizeCommitAttempted = true;
       await finalize.query('COMMIT');
       reservationCreated = false;
       inserted = result.rows[0];
@@ -455,6 +457,14 @@ editorialMediaRouter.post('/guided-captures', currentUser, requireCsrf, parseMed
     }
     return res.status(201).json({ capture: inserted });
   } catch (error) {
+    // A failed COMMIT response is ambiguous: PostgreSQL may have committed
+    // even if the connection was lost before the acknowledgement arrived.
+    // Preserve the object and reservation rather than deleting an object
+    // that may already belong to a committed capture.
+    if (finalizeCommitAttempted) {
+      console.error('[guided-capture-finalize] commit_outcome_ambiguous');
+      return res.status(503).json({ error: 'guided_capture_finalize_outcome_unknown' });
+    }
     let objectCleanupSucceeded = !putAttempted;
     if (stored) {
       try {
