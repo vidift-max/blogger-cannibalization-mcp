@@ -3,6 +3,7 @@ import { query } from './db.js';
 import { createEditorialMcpClientsStore } from './editorial-mcp-oauth-clients.js';
 import { createEditorialMcpTokenStore } from './editorial-mcp-oauth-tokens.js';
 import { createEditorialMcpConsentStore } from './editorial-mcp-oauth-consent.js';
+import { createPostgresRateLimiter } from './request-rate-limiter.js';
 
 const OAUTH_ERROR_STATUS = {
   invalid_request: 400,
@@ -26,11 +27,24 @@ function sendOAuthError(res, error, status) {
     .json({ error });
 }
 
-export function createEditorialMcpOAuthRouter({ resourceUrl = process.env.EDITORIAL_MCP_RESOURCE_URL, authenticateUser, requireCsrf } = {}) {
+export function createEditorialMcpOAuthRouter({ resourceUrl = process.env.EDITORIAL_MCP_RESOURCE_URL, authenticateUser, requireCsrf, rateLimitPool = null } = {}) {
   const router = Router();
   const clients = createEditorialMcpClientsStore({ query });
   const tokens = createEditorialMcpTokenStore({ query });
   const consent = createEditorialMcpConsentStore({ query });
+  const passThroughRateLimit = (_req, _res, next) => next();
+  const oauthUserRateLimit = rateLimitPool
+    ? createPostgresRateLimiter({
+        pool: rateLimitPool, scope: 'oauth:user', limit: 60,
+        identity: req => req.user?.id, errorCode: 'oauth_user_rate_limit_exceeded'
+      })
+    : passThroughRateLimit;
+  const oauthClientRateLimit = rateLimitPool
+    ? createPostgresRateLimiter({
+        pool: rateLimitPool, scope: 'oauth:client', limit: 120,
+        identity: req => req.body?.client_id, errorCode: 'oauth_client_rate_limit_exceeded'
+      })
+    : passThroughRateLimit;
 
   router.use(express.urlencoded({ extended: false, limit: '16kb' }));
   router.use((_req, res, next) => {
@@ -41,7 +55,7 @@ export function createEditorialMcpOAuthRouter({ resourceUrl = process.env.EDITOR
   });
 
   if (typeof authenticateUser === 'function' && typeof requireCsrf === 'function') {
-    router.get('/oauth/authorize', authenticateUser, async (req, res) => {
+    router.get('/oauth/authorize', authenticateUser, oauthUserRateLimit, async (req, res) => {
       try {
         const params = req.query || {};
         if (params.response_type !== 'code' || !resourceUrl || params.resource !== resourceUrl) {
@@ -108,7 +122,7 @@ document.getElementById('csrfToken').value=match?decodeURIComponent(match[1]):''
       }
     });
 
-    router.post('/oauth/authorize/approve', authenticateUser, requireCsrf, async (req, res) => {
+    router.post('/oauth/authorize/approve', authenticateUser, oauthUserRateLimit, requireCsrf, async (req, res) => {
       try {
         const approved = await consent.approveRequest({
           transaction: req.body?.transaction,
@@ -127,7 +141,7 @@ document.getElementById('csrfToken').value=match?decodeURIComponent(match[1]):''
       }
     });
 
-    router.get('/oauth/settings', authenticateUser, async (req, res) => {
+    router.get('/oauth/settings', authenticateUser, oauthUserRateLimit, async (req, res) => {
       try {
         const result = await query(
           `SELECT external_connections_enabled FROM editorial_mcp_user_settings WHERE user_id=$1 LIMIT 1`,
@@ -140,7 +154,7 @@ document.getElementById('csrfToken').value=match?decodeURIComponent(match[1]):''
       }
     });
 
-    router.post('/oauth/settings', authenticateUser, requireCsrf, async (req, res) => {
+    router.post('/oauth/settings', authenticateUser, oauthUserRateLimit, requireCsrf, async (req, res) => {
       try {
         if (typeof req.body?.enabled !== 'boolean') return sendOAuthError(res, 'invalid_request');
         const result = await query(
@@ -171,7 +185,7 @@ document.getElementById('csrfToken').value=match?decodeURIComponent(match[1]):''
       }
     });
 
-    router.get('/oauth/connections', authenticateUser, async (req, res) => {
+    router.get('/oauth/connections', authenticateUser, oauthUserRateLimit, async (req, res) => {
       try {
         const result = await query(
           `WITH token_activity AS (
@@ -198,7 +212,7 @@ document.getElementById('csrfToken').value=match?decodeURIComponent(match[1]):''
       }
     });
 
-    router.delete('/oauth/connections/:clientId', authenticateUser, requireCsrf, async (req, res) => {
+    router.delete('/oauth/connections/:clientId', authenticateUser, oauthUserRateLimit, requireCsrf, async (req, res) => {
       try {
         const clientId = String(req.params.clientId || '');
         const refresh = await query(
@@ -231,7 +245,7 @@ document.getElementById('csrfToken').value=match?decodeURIComponent(match[1]):''
     }
   });
 
-  router.post('/oauth/token', async (req, res) => {
+  router.post('/oauth/token', oauthClientRateLimit, async (req, res) => {
     try {
       if (req.get('authorization')) return sendOAuthError(res, 'invalid_client');
       const body = req.body || {};
@@ -267,7 +281,7 @@ document.getElementById('csrfToken').value=match?decodeURIComponent(match[1]):''
     }
   });
 
-  router.post('/oauth/revoke', async (req, res) => {
+  router.post('/oauth/revoke', oauthClientRateLimit, async (req, res) => {
     try {
       if (req.get('authorization')) return sendOAuthError(res, 'invalid_client');
       const body = req.body || {};
