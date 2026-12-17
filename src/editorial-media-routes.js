@@ -274,7 +274,7 @@ editorialMediaRouter.post('/guided-captures/runs', currentUser, requireCsrf, asy
   const fingerprint = String(req.body?.architectureFingerprint || '');
   const sourceRunId = String(req.body?.sourceCaptureRunId || '');
   const resumeRunId = String(req.body?.resumeRunId || '');
-  if (!/^[1-9]\\d*$/.test(blogId) || !/^[a-f0-9]{64}$/.test(fingerprint) ||
+  if (!/^[1-9]\d*$/.test(blogId) || !/^[a-f0-9]{64}$/.test(fingerprint) ||
       !UUID_PATTERN.test(sourceRunId) || (resumeRunId && !UUID_PATTERN.test(resumeRunId))) {
     return res.status(400).json({ error: 'guided_capture_run_invalid' });
   }
@@ -345,7 +345,7 @@ editorialMediaRouter.get('/guided-captures/runs/active', currentUser, async (req
   res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
   const blogId = String(req.query.blogId || '');
   const fingerprint = String(req.query.architectureFingerprint || '');
-  if (!/^[1-9]\\d*$/.test(blogId) || !/^[a-f0-9]{64}$/.test(fingerprint)) {
+  if (!/^[1-9]\d*$/.test(blogId) || !/^[a-f0-9]{64}$/.test(fingerprint)) {
     return res.status(400).json({ error: 'guided_capture_run_lookup_invalid' });
   }
   try {
@@ -368,7 +368,7 @@ editorialMediaRouter.get('/guided-captures/runs/active', currentUser, async (req
 editorialMediaRouter.get('/guided-captures/runs', currentUser, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store, private');
   const blogId = String(req.query.blogId || '');
-  if (!/^[1-9]\\d*$/.test(blogId)) return res.status(400).json({ error: 'editorial_media_blog_required' });
+  if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'editorial_media_blog_required' });
   try {
     if (!await selectedCaptureBlog(req.user.id, blogId)) return res.status(404).json({ error: 'editorial_media_blog_not_selected' });
     const runs = await pool.query(
@@ -390,7 +390,7 @@ editorialMediaRouter.get('/guided-captures', currentUser, async (req, res) => {
   res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
   const blogId = String(req.query.blogId || '');
   const runId = String(req.query.captureRunId || '');
-  if (!/^[1-9]\\d*$/.test(blogId) || !UUID_PATTERN.test(runId)) return res.status(400).json({ error: 'guided_capture_run_required' });
+  if (!/^[1-9]\d*$/.test(blogId) || !UUID_PATTERN.test(runId)) return res.status(400).json({ error: 'guided_capture_run_required' });
   try {
     if (!await selectedCaptureBlog(req.user.id, blogId)) return res.status(404).json({ error: 'editorial_media_blog_not_selected' });
     const run = await pool.query(
@@ -663,7 +663,7 @@ editorialMediaRouter.put('/guided-captures/progress', currentUser, requireCsrf, 
   const architectureFingerprint = String(req.body?.architectureFingerprint || '');
   const evidence = parseEvidence(req.body?.evidence);
   const nextIndex = Number(req.body?.nextIndex);
-  if (!/^[1-9]\\d*$/.test(blogId) || !UUID_PATTERN.test(runId) ||
+  if (!/^[1-9]\d*$/.test(blogId) || !UUID_PATTERN.test(runId) ||
       !/^[a-zA-Z0-9_-]{1,120}$/.test(missionId) || !/^[a-f0-9]{64}$/.test(architectureFingerprint) ||
       !evidence || !Object.keys(evidence).length || !Number.isInteger(nextIndex) || nextIndex < 1 || nextIndex > 30) {
     return res.status(400).json({ error: 'guided_capture_progress_invalid' });
