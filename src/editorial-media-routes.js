@@ -26,7 +26,7 @@ const decoder = async () => {
   }
 };
 
-const MAX_MULTIPART_FIELDS = 6;
+const MAX_MULTIPART_FIELDS = 7;
 const MAX_MULTIPART_FIELD_BYTES = 64 * 1024;
 
 const upload = multer({
