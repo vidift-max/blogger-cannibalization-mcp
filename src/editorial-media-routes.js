@@ -210,11 +210,13 @@ editorialMediaRouter.get('/guided-captures/readiness', currentUser, async (_req,
     const schema = await pool.query(
       `SELECT
         to_regclass(current_schema() || '.guided_layout_captures') IS NOT NULL AS captures_ready,
-        to_regclass(current_schema() || '.guided_layout_mission_progress') IS NOT NULL AS progress_ready`
+        to_regclass(current_schema() || '.guided_layout_mission_progress') IS NOT NULL AS progress_ready,
+        to_regclass(current_schema() || '.guided_layout_capture_reservations') IS NOT NULL AS reservations_ready`
     );
     const checks = {
       capturesSchema: schema.rows[0]?.captures_ready === true,
       progressSchema: schema.rows[0]?.progress_ready === true,
+      reservationSchema: schema.rows[0]?.reservations_ready === true,
       privateObjectStorage: Boolean(getEditorialPrivateCaptureStorageConfig())
     };
     return res.json({
@@ -223,6 +225,7 @@ editorialMediaRouter.get('/guided-captures/readiness', currentUser, async (_req,
       checks,
       blockers: [
         ...(!checks.capturesSchema || !checks.progressSchema ? ['migration_038_not_applied'] : []),
+        ...(!checks.reservationSchema ? ['migration_039_not_applied'] : []),
         ...(!checks.privateObjectStorage ? ['private_object_storage_not_configured'] : [])
       ],
       limits: { maxFileBytes: CAPTURE_MAX_BYTES, maxCapturesPerBlog: CAPTURE_MAX_PER_BLOG, maxBytesPerBlog: CAPTURE_MAX_BLOG_BYTES, maxBytesPerUser: CAPTURE_MAX_USER_BYTES }
@@ -325,6 +328,25 @@ editorialMediaRouter.post('/guided-captures', currentUser, requireCsrf, parseMed
       if (!selected.rowCount) {
         const error = new Error('guided_capture_blog_not_selected');
         error.code = 'GUIDED_CAPTURE_BLOG_NOT_SELECTED';
+        throw error;
+      }
+
+      const existing = await client.query(
+        `SELECT
+          EXISTS (SELECT 1 FROM guided_layout_captures
+                  WHERE user_id=$1 AND blog_id=$2 AND sha256=$3) AS duplicate_hash,
+          EXISTS (SELECT 1 FROM guided_layout_captures
+                  WHERE user_id=$1 AND blog_id=$2 AND mission_id=$4 AND capture_order=$5) AS order_conflict`,
+        [req.user.id, blogId, digest, missionId, order]
+      );
+      if (existing.rows[0]?.duplicate_hash) {
+        const error = new Error('guided_capture_duplicate');
+        error.code = 'GUIDED_CAPTURE_DUPLICATE';
+        throw error;
+      }
+      if (existing.rows[0]?.order_conflict) {
+        const error = new Error('guided_capture_order_conflict');
+        error.code = 'GUIDED_CAPTURE_ORDER_CONFLICT';
         throw error;
       }
 
@@ -456,6 +478,8 @@ editorialMediaRouter.post('/guided-captures', currentUser, requireCsrf, parseMed
     if (error?.code === 'GUIDED_CAPTURE_BLOG_NOT_SELECTED') return res.status(404).json({ error: 'editorial_media_blog_not_selected' });
     if (error?.code === 'GUIDED_CAPTURE_QUOTA_REACHED') return res.status(413).json({ error: 'guided_capture_storage_quota_reached' });
     if (error?.code === 'GUIDED_CAPTURE_MISSION_LIMIT') return res.status(409).json({ error: 'guided_capture_mission_limit_reached' });
+    if (error?.code === 'GUIDED_CAPTURE_DUPLICATE') return res.status(409).json({ error: 'guided_capture_duplicate' });
+    if (error?.code === 'GUIDED_CAPTURE_ORDER_CONFLICT') return res.status(409).json({ error: 'guided_capture_order_conflict' });
     if (error?.code === 'GUIDED_CAPTURE_RESERVATION_MISSING') return res.status(503).json({ error: 'guided_capture_reservation_missing' });
     if (error?.code === '23505' && ['guided_layout_capture_reservations_no_duplicate_hash','guided_layout_captures_no_duplicate_hash'].includes(error?.constraint)) {
       return res.status(409).json({ error: 'guided_capture_duplicate' });
