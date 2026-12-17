@@ -274,8 +274,10 @@ editorialMediaRouter.post('/guided-captures/runs', currentUser, requireCsrf, asy
     );
     const active = await pool.query(
       `SELECT id,blog_id,architecture_fingerprint,status,created_at,updated_at,completed_at
-       FROM guided_layout_capture_runs WHERE user_id=$1 AND blog_id=$2 AND source_capture_run_id=$3 LIMIT 1`,
-      [req.user.id, blogId, sourceRunId]
+       FROM guided_layout_capture_runs WHERE user_id=$1 AND blog_id=$2
+         AND (source_capture_run_id=$3 OR (architecture_fingerprint=$4 AND status='active'))
+       ORDER BY (source_capture_run_id=$3) DESC,created_at DESC LIMIT 1`,
+      [req.user.id, blogId, sourceRunId, fingerprint]
     );
     if (!active.rowCount) return res.status(409).json({ error: 'guided_capture_run_conflict' });
     return res.json({ run: active.rows[0], alreadyCompleted: active.rows[0].status === 'completed' });
