@@ -7,6 +7,7 @@ import { readFile } from 'node:fs/promises';
 const migration = await readFile(new URL('../db/migrations/040_distributed_request_rate_limits.sql', import.meta.url), 'utf8');
 const indexSource = await readFile(new URL('../src/index.js', import.meta.url), 'utf8');
 const exportSource = await readFile(new URL('../src/data-export.js', import.meta.url), 'utf8');
+const oauthRoutesSource = await readFile(new URL('../src/editorial-mcp-oauth-routes.js', import.meta.url), 'utf8');
 const testHashIdentity = value => createHash('sha256').update(String(value)).digest('hex');
 
 function makeResponse() {
@@ -138,6 +139,11 @@ test('MCP enforces shared IP, user, client and grant quotas after grant authenti
 
 test('OAuth has a shared IP quota and operational buckets are excluded from user exports', () => {
   assert.match(indexSource, /scope: 'oauth:ip', limit: 30/);
+  assert.match(indexSource, /rateLimitPool: pool/);
+  assert.match(oauthRoutesSource, /scope: 'oauth:user', limit: 60/);
+  assert.match(oauthRoutesSource, /scope: 'oauth:client', limit: 120/);
+  assert.match(oauthRoutesSource, /router\.post\('\/oauth\/token', oauthClientRateLimit/);
+  assert.match(oauthRoutesSource, /router\.get\('\/oauth\/settings', authenticateUser, oauthUserRateLimit/);
   assert.match(exportSource, /'request_rate_limit_buckets'/);
 });
 
