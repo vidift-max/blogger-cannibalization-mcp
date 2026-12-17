@@ -32,7 +32,8 @@ test('Express mounts the OAuth bearer gate before the selected-blog MCP handler'
   const source = await read('../src/index.js');
   assert.ok(source.includes('createEditorialMcpBearerAuth'));
   assert.ok(source.includes('validateAccessToken: args => editorialMcpTokenStore.validateAccessToken(args)'));
-  assert.ok(source.includes("app.post('/mcp', editorialMcpBearerAuth, handleOAuthEditorialMcp)"));
+  assert.ok(source.includes("app.post('/mcp', editorialMcpBearerAuth, editorialMcpUserRateLimit,"));
+  assert.ok(source.includes('editorialMcpClientRateLimit, editorialMcpGrantRateLimit, handleOAuthEditorialMcp)'));
   assert.ok(!source.includes("app.post('/mcp', handleEditorialMcp)"));
 });
 
