@@ -14,6 +14,8 @@ test('capture-run endpoints accept ordinary numeric Blogger blog IDs', () => {
   assert.equal(routes.includes(String.raw`^[1-9]\\d*$`), false);
   assert.equal(routes.includes(String.raw`^[1-9]\d*$`), true);
 });
+
+test('central Layout inspection runs are created or resumed only for the authenticated owner and selected blog', () => {
   assert.match(routes, /post\('\/guided-captures\/runs', currentUser, requireCsrf/);
   assert.match(routes, /get\('\/guided-captures\/runs\/active', currentUser/);
   assert.match(routes, /selectedCaptureBlog\(req\.user\.id, blogId\)/);
