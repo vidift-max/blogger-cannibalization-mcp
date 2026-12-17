@@ -86,18 +86,6 @@ test('migration binds runs, captures, reservations and progress to the same user
   assert.match(migration, /guided_layout_capture_run_required/);
   assert.match(migration, /WHERE capture_run_id IS NOT NULL/);
 });
-).length - 1, 0);
-  assert.equal(routes.split('^[1-9]\\d*
-  assert.match(routes, /post\('\/guided-captures\/runs', currentUser, requireCsrf/);
-  assert.match(routes, /get\('\/guided-captures\/runs\/active', currentUser/);
-  assert.match(routes, /selectedCaptureBlog\(req\.user\.id, blogId\)/);
-  assert.match(routes, /const resumeRunId = String\(req\.body\?\.resumeRunId \|\| ''\)/);
-  assert.match(routes, /WHERE id=\$1 AND user_id=\$2 AND blog_id=\$3 AND architecture_fingerprint=\$4/);
-  assert.match(routes, /guided_capture_run_active_elsewhere_requires_resume/);
-  assert.match(migration, /guided_layout_capture_runs_one_active_fingerprint/);
-  assert.match(routes, /source_capture_run_id=\$3/);
-  assert.match(routes, /alreadyCompleted: selectedRun\.rows\[0\]\.status === 'completed'/);
-});
 
 test('central gallery requires a run ID and never includes legacy or other-run captures', () => {
   assert.match(routes, /const runId = String\(req\.query\.captureRunId \|\| ''\)/);
