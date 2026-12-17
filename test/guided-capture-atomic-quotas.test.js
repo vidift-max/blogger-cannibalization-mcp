@@ -57,3 +57,12 @@ test('capture instructions work with a phone as well as a tablet', () => {
   assert.match(captureUi, /galeria do dispositivo/);
   assert.doesNotMatch(captureUi, /galeria do tablet/);
 });
+
+test('quota accounting includes captures while their private objects are being deleted', () => {
+  const start = routes.indexOf('const quota = await client.query(');
+  const end = routes.indexOf('const q = quota.rows[0];', start);
+  assert.ok(start >= 0 && end > start);
+  const quotaSql = routes.slice(start, end);
+  assert.match(quotaSql, /FROM guided_layout_captures WHERE user_id=\$1\)/);
+  assert.doesNotMatch(quotaSql, /guided_layout_captures[^\n]*status='ready'/);
+});
