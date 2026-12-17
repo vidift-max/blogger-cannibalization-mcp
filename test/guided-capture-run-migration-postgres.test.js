@@ -1,0 +1,132 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import pg from 'pg';
+
+const databaseUrl = process.env.LEGACY_RESTORE_TEST_DATABASE_URL;
+const migration = await readFile(new URL('../db/migrations/041_guided_layout_capture_runs.sql', import.meta.url), 'utf8');
+
+test('migration 041 isolates capture runs, preserves legacy rows and rejects new null-run writes', {
+  skip: !databaseUrl && 'LEGACY_RESTORE_TEST_DATABASE_URL is not configured'
+}, async () => {
+  const { Pool } = pg;
+  const pool = new Pool({ connectionString: databaseUrl, max: 1 });
+  const schema = 'layout_run_' + randomUUID().replaceAll('-', '');
+  const client = await pool.connect();
+  const runA = randomUUID();
+  const runB = randomUUID();
+  const otherRun = randomUUID();
+  const fingerprintA = 'a'.repeat(64);
+  const fingerprintB = 'b'.repeat(64);
+  try {
+    await client.query(`CREATE SCHEMA "${schema}"`);
+    await client.query(`SET search_path TO "${schema}"`);
+    await client.query('CREATE TABLE app_users (id BIGINT PRIMARY KEY)');
+    await client.query('CREATE TABLE blogs (id BIGINT NOT NULL, user_id BIGINT NOT NULL, UNIQUE(id,user_id))');
+    await client.query(`
+      CREATE TABLE guided_layout_captures (
+        id UUID PRIMARY KEY, user_id BIGINT NOT NULL, blog_id BIGINT NOT NULL,
+        mission_id TEXT NOT NULL, capture_order INTEGER NOT NULL, sha256 CHAR(64) NOT NULL,
+        architecture_fingerprint CHAR(64) NOT NULL, status TEXT NOT NULL DEFAULT 'ready',
+        CONSTRAINT guided_layout_captures_no_duplicate_hash UNIQUE(user_id,blog_id,sha256),
+        CONSTRAINT guided_layout_captures_mission_order_unique UNIQUE(user_id,blog_id,mission_id,capture_order)
+      )
+    `);
+    await client.query(`
+      CREATE TABLE guided_layout_capture_reservations (
+        upload_id UUID PRIMARY KEY, user_id BIGINT NOT NULL, blog_id BIGINT NOT NULL,
+        mission_id TEXT NOT NULL, capture_order INTEGER NOT NULL, sha256 CHAR(64) NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        CONSTRAINT guided_layout_capture_reservations_no_duplicate_hash UNIQUE(user_id,blog_id,sha256),
+        CONSTRAINT guided_layout_capture_reservations_mission_order_unique UNIQUE(user_id,blog_id,mission_id,capture_order)
+      )
+    `);
+    await client.query('INSERT INTO app_users(id) VALUES (7),(8)');
+    await client.query('INSERT INTO blogs(id,user_id) VALUES (12,7),(22,8)');
+    await client.query(
+      `INSERT INTO guided_layout_captures
+       (id,user_id,blog_id,mission_id,capture_order,sha256,architecture_fingerprint)
+       VALUES ($1,7,12,'header',1,$2,$3)`,
+      [randomUUID(), '1'.repeat(64), fingerprintA]
+    );
+
+    await client.query(migration);
+
+    const legacy = await client.query('SELECT count(*)::int AS n FROM guided_layout_captures WHERE capture_run_id IS NULL');
+    assert.equal(legacy.rows[0].n, 1);
+    await assert.rejects(
+      client.query(
+        `INSERT INTO guided_layout_captures
+         (id,user_id,blog_id,mission_id,capture_order,sha256,architecture_fingerprint)
+         VALUES ($1,7,12,'footer',1,$2,$3)`,
+        [randomUUID(), '2'.repeat(64), fingerprintA]
+      ),
+      error => error.code === '23514' && error.constraint === 'guided_layout_capture_run_required'
+    );
+    await assert.rejects(
+      client.query(
+        `INSERT INTO guided_layout_capture_reservations
+         (upload_id,user_id,blog_id,mission_id,capture_order,sha256)
+         VALUES ($1,7,12,'header',2,$2)`,
+        [randomUUID(), '3'.repeat(64)]
+      ),
+      error => error.code === '23514' && error.constraint === 'guided_layout_capture_run_required'
+    );
+
+    await client.query(
+      `INSERT INTO guided_layout_capture_runs(id,user_id,blog_id,architecture_fingerprint,source_capture_run_id)
+       VALUES ($1,7,12,$2,$3),($4,7,12,$5,$6),($7,8,22,$2,$8)`,
+      [runA, fingerprintA, randomUUID(), runB, fingerprintB, randomUUID(), otherRun, randomUUID()]
+    );
+    await client.query(
+      `INSERT INTO guided_layout_captures
+       (id,user_id,blog_id,mission_id,capture_order,sha256,architecture_fingerprint,capture_run_id)
+       VALUES ($1,7,12,'header',1,$2,$3,$4)`,
+      [randomUUID(), '4'.repeat(64), fingerprintA, runA]
+    );
+    await assert.rejects(
+      client.query(
+        `INSERT INTO guided_layout_captures
+         (id,user_id,blog_id,mission_id,capture_order,sha256,architecture_fingerprint,capture_run_id)
+         VALUES ($1,7,12,'header',2,$2,$3,$4)`,
+        [randomUUID(), '4'.repeat(64), fingerprintA, runA]
+      ),
+      error => error.code === '23505'
+    );
+    await client.query(
+      `INSERT INTO guided_layout_captures
+       (id,user_id,blog_id,mission_id,capture_order,sha256,architecture_fingerprint,capture_run_id)
+       VALUES ($1,7,12,'header',1,$2,$3,$4)`,
+      [randomUUID(), '4'.repeat(64), fingerprintB, runB]
+    );
+    await assert.rejects(
+      client.query(
+        `INSERT INTO guided_layout_captures
+         (id,user_id,blog_id,mission_id,capture_order,sha256,architecture_fingerprint,capture_run_id)
+         VALUES ($1,7,12,'footer',1,$2,$3,$4)`,
+        [randomUUID(), '5'.repeat(64), fingerprintA, otherRun]
+      ),
+      error => error.code === '23503'
+    );
+    await client.query(
+      `INSERT INTO guided_layout_capture_run_progress
+       (user_id,blog_id,capture_run_id,mission_id,architecture_fingerprint)
+       VALUES (7,12,$1,'header',$2)`,
+      [runA, fingerprintA]
+    );
+    await assert.rejects(
+      client.query(
+        `INSERT INTO guided_layout_capture_run_progress
+         (user_id,blog_id,capture_run_id,mission_id,architecture_fingerprint)
+         VALUES (7,12,$1,'footer',$2)`,
+        [otherRun, fingerprintA]
+      ),
+      error => error.code === '23503'
+    );
+  } finally {
+    try { await client.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`); } catch {}
+    client.release();
+    await pool.end();
+  }
+});
