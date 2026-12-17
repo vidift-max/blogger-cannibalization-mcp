@@ -729,7 +729,8 @@ editorialMediaRouter.delete('/guided-captures/:captureId', currentUser, requireC
   res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
   const id = String(req.params.captureId || '');
-  if (!UUID_PATTERN.test(id)) return res.status(400).json({ error: 'guided_capture_id_invalid' });
+  const runId = String(req.query.captureRunId || '');
+  if (!UUID_PATTERN.test(id) || !UUID_PATTERN.test(runId)) return res.status(400).json({ error: 'guided_capture_run_required' });
   const config = getEditorialPrivateCaptureStorageConfig();
   if (!config) return res.status(503).json({ error: 'guided_capture_private_storage_not_configured' });
   let objectKey;
@@ -745,10 +746,10 @@ editorialMediaRouter.delete('/guided-captures/:captureId', currentUser, requireC
     if (!found.rowCount) return res.status(404).json({ error: 'guided_capture_not_found' });
     objectKey = found.rows[0].object_key;
     blogId = found.rows[0].blog_id;
-    await pool.query(`UPDATE guided_layout_captures SET status='deleting' WHERE id=$1 AND user_id=$2`, [id, req.user.id]);
+    await pool.query(`UPDATE guided_layout_captures SET status='deleting' WHERE id=$1 AND user_id=$2 AND capture_run_id=$3`, [id, req.user.id, runId]);
     await deleteEditorialMediaObject({ config, objectKey });
     objectDeleted = true;
-    await pool.query('DELETE FROM guided_layout_captures WHERE id=$1 AND user_id=$2', [id, req.user.id]);
+    await pool.query('DELETE FROM guided_layout_captures WHERE id=$1 AND user_id=$2 AND capture_run_id=$3', [id, req.user.id, runId]);
     // Restart this blog's guided review so a deleted screenshot cannot leave
     // a mission marked complete without its evidence.
     await pool.query('DELETE FROM guided_layout_capture_run_progress WHERE user_id=$1 AND blog_id=$2 AND capture_run_id=$3', [req.user.id, blogId, runId]);
@@ -756,7 +757,7 @@ editorialMediaRouter.delete('/guided-captures/:captureId', currentUser, requireC
   } catch (error) {
     if (!objectDeleted && id) {
       try {
-        await pool.query(`UPDATE guided_layout_captures SET status='ready' WHERE id=$1 AND user_id=$2 AND status='deleting'`, [id, req.user.id]);
+        await pool.query(`UPDATE guided_layout_captures SET status='ready' WHERE id=$1 AND user_id=$2 AND capture_run_id=$3 AND status='deleting'`, [id, req.user.id, runId]);
       } catch {}
     }
     console.error('[guided-capture-delete]', error?.code || 'delete_failed');
