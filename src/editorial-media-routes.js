@@ -298,8 +298,9 @@ editorialMediaRouter.post('/guided-captures/runs', currentUser, requireCsrf, asy
       selectedRun = await pool.query(
         `SELECT id,blog_id,architecture_fingerprint,status,created_at,updated_at,completed_at
          FROM guided_layout_capture_runs
-         WHERE user_id=$1 AND blog_id=$2 AND source_capture_run_id=$3 LIMIT 1`,
-        [req.user.id, blogId, sourceRunId]
+         WHERE user_id=$1 AND blog_id=$2 AND source_capture_run_id=$3
+           AND architecture_fingerprint=$4 LIMIT 1`,
+        [req.user.id, blogId, sourceRunId, fingerprint]
       );
     }
     if (!selectedRun.rowCount) {
@@ -328,6 +329,8 @@ editorialMediaRouter.post('/guided-captures/runs/:runId/complete', currentUser, 
            WHERE c.capture_run_id=r.id AND c.user_id=r.user_id AND c.blog_id=r.blog_id AND c.status='ready')
          AND NOT EXISTS (SELECT 1 FROM guided_layout_capture_reservations x
            WHERE x.capture_run_id=r.id AND x.user_id=r.user_id AND x.blog_id=r.blog_id)
+         AND EXISTS (SELECT 1 FROM editorial_selected_blogs s
+           WHERE s.user_id=r.user_id AND s.blog_id=r.blog_id)
        RETURNING r.id,r.blog_id,r.architecture_fingerprint,r.status,r.completed_at`,
       [runId, req.user.id]
     );
