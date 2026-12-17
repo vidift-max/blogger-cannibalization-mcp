@@ -462,6 +462,7 @@ function init() {
       missions = makeMissions(architecture);
       architectureKey = await architectureFingerprint(architecture);
       missionIndex = 0;
+      serverCaptureRunId = '';
       pending = [];
       evidenceByMission = {};
       seenDigests = new Set();
@@ -513,6 +514,10 @@ function init() {
             let started = startedResponse.ok ? await startedResponse.json() : null;
             if (started?.alreadyCompleted) {
               captureRunId = createCaptureRunId();
+              missionIndex = 0;
+              evidenceByMission = {};
+              seenDigests = new Set();
+              recoveredLocalProgress = false;
               await persistCapture({
                 id: 'active-run:' + blogId, kind: 'active-run', blogId, captureRunId, architectureKey,
                 status: 'active', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
