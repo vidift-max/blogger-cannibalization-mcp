@@ -46,7 +46,7 @@ test('capture validation accepts portrait and landscape mobile screenshots with 
 
 test('correction report displays each mission original screenshots before its matching instructions', () => {
   assert.match(capture, /const finishMissions = async/);
-  assert.match(capture, /readApprovedCaptures\(blogId\)/);
+  assert.match(capture, /readApprovedCaptures\(blogId, captureRunId\)/);
   assert.match(capture, /item\.architectureFingerprint === architectureKey/);
   assert.match(capture, /item\.missionId === mission\.id/);
   assert.match(capture, /createElement\('img'\)/);
@@ -85,8 +85,8 @@ test('screen indicator is a thin orange frame without shadow or dark overlay', (
 });
 
 test('approved mission progress and image fingerprints can be restored after reopening the page', () => {
-  assert.match(capture, /readCaptureProgress\(blogId\)/);
-  assert.match(capture, /readApprovedCaptures\(blogId\)/);
+  assert.match(capture, /readCaptureProgress\(blogId, captureRunId\)/);
+  assert.match(capture, /readApprovedCaptures\(blogId, captureRunId\)/);
   assert.match(capture, /architectureFingerprint\(architecture\)/);
   assert.match(capture, /savedProgress\?\.architectureKey === architectureKey/);
   assert.match(capture, /nextIndex: missionIndex \+ 1/);
