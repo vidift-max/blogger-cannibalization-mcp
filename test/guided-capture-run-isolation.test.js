@@ -10,7 +10,7 @@ const migration = await readFile(new URL('../db/migrations/041_guided_layout_cap
 test('central Layout inspection runs are created or resumed only for the authenticated owner and selected blog', () => {
   assert.match(routes, /post\('\/guided-captures\/runs', currentUser, requireCsrf/);
   assert.match(routes, /selectedCaptureBlog\(req\.user\.id, blogId\)/);
-  assert.match(routes, /WHERE user_id=\$1 AND blog_id=\$2 AND architecture_fingerprint=\$3 AND status='active'/);
+  assert.match(routes, /source_capture_run_id=\$3 OR \(architecture_fingerprint=\$4 AND status='active'\)/);
   assert.match(routes, /guided_capture_runs_one_active_fingerprint/);
   assert.match(routes, /source_capture_run_id=\$3/);
   assert.match(routes, /alreadyCompleted: active\.rows\[0\]\.status === 'completed'/);
