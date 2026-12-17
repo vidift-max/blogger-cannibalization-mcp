@@ -53,6 +53,16 @@ test('correction report displays each mission original screenshots before its ma
   assert.match(html, /\.layout-report-instructions/);
 });
 
+test('each screenshot can be associated with the section or Gadget it focuses on', () => {
+  assert.match(capture, /focusOptionsForMission/);
+  assert.match(capture, /Ponto principal desta imagem/);
+  assert.match(capture, /item\.focusId = select\.value/);
+  assert.match(capture, /item\.focusTitle = selected\?\.title \|\| mission\.title/);
+  assert.match(capture, /foco: ' \+ \(item\.focusTitle \|\| mission\.title\)/);
+  assert.match(html, /indique o ponto principal mostrado nela/);
+  assert.match(html, /guide-capture-item select/);
+});
+
 test('screen indicator is a thin orange frame without shadow or dark overlay', () => {
   assert.match(html, /#guidedCaptureFrame\{position:fixed;inset:0;border:3px solid #f59e0b/);
   assert.match(html, /#guidedLayoutCapture\{[^}]*background:transparent;[^}]*box-shadow:none/s);
