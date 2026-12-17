@@ -53,8 +53,8 @@ test('central capture client creates a server run, sends its ID, completes it an
 });
 
 test('migration binds runs, captures, reservations and progress to the same user and blog', () => {
-  assert.match(migration, /UNIQUE \(id,user_id,blog_id\)/);
-  assert.match(migration, /FOREIGN KEY \(capture_run_id,user_id,blog_id\)/);
+  assert.match(migration, /UNIQUE \(id,\s*user_id,\s*blog_id\)/);
+  assert.match(migration, /FOREIGN KEY \(capture_run_id,\s*user_id,\s*blog_id\)/);
   assert.match(migration, /guided_layout_capture_run_progress/);
   assert.match(migration, /source_capture_run_id UUID/);
   assert.match(migration, /guided_layout_capture_runs_source_run_unique/);
