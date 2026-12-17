@@ -6,6 +6,9 @@ const routes = await readFile(new URL('../src/editorial-media-routes.js', import
 const library = await readFile(new URL('../public/theme-guided-capture-library.js', import.meta.url), 'utf8');
 const captureUi = await readFile(new URL('../public/theme-guided-capture.js', import.meta.url), 'utf8');
 const migration = await readFile(new URL('../db/migrations/041_guided_layout_capture_runs.sql', import.meta.url), 'utf8');
+const deleteRouteStart = routes.indexOf("editorialMediaRouter.delete('/guided-captures/:captureId'");
+const deleteRouteEnd = routes.indexOf("editorialMediaRouter.delete('/assets/:assetId'", deleteRouteStart);
+const deleteRoute = routes.slice(deleteRouteStart, deleteRouteEnd);
 
 test('central Layout inspection runs are created or resumed only for the authenticated owner and selected blog', () => {
   assert.match(routes, /post\('\/guided-captures\/runs', currentUser, requireCsrf/);
@@ -35,6 +38,10 @@ test('uploads require an active owner-blog-fingerprint run and persist its ID in
 });
 
 test('mission progress, content reads and deletion are scoped to the same run', () => {
+  assert.match(deleteRoute, /const runId = String\(req\.query\.captureRunId \|\| ''\)/);
+  assert.match(deleteRoute, /capture_run_id=\$3/);
+  assert.match(deleteRoute, /DELETE FROM guided_layout_captures WHERE id=\$1 AND user_id=\$2 AND capture_run_id=\$3/);
+
   assert.match(routes, /INSERT INTO guided_layout_capture_run_progress/);
   assert.match(routes, /c\.capture_run_id=\$3 AND c\.status='ready'/);
   assert.match(routes, /DELETE FROM guided_layout_capture_run_progress WHERE user_id=\$1 AND blog_id=\$2 AND capture_run_id=\$3/);
