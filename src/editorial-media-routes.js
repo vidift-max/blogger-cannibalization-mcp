@@ -321,6 +321,31 @@ editorialMediaRouter.post('/guided-captures/runs/:runId/complete', currentUser, 
   }
 });
 
+editorialMediaRouter.get('/guided-captures/runs/active', currentUser, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, private');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  const blogId = String(req.query.blogId || '');
+  const fingerprint = String(req.query.architectureFingerprint || '');
+  if (!/^[1-9]\\d*$/.test(blogId) || !/^[a-f0-9]{64}$/.test(fingerprint)) {
+    return res.status(400).json({ error: 'guided_capture_run_lookup_invalid' });
+  }
+  try {
+    if (!await selectedCaptureBlog(req.user.id, blogId)) return res.status(404).json({ error: 'editorial_media_blog_not_selected' });
+    const active = await pool.query(
+      `SELECT id,blog_id,architecture_fingerprint,status,created_at,updated_at
+       FROM guided_layout_capture_runs
+       WHERE user_id=$1 AND blog_id=$2 AND architecture_fingerprint=$3 AND status='active'
+       ORDER BY created_at DESC LIMIT 1`,
+      [req.user.id, blogId, fingerprint]
+    );
+    return res.json({ run: active.rows[0] || null });
+  } catch (error) {
+    if (error?.code === '42P01') return res.status(503).json({ error: 'guided_capture_run_schema_pending' });
+    console.error('[guided-capture-run-active]', error?.code || 'active_run_lookup_failed');
+    return res.status(503).json({ error: 'guided_capture_run_lookup_failed' });
+  }
+});
+
 editorialMediaRouter.get('/guided-captures/runs', currentUser, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store, private');
   const blogId = String(req.query.blogId || '');
