@@ -302,6 +302,7 @@ editorialMediaRouter.post('/guided-captures', currentUser, requireCsrf, parseMed
   const id = randomUUID();
   const objectKey = 'users/' + req.user.id + '/blogs/' + blogId + '/layout-captures/' + id + '.webp';
   let stored = false;
+  let putAttempted = false;
   let reservationCreated = false;
   try {
     // Reconcile only this account's old, persisted reservations. Never list the
@@ -394,6 +395,7 @@ editorialMediaRouter.post('/guided-captures', currentUser, requireCsrf, parseMed
       client.release();
     }
 
+    putAttempted = true;
     await putPrivateEditorialCaptureObject({ config, objectKey, contentType: 'image/webp', body: image.buffer });
     stored = true;
 
@@ -453,7 +455,7 @@ editorialMediaRouter.post('/guided-captures', currentUser, requireCsrf, parseMed
     }
     return res.status(201).json({ capture: inserted });
   } catch (error) {
-    let objectCleanupSucceeded = !stored;
+    let objectCleanupSucceeded = !putAttempted;
     if (stored) {
       try {
         await deleteEditorialMediaObject({ config, objectKey });
