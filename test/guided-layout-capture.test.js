@@ -38,6 +38,12 @@ test('capture images are checked, deduplicated and optimized to WebP before pers
   assert.match(capture, /persistCapture/);
 });
 
+test('capture validation accepts portrait and landscape mobile screenshots with minimum readable dimensions', () => {
+  assert.match(capture, /Math\.max\(width, height\) < 800/);
+  assert.match(capture, /Math\.min\(width, height\) < 360/);
+  assert.match(capture, /800 pixels no lado maior e 360 pixels no lado menor, em qualquer orientação/);
+});
+
 test('correction report displays each mission original screenshots before its matching instructions', () => {
   assert.match(capture, /const finishMissions = async/);
   assert.match(capture, /readApprovedCaptures\(blogId\)/);
