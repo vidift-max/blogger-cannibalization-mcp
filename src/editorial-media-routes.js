@@ -294,6 +294,8 @@ editorialMediaRouter.post('/guided-captures/runs/:runId/complete', currentUser, 
     const completed = await pool.query(
       `UPDATE guided_layout_capture_runs r SET status='completed',completed_at=now(),updated_at=now()
        WHERE r.id=$1 AND r.user_id=$2 AND r.status='active'
+         AND EXISTS (SELECT 1 FROM guided_layout_captures c
+           WHERE c.capture_run_id=r.id AND c.user_id=r.user_id AND c.blog_id=r.blog_id AND c.status='ready')
          AND NOT EXISTS (SELECT 1 FROM guided_layout_capture_reservations x
            WHERE x.capture_run_id=r.id AND x.user_id=r.user_id AND x.blog_id=r.blog_id)
        RETURNING r.id,r.blog_id,r.architecture_fingerprint,r.status,r.completed_at`,
