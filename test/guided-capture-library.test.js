@@ -23,7 +23,7 @@ test('user can explicitly download or delete an individual saved capture', () =>
   assert.match(library, /download\.download =/);
   assert.match(library, /Baixar imagem/);
   assert.match(library, /Excluir captura/);
-  assert.match(library, /objectStore\(STORE\)\.delete\(id\)/);
+  assert.match(library, /store\.delete\(id\)/);
   assert.match(library, /window\.confirm\(/);
 });
 
@@ -41,7 +41,7 @@ test('gallery can initialize the IndexedDB object store without depending on cap
 });
 
 test('deleting a capture also invalidates the saved mission progress', () => {
-  assert.match(library, /deleteCapture\(id, blogId\)/);
-  assert.match(library, /delete\('progress:' \+ blogId\)/);
+  assert.match(library, /deleteCapture\(id, blogId, captureRunId\)/);
+  assert.match(library, /progress:' \+ blogId \+ ':' \+ captureRunId/);
   assert.match(library, /O progresso das missões será reiniciado/);
 });
