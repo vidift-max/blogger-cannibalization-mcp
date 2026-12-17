@@ -377,14 +377,15 @@ function init() {
     if (mission.role === 'overview') {
       return mission.sections.map(section => ({ id: section.id, title: section.name || section.id }));
     }
-    const widgets = mission.sections.flatMap(section => (section.widgets || []).map(widget => ({
-      id: widget.id,
-      title: widget.title || widget.id
-    })));
-    return widgets.length ? widgets : mission.sections.map(section => ({
+    const sectionOptions = mission.sections.map(section => ({
       id: section.id,
       title: section.name || section.id
     }));
+    const widgetOptions = mission.sections.flatMap(section => (section.widgets || []).map(widget => ({
+      id: widget.id,
+      title: widget.title || widget.id
+    })));
+    return [...sectionOptions, ...widgetOptions];
   };
   const renderPendingGallery = mission => {
     gallery.replaceChildren();
