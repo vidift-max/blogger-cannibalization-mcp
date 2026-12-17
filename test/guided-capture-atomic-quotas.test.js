@@ -53,6 +53,7 @@ test('central readiness fails closed until reservation migration is present', ()
 
 test('capture instructions work with a phone as well as a tablet', () => {
   assert.match(theme, /neste dispositivo/);
+  assert.match(theme, /@media\(max-height:520px\)[\s\S]*?min-height:44px/);
   assert.match(captureUi, /galeria do dispositivo/);
   assert.doesNotMatch(captureUi, /galeria do tablet/);
 });
