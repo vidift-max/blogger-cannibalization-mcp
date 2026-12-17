@@ -148,6 +148,10 @@ function validateJsonlLine(line, ids, table) {
       keyFields.some(field => !validKey(field, row[field]))) {
     throw new Error(`export_jsonl_invalid_primary_key:${table}`);
   }
+  if (table === 'guided_layout_capture_runs' && row.source_capture_run_id != null &&
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(row.source_capture_run_id))) {
+    throw new Error('export_jsonl_invalid_source_capture_run_id');
+  }
   const key = keyFields.map(field => String(row[field])).join(':');
   if (ids.has(key)) throw new Error(`export_jsonl_duplicate_primary_key:${table}`);
   ids.add(key);
