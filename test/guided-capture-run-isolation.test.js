@@ -214,3 +214,15 @@ test('migration binds runs, captures, reservations and progress to the same user
   assert.match(migration, /guided_layout_capture_run_required/);
   assert.match(migration, /WHERE capture_run_id IS NOT NULL/);
 });
+
+test('capture deletion persists a retryable tombstone and resets run progress before object removal', () => {
+  assert.match(deleteRoute, /status IN \('ready','deleting'\)/);
+  assert.match(deleteRoute, /await client\.query\('BEGIN'\)/);
+  assert.match(deleteRoute, /FOR UPDATE OF c/);
+  assert.match(deleteRoute, /UPDATE guided_layout_captures SET status='deleting'/);
+  assert.match(deleteRoute, /DELETE FROM guided_layout_capture_run_progress/);
+  assert.ok(deleteRoute.indexOf('DELETE FROM guided_layout_capture_run_progress') < deleteRoute.indexOf("await client.query('COMMIT')"));
+  assert.ok(deleteRoute.indexOf("await client.query('COMMIT')") < deleteRoute.indexOf('await deleteEditorialMediaObject'));
+  assert.match(deleteRoute, /guided_capture_delete_retry_required/);
+  assert.doesNotMatch(deleteRoute, /SET status='ready'/);
+});
