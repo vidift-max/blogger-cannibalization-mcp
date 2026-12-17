@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const routes = await readFile(new URL('../src/editorial-media-routes.js', import.meta.url), 'utf8');
+const library = await readFile(new URL('../public/theme-guided-capture-library.js', import.meta.url), 'utf8');
+const migration = await readFile(new URL('../db/migrations/041_guided_layout_capture_runs.sql', import.meta.url), 'utf8');
+
+test('central Layout inspection runs are created or resumed only for the authenticated owner and selected blog', () => {
+  assert.match(routes, /post\('\/guided-captures\/runs', currentUser, requireCsrf/);
+  assert.match(routes, /selectedCaptureBlog\(req\.user\.id, blogId\)/);
+  assert.match(routes, /WHERE user_id=\$1 AND blog_id=\$2 AND architecture_fingerprint=\$3 AND status='active'/);
+  assert.match(routes, /guided_capture_runs_one_active_fingerprint/);
+});
+
+test('central gallery requires a run ID and never includes legacy or other-run captures', () => {
+  assert.match(routes, /const runId = String\(req\.query\.captureRunId \|\| ''\)/);
+  assert.match(routes, /capture_run_id=\$3 AND status='ready'/);
+  assert.match(routes, /FROM guided_layout_capture_run_progress WHERE user_id=\$1 AND blog_id=\$2 AND capture_run_id=\$3/);
+  assert.match(routes, /guided_capture_run_required/);
+});
+
+test('uploads require an active owner-blog-fingerprint run and persist its ID in reservation and capture', () => {
+  assert.match(routes, /const captureRunId = String\(req\.body\?\.captureRunId \|\| ''\)/);
+  assert.match(routes, /WHERE id=\$1 AND user_id=\$2 AND blog_id=\$3 AND architecture_fingerprint=\$4 AND status='active'/);
+  assert.match(routes, /architecture_fingerprint,capture_run_id\)/);
+  assert.match(routes, /saved\.architecture_fingerprint, saved\.capture_run_id/);
+  assert.match(routes, /capture_run_id=\$6 AND sha256=\$3/);
+});
+
+test('mission progress, content reads and deletion are scoped to the same run', () => {
+  assert.match(routes, /INSERT INTO guided_layout_capture_run_progress/);
+  assert.match(routes, /c\.capture_run_id=\$3 AND c\.status='ready'/);
+  assert.match(routes, /DELETE FROM guided_layout_capture_run_progress WHERE user_id=\$1 AND blog_id=\$2 AND capture_run_id=\$3/);
+});
+
+test('central capture client creates a server run, sends its ID, completes it and loads isolated history', () => {
+  assert.match(library, /guided-captures\/runs/);
+  assert.match(library, /form\.append\('captureRunId', serverRunId\)/);
+  assert.match(library, /captureRunId: serverRunId/);
+  assert.match(library, /guided-captures\/runs\/'.*\/complete/);
+  assert.match(library, /captureRunId=' \+ encodeURIComponent\(run\.id\)/);
+});
+
+test('migration binds runs, captures, reservations and progress to the same user and blog', () => {
+  assert.match(migration, /UNIQUE \(id,user_id,blog_id\)/);
+  assert.match(migration, /FOREIGN KEY \(capture_run_id,user_id,blog_id\)/);
+  assert.match(migration, /guided_layout_capture_run_progress/);
+  assert.match(migration, /WHERE capture_run_id IS NOT NULL/);
+});
