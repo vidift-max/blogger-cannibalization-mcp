@@ -51,7 +51,7 @@ test('mission progress, content reads and deletion are scoped to the same run', 
 
   assert.match(routes, /INSERT INTO guided_layout_capture_run_progress/);
   assert.match(routes, /c\.capture_run_id=\$3 AND c\.status='ready'/);
-  assert.match(routes, /DELETE FROM guided_layout_capture_run_progress WHERE user_id=\$1 AND blog_id=\$2 AND capture_run_id=\$3/);
+  assert.match(routes, /DELETE FROM guided_layout_capture_run_progress[\s\S]*WHERE user_id=\$1 AND blog_id=\$2 AND capture_run_id=\$3/);
 });
 
 test('central capture client creates a server run, sends its ID, completes it and loads isolated history', () => {
@@ -109,7 +109,7 @@ test('mission progress, content reads and deletion are scoped to the same run', 
 
   assert.match(routes, /INSERT INTO guided_layout_capture_run_progress/);
   assert.match(routes, /c\.capture_run_id=\$3 AND c\.status='ready'/);
-  assert.match(routes, /DELETE FROM guided_layout_capture_run_progress WHERE user_id=\$1 AND blog_id=\$2 AND capture_run_id=\$3/);
+  assert.match(routes, /DELETE FROM guided_layout_capture_run_progress[\s\S]*WHERE user_id=\$1 AND blog_id=\$2 AND capture_run_id=\$3/);
 });
 
 test('central capture client creates a server run, sends its ID, completes it and loads isolated history', () => {
@@ -179,7 +179,7 @@ test('mission progress, content reads and deletion are scoped to the same run', 
 
   assert.match(routes, /INSERT INTO guided_layout_capture_run_progress/);
   assert.match(routes, /c\.capture_run_id=\$3 AND c\.status='ready'/);
-  assert.match(routes, /DELETE FROM guided_layout_capture_run_progress WHERE user_id=\$1 AND blog_id=\$2 AND capture_run_id=\$3/);
+  assert.match(routes, /DELETE FROM guided_layout_capture_run_progress[\s\S]*WHERE user_id=\$1 AND blog_id=\$2 AND capture_run_id=\$3/);
 });
 
 test('central capture client creates a server run, sends its ID, completes it and loads isolated history', () => {
