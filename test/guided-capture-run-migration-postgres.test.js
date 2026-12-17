@@ -87,6 +87,23 @@ test('migration 041 isolates capture runs, preserves legacy rows and rejects new
     );
     await assert.rejects(
       client.query(
+        `INSERT INTO guided_layout_capture_runs(id,user_id,blog_id,architecture_fingerprint,source_capture_run_id)
+         VALUES ($1,7,12,$2,$3)`,
+        [randomUUID(), fingerprintA, randomUUID()]
+      ),
+      error => error.code === '23505'
+    );
+    await client.query(
+      `UPDATE guided_layout_capture_runs SET status='completed',completed_at=now() WHERE id=$1`,
+      [runA]
+    );
+    await client.query(
+      `INSERT INTO guided_layout_capture_runs(id,user_id,blog_id,architecture_fingerprint,source_capture_run_id)
+       VALUES ($1,7,12,$2,$3)`,
+      [randomUUID(), fingerprintA, randomUUID()]
+    );
+    await assert.rejects(
+      client.query(
         `INSERT INTO guided_layout_captures
          (id,user_id,blog_id,mission_id,capture_order,sha256,architecture_fingerprint,capture_run_id)
          VALUES ($1,7,12,'header',2,$2,$3,$4)`,
