@@ -652,7 +652,7 @@ function init() {
     clearReportImageUrls();
     const message = document.createElement('p');
     message.className = 'notice';
-    message.textContent = 'Todas as missões foram confirmadas. Em cada área, confira primeiro a captura original e depois as orientações correspondentes. As alterações continuam sendo feitas manualmente no Blogger.';
+    message.textContent = 'Todas as missões foram confirmadas. Em cada ponto, confira a captura registrada e, logo abaixo, as orientações correspondentes. As alterações continuam sendo feitas manualmente no Blogger.';
     writtenReport.append(message);
 
     let approvedCaptures = [];
@@ -679,36 +679,75 @@ function init() {
       const missionCaptures = reportCaptures.filter(item => item.missionId === mission.id);
       if (missionCaptures.length) {
         missionsWithImages++;
+        const focusGroups = new Map();
         for (const item of missionCaptures) {
-          const figure = document.createElement('figure');
-          figure.className = 'layout-report-capture';
-          const image = document.createElement('img');
-          const url = URL.createObjectURL(item.blob);
-          reportImageUrls.push(url);
-          image.src = url;
-          image.alt = 'Captura registrada na missão ' + mission.title + ', imagem ' + item.order;
-          image.loading = 'lazy';
-          image.decoding = 'async';
-          const caption = document.createElement('figcaption');
-          caption.textContent = 'Captura registrada nesta missão · foco: ' + (item.focusTitle || mission.title) +
-            ' · imagem ' + item.order + ' · ' + (item.width || '?') + ' × ' + (item.height || '?') + ' · ' +
-            Math.round((item.size || item.blob.size) / 1024) + ' KB';
-          figure.append(image, caption);
-          card.append(figure);
-          displayedImages++;
+          const key = item.focusId || '__whole_mission__';
+          if (!focusGroups.has(key)) focusGroups.set(key, []);
+          focusGroups.get(key).push(item);
+        }
+
+        for (const [focusId, focusedCaptures] of focusGroups) {
+          const first = focusedCaptures[0];
+          const focusTitle = first.focusTitle || mission.title;
+          const focusBlock = document.createElement('section');
+          focusBlock.className = 'layout-report-focus';
+          const focusHeading = document.createElement('h5');
+          focusHeading.textContent = 'Ponto analisado: ' + focusTitle;
+          focusBlock.append(focusHeading);
+
+          const focusedWidget = focusId === '__whole_mission__' ? null :
+            mission.sections.flatMap(section => (section.widgets || []).map(widget => ({ section, widget })))
+              .find(entry => String(entry.widget.id) === String(focusId));
+          const focusedSection = focusId === '__whole_mission__' ? null :
+            mission.sections.find(section => String(section.id) === String(focusId));
+          let focusedMission = mission;
+          if (focusedWidget) {
+            focusedMission = {
+              ...mission,
+              title: focusTitle,
+              sections: [{ ...focusedWidget.section, widgets: [focusedWidget.widget] }]
+            };
+          } else if (focusedSection) {
+            focusedMission = { ...mission, title: focusTitle, sections: [focusedSection] };
+          }
+
+          for (const item of focusedCaptures) {
+            const figure = document.createElement('figure');
+            figure.className = 'layout-report-capture';
+            const image = document.createElement('img');
+            const url = URL.createObjectURL(item.blob);
+            reportImageUrls.push(url);
+            image.src = url;
+            image.alt = 'Captura registrada na missão ' + mission.title + ', foco ' + focusTitle + ', imagem ' + item.order;
+            image.loading = 'lazy';
+            image.decoding = 'async';
+            const caption = document.createElement('figcaption');
+            caption.textContent = 'Captura registrada nesta missão · foco: ' + focusTitle +
+              ' · imagem ' + item.order + ' · ' + (item.width || '?') + ' × ' + (item.height || '?') + ' · ' +
+              Math.round((item.size || item.blob.size) / 1024) + ' KB';
+            figure.append(image, caption);
+            focusBlock.append(figure);
+            displayedImages++;
+          }
+
+          const guide = buildWrittenGuide(architecture, [focusedMission], category, summary, evidenceByMission);
+          const instructions = document.createElement('pre');
+          instructions.className = 'layout-report-instructions';
+          instructions.textContent = guide;
+          focusBlock.append(instructions);
+          card.append(focusBlock);
         }
       } else {
         const missing = document.createElement('p');
         missing.className = 'layout-report-evidence-missing';
         missing.textContent = 'A captura registrada desta missão não foi encontrada neste navegador. As recomendações abaixo não devem ser interpretadas como confirmação visual automática.';
         card.append(missing);
+        const guide = buildWrittenGuide(architecture, [mission], category, summary, evidenceByMission);
+        const instructions = document.createElement('pre');
+        instructions.className = 'layout-report-instructions';
+        instructions.textContent = guide;
+        card.append(instructions);
       }
-
-      const guide = buildWrittenGuide(architecture, [mission], category, summary, evidenceByMission);
-      const instructions = document.createElement('pre');
-      instructions.className = 'layout-report-instructions';
-      instructions.textContent = guide;
-      card.append(instructions);
       writtenReport.append(card);
     }
 
