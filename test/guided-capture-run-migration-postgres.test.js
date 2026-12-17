@@ -37,6 +37,7 @@ test('migration 041 isolates capture runs, preserves legacy rows and rejects new
       CREATE TABLE guided_layout_capture_reservations (
         upload_id UUID PRIMARY KEY, user_id BIGINT NOT NULL, blog_id BIGINT NOT NULL,
         mission_id TEXT NOT NULL, capture_order INTEGER NOT NULL, sha256 CHAR(64) NOT NULL,
+        architecture_fingerprint CHAR(64) NOT NULL,
         created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
         CONSTRAINT guided_layout_capture_reservations_no_duplicate_hash UNIQUE(user_id,blog_id,sha256),
         CONSTRAINT guided_layout_capture_reservations_mission_order_unique UNIQUE(user_id,blog_id,mission_id,capture_order)
@@ -134,6 +135,21 @@ test('migration 041 isolates capture runs, preserves legacy rows and rejects new
         [randomUUID(), '5'.repeat(64), fingerprintA, otherRun]
       ),
       error => error.code === '23503'
+    );
+    await client.query(
+      `INSERT INTO guided_layout_capture_reservations
+       (upload_id,user_id,blog_id,mission_id,capture_order,sha256,architecture_fingerprint,capture_run_id)
+       VALUES ($1,7,12,'footer',1,$2,$3,$4)`,
+      [randomUUID(), '7'.repeat(64), fingerprintA, runA]
+    );
+    await assert.rejects(
+      client.query(
+        `INSERT INTO guided_layout_capture_reservations
+         (upload_id,user_id,blog_id,mission_id,capture_order,sha256,architecture_fingerprint,capture_run_id)
+         VALUES ($1,7,12,'footer',2,$2,$3,$4)`,
+        [randomUUID(), '8'.repeat(64), fingerprintB, runA]
+      ),
+      error => error.code === '23514' && error.constraint === 'guided_layout_capture_run_fingerprint_mismatch'
     );
     await client.query(
       `INSERT INTO guided_layout_capture_run_progress
