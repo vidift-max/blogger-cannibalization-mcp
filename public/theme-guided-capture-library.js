@@ -199,7 +199,7 @@ async function syncLocalToCentral(root, blogId, status, button) {
     }
     const groups = new Map();
     for (const item of eligible) {
-      const key = item.captureRunId + ':' + item.architectureFingerprint;
+      const key = item.captureRunId + ':' + item.architectureFingerprint + ':' + (item.serverCaptureRunId || 'new');
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(item);
     }
@@ -211,7 +211,7 @@ async function syncLocalToCentral(root, blogId, status, button) {
       const fingerprint = items[0].architectureFingerprint;
       const started = await apiJson('/api/editorial/media/guided-captures/runs', {
         method: 'POST',
-        body: JSON.stringify({ blogId: String(blogId), architectureFingerprint: fingerprint, sourceCaptureRunId: items[0].captureRunId })
+        body: JSON.stringify({ blogId: String(blogId), architectureFingerprint: fingerprint, sourceCaptureRunId: items[0].captureRunId, resumeRunId: items[0].serverCaptureRunId || undefined })
       });
       const serverRunId = started.run.id;
       if (started.alreadyCompleted) { sent += items.length; continue; }
@@ -253,7 +253,9 @@ async function syncLocalToCentral(root, blogId, status, button) {
     status.textContent = sent + ' captura(s) sincronizada(s) em ' + groups.size + ' rodada(s) na galeria central privada.';
     await loadCentralGallery(root, blogId, status);
   } catch (error) {
-    status.textContent = 'Não foi possível sincronizar as capturas: ' + error.message + '. As cópias locais não foram apagadas.';
+    status.textContent = /active_elsewhere_requires_resume/.test(error.message)
+      ? 'Existe outra inspeção central ativa para este tema. Reabra o Layout e retome a inspeção indicada antes de sincronizar. Suas capturas locais continuam preservadas.'
+      : 'Não foi possível sincronizar as capturas: ' + error.message + '. As cópias locais não foram apagadas.';
   } finally {
     button.disabled = false;
   }
