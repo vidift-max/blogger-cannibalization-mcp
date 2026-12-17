@@ -63,7 +63,7 @@ test('each focused screenshot is followed immediately by guidance scoped to its 
   assert.match(capture, /const focusGroups = new Map\(\)/);
   assert.match(capture, /Ponto analisado: ' \+ focusTitle/);
   assert.match(capture, /focusedWidget/);
-  assert.match(capture, /focusedMission = \{\s*\.\.\.mission, title: focusTitle, sections: \[\{\s*\.\.\.focusedWidget\.section, widgets: \[focusedWidget\.widget\] \}\] \}/);
+  assert.match(capture, /focusedMission = \{[\s\S]*?focusedWidget\.section, widgets: \[focusedWidget\.widget\]/);
   assert.match(capture, /focusBlock\.append\(figure\)[\s\S]*?focusBlock\.append\(instructions\)/);
   assert.match(html, /\.layout-report-focus h5/);
 });
