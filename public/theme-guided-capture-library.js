@@ -211,9 +211,10 @@ async function syncLocalToCentral(root, blogId, status, button) {
       const fingerprint = items[0].architectureFingerprint;
       const started = await apiJson('/api/editorial/media/guided-captures/runs', {
         method: 'POST',
-        body: JSON.stringify({ blogId: String(blogId), architectureFingerprint: fingerprint })
+        body: JSON.stringify({ blogId: String(blogId), architectureFingerprint: fingerprint, sourceCaptureRunId: items[0].captureRunId })
       });
       const serverRunId = started.run.id;
+      if (started.alreadyCompleted) { sent += items.length; continue; }
       const progressByMission = new Map();
       for (const item of items) {
         const form = new FormData();
