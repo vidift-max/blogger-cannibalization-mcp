@@ -25,6 +25,8 @@ test('capture finalization promotes the reservation and cleanup preserves recove
   assert.match(routes, /INSERT INTO guided_layout_captures/);
   assert.match(routes, /DELETE FROM guided_layout_capture_reservations WHERE upload_id=\$1 AND user_id=\$2/);
   assert.match(routes, /orphan_object_cleanup_failed/);
+  assert.match(routes, /putAttempted = true/);
+  assert.match(routes, /let objectCleanupSucceeded = !putAttempted/);
   assert.match(routes, /Keep the durable reservation/);
 });
 
