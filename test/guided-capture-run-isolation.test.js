@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 
 const routes = await readFile(new URL('../src/editorial-media-routes.js', import.meta.url), 'utf8');
 const library = await readFile(new URL('../public/theme-guided-capture-library.js', import.meta.url), 'utf8');
+const captureUi = await readFile(new URL('../public/theme-guided-capture.js', import.meta.url), 'utf8');
 const migration = await readFile(new URL('../db/migrations/041_guided_layout_capture_runs.sql', import.meta.url), 'utf8');
 
 test('central Layout inspection runs are created or resumed only for the authenticated owner and selected blog', () => {
@@ -42,6 +43,9 @@ test('central capture client creates a server run, sends its ID, completes it an
   assert.match(library, /captureRunId: serverRunId/);
   assert.match(library, /sourceCaptureRunId: items\[0\]\.captureRunId/);
   assert.match(library, /if \(started\.alreadyCompleted\)/);
+  assert.match(captureUi, /sourceCaptureRunId/);
+  assert.match(captureUi, /serverCaptureRunId = started\?\.run\?\.id/);
+  assert.match(captureUi, /captureRunId=' \+ encodeURIComponent\(serverCaptureRunId\)/);
   assert.match(library, /guided-captures\/runs\/'.*\/complete/);
   assert.match(library, /captureRunId=' \+ encodeURIComponent\(run\.id\)/);
 });
