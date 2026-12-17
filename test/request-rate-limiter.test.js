@@ -128,6 +128,7 @@ test('migration provides a shared atomic minute bucket keyed by hashed identity'
 
 test('MCP enforces shared IP, user, client and grant quotas after grant authentication', () => {
   assert.match(indexSource, /scope: 'mcp:ip'/);
+  assert.ok(indexSource.includes("req.originalUrl?.split('?')[0] === '/mcp/health'"));
   assert.match(indexSource, /scope: 'mcp:user', limit: 120/);
   assert.match(indexSource, /scope: 'mcp:client', limit: 300/);
   assert.match(indexSource, /scope: 'mcp:grant', limit: 60/);
