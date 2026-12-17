@@ -652,11 +652,11 @@ function init() {
           const url = URL.createObjectURL(item.blob);
           reportImageUrls.push(url);
           image.src = url;
-          image.alt = 'Captura original da missão ' + mission.title + ', imagem ' + item.order;
+          image.alt = 'Captura registrada na missão ' + mission.title + ', imagem ' + item.order;
           image.loading = 'lazy';
           image.decoding = 'async';
           const caption = document.createElement('figcaption');
-          caption.textContent = 'Captura original desta missão · imagem ' + item.order + ' · ' +
+          caption.textContent = 'Captura registrada nesta missão · imagem ' + item.order + ' · '
             (item.width || '?') + ' × ' + (item.height || '?') + ' · ' +
             Math.round((item.size || item.blob.size) / 1024) + ' KB';
           figure.append(image, caption);
@@ -666,7 +666,7 @@ function init() {
       } else {
         const missing = document.createElement('p');
         missing.className = 'layout-report-evidence-missing';
-        missing.textContent = 'A captura original desta missão não foi encontrada neste navegador. As recomendações abaixo não devem ser interpretadas como confirmação visual automática.';
+        missing.textContent = 'A captura registrada desta missão não foi encontrada neste navegador. As recomendações abaixo não devem ser interpretadas como confirmação visual automática.';
         card.append(missing);
       }
 
@@ -685,7 +685,7 @@ function init() {
         (captureReadFailed ? 'Não foi possível ler a galeria local. ' : '') +
         'Algumas imagens originais não estão disponíveis neste navegador; confira os avisos de cada área antes de considerar o relatório completo.';
     } else {
-      reportStatus.textContent = 'Todas as missões foram confirmadas. O relatório exibe ' + displayedImages + ' captura(s) original(is), agrupadas por área e seguidas das orientações correspondentes. A conferência visual continua sendo manual.';
+      reportStatus.textContent = 'Todas as missões foram confirmadas. O relatório exibe ' + displayedImages + ' captura(s) registrada(s), agrupadas por área e seguidas das orientações correspondentes. A conferência visual continua sendo manual.';
     }
     report.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
