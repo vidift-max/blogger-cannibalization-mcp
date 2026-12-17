@@ -96,7 +96,8 @@ test('approved mission progress and image fingerprints can be restored after reo
 
 test('new Layout inspections isolate captures and progress by a unique run ID', () => {
   assert.match(capture, /let captureRunId = ''/);
-  assert.match(capture, /captureRunId = crypto\.randomUUID\(\)/);
+  assert.match(capture, /captureRunId = createCaptureRunId\(\)/);
+  assert.match(capture, /crypto\.getRandomValues/);
   assert.match(capture, /id: 'active-run:' \+ blogId/);
   assert.match(capture, /dbActiveRun\?\.status === 'active'/);
   assert.match(capture, /dbActiveRun\?\.architectureKey === architectureKey/);
