@@ -144,8 +144,6 @@ test('migration binds runs, captures, reservations and progress to the same user
   assert.match(migration, /guided_layout_capture_run_required/);
   assert.match(migration, /WHERE capture_run_id IS NOT NULL/);
 });
-).length - 1, 5);
-});
 
 test('central Layout inspection runs are created or resumed only for the authenticated owner and selected blog', () => {
   assert.match(routes, /post\('\/guided-captures\/runs', currentUser, requireCsrf/);
