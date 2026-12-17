@@ -44,7 +44,7 @@ test('correction report displays each mission original screenshots before its ma
   assert.match(capture, /item\.architectureFingerprint === architectureKey/);
   assert.match(capture, /item\.missionId === mission\.id/);
   assert.match(capture, /createElement\('img'\)/);
-  assert.match(capture, /Captura original desta missão/);
+  assert.match(capture, /Captura registrada nesta missão/);
   assert.match(capture, /buildWrittenGuide\(architecture, \[mission\]/);
   assert.match(capture, /layout-report-evidence-missing/);
   assert.match(html, /id="guidedLayoutReport"/);
