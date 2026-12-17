@@ -263,22 +263,22 @@ editorialMediaRouter.post('/guided-captures/runs', currentUser, requireCsrf, asy
   res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
   const blogId = String(req.body?.blogId || '');
   const fingerprint = String(req.body?.architectureFingerprint || '');
-  if (!/^[1-9]\\d*$/.test(blogId) || !/^[a-f0-9]{64}$/.test(fingerprint)) return res.status(400).json({ error: 'guided_capture_run_invalid' });
+  const sourceRunId = String(req.body?.sourceCaptureRunId || '');
+  if (!/^[1-9]\\d*$/.test(blogId) || !/^[a-f0-9]{64}$/.test(fingerprint) || !UUID_PATTERN.test(sourceRunId)) return res.status(400).json({ error: 'guided_capture_run_invalid' });
   try {
     if (!await selectedCaptureBlog(req.user.id, blogId)) return res.status(404).json({ error: 'editorial_media_blog_not_selected' });
     await pool.query(
-      `INSERT INTO guided_layout_capture_runs (id,user_id,blog_id,architecture_fingerprint,status)
-       VALUES ($1,$2,$3,$4,'active') ON CONFLICT DO NOTHING`,
-      [randomUUID(), req.user.id, blogId, fingerprint]
+      `INSERT INTO guided_layout_capture_runs (id,user_id,blog_id,architecture_fingerprint,source_capture_run_id,status)
+       VALUES ($1,$2,$3,$4,$5,'active') ON CONFLICT DO NOTHING`,
+      [randomUUID(), req.user.id, blogId, fingerprint, sourceRunId]
     );
     const active = await pool.query(
-      `SELECT id,blog_id,architecture_fingerprint,status,created_at,updated_at
-       FROM guided_layout_capture_runs WHERE user_id=$1 AND blog_id=$2
-         AND architecture_fingerprint=$3 AND status='active' ORDER BY created_at DESC LIMIT 1`,
-      [req.user.id, blogId, fingerprint]
+      `SELECT id,blog_id,architecture_fingerprint,status,created_at,updated_at,completed_at
+       FROM guided_layout_capture_runs WHERE user_id=$1 AND blog_id=$2 AND source_capture_run_id=$3 LIMIT 1`,
+      [req.user.id, blogId, sourceRunId]
     );
     if (!active.rowCount) return res.status(409).json({ error: 'guided_capture_run_conflict' });
-    return res.json({ run: active.rows[0] });
+    return res.json({ run: active.rows[0], alreadyCompleted: active.rows[0].status === 'completed' });
   } catch (error) {
     if (error?.code === '42P01') return res.status(503).json({ error: 'guided_capture_run_schema_pending' });
     console.error('[guided-capture-run-start]', error?.code || 'run_start_failed');
