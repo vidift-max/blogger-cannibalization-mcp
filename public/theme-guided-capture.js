@@ -296,6 +296,7 @@ function init() {
   let architecture = null;
   let architectureKey = '';
   let captureRunId = '';
+  let serverCaptureRunId = '';
   let missions = [];
   let missionIndex = 0;
   let pending = [];
@@ -501,14 +502,37 @@ function init() {
         try {
           const readiness = await fetch('/api/editorial/media/guided-captures/readiness', { credentials: 'same-origin', cache: 'no-store' }).then(response => response.ok ? response.json() : null);
           if (readiness?.ready) {
-            const remote = await fetch('/api/editorial/media/guided-captures?blogId=' + encodeURIComponent(blogId), { credentials: 'same-origin', cache: 'no-store' }).then(response => response.ok ? response.json() : null);
-            if (remote?.mode === 'central_private') {
-              for (const capture of remote.captures || []) if (capture.capture_run_id === captureRunId) seenDigests.add(capture.sha256);
-              const matching = (remote.progress || []).filter(item => item.architecture_fingerprint === architectureKey && item.capture_run_id === captureRunId);
-              if (matching.length) {
-                missionIndex = Math.max(missionIndex, ...matching.map(item => Number(item.next_index) || 0));
-                for (const item of matching) evidenceByMission[item.mission_id] = item.evidence || {};
-                recoveredCentralProgress = matching.some(item => Number(item.next_index) > 0);
+            const csrf = document.cookie.split('; ').find(value => value.startsWith('csrf='));
+            const csrfToken = csrf ? decodeURIComponent(csrf.slice(5)) : '';
+            const startRun = async sourceCaptureRunId => fetch('/api/editorial/media/guided-captures/runs', {
+              method: 'POST', credentials: 'same-origin', cache: 'no-store',
+              headers: { 'content-type': 'application/json', 'x-csrf-token': csrfToken },
+              body: JSON.stringify({ blogId, architectureFingerprint: architectureKey, sourceCaptureRunId })
+            });
+            let startedResponse = await startRun(captureRunId);
+            let started = startedResponse.ok ? await startedResponse.json() : null;
+            if (started?.alreadyCompleted) {
+              captureRunId = createCaptureRunId();
+              await persistCapture({
+                id: 'active-run:' + blogId, kind: 'active-run', blogId, captureRunId, architectureKey,
+                status: 'active', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
+              });
+              startedResponse = await startRun(captureRunId);
+              started = startedResponse.ok ? await startedResponse.json() : null;
+            }
+            serverCaptureRunId = started?.run?.id || '';
+            if (serverCaptureRunId) {
+              const remote = await fetch('/api/editorial/media/guided-captures?blogId=' + encodeURIComponent(blogId) +
+                '&captureRunId=' + encodeURIComponent(serverCaptureRunId), { credentials: 'same-origin', cache: 'no-store' })
+                .then(response => response.ok ? response.json() : null);
+              if (remote?.mode === 'central_private') {
+                for (const capture of remote.captures || []) if (capture.capture_run_id === serverCaptureRunId) seenDigests.add(capture.sha256);
+                const matching = (remote.progress || []).filter(item => item.architecture_fingerprint === architectureKey);
+                if (matching.length) {
+                  missionIndex = Math.max(missionIndex, ...matching.map(item => Number(item.next_index) || 0));
+                  for (const item of matching) evidenceByMission[item.mission_id] = item.evidence || {};
+                  recoveredCentralProgress = matching.some(item => Number(item.next_index) > 0);
+                }
               }
             }
           }
