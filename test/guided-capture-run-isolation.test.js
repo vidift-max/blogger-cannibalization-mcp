@@ -52,5 +52,8 @@ test('migration binds runs, captures, reservations and progress to the same user
   assert.match(migration, /guided_layout_capture_run_progress/);
   assert.match(migration, /source_capture_run_id UUID/);
   assert.match(migration, /guided_layout_capture_runs_source_run_unique/);
+  assert.match(migration, /enforce_guided_layout_capture_run_required/);
+  assert.match(migration, /BEFORE INSERT OR UPDATE OF capture_run_id/);
+  assert.match(migration, /guided_layout_capture_run_required/);
   assert.match(migration, /WHERE capture_run_id IS NOT NULL/);
 });
