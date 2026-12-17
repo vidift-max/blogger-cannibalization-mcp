@@ -59,6 +59,15 @@ test('correction report displays each mission original screenshots before its ma
   assert.match(html, /\.layout-report-instructions/);
 });
 
+test('each focused screenshot is followed immediately by guidance scoped to its section or Gadget', () => {
+  assert.match(capture, /const focusGroups = new Map\(\)/);
+  assert.match(capture, /Ponto analisado: ' \+ focusTitle/);
+  assert.match(capture, /focusedWidget/);
+  assert.match(capture, /focusedMission = \{\.\.\.mission, title: focusTitle, sections: \[\{ \.\.\.focusedWidget\.section, widgets: \[focusedWidget\.widget\] \}\] \}/);
+  assert.match(capture, /focusBlock\.append\(figure\)[\s\S]*?focusBlock\.append\(instructions\)/);
+  assert.match(html, /\.layout-report-focus h5/);
+});
+
 test('each screenshot can be associated with the section or Gadget it focuses on', () => {
   assert.match(capture, /focusOptionsForMission/);
   assert.match(capture, /Ponto principal desta imagem/);
