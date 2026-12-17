@@ -38,13 +38,19 @@ test('capture images are checked, deduplicated and optimized to WebP before pers
   assert.match(capture, /persistCapture/);
 });
 
-test('correction report is generated automatically and contains text only', () => {
-  assert.match(capture, /finishMissions\(\)/);
-  assert.match(capture, /buildWrittenGuide\(/);
-  assert.match(capture, /Todas as capturas foram concluídas/);
-  assert.doesNotMatch(capture, /createElement\(['"]img['"]\).*report/i);
+test('correction report displays each mission original screenshots before its matching instructions', () => {
+  assert.match(capture, /const finishMissions = async/);
+  assert.match(capture, /readApprovedCaptures\(blogId\)/);
+  assert.match(capture, /item\.architectureFingerprint === architectureKey/);
+  assert.match(capture, /item\.missionId === mission\.id/);
+  assert.match(capture, /createElement\('img'\)/);
+  assert.match(capture, /Captura original desta missão/);
+  assert.match(capture, /buildWrittenGuide\(architecture, \[mission\]/);
+  assert.match(capture, /layout-report-evidence-missing/);
   assert.match(html, /id="guidedLayoutReport"/);
-  assert.match(html, /Não serão exibidas imagens ilustrativas ou miniaturas nesta seção/);
+  assert.match(html, /capturas originais feitas na missão correspondente/);
+  assert.match(html, /\.layout-report-capture img/);
+  assert.match(html, /\.layout-report-instructions/);
 });
 
 test('screen indicator is a thin orange frame without shadow or dark overlay', () => {
