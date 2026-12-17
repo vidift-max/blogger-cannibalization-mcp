@@ -573,6 +573,7 @@ function init() {
         id: captureRunId + ':' + missions[missionIndex].id + ':' + (pending.length + 1) + ':' + Date.now(),
         blogId,
         captureRunId,
+        serverCaptureRunId: serverCaptureRunId || null,
         missionId: missions[missionIndex].id,
         missionTitle: missions[missionIndex].title,
         order: pending.length + 1,
