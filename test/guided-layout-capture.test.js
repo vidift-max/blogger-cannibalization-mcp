@@ -48,7 +48,7 @@ test('correction report displays each mission original screenshots before its ma
   assert.match(capture, /buildWrittenGuide\(architecture, \[mission\]/);
   assert.match(capture, /layout-report-evidence-missing/);
   assert.match(html, /id="guidedLayoutReport"/);
-  assert.match(html, /capturas originais feitas na missão correspondente/);
+  assert.match(html, /capturas registradas na missão correspondente/);
   assert.match(html, /\.layout-report-capture img/);
   assert.match(html, /\.layout-report-instructions/);
 });
