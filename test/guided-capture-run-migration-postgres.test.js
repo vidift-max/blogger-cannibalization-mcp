@@ -122,6 +122,15 @@ test('migration 041 isolates capture runs, preserves legacy rows and rejects new
         `INSERT INTO guided_layout_captures
          (id,user_id,blog_id,mission_id,capture_order,sha256,architecture_fingerprint,capture_run_id)
          VALUES ($1,7,12,'footer',1,$2,$3,$4)`,
+        [randomUUID(), '6'.repeat(64), fingerprintB, runA]
+      ),
+      error => error.code === '23514' && error.constraint === 'guided_layout_capture_run_fingerprint_mismatch'
+    );
+    await assert.rejects(
+      client.query(
+        `INSERT INTO guided_layout_captures
+         (id,user_id,blog_id,mission_id,capture_order,sha256,architecture_fingerprint,capture_run_id)
+         VALUES ($1,7,12,'footer',1,$2,$3,$4)`,
         [randomUUID(), '5'.repeat(64), fingerprintA, otherRun]
       ),
       error => error.code === '23503'
