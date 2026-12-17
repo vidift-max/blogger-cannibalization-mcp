@@ -106,6 +106,44 @@ function parseEvidence(value) {
   return evidence;
 }
 
+async function reconcileStaleCaptureReservations({ userId, config }) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(
+      'SELECT pg_advisory_xact_lock(hashtextextended($1::text, 7319052026))',
+      [String(userId)]
+    );
+    const stale = await client.query(
+      `SELECT upload_id,blog_id,object_key
+       FROM guided_layout_capture_reservations
+       WHERE user_id=$1 AND created_at < now() - interval '24 hours'
+       ORDER BY created_at
+       LIMIT 20
+       FOR UPDATE SKIP LOCKED`,
+      [userId]
+    );
+    for (const row of stale.rows) {
+      const expectedKey = 'users/' + userId + '/blogs/' + row.blog_id + '/layout-captures/' + row.upload_id + '.webp';
+      if (row.object_key !== expectedKey) throw new Error('guided_capture_reservation_key_scope_invalid');
+      // Delete only the exact private key recorded for this user's reservation.
+      // Storage DELETE treats 404 as success, so retries are idempotent.
+      await deleteEditorialMediaObject({ config, objectKey: row.object_key });
+      await client.query(
+        'DELETE FROM guided_layout_capture_reservations WHERE upload_id=$1 AND user_id=$2',
+        [row.upload_id, userId]
+      );
+    }
+    await client.query('COMMIT');
+    return stale.rowCount;
+  } catch (error) {
+    try { await client.query('ROLLBACK'); } catch {}
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 async function selectedCaptureBlog(userId, blogId) {
   const result = await pool.query(
     `SELECT b.id FROM editorial_selected_blogs s
@@ -174,11 +212,13 @@ editorialMediaRouter.get('/guided-captures/readiness', currentUser, async (_req,
     const schema = await pool.query(
       `SELECT
         to_regclass(current_schema() || '.guided_layout_captures') IS NOT NULL AS captures_ready,
-        to_regclass(current_schema() || '.guided_layout_mission_progress') IS NOT NULL AS progress_ready`
+        to_regclass(current_schema() || '.guided_layout_mission_progress') IS NOT NULL AS progress_ready,
+        to_regclass(current_schema() || '.guided_layout_capture_reservations') IS NOT NULL AS reservations_ready`
     );
     const checks = {
       capturesSchema: schema.rows[0]?.captures_ready === true,
       progressSchema: schema.rows[0]?.progress_ready === true,
+      reservationSchema: schema.rows[0]?.reservations_ready === true,
       privateObjectStorage: Boolean(getEditorialPrivateCaptureStorageConfig())
     };
     return res.json({
@@ -187,6 +227,7 @@ editorialMediaRouter.get('/guided-captures/readiness', currentUser, async (_req,
       checks,
       blockers: [
         ...(!checks.capturesSchema || !checks.progressSchema ? ['migration_038_not_applied'] : []),
+        ...(!checks.reservationSchema ? ['migration_039_not_applied'] : []),
         ...(!checks.privateObjectStorage ? ['private_object_storage_not_configured'] : [])
       ],
       limits: { maxFileBytes: CAPTURE_MAX_BYTES, maxCapturesPerBlog: CAPTURE_MAX_PER_BLOG, maxBytesPerBlog: CAPTURE_MAX_BLOG_BYTES, maxBytesPerUser: CAPTURE_MAX_USER_BYTES }
@@ -194,6 +235,21 @@ editorialMediaRouter.get('/guided-captures/readiness', currentUser, async (_req,
   } catch (error) {
     console.error('[guided-capture-readiness]', error?.code || 'readiness_failed');
     return res.status(503).json({ error: 'guided_capture_readiness_unavailable' });
+  }
+});
+
+editorialMediaRouter.post('/guided-captures/reconcile', currentUser, requireCsrf, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, private');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  const config = getEditorialPrivateCaptureStorageConfig();
+  if (!config) return res.status(503).json({ error: 'guided_capture_private_storage_not_configured' });
+  try {
+    const reconciled = await reconcileStaleCaptureReservations({ userId: req.user.id, config });
+    return res.json({ ok: true, reconciled });
+  } catch (error) {
+    if (error?.code === '42P01') return res.status(503).json({ error: 'guided_capture_schema_pending' });
+    console.error('[guided-capture-reconcile]', error?.code || 'reconcile_failed');
+    return res.status(503).json({ error: 'guided_capture_reconciliation_failed' });
   }
 });
 
@@ -263,47 +319,191 @@ editorialMediaRouter.post('/guided-captures', currentUser, requireCsrf, parseMed
   const id = randomUUID();
   const objectKey = 'users/' + req.user.id + '/blogs/' + blogId + '/layout-captures/' + id + '.webp';
   let stored = false;
+  let putAttempted = false;
+  let finalizeCommitAttempted = false;
+  let reservationCreated = false;
   try {
-    if (!await selectedCaptureBlog(req.user.id, blogId)) return res.status(404).json({ error: 'editorial_media_blog_not_selected' });
-    const quota = await pool.query(
-      `SELECT COUNT(*) FILTER (WHERE status='ready')::int AS total_count,
-              COALESCE(SUM(byte_size) FILTER (WHERE status='ready'),0)::bigint AS total_bytes,
-              COUNT(*) FILTER (WHERE status='ready' AND blog_id=$2)::int AS blog_count,
-              COALESCE(SUM(byte_size) FILTER (WHERE status='ready' AND blog_id=$2),0)::bigint AS blog_bytes
-       FROM guided_layout_captures WHERE user_id=$1`,
-      [req.user.id, blogId]
-    );
-    const q = quota.rows[0];
-    if (Number(q.blog_count) >= CAPTURE_MAX_PER_BLOG || Number(q.blog_bytes) + image.byteSize > CAPTURE_MAX_BLOG_BYTES ||
-        Number(q.total_bytes) + image.byteSize > CAPTURE_MAX_USER_BYTES) {
-      return res.status(413).json({ error: 'guided_capture_storage_quota_reached' });
+    await reconcileStaleCaptureReservations({ userId: req.user.id, config });
+
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(
+        'SELECT pg_advisory_xact_lock(hashtextextended($1::text, 7319052026))',
+        [String(req.user.id)]
+      );
+      const selected = await client.query(
+        `SELECT s.blog_id FROM editorial_selected_blogs s
+         JOIN blogs b ON b.id=s.blog_id AND b.user_id=s.user_id
+         WHERE s.user_id=$1 AND s.blog_id=$2
+         FOR UPDATE OF s,b`,
+        [req.user.id, blogId]
+      );
+      if (!selected.rowCount) {
+        const error = new Error('guided_capture_blog_not_selected');
+        error.code = 'GUIDED_CAPTURE_BLOG_NOT_SELECTED';
+        throw error;
+      }
+
+      const existing = await client.query(
+        `SELECT
+          EXISTS (SELECT 1 FROM guided_layout_captures
+                  WHERE user_id=$1 AND blog_id=$2 AND sha256=$3) AS duplicate_hash,
+          EXISTS (SELECT 1 FROM guided_layout_captures
+                  WHERE user_id=$1 AND blog_id=$2 AND mission_id=$4 AND capture_order=$5) AS order_conflict`,
+        [req.user.id, blogId, digest, missionId, order]
+      );
+      if (existing.rows[0]?.duplicate_hash) {
+        const error = new Error('guided_capture_duplicate');
+        error.code = 'GUIDED_CAPTURE_DUPLICATE';
+        throw error;
+      }
+      if (existing.rows[0]?.order_conflict) {
+        const error = new Error('guided_capture_order_conflict');
+        error.code = 'GUIDED_CAPTURE_ORDER_CONFLICT';
+        throw error;
+      }
+
+      const quota = await client.query(
+        `SELECT
+          ((SELECT COUNT(*) FROM guided_layout_captures WHERE user_id=$1) +
+           (SELECT COUNT(*) FROM guided_layout_capture_reservations WHERE user_id=$1))::int AS total_count,
+          ((SELECT COALESCE(SUM(byte_size),0) FROM guided_layout_captures WHERE user_id=$1) +
+           (SELECT COALESCE(SUM(byte_size),0) FROM guided_layout_capture_reservations WHERE user_id=$1))::bigint AS total_bytes,
+          ((SELECT COUNT(*) FROM guided_layout_captures WHERE user_id=$1 AND blog_id=$2) +
+           (SELECT COUNT(*) FROM guided_layout_capture_reservations WHERE user_id=$1 AND blog_id=$2))::int AS blog_count,
+          ((SELECT COALESCE(SUM(byte_size),0) FROM guided_layout_captures WHERE user_id=$1 AND blog_id=$2) +
+           (SELECT COALESCE(SUM(byte_size),0) FROM guided_layout_capture_reservations WHERE user_id=$1 AND blog_id=$2))::bigint AS blog_bytes,
+          ((SELECT COUNT(*) FROM guided_layout_captures WHERE user_id=$1 AND blog_id=$2 AND mission_id=$3) +
+           (SELECT COUNT(*) FROM guided_layout_capture_reservations WHERE user_id=$1 AND blog_id=$2 AND mission_id=$3))::int AS mission_count`,
+        [req.user.id, blogId, missionId]
+      );
+      const q = quota.rows[0];
+      if (Number(q.blog_count) >= CAPTURE_MAX_PER_BLOG ||
+          Number(q.blog_bytes) + image.byteSize > CAPTURE_MAX_BLOG_BYTES ||
+          Number(q.total_bytes) + image.byteSize > CAPTURE_MAX_USER_BYTES) {
+        const error = new Error('guided_capture_storage_quota_reached');
+        error.code = 'GUIDED_CAPTURE_QUOTA_REACHED';
+        throw error;
+      }
+      const missionCount = Number(q.mission_count || 0);
+      if (missionCount >= 6) {
+        const error = new Error('guided_capture_mission_limit_reached');
+        error.code = 'GUIDED_CAPTURE_MISSION_LIMIT';
+        throw error;
+      }
+      await client.query(
+        `INSERT INTO guided_layout_capture_reservations
+         (upload_id,user_id,blog_id,mission_id,mission_title,capture_order,object_key,byte_size,sha256,architecture_fingerprint)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+        [id, req.user.id, blogId, missionId, missionTitle, order, objectKey,
+          image.byteSize, digest, architectureFingerprint]
+      );
+      reservationCreated = true;
+      await client.query('COMMIT');
+    } catch (error) {
+      try { await client.query('ROLLBACK'); } catch {}
+      throw error;
+    } finally {
+      client.release();
     }
-    const missionCount = await pool.query(
-      `SELECT COUNT(*)::int AS count FROM guided_layout_captures
-       WHERE user_id=$1 AND blog_id=$2 AND mission_id=$3 AND status='ready'`,
-      [req.user.id, blogId, missionId]
-    );
-    if (Number(missionCount.rows[0]?.count || 0) >= 6) return res.status(409).json({ error: 'guided_capture_mission_limit_reached' });
+
+    putAttempted = true;
     await putPrivateEditorialCaptureObject({ config, objectKey, contentType: 'image/webp', body: image.buffer });
     stored = true;
-    const inserted = await pool.query(
-      `INSERT INTO guided_layout_captures
-       (id,user_id,blog_id,mission_id,mission_title,capture_order,object_key,mime_type,byte_size,width,height,sha256,architecture_fingerprint)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,'image/webp',$8,$9,$10,$11,$12)
-       RETURNING id,blog_id,mission_id,mission_title,capture_order,mime_type,byte_size,width,height,sha256,architecture_fingerprint,created_at`,
-      [id, req.user.id, blogId, missionId, missionTitle, order, objectKey, image.byteSize, image.width, image.height, digest, architectureFingerprint]
-    );
-    return res.status(201).json({ capture: inserted.rows[0] });
+
+    const finalize = await pool.connect();
+    let inserted;
+    try {
+      await finalize.query('BEGIN');
+      await finalize.query(
+        'SELECT pg_advisory_xact_lock(hashtextextended($1::text, 7319052026))',
+        [String(req.user.id)]
+      );
+      const selected = await finalize.query(
+        `SELECT s.blog_id FROM editorial_selected_blogs s
+         JOIN blogs b ON b.id=s.blog_id AND b.user_id=s.user_id
+         WHERE s.user_id=$1 AND s.blog_id=$2
+         FOR UPDATE OF s,b`,
+        [req.user.id, blogId]
+      );
+      if (!selected.rowCount) {
+        const error = new Error('guided_capture_blog_not_selected');
+        error.code = 'GUIDED_CAPTURE_BLOG_NOT_SELECTED';
+        throw error;
+      }
+      const reservation = await finalize.query(
+        `SELECT * FROM guided_layout_capture_reservations
+         WHERE upload_id=$1 AND user_id=$2 AND blog_id=$3
+         FOR UPDATE`,
+        [id, req.user.id, blogId]
+      );
+      if (!reservation.rowCount) {
+        const error = new Error('guided_capture_reservation_missing');
+        error.code = 'GUIDED_CAPTURE_RESERVATION_MISSING';
+        throw error;
+      }
+      const saved = reservation.rows[0];
+      const result = await finalize.query(
+        `INSERT INTO guided_layout_captures
+         (id,user_id,blog_id,mission_id,mission_title,capture_order,object_key,mime_type,byte_size,width,height,sha256,architecture_fingerprint)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,'image/webp',$8,$9,$10,$11,$12)
+         RETURNING id,blog_id,mission_id,mission_title,capture_order,mime_type,byte_size,width,height,sha256,architecture_fingerprint,created_at`,
+        [id, req.user.id, saved.blog_id, saved.mission_id, saved.mission_title,
+          saved.capture_order, saved.object_key, saved.byte_size, image.width, image.height,
+          saved.sha256, saved.architecture_fingerprint]
+      );
+      await finalize.query(
+        'DELETE FROM guided_layout_capture_reservations WHERE upload_id=$1 AND user_id=$2',
+        [id, req.user.id]
+      );
+      finalizeCommitAttempted = true;
+      await finalize.query('COMMIT');
+      reservationCreated = false;
+      inserted = result.rows[0];
+    } catch (error) {
+      try { await finalize.query('ROLLBACK'); } catch {}
+      throw error;
+    } finally {
+      finalize.release();
+    }
+    return res.status(201).json({ capture: inserted });
   } catch (error) {
+    if (finalizeCommitAttempted) {
+      console.error('[guided-capture-finalize] commit_outcome_ambiguous');
+      return res.status(503).json({ error: 'guided_capture_finalize_outcome_unknown' });
+    }
+    let objectCleanupSucceeded = !putAttempted;
     if (stored) {
-      try { await deleteEditorialMediaObject({ config, objectKey }); }
-      catch { console.error('[guided-capture-cleanup] orphan_object_cleanup_failed'); }
+      try {
+        await deleteEditorialMediaObject({ config, objectKey });
+        objectCleanupSucceeded = true;
+      } catch {
+        // Keep the durable reservation so the stale reconciler can retry this exact key.
+        console.error('[guided-capture-cleanup] orphan_object_cleanup_failed');
+      }
+    }
+    if (reservationCreated && objectCleanupSucceeded) {
+      try {
+        await pool.query(
+          'DELETE FROM guided_layout_capture_reservations WHERE upload_id=$1 AND user_id=$2',
+          [id, req.user.id]
+        );
+      } catch {
+        console.error('[guided-capture-cleanup] reservation_cleanup_failed');
+      }
     }
     if (error?.code === '42P01') return res.status(503).json({ error: 'guided_capture_schema_pending' });
-    if (error?.code === '23505' && error?.constraint === 'guided_layout_captures_no_duplicate_hash') {
+    if (error?.code === 'GUIDED_CAPTURE_BLOG_NOT_SELECTED') return res.status(404).json({ error: 'editorial_media_blog_not_selected' });
+    if (error?.code === 'GUIDED_CAPTURE_QUOTA_REACHED') return res.status(413).json({ error: 'guided_capture_storage_quota_reached' });
+    if (error?.code === 'GUIDED_CAPTURE_MISSION_LIMIT') return res.status(409).json({ error: 'guided_capture_mission_limit_reached' });
+    if (error?.code === 'GUIDED_CAPTURE_DUPLICATE') return res.status(409).json({ error: 'guided_capture_duplicate' });
+    if (error?.code === 'GUIDED_CAPTURE_ORDER_CONFLICT') return res.status(409).json({ error: 'guided_capture_order_conflict' });
+    if (error?.code === 'GUIDED_CAPTURE_RESERVATION_MISSING') return res.status(503).json({ error: 'guided_capture_reservation_missing' });
+    if (error?.code === '23505' && ['guided_layout_capture_reservations_no_duplicate_hash','guided_layout_captures_no_duplicate_hash'].includes(error?.constraint)) {
       return res.status(409).json({ error: 'guided_capture_duplicate' });
     }
-    if (error?.code === '23505' && error?.constraint === 'guided_layout_captures_mission_order_unique') {
+    if (error?.code === '23505' && ['guided_layout_capture_reservations_mission_order_unique','guided_layout_captures_mission_order_unique'].includes(error?.constraint)) {
       return res.status(409).json({ error: 'guided_capture_order_conflict' });
     }
     if (error?.code === '23505') return res.status(409).json({ error: 'guided_capture_conflict' });

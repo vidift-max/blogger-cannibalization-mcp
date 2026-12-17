@@ -122,6 +122,7 @@ async function apiJson(url, options = {}) {
 function blockerMessage(blockers = []) {
   const labels = {
     migration_038_not_applied: 'a atualização segura do banco ainda não foi aplicada',
+    migration_039_not_applied: 'a proteção de reservas de upload ainda não foi aplicada',
     private_object_storage_not_configured: 'o armazenamento privado ainda não está configurado'
   };
   return blockers.map(item => labels[item] || item).join('; ') || 'serviço indisponível';
@@ -153,7 +154,7 @@ async function loadCentralGallery(root, blogId, status) {
       try {
         const deletion = await apiJson('/api/editorial/media/guided-captures/' + encodeURIComponent(item.id), { method: 'DELETE' });
         status.textContent = deletion.missionProgressReset
-          ? 'Captura central excluída e progresso central reiniciado. A cópia local deste tablet permanece guardada.'
+          ? 'Captura central excluída e progresso central reiniciado. A cópia local deste dispositivo permanece guardada.'
           : 'Captura excluída da galeria central.';
         await loadCentralGallery(root, blogId, status);
       } catch (error) {
@@ -184,6 +185,8 @@ async function syncLocalToCentral(root, blogId, status, button) {
       return;
     }
     if (!window.confirm('Enviar ' + eligible.length + ' captura(s) deste blog para a galeria central PRIVADA? As imagens mostram o painel do Blogger e só poderão ser vistas por esta conta autenticada. O envio usará o armazenamento configurado pela plataforma.')) return;
+    const reconciliation = await apiJson('/api/editorial/media/guided-captures/reconcile', { method: 'POST' });
+    if (reconciliation.reconciled) status.textContent = reconciliation.reconciled + ' envio(s) antigo(s) interrompido(s) foram reconciliados com segurança. Preparando o envio…';
     const progressByMission = new Map();
     let sent = 0;
     for (const item of eligible) {

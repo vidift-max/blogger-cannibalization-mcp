@@ -96,7 +96,7 @@
   #guidedLayoutCapture{max-height:42dvh;width:min(460px,calc(100vw - 24px))}
   #guidedLayoutCapture .visual-evidence{max-height:16dvh;overflow:auto}
   #guidedLayoutCapture .guide-capture-actions{margin:6px 0}
-  #guidedLayoutCapture .guide-capture-actions .button{min-height:40px}
+  #guidedLayoutCapture .guide-capture-actions .button{min-height:44px}
 }
 @media(prefers-reduced-motion:reduce){
   #guidedLayoutCapture *{scroll-behavior:auto!important;animation:none!important;transition:none!important}
@@ -112,7 +112,7 @@
 <div class="step"><span class="step-number">1</span><div><strong>Entre no Blogger e escolha seu blog</strong><p class="muted">Abra <a href="https://www.blogger.com/" target="_blank" rel="noopener noreferrer">Blogger</a>, entre na sua conta e selecione o blog que aparece como ativo nesta plataforma.</p></div></div>
 <div class="step"><span class="step-number">2</span><div><strong>Abra a área Tema</strong><p class="muted">No menu lateral do Blogger, toque em <strong>Tema</strong>.</p></div></div>
 <div class="step"><span class="step-number">3</span><div><strong>Abra as opções do tema</strong><p class="muted">Ao lado de <strong>Personalizar</strong>, toque na seta para baixo ou no menu de opções. Escolha <strong>Backup</strong>.</p></div></div>
-<div class="step"><span class="step-number">4</span><div><strong>Baixe a cópia</strong><p class="muted">Na janela que aparecer, toque em <strong>Fazer o download</strong>. No tablet Android, o arquivo ficará normalmente em <strong>Downloads</strong>.</p></div></div>
+<div class="step"><span class="step-number">4</span><div><strong>Baixe a cópia</strong><p class="muted">Na janela que aparecer, toque em <strong>Fazer o download</strong>. No Android, o arquivo ficará normalmente em <strong>Downloads</strong>.</p></div></div>
 <div class="step"><span class="step-number">5</span><div><strong>Envie a cópia para análise</strong><p class="muted">Toque em Selecionar arquivo, abra Downloads e escolha o arquivo que acabou de baixar. Não precisa abrir, editar ou entender o arquivo.</p></div></div>
 <p class="muted">Se a tela do Blogger estiver diferente, consulte o <a href="https://support.google.com/blogger/answer/41387?hl=pt-BR" target="_blank" rel="noopener noreferrer">passo a passo oficial de backup do tema</a>.</p>
 <label for="themeXmlFile"><strong>Selecionar o arquivo XML do tema</strong></label>
@@ -153,7 +153,7 @@
 </section>
 <section class="card" id="guidedCaptureLibrary" aria-labelledby="guidedCaptureLibraryHeading">
 <h2 id="guidedCaptureLibraryHeading">Galeria de capturas aprovadas</h2>
-<p class="muted">As imagens aprovadas ficam guardadas neste navegador e neste tablet. Esta galeria permite revisar, baixar ou excluir capturas. Ela não é uma nuvem compartilhada e não acompanha automaticamente a troca de aparelho ou navegador.</p>
+<p class="muted">As imagens aprovadas ficam guardadas neste navegador e neste dispositivo. Esta galeria permite revisar, baixar ou excluir capturas. Ela não é uma nuvem compartilhada e não acompanha automaticamente a troca de aparelho ou navegador.</p>
 <p class="status" data-saved-capture-status role="status" aria-live="polite">Preparando galeria local…</p>
 <p data-saved-capture-summary class="muted">Consultando capturas deste blog.</p>
 <div class="saved-capture-list" data-saved-capture-list aria-label="Capturas guardadas"></div>
@@ -413,7 +413,7 @@
    status.textContent='Arquivo carregado: '+file.name+'. '+(cloudSaved?cloudMessage:(localSaved?cloudMessage:'Não foi possível guardar uma cópia. O exame continuará nesta sessão.'));
    unlockAndAnalyze();
   }catch{
-   status.textContent='Não foi possível ler o arquivo neste tablet. Tente selecionar novamente o XML baixado do Blogger.';
+   status.textContent='Não foi possível ler o arquivo neste dispositivo. Tente selecionar novamente o XML baixado do Blogger.';
   }
  });
  clear.addEventListener('click',()=>{
