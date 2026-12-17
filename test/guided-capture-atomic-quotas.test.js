@@ -12,7 +12,8 @@ test('capture quota reservations are durable and tenant-scoped', () => {
   assert.match(migration, /FOREIGN KEY \(blog_id,user_id\) REFERENCES blogs\(id,user_id\)/);
   assert.match(migration, /UNIQUE \(user_id,blog_id,sha256\)/);
   assert.match(migration, /UNIQUE \(user_id,blog_id,mission_id,capture_order\)/);
-  assert.match(migration, /object_key TEXT NOT NULL UNIQUE/);
+  assert.match(migration, /object_key TEXT NOT NULL UNIQUE CHECK/);
+  assert.match(migration, /object_key = 'users\/' \|\| user_id::text/);
 });
 
 test('quota checks include active reservations under a cross-instance transaction lock', () => {
@@ -37,6 +38,8 @@ test('capture finalization promotes the reservation and cleanup preserves recove
 test('orphan reconciliation only deletes recorded stale keys and is idempotent', () => {
   assert.match(routes, /created_at < now\(\) - interval '24 hours'/);
   assert.match(routes, /FOR UPDATE SKIP LOCKED/);
+  assert.match(routes, /expectedKey = 'users\/' \+ userId \+ '\/blogs\/' \+ row\.blog_id/);
+  assert.match(routes, /row\.object_key !== expectedKey/);
   assert.match(routes, /Delete only the exact private key recorded/);
   assert.match(routes, /Storage DELETE treats 404 as success/);
   assert.doesNotMatch(routes, /listPrivateEditorialCaptureObjects|listBucketObjects/);
