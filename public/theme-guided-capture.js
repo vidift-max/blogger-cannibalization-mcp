@@ -6,6 +6,16 @@ const STORE = 'approved-captures';
 const MAX_PER_MISSION = 6;
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 
+function createCaptureRunId() {
+  if (typeof crypto?.randomUUID === 'function') return crypto.randomUUID();
+  if (!crypto?.getRandomValues) throw new Error('Este navegador não oferece geração segura de identificadores para a inspeção.');
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = [...bytes].map(value => value.toString(16).padStart(2, '0')).join('');
+  return hex.slice(0, 8) + '-' + hex.slice(8, 12) + '-' + hex.slice(12, 16) + '-' + hex.slice(16, 20) + '-' + hex.slice(20);
+}
+
 const roleLabels = {
   header: 'Cabeçalho',
   navigation: 'Menu e navegação',
@@ -470,7 +480,7 @@ function init() {
           /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(dbActiveRun.captureRunId || '')) {
         captureRunId = dbActiveRun.captureRunId;
       } else {
-        captureRunId = crypto.randomUUID();
+        captureRunId = createCaptureRunId();
         await persistCapture({
           id: 'active-run:' + blogId, kind: 'active-run', blogId, captureRunId, architectureKey,
           status: 'active', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
