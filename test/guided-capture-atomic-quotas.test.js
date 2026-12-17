@@ -27,6 +27,8 @@ test('capture finalization promotes the reservation and cleanup preserves recove
   assert.match(routes, /orphan_object_cleanup_failed/);
   assert.match(routes, /putAttempted = true/);
   assert.match(routes, /let objectCleanupSucceeded = !putAttempted/);
+  assert.match(routes, /finalizeCommitAttempted = true/);
+  assert.match(routes, /commit_outcome_ambiguous/);
   assert.match(routes, /Keep the durable reservation/);
 });
 
