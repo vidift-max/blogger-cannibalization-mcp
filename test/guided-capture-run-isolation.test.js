@@ -11,7 +11,9 @@ test('central Layout inspection runs are created or resumed only for the authent
   assert.match(routes, /post\('\/guided-captures\/runs', currentUser, requireCsrf/);
   assert.match(routes, /get\('\/guided-captures\/runs\/active', currentUser/);
   assert.match(routes, /selectedCaptureBlog\(req\.user\.id, blogId\)/);
-  assert.match(routes, /source_capture_run_id=\$3 OR \(architecture_fingerprint=\$4 AND status='active'\)/);
+  assert.match(routes, /const resumeRunId = String\(req\.body\?\.resumeRunId \|\| ''\)/);
+  assert.match(routes, /WHERE id=\$1 AND user_id=\$2 AND blog_id=\$3 AND architecture_fingerprint=\$4/);
+  assert.match(routes, /guided_capture_run_active_elsewhere_requires_resume/);
   assert.match(migration, /guided_layout_capture_runs_one_active_fingerprint/);
   assert.match(routes, /source_capture_run_id=\$3/);
   assert.match(routes, /alreadyCompleted: active\.rows\[0\]\.status === 'completed'/);
@@ -43,11 +45,13 @@ test('central capture client creates a server run, sends its ID, completes it an
   assert.match(library, /form\.append\('captureRunId', serverRunId\)/);
   assert.match(library, /captureRunId: serverRunId/);
   assert.match(library, /sourceCaptureRunId: items\[0\]\.captureRunId/);
+  assert.match(library, /resumeRunId: items\[0\]\.serverCaptureRunId/);
   assert.match(library, /if \(started\.alreadyCompleted\)/);
   assert.match(captureUi, /guided-captures\/runs\/active/);
   assert.match(captureUi, /serverCaptureRunId = active\?\.run\?\.id/);
   assert.doesNotMatch(captureUi, /method: 'POST'[\s\S]*guided-captures\/runs/);
   assert.match(captureUi, /captureRunId=' \+ encodeURIComponent\(serverCaptureRunId\)/);
+  assert.match(captureUi, /serverCaptureRunId: serverCaptureRunId \|\| null/);
   assert.match(library, /guided-captures\/runs\/'.*\/complete/);
   assert.match(library, /captureRunId=' \+ encodeURIComponent\(run\.id\)/);
 });
