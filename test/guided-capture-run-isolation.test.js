@@ -53,6 +53,9 @@ test('central capture client creates a server run, sends its ID, completes it an
   assert.match(captureUi, /captureRunId=' \+ encodeURIComponent\(serverCaptureRunId\)/);
   assert.match(captureUi, /serverCaptureRunId: serverCaptureRunId \|\| null/);
   assert.match(captureUi, /for \(const saved of savedCaptures\)[\s\S]*serverCaptureRunId/);
+  assert.match(captureUi, /central-import:' \+ capture\.id/);
+  assert.match(captureUi, /centralImagesUnavailable/);
+  assert.match(library, /!item\.centralImported/);
   assert.match(library, /guided-captures\/runs\/'.*\/complete/);
   assert.match(library, /captureRunId=' \+ encodeURIComponent\(run\.id\)/);
 });
