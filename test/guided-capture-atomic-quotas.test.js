@@ -49,6 +49,8 @@ test('central readiness fails closed until reservation migration is present', ()
   assert.match(routes, /reservationSchema: schema\.rows\[0\]\?\.reservations_ready === true/);
   assert.match(routes, /migration_039_not_applied/);
   assert.match(routes, /captureRunsSchema: schema\.rows\[0\]\?\.runs_ready === true/);
+  assert.match(routes, /captureRunColumns: schema\.rows\[0\]\?\.capture_run_columns_ready === true/);
+  assert.match(routes, /sourceRunColumn: schema\.rows\[0\]\?\.source_run_column_ready === true/);
   assert.match(routes, /migration_041_not_applied/);
   assert.match(routes, /guided-captures\/reconcile/);
 });
