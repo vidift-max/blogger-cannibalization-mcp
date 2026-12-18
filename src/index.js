@@ -20,6 +20,7 @@ import { buildEditorialMcpMetadata } from './editorial-mcp-oauth-metadata.js';
 import { query as dbQuery } from './db.js';
 import { createBloggerPublicSnapshotRouter } from './blogger-public-snapshot-routes.js';
 import { createBloggerBackupCoverageRouter } from './blogger-backup-coverage-routes.js';
+import { createProtectedPageMiddleware } from './protected-page-middleware.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -61,7 +62,15 @@ app.use('/oauth', (req, res, next) => {
   next();
 });
 app.use(createEditorialMcpOAuthRouter({ authenticateUser: currentUser, requireCsrf }));
-app.use(express.static('public'));
+// Internal HTML routes are gated on the server before static files are served.
+// The public entry page remains available for Google sign-in.
+app.use(createProtectedPageMiddleware({ query: dbQuery, sha256 }));
+app.use(express.static('public', { etag: true, setHeaders(res, filePath) {
+  if (filePath.endsWith('.html')) {
+    res.setHeader('Cache-Control', 'no-store, private');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  }
+} }));
 // Render liveness check: this endpoint must not depend on external services.
 // Database availability is reported separately by /readyz.
 app.get('/healthz', (_req, res) => res.status(200).json({ ok: true }));
