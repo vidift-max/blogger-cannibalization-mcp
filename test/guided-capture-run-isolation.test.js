@@ -104,3 +104,9 @@ test('a duplicate upload is accepted only when matching evidence already belongs
   assert.match(library, /Number\(capture\.capture_order\) === Number\(item\.order\)/);
   assert.match(library, /if \(!duplicateBelongsToThisRun\) throw error/);
 });
+
+test('capture deduplication fails closed when Web Crypto SHA-256 is unavailable', () => {
+  assert.match(captureUi, /async function imageDigest\(blob\) \{[\s\S]*if \(!globalThis\.crypto\?\.subtle\)/);
+  assert.match(captureUi, /hash seguro para validar as capturas/);
+  assert.doesNotMatch(captureUi, /return String\(blob\.size\) \+ ':' \+ blob\.type/);
+});
