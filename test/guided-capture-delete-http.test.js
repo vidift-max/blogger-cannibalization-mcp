@@ -19,6 +19,8 @@ const otherRunId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const captureId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const otherCaptureId = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 const unselectedBlogCaptureId = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+const cleanupCaptureId = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+const cleanupRunId = '99999999-9999-4999-8999-999999999999';
 const objectKey = 'users/101/blogs/987654321/layout-captures/capture.webp';
 
 test('guided capture delete HTTP integration: session, CSRF, ownership, run isolation and recovery', { skip: !enabled }, async t => {
@@ -27,6 +29,7 @@ test('guided capture delete HTTP integration: session, CSRF, ownership, run isol
   const pool = new pg.Pool({ connectionString, options: `-c search_path=${schema}` });
   let storageConfig = { testOnly: true };
   const storageCalls = [];
+  let failNextStorageDelete = false;
   const query = (sql, params = []) => pool.query(sql, params);
   const app = express();
   app.use(express.json());
@@ -40,7 +43,10 @@ test('guided capture delete HTTP integration: session, CSRF, ownership, run isol
     deleteObject: async ({ config, objectKey: key }) => {
       assert.equal(config, storageConfig);
       storageCalls.push(key);
-      if (storageCalls.length === 1) throw new Error('temporary storage outage');
+      if (failNextStorageDelete) {
+        failNextStorageDelete = false;
+        throw new Error('temporary storage outage');
+      }
       return true;
     }
   });
@@ -94,6 +100,14 @@ test('guided capture delete HTTP integration: session, CSRF, ownership, run isol
       'INSERT INTO guided_layout_capture_run_progress(user_id,blog_id,capture_run_id,mission_id) VALUES ($1,$2,$3,$4),($1,$2,$5,$6)',
       [ownerId, blogId, runId, 'header', otherRunId, 'footer']
     );
+    await pool.query(
+      'INSERT INTO guided_layout_captures(id,user_id,blog_id,capture_run_id,object_key,status) VALUES ($1,$2,$3,$4,$5,$6)',
+      [cleanupCaptureId, ownerId, blogId, cleanupRunId, 'users/101/blogs/987654321/layout-captures/cleanup.webp', 'ready']
+    );
+    await pool.query(
+      'INSERT INTO guided_layout_capture_run_progress(user_id,blog_id,capture_run_id,mission_id) VALUES ($1,$2,$3,$4)',
+      [ownerId, blogId, cleanupRunId, 'sidebar']
+    );
 
     await t.test('rejects missing and expired sessions', async () => {
       assert.equal((await request()).status, 401);
@@ -139,7 +153,64 @@ test('guided capture delete HTTP integration: session, CSRF, ownership, run isol
       assert.deepEqual(progress.rows.map(row => row.mission_id), ['footer']);
     });
 
+    await t.test('maps a progress-reset database failure to HTTP 503 without touching storage', async () => {
+      await pool.query(`
+        CREATE FUNCTION fail_capture_progress_reset() RETURNS trigger LANGUAGE plpgsql AS $
+        BEGIN
+          IF OLD.capture_run_id = '${runId}'::uuid THEN
+            RAISE EXCEPTION 'injected progress reset failure';
+          END IF;
+          RETURN OLD;
+        END;
+        $;
+        CREATE TRIGGER fail_capture_progress_reset
+        BEFORE DELETE ON guided_layout_capture_run_progress
+        FOR EACH ROW EXECUTE FUNCTION fail_capture_progress_reset();
+      `);
+      try {
+        const response = await request({ sid: ownerSid, csrf: ownerCsrf });
+        assert.equal(response.status, 503);
+        assert.deepEqual(await response.json(), { error: 'guided_capture_delete_retry_required' });
+        assert.equal((await pool.query('SELECT status FROM guided_layout_captures WHERE id=$1', [captureId])).rows[0].status, 'ready');
+        assert.equal(storageCalls.length, 0);
+      } finally {
+        await pool.query('DROP TRIGGER IF EXISTS fail_capture_progress_reset ON guided_layout_capture_run_progress');
+        await pool.query('DROP FUNCTION IF EXISTS fail_capture_progress_reset()');
+      }
+    });
+
+    await t.test('maps final capture-row cleanup failure to HTTP 503 and retries the tombstone safely', async () => {
+      const cleanupUrl = base.replace(captureId, cleanupCaptureId).replace(runId, cleanupRunId);
+      await pool.query(`
+        CREATE FUNCTION fail_capture_final_cleanup() RETURNS trigger LANGUAGE plpgsql AS $
+        BEGIN
+          IF OLD.id = '${cleanupCaptureId}'::uuid THEN
+            RAISE EXCEPTION 'injected final capture cleanup failure';
+          END IF;
+          RETURN OLD;
+        END;
+        $;
+        CREATE TRIGGER fail_capture_final_cleanup
+        BEFORE DELETE ON guided_layout_captures
+        FOR EACH ROW EXECUTE FUNCTION fail_capture_final_cleanup();
+      `);
+      try {
+        const first = await request({ sid: ownerSid, csrf: ownerCsrf, url: cleanupUrl });
+        assert.equal(first.status, 503);
+        assert.deepEqual(await first.json(), { error: 'guided_capture_delete_retry_required' });
+        assert.equal((await pool.query('SELECT status FROM guided_layout_captures WHERE id=$1', [cleanupCaptureId])).rows[0].status, 'deleting');
+        assert.equal((await pool.query('SELECT 1 FROM guided_layout_capture_run_progress WHERE capture_run_id=$1', [cleanupRunId])).rowCount, 0);
+      } finally {
+        await pool.query('DROP TRIGGER IF EXISTS fail_capture_final_cleanup ON guided_layout_captures');
+        await pool.query('DROP FUNCTION IF EXISTS fail_capture_final_cleanup()');
+      }
+      const retry = await request({ sid: ownerSid, csrf: ownerCsrf, url: cleanupUrl });
+      assert.equal(retry.status, 200);
+      assert.equal((await pool.query('SELECT 1 FROM guided_layout_captures WHERE id=$1', [cleanupCaptureId])).rowCount, 0);
+    });
+
     await t.test('keeps a retryable tombstone on storage failure, then deletes and treats repeats as not found', async () => {
+      failNextStorageDelete = true;
       const first = await request({ sid: ownerSid, csrf: ownerCsrf });
       assert.equal(first.status, 503);
       assert.deepEqual((await first.json()), { error: 'guided_capture_delete_retry_required' });
