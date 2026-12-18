@@ -103,6 +103,32 @@ test('guided capture deletion PostgreSQL recovery integration', { skip: !enabled
     assert.equal((await pool.query('SELECT COUNT(*)::int AS n FROM guided_layout_captures')).rows[0].n, 0);
   });
 
+  await t.test('concurrent DELETE retries remain idempotent while storage removal is in flight', async () => {
+    await seed();
+    let releaseStorage;
+    let storageStarted;
+    const started = new Promise(resolve => { storageStarted = resolve; });
+    const gate = new Promise(resolve => { releaseStorage = resolve; });
+    let storageCalls = 0;
+    const deleteObject = async key => {
+      assert.equal(key, objectKey);
+      storageCalls++;
+      storageStarted();
+      await gate;
+      return true;
+    };
+    const first = deleteGuidedCaptureEvidence({ pool, userId: ownerId, captureId, runId, deleteObject });
+    await started;
+    const second = deleteGuidedCaptureEvidence({ pool, userId: ownerId, captureId, runId, deleteObject });
+    await new Promise(resolve => setTimeout(resolve, 20));
+    releaseStorage();
+    const results = await Promise.all([first, second]);
+    assert.equal(results.every(result => result.status === 'deleted'), true);
+    assert.equal(storageCalls, 2);
+    assert.equal((await pool.query('SELECT COUNT(*)::int AS n FROM guided_layout_captures WHERE id=$1', [captureId])).rows[0].n, 0);
+    assert.equal((await pool.query('SELECT COUNT(*)::int AS n FROM guided_layout_capture_run_progress WHERE capture_run_id=$1', [runId])).rows[0].n, 0);
+  });
+
   await t.test('another owner or run cannot delete the capture and repeated deletion is harmless', async () => {
     await seed();
     const denied = await deleteGuidedCaptureEvidence({
