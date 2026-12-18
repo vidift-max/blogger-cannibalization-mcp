@@ -31,7 +31,8 @@ test('editorial creation screen presents ChatGPT research before the Claude brie
   assert.match(html, /a documentação não lista o plano Free/i);
   assert.doesNotMatch(script, /health\.configured === true/);
   assert.match(script, /researchDateMode/); assert.match(script, /selections\.specific_date/);
-  assert.match(html, /Selecione o Blogger de destino/);
+  assert.match(html, /id="activeBlogContext"/);
+  assert.match(html, /<select id="blogSelect" hidden/);
   assert.match(html, /<select id="researchCategory">/);
   assert.match(html, /chatgptResearchResult/);
   assert.match(html, /refreshClaudeBriefWithChatGpt/);
@@ -188,7 +189,10 @@ test('ChatGPT research prompt resolves Blogger identity from the authenticated a
   const start = routes.indexOf("router.post('/editorial/chatgpt-prompt'");
   const end = routes.indexOf("// Editorial handoff:", start);
   const handler = routes.slice(start, end);
-  assert.ok(handler.includes('SELECT id,name,url FROM blogs WHERE user_id=$1 AND id=$2'));
+  assert.ok(handler.includes('JOIN editorial_selected_blogs selected'));
+  assert.ok(handler.includes('WHERE b.user_id=$1'));
+  assert.ok(!handler.includes('req.body?.blogId'));
+  assert.ok(!handler.includes('requestedBlogId'));
   assert.ok(handler.includes('if (!selectedBlog.rowCount)'));
   assert.ok(handler.includes('blogName: blog.name'));
   assert.ok(handler.includes('blogUrl: blog.url'));
@@ -196,7 +200,7 @@ test('ChatGPT research prompt resolves Blogger identity from the authenticated a
 });
 
 
-test('changing the selected Blogger clears prompts, research context and preview state', async () => {
+test('changing research context clears prompts, research results and preview state', async () => {
   const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
   const start = script.indexOf('function invalidateEditorialSelectionState');
   const end = script.indexOf("$('enableFeedMonitor').addEventListener", start);
@@ -211,9 +215,8 @@ test('changing the selected Blogger clears prompts, research context and preview
     /currentDraftId = null/,
     /\$\('previewPanel'\)\.hidden = true/
   ]) assert.match(invalidation, expression);
-  assert.match(invalidation, /prevent cross-blog reuse|Blogger alterado/);
-  assert.match(invalidation, /\$\('blogSelect'\)\.addEventListener\('change'/);
-  assert.match(invalidation, /refreshFeedMonitor\(\)/);
+  assert.match(invalidation, /Gere novamente o prompt/);
+  assert.doesNotMatch(invalidation, /blogSelect.*addEventListener/);
 });
 
 test('changing topic, content type or research filters invalidates stale ChatGPT results', async () => {
@@ -333,12 +336,13 @@ test('articles and pages use the shared Blogger shell orange plus instead of dup
   assert.match(shell, /class="bc-fab"/);
   assert.match(shellCss, /background:var\(--bc-orange\)/);
   assert.match(shell, /path === '\/articles\.html' \? 'article' : 'page'/);
-  assert.match(shell, /searchParams\.set\('type',createType\)/);
+  assert.doesNotMatch(shell, /searchParams\.set\('type',createType\)/);
   assert.doesNotMatch(shell, /bc-fab-menu|Nova postagem|Nova página/);
   assert.doesNotMatch(articles, /quickCreateToggle|quick-create-fab/);
   assert.doesNotMatch(pages, /quickCreateToggle|quick-create-fab/);
   assert.doesNotMatch(articles, /Criar conteúdo com Claude/);
-  assert.match(createScript, /new URLSearchParams\(window\.location\.search\)\.get\('type'\)/);
+  assert.match(createScript, /editorialContentTypeGate/);
+  assert.doesNotMatch(createScript, /new URLSearchParams\(window\.location\.search\)\.get\('type'\)/);
 });
 
 
@@ -350,10 +354,12 @@ test('shared Blogger floating plus opens article/page creation from the editoria
   assert.match(html, /blogger-shell\.css/);
   assert.match(html, /blogger-shell\.js/);
   assert.match(shell, /const createType = path === '\/articles\.html' \? 'article' : 'page'/);
-  assert.match(shell, /searchParams\.set\('type',createType\)/);
+  assert.doesNotMatch(shell, /searchParams\.set\('type',createType\)/);
   assert.doesNotMatch(shell, /bc-fab-menu|aria-controls="bcCreateMenu"/);
   assert.match(shellCss, /\.bc-fab-wrap\{position:fixed;left:auto;right:24px;bottom:24px/);
-  assert.match(script, /new URLSearchParams\(window\.location\.search\)\.get\('type'\)/);
+  assert.match(html, /id="editorialContentTypeGate"/);
+  assert.match(script, /editorialContentTypeGate/);
+  assert.doesNotMatch(script, /new URLSearchParams\(window\.location\.search\)\.get\('type'\)/);
   assert.ok(html.indexOf('id="chatgptPromptPanel"') < html.indexOf('id="briefPanel"'));
 });
 
@@ -459,7 +465,9 @@ test('research and Claude handoff endpoints require the active Blogger and load 
   assert.match(researchPost, /editorial_blog_not_active/);
   assert.match(chatPrompt, /editorial_blog_not_active/);
   assert.match(claudePackage, /editorial_blog_not_active/);
-  assert.match(claudePackage, /WHERE user_id=\$1 AND id=\$2/);
+  assert.match(claudePackage, /JOIN editorial_selected_blogs selected/);
+  assert.match(claudePackage, /WHERE b\.user_id=\$1/);
+  assert.doesNotMatch(claudePackage, /req\.body\?\.blogId/);
   assert.match(claudePackage, /const blogs = \[targetBlog\]/);
   assert.doesNotMatch(claudePackage, /WHERE user_id=\$1 ORDER BY name/);
 });

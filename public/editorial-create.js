@@ -13,15 +13,25 @@
   let previewHtmlArchitectureVersionId = null;
   let preserveLegacyAssets = false;
   let knownBlogs = [];
-  let persistedSelectedBlogId = null;
   let feedMonitorReady = false;
   let currentResearchSessionId = null;
   let claudeBriefResearchSnapshot = '';
-  const requestedCreateType = new URLSearchParams(window.location.search).get('type');
-  if (['article', 'page'].includes(requestedCreateType) && $('contentType')) {
-    $('contentType').value = requestedCreateType;
-  }
-  if ($('htmlArchitectureType')) $('htmlArchitectureType').value = $('contentType')?.value === 'page' ? 'page' : 'article';
+  if ($('contentType')) $('contentType').value = '';
+  if ($('htmlArchitectureType')) $('htmlArchitectureType').value = 'article';
+  document.querySelectorAll('[data-editorial-content-type]').forEach(button => {
+    button.addEventListener('click', () => {
+      const selectedType = button.dataset.editorialContentType;
+      if (!['article', 'page'].includes(selectedType)) return;
+      $('contentType').value = selectedType;
+      if ($('htmlArchitectureType')) $('htmlArchitectureType').value = selectedType;
+      $('editorialContentTypeGate').hidden = true;
+      $('editorialCreationWorkspace').hidden = false;
+      $('editorialContentTypeStatus').textContent = selectedType === 'page'
+        ? 'Página selecionada. As próximas instruções e verificações devem seguir o fluxo de Página.'
+        : 'Artigo selecionado. As próximas instruções e verificações devem seguir o fluxo de Artigo.';
+      $('contentType').dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  });
   $('contentType')?.addEventListener('change', () => {
     if ($('htmlArchitectureType')) $('htmlArchitectureType').value = $('contentType').value === 'page' ? 'page' : 'article';
     if (typeof invalidateArchitectureAnalysis === 'function') invalidateArchitectureAnalysis();
@@ -257,30 +267,6 @@
     $('validationPreview').hidden = true;
   }
   $('chatgptResearchResult').addEventListener('input', updateCombinedPromptCopyState);
-  $('blogSelect').addEventListener('change', async () => {
-    // A prompt, research response or preview belongs to exactly one persisted Blogger.
-    invalidateEditorialSelectionState('Blogger alterado.');
-    const selectedBlogId = $('blogSelect').value;
-    if (!selectedBlogId) {
-      $('blogSelect').value = persistedSelectedBlogId || '';
-      return;
-    }
-    $('feedMonitorStatus').textContent = 'Salvando Blogger selecionado…';
-    try {
-      await api('/blogs/selected', { blogId: selectedBlogId }, 'PUT');
-      persistedSelectedBlogId = selectedBlogId;
-      await refreshFeedMonitor();
-      await loadHtmlArchitecture();
-      await loadResearchSessionHistory();
-      await loadEditorialDrafts();
-      await refreshEditorialMediaReadiness();
-    } catch (error) {
-      $('blogSelect').value = persistedSelectedBlogId || '';
-      $('feedMonitorStatus').textContent = error.message +
-        ' A seleção não foi confirmada no servidor; a escolha anterior foi restaurada.';
-      $('generateChatGptPrompt').disabled = true;
-    }
-  });
   for (const id of ['topic','contentType','researchDateMode','researchSpecificDate','researchDateStart','researchDateEnd','researchLanguage','researchCategory','researchContentType','researchMarket','researchExtra']) {
     const control = $(id);
     control.addEventListener(control.tagName === 'SELECT' || control.type === 'date' ? 'change' : 'input', () => {
@@ -321,20 +307,17 @@
         option.dataset.blogUrl = blog.url || '';
         select.appendChild(option);
       }
-      // Restore the account-level selection. A Blogger-style create link may
-      // request a different owned blog; persist that choice before using it.
-      const requestedBlogId = new URLSearchParams(window.location.search).get('blogId');
-      const validRequested = requestedBlogId &&
-        knownBlogs.some(blog => String(blog.id) === requestedBlogId);
+      // Creation inherits the active Blogger chosen in the authenticated overview.
+      // This page never changes the account-level selection.
       const savedBlogId = data.selectedBlogId == null ? '' : String(data.selectedBlogId);
-      persistedSelectedBlogId = savedBlogId || null;
-      const desiredBlogId = validRequested ? requestedBlogId : savedBlogId;
-      if (desiredBlogId && knownBlogs.some(blog => String(blog.id) === desiredBlogId)) {
-        select.value = desiredBlogId;
-        if (desiredBlogId !== savedBlogId) {
-          await api('/blogs/selected', { blogId: desiredBlogId }, 'PUT');
-          persistedSelectedBlogId = desiredBlogId;
-        }
+      const activeBlog = knownBlogs.find(blog => String(blog.id) === savedBlogId);
+      if (activeBlog) {
+        select.value = savedBlogId;
+        $('activeBlogName').textContent = activeBlog.name || activeBlog.url || ('Blog ' + savedBlogId);
+      } else {
+        select.value = '';
+        $('activeBlogName').textContent = 'nenhum blog ativo';
+        $('packageStatus').textContent = 'Nenhum blog ativo foi selecionado. Volte à Visão geral, escolha e carregue um blog antes de iniciar a criação.';
       }
     } catch { $('packageStatus').textContent = 'Não foi possível carregar os blogs. Atualize a página e tente novamente.'; }
     await refreshFeedMonitor();
@@ -453,9 +436,6 @@
       if (!await refreshFeedMonitor()) throw new Error('Ative e conclua o monitoramento do Blogger selecionado antes de continuar.');
       status.textContent = 'Preparando o prompt com suas escolhas…';
       const data = await api('/editorial/chatgpt-prompt', {
-        blogId: selectedBlogId,
-        blogName: selectedBlogOption.textContent.trim(),
-        blogUrl: selectedBlogOption.dataset.blogUrl || '',
         topic: $('topic').value.trim(),
         dateMode: $('researchDateMode').value,
         date: $('researchSpecificDate').value,
@@ -559,7 +539,6 @@
       const researchContext = $('chatgptResearchResult')?.value || '';
       const data = await api('/editorial/claude-package', {
         topic, contentType: $('contentType').value,
-        blogId: selectedBlogId,
         sources, researchContext
       });
       const pkg = data.package;
@@ -845,8 +824,6 @@
   $('claudeResponse').addEventListener('input', () => { validatedContent = null; });
   $('refreshEditorialDrafts').addEventListener('click', loadEditorialDrafts);
 
-  const requestedType = new URLSearchParams(window.location.search).get('type');
-  if (['article', 'page'].includes(requestedType)) $('contentType').value = requestedType;
   let analyzedArchitectureReady = false;
   let pendingExtractedAssets = null;
   function invalidateArchitectureAnalysis() {

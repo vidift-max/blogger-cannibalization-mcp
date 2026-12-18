@@ -112,11 +112,10 @@ test('Blogger-style floating create action is scoped to article and page screens
   assert.match(shell, /class="bc-fab"[^>]*>\+/);
   assert.match(shell, /path === '\/articles\.html' \|\| path === '\/pages\.html'/);
   assert.match(shell, /path === '\/articles\.html' \? 'article' : 'page'/);
-  assert.match(shell, /destination\.searchParams\.set\('type',createType\)/);
-  assert.match(shell, /destination\.searchParams\.set\('blogId',selectedBlog\.value\)/);
-  assert.match(create, /get\('blogId'\)/);
-  assert.match(create, /knownBlogs\.some\(blog => String\(blog\.id\) === requestedBlogId\)/);
-  assert.match(create, /get\('type'\)/);
+  assert.doesNotMatch(shell, /destination\.searchParams\.set\('(type|blogId)'/);
+  assert.doesNotMatch(create, /get\('(blogId|type)'\)/);
+  assert.match(create, /data\.selectedBlogId/);
+  assert.match(create, /editorialContentTypeGate/);
   assert.match(css, /\.bc-fab-wrap\{position:fixed/);
   assert.match(css, /padding-bottom:96px/);
   assert.match(css, /prefers-reduced-motion:reduce/);

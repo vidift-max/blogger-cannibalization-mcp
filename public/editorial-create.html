@@ -14,6 +14,20 @@
       <p class="muted">Pesquise a pauta no catálogo dos seus blogs, prepare o briefing e receba o texto estruturado.</p></div>
     <a class="secondary-button" href="/articles.html">Voltar aos artigos</a>
   </header>
+  <section class="card editorial-card" id="editorialContentTypeGate" aria-labelledby="editorialContentTypeHeading">
+    <h2 id="editorialContentTypeHeading">O que você vai criar?</h2>
+    <p class="muted">Esta escolha vem primeiro porque artigos e páginas têm estruturas, instruções e verificações diferentes. O modelo estrutural só será solicitado depois.</p>
+    <input id="contentType" type="hidden" value="">
+    <div class="architecture-actions">
+      <button type="button" class="secondary-button" data-editorial-content-type="article">Criar um artigo</button>
+      <button type="button" class="secondary-button" data-editorial-content-type="page">Criar uma página</button>
+    </div>
+    <p id="editorialContentTypeStatus" class="status" role="status" aria-live="polite">Escolha Artigo ou Página para iniciar.</p>
+  </section>
+  <div id="editorialCreationWorkspace" hidden>
+  <div id="activeBlogContext" class="notice" role="status" aria-live="polite">
+    A criação usará o blog ativo escolhido na Visão geral: <strong id="activeBlogName">verificando seleção…</strong>. Para trocar de blog, volte à <a href="/app.html">Visão geral</a> e selecione outro antes de iniciar uma nova criação.
+  </div>
   <section class="card editorial-card" id="htmlArchitectureLibrary">
     <h2>Modelo estrutural do seu artigo ou página</h2>
     <p class="muted">Copie do Blogger o HTML completo de um artigo ou página que represente o visual que deseja reutilizar e cole na caixa abaixo. O sistema identifica automaticamente a arquitetura, os estilos CSS, os scripts JavaScript, o Hero, os componentes e o layout responsivo. Depois, salva somente a estrutura reutilizável — sem guardar o texto editorial, links ou imagens particulares do exemplo. Isso evita reconstruir o layout em cada criação e ajuda a economizar tokens no Claude, ChatGPT ou outra IA.</p>
@@ -32,10 +46,9 @@
     <div id="htmlArchitectureHistory" class="draft-list" aria-live="polite"></div>
   </section>
   <section class="card editorial-card">
-    <h2>1. Definir a pauta</h2>
+    <h2>Etapas de criação</h2>
     <div class="editorial-form">
-      <label>Tipo de conteúdo<select id="contentType"><option value="article">Artigo</option><option value="page">Página</option></select></label>
-      <label>Blog de destino<select id="blogSelect" required><option value="">Selecione o Blogger de destino</option></select></label>
+        <select id="blogSelect" hidden aria-hidden="true" tabindex="-1"><option value="">Nenhum blog ativo</option></select>
       <label class="topic-field">Assunto ou pergunta<input id="topic" maxlength="500" placeholder="Ex.: Como comparar contas digitais sem tarifas" required></label>
     </div>
     <h3>Preparar pesquisa externa para o ChatGPT</h3>
@@ -185,6 +198,7 @@
     <div id="editorialDraftList" class="draft-list" aria-live="polite"></div>
     <section id="editorialVersionHistory" class="version-history" aria-label="Histórico de versões" hidden></section>
   </section>
+  </div>
 </main>
 <script src="/editorial-create.js" defer></script>
 <script src="/blogger-shell.js" defer></script>

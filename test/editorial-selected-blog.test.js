@@ -49,12 +49,13 @@ test('disabling external AI access permanently revokes access and refresh tokens
   assert.match(routes, /if \(!req\.body\.enabled\)\s*\{[\s\S]*UPDATE editorial_mcp_access_tokens/);
 });
 
-test('editorial workspace restores and persists the account Blogger selection', () => {
+test('editorial workspace inherits the overview active Blogger without changing it', () => {
   const script = read('../public/editorial-create.js');
   assert.match(script, /data\.selectedBlogId/);
-  assert.match(script, /api\('\/blogs\/selected', \{ blogId: desiredBlogId \}, 'PUT'\)/);
-  assert.match(script, /api\('\/blogs\/selected', \{ blogId: selectedBlogId \}, 'PUT'\)/);
-  assert.match(script, /persistedSelectedBlogId/);
+  assert.match(script, /activeBlogName/);
+  assert.doesNotMatch(script, /api\('\/blogs\/selected'/);
+  assert.doesNotMatch(script, /persistedSelectedBlogId/);
+  assert.doesNotMatch(script, /requestedBlogId/);
 });
 
 test('automatic feed monitoring is restricted to the one persisted selected Blogger', () => {
