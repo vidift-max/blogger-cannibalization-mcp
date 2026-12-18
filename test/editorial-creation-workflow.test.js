@@ -34,8 +34,7 @@ test('the workflow advances one stage at a time only when the current stage has 
   assert.equal(state.stage, 'claude_production');
   state = advanceEditorialCreation(state, { claudeDraft: 'draft' });
   assert.equal(state.stage, 'final_review');
-  state = advanceEditorialCreation(state, { finalReview: true });
-  assert.equal(state.stage, 'final_review');
+  assert.throws(() => advanceEditorialCreation(state, { finalReview: true }), /editorial_creation_already_at_final_stage/);
 });
 
 test('back navigation preserves saved values and invalidates only later completion markers', () => {
