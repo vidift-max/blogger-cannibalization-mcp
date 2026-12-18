@@ -93,6 +93,7 @@ test('central gallery owns its IndexedDB persistence helper instead of relying o
   assert.match(library, /async function persistCaptures/);
   assert.match(library, /tx[.]objectStore[(]STORE[)][.]put/);
   assert.match(library, /await persistCaptures[(]items[.]map/);
+});
 
 test('central sync marks local evidence imported only after run completion or exact remote verification', () => {
   assert.match(library, /async function markLocalCapturesImported\(items, serverRunId\)/);
