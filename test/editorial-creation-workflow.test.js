@@ -122,7 +122,9 @@ test('editorial prompt and Claude package resolve the active Blogger on the serv
     assert.doesNotMatch(route, /req\.body\?\.blogId|requestedBlogId/);
   }
   const promptClientStart = client.indexOf("api('/editorial/chatgpt-prompt'");
+  const promptClientEnd = client.indexOf('});', promptClientStart);
   const packageClientStart = client.indexOf("api('/editorial/claude-package'");
-  assert.doesNotMatch(client.slice(promptClientStart, packageClientStart), /blogId:/);
-  assert.doesNotMatch(client.slice(packageClientStart, client.indexOf('const pkg = data.package', packageClientStart)), /blogId:/);
+  const packageClientEnd = client.indexOf('});', packageClientStart);
+  assert.doesNotMatch(client.slice(promptClientStart, promptClientEnd), /blogId:/);
+  assert.doesNotMatch(client.slice(packageClientStart, packageClientEnd), /blogId:/);
 });
