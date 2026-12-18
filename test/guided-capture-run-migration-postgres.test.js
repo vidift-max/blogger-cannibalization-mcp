@@ -17,6 +17,8 @@ test('migration 041 isolates capture runs, preserves legacy rows and rejects new
   const runA = randomUUID();
   const runB = randomUUID();
   const otherRun = randomUUID();
+  const sourceRunA = randomUUID();
+  const sourceRunB = randomUUID();
   const fingerprintA = 'a'.repeat(64);
   const fingerprintB = 'b'.repeat(64);
   try {
@@ -78,7 +80,7 @@ test('migration 041 isolates capture runs, preserves legacy rows and rejects new
     await client.query(
       `INSERT INTO guided_layout_capture_runs(id,user_id,blog_id,architecture_fingerprint,source_capture_run_id)
        VALUES ($1,7,12,$2,$3),($4,7,12,$5,$6),($7,8,22,$2,$8)`,
-      [runA, fingerprintA, randomUUID(), runB, fingerprintB, randomUUID(), otherRun, randomUUID()]
+      [runA, fingerprintA, sourceRunA, runB, fingerprintB, sourceRunB, otherRun, randomUUID()]
     );
     await client.query(
       `INSERT INTO guided_layout_captures
@@ -86,6 +88,36 @@ test('migration 041 isolates capture runs, preserves legacy rows and rejects new
        VALUES ($1,7,12,'header',1,$2,$3,$4)`,
       [randomUUID(), '4'.repeat(64), fingerprintA, runA]
     );
+
+    // Exercise the same source-bound predicates used by the resume and active-run API paths.
+    const resumeMatch = await client.query(
+      `SELECT id FROM guided_layout_capture_runs
+       WHERE id=$1 AND user_id=$2 AND blog_id=$3 AND architecture_fingerprint=$4
+         AND source_capture_run_id=$5`,
+      [runA, 7, 12, fingerprintA, sourceRunA]
+    );
+    assert.equal(resumeMatch.rowCount, 1);
+    const resumeMismatch = await client.query(
+      `SELECT id FROM guided_layout_capture_runs
+       WHERE id=$1 AND user_id=$2 AND blog_id=$3 AND architecture_fingerprint=$4
+         AND source_capture_run_id=$5`,
+      [runA, 7, 12, fingerprintA, sourceRunB]
+    );
+    assert.equal(resumeMismatch.rowCount, 0);
+    const activeMatch = await client.query(
+      `SELECT id FROM guided_layout_capture_runs
+       WHERE user_id=$1 AND blog_id=$2 AND architecture_fingerprint=$3
+         AND source_capture_run_id=$4 AND status='active'`,
+      [7, 12, fingerprintA, sourceRunA]
+    );
+    assert.equal(activeMatch.rowCount, 1);
+    const activeMismatch = await client.query(
+      `SELECT id FROM guided_layout_capture_runs
+       WHERE user_id=$1 AND blog_id=$2 AND architecture_fingerprint=$3
+         AND source_capture_run_id=$4 AND status='active'`,
+      [7, 12, fingerprintA, sourceRunB]
+    );
+    assert.equal(activeMismatch.rowCount, 0);
     await assert.rejects(
       client.query(
         `INSERT INTO guided_layout_capture_runs(id,user_id,blog_id,architecture_fingerprint,source_capture_run_id)
