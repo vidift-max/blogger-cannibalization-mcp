@@ -1,5 +1,14 @@
 (() => {
-  const start = () => {
+  const start = async () => {
+    // Do not build or reveal the internal navigation until the server confirms
+    // that this browser has a valid platform session.
+    try {
+      const sessionResponse = await fetch('/api/me', { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } });
+      if (!sessionResponse.ok) return;
+      await sessionResponse.json();
+    } catch {
+      return;
+    }
     if (document.querySelector('.bc-shell')) return;
     const content = document.querySelector('main.wrap') ||
       document.querySelector('div.container') ||
