@@ -58,7 +58,7 @@ export function advanceEditorialCreation(input, evidence = {}) {
   const state = { ...input, values: { ...(asRecord(input.values) || {}) } };
   const index = STAGES.indexOf(state.stage);
   if (index < 0 || index === STAGES.length - 1) throw new Error('editorial_creation_already_at_final_stage');
-  if (!state.contentType) throw new Error('content_type_required');
+  if (state.stage === 'content_type' || !state.contentType) throw new Error('content_type_required');
   const proof = asRecord(evidence) || {};
   const requirements = {
     html_architecture: () => Boolean(proof.architectureVersionId || proof.architectureSummary),
