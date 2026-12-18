@@ -49,7 +49,7 @@ test('guided capture deletion PostgreSQL recovery integration', { skip: !enabled
     }), /temporary storage failure/);
     assert.equal(attempts, 1);
     assert.equal((await pool.query('SELECT status FROM guided_layout_captures WHERE id=$1', [captureId])).rows[0].status, 'deleting');
-    assert.equal((await pool.query('SELECT COUNT(*)::int AS n FROM guided_layout_capture_run_progress')).rows[0].n, 0);
+    assert.equal((await pool.query('SELECT COUNT(*)::int AS n FROM guided_layout_capture_run_progress WHERE capture_run_id=$1', [runId])).rows[0].n, 0);
     const retry = await deleteGuidedCaptureEvidence({
       pool, userId: ownerId, captureId, runId,
       deleteObject: async key => { assert.equal(key, objectKey); return true; }
