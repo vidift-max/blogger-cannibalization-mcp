@@ -18,6 +18,7 @@ const runId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const otherRunId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const captureId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const otherCaptureId = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+const unselectedBlogCaptureId = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 const objectKey = 'users/101/blogs/987654321/layout-captures/capture.webp';
 
 test('guided capture delete HTTP integration: session, CSRF, ownership, run isolation and recovery', { skip: !enabled }, async t => {
@@ -86,6 +87,10 @@ test('guided capture delete HTTP integration: session, CSRF, ownership, run isol
       [captureId, ownerId, blogId, runId, objectKey, 'ready', otherCaptureId, otherRunId, 'users/101/blogs/987654321/layout-captures/other.webp']
     );
     await pool.query(
+      'INSERT INTO guided_layout_captures(id,user_id,blog_id,capture_run_id,object_key,status) VALUES ($1,$2,$3,$4,$5,$6)',
+      [unselectedBlogCaptureId, ownerId, '999999999', runId, 'users/101/blogs/999999999/layout-captures/unselected.webp', 'ready']
+    );
+    await pool.query(
       'INSERT INTO guided_layout_capture_run_progress(user_id,blog_id,capture_run_id,mission_id) VALUES ($1,$2,$3,$4),($1,$2,$5,$6)',
       [ownerId, blogId, runId, 'header', otherRunId, 'footer']
     );
@@ -93,10 +98,12 @@ test('guided capture delete HTTP integration: session, CSRF, ownership, run isol
     await t.test('rejects missing and expired sessions', async () => {
       assert.equal((await request()).status, 401);
       assert.equal((await request({ sid: 'expired-session', csrf: ownerCsrf })).status, 401);
+      assert.equal((await request({ sid: 'unknown-session', csrf: ownerCsrf })).status, 401);
       assert.equal(storageCalls.length, 0);
     });
 
     await t.test('rejects invalid CSRF before touching storage or data', async () => {
+      assert.equal((await request({ sid: ownerSid })).status, 403);
       const response = await request({ sid: ownerSid, csrf: 'wrong-token' });
       assert.equal(response.status, 403);
       assert.equal(storageCalls.length, 0);
@@ -116,6 +123,9 @@ test('guided capture delete HTTP integration: session, CSRF, ownership, run isol
       const wrongRunUrl = base.replace(runId, otherRunId);
       const wrongRunResponse = await request({ sid: ownerSid, csrf: ownerCsrf, url: wrongRunUrl });
       assert.equal(wrongRunResponse.status, 404);
+      const unselectedBlogUrl = base.replace(captureId, unselectedBlogCaptureId);
+      const unselectedBlogResponse = await request({ sid: ownerSid, csrf: ownerCsrf, url: unselectedBlogUrl });
+      assert.equal(unselectedBlogResponse.status, 404);
       assert.equal(storageCalls.length, 0);
       const preserved = await pool.query(
         'SELECT status FROM guided_layout_captures WHERE id=$1 AND capture_run_id=$2',
