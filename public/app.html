@@ -111,13 +111,7 @@ Sair
   <p class="muted">A análise técnica local não consome créditos de IA. A conexão de ChatGPT ou Claude para revisão e correção assistida será identificada separadamente; o MCP atual permanece somente leitura.</p>
 </section>
 
-<section class="card" id="cannibalizationExam">
-  <h2>Examinar e corrigir canibalização</h2>
-  <p class="muted">Examina somente o blog ativo selecionado acima. Identifica artigos que podem disputar a mesma intenção de busca e prepara uma análise para orientar as correções.</p>
-  <button id="runCannibalizationExam" type="button">Examinar blog ativo</button>
-  <p id="cannibalizationExamStatus" class="status" role="status" aria-live="polite">Selecione um blog ativo antes de iniciar o exame.</p>
-  <p class="muted">As correções podem ser preparadas automaticamente como propostas. Nenhum artigo ou página será alterado ou publicado no Blogger sem sua aprovação explícita.</p>
-</section>
+
 
 <div id="blogs"></div>
 
@@ -262,28 +256,7 @@ document.querySelector('#load').onclick=async()=>{
 };
 
 
-document.querySelector('#runCannibalizationExam').onclick=async()=>{
-  const button=document.querySelector('#runCannibalizationExam');
-  const status=document.querySelector('#cannibalizationExamStatus');
-  const blogId=document.querySelector('#activeBlogSelect').value;
-  if(!blogId){
-    status.textContent='Selecione primeiro um único blog ativo na Visão geral.';
-    return;
-  }
-  button.disabled=true;
-  status.textContent='Sincronizando o catálogo do blog ativo…';
-  try{
-    const sync=await api('/blogs/'+encodeURIComponent(blogId)+'/sync',{method:'POST'});
-    status.textContent='Catálogo sincronizado. Examinando possíveis conflitos dentro deste blog…';
-    const analysis=await api('/blogs/'+encodeURIComponent(blogId)+'/analyze',{method:'POST'});
-    sessionStorage.setItem('bloggerSeoAnalysis',JSON.stringify({analysis,sync,blogId}));
-    window.location.href='/analysis.html';
-  }catch(error){
-    status.textContent='Não foi possível concluir o exame: '+error.message;
-  }finally{
-    button.disabled=false;
-  }
-};
+
 
 
 document.querySelector('#activeBlogSelect').addEventListener('change',async event=>{

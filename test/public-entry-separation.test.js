@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 
 const entry = await readFile(new URL('../public/index.html', import.meta.url), 'utf8');
 const dashboard = await readFile(new URL('../public/app.html', import.meta.url), 'utf8');
+const editorial = await readFile(new URL('../public/corrections-center.html', import.meta.url), 'utf8');
 
 test('public entry contains only the Google sign-in surface, not dashboard content', () => {
   assert.match(entry, /Entrar com Google/);
@@ -22,9 +23,11 @@ test('public entry contains only the Google sign-in surface, not dashboard conte
   }
 });
 
-test('authenticated dashboard remains in its separate protected HTML file', () => {
+test('authenticated dashboard remains separate and cannibalization examination stays in Central Editorial', () => {
   assert.match(dashboard, /id="app"/);
   assert.match(dashboard, /Auditoria profissional/);
-  assert.match(dashboard, /Examinar e corrigir canibalização/);
+  assert.doesNotMatch(dashboard, /Examinar e corrigir canibalização/);
   assert.match(dashboard, /\/blogger-shell\.js/);
+  assert.match(editorial, /id="runCannibalization"/);
+  assert.match(editorial, /Examinar canibalização/);
 });
