@@ -45,7 +45,7 @@ test('guided capture delete HTTP integration: session, CSRF, ownership, run isol
       storageCalls.push(key);
       if (failNextStorageDelete) {
         failNextStorageDelete = false;
-        throw new Error('temporary storage outage');
+        throw Object.assign(new Error('temporary storage timeout'), { code: 'ETIMEDOUT' });
       }
       return true;
     }
