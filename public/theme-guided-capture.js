@@ -76,13 +76,17 @@ function openDb() {
 
 async function persistCapture(record) {
   const db = await openDb();
-  await new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE, 'readwrite');
-    tx.objectStore(STORE).put(record);
-    tx.oncomplete = resolve;
-    tx.onerror = () => reject(tx.error);
-  });
-  db.close();
+  try {
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, 'readwrite');
+      tx.objectStore(STORE).put(record);
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error || new Error('Não foi possível guardar a captura local.'));
+      tx.onabort = () => reject(tx.error || new Error('A gravação da captura local foi cancelada.'));
+    });
+  } finally {
+    db.close();
+  }
 }
 
 async function readCaptureProgress(blogId, captureRunId) {
