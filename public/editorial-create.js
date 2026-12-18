@@ -17,11 +17,22 @@
   let feedMonitorReady = false;
   let currentResearchSessionId = null;
   let claudeBriefResearchSnapshot = '';
-  const requestedCreateType = new URLSearchParams(window.location.search).get('type');
-  if (['article', 'page'].includes(requestedCreateType) && $('contentType')) {
-    $('contentType').value = requestedCreateType;
-  }
-  if ($('htmlArchitectureType')) $('htmlArchitectureType').value = $('contentType')?.value === 'page' ? 'page' : 'article';
+  if ($('contentType')) $('contentType').value = '';
+  if ($('htmlArchitectureType')) $('htmlArchitectureType').value = 'article';
+  document.querySelectorAll('[data-editorial-content-type]').forEach(button => {
+    button.addEventListener('click', () => {
+      const selectedType = button.dataset.editorialContentType;
+      if (!['article', 'page'].includes(selectedType)) return;
+      $('contentType').value = selectedType;
+      if ($('htmlArchitectureType')) $('htmlArchitectureType').value = selectedType;
+      $('editorialContentTypeGate').hidden = true;
+      $('editorialCreationWorkspace').hidden = false;
+      $('editorialContentTypeStatus').textContent = selectedType === 'page'
+        ? 'Página selecionada. As próximas instruções e verificações devem seguir o fluxo de Página.'
+        : 'Artigo selecionado. As próximas instruções e verificações devem seguir o fluxo de Artigo.';
+      $('contentType').dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  });
   $('contentType')?.addEventListener('change', () => {
     if ($('htmlArchitectureType')) $('htmlArchitectureType').value = $('contentType').value === 'page' ? 'page' : 'article';
     if (typeof invalidateArchitectureAnalysis === 'function') invalidateArchitectureAnalysis();
