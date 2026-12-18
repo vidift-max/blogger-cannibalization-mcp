@@ -183,6 +183,21 @@ async function loadCentralGallery(root, blogId, status) {
   return { total };
 }
 
+async function persistCapture(record) {
+  const db = await openCaptureDb();
+  try {
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, 'readwrite');
+      tx.objectStore(STORE).put(record);
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error || new Error('Não foi possível atualizar a captura local.'));
+      tx.onabort = () => reject(tx.error || new Error('A atualização da captura local foi cancelada.'));
+    });
+  } finally {
+    db.close();
+  }
+}
+
 async function markLocalCapturesImported(items, serverRunId) {
   for (const item of items) {
     await persistCapture({ ...item, centralImported: true, serverCaptureRunId: serverRunId });
