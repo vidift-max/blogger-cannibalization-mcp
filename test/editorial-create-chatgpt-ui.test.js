@@ -31,7 +31,8 @@ test('editorial creation screen presents ChatGPT research before the Claude brie
   assert.match(html, /a documentação não lista o plano Free/i);
   assert.doesNotMatch(script, /health\.configured === true/);
   assert.match(script, /researchDateMode/); assert.match(script, /selections\.specific_date/);
-  assert.match(html, /Selecione o Blogger de destino/);
+  assert.match(html, /id="activeBlogContext"/);
+  assert.match(html, /<select id="blogSelect" hidden/);
   assert.match(html, /<select id="researchCategory">/);
   assert.match(html, /chatgptResearchResult/);
   assert.match(html, /refreshClaudeBriefWithChatGpt/);
@@ -188,7 +189,10 @@ test('ChatGPT research prompt resolves Blogger identity from the authenticated a
   const start = routes.indexOf("router.post('/editorial/chatgpt-prompt'");
   const end = routes.indexOf("// Editorial handoff:", start);
   const handler = routes.slice(start, end);
-  assert.ok(handler.includes('SELECT id,name,url FROM blogs WHERE user_id=$1 AND id=$2'));
+  assert.ok(handler.includes('JOIN editorial_selected_blogs selected'));
+  assert.ok(handler.includes('WHERE b.user_id=$1'));
+  assert.ok(!handler.includes('req.body?.blogId'));
+  assert.ok(!handler.includes('requestedBlogId'));
   assert.ok(handler.includes('if (!selectedBlog.rowCount)'));
   assert.ok(handler.includes('blogName: blog.name'));
   assert.ok(handler.includes('blogUrl: blog.url'));
@@ -196,7 +200,7 @@ test('ChatGPT research prompt resolves Blogger identity from the authenticated a
 });
 
 
-test('changing the selected Blogger clears prompts, research context and preview state', async () => {
+test('changing research context clears prompts, research results and preview state', async () => {
   const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
   const start = script.indexOf('function invalidateEditorialSelectionState');
   const end = script.indexOf("$('enableFeedMonitor').addEventListener", start);
@@ -211,9 +215,8 @@ test('changing the selected Blogger clears prompts, research context and preview
     /currentDraftId = null/,
     /\$\('previewPanel'\)\.hidden = true/
   ]) assert.match(invalidation, expression);
-  assert.match(invalidation, /prevent cross-blog reuse|Blogger alterado/);
-  assert.match(invalidation, /\$\('blogSelect'\)\.addEventListener\('change'/);
-  assert.match(invalidation, /refreshFeedMonitor\(\)/);
+  assert.match(invalidation, /Gere novamente o prompt/);
+  assert.doesNotMatch(invalidation, /blogSelect.*addEventListener/);
 });
 
 test('changing topic, content type or research filters invalidates stale ChatGPT results', async () => {
@@ -459,7 +462,9 @@ test('research and Claude handoff endpoints require the active Blogger and load 
   assert.match(researchPost, /editorial_blog_not_active/);
   assert.match(chatPrompt, /editorial_blog_not_active/);
   assert.match(claudePackage, /editorial_blog_not_active/);
-  assert.match(claudePackage, /WHERE user_id=\$1 AND id=\$2/);
+  assert.match(claudePackage, /JOIN editorial_selected_blogs selected/);
+  assert.match(claudePackage, /WHERE b\.user_id=\$1/);
+  assert.doesNotMatch(claudePackage, /req\.body\?\.blogId/);
   assert.match(claudePackage, /const blogs = \[targetBlog\]/);
   assert.doesNotMatch(claudePackage, /WHERE user_id=\$1 ORDER BY name/);
 });
