@@ -91,7 +91,10 @@ test('migration binds runs, captures, reservations and progress to the same user
 
 test('central gallery owns its IndexedDB persistence helper instead of relying on another module scope', () => {
   assert.match(library, /async function persistCaptures/);
-  assert.match(library, /tx[.]objectStore[(]STORE[)][.]put/);
+  assert.match(library, /const tx = db[.]transaction\(STORE, 'readwrite'\)/);
+  assert.match(library, /const store = tx[.]objectStore[(]STORE[)][;]/);
+  assert.match(library, /for \(const record of records\) store[.]put[(]record[)]/);
+  assert.match(library, /tx[.]oncomplete = resolve/);
   assert.match(library, /await persistCaptures[(]items[.]map/);
 });
 
