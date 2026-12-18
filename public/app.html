@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+
+<title>Blogger SEO Intelligence</title>
+
+<style>
+:root{
+  font-family:system-ui,sans-serif;
+  color:#172033;
+  background:#f4f6fa
+}
+body{margin:0}
+.wrap{max-width:980px;margin:32px auto;padding:18px}
+.card{
+  background:#fff;
+  border:1px solid #e1e5ec;
+  border-radius:14px;
+  padding:20px;
+  margin:14px 0
+}
+button,.btn{
+  background:#175cd3;
+  color:white;
+  border:0;
+  border-radius:8px;
+  padding:11px 15px;
+  text-decoration:none;
+  cursor:pointer;
+  display:inline-block;
+  margin:4px 4px 4px 0
+}
+button.secondary{background:#475467}
+button:disabled{opacity:.6;cursor:not-allowed}
+.muted{color:#667085}
+.blog{
+  border-top:1px solid #eaecf0;
+  padding:12px 0
+}
+.status{padding:8px 0}.overview-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:14px 0}.overview-stat{padding:14px;border:1px solid #eaecf0;border-radius:10px;background:#fbfcfe}.overview-stat strong{display:block;font-size:24px;color:#202124}.overview-stat span{font-size:12px;color:#667085}.status.error{color:#b42318}
+a{overflow-wrap:anywhere}
+</style>
+  <link rel="stylesheet" href="/blogger-shell.css">
+</head>
+
+<body>
+
+<main class="wrap">
+
+<h1>Blogger SEO Intelligence</h1>
+
+<p class="muted">
+Encontre possíveis conflitos entre artigos e revise cada alteração antes de publicar.
+</p>
+
+<section class="card" id="auth">
+
+<h2>Conecte sua conta Google</h2>
+
+<p>
+A autorização permite acessar seus blogs e artigos.
+Nenhum conteúdo será alterado sem aprovação.
+</p>
+
+<a
+  class="btn"
+  href="/api/auth/google"
+>
+  Conectar com Google
+</a>
+
+</section>
+
+
+<section class="card" id="app" hidden>
+
+<h2>Seus blogs</h2>
+
+<p id="welcome" class="muted"></p>
+
+<button id="load">
+Carregar blogs
+</button>
+
+<button id="logout" class="secondary">
+Sair
+</button>
+
+
+
+<section class="card" id="overviewStats" hidden>
+  <h2>Visão geral</h2>
+  <label for="activeBlogSelect"><strong>Blog ativo</strong></label>
+  <select id="activeBlogSelect" style="display:block;width:100%;max-width:520px;padding:12px;margin:8px 0"><option value="">Selecione um blog para carregar</option></select>
+  <p id="activeBlogStatus" class="status" role="status" aria-live="polite">Selecione um único blog. Artigos, Páginas e monitoramento usarão somente essa seleção.</p>
+  <div class="overview-grid">
+    <div class="overview-stat"><strong id="overviewBlogs">0</strong><span>Blogs conectados</span></div>
+    <div class="overview-stat"><strong id="overviewArticles">—</strong><span>Artigos na última sincronização</span></div>
+    <div class="overview-stat"><strong id="overviewPages">—</strong><span>Páginas na última sincronização</span></div>
+    <div class="overview-stat"><strong id="overviewLastSync">—</strong><span>Última sincronização bem-sucedida</span></div>
+  </div>
+  <p id="overview-status" class="status" role="status" aria-live="polite"></p>
+</section>
+
+<section class="card" id="professionalAudit">
+  <h2>Auditoria profissional</h2>
+  <p class="muted">Examine artigos e páginas do blog ativo, com diagnóstico de SEO, estrutura HTML, subtítulos, imagens, links internos, JavaScript e dados estruturados. Os relatórios ficam associados ao blog e não alteram o Blogger.</p>
+  <p><a class="btn" href="/articles.html#auditTitle">Abrir auditoria profissional</a></p>
+  <p class="muted">A análise técnica local não consome créditos de IA. A conexão de ChatGPT ou Claude para revisão e correção assistida será identificada separadamente; o MCP atual permanece somente leitura.</p>
+</section>
+
+<section class="card" id="cannibalizationExam">
+  <h2>Examinar e corrigir canibalização</h2>
+  <p class="muted">Examina somente o blog ativo selecionado acima. Identifica artigos que podem disputar a mesma intenção de busca e prepara uma análise para orientar as correções.</p>
+  <button id="runCannibalizationExam" type="button">Examinar blog ativo</button>
+  <p id="cannibalizationExamStatus" class="status" role="status" aria-live="polite">Selecione um blog ativo antes de iniciar o exame.</p>
+  <p class="muted">As correções podem ser preparadas automaticamente como propostas. Nenhum artigo ou página será alterado ou publicado no Blogger sem sua aprovação explícita.</p>
+</section>
+
+<div id="blogs"></div>
+
+</section>
+
+</main>
+
+
+<script>
+
+let csrf='';
+
+
+async function api(path,opts={}){
+
+  const headers={
+    'content-type':'application/json',
+    ...(opts.headers||{})
+  };
+
+  if(opts.method && opts.method!=='GET' && csrf){
+    headers['x-csrf-token']=csrf;
+  }
+
+  const r=await fetch('/api'+path,{
+    ...opts,
+    headers
+  });
+
+  const data=await r.json().catch(()=>({}));
+
+  if(!r.ok){
+    throw Error(
+      data.message ||
+      data.error ||
+      'Falha na solicitação'
+    );
+  }
+
+  return data;
+}
+
+
+function esc(s){
+
+  return String(s??'').replace(
+    /[&<>"']/g,
+    c=>({
+      '&':'&amp;',
+      '<':'&lt;',
+      '>':'&gt;',
+      '"':'&quot;',
+      "'":'&#39;'
+    }[c])
+  );
+
+}
+
+
+async function init(){
+
+  try{
+
+    const me=await api('/me');
+
+    csrf=me.csrf||'';
+
+    document.querySelector('#auth').hidden=true;
+
+    document.querySelector('#app').hidden=false;
+
+    document.querySelector('#welcome').textContent=
+      'Conectado como '+me.user.email;
+    document.querySelector('#load').click();
+
+  }catch(e){
+
+    // Usuário ainda não conectado.
+
+  }
+
+}
+
+
+document.querySelector('#load').onclick=async()=>{
+
+  try{
+
+    const data=await api('/blogs');
+    const activeSelect=document.querySelector('#activeBlogSelect');
+    activeSelect.replaceChildren();
+    const emptyOption=document.createElement('option');
+    emptyOption.value='';
+    emptyOption.textContent='Selecione um blog para carregar';
+    activeSelect.appendChild(emptyOption);
+    for(const blog of data.blogs){
+      const option=document.createElement('option');
+      option.value=String(blog.id);
+      option.textContent=blog.name||blog.url||('Blog '+blog.id);
+      activeSelect.appendChild(option);
+    }
+    activeSelect.value=data.selectedBlogId?String(data.selectedBlogId):'';
+    const selectedBlog=(data.blogs||[]).find(blog=>String(blog.id)===String(data.selectedBlogId||''));
+    document.querySelector('#activeBlogStatus').textContent=selectedBlog
+      ? 'Blog ativo: '+selectedBlog.name+'. Artigos, Páginas e monitoramento usarão somente este blog.'
+      : 'Nenhum blog ativo. Escolha um abaixo antes de abrir Artigos ou Páginas.';
+    document.querySelector('#overviewStats').hidden=false;
+    document.querySelector('#overviewBlogs').textContent=String(data.blogs.length);
+    try {
+      const sync=await api('/sync/status');
+      const states=sync.blogs||[];
+      const activeState=states.find(b=>String(b.id)===String(data.selectedBlogId||''));
+      const totalArticles=activeState?Number(activeState.last_sync_posts_count||0):0;
+      const totalPages=activeState?Number(activeState.last_sync_pages_count||0):0;
+      const successful=activeState?.last_successful_sync_at?[activeState.last_successful_sync_at]:[];
+      document.querySelector('#overviewArticles').textContent=String(totalArticles);
+      document.querySelector('#overviewPages').textContent=String(totalPages);
+      document.querySelector('#overviewLastSync').textContent=successful.length
+        ? new Date(successful[0]).toLocaleString('pt-BR')
+        : 'Ainda não sincronizado';
+      document.querySelector('#overview-status').textContent =
+        !data.selectedBlogId
+          ? 'Selecione um blog para exibir métricas individuais.'
+          : activeState?.sync_status==='error'
+            ? 'O blog ativo apresentou erro na última sincronização.'
+            : 'Métricas limitadas ao blog ativo. Os outros blogs não foram carregados.';
+    } catch(error) {
+      document.querySelector('#overview-status').textContent='Não foi possível carregar o resumo de sincronização: '+error.message;
+    }
+
+    const activeBlog = data.blogs.find(blog=>String(blog.id)===String(data.selectedBlogId||''));
+    document.querySelector('#blogs').textContent = activeBlog
+      ? 'Blog ativo: '+activeBlog.name+' — '+activeBlog.url+'. Os demais blogs permanecem apenas na lista de seleção; seus artigos, páginas e métricas não são carregados.'
+      : 'Nenhum blog ativo selecionado. Escolha um blog no seletor acima para carregar somente seu catálogo.';
+
+  }catch(e){
+
+    alert(e.message);
+
+  }
+
+};
+
+
+document.querySelector('#runCannibalizationExam').onclick=async()=>{
+  const button=document.querySelector('#runCannibalizationExam');
+  const status=document.querySelector('#cannibalizationExamStatus');
+  const blogId=document.querySelector('#activeBlogSelect').value;
+  if(!blogId){
+    status.textContent='Selecione primeiro um único blog ativo na Visão geral.';
+    return;
+  }
+  button.disabled=true;
+  status.textContent='Sincronizando o catálogo do blog ativo…';
+  try{
+    const sync=await api('/blogs/'+encodeURIComponent(blogId)+'/sync',{method:'POST'});
+    status.textContent='Catálogo sincronizado. Examinando possíveis conflitos dentro deste blog…';
+    const analysis=await api('/blogs/'+encodeURIComponent(blogId)+'/analyze',{method:'POST'});
+    sessionStorage.setItem('bloggerSeoAnalysis',JSON.stringify({analysis,sync,blogId}));
+    window.location.href='/analysis.html';
+  }catch(error){
+    status.textContent='Não foi possível concluir o exame: '+error.message;
+  }finally{
+    button.disabled=false;
+  }
+};
+
+
+document.querySelector('#activeBlogSelect').addEventListener('change',async event=>{
+  const blogId=event.target.value;
+  if(!blogId) return;
+  const status=document.querySelector('#activeBlogStatus');
+  event.target.disabled=true;
+  status.textContent='Salvando blog ativo…';
+  try{
+    await api('/blogs/selected',{method:'PUT',body:JSON.stringify({blogId})});
+    status.textContent='Blog ativo salvo. Artigos, Páginas e monitoramento usarão somente este blog.';
+    document.querySelector('#load').click();
+  }catch(error){
+    status.textContent='Não foi possível selecionar o blog: '+error.message;
+    event.target.value='';
+  }finally{event.target.disabled=false;}
+});
+
+
+
+document.querySelector('#logout').onclick=async()=>{
+
+  try{
+
+    await api(
+      '/auth/logout',
+      {
+        method:'POST'
+      }
+    );
+
+    location.reload();
+
+  }catch(e){
+
+    alert(e.message);
+
+  }
+
+};
+
+
+init();
+
+</script>
+
+  <script src="/blogger-shell.js"></script>
+</body>
+</html>
