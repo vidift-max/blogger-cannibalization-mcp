@@ -436,9 +436,6 @@
       if (!await refreshFeedMonitor()) throw new Error('Ative e conclua o monitoramento do Blogger selecionado antes de continuar.');
       status.textContent = 'Preparando o prompt com suas escolhas…';
       const data = await api('/editorial/chatgpt-prompt', {
-        blogId: selectedBlogId,
-        blogName: selectedBlogOption.textContent.trim(),
-        blogUrl: selectedBlogOption.dataset.blogUrl || '',
         topic: $('topic').value.trim(),
         dateMode: $('researchDateMode').value,
         date: $('researchSpecificDate').value,
@@ -542,7 +539,6 @@
       const researchContext = $('chatgptResearchResult')?.value || '';
       const data = await api('/editorial/claude-package', {
         topic, contentType: $('contentType').value,
-        blogId: selectedBlogId,
         sources, researchContext
       });
       const pkg = data.package;
