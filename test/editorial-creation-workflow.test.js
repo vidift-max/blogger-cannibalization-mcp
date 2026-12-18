@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   createEditorialCreationState,
   setEditorialContentType,
@@ -79,4 +80,18 @@ test('changing the content type resets the workflow and its dependent saved valu
   assert.equal(changed.stage, 'html_architecture');
   assert.deepEqual(changed.completedStages, ['content_type']);
   assert.deepEqual(changed.values, {});
+});
+
+test('the creation page requires Article or Page before revealing the HTML architecture', () => {
+  const html = readFileSync(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
+  const script = readFileSync(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  const gate = html.indexOf('id="editorialContentTypeGate"');
+  const architecture = html.indexOf('id="htmlArchitectureLibrary"');
+  const workspace = html.indexOf('id="editorialCreationWorkspace" hidden');
+  assert.ok(gate >= 0 && architecture > gate);
+  assert.ok(workspace > gate);
+  assert.match(html, /data-editorial-content-type="article"/);
+  assert.match(html, /data-editorial-content-type="page"/);
+  assert.match(script, /editorialCreationWorkspace'\)\.hidden = false/);
+  assert.doesNotMatch(script, /requestedCreateType/);
 });
