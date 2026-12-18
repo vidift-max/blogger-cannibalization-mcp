@@ -210,6 +210,7 @@ test('guided capture delete HTTP integration: session, CSRF, ownership, run isol
     });
 
     await t.test('keeps a retryable tombstone on storage failure, then deletes and treats repeats as not found', async () => {
+      const callsBefore = storageCalls.length;
       failNextStorageDelete = true;
       const first = await request({ sid: ownerSid, csrf: ownerCsrf });
       assert.equal(first.status, 503);
@@ -222,11 +223,11 @@ test('guided capture delete HTTP integration: session, CSRF, ownership, run isol
       assert.equal(retry.status, 200);
       assert.deepEqual(await retry.json(), { ok: true, deletedCaptureId: captureId, missionProgressReset: true });
       assert.equal((await pool.query('SELECT 1 FROM guided_layout_captures WHERE id=$1', [captureId])).rowCount, 0);
-      assert.equal(storageCalls.length, 2);
+      assert.equal(storageCalls.length, callsBefore + 2);
 
       const repeated = await request({ sid: ownerSid, csrf: ownerCsrf });
       assert.equal(repeated.status, 404);
-      assert.equal(storageCalls.length, 2);
+      assert.equal(storageCalls.length, callsBefore + 2);
     });
   } finally {
     await new Promise(resolve => server.close(resolve));
