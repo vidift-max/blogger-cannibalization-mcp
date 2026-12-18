@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { architectureFingerprintSource } from '../public/theme-architecture-fingerprint.js';
+import { visualEvidenceItemsForMission, isVisualEvidenceComplete } from '../public/theme-guided-capture-evidence.js';
 
 const html = await readFile(new URL('../public/theme.html', import.meta.url), 'utf8');
 const capture = await readFile(new URL('../public/theme-guided-capture.js', import.meta.url), 'utf8');
@@ -214,4 +215,55 @@ test('Layout menu replaces the generic step-by-step Gadget guide with guided scr
   assert.doesNotMatch(html, /Anexe essas imagens na conversa de suporte/);
   assert.match(html, /id="guidedLayoutWorkflowNotice"/);
   assert.match(html, /orientações organizadas por seção/);
+});
+
+
+test('focused screenshots can target a section even when that section contains Gadgets', () => {
+  assert.match(capture, /const sectionOptions = mission\.sections\.map\(section =>/);
+  assert.match(capture, /const widgetOptions = mission\.sections\.flatMap\(section => \(section\.widgets \|\| \[\]\)\.map\(widget =>/);
+  assert.match(capture, /return \[\.\.\.sectionOptions, \.\.\.widgetOptions\]/);
+  assert.match(capture, /focusedSection = focusId === '__whole_mission__' \? null :[\s\S]*?mission\.sections\.find\(section => String\(section\.id\) === String\(focusId\)\)/);
+});
+
+test('visual review requires both the selected Layout section and each Gadget in that section', () => {
+  const mission = {
+    role: 'sidebar',
+    sections: [{
+      id: 'sidebar',
+      name: 'Barra lateral',
+      widgets: [
+        { id: 'PopularPosts1', title: 'Artigos populares', type: 'PopularPosts' },
+        { id: 'HTML2', title: 'Aviso', type: 'HTML' }
+      ]
+    }]
+  };
+  const items = visualEvidenceItemsForMission(mission);
+  assert.deepEqual(items.map(item => [item.id, item.kind]), [
+    ['sidebar', 'section'],
+    ['PopularPosts1', 'widget'],
+    ['HTML2', 'widget']
+  ]);
+  assert.equal(isVisualEvidenceComplete(mission, {
+    sidebar: 'visible',
+    PopularPosts1: 'visible'
+  }), false);
+  assert.equal(isVisualEvidenceComplete(mission, {
+    sidebar: 'visible',
+    PopularPosts1: 'not_visible',
+    HTML2: 'uncertain'
+  }), true);
+});
+
+test('overview visual review remains section-based and does not invent Gadget checks', () => {
+  const mission = {
+    role: 'overview',
+    sections: [
+      { id: 'header', name: 'Cabeçalho', widgets: [{ id: 'Logo1' }] },
+      { id: 'footer', name: 'Rodapé', widgets: [{ id: 'HTML9' }] }
+    ]
+  };
+  const items = visualEvidenceItemsForMission(mission);
+  assert.deepEqual(items.map(item => item.id), ['header', 'footer']);
+  assert.equal(isVisualEvidenceComplete(mission, { header: 'visible' }), false);
+  assert.equal(isVisualEvidenceComplete(mission, { header: 'visible', footer: 'uncertain' }), true);
 });

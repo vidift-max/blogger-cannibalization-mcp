@@ -1,5 +1,6 @@
 import { extractBloggerLayoutArchitecture, gadgetPlanForCategory, sectionCanAcceptGadget } from './theme-audit.js';
 import { architectureFingerprintSource } from './theme-architecture-fingerprint.js';
+import { visualEvidenceItemsForMission, isVisualEvidenceComplete } from './theme-guided-capture-evidence.js';
 
 const DB_NAME = 'bc-guided-layout-capture-v1';
 const STORE = 'approved-captures';
@@ -309,13 +310,11 @@ function init() {
   const updateConfirmAvailability = () => {
     const mission = missions[missionIndex];
     if (!mission) return;
-    const expected = mission.role === 'overview'
-      ? mission.sections.map(section => section.id)
-      : mission.sections.flatMap(section => (section.widgets || []).map(widget => widget.id));
+    const expected = visualEvidenceItemsForMission(mission);
     const evidence = evidenceByMission[mission.id] || {};
     const reviewed = expected.length === 0
       ? Boolean(visualEvidence?.querySelector('[data-empty-area-review]')?.checked)
-      : expected.every(id => ['visible', 'not_visible', 'uncertain'].includes(evidence[id]));
+      : isVisualEvidenceComplete(mission, evidence);
     const ready = Boolean(confirmBox.checked && pending.length && reviewed);
     confirmButton.disabled = !ready;
     confirmButton.classList.toggle('is-ready', ready);
@@ -330,11 +329,7 @@ function init() {
     help.className = 'muted';
     help.textContent = 'Esta conferência é feita por você, olhando a captura. Ela ajuda a comparar o que o XML declara com o que aparece no Layout; não é uma decisão automática por IA.';
     visualEvidence.append(help);
-    const expected = mission.role === 'overview'
-      ? mission.sections.map(section => ({ id: section.id, title: section.name, detail: 'Seção do XML' }))
-      : mission.sections.flatMap(section => (section.widgets || []).map(widget => ({
-          id: widget.id, title: widget.title, detail: widget.type + ' · seção ' + section.name
-        })));
+    const expected = visualEvidenceItemsForMission(mission);
     if (!expected.length) {
       const label = document.createElement('label');
       label.className = 'guide-capture-confirm';
@@ -377,14 +372,15 @@ function init() {
     if (mission.role === 'overview') {
       return mission.sections.map(section => ({ id: section.id, title: section.name || section.id }));
     }
-    const widgets = mission.sections.flatMap(section => (section.widgets || []).map(widget => ({
-      id: widget.id,
-      title: widget.title || widget.id
-    })));
-    return widgets.length ? widgets : mission.sections.map(section => ({
+    const sectionOptions = mission.sections.map(section => ({
       id: section.id,
       title: section.name || section.id
     }));
+    const widgetOptions = mission.sections.flatMap(section => (section.widgets || []).map(widget => ({
+      id: widget.id,
+      title: widget.title || widget.id
+    })));
+    return [...sectionOptions, ...widgetOptions];
   };
   const renderPendingGallery = mission => {
     gallery.replaceChildren();
@@ -592,11 +588,9 @@ function init() {
   const confirmMission = async () => {
     if (!confirmBox.checked) return;
     const missionForReview = missions[missionIndex];
-    const expectedForReview = missionForReview.role === 'overview'
-      ? missionForReview.sections.map(section => section.id)
-      : missionForReview.sections.flatMap(section => (section.widgets || []).map(widget => widget.id));
+    const expectedForReview = visualEvidenceItemsForMission(missionForReview);
     const reviewComplete = expectedForReview.length
-      ? expectedForReview.every(id => ['visible', 'not_visible', 'uncertain'].includes(evidenceByMission[missionForReview.id]?.[id]))
+      ? isVisualEvidenceComplete(missionForReview, evidenceByMission[missionForReview.id] || {})
       : Boolean(visualEvidence?.querySelector('[data-empty-area-review]')?.checked);
     if (!reviewComplete) { setStatus('Antes de confirmar, marque o resultado visual de cada seção ou Gadget listado.'); return; }
     if (!pending.length) { setStatus('Faça pelo menos uma captura antes de confirmar esta missão.'); return; }
