@@ -15,7 +15,7 @@ test('content type is the first mandatory step and only article/page are accepte
   const initial = createEditorialCreationState();
   assert.equal(initial.stage, 'content_type');
   assert.equal(initial.contentType, null);
-  assert.throws(() => advanceEditorialCreation(initial), /invalid_editorial_creation_state|content_type_required/);
+  assert.throws(() => advanceEditorialCreation(initial), /editorial_creation_stage_evidence_required|content_type_required/);
   assert.throws(() => setEditorialContentType(initial, 'news'), /invalid_content_type/);
   assert.equal(setEditorialContentType(initial, 'article').stage, 'html_architecture');
   assert.equal(setEditorialContentType(initial, 'page').contentType, 'page');
@@ -58,4 +58,25 @@ test('snapshots restore valid progress and reject malformed or unsupported state
   assert.deepEqual(restored.values.briefing, { sourceCount: 2 });
   assert.throws(() => restoreEditorialCreationState('{broken'), /invalid_editorial_creation_snapshot/);
   assert.throws(() => restoreEditorialCreationState({ version: 99 }), /invalid_editorial_creation_snapshot/);
+});
+
+test('state validation rejects skipped, reordered, future, and duplicate completion markers', () => {
+  const valid = setEditorialContentType(createEditorialCreationState(), 'article');
+  assert.equal(validateEditorialCreationState(valid), true);
+  assert.equal(validateEditorialCreationState({ ...valid, completedStages: [] }), false);
+  assert.equal(validateEditorialCreationState({ ...valid, completedStages: ['html_architecture'] }), false);
+  assert.equal(validateEditorialCreationState({ ...valid, completedStages: ['content_type', 'content_type'] }), false);
+  assert.equal(validateEditorialCreationState({ ...valid, stage: 'final_review' }), false);
+  assert.equal(validateEditorialCreationState({ ...valid, contentType: 'video' }), false);
+  assert.equal(validateEditorialCreationState({ ...valid, values: [] }), false);
+});
+
+test('changing the content type resets the workflow and its dependent saved values', () => {
+  let state = setEditorialContentType(createEditorialCreationState(), 'article');
+  state = saveEditorialCreationValue(state, 'briefing', 'old article briefing');
+  const changed = setEditorialContentType(state, 'page');
+  assert.equal(changed.contentType, 'page');
+  assert.equal(changed.stage, 'html_architecture');
+  assert.deepEqual(changed.completedStages, ['content_type']);
+  assert.deepEqual(changed.values, {});
 });
