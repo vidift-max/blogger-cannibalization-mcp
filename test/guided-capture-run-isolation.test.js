@@ -18,9 +18,11 @@ test('capture-run endpoints accept ordinary numeric Blogger blog IDs', () => {
 test('central Layout inspection runs are created or resumed only for the authenticated owner and selected blog', () => {
   assert.match(routes, /post\('\/guided-captures\/runs', currentUser, requireCsrf/);
   assert.match(routes, /get\('\/guided-captures\/runs\/active', currentUser/);
+  assert.match(routes, /source_capture_run_id=\$4 AND status='active'/);
+  assert.match(captureUi, /sourceCaptureRunId=' \+ encodeURIComponent\(captureRunId\)/);
   assert.match(routes, /selectedCaptureBlog\(req\.user\.id, blogId\)/);
   assert.match(routes, /const resumeRunId = String\(req\.body\?\.resumeRunId \|\| ''\)/);
-  assert.match(routes, /WHERE id=\$1 AND user_id=\$2 AND blog_id=\$3 AND architecture_fingerprint=\$4/);
+  assert.match(routes, /WHERE id=\$1 AND user_id=\$2 AND blog_id=\$3 AND architecture_fingerprint=\$4 AND source_capture_run_id=\$5/);
   assert.match(routes, /guided_capture_run_active_elsewhere_requires_resume/);
   assert.match(migration, /guided_layout_capture_runs_one_active_fingerprint/);
   assert.match(routes, /source_capture_run_id=\$3/);
@@ -148,9 +150,11 @@ test('migration binds runs, captures, reservations and progress to the same user
 test('central Layout inspection runs are created or resumed only for the authenticated owner and selected blog', () => {
   assert.match(routes, /post\('\/guided-captures\/runs', currentUser, requireCsrf/);
   assert.match(routes, /get\('\/guided-captures\/runs\/active', currentUser/);
+  assert.match(routes, /source_capture_run_id=\$4 AND status='active'/);
+  assert.match(captureUi, /sourceCaptureRunId=' \+ encodeURIComponent\(captureRunId\)/);
   assert.match(routes, /selectedCaptureBlog\(req\.user\.id, blogId\)/);
   assert.match(routes, /const resumeRunId = String\(req\.body\?\.resumeRunId \|\| ''\)/);
-  assert.match(routes, /WHERE id=\$1 AND user_id=\$2 AND blog_id=\$3 AND architecture_fingerprint=\$4/);
+  assert.match(routes, /WHERE id=\$1 AND user_id=\$2 AND blog_id=\$3 AND architecture_fingerprint=\$4 AND source_capture_run_id=\$5/);
   assert.match(routes, /guided_capture_run_active_elsewhere_requires_resume/);
   assert.match(migration, /guided_layout_capture_runs_one_active_fingerprint/);
   assert.match(routes, /source_capture_run_id=\$3/);
