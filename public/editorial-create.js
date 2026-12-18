@@ -824,8 +824,6 @@
   $('claudeResponse').addEventListener('input', () => { validatedContent = null; });
   $('refreshEditorialDrafts').addEventListener('click', loadEditorialDrafts);
 
-  const requestedType = new URLSearchParams(window.location.search).get('type');
-  if (['article', 'page'].includes(requestedType)) $('contentType').value = requestedType;
   let analyzedArchitectureReady = false;
   let pendingExtractedAssets = null;
   function invalidateArchitectureAnalysis() {
