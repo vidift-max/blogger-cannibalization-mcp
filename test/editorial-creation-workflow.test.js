@@ -95,3 +95,15 @@ test('the creation page requires Article or Page before revealing the HTML archi
   assert.match(script, /editorialCreationWorkspace'\)\.hidden = false/);
   assert.doesNotMatch(script, /requestedCreateType/);
 });
+
+test('creation inherits the overview active blog and cannot switch it through the URL or page selector', () => {
+  const html = readFileSync(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
+  const script = readFileSync(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  assert.match(html, /<select id="blogSelect" hidden/);
+  assert.doesNotMatch(html, /Blog de destino/);
+  assert.match(html, /href="\/app\.html"/);
+  assert.match(script, /data\.selectedBlogId/);
+  assert.doesNotMatch(script, /get\('blogId'\)/);
+  assert.doesNotMatch(script, /api\('\/blogs\/selected'/);
+  assert.doesNotMatch(script, /blogSelect'\)\.addEventListener\('change'/);
+});
