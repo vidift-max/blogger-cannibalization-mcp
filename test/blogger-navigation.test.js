@@ -15,8 +15,8 @@ test('SEO Intelligence has separate Layout, Blogger settings, platform settings 
   assert.match(shell, /href:'\/editorial-create\.html',label:'Criação com Claude'/);
   assert.ok(!shell.includes("href:'/editorial-create.html',label:'Central Editorial'"));
   assert.ok(shell.includes('Painel Blogger original'));
-  assert.ok(shell.includes("label:'Artigos',icon:'▤',external:true,bloggerRoute:'posts'"));
-  assert.ok(shell.includes("label:'Páginas',icon:'▧',external:true,bloggerRoute:'pages'"));
+  assert.ok(shell.includes("label:'Artigos',icon:'▤',navClass:'bc-blogger-orange-button',external:true,bloggerRoute:'posts'"));
+  assert.ok(shell.includes("label:'Páginas',icon:'▧',navClass:'bc-blogger-orange-button',external:true,bloggerRoute:'pages'"));
   assert.ok(shell.includes("label:'Entrar no Blogger'"));
   assert.ok(shell.includes("target=\"_blank\" rel=\"noopener noreferrer\""));
   for (const route of ['stats','comments','earnings','layout','theme','settings','theme-html','view-blog']) assert.ok(!shell.includes("bloggerRoute:'" + route + "'"));
@@ -258,4 +258,27 @@ test('global issue markers cover every visible finding and route to its individu
   assert.ok(center.includes("correctionUrl:correctionTarget.pathname+correctionTarget.search"));
   assert.ok(visuals.includes('.bc-issue-panel-correction'));
   assert.ok(visuals.includes('parsed.origin===location.origin'), 'correction action must remain same-origin');
+});
+
+
+test('Blogger-orange rectangular styling is restricted to the six approved navigation actions', async () => {
+  const shell = await read('../public/blogger-shell.js');
+  const css = await read('../public/blogger-shell.css');
+  for (const label of ["label:'Visão geral'", "label:'Artigos'", "label:'Páginas'"]) {
+    const start = shell.indexOf(label);
+    assert.ok(start >= 0, 'missing navigation item ' + label);
+    assert.ok(shell.slice(start, start + 180).includes("navClass:'bc-blogger-orange-button'"), 'primary action must use the orange button class: ' + label);
+  }
+  for (const route of ["bloggerRoute:'posts'", "bloggerRoute:'pages'", "label:'Entrar no Blogger'"]) {
+    const start = shell.indexOf(route);
+    assert.ok(start >= 0, 'missing original Blogger shortcut ' + route);
+    assert.ok(shell.slice(start - 100, start + 180).includes("navClass:'bc-blogger-orange-button'"), 'original Blogger shortcut must use the orange button class: ' + route);
+  }
+  const editorial = shell.indexOf("label:'Central Editorial'");
+  assert.ok(editorial >= 0);
+  assert.ok(!shell.slice(editorial, editorial + 220).includes('bc-blogger-orange-button'), 'Central Editorial must retain its existing visual treatment');
+  assert.match(css, /\.bc-nav a\.bc-blogger-orange-button\{[^}]*min-height:44px/);
+  assert.match(css, /\.bc-nav a\.bc-blogger-orange-button:hover/);
+  assert.match(css, /\.bc-nav a\.bc-blogger-orange-button:focus-visible/);
+  assert.match(css, /prefers-reduced-motion:reduce\)\{\.bc-nav a\.bc-blogger-orange-button/);
 });
