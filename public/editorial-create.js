@@ -13,7 +13,6 @@
   let previewHtmlArchitectureVersionId = null;
   let preserveLegacyAssets = false;
   let knownBlogs = [];
-  let persistedSelectedBlogId = null;
   let feedMonitorReady = false;
   let currentResearchSessionId = null;
   let claudeBriefResearchSnapshot = '';
@@ -268,30 +267,6 @@
     $('validationPreview').hidden = true;
   }
   $('chatgptResearchResult').addEventListener('input', updateCombinedPromptCopyState);
-  $('blogSelect').addEventListener('change', async () => {
-    // A prompt, research response or preview belongs to exactly one persisted Blogger.
-    invalidateEditorialSelectionState('Blogger alterado.');
-    const selectedBlogId = $('blogSelect').value;
-    if (!selectedBlogId) {
-      $('blogSelect').value = persistedSelectedBlogId || '';
-      return;
-    }
-    $('feedMonitorStatus').textContent = 'Salvando Blogger selecionado…';
-    try {
-      await api('/blogs/selected', { blogId: selectedBlogId }, 'PUT');
-      persistedSelectedBlogId = selectedBlogId;
-      await refreshFeedMonitor();
-      await loadHtmlArchitecture();
-      await loadResearchSessionHistory();
-      await loadEditorialDrafts();
-      await refreshEditorialMediaReadiness();
-    } catch (error) {
-      $('blogSelect').value = persistedSelectedBlogId || '';
-      $('feedMonitorStatus').textContent = error.message +
-        ' A seleção não foi confirmada no servidor; a escolha anterior foi restaurada.';
-      $('generateChatGptPrompt').disabled = true;
-    }
-  });
   for (const id of ['topic','contentType','researchDateMode','researchSpecificDate','researchDateStart','researchDateEnd','researchLanguage','researchCategory','researchContentType','researchMarket','researchExtra']) {
     const control = $(id);
     control.addEventListener(control.tagName === 'SELECT' || control.type === 'date' ? 'change' : 'input', () => {
@@ -332,20 +307,14 @@
         option.dataset.blogUrl = blog.url || '';
         select.appendChild(option);
       }
-      // Restore the account-level selection. A Blogger-style create link may
-      // request a different owned blog; persist that choice before using it.
-      const requestedBlogId = new URLSearchParams(window.location.search).get('blogId');
-      const validRequested = requestedBlogId &&
-        knownBlogs.some(blog => String(blog.id) === requestedBlogId);
+      // Creation inherits the active Blogger chosen in the authenticated overview.
+      // This page never changes the account-level selection.
       const savedBlogId = data.selectedBlogId == null ? '' : String(data.selectedBlogId);
-      persistedSelectedBlogId = savedBlogId || null;
-      const desiredBlogId = validRequested ? requestedBlogId : savedBlogId;
-      if (desiredBlogId && knownBlogs.some(blog => String(blog.id) === desiredBlogId)) {
-        select.value = desiredBlogId;
-        if (desiredBlogId !== savedBlogId) {
-          await api('/blogs/selected', { blogId: desiredBlogId }, 'PUT');
-          persistedSelectedBlogId = desiredBlogId;
-        }
+      if (savedBlogId && knownBlogs.some(blog => String(blog.id) === savedBlogId)) {
+        select.value = savedBlogId;
+      } else {
+        select.value = '';
+        $('packageStatus').textContent = 'Nenhum blog ativo foi selecionado. Volte à Visão geral, escolha e carregue um blog antes de iniciar a criação.';
       }
     } catch { $('packageStatus').textContent = 'Não foi possível carregar os blogs. Atualize a página e tente novamente.'; }
     await refreshFeedMonitor();
