@@ -233,7 +233,11 @@ async function syncLocalToCentral(root, blogId, status, button) {
         body: JSON.stringify({ blogId: String(blogId), architectureFingerprint: fingerprint, sourceCaptureRunId: items[0].captureRunId, resumeRunId: items[0].serverCaptureRunId || undefined })
       });
       const serverRunId = started.run.id;
-      if (started.alreadyCompleted) {\n        await verifyCompletedRunCaptures(blogId, serverRunId, items);\n        sent += items.length;\n        continue;\n      }
+      if (started.alreadyCompleted) {
+        await verifyCompletedRunCaptures(blogId, serverRunId, items);
+        sent += items.length;
+        continue;
+      }
       const progressByMission = new Map();
       for (const item of items) {
         const form = new FormData();
