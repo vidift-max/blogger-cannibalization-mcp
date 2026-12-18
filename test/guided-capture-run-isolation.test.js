@@ -105,8 +105,8 @@ test('uploads require an active owner-blog-fingerprint run and persist its ID in
 
 test('mission progress, content reads and deletion are scoped to the same run', () => {
   assert.match(deleteRoute, /const runId = String\(req\.query\.captureRunId \|\| ''\)/);
-  assert.match(deleteRoute, /capture_run_id=\$3/);
-  assert.match(deleteRoute, /DELETE FROM guided_layout_captures[\s\S]*WHERE id=\$1 AND user_id=\$2 AND blog_id=\$3 AND capture_run_id=\$4/);
+  assert.match(deleteHelper, /capture_run_id=\$3/);
+  assert.match(deleteHelper, /DELETE FROM guided_layout_captures[\s\S]*WHERE id=\$1 AND user_id=\$2 AND blog_id=\$3 AND capture_run_id=\$4/);
 
   assert.match(routes, /INSERT INTO guided_layout_capture_run_progress/);
   assert.match(routes, /c\.capture_run_id=\$3 AND c\.status='ready'/);
@@ -175,8 +175,8 @@ test('uploads require an active owner-blog-fingerprint run and persist its ID in
 
 test('mission progress, content reads and deletion are scoped to the same run', () => {
   assert.match(deleteRoute, /const runId = String\(req\.query\.captureRunId \|\| ''\)/);
-  assert.match(deleteRoute, /capture_run_id=\$3/);
-  assert.match(deleteRoute, /DELETE FROM guided_layout_captures[\s\S]*WHERE id=\$1 AND user_id=\$2 AND blog_id=\$3 AND capture_run_id=\$4/);
+  assert.match(deleteHelper, /capture_run_id=\$3/);
+  assert.match(deleteHelper, /DELETE FROM guided_layout_captures[\s\S]*WHERE id=\$1 AND user_id=\$2 AND blog_id=\$3 AND capture_run_id=\$4/);
 
   assert.match(routes, /INSERT INTO guided_layout_capture_run_progress/);
   assert.match(routes, /c\.capture_run_id=\$3 AND c\.status='ready'/);
