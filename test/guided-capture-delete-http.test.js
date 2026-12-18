@@ -155,14 +155,14 @@ test('guided capture delete HTTP integration: session, CSRF, ownership, run isol
 
     await t.test('maps a progress-reset database failure to HTTP 503 without touching storage', async () => {
       await pool.query(`
-        CREATE FUNCTION fail_capture_progress_reset() RETURNS trigger LANGUAGE plpgsql AS $
+        CREATE FUNCTION fail_capture_progress_reset() RETURNS trigger LANGUAGE plpgsql AS $$
         BEGIN
           IF OLD.capture_run_id = '${runId}'::uuid THEN
             RAISE EXCEPTION 'injected progress reset failure';
           END IF;
           RETURN OLD;
         END;
-        $;
+        $$;
         CREATE TRIGGER fail_capture_progress_reset
         BEFORE DELETE ON guided_layout_capture_run_progress
         FOR EACH ROW EXECUTE FUNCTION fail_capture_progress_reset();
@@ -182,14 +182,14 @@ test('guided capture delete HTTP integration: session, CSRF, ownership, run isol
     await t.test('maps final capture-row cleanup failure to HTTP 503 and retries the tombstone safely', async () => {
       const cleanupUrl = base.replace(captureId, cleanupCaptureId).replace(runId, cleanupRunId);
       await pool.query(`
-        CREATE FUNCTION fail_capture_final_cleanup() RETURNS trigger LANGUAGE plpgsql AS $
+        CREATE FUNCTION fail_capture_final_cleanup() RETURNS trigger LANGUAGE plpgsql AS $$
         BEGIN
           IF OLD.id = '${cleanupCaptureId}'::uuid THEN
             RAISE EXCEPTION 'injected final capture cleanup failure';
           END IF;
           RETURN OLD;
         END;
-        $;
+        $$;
         CREATE TRIGGER fail_capture_final_cleanup
         BEFORE DELETE ON guided_layout_captures
         FOR EACH ROW EXECUTE FUNCTION fail_capture_final_cleanup();
