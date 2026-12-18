@@ -16,7 +16,7 @@ test('SEO Intelligence has separate Layout, Blogger settings, platform settings 
   assert.ok(!shell.includes("href:'/editorial-create.html',label:'Central Editorial'"));
   assert.ok(shell.includes('Painel Blogger original'));
   assert.ok(shell.includes("label:'Artigos',icon:'▤',navClass:'bc-blogger-orange-button',external:true,bloggerRoute:'posts'"));
-  assert.ok(shell.includes("label:'Páginas',icon:'▧',external:true,bloggerRoute:'pages'"));
+  assert.ok(shell.includes("label:'Páginas',icon:'▧',navClass:'bc-blogger-orange-button',external:true,bloggerRoute:'pages'"));
   assert.ok(shell.includes("label:'Entrar no Blogger'"));
   assert.ok(shell.includes("target=\"_blank\" rel=\"noopener noreferrer\""));
   for (const route of ['stats','comments','earnings','layout','theme','settings','theme-html','view-blog']) assert.ok(!shell.includes("bloggerRoute:'" + route + "'"));
