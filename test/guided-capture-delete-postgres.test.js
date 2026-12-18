@@ -13,6 +13,8 @@ const ownerId = '101';
 const blogId = '987654321';
 const runId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const captureId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const otherRunId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+const otherCaptureId = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 const objectKey = 'guided-captures/101/987654321/aaaaaaaa/image.webp';
 
 test('guided capture deletion PostgreSQL recovery integration', { skip: !enabled }, async t => {
@@ -32,6 +34,14 @@ test('guided capture deletion PostgreSQL recovery integration', { skip: !enabled
   `);
   await t.test('storage failure leaves a retryable tombstone and clears only this run progress', async () => {
     await seed();
+    await pool.query(
+      'INSERT INTO guided_layout_captures(id,user_id,blog_id,capture_run_id,object_key,status) VALUES ($1,$2,$3,$4,$5,$6)',
+      [otherCaptureId, ownerId, blogId, otherRunId, 'guided-captures/101/987654321/cccccccc/other.webp', 'ready']
+    );
+    await pool.query(
+      'INSERT INTO guided_layout_capture_run_progress(user_id,blog_id,capture_run_id,mission_id) VALUES ($1,$2,$3,$4)',
+      [ownerId, blogId, otherRunId, 'footer']
+    );
     let attempts = 0;
     await assert.rejects(deleteGuidedCaptureEvidence({
       pool, userId: ownerId, captureId, runId,
@@ -45,7 +55,9 @@ test('guided capture deletion PostgreSQL recovery integration', { skip: !enabled
       deleteObject: async key => { assert.equal(key, objectKey); return true; }
     });
     assert.equal(retry.status, 'deleted');
-    assert.equal((await pool.query('SELECT COUNT(*)::int AS n FROM guided_layout_captures')).rows[0].n, 0);
+    assert.equal((await pool.query('SELECT COUNT(*)::int AS n FROM guided_layout_captures WHERE id=$1', [captureId])).rows[0].n, 0);
+    assert.equal((await pool.query('SELECT COUNT(*)::int AS n FROM guided_layout_captures WHERE id=$1 AND capture_run_id=$2', [otherCaptureId, otherRunId])).rows[0].n, 1);
+    assert.equal((await pool.query('SELECT COUNT(*)::int AS n FROM guided_layout_capture_run_progress WHERE capture_run_id=$1 AND mission_id=$2', [otherRunId, 'footer'])).rows[0].n, 1);
   });
 
   await t.test('progress reset failure rolls back deletion intent before touching storage', async () => {
