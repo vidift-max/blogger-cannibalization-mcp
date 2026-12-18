@@ -106,21 +106,20 @@ test('guided capture deletion PostgreSQL recovery integration', { skip: !enabled
   await t.test('concurrent DELETE retries remain idempotent while storage removal is in flight', async () => {
     await seed();
     let releaseStorage;
-    let storageStarted;
-    const started = new Promise(resolve => { storageStarted = resolve; });
+    let bothStorageCallsStarted;
+    const started = new Promise(resolve => { bothStorageCallsStarted = resolve; });
     const gate = new Promise(resolve => { releaseStorage = resolve; });
     let storageCalls = 0;
     const deleteObject = async key => {
       assert.equal(key, objectKey);
       storageCalls++;
-      storageStarted();
+      if (storageCalls === 2) bothStorageCallsStarted();
       await gate;
       return true;
     };
     const first = deleteGuidedCaptureEvidence({ pool, userId: ownerId, captureId, runId, deleteObject });
-    await started;
     const second = deleteGuidedCaptureEvidence({ pool, userId: ownerId, captureId, runId, deleteObject });
-    await new Promise(resolve => setTimeout(resolve, 20));
+    await started;
     releaseStorage();
     const results = await Promise.all([first, second]);
     assert.equal(results.every(result => result.status === 'deleted'), true);
