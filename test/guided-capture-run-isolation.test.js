@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const routes = await readFile(new URL('../src/editorial-media-routes.js', import.meta.url), 'utf8');
+const deleteHelper = await readFile(new URL('../src/guided-capture-delete.js', import.meta.url), 'utf8');
 const library = await readFile(new URL('../public/theme-guided-capture-library.js', import.meta.url), 'utf8');
 const captureUi = await readFile(new URL('../public/theme-guided-capture.js', import.meta.url), 'utf8');
 const migration = await readFile(new URL('../db/migrations/041_guided_layout_capture_runs.sql', import.meta.url), 'utf8');
@@ -46,8 +47,8 @@ test('uploads require an active owner-blog-fingerprint run and persist its ID in
 
 test('mission progress, content reads and deletion are scoped to the same run', () => {
   assert.match(deleteRoute, /const runId = String\(req\.query\.captureRunId \|\| ''\)/);
-  assert.match(deleteRoute, /capture_run_id=\$3/);
-  assert.match(deleteRoute, /DELETE FROM guided_layout_captures[\s\S]*WHERE id=\$1 AND user_id=\$2 AND blog_id=\$3 AND capture_run_id=\$4/);
+  assert.match(deleteHelper, /capture_run_id=\$3/);
+  assert.match(deleteHelper, /DELETE FROM guided_layout_captures[\s\S]*WHERE id=\$1 AND user_id=\$2 AND blog_id=\$3 AND capture_run_id=\$4/);
 
   assert.match(routes, /INSERT INTO guided_layout_capture_run_progress/);
   assert.match(routes, /c\.capture_run_id=\$3 AND c\.status='ready'/);
@@ -216,13 +217,13 @@ test('migration binds runs, captures, reservations and progress to the same user
 });
 
 test('capture deletion persists a retryable tombstone and resets run progress before object removal', () => {
-  assert.match(deleteRoute, /status IN \('ready','deleting'\)/);
-  assert.match(deleteRoute, /await client\.query\('BEGIN'\)/);
-  assert.match(deleteRoute, /FOR UPDATE OF c/);
-  assert.match(deleteRoute, /UPDATE guided_layout_captures SET status='deleting'/);
-  assert.match(deleteRoute, /DELETE FROM guided_layout_capture_run_progress/);
-  assert.ok(deleteRoute.indexOf('DELETE FROM guided_layout_capture_run_progress') < deleteRoute.indexOf("await client.query('COMMIT')"));
-  assert.ok(deleteRoute.indexOf("await client.query('COMMIT')") < deleteRoute.indexOf('await deleteEditorialMediaObject'));
-  assert.match(deleteRoute, /guided_capture_delete_retry_required/);
-  assert.doesNotMatch(deleteRoute, /SET status='ready'/);
+  assert.match(deleteHelper, /status IN \('ready','deleting'\)/);
+  assert.match(deleteHelper, /await client\.query\('BEGIN'\)/);
+  assert.match(deleteHelper, /FOR UPDATE OF c/);
+  assert.match(deleteHelper, /UPDATE guided_layout_captures SET status='deleting'/);
+  assert.match(deleteHelper, /DELETE FROM guided_layout_capture_run_progress/);
+  assert.ok(deleteHelper.indexOf('DELETE FROM guided_layout_capture_run_progress') < deleteHelper.indexOf("await client.query('COMMIT')"));
+  assert.ok(deleteHelper.indexOf("await client.query('COMMIT')") < deleteHelper.indexOf('await deleteObject'));
+  assert.match(routes, /guided_capture_delete_retry_required/);
+  assert.doesNotMatch(deleteHelper, /SET status='ready'/);
 });
