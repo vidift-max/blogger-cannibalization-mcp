@@ -107,3 +107,22 @@ test('creation inherits the overview active blog and cannot switch it through th
   assert.doesNotMatch(script, /api\('\/blogs\/selected'/);
   assert.doesNotMatch(script, /blogSelect'\)\.addEventListener\('change'/);
 });
+
+test('editorial prompt and Claude package resolve the active Blogger on the server', () => {
+  const routes = readFileSync(new URL('../src/routes.js', import.meta.url), 'utf8');
+  const client = readFileSync(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  const promptStart = routes.indexOf("router.post('/editorial/chatgpt-prompt'");
+  const packageStart = routes.indexOf("router.post('/editorial/claude-package'");
+  const validateStart = routes.indexOf("router.post('/editorial/validate-claude-response'");
+  const promptRoute = routes.slice(promptStart, packageStart);
+  const packageRoute = routes.slice(packageStart, validateStart);
+  assert.ok(promptStart >= 0 && packageStart > promptStart && validateStart > packageStart);
+  for (const route of [promptRoute, packageRoute]) {
+    assert.match(route, /JOIN editorial_selected_blogs selected/);
+    assert.doesNotMatch(route, /req\.body\?\.blogId|requestedBlogId/);
+  }
+  const promptClientStart = client.indexOf("api('/editorial/chatgpt-prompt'");
+  const packageClientStart = client.indexOf("api('/editorial/claude-package'");
+  assert.doesNotMatch(client.slice(promptClientStart, packageClientStart), /blogId:/);
+  assert.doesNotMatch(client.slice(packageClientStart, client.indexOf('const pkg = data.package', packageClientStart)), /blogId:/);
+});
