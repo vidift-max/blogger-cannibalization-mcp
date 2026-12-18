@@ -59,7 +59,7 @@ test('advanced SEO tools are grouped in settings, not primary navigation', async
 });
 
 test('overview requires one active Blogger and limits dashboard metrics to that selection', async () => {
-  const index = await read('../public/index.html');
+  const index = await read('../public/app.html');
   for (const id of ['overviewBlogs', 'overviewArticles', 'overviewPages', 'overviewLastSync']) {
     assert.ok(index.includes(id), `missing overview metric: ${id}`);
   }
@@ -97,7 +97,7 @@ test('settings reports MCP readiness without exposing credentials', async () => 
 });
 
 test('public dashboard no longer exposes development database migration controls', async () => {
-  const index = await read('../public/index.html');
+  const index = await read('../public/app.html');
   assert.ok(!index.includes('apply-migration'));
   assert.ok(!index.includes('migration-card'));
   assert.ok(!index.includes('Aplicar migração editorial'));
@@ -122,16 +122,18 @@ test('Blogger-style floating create action is scoped to article and page screens
   assert.match(css, /prefers-reduced-motion:reduce/);
 });
 
-test('overview replaces cross-blog comparison with an active-blog cannibalization exam', async () => {
-  const index = await read('../public/index.html');
-  assert.ok(index.includes('id="cannibalizationExam"'));
-  assert.ok(index.includes('id="runCannibalizationExam"'));
-  assert.ok(index.includes('Examinar blog ativo'));
-  assert.ok(index.includes("document.querySelector('#activeBlogSelect').value"));
-  assert.ok(index.includes("'/blogs/'+encodeURIComponent(blogId)+'/analyze'"));
-  assert.ok(!index.includes('crossBlogSection'));
-  assert.ok(!index.includes('/analysis/cross-blog'));
-  assert.ok(index.includes('sem sua aprovação explícita'));
+test('overview is only the compact blog-loading hub; cannibalization belongs to Central Editorial', async () => {
+  const [index, shell] = await Promise.all([
+    read('../public/app.html'),
+    read('../public/blogger-shell.js')
+  ]);
+  assert.ok(index.includes('id="activeBlogSelect"'));
+  assert.ok(index.includes('overviewArticles'));
+  assert.ok(index.includes('overviewPages'));
+  assert.ok(!index.includes('cannibalizationExam'));
+  assert.ok(!index.includes('runCannibalizationExam'));
+  assert.ok(!index.includes('/analyze'));
+  assert.match(shell, /href:'\/corrections-center\.html',label:'Central Editorial'/);
 });
 
 
