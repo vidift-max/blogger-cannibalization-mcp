@@ -23,9 +23,9 @@
     }
     const path = location.pathname;
     const items = [
-      {href:'/app.html',label:'Visão geral',icon:'▦',match:p=>p==='/app.html'||p==='/'||p==='/index.html'},
-      {href:'/articles.html',label:'Artigos',icon:'▤',match:p=>p==='/articles.html'},
-      {href:'/pages.html',label:'Páginas',icon:'▧',match:p=>p==='/pages.html'},
+      {href:'/app.html',label:'Visão geral',icon:'▦',navClass:'bc-blogger-orange-button',match:p=>p==='/app.html'||p==='/'||p==='/index.html'},
+      {href:'/articles.html',label:'Artigos',icon:'▤',navClass:'bc-blogger-orange-button',match:p=>p==='/articles.html'},
+      {href:'/pages.html',label:'Páginas',icon:'▧',navClass:'bc-blogger-orange-button',match:p=>p==='/pages.html'},
       {href:'/corrections-center.html',label:'Central Editorial',icon:'◉',match:p=>p==='/corrections-center.html'||p==='/corrections.html'||p==='/proposals.html'||p==='/page-corrections.html'||p==='/analysis.html',
         submenu:[['/corrections-center.html','Visão geral da Central Editorial'],['/articles.html#auditTitle','Auditoria de artigos'],['/pages.html#auditTitle','Auditoria de páginas'],['/analysis.html','Canibalização e oportunidades'],['/analysis.html#feedMonitorCard','Monitoramento do feed']]},
       {href:'/editorial-create.html',label:'Criação com Claude',icon:'✎',match:p=>p==='/editorial-create.html',
@@ -35,9 +35,9 @@
       {href:'/settings.html',label:'Configurações da plataforma',icon:'☷',match:p=>p==='/settings.html'||p==='/blog-profile.html'||p==='/performance.html'||p==='/indexing.html',submenu:[['/settings.html','Preferências e integrações'],['/blog-profile.html','Perfil global do blog'],['/performance.html','Google PageSpeed'],['/indexing.html','Google Search Console e AdSense']]}
     ];
     const nativeItems = [
-      {href:'#',label:'Artigos',icon:'▤',external:true,bloggerRoute:'posts',hint:'Consulte artigos reais do blog, conteúdo e HTML original.'},
-      {href:'#',label:'Páginas',icon:'▧',external:true,bloggerRoute:'pages',hint:'Consulte páginas reais do blog, conteúdo e HTML original.'},
-      {href:'https://www.blogger.com/',label:'Entrar no Blogger',icon:'↗',activeBlog:true,hint:'Abra o painel oficial do Blogger em uma nova aba.'}
+      {href:'#',label:'Artigos',icon:'▤',navClass:'bc-blogger-orange-button',external:true,bloggerRoute:'posts',hint:'Consulte artigos reais do blog, conteúdo e HTML original.'},
+      {href:'#',label:'Páginas',icon:'▧',navClass:'bc-blogger-orange-button',external:true,bloggerRoute:'pages',hint:'Consulte páginas reais do blog, conteúdo e HTML original.'},
+      {href:'https://www.blogger.com/',label:'Entrar no Blogger',icon:'↗',navClass:'bc-blogger-orange-button',activeBlog:true,hint:'Abra o painel oficial do Blogger em uma nova aba.'}
     ];
     const shell=document.createElement('div');
     shell.className='bc-shell';
@@ -56,15 +56,16 @@
       const current = item.match && item.match(path) ? ' aria-current="page"' : '';
       const route = item.bloggerRoute ? ' data-bc-blogger-route="'+item.bloggerRoute+'"' : '';
       const title = item.hint ? ' title="'+item.hint+'"' : '';
+      const navClass = item.navClass ? ' class="'+item.navClass+'"' : '';
       const suffix = item.external ? '<small class="bc-nav-external">Interno</small>' : '';
       const count = item.label.startsWith('Artigos')&&issueCount ? '<span class="bc-alert-count" aria-label="'+issueCount+' alertas">'+issueCount+'</span>' : '';
-      return '<a href="'+item.href+'"'+external+active+current+route+title+'><span class="bc-nav-icon">'+item.icon+'</span><span>'+item.label+'</span>'+suffix+count+'</a>';
+      return '<a href="'+item.href+'"'+navClass+external+active+current+route+title+'><span class="bc-nav-icon">'+item.icon+'</span><span>'+item.label+'</span>'+suffix+count+'</a>';
     };
     sidebar.innerHTML =
       '<div class="bc-brand"><span class="bc-brand-mark">B</span><span>Blogger<br>SEO Intelligence</span></div>'+
       '<div class="bc-caption">Blogger SEO Intelligence</div>'+
       '<nav class="bc-nav" aria-label="Menu principal SEO Intelligence">'+
-      items.map(item=>'<a href="'+item.href+'" '+(item.match(path)?'aria-current="page"':'')+'><span class="bc-nav-icon">'+item.icon+'</span><span>'+item.label+'</span></a>'+
+      items.map(item=>'<a href="'+item.href+'" '+(item.navClass?'class="'+item.navClass+'" ':'')+(item.match(path)?'aria-current="page"':'')+'><span class="bc-nav-icon">'+item.icon+'</span><span>'+item.label+'</span></a>'+
         (item.submenu?'<div class="bc-subnav" aria-label="Opções de '+item.label+'">'+item.submenu.map(([href,label])=>'<a href="'+href+'">'+label+'</a>').join('')+'</div>':'')
       ).join('')+
       '</nav><div class="bc-nav-divider" role="separator"></div>'+
