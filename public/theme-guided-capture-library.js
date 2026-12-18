@@ -280,6 +280,7 @@ async function syncLocalToCentral(root, blogId, status, button) {
             Number(capture.capture_order) === Number(item.order)
           );
           if (!duplicateBelongsToThisRun) throw error;
+          sent++;
         }
         progressByMission.set(item.missionId, item);
         status.textContent = 'Enviando capturas privadas… ' + sent + ' de ' + eligible.length;
