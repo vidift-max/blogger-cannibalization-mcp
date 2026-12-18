@@ -9,8 +9,7 @@ const STAGES = Object.freeze([
 ]);
 
 const CONTENT_TYPES = new Set(['article', 'page']);
-
-const asRecord = value => value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+const asRecord = value => value && typeof value === 'object' && !Array.isArray(value) ? value : null;
 
 export function createEditorialCreationState(input = {}) {
   const contentType = CONTENT_TYPES.has(input.contentType) ? input.contentType : null;
@@ -26,17 +25,23 @@ export function createEditorialCreationState(input = {}) {
 
 export function validateEditorialCreationState(input = {}) {
   const state = asRecord(input);
-  if (state.version !== 1 || !STAGES.includes(state.stage)) return false;
+  if (!state || state.version !== 1 || !STAGES.includes(state.stage)) return false;
   if (state.contentType !== null && !CONTENT_TYPES.has(state.contentType)) return false;
-  if (!Array.isArray(state.completedStages) ||
-      state.completedStages.some(stage => !STAGES.includes(stage)) ||
-      new Set(state.completedStages).size !== state.completedStages.length) return false;
-  if (state.stage !== 'content_type' && !state.contentType) return false;
-  if (state.completedStages.includes('content_type') && !state.contentType) return false;
-  return state.values === undefined || (state.values && typeof state.values === 'object' && !Array.isArray(state.values));
+  if (!Array.isArray(state.completedStages)) return false;
+  const stageIndex = STAGES.indexOf(state.stage);
+  const expectedCompleted = STAGES.slice(0, stageIndex);
+  if (state.completedStages.length !== expectedCompleted.length ||
+      state.completedStages.some((stage, index) => stage !== expectedCompleted[index])) return false;
+  if (stageIndex > 0 && !state.contentType) return false;
+  if (stageIndex === 0 && state.completedStages.length !== 0) return false;
+  if (state.values !== undefined && !asRecord(state.values)) return false;
+  if (state.updatedAt !== null && state.updatedAt !== undefined &&
+      (typeof state.updatedAt !== 'string' || Number.isNaN(Date.parse(state.updatedAt)))) return false;
+  return true;
 }
 
 export function setEditorialContentType(input, contentType) {
+  if (!validateEditorialCreationState(input)) throw new Error('invalid_editorial_creation_state');
   if (!CONTENT_TYPES.has(contentType)) throw new Error('invalid_content_type');
   const state = createEditorialCreationState(input);
   return {
@@ -50,17 +55,18 @@ export function setEditorialContentType(input, contentType) {
 
 export function advanceEditorialCreation(input, evidence = {}) {
   if (!validateEditorialCreationState(input)) throw new Error('invalid_editorial_creation_state');
-  const state = { ...input, values: { ...asRecord(input.values) } };
+  const state = { ...input, values: { ...(asRecord(input.values) || {}) } };
   const index = STAGES.indexOf(state.stage);
   if (index < 0 || index === STAGES.length - 1) throw new Error('editorial_creation_already_at_final_stage');
   if (!state.contentType) throw new Error('content_type_required');
+  const proof = asRecord(evidence) || {};
   const requirements = {
-    html_architecture: () => Boolean(evidence.architectureVersionId || evidence.architectureSummary),
-    research_settings: () => Boolean(evidence.period && evidence.language && evidence.market),
-    chatgpt_research: () => Boolean(evidence.chatgptPromptId || evidence.chatgptPrompt),
-    brief_review: () => Boolean(evidence.chatgptBrief),
-    claude_production: () => Boolean(evidence.claudeDraft),
-    final_review: () => Boolean(evidence.finalReview)
+    html_architecture: () => Boolean(proof.architectureVersionId || proof.architectureSummary),
+    research_settings: () => Boolean(proof.period && proof.language && proof.market),
+    chatgpt_research: () => Boolean(proof.chatgptPromptId || proof.chatgptPrompt),
+    brief_review: () => Boolean(proof.chatgptBrief),
+    claude_production: () => Boolean(proof.claudeDraft),
+    final_review: () => Boolean(proof.finalReview)
   };
   const requirement = requirements[state.stage];
   if (requirement && !requirement()) throw new Error('editorial_creation_stage_evidence_required');
@@ -68,7 +74,7 @@ export function advanceEditorialCreation(input, evidence = {}) {
   return {
     ...state,
     stage: nextStage,
-    completedStages: [...new Set([...state.completedStages, state.stage])],
+    completedStages: STAGES.slice(0, index + 1),
     updatedAt: new Date().toISOString()
   };
 }
@@ -82,8 +88,8 @@ export function returnToEditorialCreationStage(input, stage) {
   return {
     ...input,
     stage,
-    completedStages: input.completedStages.filter(item => STAGES.indexOf(item) < targetIndex),
-    values: { ...asRecord(input.values) },
+    completedStages: STAGES.slice(0, targetIndex),
+    values: { ...(asRecord(input.values) || {}) },
     updatedAt: new Date().toISOString()
   };
 }
@@ -93,7 +99,7 @@ export function saveEditorialCreationValue(input, key, value) {
   if (!/^[a-z][a-zA-Z0-9_]{0,63}$/.test(String(key))) throw new Error('invalid_editorial_creation_value_key');
   return {
     ...input,
-    values: { ...asRecord(input.values), [key]: value },
+    values: { ...(asRecord(input.values) || {}), [key]: value },
     updatedAt: new Date().toISOString()
   };
 }
@@ -111,7 +117,7 @@ export function restoreEditorialCreationState(serialized) {
   return {
     ...parsed,
     completedStages: [...parsed.completedStages],
-    values: { ...asRecord(parsed.values) }
+    values: { ...(asRecord(parsed.values) || {}) }
   };
 }
 
