@@ -124,7 +124,9 @@ const EXPORT_PRIMARY_KEY_FIELDS = Object.freeze({
   editorial_blog_profiles: ['user_id', 'blog_id'],
   editorial_mcp_user_settings: ['user_id'],
   editorial_selected_blogs: ['user_id', 'blog_id'],
-  indexing_recovery_settings: ['user_id', 'blog_id']
+  indexing_recovery_settings: ['user_id', 'blog_id'],
+  guided_layout_capture_runs: ['id'],
+  guided_layout_capture_run_progress: ['user_id', 'blog_id', 'capture_run_id', 'mission_id']
 });
 
 function validateJsonlLine(line, ids, table) {
@@ -134,13 +136,21 @@ function validateJsonlLine(line, ids, table) {
   try { row = JSON.parse(line); }
   catch { throw new Error(`export_jsonl_invalid_json:${table}`); }
   const keyFields = EXPORT_PRIMARY_KEY_FIELDS[table] || ['id'];
+  const validKey = (field, value) => {
+    if (typeof value !== 'number' && typeof value !== 'string') return false;
+    if ((table === 'guided_layout_capture_runs' && field === 'id') || field === 'capture_run_id') {
+      return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value));
+    }
+    if (field === 'mission_id') return typeof value === 'string' && /^[a-zA-Z0-9_-]{1,120}$/.test(value);
+    return /^[1-9]\d*$/.test(String(value));
+  };
   if (!row || typeof row !== 'object' || Array.isArray(row) ||
-      keyFields.some(field => {
-        const value = row[field];
-        return (typeof value !== 'number' && typeof value !== 'string') ||
-          !/^[1-9]\d*$/.test(String(value));
-      })) {
+      keyFields.some(field => !validKey(field, row[field]))) {
     throw new Error(`export_jsonl_invalid_primary_key:${table}`);
+  }
+  if (table === 'guided_layout_capture_runs' && row.source_capture_run_id != null &&
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(row.source_capture_run_id))) {
+    throw new Error('export_jsonl_invalid_source_capture_run_id');
   }
   const key = keyFields.map(field => String(row[field])).join(':');
   if (ids.has(key)) throw new Error(`export_jsonl_duplicate_primary_key:${table}`);

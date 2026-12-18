@@ -296,6 +296,8 @@ function init() {
   let architecture = null;
   let architectureKey = '';
   let captureRunId = '';
+  let serverCaptureRunId = '';
+  let centralImagesUnavailable = false;
   let missions = [];
   let missionIndex = 0;
   let pending = [];
@@ -461,6 +463,8 @@ function init() {
       missions = makeMissions(architecture);
       architectureKey = await architectureFingerprint(architecture);
       missionIndex = 0;
+      serverCaptureRunId = '';
+      centralImagesUnavailable = false;
       pending = [];
       evidenceByMission = {};
       seenDigests = new Set();
@@ -501,14 +505,67 @@ function init() {
         try {
           const readiness = await fetch('/api/editorial/media/guided-captures/readiness', { credentials: 'same-origin', cache: 'no-store' }).then(response => response.ok ? response.json() : null);
           if (readiness?.ready) {
-            const remote = await fetch('/api/editorial/media/guided-captures?blogId=' + encodeURIComponent(blogId), { credentials: 'same-origin', cache: 'no-store' }).then(response => response.ok ? response.json() : null);
-            if (remote?.mode === 'central_private') {
-              for (const capture of remote.captures || []) if (capture.capture_run_id === captureRunId) seenDigests.add(capture.sha256);
-              const matching = (remote.progress || []).filter(item => item.architecture_fingerprint === architectureKey && item.capture_run_id === captureRunId);
-              if (matching.length) {
-                missionIndex = Math.max(missionIndex, ...matching.map(item => Number(item.next_index) || 0));
-                for (const item of matching) evidenceByMission[item.mission_id] = item.evidence || {};
-                recoveredCentralProgress = matching.some(item => Number(item.next_index) > 0);
+            const activeUrl = '/api/editorial/media/guided-captures/runs/active?blogId=' + encodeURIComponent(blogId) +
+              '&architectureFingerprint=' + encodeURIComponent(architectureKey) +
+              '&sourceCaptureRunId=' + encodeURIComponent(captureRunId);
+            const active = await fetch(activeUrl, { credentials: 'same-origin', cache: 'no-store' })
+              .then(response => response.ok ? response.json() : null);
+            serverCaptureRunId = active?.run?.id || '';
+            if (serverCaptureRunId) {
+              for (const saved of savedCaptures) {
+                await persistCapture({ ...saved, serverCaptureRunId });
+              }
+              const remote = await fetch('/api/editorial/media/guided-captures?blogId=' + encodeURIComponent(blogId) +
+                '&captureRunId=' + encodeURIComponent(serverCaptureRunId), { credentials: 'same-origin', cache: 'no-store' })
+                .then(response => response.ok ? response.json() : null);
+              if (remote?.mode === 'central_private') {
+                const matching = (remote.progress || []).filter(item => item.architecture_fingerprint === architectureKey);
+                const progressByMission = new Map(matching.map(item => [item.mission_id, item]));
+                const knownRemoteIds = new Set(savedCaptures.map(item => item.remoteCaptureId).filter(Boolean));
+                const knownDigests = new Set(savedCaptures.map(item => item.digest).filter(Boolean));
+                for (const capture of remote.captures || []) {
+                  if (capture.capture_run_id !== serverCaptureRunId) continue;
+                  seenDigests.add(capture.sha256);
+                  if (knownRemoteIds.has(capture.id) || knownDigests.has(capture.sha256)) continue;
+                  try {
+                    const imageResponse = await fetch('/api/editorial/media/guided-captures/' + encodeURIComponent(capture.id) +
+                      '/content?captureRunId=' + encodeURIComponent(serverCaptureRunId), { credentials: 'same-origin', cache: 'no-store' });
+                    if (!imageResponse.ok) throw new Error('central_capture_content_unavailable');
+                    const blob = await imageResponse.blob();
+                    const missionProgress = progressByMission.get(capture.mission_id);
+                    await persistCapture({
+                      id: 'central-import:' + capture.id,
+                      remoteCaptureId: capture.id,
+                      kind: 'capture',
+                      blogId,
+                      captureRunId,
+                      serverCaptureRunId,
+                      missionId: capture.mission_id,
+                      missionTitle: capture.mission_title,
+                      order: capture.capture_order,
+                      digest: capture.sha256,
+                      width: capture.width,
+                      height: capture.height,
+                      mimeType: capture.mime_type,
+                      size: capture.byte_size,
+                      capturedAt: capture.created_at,
+                      blob,
+                      architectureFingerprint: architectureKey,
+                      evidence: missionProgress?.evidence || {},
+                      missionNextIndex: Number(missionProgress?.next_index) || 0,
+                      centralImported: true
+                    });
+                    knownRemoteIds.add(capture.id);
+                    knownDigests.add(capture.sha256);
+                  } catch {
+                    centralImagesUnavailable = true;
+                  }
+                }
+                if (matching.length) {
+                  missionIndex = Math.max(missionIndex, ...matching.map(item => Number(item.next_index) || 0));
+                  for (const item of matching) evidenceByMission[item.mission_id] = item.evidence || {};
+                  recoveredCentralProgress = matching.some(item => Number(item.next_index) > 0);
+                }
               }
             }
           }
@@ -562,6 +619,7 @@ function init() {
         id: captureRunId + ':' + missions[missionIndex].id + ':' + (pending.length + 1) + ':' + Date.now(),
         blogId,
         captureRunId,
+        serverCaptureRunId: serverCaptureRunId || null,
         missionId: missions[missionIndex].id,
         missionTitle: missions[missionIndex].title,
         order: pending.length + 1,
@@ -795,6 +853,7 @@ function init() {
         'Algumas capturas registradas não estão disponíveis neste navegador; confira os avisos de cada área antes de considerar o relatório completo.';
     } else {
       reportStatus.textContent = 'Todas as missões foram confirmadas. O relatório exibe ' + displayedImages + ' captura(s) registrada(s), agrupadas por área e seguidas das orientações correspondentes. A conferência visual continua sendo manual.';
+      if (centralImagesUnavailable) reportStatus.textContent += ' Algumas imagens da galeria central não puderam ser recuperadas neste dispositivo; confira a galeria antes de considerar o relatório completo.';
     }
     try {
       await persistCapture({

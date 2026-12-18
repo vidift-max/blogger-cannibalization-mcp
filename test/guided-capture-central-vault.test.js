@@ -59,12 +59,12 @@ test('server does not mistake capture-order conflicts for duplicate-image retrie
 });
 
 
-test('central capture multipart parser accepts all six metadata fields and full evidence JSON', () => {
-  assert.match(routes, /const MAX_MULTIPART_FIELDS = 6/);
+test('central capture multipart parser accepts all seven metadata fields and full evidence JSON', () => {
+  assert.match(routes, /const MAX_MULTIPART_FIELDS = 7/);
   assert.match(routes, /const MAX_MULTIPART_FIELD_BYTES = 64 \* 1024/);
   assert.match(routes, /fields: MAX_MULTIPART_FIELDS, fieldSize: MAX_MULTIPART_FIELD_BYTES/);
-  const appendedFields = ['blogId', 'missionId', 'missionTitle', 'order', 'architectureFingerprint', 'evidence'];
-  assert.equal(appendedFields.length, 6);
+  const appendedFields = ['blogId', 'captureRunId', 'missionId', 'missionTitle', 'order', 'architectureFingerprint', 'evidence'];
+  assert.equal(appendedFields.length, 7);
   for (const field of appendedFields) {
     assert.match(library, new RegExp("form\\.append\\('" + field + "'"));
   }
@@ -73,8 +73,8 @@ test('central capture multipart parser accepts all six metadata fields and full 
 
 test('central mission completion requires non-empty visual evidence and a matching uploaded capture', () => {
   assert.match(routes, /!evidence \|\| !Object\.keys\(evidence\)\.length/);
-  assert.match(routes, /SELECT 1 FROM guided_layout_captures[\s\S]*architecture_fingerprint=\$4 AND status='ready'/);
-  assert.match(routes, /guided_capture_progress_requires_capture/);
+  assert.match(routes, /EXISTS \(SELECT 1 FROM guided_layout_captures c[\s\S]*architecture_fingerprint=\$5 AND c\.status='ready'/);
+  assert.match(routes, /guided_capture_progress_requires_active_run_evidence/);
 });
 
 
