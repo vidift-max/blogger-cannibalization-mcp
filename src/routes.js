@@ -1112,7 +1112,7 @@ router.get('/oauth/google/callback', async (req, res, next) => {
 
       await audit(uid, 'google_connected');
 
-      res.redirect('/');
+      res.redirect('/app.html');
     } catch (e) {
       await client.query('ROLLBACK');
       throw e;

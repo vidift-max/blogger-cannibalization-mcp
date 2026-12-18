@@ -23,7 +23,7 @@
     }
     const path = location.pathname;
     const items = [
-      {href:'/',label:'Visão geral',icon:'▦',match:p=>p==='/'||p==='/index.html'},
+      {href:'/app.html',label:'Visão geral',icon:'▦',match:p=>p==='/app.html'||p==='/'||p==='/index.html'},
       {href:'/articles.html',label:'Artigos',icon:'▤',match:p=>p==='/articles.html'},
       {href:'/pages.html',label:'Páginas',icon:'▧',match:p=>p==='/pages.html'},
       {href:'/corrections-center.html',label:'Central Editorial',icon:'◉',match:p=>p==='/corrections-center.html'||p==='/corrections.html'||p==='/proposals.html'||p==='/page-corrections.html'||p==='/analysis.html',
