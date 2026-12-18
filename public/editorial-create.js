@@ -310,10 +310,13 @@
       // Creation inherits the active Blogger chosen in the authenticated overview.
       // This page never changes the account-level selection.
       const savedBlogId = data.selectedBlogId == null ? '' : String(data.selectedBlogId);
-      if (savedBlogId && knownBlogs.some(blog => String(blog.id) === savedBlogId)) {
+      const activeBlog = knownBlogs.find(blog => String(blog.id) === savedBlogId);
+      if (activeBlog) {
         select.value = savedBlogId;
+        $('activeBlogName').textContent = activeBlog.name || activeBlog.url || ('Blog ' + savedBlogId);
       } else {
         select.value = '';
+        $('activeBlogName').textContent = 'nenhum blog ativo';
         $('packageStatus').textContent = 'Nenhum blog ativo foi selecionado. Volte à Visão geral, escolha e carregue um blog antes de iniciar a criação.';
       }
     } catch { $('packageStatus').textContent = 'Não foi possível carregar os blogs. Atualize a página e tente novamente.'; }
