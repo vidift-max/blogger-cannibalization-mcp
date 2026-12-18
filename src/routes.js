@@ -1,4 +1,5 @@
 import express from 'express';
+import { createCurrentUserMiddleware, createRequireCsrf } from './session-auth.js';
 import crypto from 'node:crypto';
 import { ZipArchive } from 'archiver';
 import { google } from 'googleapis';
@@ -383,44 +384,8 @@ function sessionCookieOptions(req) {
   };
 }
 
-export async function currentUser(req, res, next) {
-  try {
-    const sid = req.cookies?.sid;
-
-    if (!sid) {
-      return res.status(401).json({ error: 'not_authenticated' });
-    }
-
-    const r = await query(
-      `SELECT u.id,u.email,u.display_name,s.csrf_hash
-       FROM user_sessions s
-       JOIN app_users u ON u.id=s.user_id
-       WHERE s.id_hash=$1 AND s.expires_at>now()`,
-      [sha256(sid)]
-    );
-
-    if (!r.rowCount) {
-      return res.status(401).json({ error: 'session_expired' });
-    }
-
-    req.user = r.rows[0];
-    req.sessionHash = sha256(sid);
-
-    next();
-  } catch (e) {
-    next(e);
-  }
-}
-
-export function requireCsrf(req, res, next) {
-  const token = req.get('x-csrf-token') || req.body?._csrf;
-
-  if (!token || !safeEqual(sha256(token), req.user.csrf_hash)) {
-    return res.status(403).json({ error: 'csrf_invalid' });
-  }
-
-  next();
-}
+export const currentUser = createCurrentUserMiddleware({ query });
+export const requireCsrf = createRequireCsrf();
 
 export async function authForUser(userId) {
   const r = await query(
