@@ -1809,20 +1809,20 @@ router.patch('/editorial/research-sessions/:id', currentUser, requireCsrf, async
 // ChatGPT prepares the external-news research prompt; it does not call a paid API.
 router.post('/editorial/chatgpt-prompt', currentUser, requireCsrf, async (req, res, next) => {
   try {
-    const requestedBlogId = String(req.body?.blogId ?? '').trim();
-    if (!/^[1-9]\d*$/.test(requestedBlogId)) {
-      return res.status(400).json({ error: 'blog_selection_required', message: 'Selecione o Blogger de destino antes de preparar o prompt.' });
-    }
     const selectedBlog = await query(
-      'SELECT id,name,url FROM blogs WHERE user_id=$1 AND id=$2',
-      [req.user.id, requestedBlogId]
+      `SELECT b.id,b.name,b.url
+       FROM blogs b
+       JOIN editorial_selected_blogs selected
+         ON selected.user_id=b.user_id AND selected.blog_id=b.id
+       WHERE b.user_id=$1
+       ORDER BY b.id
+       LIMIT 1`,
+      [req.user.id]
     );
     if (!selectedBlog.rowCount) {
-      return res.status(404).json({ error: 'blog_not_found', message: 'O Blogger selecionado não pertence à sua conta ou não está conectado.' });
+      return res.status(409).json({ error: 'editorial_blog_not_active', message: 'Volte à Visão geral e selecione um blog ativo antes de preparar a pesquisa.' });
     }
     const blog = selectedBlog.rows[0];
-    const activeSelection = await query('SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$1 AND blog_id=$2', [req.user.id, requestedBlogId]);
-    if (!activeSelection.rowCount) return res.status(409).json({ error: 'editorial_blog_not_active', message: 'Selecione este Blogger como ativo antes de preparar a pesquisa externa.' });
     const result = buildChatGptEditorialPrompt({
       dateMode: req.body?.dateMode,
       date: req.body?.date,
@@ -1859,19 +1859,21 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
   try {
     const topic = String(req.body?.topic || '').trim().slice(0, 500);
     const contentType = String(req.body?.contentType || 'article');
-    const requestedBlogId = req.body?.blogId ? String(req.body.blogId) : '';
     if (!topic) return res.status(400).json({ error: 'topic_required' });
     if (typeof req.body?.researchContext === 'string' && req.body.researchContext.length > 12000) return res.status(400).json({ error: 'research_context_too_large', message: 'O resultado do ChatGPT deve ter no máximo 12.000 caracteres.' });
     if (!['article', 'page'].includes(contentType)) return res.status(400).json({ error: 'invalid_content_type' });
-    if (!/^[1-9]\d*$/.test(requestedBlogId)) return res.status(400).json({ error: 'blog_selection_required', message: 'Selecione o Blogger de destino antes de preparar o briefing.' });
 
     const selectedBlogResult = await query(
-      'SELECT id,name,url,sync_status,last_successful_sync_at,last_sync_posts_count,last_sync_pages_count FROM blogs WHERE user_id=$1 AND id=$2',
-      [req.user.id, requestedBlogId]
+      `SELECT b.id,b.name,b.url,b.sync_status,b.last_successful_sync_at,b.last_sync_posts_count,b.last_sync_pages_count
+       FROM blogs b
+       JOIN editorial_selected_blogs selected
+         ON selected.user_id=b.user_id AND selected.blog_id=b.id
+       WHERE b.user_id=$1
+       ORDER BY b.id
+       LIMIT 1`,
+      [req.user.id]
     );
-    if (!selectedBlogResult.rowCount) return res.status(404).json({ error: 'blog_not_found' });
-    const activeSelection = await query('SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$1 AND blog_id=$2', [req.user.id, requestedBlogId]);
-    if (!activeSelection.rowCount) return res.status(409).json({ error: 'editorial_blog_not_active', message: 'Selecione este Blogger como ativo antes de preparar o briefing.' });
+    if (!selectedBlogResult.rowCount) return res.status(409).json({ error: 'editorial_blog_not_active', message: 'Volte à Visão geral e selecione um blog ativo antes de preparar o briefing.' });
     const targetBlog = selectedBlogResult.rows[0];
     const blogs = [targetBlog];
     let sources;
