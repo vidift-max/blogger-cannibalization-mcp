@@ -348,7 +348,8 @@ editorialMediaRouter.get('/guided-captures/runs/active', currentUser, async (req
   res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
   const blogId = String(req.query.blogId || '');
   const fingerprint = String(req.query.architectureFingerprint || '');
-  if (!/^[1-9]\d*$/.test(blogId) || !/^[a-f0-9]{64}$/.test(fingerprint)) {
+  const sourceRunId = String(req.query.sourceCaptureRunId || '');
+  if (!/^[1-9]\d*$/.test(blogId) || !/^[a-f0-9]{64}$/.test(fingerprint) || !UUID_PATTERN.test(sourceRunId)) {
     return res.status(400).json({ error: 'guided_capture_run_lookup_invalid' });
   }
   try {
