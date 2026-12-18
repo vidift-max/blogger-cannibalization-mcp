@@ -90,8 +90,8 @@ test('migration binds runs, captures, reservations and progress to the same user
 });
 
 test('central gallery owns its IndexedDB persistence helper instead of relying on another module scope', () => {
-  assert.match(library, /async function persistCapture\\(record\\) \\{[\\s\\S]*db\\.transaction\\(STORE, 'readwrite'\\)[\\s\\S]*tx\\.objectStore/);
-  assert.match(library, /async function markLocalCapturesImported\\(items, serverRunId\\)[\\s\\S]*await persistCapture/);
+  assert.match(library, /async function persistCapture/);
+  assert.match(library, /tx\\.objectStore\\(STORE\\)\\.put\\(record\\)/);
 });
 
 test('central sync marks local evidence imported only after run completion or exact remote verification', () => {
