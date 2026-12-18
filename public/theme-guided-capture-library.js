@@ -183,15 +183,16 @@ async function loadCentralGallery(root, blogId, status) {
   return { total };
 }
 
-async function persistCapture(record) {
+async function persistCaptures(records) {
   const db = await openCaptureDb();
   try {
     await new Promise((resolve, reject) => {
       const tx = db.transaction(STORE, 'readwrite');
-      tx.objectStore(STORE).put(record);
+      const store = tx.objectStore(STORE);
+      for (const record of records) store.put(record);
       tx.oncomplete = resolve;
-      tx.onerror = () => reject(tx.error || new Error('Não foi possível atualizar a captura local.'));
-      tx.onabort = () => reject(tx.error || new Error('A atualização da captura local foi cancelada.'));
+      tx.onerror = () => reject(tx.error || new Error('Não foi possível atualizar as capturas locais.'));
+      tx.onabort = () => reject(tx.error || new Error('A atualização das capturas locais foi cancelada.'));
     });
   } finally {
     db.close();
@@ -199,9 +200,11 @@ async function persistCapture(record) {
 }
 
 async function markLocalCapturesImported(items, serverRunId) {
-  for (const item of items) {
-    await persistCapture({ ...item, centralImported: true, serverCaptureRunId: serverRunId });
-  }
+  await persistCaptures(items.map(item => ({
+    ...item,
+    centralImported: true,
+    serverCaptureRunId: serverRunId
+  })));
 }
 
 async function verifyCompletedRunCaptures(blogId, serverRunId, items) {
