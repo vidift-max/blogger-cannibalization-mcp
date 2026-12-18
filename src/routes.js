@@ -384,8 +384,16 @@ function sessionCookieOptions(req) {
   };
 }
 
-export const currentUser = createCurrentUserMiddleware({ query });
-export const requireCsrf = createRequireCsrf();
+const currentUserMiddleware = createCurrentUserMiddleware({ query });
+const requireCsrfMiddleware = createRequireCsrf();
+
+export function currentUser(req, res, next) {
+  return currentUserMiddleware(req, res, next);
+}
+
+export function requireCsrf(req, res, next) {
+  return requireCsrfMiddleware(req, res, next);
+}
 
 export async function authForUser(userId) {
   const r = await query(
