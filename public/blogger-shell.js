@@ -156,9 +156,6 @@
       const fab=fabWrap.querySelector('.bc-fab');
       fab.addEventListener('click',()=>{
         const destination=new URL('/editorial-create.html',window.location.origin);
-        destination.searchParams.set('type',createType);
-        const selectedBlog=document.querySelector('#blogSelect');
-        if(selectedBlog?.value) destination.searchParams.set('blogId',selectedBlog.value);
         window.location.assign(destination.href);
       });
     }
