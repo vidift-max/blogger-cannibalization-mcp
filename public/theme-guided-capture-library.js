@@ -330,6 +330,10 @@ async function downloadCentralRunArchive(blogId, run, captures, status, button) 
 }
 
 async function deleteCentralRunAfterExport(root, blogId, run, captures, status, button) {
+  if (run?.status !== 'completed') {
+    status.textContent = 'Esta inspeção ainda está ativa. A exclusão de evidências ativas é bloqueada.';
+    return;
+  }
   if (button.dataset.exportRequested !== 'true') {
     status.textContent = 'Antes de excluir, gere o pacote ZIP desta inspeção.';
     return;
@@ -383,7 +387,13 @@ async function loadCentralGallery(root, blogId, status) {
       const deleteButton = document.createElement('button');
       deleteButton.type = 'button';
       deleteButton.className = 'button danger';
-      deleteButton.textContent = 'Excluir imagens centrais após salvar ZIP';
+      deleteButton.textContent = run.status === 'completed'
+        ? 'Excluir imagens centrais após salvar ZIP'
+        : 'Inspeção ativa — exclusão bloqueada';
+      deleteButton.disabled = run.status !== 'completed';
+      deleteButton.title = run.status === 'completed'
+        ? 'Disponível somente após exportar o pacote e confirmar que ele foi salvo.'
+        : 'Inspeções ativas não podem ser excluídas pela rotina de retenção.';
       deleteButton.addEventListener('click', () => deleteCentralRunAfterExport(root, blogId, run, runCaptures, status, deleteButton));
       runActions.append(runDescription, exportButton, deleteButton);
       list.append(runActions);
