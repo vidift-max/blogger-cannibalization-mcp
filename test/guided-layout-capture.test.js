@@ -327,10 +327,11 @@ test('ZIP archive generation rejects path traversal and duplicate file names', a
   ]), /nomes de arquivo duplicados/);
 });
 
+
 test('customer-facing Layout guidance uses friendly theme-file wording instead of technical XML terminology', () => {
-  const customerLines = capture.split('\\n').filter(line =>
-    /(?:lines|sections)\\.push|(?:heading|help|reportStatus|missionInstruction|status)\\.textContent|createTextNode/.test(line)
+  const customerLines = capture.split('\n').filter(line =>
+    /(?:lines|sections)\.push|(?:heading|help|reportStatus|missionInstruction|status)\.textContent|createTextNode/.test(line)
   );
-  assert.doesNotMatch(customerLines.join('\\n'), /\\bXML\\b/i);
+  assert.doesNotMatch(customerLines.join('\n'), /\bXML\b/i);
   assert.match(capture, /arquivo do tema/i);
 });
