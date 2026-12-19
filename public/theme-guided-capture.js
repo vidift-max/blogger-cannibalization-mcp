@@ -859,7 +859,7 @@ function init() {
         reportHeading.textContent || 'Relatório do Layout',
         reportStatus.textContent || '',
         writtenReport.innerText || writtenReport.textContent || ''
-      ].filter(Boolean).join('\\n\\n');
+      ].filter(Boolean).join('\n\n');
       await persistCapture({
         id: 'report:' + blogId + ':' + captureRunId,
         kind: 'report',
