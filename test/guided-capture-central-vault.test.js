@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const routes = await readFile(new URL('../src/editorial-media-routes.js', import.meta.url), 'utf8');
+const deleteRoute = await readFile(new URL('../src/guided-capture-delete-route.js', import.meta.url), 'utf8');
 const migration = await readFile(new URL('../db/migrations/038_guided_layout_capture_vault.sql', import.meta.url), 'utf8');
 const library = await readFile(new URL('../public/theme-guided-capture-library.js', import.meta.url), 'utf8');
 const capture = await readFile(new URL('../public/theme-guided-capture.js', import.meta.url), 'utf8');
@@ -13,7 +14,8 @@ test('central capture APIs are authenticated and writes require CSRF', () => {
   assert.match(routes, /editorialMediaRouter\.get\('\/guided-captures', currentUser/);
   assert.match(routes, /editorialMediaRouter\.post\('\/guided-captures', currentUser, requireCsrf/);
   assert.match(routes, /editorialMediaRouter\.put\('\/guided-captures\/progress', currentUser, requireCsrf/);
-  assert.match(routes, /editorialMediaRouter\.delete\('\/guided-captures\/:captureId', currentUser, requireCsrf/);
+  assert.match(routes, /registerGuidedCaptureDeleteRoute\(editorialMediaRouter/);
+  assert.match(deleteRoute, /router\.delete\('\/guided-captures\/:captureId', currentUser, requireCsrf/);
   assert.match(routes, /editorialMediaRouter\.get\('\/guided-captures\/:captureId\/content', currentUser/);
 });
 

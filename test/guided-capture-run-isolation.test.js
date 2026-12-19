@@ -4,12 +4,10 @@ import { readFile } from 'node:fs/promises';
 
 const routes = await readFile(new URL('../src/editorial-media-routes.js', import.meta.url), 'utf8');
 const deleteHelper = await readFile(new URL('../src/guided-capture-delete.js', import.meta.url), 'utf8');
+const deleteRoute = await readFile(new URL('../src/guided-capture-delete-route.js', import.meta.url), 'utf8');
 const library = await readFile(new URL('../public/theme-guided-capture-library.js', import.meta.url), 'utf8');
 const captureUi = await readFile(new URL('../public/theme-guided-capture.js', import.meta.url), 'utf8');
 const migration = await readFile(new URL('../db/migrations/041_guided_layout_capture_runs.sql', import.meta.url), 'utf8');
-const deleteRouteStart = routes.indexOf("editorialMediaRouter.delete('/guided-captures/:captureId'");
-const deleteRouteEnd = routes.indexOf("editorialMediaRouter.delete('/assets/:assetId'", deleteRouteStart);
-const deleteRoute = routes.slice(deleteRouteStart, deleteRouteEnd);
 
 test('capture-run endpoints accept ordinary numeric Blogger blog IDs', () => {
   assert.ok(routes.includes(String.raw`^[1-9]\d*$`));
@@ -224,6 +222,6 @@ test('capture deletion persists a retryable tombstone and resets run progress be
   assert.match(deleteHelper, /DELETE FROM guided_layout_capture_run_progress/);
   assert.ok(deleteHelper.indexOf('DELETE FROM guided_layout_capture_run_progress') < deleteHelper.indexOf("await client.query('COMMIT')"));
   assert.ok(deleteHelper.indexOf("await client.query('COMMIT')") < deleteHelper.indexOf('await deleteObject'));
-  assert.match(routes, /guided_capture_delete_retry_required/);
+  assert.match(deleteRoute, /guided_capture_delete_retry_required/);
   assert.doesNotMatch(deleteHelper, /SET status='ready'/);
 });

@@ -2,7 +2,7 @@ import express from 'express';
 import multer from 'multer';
 import { createHash, randomUUID } from 'node:crypto';
 import { pool } from './db.js';
-import { deleteGuidedCaptureEvidence } from './guided-capture-delete.js';
+import { registerGuidedCaptureDeleteRoute } from './guided-capture-delete-route.js';
 import { currentUser, requireCsrf } from './routes.js';
 import {
   getEditorialMediaStorageConfig,
@@ -731,31 +731,12 @@ editorialMediaRouter.get('/guided-captures/:captureId/content', currentUser, asy
   }
 });
 
-editorialMediaRouter.delete('/guided-captures/:captureId', currentUser, requireCsrf, async (req, res) => {
-  res.setHeader('Cache-Control', 'private, no-store');
-  res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
-  const id = String(req.params.captureId || '');
-  const runId = String(req.query.captureRunId || '');
-  if (!UUID_PATTERN.test(id) || !UUID_PATTERN.test(runId)) return res.status(400).json({ error: 'guided_capture_run_required' });
-  const config = getEditorialPrivateCaptureStorageConfig();
-  if (!config) return res.status(503).json({ error: 'guided_capture_private_storage_not_configured' });
-  try {
-    const result = await deleteGuidedCaptureEvidence({
-      pool,
-      userId: req.user.id,
-      captureId: id,
-      runId,
-      deleteObject: objectKey => deleteEditorialMediaObject({ config, objectKey })
-    });
-    if (result.status === 'not_found') return res.status(404).json({ error: 'guided_capture_not_found' });
-    if (result.status === 'reconciliation_required') {
-      return res.status(503).json({ error: 'guided_capture_delete_reconciliation_required' });
-    }
-    return res.json({ ok: true, deletedCaptureId: id, missionProgressReset: true });
-  } catch (error) {
-    console.error('[guided-capture-delete]', error?.code || 'delete_failed');
-    return res.status(503).json({ error: 'guided_capture_delete_retry_required' });
-  }
+registerGuidedCaptureDeleteRoute(editorialMediaRouter, {
+  pool,
+  currentUser,
+  requireCsrf,
+  getStorageConfig: getEditorialPrivateCaptureStorageConfig,
+  deleteObject: deleteEditorialMediaObject
 });
 
 editorialMediaRouter.delete('/assets/:assetId', currentUser, requireCsrf, async (req, res) => {
