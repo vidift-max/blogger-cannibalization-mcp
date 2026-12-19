@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { architectureFingerprintSource } from '../public/theme-architecture-fingerprint.js';
 import { visualEvidenceItemsForMission, isVisualEvidenceComplete } from '../public/theme-guided-capture-evidence.js';
+import { buildEvidenceZip } from '../public/layout-evidence-export.js';
 
 const html = await readFile(new URL('../public/theme.html', import.meta.url), 'utf8');
 const capture = await readFile(new URL('../public/theme-guided-capture.js', import.meta.url), 'utf8');
@@ -244,6 +245,16 @@ test('focused screenshots can target a section even when that section contains G
   assert.match(capture, /focusedSection = focusId === '__whole_mission__' \? null :[\s\S]*?mission\.sections\.find\(section => String\(section\.id\) === String\(focusId\)\)/);
 });
 
+test('local capture persistence closes IndexedDB on success, transaction error or abort', () => {
+  const start = capture.indexOf('async function persistCapture(record)');
+  const end = capture.indexOf('async function readCaptureProgress', start);
+  const persist = capture.slice(start, end);
+  assert.match(persist, /try \{/);
+  assert.match(persist, /tx\.onerror = \(\) => reject/);
+  assert.match(persist, /tx\.onabort = \(\) => reject/);
+  assert.match(persist, /finally \{\s*db\.close\(\);\s*\}/);
+});
+
 test('visual review requires both the selected Layout section and each Gadget in that section', () => {
   const mission = {
     role: 'sidebar',
@@ -285,4 +296,33 @@ test('overview visual review remains section-based and does not invent Gadget ch
   assert.deepEqual(items.map(item => item.id), ['header', 'footer']);
   assert.equal(isVisualEvidenceComplete(mission, { header: 'visible' }), false);
   assert.equal(isVisualEvidenceComplete(mission, { header: 'visible', footer: 'uncertain' }), true);
+});
+
+test('completed inspection report is persisted locally under the exact blog and run IDs', () => {
+  assert.match(capture, /id: 'report:' \+ blogId \+ ':' \+ captureRunId/);
+  assert.match(capture, /kind: 'report'/);
+  assert.match(capture, /reportText,/);
+  assert.match(capture, /captureRunId,/);
+});
+
+test('gallery exports only a selected inspection run and includes a manifest and saved report', async () => {
+  const library = await readFile(new URL('../public/theme-guided-capture-library.js', import.meta.url), 'utf8');
+  assert.match(library, /async function readRunRecords\(blogId, captureRunId\)/);
+  assert.match(library, /item\.blogId === String\(blogId\) && item\.captureRunId === captureRunId/);
+  assert.match(library, /async function downloadRunArchive/);
+  assert.match(library, /kind === 'report'/);
+  assert.match(library, /name: 'manifest\.json'/);
+  assert.match(library, /name: 'relatorio-layout\.txt'/);
+  assert.match(library, /item\.digest !== digest/);
+  assert.match(library, /cópias locais e centrais não foram apagadas/);
+  assert.match(library, /Baixar pacote desta inspeção/);
+  assert.match(html, /pacote ZIP separado para cada inspeção/);
+});
+
+test('ZIP archive generation rejects path traversal and duplicate file names', async () => {
+  await assert.rejects(buildEvidenceZip([{ name: '../other-user.webp', data: 'x' }]), /Nome de arquivo inválido/);
+  await assert.rejects(buildEvidenceZip([
+    { name: 'manifest.json', data: '{}' },
+    { name: 'manifest.json', data: '{}' }
+  ]), /nomes de arquivo duplicados/);
 });
