@@ -45,3 +45,36 @@ test('deleting a capture also invalidates the saved mission progress', () => {
   assert.match(library, /progress:' \+ blogId \+ ':' \+ captureRunId/);
   assert.match(library, /O progresso das missões será reiniciado/);
 });
+
+test('central gallery exports exactly one selected run with verified private images and a manifest', () => {
+  assert.match(library, /async function downloadCentralRunArchive\(blogId, run, captures/);
+  assert.match(library, /captureRunId: run\.id/);
+  assert.match(library, /\/api\/editorial\/media\/guided-captures\//);
+  assert.match(library, /credentials: 'same-origin', cache: 'no-store'/);
+  assert.match(library, /const digest = await sha256Blob\(blob\)/);
+  assert.match(library, /item\.sha256 && item\.sha256 !== digest/);
+  assert.match(library, /name: 'manifest\.json'/);
+  assert.match(library, /Baixar pacote da inspeção central/);
+  assert.match(library, /Baixar arquivo ZIP agora/);
+  assert.match(library, /link\.addEventListener\('click'/);
+  assert.match(library, /button\.dataset\.exportRequested = 'true'/);
+  assert.match(library, /Nenhuma captura central foi apagada/);
+});
+
+test('central deletion requires completed run, requested export and explicit user confirmation', () => {
+  assert.match(library, /run\?\.status !== 'completed'/);
+  assert.match(library, /button\.dataset\.exportRequested !== 'true'/);
+  assert.match(library, /deleteButtonAtStart\.disabled = true/);
+  assert.match(library, /staleDownload\.remove\(\)/);
+  assert.match(library, /Confirme somente se você já salvou e consegue abrir o arquivo ZIP/);
+  assert.match(library, /Excluir imagens centrais após salvar ZIP/);
+  assert.match(library, /deleteButton\.disabled = run\.status !== 'completed'/);
+});
+
+test('central deletion reports partial failure and refreshes remaining evidence for safe retry', () => {
+  assert.match(library, /for \(const item of captures\)/);
+  assert.match(library, /guided-captures\/.*\{ method: 'DELETE' \}/);
+  assert.match(library, /A exclusão central ficou parcialmente pendente/);
+  assert.match(library, /Atualize a galeria e tente novamente para as capturas restantes/);
+  assert.match(library, /await loadCentralGallery\(root, blogId, status\)/);
+});
