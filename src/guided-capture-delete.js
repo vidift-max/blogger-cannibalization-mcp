@@ -5,9 +5,11 @@ export async function deleteGuidedCaptureEvidence({ pool, userId, captureId, run
   try {
     await client.query('BEGIN');
     const found = await client.query(
-      `SELECT c.object_key,c.blog_id
+      `SELECT c.object_key,c.blog_id,r.status AS run_status
        FROM guided_layout_captures c
        JOIN editorial_selected_blogs s ON s.blog_id=c.blog_id AND s.user_id=c.user_id
+       JOIN guided_layout_capture_runs r
+         ON r.id=c.capture_run_id AND r.user_id=c.user_id AND r.blog_id=c.blog_id
        WHERE c.id=$1 AND c.user_id=$2 AND c.capture_run_id=$3
          AND c.status IN ('ready','deleting')
        FOR UPDATE OF c`,
@@ -16,6 +18,10 @@ export async function deleteGuidedCaptureEvidence({ pool, userId, captureId, run
     if (!found.rowCount) {
       await client.query('ROLLBACK');
       return { status: 'not_found' };
+    }
+    if (found.rows[0].run_status !== 'completed') {
+      await client.query('ROLLBACK');
+      return { status: 'active_run' };
     }
     objectKey = found.rows[0].object_key;
     blogId = found.rows[0].blog_id;

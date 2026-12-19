@@ -19,6 +19,15 @@ test('central capture APIs are authenticated and writes require CSRF', () => {
   assert.match(routes, /editorialMediaRouter\.get\('\/guided-captures\/:captureId\/content', currentUser/);
 });
 
+test('central gallery exposes deletion tombstones so interrupted cleanup can be retried', () => {
+  assert.match(routes, /status IN \('ready','deleting'\)/);
+  assert.match(routes, /capture_run_id,status/);
+  assert.match(library, /pendingCaptures = runCaptures\.filter\(item => item\.status === 'deleting'\)/);
+  assert.match(library, /Tentar concluir exclusão pendente/);
+  assert.match(library, /A captura não é apresentada como excluída/);
+  assert.match(library, /retryPendingCentralDelete/);
+});
+
 test('central screenshots are private objects with tenant and selected-blog ownership', () => {
   assert.match(migration, /guided_layout_captures/);
   assert.match(migration, /FOREIGN KEY \(blog_id,user_id\) REFERENCES blogs\(id,user_id\)/);
@@ -85,5 +94,5 @@ test('guided capture reports whether restored progress came from this browser or
   assert.match(capture, /recoveredCentralProgress/);
   assert.match(capture, /Progresso recuperado da galeria central privada/);
   assert.match(capture, /Progresso recuperado deste navegador/);
-  assert.match(capture, /XML analisado:[\s\S]*recoveryNote/);
+  assert.match(capture, /Arquivo do tema analisado:[\s\S]*recoveryNote/);
 });

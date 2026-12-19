@@ -32,6 +32,7 @@ export function registerGuidedCaptureDeleteRoute(router, {
         deleteObject: objectKey => deleteObject({ config, objectKey })
       });
       if (result.status === 'not_found') return res.status(404).json({ error: 'guided_capture_not_found' });
+      if (result.status === 'active_run') return res.status(409).json({ error: 'guided_capture_active_run_deletion_blocked' });
       if (result.status === 'reconciliation_required') {
         return res.status(503).json({ error: 'guided_capture_delete_reconciliation_required' });
       }

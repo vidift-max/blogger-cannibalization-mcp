@@ -406,8 +406,8 @@ editorialMediaRouter.get('/guided-captures', currentUser, async (req, res) => {
     if (!run.rowCount) return res.status(404).json({ error: 'guided_capture_run_not_found' });
     const [captures, progress] = await Promise.all([
       pool.query(
-        `SELECT id,blog_id,mission_id,mission_title,capture_order,mime_type,byte_size,width,height,sha256,architecture_fingerprint,created_at,capture_run_id
-         FROM guided_layout_captures WHERE user_id=$1 AND blog_id=$2 AND capture_run_id=$3 AND status='ready'
+        `SELECT id,blog_id,mission_id,mission_title,capture_order,mime_type,byte_size,width,height,sha256,architecture_fingerprint,created_at,capture_run_id,status
+         FROM guided_layout_captures WHERE user_id=$1 AND blog_id=$2 AND capture_run_id=$3 AND status IN ('ready','deleting')
          ORDER BY created_at ASC,capture_order ASC`,
         [req.user.id, blogId, runId]
       ),

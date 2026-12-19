@@ -30,7 +30,7 @@ test('central Layout inspection runs are created or resumed only for the authent
 
 test('central gallery requires a run ID and never includes legacy or other-run captures', () => {
   assert.match(routes, /const runId = String\(req\.query\.captureRunId \|\| ''\)/);
-  assert.match(routes, /capture_run_id=\$3 AND status='ready'/);
+  assert.match(routes, /capture_run_id=\$3 AND status IN \('ready','deleting'\)/);
   assert.match(routes, /FROM guided_layout_capture_run_progress WHERE user_id=\$1 AND blog_id=\$2 AND capture_run_id=\$3/);
   assert.match(routes, /guided_capture_run_required/);
 });
@@ -88,7 +88,7 @@ test('migration binds runs, captures, reservations and progress to the same user
 
 test('central gallery requires a run ID and never includes legacy or other-run captures', () => {
   assert.match(routes, /const runId = String\(req\.query\.captureRunId \|\| ''\)/);
-  assert.match(routes, /capture_run_id=\$3 AND status='ready'/);
+  assert.match(routes, /capture_run_id=\$3 AND status IN \('ready','deleting'\)/);
   assert.match(routes, /FROM guided_layout_capture_run_progress WHERE user_id=\$1 AND blog_id=\$2 AND capture_run_id=\$3/);
   assert.match(routes, /guided_capture_run_required/);
 });
@@ -158,7 +158,7 @@ test('central Layout inspection runs are created or resumed only for the authent
 
 test('central gallery requires a run ID and never includes legacy or other-run captures', () => {
   assert.match(routes, /const runId = String\(req\.query\.captureRunId \|\| ''\)/);
-  assert.match(routes, /capture_run_id=\$3 AND status='ready'/);
+  assert.match(routes, /capture_run_id=\$3 AND status IN \('ready','deleting'\)/);
   assert.match(routes, /FROM guided_layout_capture_run_progress WHERE user_id=\$1 AND blog_id=\$2 AND capture_run_id=\$3/);
   assert.match(routes, /guided_capture_run_required/);
 });
@@ -224,4 +224,21 @@ test('capture deletion persists a retryable tombstone and resets run progress be
   assert.ok(deleteHelper.indexOf("await client.query('COMMIT')") < deleteHelper.indexOf('await deleteObject'));
   assert.match(deleteRoute, /guided_capture_delete_retry_required/);
   assert.doesNotMatch(deleteHelper, /SET status='ready'/);
+});
+
+test('server-side capture deletion refuses active inspection runs', () => {
+  assert.match(deleteHelper, /JOIN guided_layout_capture_runs r/);
+  assert.match(deleteHelper, /r\.status AS run_status/);
+  assert.match(deleteHelper, /run_status !== 'completed'/);
+  assert.match(deleteRoute, /guided_capture_active_run_deletion_blocked/);
+});
+
+test('resuming a central Layout inspection is bound to its exact originating local inspection', () => {
+  assert.ok(routes.includes(
+    'WHERE id=$1 AND user_id=$2 AND blog_id=$3 AND architecture_fingerprint=$4 AND source_capture_run_id=$5'
+  ));
+  assert.match(routes, /const sourceRunId = String\(req\.body\?\.sourceCaptureRunId \|\| ''\)/);
+  assert.match(routes, /const sourceRunId = String\(req\.query\.sourceCaptureRunId \|\| ''\)/);
+  assert.match(library, /sourceCaptureRunId: items\[0\]\.captureRunId/);
+  assert.match(captureUi, /sourceCaptureRunId=' \+ encodeURIComponent\(captureRunId\)/);
 });
