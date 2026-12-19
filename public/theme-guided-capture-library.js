@@ -266,6 +266,14 @@ function blockerMessage(blockers = []) {
 
 async function downloadCentralRunArchive(blogId, run, captures, status, button) {
   button.disabled = true;
+  button.dataset.exportRequested = 'false';
+  const deleteButtonAtStart = button.parentElement.querySelector('[data-delete-central-run]');
+  if (deleteButtonAtStart) deleteButtonAtStart.disabled = true;
+  const staleDownload = button.parentElement.querySelector('[data-central-run-download]');
+  if (staleDownload) {
+    URL.revokeObjectURL(staleDownload.href);
+    staleDownload.remove();
+  }
   try {
     if (!run?.id || !Array.isArray(captures) || !captures.length) throw new Error('Esta inspeção não possui capturas disponíveis.');
     const entries = [];
