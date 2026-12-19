@@ -20,7 +20,7 @@ test('quota checks include active reservations under a cross-instance transactio
   assert.match(routes, /pg_advisory_xact_lock\(hashtextextended\(\$1::text, 7319052026\)\)/);
   assert.match(routes, /guided_layout_capture_reservations WHERE user_id=\$1/);
   assert.match(routes, /guided_layout_capture_reservations WHERE user_id=\$1 AND blog_id=\$2/);
-  assert.match(routes, /guided_layout_capture_reservations WHERE user_id=\$1 AND blog_id=\$2 AND mission_id=\$3/);
+  assert.match(routes, /guided_layout_capture_reservations WHERE user_id=\$1 AND blog_id=\$2 AND capture_run_id=\$4 AND mission_id=\$3/);
   assert.match(routes, /FOR UPDATE OF s,b/);
 });
 
@@ -48,6 +48,10 @@ test('orphan reconciliation only deletes recorded stale keys and is idempotent',
 test('central readiness fails closed until reservation migration is present', () => {
   assert.match(routes, /reservationSchema: schema\.rows\[0\]\?\.reservations_ready === true/);
   assert.match(routes, /migration_039_not_applied/);
+  assert.match(routes, /captureRunsSchema: schema\.rows\[0\]\?\.runs_ready === true/);
+  assert.match(routes, /captureRunColumns: schema\.rows\[0\]\?\.capture_run_columns_ready === true/);
+  assert.match(routes, /sourceRunColumn: schema\.rows\[0\]\?\.source_run_column_ready === true/);
+  assert.match(routes, /migration_041_not_applied/);
   assert.match(routes, /guided-captures\/reconcile/);
 });
 

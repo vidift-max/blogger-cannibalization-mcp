@@ -130,6 +130,7 @@ function blockerMessage(blockers = []) {
   const labels = {
     migration_038_not_applied: 'a atualização segura do banco ainda não foi aplicada',
     migration_039_not_applied: 'a proteção de reservas de upload ainda não foi aplicada',
+    migration_041_not_applied: 'a separação das inspeções por rodada ainda não foi aplicada',
     private_object_storage_not_configured: 'o armazenamento privado ainda não está configurado'
   };
   return blockers.map(item => labels[item] || item).join('; ') || 'serviço indisponível';
@@ -138,43 +139,48 @@ function blockerMessage(blockers = []) {
 async function loadCentralGallery(root, blogId, status) {
   const list = root.querySelector('[data-central-capture-list]');
   list.replaceChildren();
-  const data = await apiJson('/api/editorial/media/guided-captures?blogId=' + encodeURIComponent(blogId));
-  for (const item of data.captures || []) {
-    const card = document.createElement('article');
-    card.className = 'saved-capture-item';
-    const image = document.createElement('img');
-    image.src = '/api/editorial/media/guided-captures/' + encodeURIComponent(item.id) + '/content';
-    image.alt = 'Captura privada: ' + item.mission_title;
-    image.loading = 'lazy';
-    const details = document.createElement('div');
-    const title = document.createElement('strong');
-    title.textContent = item.mission_title + ' · captura ' + item.capture_order;
-    const meta = document.createElement('p');
-    meta.textContent = new Date(item.created_at).toLocaleString() + ' · ' + Math.round(item.byte_size / 1024) + ' KB';
-    const remove = document.createElement('button');
-    remove.type = 'button';
-    remove.className = 'button danger';
-    remove.textContent = 'Excluir da galeria central';
-    remove.addEventListener('click', async () => {
-      if (!window.confirm('Excluir permanentemente esta captura da galeria central privada?')) return;
-      remove.disabled = true;
-      try {
-        const deletion = await apiJson('/api/editorial/media/guided-captures/' + encodeURIComponent(item.id), { method: 'DELETE' });
-        status.textContent = deletion.missionProgressReset
-          ? 'Captura central excluída e progresso central reiniciado. A cópia local deste dispositivo permanece guardada.'
-          : 'Captura excluída da galeria central.';
-        await loadCentralGallery(root, blogId, status);
-      } catch (error) {
-        remove.disabled = false;
-        status.textContent = error.message;
-      }
-    });
-    details.append(title, meta, remove);
-    card.append(image, details);
-    list.append(card);
+  const history = await apiJson('/api/editorial/media/guided-captures/runs?blogId=' + encodeURIComponent(blogId));
+  let total = 0;
+  for (const run of history.runs || []) {
+    const data = await apiJson('/api/editorial/media/guided-captures?blogId=' + encodeURIComponent(blogId) + '&captureRunId=' + encodeURIComponent(run.id));
+    for (const item of data.captures || []) {
+      total++;
+      const card = document.createElement('article');
+      card.className = 'saved-capture-item';
+      const image = document.createElement('img');
+      image.src = '/api/editorial/media/guided-captures/' + encodeURIComponent(item.id) + '/content?captureRunId=' + encodeURIComponent(run.id);
+      image.alt = 'Captura privada: ' + item.mission_title;
+      image.loading = 'lazy';
+      const details = document.createElement('div');
+      const title = document.createElement('strong');
+      title.textContent = item.mission_title + ' · captura ' + item.capture_order + ' · rodada ' + run.id.slice(0, 8);
+      const meta = document.createElement('p');
+      meta.textContent = new Date(item.created_at).toLocaleString() + ' · ' + Math.round(item.byte_size / 1024) + ' KB';
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'button danger';
+      remove.textContent = 'Excluir da galeria central';
+      remove.addEventListener('click', async () => {
+        if (!window.confirm('Excluir permanentemente esta captura da galeria central privada?')) return;
+        remove.disabled = true;
+        try {
+          const deletion = await apiJson('/api/editorial/media/guided-captures/' + encodeURIComponent(item.id) + '?captureRunId=' + encodeURIComponent(run.id), { method: 'DELETE' });
+          status.textContent = deletion.missionProgressReset
+            ? 'Captura central excluída e progresso desta rodada reiniciado. A cópia local deste dispositivo permanece guardada.'
+            : 'Captura excluída da galeria central.';
+          await loadCentralGallery(root, blogId, status);
+        } catch (error) {
+          remove.disabled = false;
+          status.textContent = error.message;
+        }
+      });
+      details.append(title, meta, remove);
+      card.append(image, details);
+      list.append(card);
+    }
   }
-  if (!(data.captures || []).length) list.textContent = 'Nenhuma captura foi enviada para a galeria central deste blog.';
-  return data;
+  if (!total) list.textContent = 'Nenhuma captura foi enviada para a galeria central deste blog.';
+  return { total };
 }
 
 async function syncLocalToCentral(root, blogId, status, button) {
@@ -186,50 +192,70 @@ async function syncLocalToCentral(root, blogId, status, button) {
       return;
     }
     const captures = await readCaptures(blogId);
-    const eligible = captures.filter(item => item.captureRunId && item.architectureFingerprint && item.evidence && item.missionNextIndex);
+    const eligible = captures.filter(item => item.captureRunId && item.architectureFingerprint && item.evidence && item.missionNextIndex && !item.centralImported);
     if (!eligible.length) {
       status.textContent = 'Não há capturas novas com conferência visual aprovada para enviar. Refaça e confirme uma missão para gerar evidências compatíveis.';
       return;
     }
-    if (!window.confirm('Enviar ' + eligible.length + ' captura(s) deste blog para a galeria central PRIVADA? As imagens mostram o painel do Blogger e só poderão ser vistas por esta conta autenticada. O envio usará o armazenamento configurado pela plataforma.')) return;
-    const reconciliation = await apiJson('/api/editorial/media/guided-captures/reconcile', { method: 'POST' });
-    if (reconciliation.reconciled) status.textContent = reconciliation.reconciled + ' envio(s) antigo(s) interrompido(s) foram reconciliados com segurança. Preparando o envio…';
-    const progressByMission = new Map();
-    let sent = 0;
+    const groups = new Map();
     for (const item of eligible) {
-      const form = new FormData();
-      form.append('file', item.blob, 'layout-' + item.order + '.webp');
-      form.append('blogId', String(blogId));
-      form.append('missionId', item.missionId);
-      form.append('missionTitle', item.missionTitle || 'Área do Layout');
-      form.append('order', String(item.order));
-      form.append('architectureFingerprint', item.architectureFingerprint);
-      form.append('evidence', JSON.stringify(item.evidence));
-      try {
-        await apiJson('/api/editorial/media/guided-captures', { method: 'POST', body: form });
-        sent++;
-      } catch (error) {
-        if (!/duplicate/i.test(error.message)) throw error;
-      }
-      progressByMission.set(item.missionId, item);
-      status.textContent = 'Enviando capturas privadas… ' + sent + ' de ' + eligible.length;
+      const key = item.captureRunId + ':' + item.architectureFingerprint + ':' + (item.serverCaptureRunId || 'new');
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(item);
     }
-    for (const [missionId, item] of progressByMission) {
-      await apiJson('/api/editorial/media/guided-captures/progress', {
-        method: 'PUT',
-        body: JSON.stringify({
-          blogId: String(blogId),
-          missionId,
-          architectureFingerprint: item.architectureFingerprint,
-          evidence: item.evidence,
-          nextIndex: item.missionNextIndex
-        })
+    if (!window.confirm('Enviar ' + eligible.length + ' captura(s), distribuídas em ' + groups.size + ' rodada(s), para a galeria central PRIVADA? O envio só ocorrerá após esta confirmação.')) return;
+    const reconciliation = await apiJson('/api/editorial/media/guided-captures/reconcile', { method: 'POST' });
+    if (reconciliation.reconciled) status.textContent = reconciliation.reconciled + ' envio(s) antigo(s) interrompido(s) foram reconciliados. Preparando o envio…';
+    let sent = 0;
+    for (const items of groups.values()) {
+      const fingerprint = items[0].architectureFingerprint;
+      const started = await apiJson('/api/editorial/media/guided-captures/runs', {
+        method: 'POST',
+        body: JSON.stringify({ blogId: String(blogId), architectureFingerprint: fingerprint, sourceCaptureRunId: items[0].captureRunId, resumeRunId: items[0].serverCaptureRunId || undefined })
       });
+      const serverRunId = started.run.id;
+      if (started.alreadyCompleted) { sent += items.length; continue; }
+      const progressByMission = new Map();
+      for (const item of items) {
+        const form = new FormData();
+        form.append('file', item.blob, 'layout-' + item.order + '.webp');
+        form.append('blogId', String(blogId));
+        form.append('captureRunId', serverRunId);
+        form.append('missionId', item.missionId);
+        form.append('missionTitle', item.missionTitle || 'Área do Layout');
+        form.append('order', String(item.order));
+        form.append('architectureFingerprint', item.architectureFingerprint);
+        form.append('evidence', JSON.stringify(item.evidence));
+        try {
+          await apiJson('/api/editorial/media/guided-captures', { method: 'POST', body: form });
+          sent++;
+        } catch (error) {
+          if (!/duplicate/i.test(error.message)) throw error;
+        }
+        progressByMission.set(item.missionId, item);
+        status.textContent = 'Enviando capturas privadas… ' + sent + ' de ' + eligible.length;
+      }
+      for (const [missionId, item] of progressByMission) {
+        await apiJson('/api/editorial/media/guided-captures/progress', {
+          method: 'PUT',
+          body: JSON.stringify({
+            blogId: String(blogId),
+            captureRunId: serverRunId,
+            missionId,
+            architectureFingerprint: item.architectureFingerprint,
+            evidence: item.evidence,
+            nextIndex: item.missionNextIndex
+          })
+        });
+      }
+      await apiJson('/api/editorial/media/guided-captures/runs/' + encodeURIComponent(serverRunId) + '/complete', { method: 'POST' });
     }
-    status.textContent = sent + ' captura(s) sincronizada(s) com a galeria central privada.';
+    status.textContent = sent + ' captura(s) sincronizada(s) em ' + groups.size + ' rodada(s) na galeria central privada.';
     await loadCentralGallery(root, blogId, status);
   } catch (error) {
-    status.textContent = 'Não foi possível sincronizar as capturas: ' + error.message + '. As cópias locais não foram apagadas.';
+    status.textContent = /active_elsewhere_requires_resume/.test(error.message)
+      ? 'Existe outra inspeção central ativa para este tema. Reabra o Layout e retome a inspeção indicada antes de sincronizar. Suas capturas locais continuam preservadas.'
+      : 'Não foi possível sincronizar as capturas: ' + error.message + '. As cópias locais não foram apagadas.';
   } finally {
     button.disabled = false;
   }

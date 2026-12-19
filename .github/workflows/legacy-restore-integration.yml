@@ -35,3 +35,4 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: node --test test/legacy-importer-postgres.test.js
       - run: node --test test/proposal-lifecycle-postgres.test.js
+      - run: node --test test/guided-capture-run-migration-postgres.test.js

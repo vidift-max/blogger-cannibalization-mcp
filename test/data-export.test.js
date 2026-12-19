@@ -71,7 +71,7 @@ test('export query map covers every user-owned application table from all migrat
   assert.deepEqual(queryKeys, expected);
   assert.ok(source.includes('export_unmapped_application_tables'));
   for (const table of expected) {
-    if (['editorial_blog_profiles', 'editorial_mcp_user_settings', 'editorial_selected_blogs', 'indexing_recovery_settings', 'guided_layout_captures', 'guided_layout_mission_progress'].includes(table)) {
+    if (['editorial_blog_profiles', 'editorial_mcp_user_settings', 'editorial_selected_blogs', 'indexing_recovery_settings', 'guided_layout_captures', 'guided_layout_mission_progress', 'guided_layout_capture_runs', 'guided_layout_capture_run_progress'].includes(table)) {
       assert.ok(source.includes(table + ": 'SELECT * FROM " + table + ' WHERE user_id=$1 ORDER BY'), table + ' must be owner-scoped and offset-paginated');
     } else if (table === 'app_users') {
       assert.ok(source.includes("app_users: 'SELECT * FROM app_users WHERE id=$1 AND id>$2 ORDER BY id LIMIT $3'"));
@@ -152,12 +152,27 @@ test('keyless tenant tables validate their declared composite or user primary ke
       ['editorial_blog_profiles', { user_id: 7, blog_id: 12, confirmed_profile: 'finance' }],
       ['editorial_mcp_user_settings', { user_id: 7, external_connections_enabled: false }],
       ['editorial_selected_blogs', { user_id: 7, blog_id: 12 }],
-      ['indexing_recovery_settings', { user_id: 7, blog_id: 12, automatic_recovery_enabled: false }]
+      ['indexing_recovery_settings', { user_id: 7, blog_id: 12, automatic_recovery_enabled: false }],
+      ['guided_layout_capture_runs', { id: '7b3c2a10-4d5e-4f60-8a70-123456789abc', source_capture_run_id: '8c4d3b21-5e6f-4a70-9b80-23456789abcd', user_id: 7, blog_id: 12 }],
+      ['guided_layout_capture_run_progress', { user_id: 7, blog_id: 12, capture_run_id: '7b3c2a10-4d5e-4f60-8a70-123456789abc', mission_id: 'header' }]
     ];
     for (const [table, rowValue] of fixtures) {
       const path = await makeArchive(directory, fixtureEntries({ table, rowValue }));
       assert.deepEqual(await validateExportArchive(path), { tables: 1, totalRows: 1, sequences: 0 });
     }
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('capture run export rejects an invalid optional source inspection UUID', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'export-run-uuid-test-'));
+  try {
+    const path = await makeArchive(directory, fixtureEntries({
+      table: 'guided_layout_capture_runs',
+      rowValue: { id: '7b3c2a10-4d5e-4f60-8a70-123456789abc', source_capture_run_id: 'not-a-uuid' }
+    }));
+    await assert.rejects(validateExportArchive(path), /export_jsonl_invalid_source_capture_run_id/);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
