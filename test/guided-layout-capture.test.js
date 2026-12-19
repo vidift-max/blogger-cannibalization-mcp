@@ -158,6 +158,7 @@ test('written guide gives precise safe activation and visibility steps using XML
   assert.match(capture, /arquivo do tema indica que o Gadget está oculto/);
   assert.match(capture, /oculto em celulares/);
   assert.match(capture, /Gadget como protegido/);
+  assert.match(capture, /limite de Gadgets permitido nesta área/);
   assert.match(capture, /não exclua o Gadget como atalho/);
 });
 
