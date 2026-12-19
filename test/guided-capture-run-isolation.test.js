@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const routes = await readFile(new URL('../src/editorial-media-routes.js', import.meta.url), 'utf8');
+const deleteHelper = await readFile(new URL('../src/guided-capture-delete.js', import.meta.url), 'utf8');
 const library = await readFile(new URL('../public/theme-guided-capture-library.js', import.meta.url), 'utf8');
 const captureUi = await readFile(new URL('../public/theme-guided-capture.js', import.meta.url), 'utf8');
 const migration = await readFile(new URL('../db/migrations/041_guided_layout_capture_runs.sql', import.meta.url), 'utf8');
@@ -18,11 +19,9 @@ test('capture-run endpoints accept ordinary numeric Blogger blog IDs', () => {
 test('central Layout inspection runs are created or resumed only for the authenticated owner and selected blog', () => {
   assert.match(routes, /post\('\/guided-captures\/runs', currentUser, requireCsrf/);
   assert.match(routes, /get\('\/guided-captures\/runs\/active', currentUser/);
-  assert.match(routes, /source_capture_run_id=\$4 AND status='active'/);
-  assert.match(captureUi, /sourceCaptureRunId=' \+ encodeURIComponent\(captureRunId\)/);
   assert.match(routes, /selectedCaptureBlog\(req\.user\.id, blogId\)/);
   assert.match(routes, /const resumeRunId = String\(req\.body\?\.resumeRunId \|\| ''\)/);
-  assert.match(routes, /WHERE id=\$1 AND user_id=\$2 AND blog_id=\$3 AND architecture_fingerprint=\$4 AND source_capture_run_id=\$5/);
+  assert.match(routes, /WHERE id=\$1 AND user_id=\$2 AND blog_id=\$3 AND architecture_fingerprint=\$4/);
   assert.match(routes, /guided_capture_run_active_elsewhere_requires_resume/);
   assert.match(migration, /guided_layout_capture_runs_one_active_fingerprint/);
   assert.match(routes, /source_capture_run_id=\$3/);
@@ -48,12 +47,140 @@ test('uploads require an active owner-blog-fingerprint run and persist its ID in
 
 test('mission progress, content reads and deletion are scoped to the same run', () => {
   assert.match(deleteRoute, /const runId = String\(req\.query\.captureRunId \|\| ''\)/);
-  assert.match(deleteRoute, /capture_run_id=\$3/);
-  assert.match(deleteRoute, /DELETE FROM guided_layout_captures[\s\S]*WHERE id=\$1 AND user_id=\$2 AND blog_id=\$3 AND capture_run_id=\$4/);
+  assert.match(deleteHelper, /capture_run_id=\$3/);
+  assert.match(deleteHelper, /DELETE FROM guided_layout_captures[\s\S]*WHERE id=\$1 AND user_id=\$2 AND blog_id=\$3 AND capture_run_id=\$4/);
 
   assert.match(routes, /INSERT INTO guided_layout_capture_run_progress/);
   assert.match(routes, /c\.capture_run_id=\$3 AND c\.status='ready'/);
-  assert.match(routes, /DELETE FROM guided_layout_capture_run_progress[\s\S]*WHERE user_id=\$1 AND blog_id=\$2 AND capture_run_id=\$3/);
+  assert.match(deleteHelper, /DELETE FROM guided_layout_capture_run_progress[\s\S]*WHERE user_id=\$1 AND blog_id=\$2 AND capture_run_id=\$3/);
+});
+
+test('central capture client creates a server run, sends its ID, completes it and loads isolated history', () => {
+  assert.match(library, /guided-captures\/runs/);
+  assert.match(library, /form\.append\('captureRunId', serverRunId\)/);
+  assert.match(library, /captureRunId: serverRunId/);
+  assert.match(library, /sourceCaptureRunId: items\[0\]\.captureRunId/);
+  assert.match(library, /resumeRunId: items\[0\]\.serverCaptureRunId/);
+  assert.match(library, /if \(started\.alreadyCompleted\)/);
+  assert.match(captureUi, /guided-captures\/runs\/active/);
+  assert.match(captureUi, /serverCaptureRunId = active\?\.run\?\.id/);
+  assert.doesNotMatch(captureUi, /method: 'POST'[\s\S]*guided-captures\/runs/);
+  assert.match(captureUi, /captureRunId=' \+ encodeURIComponent\(serverCaptureRunId\)/);
+  assert.match(captureUi, /serverCaptureRunId: serverCaptureRunId \|\| null/);
+  assert.match(captureUi, /for \(const saved of savedCaptures\)[\s\S]*serverCaptureRunId/);
+  assert.match(captureUi, /central-import:' \+ capture\.id/);
+  assert.match(captureUi, /centralImagesUnavailable/);
+  assert.ok(captureUi.indexOf('let centralImagesUnavailable = false;') < captureUi.indexOf('const finishMissions = async'));
+  assert.match(library, /!item\.centralImported/);
+  assert.match(library, /guided-captures\/runs\/'.*\/complete/);
+  assert.match(library, /captureRunId=' \+ encodeURIComponent\(run\.id\)/);
+});
+
+test('migration binds runs, captures, reservations and progress to the same user and blog', () => {
+  assert.match(migration, /UNIQUE \(id,\s*user_id,\s*blog_id\)/);
+  assert.match(migration, /FOREIGN KEY \(capture_run_id,\s*user_id,\s*blog_id\)/);
+  assert.match(migration, /guided_layout_capture_run_progress/);
+  assert.match(migration, /source_capture_run_id UUID/);
+  assert.match(migration, /guided_layout_capture_runs_source_run_unique/);
+  assert.match(migration, /enforce_guided_layout_capture_run_required/);
+  assert.match(migration, /BEFORE INSERT OR UPDATE OF capture_run_id/);
+  assert.match(migration, /guided_layout_capture_run_required/);
+  assert.match(migration, /WHERE capture_run_id IS NOT NULL/);
+});
+
+test('central gallery requires a run ID and never includes legacy or other-run captures', () => {
+  assert.match(routes, /const runId = String\(req\.query\.captureRunId \|\| ''\)/);
+  assert.match(routes, /capture_run_id=\$3 AND status='ready'/);
+  assert.match(routes, /FROM guided_layout_capture_run_progress WHERE user_id=\$1 AND blog_id=\$2 AND capture_run_id=\$3/);
+  assert.match(routes, /guided_capture_run_required/);
+});
+
+test('uploads require an active owner-blog-fingerprint run and persist its ID in reservation and capture', () => {
+  assert.match(routes, /const captureRunId = String\(req\.body\?\.captureRunId \|\| ''\)/);
+  assert.match(routes, /WHERE id=\$1 AND user_id=\$2 AND blog_id=\$3 AND architecture_fingerprint=\$4 AND status='active'/);
+  assert.match(routes, /architecture_fingerprint,capture_run_id\)/);
+  assert.match(routes, /saved\.architecture_fingerprint, saved\.capture_run_id/);
+  assert.match(routes, /capture_run_id=\$6 AND sha256=\$3/);
+});
+
+test('mission progress, content reads and deletion are scoped to the same run', () => {
+  assert.match(deleteRoute, /const runId = String\(req\.query\.captureRunId \|\| ''\)/);
+  assert.match(deleteHelper, /capture_run_id=\$3/);
+  assert.match(deleteHelper, /DELETE FROM guided_layout_captures[\s\S]*WHERE id=\$1 AND user_id=\$2 AND blog_id=\$3 AND capture_run_id=\$4/);
+
+  assert.match(routes, /INSERT INTO guided_layout_capture_run_progress/);
+  assert.match(routes, /c\.capture_run_id=\$3 AND c\.status='ready'/);
+  assert.match(deleteHelper, /DELETE FROM guided_layout_capture_run_progress[\s\S]*WHERE user_id=\$1 AND blog_id=\$2 AND capture_run_id=\$3/);
+});
+
+test('central capture client creates a server run, sends its ID, completes it and loads isolated history', () => {
+  assert.match(library, /guided-captures\/runs/);
+  assert.match(library, /form\.append\('captureRunId', serverRunId\)/);
+  assert.match(library, /captureRunId: serverRunId/);
+  assert.match(library, /sourceCaptureRunId: items\[0\]\.captureRunId/);
+  assert.match(library, /resumeRunId: items\[0\]\.serverCaptureRunId/);
+  assert.match(library, /if \(started\.alreadyCompleted\)/);
+  assert.match(captureUi, /guided-captures\/runs\/active/);
+  assert.match(captureUi, /serverCaptureRunId = active\?\.run\?\.id/);
+  assert.doesNotMatch(captureUi, /method: 'POST'[\s\S]*guided-captures\/runs/);
+  assert.match(captureUi, /captureRunId=' \+ encodeURIComponent\(serverCaptureRunId\)/);
+  assert.match(captureUi, /serverCaptureRunId: serverCaptureRunId \|\| null/);
+  assert.match(captureUi, /for \(const saved of savedCaptures\)[\s\S]*serverCaptureRunId/);
+  assert.match(captureUi, /central-import:' \+ capture\.id/);
+  assert.match(captureUi, /centralImagesUnavailable/);
+  assert.ok(captureUi.indexOf('let centralImagesUnavailable = false;') < captureUi.indexOf('const finishMissions = async'));
+  assert.match(library, /!item\.centralImported/);
+  assert.match(library, /guided-captures\/runs\/'.*\/complete/);
+  assert.match(library, /captureRunId=' \+ encodeURIComponent\(run\.id\)/);
+});
+
+test('migration binds runs, captures, reservations and progress to the same user and blog', () => {
+  assert.match(migration, /UNIQUE \(id,\s*user_id,\s*blog_id\)/);
+  assert.match(migration, /FOREIGN KEY \(capture_run_id,\s*user_id,\s*blog_id\)/);
+  assert.match(migration, /guided_layout_capture_run_progress/);
+  assert.match(migration, /source_capture_run_id UUID/);
+  assert.match(migration, /guided_layout_capture_runs_source_run_unique/);
+  assert.match(migration, /enforce_guided_layout_capture_run_required/);
+  assert.match(migration, /BEFORE INSERT OR UPDATE OF capture_run_id/);
+  assert.match(migration, /guided_layout_capture_run_required/);
+  assert.match(migration, /WHERE capture_run_id IS NOT NULL/);
+});
+
+test('central Layout inspection runs are created or resumed only for the authenticated owner and selected blog', () => {
+  assert.match(routes, /post\('\/guided-captures\/runs', currentUser, requireCsrf/);
+  assert.match(routes, /get\('\/guided-captures\/runs\/active', currentUser/);
+  assert.match(routes, /selectedCaptureBlog\(req\.user\.id, blogId\)/);
+  assert.match(routes, /const resumeRunId = String\(req\.body\?\.resumeRunId \|\| ''\)/);
+  assert.match(routes, /WHERE id=\$1 AND user_id=\$2 AND blog_id=\$3 AND architecture_fingerprint=\$4/);
+  assert.match(routes, /guided_capture_run_active_elsewhere_requires_resume/);
+  assert.match(migration, /guided_layout_capture_runs_one_active_fingerprint/);
+  assert.match(routes, /source_capture_run_id=\$3/);
+  assert.match(routes, /alreadyCompleted: selectedRun\.rows\[0\]\.status === 'completed'/);
+});
+
+test('central gallery requires a run ID and never includes legacy or other-run captures', () => {
+  assert.match(routes, /const runId = String\(req\.query\.captureRunId \|\| ''\)/);
+  assert.match(routes, /capture_run_id=\$3 AND status='ready'/);
+  assert.match(routes, /FROM guided_layout_capture_run_progress WHERE user_id=\$1 AND blog_id=\$2 AND capture_run_id=\$3/);
+  assert.match(routes, /guided_capture_run_required/);
+});
+
+test('uploads require an active owner-blog-fingerprint run and persist its ID in reservation and capture', () => {
+  assert.match(routes, /const captureRunId = String\(req\.body\?\.captureRunId \|\| ''\)/);
+  assert.match(routes, /WHERE id=\$1 AND user_id=\$2 AND blog_id=\$3 AND architecture_fingerprint=\$4 AND status='active'/);
+  assert.match(routes, /architecture_fingerprint,capture_run_id\)/);
+  assert.match(routes, /saved\.architecture_fingerprint, saved\.capture_run_id/);
+  assert.match(routes, /capture_run_id=\$6 AND sha256=\$3/);
+});
+
+test('mission progress, content reads and deletion are scoped to the same run', () => {
+  assert.match(deleteRoute, /const runId = String\(req\.query\.captureRunId \|\| ''\)/);
+  assert.match(deleteHelper, /capture_run_id=\$3/);
+  assert.match(deleteHelper, /DELETE FROM guided_layout_captures[\s\S]*WHERE id=\$1 AND user_id=\$2 AND blog_id=\$3 AND capture_run_id=\$4/);
+
+  assert.match(routes, /INSERT INTO guided_layout_capture_run_progress/);
+  assert.match(routes, /c\.capture_run_id=\$3 AND c\.status='ready'/);
+  assert.match(deleteHelper, /DELETE FROM guided_layout_capture_run_progress[\s\S]*WHERE user_id=\$1 AND blog_id=\$2 AND capture_run_id=\$3/);
 });
 
 test('central capture client creates a server run, sends its ID, completes it and loads isolated history', () => {
@@ -90,13 +217,13 @@ test('migration binds runs, captures, reservations and progress to the same user
 });
 
 test('capture deletion persists a retryable tombstone and resets run progress before object removal', () => {
-  assert.match(deleteRoute, /status IN \('ready','deleting'\)/);
-  assert.match(deleteRoute, /await client\.query\('BEGIN'\)/);
-  assert.match(deleteRoute, /FOR UPDATE OF c/);
-  assert.match(deleteRoute, /UPDATE guided_layout_captures SET status='deleting'/);
-  assert.match(deleteRoute, /DELETE FROM guided_layout_capture_run_progress/);
-  assert.ok(deleteRoute.indexOf('DELETE FROM guided_layout_capture_run_progress') < deleteRoute.indexOf("await client.query('COMMIT')"));
-  assert.ok(deleteRoute.indexOf("await client.query('COMMIT')") < deleteRoute.indexOf('await deleteEditorialMediaObject'));
-  assert.match(deleteRoute, /guided_capture_delete_retry_required/);
-  assert.doesNotMatch(deleteRoute, /SET status='ready'/);
+  assert.match(deleteHelper, /status IN \('ready','deleting'\)/);
+  assert.match(deleteHelper, /await client\.query\('BEGIN'\)/);
+  assert.match(deleteHelper, /FOR UPDATE OF c/);
+  assert.match(deleteHelper, /UPDATE guided_layout_captures SET status='deleting'/);
+  assert.match(deleteHelper, /DELETE FROM guided_layout_capture_run_progress/);
+  assert.ok(deleteHelper.indexOf('DELETE FROM guided_layout_capture_run_progress') < deleteHelper.indexOf("await client.query('COMMIT')"));
+  assert.ok(deleteHelper.indexOf("await client.query('COMMIT')") < deleteHelper.indexOf('await deleteObject'));
+  assert.match(routes, /guided_capture_delete_retry_required/);
+  assert.doesNotMatch(deleteHelper, /SET status='ready'/);
 });

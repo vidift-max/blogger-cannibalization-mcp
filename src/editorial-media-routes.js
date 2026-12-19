@@ -2,6 +2,7 @@ import express from 'express';
 import multer from 'multer';
 import { createHash, randomUUID } from 'node:crypto';
 import { pool } from './db.js';
+import { deleteGuidedCaptureEvidence } from './guided-capture-delete.js';
 import { currentUser, requireCsrf } from './routes.js';
 import {
   getEditorialMediaStorageConfig,
@@ -738,62 +739,17 @@ editorialMediaRouter.delete('/guided-captures/:captureId', currentUser, requireC
   if (!UUID_PATTERN.test(id) || !UUID_PATTERN.test(runId)) return res.status(400).json({ error: 'guided_capture_run_required' });
   const config = getEditorialPrivateCaptureStorageConfig();
   if (!config) return res.status(503).json({ error: 'guided_capture_private_storage_not_configured' });
-  let objectKey;
-  let blogId;
   try {
-    // Persist deletion intent and reset this run's progress atomically.
-    // A failed storage DELETE leaves a durable tombstone that can be retried.
-    const client = await pool.connect();
-    try {
-      await client.query('BEGIN');
-      const found = await client.query(
-        `SELECT c.object_key,c.blog_id
-         FROM guided_layout_captures c
-         JOIN editorial_selected_blogs s ON s.blog_id=c.blog_id AND s.user_id=c.user_id
-         WHERE c.id=$1 AND c.user_id=$2 AND c.capture_run_id=$3
-           AND c.status IN ('ready','deleting')
-         FOR UPDATE OF c`,
-        [id, req.user.id, runId]
-      );
-      if (!found.rowCount) {
-        await client.query('ROLLBACK');
-        return res.status(404).json({ error: 'guided_capture_not_found' });
-      }
-      objectKey = found.rows[0].object_key;
-      blogId = found.rows[0].blog_id;
-      await client.query(
-        `UPDATE guided_layout_captures SET status='deleting'
-         WHERE id=$1 AND user_id=$2 AND blog_id=$3 AND capture_run_id=$4`,
-        [id, req.user.id, blogId, runId]
-      );
-      await client.query(
-        `DELETE FROM guided_layout_capture_run_progress
-         WHERE user_id=$1 AND blog_id=$2 AND capture_run_id=$3`,
-        [req.user.id, blogId, runId]
-      );
-      await client.query('COMMIT');
-    } catch (error) {
-      try { await client.query('ROLLBACK'); } catch {}
-      throw error;
-    } finally {
-      client.release();
-    }
-    // Storage DELETE treats 404 as success, so retry after an ambiguous response is safe.
-    await deleteEditorialMediaObject({ config, objectKey });
-    // Finalize only after the object is confirmed absent; failures retain the tombstone.
-    const removed = await pool.query(
-      `DELETE FROM guided_layout_captures
-       WHERE id=$1 AND user_id=$2 AND blog_id=$3 AND capture_run_id=$4
-         AND status='deleting'`,
-      [id, req.user.id, blogId, runId]
-    );
-    if (!removed.rowCount) {
-      const remaining = await pool.query(
-        `SELECT 1 FROM guided_layout_captures
-         WHERE id=$1 AND user_id=$2 AND blog_id=$3 AND capture_run_id=$4`,
-        [id, req.user.id, blogId, runId]
-      );
-      if (remaining.rowCount) return res.status(503).json({ error: 'guided_capture_delete_reconciliation_required' });
+    const result = await deleteGuidedCaptureEvidence({
+      pool,
+      userId: req.user.id,
+      captureId: id,
+      runId,
+      deleteObject: objectKey => deleteEditorialMediaObject({ config, objectKey })
+    });
+    if (result.status === 'not_found') return res.status(404).json({ error: 'guided_capture_not_found' });
+    if (result.status === 'reconciliation_required') {
+      return res.status(503).json({ error: 'guided_capture_delete_reconciliation_required' });
     }
     return res.json({ ok: true, deletedCaptureId: id, missionProgressReset: true });
   } catch (error) {
