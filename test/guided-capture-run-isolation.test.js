@@ -30,7 +30,7 @@ test('central Layout inspection runs are created or resumed only for the authent
 
 test('central gallery requires a run ID and never includes legacy or other-run captures', () => {
   assert.match(routes, /const runId = String\(req\.query\.captureRunId \|\| ''\)/);
-  assert.match(routes, /capture_run_id=\$3 AND status='ready'/);
+  assert.match(routes, /capture_run_id=\$3 AND status IN \\('ready','deleting'\\)/);
   assert.match(routes, /FROM guided_layout_capture_run_progress WHERE user_id=\$1 AND blog_id=\$2 AND capture_run_id=\$3/);
   assert.match(routes, /guided_capture_run_required/);
 });
@@ -88,7 +88,7 @@ test('migration binds runs, captures, reservations and progress to the same user
 
 test('central gallery requires a run ID and never includes legacy or other-run captures', () => {
   assert.match(routes, /const runId = String\(req\.query\.captureRunId \|\| ''\)/);
-  assert.match(routes, /capture_run_id=\$3 AND status='ready'/);
+  assert.match(routes, /capture_run_id=\$3 AND status IN \\('ready','deleting'\\)/);
   assert.match(routes, /FROM guided_layout_capture_run_progress WHERE user_id=\$1 AND blog_id=\$2 AND capture_run_id=\$3/);
   assert.match(routes, /guided_capture_run_required/);
 });
@@ -158,7 +158,7 @@ test('central Layout inspection runs are created or resumed only for the authent
 
 test('central gallery requires a run ID and never includes legacy or other-run captures', () => {
   assert.match(routes, /const runId = String\(req\.query\.captureRunId \|\| ''\)/);
-  assert.match(routes, /capture_run_id=\$3 AND status='ready'/);
+  assert.match(routes, /capture_run_id=\$3 AND status IN \\('ready','deleting'\\)/);
   assert.match(routes, /FROM guided_layout_capture_run_progress WHERE user_id=\$1 AND blog_id=\$2 AND capture_run_id=\$3/);
   assert.match(routes, /guided_capture_run_required/);
 });
