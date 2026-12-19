@@ -53,7 +53,7 @@ async function sha256Blob(blob) {
 }
 
 function safeFilePart(value) {
-  return String(value || 'area').normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '')
+  return String(value || 'area').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9_-]+/gi, '-').replace(/^-+|-+$/g, '').slice(0, 70) || 'area';
 }
 
