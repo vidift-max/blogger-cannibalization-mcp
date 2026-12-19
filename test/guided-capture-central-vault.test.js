@@ -94,5 +94,5 @@ test('guided capture reports whether restored progress came from this browser or
   assert.match(capture, /recoveredCentralProgress/);
   assert.match(capture, /Progresso recuperado da galeria central privada/);
   assert.match(capture, /Progresso recuperado deste navegador/);
-  assert.match(capture, /XML analisado:[\s\S]*recoveryNote/);
+  assert.match(capture, /Arquivo do tema analisado:[\s\S]*recoveryNote/);
 });
