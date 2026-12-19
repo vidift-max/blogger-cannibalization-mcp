@@ -188,12 +188,12 @@ async function toWebP(blob) {
 function textInstructions(mission, category, architecture) {
   const widgets = mission.sections.flatMap(section => section.widgets || []);
   const lines = [];
-  lines.push('Área identificada no XML: ' + mission.title + '.');
+  lines.push('Área identificada no arquivo do tema: ' + mission.title + '.');
   lines.push('Seções: ' + mission.sections.map(section => section.name + ' (ID ' + section.id + ')').join('; ') + '.');
   if (widgets.length) {
     lines.push('Gadgets encontrados: ' + widgets.map(widget => widget.title + ' [' + widget.type + ', ' + widget.id + ', visível: ' + widget.visible + ', bloqueado: ' + widget.locked + ']').join('; ') + '.');
   } else {
-    lines.push('O XML não declarou Gadgets nesta área. Isso não prova que a área esteja vazia na tela publicada.');
+    lines.push('O arquivo do tema não lista Gadgets nesta área. Isso não prova que a área esteja vazia na tela publicada.');
   }
   if (mission.role === 'overview') {
     lines.push('Capture a visão geral do Layout, incluindo o início e o final da página. Se a tela for longa, use até seis capturas complementares sem repetir o mesmo trecho.');
@@ -209,7 +209,7 @@ function buildWrittenGuide(architecture, missions, category, captureSummary, evi
   const sections = [];
   sections.push('GUIA DE MELHORIAS DO LAYOUT');
   sections.push('Categoria editorial: ' + (category || 'não confirmada'));
-  sections.push('Base estrutural: ' + architecture.totalSections + ' seções e ' + architecture.totalWidgets + ' Gadgets identificados no XML.');
+  sections.push('Base estrutural: ' + architecture.totalSections + ' seções e ' + architecture.totalWidgets + ' Gadgets identificados no arquivo do tema.');
   sections.push('Capturas concluídas: ' + captureSummary + '.');
   sections.push('As capturas registradas de cada missão são exibidas junto das orientações correspondentes no relatório.');
   for (const mission of missions) {
@@ -227,19 +227,19 @@ function buildWrittenGuide(architecture, missions, category, captureSummary, evi
         sections.push('   - ' + section.name + ': ' + label + '.');
       });
     } else if (widgets.length) {
-      sections.push('3. Compare os Gadgets do XML com a conferência visual registrada:');
+      sections.push('3. Compare os Gadgets listados no arquivo do tema com a conferência visual registrada:');
       widgets.forEach(widget => {
         const state = evidence[widget.id] || 'not_reviewed';
         const label = state === 'visible' ? 'identificado na captura' : state === 'not_visible' ? 'não localizado na captura' : state === 'uncertain' ? 'não foi possível confirmar' : 'não revisado';
-        sections.push('   - ' + widget.title + ' (' + widget.type + ', ID ' + widget.id + '): XML visível=' + widget.visible + '; bloqueado=' + widget.locked + '; mobile=' + widget.mobile + '; conferência visual=' + label + '.');
+        sections.push('   - ' + widget.title + ' (' + widget.type + ', ID ' + widget.id + '): No tema, visível=' + widget.visible + '; bloqueado=' + widget.locked + '; mobile=' + widget.mobile + '; conferência visual=' + label + '.');
         const xmlHidden = String(widget.visible).toLowerCase() === 'false';
         const xmlLocked = String(widget.locked).toLowerCase() === 'true';
         const mobileHidden = String(widget.mobile).toLowerCase() === 'no';
-        if (xmlLocked) sections.push('     PROTEÇÃO: o XML marca este Gadget como bloqueado. Não recomendo remover, mover ou substituir. Primeiro confirme a finalidade e as dependências do tema.');
+        if (xmlLocked) sections.push('     PROTEÇÃO: o arquivo do tema marca este Gadget como protegido. Não recomendo remover, mover ou substituir. Primeiro confirme a finalidade e as dependências do tema.');
         if (state === 'not_visible' && xmlHidden) {
           sections.push('     DIVERGÊNCIA: o XML também declara visible=false. Para tentar ativar, no Blogger abra Layout → localize este Gadget (se aparecer) → Editar → procure uma opção de exibição/visibilidade e habilite-a → Salvar. Se essa opção não existir ou o Gadget não aparecer no Layout, não altere o XML por tentativa; peça uma revisão específica do tema.');
         } else if (state === 'not_visible') {
-          sections.push('     CONFERIR: o XML declara o Gadget visível, mas ele não foi localizado na captura. No Blogger abra Layout → ' + mission.sections.map(section => section.name).join('/') + ' → role a página até o fim da área → expanda blocos recolhidos → procure o título acima → Editar. Compare também a página pública antes de concluir que está ausente.');
+          sections.push('     CONFERIR: o arquivo do tema indica que o Gadget está visível, mas ele não foi localizado na captura. No Blogger abra Layout → ' + mission.sections.map(section => section.name).join('/') + ' → role a página até o fim da área → expanda blocos recolhidos → procure o título acima → Editar. Compare também a página pública antes de concluir que está ausente.');
         } else if (state === 'visible' && xmlHidden) {
           sections.push('     DIVERGÊNCIA: o XML declara visible=false, mas você marcou que o Gadget aparece na captura. Não altere nada ainda; confira se a captura mostra a área correta e se o tema aplica condições de exibição.');
         } else if (state === 'uncertain') {
@@ -249,18 +249,18 @@ function buildWrittenGuide(architecture, missions, category, captureSummary, evi
       });
       sections.push('4. Para revisar um Gadget: Blogger → Layout → localize o bloco pelo título → Editar (ícone de lápis) → confira título e conteúdo → altere somente opções realmente exibidas → Salvar. Para desativar, use apenas uma opção explícita de visibilidade, se existir; não exclua o Gadget como atalho.');
     } else {
-      sections.push('3. O XML não lista Gadgets nesta seção. Verifique visualmente se a área precisa de algum elemento antes de adicionar um.');
+      sections.push('3. O arquivo do tema não lista Gadgets nesta seção. Verifique visualmente se a área precisa de algum elemento antes de adicionar um.');
       sections.push('4. Se for necessário adicionar, use Adicionar um Gadget somente quando a seção permitir essa ação e escolha um recurso compatível com a categoria do blog.');
     }
     const categoryPlan = category ? gadgetPlanForCategory(category).filter(([, , role]) => role === mission.role) : [];
     for (const [label, type] of categoryPlan) {
       const existing = widgets.find(widget => String(widget.type).toLowerCase() === String(type).toLowerCase());
       if (existing) {
-        sections.push('REVISAR / MANTER: ' + label + '. O XML já registra o Gadget ' + existing.title + ' (' + existing.id + '). Não instale outro igual. Abra Editar e confira título, conteúdo e visibilidade antes de mudar.');
+        sections.push('REVISAR / MANTER: ' + label + '. O arquivo do tema já registra o Gadget ' + existing.title + ' (' + existing.id + '). Não instale outro igual. Abra Editar e confira título, conteúdo e visibilidade antes de mudar.');
       } else {
         const target = mission.sections.find(section => sectionCanAcceptGadget(section));
         if (target) {
-          sections.push('SUGESTÃO DE ADIÇÃO: ' + label + ' (' + type + '). A seção ' + target.name + ' permite adicionar Gadgets segundo os atributos encontrados no XML. No Blogger, abra Layout → ' + target.name + ' → Adicionar um Gadget → procure o recurso correspondente → configure e salve. Faça isso somente se o recurso fizer sentido para o conteúdo publicado.');
+          sections.push('SUGESTÃO DE ADIÇÃO: ' + label + ' (' + type + '). A seção ' + target.name + ' permite adicionar Gadgets segundo os atributos encontrados no arquivo do tema. No Blogger, abra Layout → ' + target.name + ' → Adicionar um Gadget → procure o recurso correspondente → configure e salve. Faça isso somente se o recurso fizer sentido para o conteúdo publicado.');
         } else {
           sections.push('NÃO FORÇAR INSTALAÇÃO: ' + label + ' (' + type + ') seria uma opção para esta categoria, mas nenhuma seção desta área foi identificada como disponível para receber um Gadget. Não ultrapasse maxwidgets nem altere o XML para forçar a inclusão.');
         }
@@ -342,11 +342,11 @@ function init() {
     if (!visualEvidence) return;
     visualEvidence.replaceChildren();
     const heading = document.createElement('strong');
-    heading.textContent = mission.role === 'overview' ? 'Conferência visual das seções' : 'Compare o XML com a tela do Blogger';
+    heading.textContent = mission.role === 'overview' ? 'Conferência visual das seções' : 'Compare o arquivo do tema com a tela do Blogger';
     visualEvidence.append(heading);
     const help = document.createElement('p');
     help.className = 'muted';
-    help.textContent = 'Esta conferência é feita por você, olhando a captura. Ela ajuda a comparar o que o XML declara com o que aparece no Layout; não é uma decisão automática por IA.';
+    help.textContent = 'Esta conferência é feita por você, olhando a captura. Ela ajuda a comparar o que o arquivo do tema indica com o que aparece no Layout; não é uma decisão automática por IA.';
     visualEvidence.append(help);
     const expected = visualEvidenceItemsForMission(mission);
     if (!expected.length) {
@@ -360,7 +360,7 @@ function init() {
         evidenceByMission[mission.id].__emptyAreaReviewed = input.checked ? 'visible' : 'uncertain';
         updateConfirmAvailability();
       });
-      label.append(input, document.createTextNode(' Conferi a área na captura; não há Gadgets declarados no XML para esta seção.'));
+      label.append(input, document.createTextNode(' Conferi a área na captura; não há Gadgets listados no arquivo do tema para esta seção.'));
       visualEvidence.append(label);
       return;
     }
@@ -453,7 +453,7 @@ function init() {
     confirmButton.disabled = true;
     confirmButton.classList.remove('is-ready');
     renderPendingGallery(mission);
-    setStatus('Pronto para capturar. Revise também a lista visual do XML antes de confirmar a missão.');
+    setStatus('Pronto para capturar. Revise também a lista visual do arquivo do tema antes de confirmar a missão.');
   };
   const loadArchitecture = async (xml, selectedBlogId) => {
     try {
@@ -594,7 +594,7 @@ function init() {
             ? ' Progresso recuperado da galeria central privada' + (recoveredLocalProgress ? ' e deste navegador' : '') + ': ' + missionIndex + ' de ' + missions.length + ' missões já confirmadas.'
             : ' Progresso recuperado deste navegador: ' + missionIndex + ' de ' + missions.length + ' missões já confirmadas.'
           : '';
-        reportStatus.textContent = 'XML analisado: ' + architecture.totalSections + ' seções e ' + architecture.totalWidgets + ' Gadgets. Missões preparadas.' + recoveryNote;
+        reportStatus.textContent = 'Arquivo do tema analisado: ' + architecture.totalSections + ' seções e ' + architecture.totalWidgets + ' Gadgets. Missões preparadas.' + recoveryNote;
       }
       document.getElementById('detectEditorialCategory')?.click();
     } catch (error) {
