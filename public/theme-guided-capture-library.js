@@ -183,6 +183,43 @@ async function loadCentralGallery(root, blogId, status) {
   return { total };
 }
 
+async function persistCaptures(records) {
+  const db = await openCaptureDb();
+  try {
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, 'readwrite');
+      const store = tx.objectStore(STORE);
+      for (const record of records) store.put(record);
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error || new Error('Não foi possível atualizar as capturas locais.'));
+      tx.onabort = () => reject(tx.error || new Error('A atualização das capturas locais foi cancelada.'));
+    });
+  } finally {
+    db.close();
+  }
+}
+
+async function markLocalCapturesImported(items, serverRunId) {
+  await persistCaptures(items.map(item => ({
+    ...item,
+    centralImported: true,
+    serverCaptureRunId: serverRunId
+  })));
+}
+
+async function verifyCompletedRunCaptures(blogId, serverRunId, items) {
+  const remote = await apiJson('/api/editorial/media/guided-captures?blogId=' +
+    encodeURIComponent(blogId) + '&captureRunId=' + encodeURIComponent(serverRunId));
+  const captures = remote.captures || [];
+  const allPresent = items.every(item => item.digest && captures.some(capture =>
+    capture.sha256 === item.digest &&
+    capture.mission_id === item.missionId &&
+    Number(capture.capture_order) === Number(item.order)
+  ));
+  if (!allPresent) throw new Error('completed_run_evidence_mismatch');
+  await markLocalCapturesImported(items, serverRunId);
+}
+
 async function syncLocalToCentral(root, blogId, status, button) {
   button.disabled = true;
   try {
@@ -214,7 +251,11 @@ async function syncLocalToCentral(root, blogId, status, button) {
         body: JSON.stringify({ blogId: String(blogId), architectureFingerprint: fingerprint, sourceCaptureRunId: items[0].captureRunId, resumeRunId: items[0].serverCaptureRunId || undefined })
       });
       const serverRunId = started.run.id;
-      if (started.alreadyCompleted) { sent += items.length; continue; }
+      if (started.alreadyCompleted) {
+        await verifyCompletedRunCaptures(blogId, serverRunId, items);
+        sent += items.length;
+        continue;
+      }
       const progressByMission = new Map();
       for (const item of items) {
         const form = new FormData();
@@ -231,6 +272,15 @@ async function syncLocalToCentral(root, blogId, status, button) {
           sent++;
         } catch (error) {
           if (!/duplicate/i.test(error.message)) throw error;
+          const existing = await apiJson('/api/editorial/media/guided-captures?blogId=' +
+            encodeURIComponent(blogId) + '&captureRunId=' + encodeURIComponent(serverRunId));
+          const duplicateBelongsToThisRun = (existing.captures || []).some(capture =>
+            capture.sha256 === item.digest &&
+            capture.mission_id === item.missionId &&
+            Number(capture.capture_order) === Number(item.order)
+          );
+          if (!duplicateBelongsToThisRun) throw error;
+          sent++;
         }
         progressByMission.set(item.missionId, item);
         status.textContent = 'Enviando capturas privadas… ' + sent + ' de ' + eligible.length;
@@ -249,6 +299,7 @@ async function syncLocalToCentral(root, blogId, status, button) {
         });
       }
       await apiJson('/api/editorial/media/guided-captures/runs/' + encodeURIComponent(serverRunId) + '/complete', { method: 'POST' });
+      await markLocalCapturesImported(items, serverRunId);
     }
     status.textContent = sent + ' captura(s) sincronizada(s) em ' + groups.size + ' rodada(s) na galeria central privada.';
     await loadCentralGallery(root, blogId, status);

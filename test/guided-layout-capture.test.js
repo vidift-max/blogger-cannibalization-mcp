@@ -244,6 +244,16 @@ test('focused screenshots can target a section even when that section contains G
   assert.match(capture, /focusedSection = focusId === '__whole_mission__' \? null :[\s\S]*?mission\.sections\.find\(section => String\(section\.id\) === String\(focusId\)\)/);
 });
 
+test('local capture persistence closes IndexedDB on success, transaction error or abort', () => {
+  const start = capture.indexOf('async function persistCapture(record)');
+  const end = capture.indexOf('async function readCaptureProgress', start);
+  const persist = capture.slice(start, end);
+  assert.match(persist, /try \{/);
+  assert.match(persist, /tx\.onerror = \(\) => reject/);
+  assert.match(persist, /tx\.onabort = \(\) => reject/);
+  assert.match(persist, /finally \{\s*db\.close\(\);\s*\}/);
+});
+
 test('visual review requires both the selected Layout section and each Gadget in that section', () => {
   const mission = {
     role: 'sidebar',
