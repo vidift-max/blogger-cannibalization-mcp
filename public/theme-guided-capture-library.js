@@ -311,16 +311,27 @@ async function downloadCentralRunArchive(blogId, run, captures, status, button) 
     const archive = await buildEvidenceZip(entries);
     if (!archive.size) throw new Error('O pacote ZIP está vazio.');
     const url = URL.createObjectURL(archive);
+    const oldLink = button.parentElement.querySelector('[data-central-run-download]');
+    if (oldLink) {
+      URL.revokeObjectURL(oldLink.href);
+      oldLink.remove();
+    }
     const link = document.createElement('a');
     link.href = url;
     link.download = 'layout-central-' + safeFilePart(blogId) + '-' + run.id.slice(0, 8) + '.zip';
-    link.hidden = true;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
-    button.dataset.exportRequested = 'true';
-    status.textContent = 'Pacote central preparado com ' + captures.length + ' captura(s), manifesto e SHA-256. O navegador recebeu a solicitação de download. As imagens centrais continuam guardadas; para removê-las, use a confirmação separada abaixo.';
+    link.className = 'button secondary';
+    link.textContent = 'Baixar arquivo ZIP agora';
+    link.dataset.centralRunDownload = 'true';
+    link.addEventListener('click', () => {
+      button.dataset.exportRequested = 'true';
+      const deleteButton = button.parentElement.querySelector('[data-delete-central-run]');
+      if (deleteButton && run.status === 'completed') deleteButton.disabled = false;
+      status.textContent = 'Download solicitado. Só confirme a exclusão central depois de verificar que o ZIP foi salvo e abre corretamente.';
+    });
+    button.insertAdjacentElement('afterend', link);
+    setTimeout(() => URL.revokeObjectURL(url), 10 * 60 * 1000);
+    button.dataset.exportRequested = 'false';
+    status.textContent = 'Pacote central preparado com ' + captures.length + ' captura(s), manifesto e SHA-256. Toque em “Baixar arquivo ZIP agora”. As imagens centrais continuam guardadas até uma confirmação separada.';
   } catch (error) {
     button.dataset.exportRequested = 'false';
     status.textContent = 'Exportação central não concluída: ' + error.message + ' Nenhuma captura central foi apagada.';
@@ -391,6 +402,7 @@ async function loadCentralGallery(root, blogId, status) {
         ? 'Excluir imagens centrais após salvar ZIP'
         : 'Inspeção ativa — exclusão bloqueada';
       deleteButton.disabled = run.status !== 'completed';
+      deleteButton.dataset.deleteCentralRun = 'true';
       deleteButton.title = run.status === 'completed'
         ? 'Disponível somente após exportar o pacote e confirmar que ele foi salvo.'
         : 'Inspeções ativas não podem ser excluídas pela rotina de retenção.';
