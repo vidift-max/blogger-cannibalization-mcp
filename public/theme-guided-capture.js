@@ -237,15 +237,15 @@ function buildWrittenGuide(architecture, missions, category, captureSummary, evi
         const mobileHidden = String(widget.mobile).toLowerCase() === 'no';
         if (xmlLocked) sections.push('     PROTEÇÃO: o arquivo do tema marca este Gadget como protegido. Não recomendo remover, mover ou substituir. Primeiro confirme a finalidade e as dependências do tema.');
         if (state === 'not_visible' && xmlHidden) {
-          sections.push('     DIVERGÊNCIA: o XML também declara visible=false. Para tentar ativar, no Blogger abra Layout → localize este Gadget (se aparecer) → Editar → procure uma opção de exibição/visibilidade e habilite-a → Salvar. Se essa opção não existir ou o Gadget não aparecer no Layout, não altere o XML por tentativa; peça uma revisão específica do tema.');
+          sections.push('     DIVERGÊNCIA: o arquivo do tema também indica que este Gadget está oculto. Para tentar ativar, no Blogger abra Layout → localize este Gadget (se aparecer) → Editar → procure uma opção de exibição/visibilidade e habilite-a → Salvar. Se essa opção não existir ou o Gadget não aparecer no Layout, não altere o arquivo do tema por tentativa; peça uma revisão específica do tema.');
         } else if (state === 'not_visible') {
           sections.push('     CONFERIR: o arquivo do tema indica que o Gadget está visível, mas ele não foi localizado na captura. No Blogger abra Layout → ' + mission.sections.map(section => section.name).join('/') + ' → role a página até o fim da área → expanda blocos recolhidos → procure o título acima → Editar. Compare também a página pública antes de concluir que está ausente.');
         } else if (state === 'visible' && xmlHidden) {
-          sections.push('     DIVERGÊNCIA: o XML declara visible=false, mas você marcou que o Gadget aparece na captura. Não altere nada ainda; confira se a captura mostra a área correta e se o tema aplica condições de exibição.');
+          sections.push('     DIVERGÊNCIA: o arquivo do tema indica que o Gadget está oculto, mas você marcou que o Gadget aparece na captura. Não altere nada ainda; confira se a captura mostra a área correta e se o tema aplica condições de exibição.');
         } else if (state === 'uncertain') {
           sections.push('     REVISÃO PENDENTE: tire uma captura mais próxima do Gadget e confira o título no Blogger antes de decidir.');
         }
-        if (mobileHidden) sections.push('     MOBILE: o XML declara mobile=no. Confira a página pública em um tablet/celular; se o Gadget deveria aparecer em telas pequenas, revise a opção de exibição móvel antes de alterar.');
+        if (mobileHidden) sections.push('     MOBILE: o arquivo do tema indica que este Gadget pode ficar oculto em celulares. Confira a página pública em um tablet/celular; se o Gadget deveria aparecer em telas pequenas, revise a opção de exibição móvel antes de alterar.');
       });
       sections.push('4. Para revisar um Gadget: Blogger → Layout → localize o bloco pelo título → Editar (ícone de lápis) → confira título e conteúdo → altere somente opções realmente exibidas → Salvar. Para desativar, use apenas uma opção explícita de visibilidade, se existir; não exclua o Gadget como atalho.');
     } else {
