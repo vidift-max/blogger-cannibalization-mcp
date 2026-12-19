@@ -383,6 +383,24 @@ async function deleteCentralRunAfterExport(root, blogId, run, captures, status, 
   }
 }
 
+async function retryPendingCentralDelete(root, blogId, run, item, status, button) {
+  if (run?.status !== 'completed' || item?.status !== 'deleting') {
+    status.textContent = 'A tentativa de recuperação só é permitida para uma captura pendente de uma inspeção concluída.';
+    return;
+  }
+  if (!window.confirm('Esta captura já está marcada como exclusão pendente. A tentativa anterior foi interrompida. Confirma que deseja tentar concluir a remoção segura do objeto e do registro?')) return;
+  button.disabled = true;
+  try {
+    await apiJson('/api/editorial/media/guided-captures/' + encodeURIComponent(item.id) +
+      '?captureRunId=' + encodeURIComponent(run.id), { method: 'DELETE' });
+    status.textContent = 'Exclusão pendente reconciliada. Atualizando a galeria…';
+    await loadCentralGallery(root, blogId, status);
+  } catch (error) {
+    button.disabled = false;
+    status.textContent = 'A exclusão continua pendente. Nenhum sucesso foi declarado. Tente novamente depois. Detalhe: ' + error.message;
+  }
+}
+
 async function loadCentralGallery(root, blogId, status) {
   const list = root.querySelector('[data-central-capture-list]');
   list.replaceChildren();
@@ -391,34 +409,59 @@ async function loadCentralGallery(root, blogId, status) {
   for (const run of history.runs || []) {
     const data = await apiJson('/api/editorial/media/guided-captures?blogId=' + encodeURIComponent(blogId) + '&captureRunId=' + encodeURIComponent(run.id));
     const runCaptures = data.captures || [];
-    if (runCaptures.length) {
+    const readyCaptures = runCaptures.filter(item => item.status === 'ready');
+    const pendingCaptures = runCaptures.filter(item => item.status === 'deleting');
+    if (readyCaptures.length || pendingCaptures.length) {
       const runActions = document.createElement('article');
       runActions.className = 'saved-capture-run-export';
       runActions.style.cssText = 'display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:1px solid #d0d5dd;border-radius:10px;padding:12px;margin:10px 0;background:#fff';
       const runDescription = document.createElement('p');
-      runDescription.textContent = 'Inspeção central ' + run.id.slice(0, 8) + ' · ' + runCaptures.length + ' captura(s). Exporte e confira o ZIP antes de solicitar a exclusão central.';
+      runDescription.textContent = 'Inspeção central ' + run.id.slice(0, 8) + ' · ' +
+        readyCaptures.length + ' captura(s) disponível(is) · ' + pendingCaptures.length + ' exclusão(ões) pendente(s).';
       const exportButton = document.createElement('button');
       exportButton.type = 'button';
       exportButton.className = 'button secondary';
       exportButton.textContent = 'Baixar pacote da inspeção central';
       exportButton.dataset.exportRequested = 'false';
-      exportButton.addEventListener('click', () => downloadCentralRunArchive(blogId, run, runCaptures, status, exportButton));
+      exportButton.disabled = !readyCaptures.length || pendingCaptures.length > 0;
+      exportButton.title = pendingCaptures.length
+        ? 'Resolva as exclusões pendentes antes de gerar um novo pacote completo.'
+        : 'Prepara um ZIP com as capturas disponíveis desta inspeção.';
+      exportButton.addEventListener('click', () => downloadCentralRunArchive(blogId, run, readyCaptures, status, exportButton));
       const deleteButton = document.createElement('button');
       deleteButton.type = 'button';
       deleteButton.className = 'button danger';
       deleteButton.textContent = run.status === 'completed'
         ? 'Excluir imagens centrais após salvar ZIP'
         : 'Inspeção ativa — exclusão bloqueada';
-      deleteButton.disabled = run.status !== 'completed';
+      deleteButton.disabled = run.status !== 'completed' || !readyCaptures.length || pendingCaptures.length > 0;
       deleteButton.dataset.deleteCentralRun = 'true';
       deleteButton.title = run.status === 'completed'
         ? 'Disponível somente após exportar o pacote e confirmar que ele foi salvo.'
         : 'Inspeções ativas não podem ser excluídas pela rotina de retenção.';
-      deleteButton.addEventListener('click', () => deleteCentralRunAfterExport(root, blogId, run, runCaptures, status, deleteButton));
+      deleteButton.addEventListener('click', () => deleteCentralRunAfterExport(root, blogId, run, readyCaptures, status, deleteButton));
       runActions.append(runDescription, exportButton, deleteButton);
       list.append(runActions);
     }
-    for (const item of runCaptures) {
+    for (const item of pendingCaptures) {
+      const pendingCard = document.createElement('article');
+      pendingCard.className = 'saved-capture-item';
+      const pendingDetails = document.createElement('div');
+      const pendingTitle = document.createElement('strong');
+      pendingTitle.textContent = (item.mission_title || 'Captura') + ' · exclusão pendente';
+      const pendingMeta = document.createElement('p');
+      pendingMeta.textContent = 'A remoção do objeto ou a finalização do registro precisa ser reconciliada. A captura não é apresentada como excluída.';
+      const retryButton = document.createElement('button');
+      retryButton.type = 'button';
+      retryButton.className = 'button secondary';
+      retryButton.textContent = 'Tentar concluir exclusão pendente';
+      retryButton.disabled = run.status !== 'completed';
+      retryButton.addEventListener('click', () => retryPendingCentralDelete(root, blogId, run, item, status, retryButton));
+      pendingDetails.append(pendingTitle, pendingMeta, retryButton);
+      pendingCard.append(pendingDetails);
+      list.append(pendingCard);
+    }
+    for (const item of readyCaptures) {
       total++;
       const card = document.createElement('article');
       card.className = 'saved-capture-item';
@@ -431,28 +474,11 @@ async function loadCentralGallery(root, blogId, status) {
       title.textContent = item.mission_title + ' · captura ' + item.capture_order + ' · rodada ' + run.id.slice(0, 8);
       const meta = document.createElement('p');
       meta.textContent = new Date(item.created_at).toLocaleString() + ' · ' + Math.round(item.byte_size / 1024) + ' KB';
-      const remove = document.createElement('button');
-      remove.type = 'button';
-      remove.className = 'button danger';
-      remove.textContent = 'Excluir da galeria central';
-      remove.addEventListener('click', async () => {
-        if (!window.confirm('Excluir permanentemente esta captura da galeria central privada?')) return;
-        remove.disabled = true;
-        try {
-          const deletion = await apiJson('/api/editorial/media/guided-captures/' + encodeURIComponent(item.id) + '?captureRunId=' + encodeURIComponent(run.id), { method: 'DELETE' });
-          status.textContent = deletion.missionProgressReset
-            ? 'Captura central excluída e progresso desta rodada reiniciado. A cópia local deste dispositivo permanece guardada.'
-            : 'Captura excluída da galeria central.';
-          await loadCentralGallery(root, blogId, status);
-        } catch (error) {
-          remove.disabled = false;
-          status.textContent = error.message;
-        }
-      });
-      details.append(title, meta, remove);
+      details.append(title, meta);
       card.append(image, details);
       list.append(card);
     }
+
   }
   if (!total) list.textContent = 'Nenhuma captura foi enviada para a galeria central deste blog.';
   return { total };
