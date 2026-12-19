@@ -59,6 +59,11 @@ function safeFilePart(value) {
 
 async function downloadRunArchive(blogId, captureRunId, expectedCaptures, status, button) {
   button.disabled = true;
+  const previousLink = button.parentElement.querySelector('[data-local-run-download]');
+  if (previousLink) {
+    URL.revokeObjectURL(previousLink.href);
+    previousLink.remove();
+  }
   try {
     const records = await readRunRecords(blogId, captureRunId);
     const captures = records.filter(item => item.blob instanceof Blob && item.kind !== 'report')
@@ -114,14 +119,17 @@ async function downloadRunArchive(blogId, captureRunId, expectedCaptures, status
     const link = document.createElement('a');
     link.href = url;
     link.download = 'layout-' + safeFilePart(blogId) + '-' + captureRunId.slice(0, 8) + '.zip';
-    link.hidden = true;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    link.className = 'button secondary';
+    link.textContent = 'Baixar arquivo ZIP agora';
+    link.dataset.localRunDownload = 'true';
+    link.addEventListener('click', () => {
+      status.textContent = 'Download solicitado. Confira se o ZIP foi salvo e abre corretamente. As cópias locais e centrais continuam preservadas.';
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    }, { once: true });
+    button.insertAdjacentElement('afterend', link);
     status.textContent = 'Pacote ZIP preparado com ' + captures.length + ' captura(s)' +
       (report ? ' e o relatório textual.' : ' e o manifesto. O relatório textual não estava guardado nesta inspeção.') +
-      ' O download foi solicitado; as cópias locais e centrais não foram apagadas.';
+      ' Toque em “Baixar arquivo ZIP agora” para iniciar o download. As cópias locais e centrais não foram apagadas.';
   } catch (error) {
     status.textContent = 'Não foi possível exportar esta inspeção: ' + error.message + ' Nenhuma captura foi apagada.';
   } finally {
