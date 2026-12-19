@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { architectureFingerprintSource } from '../public/theme-architecture-fingerprint.js';
+import { visualEvidenceItemsForMission, isVisualEvidenceComplete } from '../public/theme-guided-capture-evidence.js';
 
 const html = await readFile(new URL('../public/theme.html', import.meta.url), 'utf8');
 const capture = await readFile(new URL('../public/theme-guided-capture.js', import.meta.url), 'utf8');
@@ -251,4 +252,47 @@ test('local capture persistence closes IndexedDB on success, transaction error o
   assert.match(persist, /tx\.onerror = \(\) => reject/);
   assert.match(persist, /tx\.onabort = \(\) => reject/);
   assert.match(persist, /finally \{\s*db\.close\(\);\s*\}/);
+});
+
+test('visual review requires both the selected Layout section and each Gadget in that section', () => {
+  const mission = {
+    role: 'sidebar',
+    sections: [{
+      id: 'sidebar',
+      name: 'Barra lateral',
+      widgets: [
+        { id: 'PopularPosts1', title: 'Artigos populares', type: 'PopularPosts' },
+        { id: 'HTML2', title: 'Aviso', type: 'HTML' }
+      ]
+    }]
+  };
+  const items = visualEvidenceItemsForMission(mission);
+  assert.deepEqual(items.map(item => [item.id, item.kind]), [
+    ['sidebar', 'section'],
+    ['PopularPosts1', 'widget'],
+    ['HTML2', 'widget']
+  ]);
+  assert.equal(isVisualEvidenceComplete(mission, {
+    sidebar: 'visible',
+    PopularPosts1: 'visible'
+  }), false);
+  assert.equal(isVisualEvidenceComplete(mission, {
+    sidebar: 'visible',
+    PopularPosts1: 'not_visible',
+    HTML2: 'uncertain'
+  }), true);
+});
+
+test('overview visual review remains section-based and does not invent Gadget checks', () => {
+  const mission = {
+    role: 'overview',
+    sections: [
+      { id: 'header', name: 'Cabeçalho', widgets: [{ id: 'Logo1' }] },
+      { id: 'footer', name: 'Rodapé', widgets: [{ id: 'HTML9' }] }
+    ]
+  };
+  const items = visualEvidenceItemsForMission(mission);
+  assert.deepEqual(items.map(item => item.id), ['header', 'footer']);
+  assert.equal(isVisualEvidenceComplete(mission, { header: 'visible' }), false);
+  assert.equal(isVisualEvidenceComplete(mission, { header: 'visible', footer: 'uncertain' }), true);
 });
