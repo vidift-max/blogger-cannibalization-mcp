@@ -73,7 +73,7 @@ test('central deletion requires completed run, requested export and explicit use
 
 test('central deletion reports partial failure and refreshes remaining evidence for safe retry', () => {
   assert.match(library, /for \(const item of captures\)/);
-  assert.match(library, /guided-captures\/.*\{ method: 'DELETE' \}/);
+  assert.match(library, /guided-captures\/[\s\S]*?\{ method: 'DELETE' \}/);
   assert.match(library, /A exclusão central ficou parcialmente pendente/);
   assert.match(library, /Atualize a galeria e tente novamente para as capturas restantes/);
   assert.match(library, /await loadCentralGallery\(root, blogId, status\)/);
