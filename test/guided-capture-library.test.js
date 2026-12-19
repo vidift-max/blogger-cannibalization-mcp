@@ -78,3 +78,11 @@ test('central deletion reports partial failure and refreshes remaining evidence 
   assert.match(library, /Atualize a galeria e tente novamente para as capturas restantes/);
   assert.match(library, /await loadCentralGallery\(root, blogId, status\)/);
 });
+
+test('local inspection ZIP export exposes a visible user-activated download link after async preparation', () => {
+  assert.match(library, /async function downloadRunArchive\(blogId, captureRunId/);
+  assert.match(library, /link\.dataset\.localRunDownload = 'true'/);
+  assert.match(library, /button\.insertAdjacentElement\('afterend', link\)/);
+  assert.match(library, /Toque em “Baixar arquivo ZIP agora” para iniciar o download/);
+  assert.doesNotMatch(library, /link\.hidden = true;[\s\S]{0,160}link\.click\(\)/);
+});
