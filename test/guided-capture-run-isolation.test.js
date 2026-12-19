@@ -225,3 +225,10 @@ test('capture deletion persists a retryable tombstone and resets run progress be
   assert.match(deleteRoute, /guided_capture_delete_retry_required/);
   assert.doesNotMatch(deleteHelper, /SET status='ready'/);
 });
+
+test('server-side capture deletion refuses active inspection runs', () => {
+  assert.match(deleteHelper, /JOIN guided_layout_capture_runs r/);
+  assert.match(deleteHelper, /r\.status AS run_status/);
+  assert.match(deleteHelper, /run_status !== 'completed'/);
+  assert.match(deleteRoute, /guided_capture_active_run_deletion_blocked/);
+});
