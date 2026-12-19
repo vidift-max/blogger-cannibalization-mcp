@@ -855,6 +855,25 @@ function init() {
       if (centralImagesUnavailable) reportStatus.textContent += ' Algumas imagens da galeria central não puderam ser recuperadas neste dispositivo; confira a galeria antes de considerar o relatório completo.';
     }
     try {
+      const reportText = [
+        reportHeading.textContent || 'Relatório do Layout',
+        reportStatus.textContent || '',
+        writtenReport.innerText || writtenReport.textContent || ''
+      ].filter(Boolean).join('\\n\\n');
+      await persistCapture({
+        id: 'report:' + blogId + ':' + captureRunId,
+        kind: 'report',
+        blogId,
+        captureRunId,
+        architectureFingerprint: architectureKey,
+        reportTitle: reportHeading.textContent || 'Relatório do Layout',
+        reportText,
+        updatedAt: new Date().toISOString()
+      });
+    } catch {
+      reportStatus.textContent += ' O relatório textual não pôde ser guardado neste dispositivo; baixe ou copie o relatório antes de fechar a página.';
+    }
+    try {
       await persistCapture({
         id: 'active-run:' + blogId, kind: 'active-run', blogId, captureRunId,
         architectureKey, status: 'completed', updatedAt: new Date().toISOString()
