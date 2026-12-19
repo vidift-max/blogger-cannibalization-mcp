@@ -262,7 +262,7 @@ function buildWrittenGuide(architecture, missions, category, captureSummary, evi
         if (target) {
           sections.push('SUGESTÃO DE ADIÇÃO: ' + label + ' (' + type + '). A seção ' + target.name + ' permite adicionar Gadgets segundo os atributos encontrados no arquivo do tema. No Blogger, abra Layout → ' + target.name + ' → Adicionar um Gadget → procure o recurso correspondente → configure e salve. Faça isso somente se o recurso fizer sentido para o conteúdo publicado.');
         } else {
-          sections.push('NÃO FORÇAR INSTALAÇÃO: ' + label + ' (' + type + ') seria uma opção para esta categoria, mas nenhuma seção desta área foi identificada como disponível para receber um Gadget. Não ultrapasse maxwidgets nem altere o XML para forçar a inclusão.');
+          sections.push('NÃO FORÇAR INSTALAÇÃO: ' + label + ' (' + type + ') seria uma opção para esta categoria, mas nenhuma seção desta área foi identificada como disponível para receber um Gadget. Não ultrapasse maxwidgets nem altere o arquivo do tema para forçar a inclusão.');
         }
       }
     }
