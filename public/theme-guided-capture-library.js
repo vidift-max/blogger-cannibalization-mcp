@@ -264,6 +264,102 @@ function blockerMessage(blockers = []) {
   return blockers.map(item => labels[item] || item).join('; ') || 'serviço indisponível';
 }
 
+async function downloadCentralRunArchive(blogId, run, captures, status, button) {
+  button.disabled = true;
+  try {
+    if (!run?.id || !Array.isArray(captures) || !captures.length) throw new Error('Esta inspeção não possui capturas disponíveis.');
+    const entries = [];
+    const manifestCaptures = [];
+    for (let index = 0; index < captures.length; index++) {
+      const item = captures[index];
+      if (!item.id || String(item.blog_id) !== String(blogId)) {
+        throw new Error('A galeria retornou uma captura sem identificação ou de outro blog. O pacote foi cancelado.');
+      }
+      const url = '/api/editorial/media/guided-captures/' + encodeURIComponent(item.id) +
+        '/content?captureRunId=' + encodeURIComponent(run.id);
+      const response = await fetch(url, { credentials: 'same-origin', cache: 'no-store' });
+      if (!response.ok) throw new Error('Não foi possível baixar a captura ' + (index + 1) + ' da inspeção central.');
+      const blob = await response.blob();
+      if (!blob.size) throw new Error('Uma captura central foi recebida vazia. O pacote foi cancelado.');
+      const digest = await sha256Blob(blob);
+      if (item.sha256 && item.sha256 !== digest) throw new Error('A captura ' + (index + 1) + ' não passou na conferência SHA-256.');
+      const path = 'capturas/' + String(index + 1).padStart(3, '0') + '-' +
+        safeFilePart(item.mission_id) + '-' + Number(item.capture_order || 1) + '.webp';
+      entries.push({ name: path, data: blob });
+      manifestCaptures.push({
+        file: path,
+        captureId: item.id,
+        sha256: digest,
+        missionId: item.mission_id || null,
+        missionTitle: item.mission_title || null,
+        order: Number(item.capture_order || 1),
+        createdAt: item.created_at || null,
+        bytes: blob.size
+      });
+    }
+    const manifest = {
+      format: 'blogger-seo-intelligence-layout-evidence',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      source: 'galeria central privada; exportação feita no navegador do usuário',
+      blogId: String(blogId),
+      captureRunId: run.id,
+      captureCount: manifestCaptures.length,
+      captures: manifestCaptures
+    };
+    entries.unshift({ name: 'manifest.json', data: JSON.stringify(manifest, null, 2) });
+    const archive = await buildEvidenceZip(entries);
+    if (!archive.size) throw new Error('O pacote ZIP está vazio.');
+    const url = URL.createObjectURL(archive);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'layout-central-' + safeFilePart(blogId) + '-' + run.id.slice(0, 8) + '.zip';
+    link.hidden = true;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    button.dataset.exportRequested = 'true';
+    status.textContent = 'Pacote central preparado com ' + captures.length + ' captura(s), manifesto e SHA-256. O navegador recebeu a solicitação de download. As imagens centrais continuam guardadas; para removê-las, use a confirmação separada abaixo.';
+  } catch (error) {
+    button.dataset.exportRequested = 'false';
+    status.textContent = 'Exportação central não concluída: ' + error.message + ' Nenhuma captura central foi apagada.';
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function deleteCentralRunAfterExport(root, blogId, run, captures, status, button) {
+  if (button.dataset.exportRequested !== 'true') {
+    status.textContent = 'Antes de excluir, gere o pacote ZIP desta inspeção.';
+    return;
+  }
+  const confirmed = window.confirm(
+    'Confirme somente se você já salvou e consegue abrir o arquivo ZIP desta inspeção. ' +
+    'Isso excluirá da galeria central privada as ' + captures.length +
+    ' captura(s) listadas. As cópias locais deste dispositivo não serão apagadas. Deseja continuar?'
+  );
+  if (!confirmed) return;
+  button.disabled = true;
+  let deleted = 0;
+  try {
+    for (const item of captures) {
+      await apiJson('/api/editorial/media/guided-captures/' + encodeURIComponent(item.id) +
+        '?captureRunId=' + encodeURIComponent(run.id), { method: 'DELETE' });
+      deleted++;
+      status.textContent = 'Exclusão central confirmada pelo usuário… ' + deleted + ' de ' + captures.length;
+    }
+    status.textContent = deleted + ' captura(s) removida(s) da galeria central. O relatório textual e as cópias locais deste dispositivo não foram apagados.';
+    await loadCentralGallery(root, blogId, status);
+  } catch (error) {
+    status.textContent = 'A exclusão central ficou parcialmente pendente (' + deleted + ' de ' + captures.length +
+      '). Não foi declarado sucesso total. Atualize a galeria e tente novamente para as capturas restantes. Detalhe: ' + error.message;
+    try { await loadCentralGallery(root, blogId, status); } catch {}
+  } finally {
+    button.disabled = false;
+  }
+}
+
 async function loadCentralGallery(root, blogId, status) {
   const list = root.querySelector('[data-central-capture-list]');
   list.replaceChildren();
@@ -271,7 +367,28 @@ async function loadCentralGallery(root, blogId, status) {
   let total = 0;
   for (const run of history.runs || []) {
     const data = await apiJson('/api/editorial/media/guided-captures?blogId=' + encodeURIComponent(blogId) + '&captureRunId=' + encodeURIComponent(run.id));
-    for (const item of data.captures || []) {
+    const runCaptures = data.captures || [];
+    if (runCaptures.length) {
+      const runActions = document.createElement('article');
+      runActions.className = 'saved-capture-run-export';
+      runActions.style.cssText = 'display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:1px solid #d0d5dd;border-radius:10px;padding:12px;margin:10px 0;background:#fff';
+      const runDescription = document.createElement('p');
+      runDescription.textContent = 'Inspeção central ' + run.id.slice(0, 8) + ' · ' + runCaptures.length + ' captura(s). Exporte e confira o ZIP antes de solicitar a exclusão central.';
+      const exportButton = document.createElement('button');
+      exportButton.type = 'button';
+      exportButton.className = 'button secondary';
+      exportButton.textContent = 'Baixar pacote da inspeção central';
+      exportButton.dataset.exportRequested = 'false';
+      exportButton.addEventListener('click', () => downloadCentralRunArchive(blogId, run, runCaptures, status, exportButton));
+      const deleteButton = document.createElement('button');
+      deleteButton.type = 'button';
+      deleteButton.className = 'button danger';
+      deleteButton.textContent = 'Excluir imagens centrais após salvar ZIP';
+      deleteButton.addEventListener('click', () => deleteCentralRunAfterExport(root, blogId, run, runCaptures, status, deleteButton));
+      runActions.append(runDescription, exportButton, deleteButton);
+      list.append(runActions);
+    }
+    for (const item of runCaptures) {
       total++;
       const card = document.createElement('article');
       card.className = 'saved-capture-item';
