@@ -411,6 +411,7 @@ async function loadCentralGallery(root, blogId, status) {
     const runCaptures = data.captures || [];
     const readyCaptures = runCaptures.filter(item => item.status === 'ready');
     const pendingCaptures = runCaptures.filter(item => item.status === 'deleting');
+    total += pendingCaptures.length;
     if (readyCaptures.length || pendingCaptures.length) {
       const runActions = document.createElement('article');
       runActions.className = 'saved-capture-run-export';
