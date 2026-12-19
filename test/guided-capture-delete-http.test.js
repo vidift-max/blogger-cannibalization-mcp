@@ -67,6 +67,9 @@ test('guided capture delete HTTP integration: session, CSRF, ownership, run isol
       CREATE TABLE app_users (id text PRIMARY KEY, email text, display_name text);
       CREATE TABLE user_sessions (id_hash text PRIMARY KEY, user_id text NOT NULL, csrf_hash text NOT NULL, expires_at timestamptz NOT NULL);
       CREATE TABLE editorial_selected_blogs (user_id text NOT NULL, blog_id text NOT NULL);
+      CREATE TABLE guided_layout_capture_runs (
+        id uuid PRIMARY KEY, user_id text NOT NULL, blog_id text NOT NULL, status text NOT NULL
+      );
       CREATE TABLE guided_layout_captures (
         id uuid PRIMARY KEY, user_id text NOT NULL, blog_id text NOT NULL,
         capture_run_id uuid NOT NULL, object_key text NOT NULL, status text NOT NULL
@@ -88,6 +91,10 @@ test('guided capture delete HTTP integration: session, CSRF, ownership, run isol
       [hash(ownerSid), ownerId, hash(ownerCsrf), hash(otherSid), otherUserId, hash(otherCsrf), hash('expired-session'), ownerId, hash(ownerCsrf)]
     );
     await pool.query('INSERT INTO editorial_selected_blogs(user_id,blog_id) VALUES ($1,$2)', [ownerId, blogId]);
+    await pool.query(
+      'INSERT INTO guided_layout_capture_runs(id,user_id,blog_id,status) VALUES ($1,$2,$3,$4),($5,$2,$3,$6),($7,$2,$3,$4)',
+      [runId, ownerId, blogId, 'completed', otherRunId, 'active', cleanupRunId]
+    );
     await pool.query(
       'INSERT INTO guided_layout_captures(id,user_id,blog_id,capture_run_id,object_key,status) VALUES ($1,$2,$3,$4,$5,$6),($7,$2,$3,$8,$9,$6)',
       [captureId, ownerId, blogId, runId, objectKey, 'ready', otherCaptureId, otherRunId, 'users/101/blogs/987654321/layout-captures/other.webp']
@@ -151,6 +158,16 @@ test('guided capture delete HTTP integration: session, CSRF, ownership, run isol
         [otherRunId]
       );
       assert.deepEqual(progress.rows.map(row => row.mission_id), ['footer']);
+    });
+
+    await t.test('blocks deletion of evidence from an active inspection at the server boundary', async () => {
+      const activeUrl = base.replace(captureId, otherCaptureId).replace(runId, otherRunId);
+      const response = await request({ sid: ownerSid, csrf: ownerCsrf, url: activeUrl });
+      assert.equal(response.status, 409);
+      assert.deepEqual(await response.json(), { error: 'guided_capture_active_run_deletion_blocked' });
+      assert.equal((await pool.query('SELECT status FROM guided_layout_captures WHERE id=$1', [otherCaptureId])).rows[0].status, 'ready');
+      assert.equal((await pool.query('SELECT 1 FROM guided_layout_capture_run_progress WHERE capture_run_id=$1', [otherRunId])).rowCount, 1);
+      assert.equal(storageCalls.length, 0);
     });
 
     await t.test('maps a progress-reset database failure to HTTP 503 without touching storage', async () => {
