@@ -23,6 +23,9 @@ test('guided capture deletion PostgreSQL recovery integration', { skip: !enabled
   pool = new pg.Pool({ connectionString, options: `-c search_path=${schema}` });
   await pool.query(`
     CREATE TABLE editorial_selected_blogs (user_id text NOT NULL, blog_id text NOT NULL);
+    CREATE TABLE guided_layout_capture_runs (
+      id uuid PRIMARY KEY, user_id text NOT NULL, blog_id text NOT NULL, status text NOT NULL
+    );
     CREATE TABLE guided_layout_captures (
       id uuid PRIMARY KEY, user_id text NOT NULL, blog_id text NOT NULL,
       capture_run_id uuid NOT NULL, object_key text NOT NULL, status text NOT NULL
@@ -128,6 +131,22 @@ test('guided capture deletion PostgreSQL recovery integration', { skip: !enabled
     assert.equal((await pool.query('SELECT COUNT(*)::int AS n FROM guided_layout_capture_run_progress WHERE capture_run_id=$1', [runId])).rows[0].n, 0);
   });
 
+  await t.test('active inspection evidence cannot be deleted', async () => {
+    await seed();
+    await pool.query(
+      'INSERT INTO guided_layout_captures(id,user_id,blog_id,capture_run_id,object_key,status) VALUES ($1,$2,$3,$4,$5,$6)',
+      [otherCaptureId, ownerId, blogId, otherRunId, 'guided-captures/101/987654321/cccccccc/active.webp', 'ready']
+    );
+    let storageCalls = 0;
+    const result = await deleteGuidedCaptureEvidence({
+      pool, userId: ownerId, captureId: otherCaptureId, runId: otherRunId,
+      deleteObject: async () => { storageCalls++; }
+    });
+    assert.equal(result.status, 'active_run');
+    assert.equal(storageCalls, 0);
+    assert.equal((await pool.query('SELECT status FROM guided_layout_captures WHERE id=$1', [otherCaptureId])).rows[0].status, 'ready');
+  });
+
   await t.test('another owner or run cannot delete the capture and repeated deletion is harmless', async () => {
     await seed();
     const denied = await deleteGuidedCaptureEvidence({
@@ -159,8 +178,12 @@ test('guided capture deletion PostgreSQL recovery integration', { skip: !enabled
 });
 
 async function seed() {
-  await pool.query('TRUNCATE guided_layout_capture_run_progress, guided_layout_captures, editorial_selected_blogs');
+  await pool.query('TRUNCATE guided_layout_capture_run_progress, guided_layout_captures, guided_layout_capture_runs, editorial_selected_blogs');
   await pool.query('INSERT INTO editorial_selected_blogs(user_id,blog_id) VALUES ($1,$2)', [ownerId, blogId]);
+  await pool.query(
+    'INSERT INTO guided_layout_capture_runs(id,user_id,blog_id,status) VALUES ($1,$2,$3,$4),($5,$2,$3,$6)',
+    [runId, ownerId, blogId, 'completed', otherRunId, 'active']
+  );
   await pool.query(
     'INSERT INTO guided_layout_captures(id,user_id,blog_id,capture_run_id,object_key,status) VALUES ($1,$2,$3,$4,$5,$6)',
     [captureId, ownerId, blogId, runId, objectKey, 'ready']
