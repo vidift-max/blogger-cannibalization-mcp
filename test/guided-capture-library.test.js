@@ -52,7 +52,7 @@ test('central gallery exports exactly one selected run with verified private ima
   assert.match(library, /\/api\/editorial\/media\/guided-captures\//);
   assert.match(library, /credentials: 'same-origin', cache: 'no-store'/);
   assert.match(library, /const digest = await sha256Blob\(blob\)/);
-  assert.match(library, /item\.sha256 && item\.sha256 !== digest/);
+  assert.match(library, /!\/\^\[a-f0-9\]\{64\}\$\/\.test\(String\(item\.sha256 \|\| ''\)\)/);
   assert.match(library, /name: 'manifest\.json'/);
   assert.match(library, /Baixar pacote da inspeção central/);
   assert.match(library, /Baixar arquivo ZIP agora/);
