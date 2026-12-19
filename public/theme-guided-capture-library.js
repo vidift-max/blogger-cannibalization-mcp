@@ -1,3 +1,5 @@
+import { buildEvidenceZip } from './layout-evidence-export.js';
+
 const DB_NAME = 'bc-guided-layout-capture-v1';
 const STORE = 'approved-captures';
 
@@ -25,6 +27,105 @@ async function readCaptures(blogId) {
     });
   } finally {
     db.close();
+  }
+}
+
+async function readRunRecords(blogId, captureRunId) {
+  const db = await openCaptureDb();
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, 'readonly');
+      const request = tx.objectStore(STORE).getAll();
+      request.onsuccess = () => resolve((request.result || []).filter(item =>
+        item && item.blogId === String(blogId) && item.captureRunId === captureRunId
+      ));
+      request.onerror = () => reject(request.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+
+async function sha256Blob(blob) {
+  if (!globalThis.crypto?.subtle) throw new Error('Este navegador não oferece validação SHA-256. Abra a plataforma em HTTPS atualizado e tente novamente.');
+  const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
+  return [...new Uint8Array(digest)].map(value => value.toString(16).padStart(2, '0')).join('');
+}
+
+function safeFilePart(value) {
+  return String(value || 'area').normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '')
+    .replace(/[^a-z0-9_-]+/gi, '-').replace(/^-+|-+$/g, '').slice(0, 70) || 'area';
+}
+
+async function downloadRunArchive(blogId, captureRunId, expectedCaptures, status, button) {
+  button.disabled = true;
+  try {
+    const records = await readRunRecords(blogId, captureRunId);
+    const captures = records.filter(item => item.blob instanceof Blob && item.kind !== 'report')
+      .sort((a, b) => String(a.missionId).localeCompare(String(b.missionId)) || Number(a.order) - Number(b.order));
+    if (!captures.length || captures.length !== expectedCaptures.length) {
+      throw new Error('A galeria local mudou durante a exportação. Atualize a galeria e tente novamente.');
+    }
+    const entries = [];
+    const manifestCaptures = [];
+    for (let index = 0; index < captures.length; index++) {
+      const item = captures[index];
+      if (item.blogId !== String(blogId) || item.captureRunId !== captureRunId) {
+        throw new Error('Foi encontrada uma captura fora da inspeção selecionada. O pacote não foi criado.');
+      }
+      const digest = await sha256Blob(item.blob);
+      if (item.digest && item.digest !== digest) throw new Error('Uma captura não passou na conferência de integridade. O pacote não foi criado.');
+      const path = 'capturas/' + String(index + 1).padStart(3, '0') + '-' +
+        safeFilePart(item.missionId) + '-' + Number(item.order || 1) + '.webp';
+      entries.push({ name: path, data: item.blob });
+      manifestCaptures.push({
+        file: path,
+        sha256: digest,
+        missionId: item.missionId || null,
+        missionTitle: item.missionTitle || null,
+        focusId: item.focusId || null,
+        focusTitle: item.focusTitle || null,
+        order: Number(item.order || 1),
+        capturedAt: item.capturedAt || null,
+        width: item.width || null,
+        height: item.height || null,
+        bytes: item.blob.size,
+        evidence: item.evidence || {},
+        architectureFingerprint: item.architectureFingerprint || null
+      });
+    }
+    const report = records.find(item => item.kind === 'report' && typeof item.reportText === 'string');
+    const manifest = {
+      format: 'blogger-seo-intelligence-layout-evidence',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      source: 'cópia local deste navegador; nenhum arquivo foi enviado para armazenamento permanente pela exportação',
+      blogId: String(blogId),
+      captureRunId,
+      captureCount: manifestCaptures.length,
+      reportIncluded: Boolean(report),
+      captures: manifestCaptures
+    };
+    entries.unshift({ name: 'manifest.json', data: JSON.stringify(manifest, null, 2) });
+    if (report) entries.push({ name: 'relatorio-layout.txt', data: report.reportText });
+    const archive = await buildEvidenceZip(entries);
+    if (!archive.size) throw new Error('O pacote gerado está vazio. Nenhum arquivo foi baixado.');
+    const url = URL.createObjectURL(archive);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'layout-' + safeFilePart(blogId) + '-' + captureRunId.slice(0, 8) + '.zip';
+    link.hidden = true;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    status.textContent = 'Pacote ZIP preparado com ' + captures.length + ' captura(s)' +
+      (report ? ' e o relatório textual.' : ' e o manifesto. O relatório textual não estava guardado nesta inspeção.') +
+      ' O download foi solicitado; as cópias locais e centrais não foram apagadas.';
+  } catch (error) {
+    status.textContent = 'Não foi possível exportar esta inspeção: ' + error.message + ' Nenhuma captura foi apagada.';
+  } finally {
+    button.disabled = false;
   }
 }
 
@@ -64,6 +165,33 @@ function renderLibrary(root, captures, status) {
     ? captures.length + ' captura(s) guardada(s) neste navegador · ' +
       [...groups].map(([name, count]) => name + ': ' + count).join(' · ')
     : 'Nenhuma captura aprovada foi encontrada para este blog neste navegador.';
+  const runGroups = new Map();
+  for (const item of captures) {
+    if (!item.captureRunId) continue;
+    if (!runGroups.has(item.captureRunId)) runGroups.set(item.captureRunId, []);
+    runGroups.get(item.captureRunId).push(item);
+  }
+  for (const [runId, items] of runGroups) {
+    const exportCard = document.createElement('article');
+    exportCard.className = 'saved-capture-run-export';
+    exportCard.style.cssText = 'display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:1px solid #d0d5dd;border-radius:10px;padding:12px;margin:10px 0;background:#fff';
+    const description = document.createElement('p');
+    description.textContent = 'Inspeção ' + runId.slice(0, 8) + ' · ' + items.length + ' captura(s). Baixe um pacote com imagens, manifesto, conferência visual e relatório textual quando disponível.';
+    const exportButton = document.createElement('button');
+    exportButton.type = 'button';
+    exportButton.className = 'button secondary';
+    exportButton.textContent = 'Baixar pacote desta inspeção';
+    exportButton.addEventListener('click', () => downloadRunArchive(items[0].blogId, runId, items, status, exportButton));
+    exportCard.append(description, exportButton);
+    list.append(exportCard);
+  }
+  const legacyCount = captures.filter(item => !item.captureRunId).length;
+  if (legacyCount) {
+    const legacy = document.createElement('p');
+    legacy.className = 'muted';
+    legacy.textContent = legacyCount + ' captura(s) antigas não têm identificação segura de rodada e, por isso, não entram em um pacote de inspeção específico.';
+    list.append(legacy);
+  }
   for (const item of captures) {
     const card = document.createElement('article');
     card.className = 'saved-capture-item';
