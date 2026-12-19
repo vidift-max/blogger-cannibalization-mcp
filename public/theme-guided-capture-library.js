@@ -290,7 +290,9 @@ async function downloadCentralRunArchive(blogId, run, captures, status, button) 
       const blob = await response.blob();
       if (!blob.size) throw new Error('Uma captura central foi recebida vazia. O pacote foi cancelado.');
       const digest = await sha256Blob(blob);
-      if (item.sha256 && item.sha256 !== digest) throw new Error('A captura ' + (index + 1) + ' não passou na conferência SHA-256.');
+      if (!/^[a-f0-9]{64}$/.test(String(item.sha256 || '')) || item.sha256 !== digest) {
+        throw new Error('A captura ' + (index + 1) + ' não passou na conferência SHA-256. O pacote não será liberado para exclusão.');
+      }
       const path = 'capturas/' + String(index + 1).padStart(3, '0') + '-' +
         safeFilePart(item.mission_id) + '-' + Number(item.capture_order || 1) + '.webp';
       entries.push({ name: path, data: blob });
