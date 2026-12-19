@@ -136,7 +136,7 @@ test('visual evidence is persisted with mission progress and included in the wri
   assert.match(capture, /buildWrittenGuide\(architecture, \[mission\], category, summary, evidenceByMission\)/);
   assert.match(capture, /conferência visual=/);
   assert.match(capture, /não localizada na captura/);
-  assert.match(capture, /não altere o XML por tentativa/);
+  assert.match(capture, /não altere o arquivo do tema por tentativa/);
 });
 
 test('visual checklist is explicitly user-reviewed and not represented as automated AI image recognition', () => {
@@ -154,10 +154,10 @@ test('capture optimization rejects almost blank white or black images before sav
 test('written guide gives precise safe activation and visibility steps using XML and visual evidence', () => {
   assert.match(capture, /Blogger abra Layout/);
   assert.match(capture, /habilite-a → Salvar/);
-  assert.match(capture, /XML declara o Gadget visível/);
-  assert.match(capture, /XML declara visible=false/);
-  assert.match(capture, /mobile=no/);
-  assert.match(capture, /Gadget como bloqueado/);
+  assert.match(capture, /arquivo do tema indica que o Gadget está visível/);
+  assert.match(capture, /arquivo do tema indica que o Gadget está oculto/);
+  assert.match(capture, /oculto em celulares/);
+  assert.match(capture, /Gadget como protegido/);
   assert.match(capture, /não exclua o Gadget como atalho/);
 });
 
@@ -325,4 +325,12 @@ test('ZIP archive generation rejects path traversal and duplicate file names', a
     { name: 'manifest.json', data: '{}' },
     { name: 'manifest.json', data: '{}' }
   ]), /nomes de arquivo duplicados/);
+});
+
+test('customer-facing Layout guidance uses friendly theme-file wording instead of technical XML terminology', () => {
+  const customerLines = capture.split('\\n').filter(line =>
+    /(?:lines|sections)\\.push|(?:heading|help|reportStatus|missionInstruction|status)\\.textContent|createTextNode/.test(line)
+  );
+  assert.doesNotMatch(customerLines.join('\\n'), /\\bXML\\b/i);
+  assert.match(capture, /arquivo do tema/i);
 });
