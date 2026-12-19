@@ -506,7 +506,8 @@ function init() {
           const readiness = await fetch('/api/editorial/media/guided-captures/readiness', { credentials: 'same-origin', cache: 'no-store' }).then(response => response.ok ? response.json() : null);
           if (readiness?.ready) {
             const activeUrl = '/api/editorial/media/guided-captures/runs/active?blogId=' + encodeURIComponent(blogId) +
-              '&architectureFingerprint=' + encodeURIComponent(architectureKey);
+              '&architectureFingerprint=' + encodeURIComponent(architectureKey) +
+              '&sourceCaptureRunId=' + encodeURIComponent(captureRunId);
             const active = await fetch(activeUrl, { credentials: 'same-origin', cache: 'no-store' })
               .then(response => response.ok ? response.json() : null);
             serverCaptureRunId = active?.run?.id || '';
