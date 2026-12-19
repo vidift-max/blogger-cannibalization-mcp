@@ -232,3 +232,13 @@ test('server-side capture deletion refuses active inspection runs', () => {
   assert.match(deleteHelper, /run_status !== 'completed'/);
   assert.match(deleteRoute, /guided_capture_active_run_deletion_blocked/);
 });
+
+test('resuming a central Layout inspection is bound to its exact originating local inspection', () => {
+  assert.ok(routes.includes(
+    'WHERE id=$1 AND user_id=$2 AND blog_id=$3 AND architecture_fingerprint=$4 AND source_capture_run_id=$5'
+  ));
+  assert.match(routes, /const sourceRunId = String\(req\.body\?\.sourceCaptureRunId \|\| ''\)/);
+  assert.match(routes, /const sourceRunId = String\(req\.query\.sourceCaptureRunId \|\| ''\)/);
+  assert.match(library, /sourceCaptureRunId: items\[0\]\.captureRunId/);
+  assert.match(captureUi, /sourceCaptureRunId=' \+ encodeURIComponent\(captureRunId\)/);
+});
