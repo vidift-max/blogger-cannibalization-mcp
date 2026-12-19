@@ -55,12 +55,17 @@ test('central gallery exports exactly one selected run with verified private ima
   assert.match(library, /item\.sha256 && item\.sha256 !== digest/);
   assert.match(library, /name: 'manifest\.json'/);
   assert.match(library, /Baixar pacote da inspeção central/);
+  assert.match(library, /Baixar arquivo ZIP agora/);
+  assert.match(library, /link\.addEventListener\('click'/);
+  assert.match(library, /button\.dataset\.exportRequested = 'true'/);
   assert.match(library, /Nenhuma captura central foi apagada/);
 });
 
 test('central deletion requires completed run, requested export and explicit user confirmation', () => {
   assert.match(library, /run\?\.status !== 'completed'/);
   assert.match(library, /button\.dataset\.exportRequested !== 'true'/);
+  assert.match(library, /deleteButtonAtStart\.disabled = true/);
+  assert.match(library, /staleDownload\.remove\(\)/);
   assert.match(library, /Confirme somente se você já salvou e consegue abrir o arquivo ZIP/);
   assert.match(library, /Excluir imagens centrais após salvar ZIP/);
   assert.match(library, /deleteButton\.disabled = run\.status !== 'completed'/);
