@@ -285,8 +285,8 @@ editorialMediaRouter.post('/guided-captures/runs', currentUser, requireCsrf, asy
       selectedRun = await pool.query(
         `SELECT id,blog_id,architecture_fingerprint,status,created_at,updated_at,completed_at
          FROM guided_layout_capture_runs
-         WHERE id=$1 AND user_id=$2 AND blog_id=$3 AND architecture_fingerprint=$4`,
-        [resumeRunId, req.user.id, blogId, fingerprint]
+         WHERE id=$1 AND user_id=$2 AND blog_id=$3 AND architecture_fingerprint=$4 AND source_capture_run_id=$5`,
+        [resumeRunId, req.user.id, blogId, fingerprint, sourceRunId]
       );
     } else {
       await pool.query(
@@ -348,7 +348,8 @@ editorialMediaRouter.get('/guided-captures/runs/active', currentUser, async (req
   res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
   const blogId = String(req.query.blogId || '');
   const fingerprint = String(req.query.architectureFingerprint || '');
-  if (!/^[1-9]\d*$/.test(blogId) || !/^[a-f0-9]{64}$/.test(fingerprint)) {
+  const sourceRunId = String(req.query.sourceCaptureRunId || '');
+  if (!/^[1-9]\d*$/.test(blogId) || !/^[a-f0-9]{64}$/.test(fingerprint) || !UUID_PATTERN.test(sourceRunId)) {
     return res.status(400).json({ error: 'guided_capture_run_lookup_invalid' });
   }
   try {
@@ -356,9 +357,10 @@ editorialMediaRouter.get('/guided-captures/runs/active', currentUser, async (req
     const active = await pool.query(
       `SELECT id,blog_id,architecture_fingerprint,status,created_at,updated_at
        FROM guided_layout_capture_runs
-       WHERE user_id=$1 AND blog_id=$2 AND architecture_fingerprint=$3 AND status='active'
+       WHERE user_id=$1 AND blog_id=$2 AND architecture_fingerprint=$3
+         AND source_capture_run_id=$4 AND status='active'
        ORDER BY created_at DESC LIMIT 1`,
-      [req.user.id, blogId, fingerprint]
+      [req.user.id, blogId, fingerprint, sourceRunId]
     );
     return res.json({ run: active.rows[0] || null });
   } catch (error) {
