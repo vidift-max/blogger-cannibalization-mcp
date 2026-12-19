@@ -77,13 +77,17 @@ function openDb() {
 
 async function persistCapture(record) {
   const db = await openDb();
-  await new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE, 'readwrite');
-    tx.objectStore(STORE).put(record);
-    tx.oncomplete = resolve;
-    tx.onerror = () => reject(tx.error);
-  });
-  db.close();
+  try {
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, 'readwrite');
+      tx.objectStore(STORE).put(record);
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error || new Error('Não foi possível guardar a captura local.'));
+      tx.onabort = () => reject(tx.error || new Error('A gravação da captura local foi cancelada.'));
+    });
+  } finally {
+    db.close();
+  }
 }
 
 async function readCaptureProgress(blogId, captureRunId) {
@@ -123,7 +127,9 @@ async function architectureFingerprint(architecture) {
 }
 
 async function imageDigest(blob) {
-  if (!crypto.subtle) return String(blob.size) + ':' + blob.type;
+  if (!globalThis.crypto?.subtle) {
+    throw new Error('Este navegador não oferece hash seguro para validar as capturas. Abra a plataforma em uma conexão HTTPS atualizada e tente novamente.');
+  }
   const bytes = await blob.arrayBuffer();
   const digest = await crypto.subtle.digest('SHA-256', bytes);
   return [...new Uint8Array(digest)].map(value => value.toString(16).padStart(2, '0')).join('');
@@ -847,6 +853,25 @@ function init() {
     } else {
       reportStatus.textContent = 'Todas as missões foram confirmadas. O relatório exibe ' + displayedImages + ' captura(s) registrada(s), agrupadas por área e seguidas das orientações correspondentes. A conferência visual continua sendo manual.';
       if (centralImagesUnavailable) reportStatus.textContent += ' Algumas imagens da galeria central não puderam ser recuperadas neste dispositivo; confira a galeria antes de considerar o relatório completo.';
+    }
+    try {
+      const reportText = [
+        reportHeading.textContent || 'Relatório do Layout',
+        reportStatus.textContent || '',
+        writtenReport.innerText || writtenReport.textContent || ''
+      ].filter(Boolean).join('\n\n');
+      await persistCapture({
+        id: 'report:' + blogId + ':' + captureRunId,
+        kind: 'report',
+        blogId,
+        captureRunId,
+        architectureFingerprint: architectureKey,
+        reportTitle: reportHeading.textContent || 'Relatório do Layout',
+        reportText,
+        updatedAt: new Date().toISOString()
+      });
+    } catch {
+      reportStatus.textContent += ' O relatório textual não pôde ser guardado neste dispositivo; baixe ou copie o relatório antes de fechar a página.';
     }
     try {
       await persistCapture({
