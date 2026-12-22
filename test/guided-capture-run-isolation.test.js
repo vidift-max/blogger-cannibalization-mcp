@@ -242,3 +242,34 @@ test('resuming a central Layout inspection is bound to its exact originating loc
   assert.match(library, /sourceCaptureRunId: items\[0\]\.captureRunId/);
   assert.match(captureUi, /sourceCaptureRunId=' \+ encodeURIComponent\(captureRunId\)/);
 });
+
+test('central gallery owns its IndexedDB persistence helper instead of relying on another module scope', () => {
+  assert.match(library, /async function persistCaptures/);
+  assert.match(library, /const tx = db[.]transaction\(STORE, 'readwrite'\)/);
+  assert.match(library, /const store = tx[.]objectStore[(]STORE[)][;]/);
+  assert.match(library, /for \(const record of records\) store[.]put[(]record[)]/);
+  assert.match(library, /tx[.]oncomplete = resolve/);
+  assert.match(library, /await persistCaptures[(]items[.]map/);
+});
+
+test('central sync marks local evidence imported only after run completion or exact remote verification', () => {
+  assert.match(library, /async function markLocalCapturesImported\(items, serverRunId\)/);
+  assert.match(library, /await markLocalCapturesImported\(items, serverRunId\)/);
+  assert.match(library, /async function verifyCompletedRunCaptures\(blogId, serverRunId, items\)/);
+  assert.match(library, /if \(started\.alreadyCompleted\) \{[\s\S]*verifyCompletedRunCaptures/);
+  assert.match(library, /completed_run_evidence_mismatch/);
+});
+
+test('a duplicate upload is accepted only when matching evidence already belongs to the same server run', () => {
+  assert.match(library, /duplicateBelongsToThisRun/);
+  assert.match(library, /capture\.sha256 === item\.digest/);
+  assert.match(library, /capture\.mission_id === item\.missionId/);
+  assert.match(library, /Number\(capture\.capture_order\) === Number\(item\.order\)/);
+  assert.match(library, /if \(!duplicateBelongsToThisRun\) throw error/);
+});
+
+test('capture deduplication fails closed when Web Crypto SHA-256 is unavailable', () => {
+  assert.match(captureUi, /async function imageDigest\(blob\) \{[\s\S]*if \(!globalThis\.crypto\?\.subtle\)/);
+  assert.match(captureUi, /hash seguro para validar as capturas/);
+  assert.doesNotMatch(captureUi, /return String\(blob\.size\) \+ ':' \+ blob\.type/);
+});
