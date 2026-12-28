@@ -13,8 +13,8 @@ function collectLayoutDomInventory() {
   }
   const limit = 300;
   const safeAttribute = value => String(value || '')
-    .replace(/[\\w.+-]+@[\\w.-]+\\.[a-z]{2,}/gi, '[email-redacted]')
-    .replace(/\\s+/g, ' ')
+    .replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi, '[email-redacted]')
+    .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 120);
   const selector = 'button,[role="button"],[aria-expanded],iframe,main,[role="main"],[role="region"],section,h1,h2,h3,h4';
@@ -31,7 +31,7 @@ function collectLayoutDomInventory() {
     const interactive = element.matches('button,[role="button"],[aria-expanded]');
     const heading = /^H[1-4]$/.test(element.tagName);
     const text = interactive || heading
-      ? String(element.innerText || element.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 160)
+      ? safeAttribute(element.innerText || element.textContent || '').slice(0, 160)
       : '';
     return {
       index,
