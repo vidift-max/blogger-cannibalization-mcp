@@ -29,6 +29,8 @@ test('guided capture is a dedicated camera window with a live screen preview and
   assert.match(html, /class="camera-window" id="guidedLayoutCapture" hidden role="dialog" aria-modal="true"/);
   assert.match(html, /data-screen-preview/);
   assert.match(html, /data-camera-empty/);
+  assert.match(html, /class="camera-shutter" type="button" data-take-frame disabled/);
+  assert.match(html, /\.camera-shutter\{position:absolute;left:50%;top:50%/);
   assert.match(capture, /preview\.srcObject = stream/);
   assert.match(capture, /if \(xmlWindow\) xmlWindow\.hidden = true/);
   assert.match(capture, /if \(report\) report\.hidden = false/);
