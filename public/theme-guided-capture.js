@@ -296,6 +296,7 @@ function init() {
   const report = document.getElementById('guidedLayoutReport');
   const reportHeading = report?.querySelector('[data-report-heading]');
   const reportStatus = report?.querySelector('[data-report-status]');
+  const exportReportButton = document.getElementById('exportLayoutEvidence');
   const writtenReport = report?.querySelector('[data-written-report]');
   const frame = document.getElementById('guidedCaptureFrame');
   const xmlWindow = document.getElementById('xml-required');
@@ -584,6 +585,7 @@ function init() {
       reportBuilt = false;
       clearReportImageUrls();
       report.hidden = true;
+      if (exportReportButton) exportReportButton.hidden = true;
       writtenReport.replaceChildren();
       reportStatus.textContent = '';
       if (xmlWindow) xmlWindow.hidden = true;
@@ -771,6 +773,7 @@ function init() {
     const reportCaptures = approvedCaptures
       .filter(item => item.captureRunId === captureRunId && item.architectureFingerprint === architectureKey && item.missionId && item.blob instanceof Blob)
       .sort((a, b) => String(a.missionId).localeCompare(String(b.missionId)) || Number(a.order) - Number(b.order));
+    if (exportReportButton) exportReportButton.hidden = reportCaptures.length === 0;
     let displayedImages = 0;
     let missionsWithImages = 0;
 
@@ -896,6 +899,11 @@ function init() {
     report.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  exportReportButton?.addEventListener('click', () => {
+    window.dispatchEvent(new CustomEvent('guided-capture:export-current-run', {
+      detail: { blogId, captureRunId, button: exportReportButton, status: reportStatus }
+    }));
+  });
   captureButton.addEventListener('click', async () => {
     if (!stream) await beginScreenShare();
     else await captureFrame();
