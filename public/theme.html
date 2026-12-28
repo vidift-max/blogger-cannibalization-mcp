@@ -172,6 +172,7 @@
 <p class="muted">Se a tela do Blogger estiver diferente, consulte o <a href="https://support.google.com/blogger/answer/41387?hl=pt-BR" target="_blank" rel="noopener noreferrer">passo a passo oficial de backup do tema</a>.</p>
 <label for="themeXmlFile"><strong>Selecionar o arquivo XML do tema</strong></label>
 <input id="themeXmlFile" type="file" accept=".xml,.txt,.html,application/xml,text/xml,text/html">
+<button id="examineTheme" class="button" type="button" disabled>Examinar meu tema</button>
 <p id="themeFileStatus" class="status" role="status" aria-live="polite">Nenhum arquivo selecionado.</p>
 <div id="themeXmlVersionHistory" class="muted" aria-live="polite"></div>
 <p class="muted">A análise acontece em segundo plano. Você verá recomendações práticas, sem precisar abrir ou interpretar arquivos técnicos. Sua cópia original não será alterada.</p>
@@ -312,6 +313,7 @@
 <script type="module">
 (() => {
  const input=document.getElementById('themeXmlFile');
+ const examine=document.getElementById('examineTheme');
  const source=document.getElementById('themeXmlInput');
  const status=document.getElementById('themeFileStatus');
  const run=document.getElementById('runThemeAudit');
@@ -414,7 +416,8 @@
      source.value=remote.xml;
      renderVersions(remote.versions);
      status.textContent='XML recuperado do armazenamento seguro da sua conta para '+(remote.blog?.name||'o blog selecionado')+'.';
-     unlockAndAnalyze();
+     examine.disabled=false;
+     status.textContent+=' Toque em Examinar meu tema para iniciar a análise.';
      return;
     }
    }catch(error){
@@ -435,6 +438,12 @@
   }
  };
  restoreReady=restore();
+ examine.addEventListener('click',async()=>{
+  await restoreReady;
+  if(!source.value){status.textContent='Selecione o arquivo XML do tema antes de examinar.';return;}
+  examine.disabled=true;
+  if(!unlockAndAnalyze())examine.disabled=false;
+ });
  document.getElementById('analyzePastedThemeHtml')?.addEventListener('click',()=>{
   const note=document.getElementById('themeHtmlPasteStatus');
   const pasted=document.getElementById('themeHtmlPasteInput')?.value||'';
@@ -455,6 +464,7 @@
  });
  input.addEventListener('change',async()=>{
   const file=input.files?.[0];
+  examine.disabled=true;
   if(!file)return;
   await restoreReady;
   if(!blogId){status.textContent='Nenhum blog ativo foi confirmado. Selecione o blog na Visão geral primeiro.';input.value='';return;}
@@ -484,14 +494,15 @@
     else if(error.status===403)cloudMessage='A sessão de segurança expirou ou não autorizou o envio. Entre novamente; a cópia local foi preservada.';
     else cloudMessage='Não foi possível sincronizar com a conta agora; a cópia local foi preservada.';
    }
-   status.textContent='Arquivo carregado: '+file.name+'. '+(cloudSaved?cloudMessage:(localSaved?cloudMessage:'Não foi possível guardar uma cópia. O exame continuará nesta sessão.'));
-   unlockAndAnalyze();
+   status.textContent='Arquivo carregado: '+file.name+'. '+(cloudSaved?cloudMessage:(localSaved?cloudMessage:'Não foi possível guardar uma cópia. O exame continuará nesta sessão.'))+' Toque em Examinar meu tema para iniciar.';
+   examine.disabled=false;
   }catch{
    status.textContent='Não foi possível ler o arquivo neste dispositivo. Tente selecionar novamente o XML baixado do Blogger.';
   }
  });
  clear.addEventListener('click',()=>{
   source.value='';input.value='';
+  examine.disabled=true;
   document.getElementById('themeAuditSummary').hidden=true;
   document.getElementById('themeAuditFindings').replaceChildren();
   setUnlocked(false);
