@@ -1,0 +1,88 @@
+import { isAllowedLayoutUrl, safeSnapshotName } from './core.js';
+
+const inspectButton = document.getElementById('inspect');
+const downloadButton = document.getElementById('download');
+const status = document.getElementById('status');
+const output = document.getElementById('output');
+let snapshot = null;
+
+function collectLayoutDomInventory() {
+  const limit = 300;
+  const selector = 'button,[role="button"],[aria-expanded],iframe,main,[role="main"],[role="region"],section,h1,h2,h3,h4';
+  const elements = [...document.querySelectorAll(selector)].slice(0, limit);
+  const nodes = elements.map((element, index) => {
+    const interactive = element.matches('button,[role="button"],[aria-expanded]');
+    const heading = /^H[1-4]$/.test(element.tagName);
+    const text = interactive || heading
+      ? String(element.innerText || element.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 160)
+      : '';
+    return {
+      index,
+      tag: element.tagName.toLowerCase(),
+      id: String(element.id || '').slice(0, 120),
+      classes: [...element.classList].slice(0, 8),
+      role: element.getAttribute('role') || '',
+      ariaLabel: element.getAttribute('aria-label') || '',
+      title: element.getAttribute('title') || '',
+      expanded: element.getAttribute('aria-expanded'),
+      text,
+      iframeTitle: element.tagName === 'IFRAME' ? (element.getAttribute('title') || '') : ''
+    };
+  });
+  return {
+    format: 'blogger-layout-dom-inventory',
+    version: 1,
+    inspectedAt: new Date().toISOString(),
+    page: {
+      origin: location.origin,
+      path: location.pathname.replace(/(\\/blog\\/layout\\/)[^/]+/, '$1[blog-id-redacted]'),
+      title: document.title
+    },
+    counts: {
+      totalMatched: document.querySelectorAll(selector).length,
+      included: nodes.length,
+      truncated: document.querySelectorAll(selector).length > limit
+    },
+    nodes
+  };
+}
+
+inspectButton.addEventListener('click', async () => {
+  snapshot = null;
+  downloadButton.disabled = true;
+  output.hidden = true;
+  inspectButton.disabled = true;
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tab?.id || !isAllowedLayoutUrl(tab.url)) {
+      throw new Error('Abra https://www.blogger.com/blog/layout/ nesta aba. A extensão não examina outras páginas.');
+    }
+    const results = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: collectLayoutDomInventory
+    });
+    snapshot = results?.[0]?.result || null;
+    if (!snapshot || snapshot.format !== 'blogger-layout-dom-inventory') {
+      throw new Error('O navegador não retornou um diagnóstico válido.');
+    }
+    output.textContent = JSON.stringify(snapshot, null, 2);
+    output.hidden = false;
+    downloadButton.disabled = false;
+    status.textContent = snapshot.counts.included + ' elementos estruturais/controles registrados localmente. Nenhuma ação foi executada no Blogger.';
+  } catch (error) {
+    status.textContent = error.message || 'Não foi possível examinar esta aba.';
+  } finally {
+    inspectButton.disabled = false;
+  }
+});
+
+downloadButton.addEventListener('click', () => {
+  if (!snapshot) return;
+  const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = safeSnapshotName(snapshot.page.title) + '-layout-dom.json';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
