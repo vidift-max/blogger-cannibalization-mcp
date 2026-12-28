@@ -12,6 +12,11 @@ test('Layout probe accepts only the official HTTPS Blogger Layout path', () => {
   assert.equal(isAllowedLayoutUrl('https://blogger.com/blog/layout/123'), false);
   assert.equal(isAllowedLayoutUrl('https://www.blogger.com/blog/posts/123'), false);
   assert.equal(isAllowedLayoutUrl('https://example.com/blog/layout/123'), false);
+  assert.equal(isAllowedLayoutUrl('https://www.blogger.com.evil.example/blog/layout/123'), false);
+  assert.equal(isAllowedLayoutUrl('https://www.blogger.com@evil.example/blog/layout/123'), false);
+  assert.equal(isAllowedLayoutUrl('https://www.blogger.com/blog/posts/123?next=/blog/layout'), false);
+  assert.equal(isAllowedLayoutUrl('https://www.blogger.com/blog/layout-extra/123'), false);
+  assert.equal(isAllowedLayoutUrl('https://www.blogger.com/blog/layout/123#settings'), true);
   assert.equal(isAllowedLayoutUrl('not a URL'), false);
 });
 
