@@ -25,3 +25,16 @@ Este protótipo não está publicado na loja e não foi testado em navegador rea
 ## Próxima etapa
 
 Revisar um diagnóstico obtido em uma sessão real do Blogger, identificar os controles e cartões de Gadget observados e só então desenhar seletores e automações específicos. Elementos ambíguos devem interromper o modo automático e devolver o usuário ao modo Manual.
+
+
+## Conferência do primeiro diagnóstico
+
+Depois de gerar o JSON em uma sessão de teste:
+
+- Abra o arquivo localmente e confira se há nomes de conta, e-mails, nomes privados de blogs ou outros dados que não queira compartilhar.
+- Remova/oculte esses dados antes de enviar o relatório para revisão.
+- Preserve os campos estruturais necessários para distinguir cartões, regiões e controles; não acrescente cookies, tokens ou valores de formulários.
+- Registre o navegador e a versão, o tipo de dispositivo e se a página estava em modo desktop.
+- Não clique em Gadgets durante esta primeira coleta. O objetivo é observar o DOM inicial sem mudar o estado do Layout.
+
+O relatório é uma fotografia estrutural limitada ao conjunto de elementos selecionados. Não prova que todos os Gadgets foram identificados, não inspeciona o conteúdo interno de iframes de outra origem e não é uma análise semântica das imagens.
