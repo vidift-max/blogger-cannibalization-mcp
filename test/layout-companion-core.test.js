@@ -47,6 +47,10 @@ test('companion probe revalidates the active document before reading its DOM', a
   assert.match(source, /document\.querySelectorAll\(selector\)/);
   assert.doesNotMatch(source, /document\.cookie|localStorage|sessionStorage|fetch\(|XMLHttpRequest/);
   assert.match(source, /isSensitiveAccountControl/);
+  assert.match(source, /safeAttribute/);
+  assert.match(source, /email-redacted/);
+  assert.match(source, /blogger-layout-dom\\.json/);
+  assert.doesNotMatch(source, /title: document\\.title/);
   assert.match(source, /account\|conta\|profile\|perfil/);
   assert.match(source, /header,nav,\[role="banner"\],\[role="navigation"\]/);
 });
