@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Blogger SEO Inteligência — Diagnóstico do Layout",
+  "version": "0.1.0",
+  "description": "Inspeção local e somente leitura da estrutura do Layout do Blogger.",
+  "permissions": ["activeTab", "scripting"],
+  "action": {
+    "default_title": "Examinar Layout do Blogger",
+    "default_popup": "popup.html"
+  }
+}
