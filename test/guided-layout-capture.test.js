@@ -34,6 +34,9 @@ test('guided capture is a dedicated camera window with a live screen preview and
   assert.match(capture, /if \(report\) report\.hidden = false/);
   assert.match(html, /value="manual" checked/);
   assert.match(html, /value="automatic" disabled/);
+  assert.match(html, /\.wrap > section:not\(#xml-required\):not\(#guidedLayoutCapture\):not\(#guidedLayoutReport\)\{display:none!important\}/);
+  assert.match(html, /#guidedLayoutReport\{position:fixed;inset:0/);
+  assert.match(capture, /document\.body\.style\.overflow = 'hidden'/);
 });
 
 test('guided capture offers direct screen sharing and gallery upload fallback', () => {
