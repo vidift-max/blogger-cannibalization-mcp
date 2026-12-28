@@ -448,7 +448,7 @@ function init() {
     missionTitle.textContent = 'Missão ' + (missionIndex + 1) + ' — ' + mission.title;
     missionInstruction.textContent = mission.role === 'overview'
       ? 'Abra o Layout pelo atalho. Depois volte a esta aba, conecte a captura e selecione a aba do Blogger na lista do navegador. Capture a visão geral sem repetir trechos.'
-      : 'Abra a área indicada no Blogger. Volte a esta aba e registre a captura da aba compartilhada. A imagem precisa mostrar a seção inteira e os detalhes legíveis. Se uma imagem não cobrir a área, faça capturas complementares; não há limite fixo por missão.';
+      : 'Abra a área indicada no Blogger. Volte a esta aba e registre a captura da tela ou aba do Blogger. A borda laranja marca apenas esta plataforma e não aparece por cima do Blogger em outra aba. A imagem precisa mostrar a seção inteira e os detalhes legíveis. Se o compartilhamento não estiver disponível, envie uma captura pela galeria do dispositivo. Se uma imagem não cobrir a área, faça capturas complementares; não há limite fixo por missão.';
     nextLink.href = 'https://www.blogger.com/blog/layout/' + encodeURIComponent(blogId);
     nextLink.hidden = false;
     count.textContent = String(pending.length);
@@ -656,6 +656,7 @@ function init() {
     try {
       stopStream();
       stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+      preview.srcObject = stream;
       video = preview;
       video.muted = true;
       video.playsInline = true;
