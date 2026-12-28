@@ -8,6 +8,13 @@ import { buildEvidenceZip } from '../public/layout-evidence-export.js';
 const html = await readFile(new URL('../public/theme.html', import.meta.url), 'utf8');
 const capture = await readFile(new URL('../public/theme-guided-capture.js', import.meta.url), 'utf8');
 
+test('XML window requires a deliberate Examinar meu tema action after selecting or restoring the XML', () => {
+  assert.match(html, /id="examineTheme" class="button" type="button" disabled>Examinar meu tema/);
+  assert.match(html, /examine\.addEventListener\('click'/);
+  assert.match(html, /examine\.disabled=false/);
+  assert.match(html, /Toque em Examinar meu tema para iniciar/);
+});
+
 test('guided Layout capture is unlocked only after the Blogger XML is validated', () => {
   assert.match(html, /blogger-theme:validated/);
   assert.match(html, /detail:\{xml:source\.value,blogId\}/);
