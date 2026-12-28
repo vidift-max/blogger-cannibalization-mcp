@@ -18,8 +18,8 @@ function collectLayoutDomInventory() {
     if (element.closest('header,nav,[role="banner"],[role="navigation"]')) return true;
     const label = [element.getAttribute('aria-label'), element.getAttribute('title'),
       element.innerText || element.textContent || ''].join(' ').toLowerCase();
-    return /\\b(account|conta|profile|perfil|sign out|sair)\\b/.test(label) ||
-      /[\\w.+-]+@[\\w.-]+\\.[a-z]{2,}/i.test(label);
+    return /\b(account|conta|profile|perfil|sign out|sair)\b/.test(label) ||
+      /[\w.+-]+@[\w.-]+\.[a-z]{2,}/i.test(label);
   };
   const elements = matched.filter(element => !isSensitiveAccountControl(element)).slice(0, limit);
   const nodes = elements.map((element, index) => {
