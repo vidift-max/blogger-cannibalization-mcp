@@ -428,7 +428,8 @@
     if(local?.content){
      source.value=local.content;
      status.textContent='XML recuperado deste navegador para o blog selecionado: '+local.name+'. Para sincronizar com sua conta, envie o arquivo novamente quando o armazenamento seguro estiver habilitado.';
-     unlockAndAnalyze();
+     examine.disabled=false;
+     status.textContent+=' Toque em Examinar meu tema para iniciar a análise.';
      return;
     }
    }catch{}
