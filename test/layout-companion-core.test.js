@@ -36,7 +36,8 @@ test('companion manifest keeps permissions minimal and scoped to an explicit act
 test('companion probe revalidates the active document before reading its DOM', async () => {
   const here = dirname(fileURLToPath(import.meta.url));
   const source = await readFile(resolve(here, '../extensions/layout-companion/popup.js'), 'utf8');
-  assert.match(source, /location\.origin !== 'https:\/\/www\.blogger\.com'/);
+  assert.ok(source.includes("location.origin !== 'https://www.blogger.com'"));
+  assert.ok(source.includes("location.pathname.startsWith('/blog/layout/')"));
   assert.match(source, /Inspeção cancelada/);
   assert.match(source, /document\.querySelectorAll\(selector\)/);
   assert.doesNotMatch(source, /document\.cookie|localStorage|sessionStorage|fetch\(|XMLHttpRequest/);
