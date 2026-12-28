@@ -115,6 +115,34 @@
   #guidedLayoutCapture *{scroll-behavior:auto!important;animation:none!important;transition:none!important}
 }
 
+
+/* Janela exclusiva da câmera: substitui a etapa XML e mantém o guia dentro do visor. */
+#guidedLayoutCapture.camera-window[hidden]{display:none!important}
+#guidedLayoutCapture.camera-window{position:fixed;inset:0;z-index:10002;display:grid;grid-template-rows:auto minmax(220px,1fr) minmax(240px,42vh);width:100%;height:100vh;height:100dvh;max-width:none;max-height:none;overflow:hidden;margin:0;padding:0;border:0;border-radius:0;background:#101828;color:#f9fafb;box-sizing:border-box}
+#guidedLayoutCapture.camera-window *{box-sizing:border-box}
+.camera-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 22px;background:#172b45;border-bottom:1px solid #34465e}
+.camera-header h2{margin:0;font-size:20px;color:#fff}.camera-header p{margin:4px 0 0;color:#d0d5dd;font-size:13px}
+.camera-live-indicator{font-size:11px;letter-spacing:.08em;font-weight:800;color:#fdb022;border:1px solid #fdb022;border-radius:99px;padding:6px 10px}
+.camera-viewport{position:relative;min-height:0;overflow:hidden;background:#080f1c;display:grid;place-items:center}
+.camera-viewport video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#080f1c}
+.camera-empty{max-width:620px;padding:28px;text-align:center;color:#e4e7ec;line-height:1.6}
+.camera-empty strong{font-size:20px}.camera-empty p{color:#cbd5e1}
+.camera-corners{position:absolute;inset:12px;pointer-events:none;border:0;background:linear-gradient(#f59e0b,#f59e0b) left top/42px 3px no-repeat,linear-gradient(#f59e0b,#f59e0b) left top/3px 42px no-repeat,linear-gradient(#f59e0b,#f59e0b) right top/42px 3px no-repeat,linear-gradient(#f59e0b,#f59e0b) right top/3px 42px no-repeat,linear-gradient(#f59e0b,#f59e0b) left bottom/42px 3px no-repeat,linear-gradient(#f59e0b,#f59e0b) left bottom/3px 42px no-repeat,linear-gradient(#f59e0b,#f59e0b) right bottom/42px 3px no-repeat,linear-gradient(#f59e0b,#f59e0b) right bottom/3px 42px no-repeat}
+.camera-guide{position:absolute;left:30px;bottom:24px;max-width:min(520px,calc(100% - 60px));padding:14px 16px;background:rgba(16,24,40,.9);border:1px solid #475467;border-radius:10px;color:#fff}
+.camera-guide h3{margin:6px 0;font-size:18px}.camera-guide p{margin:5px 0;line-height:1.5}.camera-guide .guide-capture-progress{color:#fdb022}
+.camera-success{color:#86efac;font-weight:700}
+.camera-console{overflow:auto;overscroll-behavior:contain;padding:12px 20px 16px;background:#f8fafc;color:#202938;border-top:1px solid #d0d5dd}
+.camera-mode{display:flex;gap:14px 24px;flex-wrap:wrap;border:0;padding:0;margin:0 0 8px}
+.camera-mode legend{font-weight:700;margin-bottom:7px}.camera-mode label{display:flex;gap:8px;align-items:center;min-height:32px;font-size:13px}.camera-mode input{width:18px;height:18px}
+.camera-mode-pending{color:#667085}
+.camera-console .guide-capture-actions{margin:8px 0}.camera-console .guide-capture-gallery{max-height:112px;overflow:auto}
+.camera-console .visual-evidence{max-height:120px;overflow:auto;margin:8px 0}
+.camera-console .camera-hint{font-size:12px;color:#475467;margin:6px 0}
+.camera-console .camera-status{margin:6px 0;padding:7px 10px}
+.camera-console button{min-height:42px}
+@media(max-width:800px){#guidedLayoutCapture.camera-window{grid-template-rows:auto minmax(190px,38vh) minmax(260px,1fr)}.camera-header{padding:10px 14px}.camera-guide{left:18px;bottom:18px;max-width:calc(100% - 36px)}.camera-console{padding:10px 14px}.camera-mode{display:grid;gap:5px}}
+@media(prefers-reduced-motion:reduce){#guidedLayoutCapture.camera-window *{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+
 </style></head>
 <body><main class="wrap">
 <h1>Layout e Gadgets</h1>
@@ -135,28 +163,46 @@
 <p class="muted">A análise acontece em segundo plano. Você verá recomendações práticas, sem precisar abrir ou interpretar arquivos técnicos. Sua cópia original não será alterada.</p>
 </section>
 <div id="guidedCaptureFrame" hidden aria-hidden="true"></div>
-<section class="card" id="guidedLayoutCapture" hidden aria-labelledby="guidedCaptureHeading">
-<h2 id="guidedCaptureHeading">Captura guiada do Layout</h2>
-<p class="muted">As missões são montadas a partir das seções encontradas no XML do blog selecionado. Abra o Layout pelo atalho, capture uma área por vez e confirme quando terminar.</p>
-<div class="guide-capture-progress" data-mission-progress aria-live="polite">Aguardando XML válido.</div>
-<p data-mission-success hidden style="color:#15803d;font-weight:700" role="status" aria-live="polite"></p>
-<h3 data-mission-title>Missão</h3>
-<p data-mission-instruction>Envie o XML do tema para preparar as missões.</p>
-<p><a class="button" data-open-layout href="https://www.blogger.com/" target="_blank" rel="noopener noreferrer" hidden>Abrir Layout do Blogger</a></p>
-<div class="guide-capture-actions">
-<button class="button secondary" type="button" data-capture-screen>Conectar captura de tela</button>
-<button class="button" type="button" data-take-frame><span aria-hidden="true">◎</span> Capturar tela</button>
-<button class="button secondary" type="button" data-upload-button>Enviar print da galeria</button>
-<input type="file" accept="image/png,image/jpeg,image/webp" data-upload-capture hidden>
-</div>
-<p class="muted">Até 5 capturas recomendadas; 6 é o limite máximo por missão. As imagens são otimizadas para WebP quando o navegador oferece suporte.</p>
-<p><strong>Capturas desta missão: <span data-capture-count>0/6</span></strong></p>
-<p class="muted">Depois de cada imagem, indique o ponto principal mostrado nela. Assim, o relatório poderá aproximar a captura do Gadget ou da seção que precisa de atenção.</p>
-<div data-capture-list class="guide-capture-gallery" aria-label="Capturas desta missão"></div>
-<div data-visual-evidence class="visual-evidence" aria-label="Conferência visual da área"></div>
-<label class="guide-capture-confirm"><input type="checkbox" data-mission-confirm> Confirmo que terminei as capturas desta área.</label>
-<button class="button" type="button" data-confirm-mission disabled>Confirmar missão</button>
-<p class="status" data-capture-status role="status" aria-live="polite">Ative a captura ou envie um print da galeria.</p>
+<section class="camera-window" id="guidedLayoutCapture" hidden role="dialog" aria-modal="true" aria-labelledby="guidedCaptureHeading">
+  <header class="camera-header">
+    <div><h2 id="guidedCaptureHeading">Câmera de inspeção do Layout</h2><p>Inspeção visual guiada — o Blogger não será alterado.</p></div>
+    <span class="camera-live-indicator">INSPEÇÃO</span>
+  </header>
+  <div class="camera-viewport">
+    <video data-screen-preview autoplay muted playsinline hidden aria-label="Prévia da aba do Blogger compartilhada"></video>
+    <div class="camera-empty" data-camera-empty>
+      <strong>Visor de captura</strong>
+      <p>Abra o Layout do Blogger pelo atalho. Depois, conecte a captura e selecione a aba do Blogger na janela de compartilhamento.</p>
+    </div>
+    <div class="camera-corners" aria-hidden="true"></div>
+    <div class="camera-guide">
+      <div class="guide-capture-progress" data-mission-progress aria-live="polite">Preparando missões…</div>
+      <p data-mission-success hidden class="camera-success" role="status" aria-live="polite"></p>
+      <h3 data-mission-title>Missão</h3>
+      <p data-mission-instruction>Envie o XML do tema para preparar as missões.</p>
+      <a class="button" data-open-layout href="https://www.blogger.com/" target="_blank" rel="noopener noreferrer" hidden>Abrir Layout do Blogger</a>
+    </div>
+  </div>
+  <div class="camera-console">
+    <fieldset class="camera-mode">
+      <legend>Como deseja realizar as missões?</legend>
+      <label><input type="radio" name="layout-capture-mode" value="manual" checked> Manual — seguir o guia etapa por etapa</label>
+      <label class="camera-mode-pending"><input type="radio" name="layout-capture-mode" value="automatic" disabled> Automático — abrir gadgets e capturar sem intervenção (aguardando extensão autorizada)</label>
+    </fieldset>
+    <div class="guide-capture-actions">
+      <button class="button secondary" type="button" data-capture-screen>Conectar captura da aba do Blogger</button>
+      <button class="button" type="button" data-take-frame disabled aria-label="Capturar imagem da área compartilhada">◎ Capturar imagem</button>
+      <button class="button secondary" type="button" data-upload-button>Enviar captura de tela</button>
+      <input type="file" accept="image/png,image/jpeg,image/webp" data-upload-capture hidden>
+    </div>
+    <p class="camera-hint">Para compartilhar: abra o Layout pelo atalho, volte a esta aba, conecte a captura e selecione a aba do Blogger. Depois volte à plataforma para registrar cada imagem.</p>
+    <p><strong>Imagens desta missão: <span data-capture-count>0</span></strong></p>
+    <div data-capture-list class="guide-capture-gallery" aria-label="Imagens desta missão"></div>
+    <div data-visual-evidence class="visual-evidence" aria-label="Conferência visual da área"></div>
+    <label class="guide-capture-confirm"><input type="checkbox" data-mission-confirm> Confirmo que terminei as capturas desta área.</label>
+    <button class="button" type="button" data-confirm-mission disabled>Confirmar missão e avançar</button>
+    <p class="status camera-status" data-capture-status role="status" aria-live="polite">Aguardando a primeira missão.</p>
+  </div>
 </section>
 <section class="card" id="guidedLayoutReport" hidden aria-labelledby="guidedReportHeading">
 <h2 id="guidedReportHeading">Correções e orientações do Layout</h2>
