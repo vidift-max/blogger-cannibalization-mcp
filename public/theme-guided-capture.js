@@ -4,7 +4,6 @@ import { visualEvidenceItemsForMission, isVisualEvidenceComplete } from './theme
 
 const DB_NAME = 'bc-guided-layout-capture-v1';
 const STORE = 'approved-captures';
-const MAX_PER_MISSION = 6;
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 
 function createCaptureRunId() {
@@ -299,6 +298,10 @@ function init() {
   const reportStatus = report?.querySelector('[data-report-status]');
   const writtenReport = report?.querySelector('[data-written-report]');
   const frame = document.getElementById('guidedCaptureFrame');
+  const xmlWindow = document.getElementById('xml-required');
+  const preview = root.querySelector('[data-screen-preview]');
+  const emptyPreview = root.querySelector('[data-camera-empty]');
+  const takeFrameButton = root.querySelector('[data-take-frame]');
   let blogId = '';
   let architecture = null;
   let architectureKey = '';
@@ -322,8 +325,10 @@ function init() {
   const stopStream = () => {
     if (stream) stream.getTracks().forEach(track => track.stop());
     stream = null;
-    if (captureButton) { captureButton.disabled = false; captureButton.textContent = 'Conectar captura de tela'; }
-    if (video) video.srcObject = null;
+    if (captureButton) { captureButton.disabled = false; captureButton.textContent = 'Conectar captura da aba do Blogger'; }
+    if (takeFrameButton) takeFrameButton.disabled = true;
+    if (preview) { preview.pause(); preview.srcObject = null; preview.hidden = true; }
+    if (emptyPreview) emptyPreview.hidden = false;
     video = null;
   };
   const updateConfirmAvailability = () => {
@@ -442,11 +447,11 @@ function init() {
     if (!mission) return;
     missionTitle.textContent = 'Missão ' + (missionIndex + 1) + ' — ' + mission.title;
     missionInstruction.textContent = mission.role === 'overview'
-      ? 'A ferramenta já está ativa. Clique em Abrir Layout, confira toda a página e depois volte para conectar a captura da aba do Blogger. Registre a visão geral sem repetir trechos.'
-      : 'No Blogger, abra a área indicada e capture toda a seção, incluindo todos os Gadgets e detalhes legíveis. A borda laranja marca apenas esta plataforma: o navegador não permite desenhar por cima do Blogger em outra aba. Volte aqui, conecte a captura de tela e selecione a tela ou aba do Blogger, conforme as opções do navegador; se o dispositivo não oferecer esse recurso, envie uma captura pela galeria. Use até cinco capturas; a sexta é excepcional.';
+      ? 'Abra o Layout pelo atalho. Depois volte a esta aba, conecte a captura e selecione a aba do Blogger na lista do navegador. Capture a visão geral sem repetir trechos.'
+      : 'Abra a área indicada no Blogger. Volte a esta aba e registre a captura da aba compartilhada. A imagem precisa mostrar a seção inteira e os detalhes legíveis. Se uma imagem não cobrir a área, faça capturas complementares; não há limite fixo por missão.';
     nextLink.href = 'https://www.blogger.com/blog/layout/' + encodeURIComponent(blogId);
     nextLink.hidden = false;
-    count.textContent = pending.length + '/' + MAX_PER_MISSION;
+    count.textContent = String(pending.length);
     progress.textContent = 'Missão ' + (missionIndex + 1) + ' de ' + missions.length;
     confirmBox.checked = false;
     renderVisualEvidence(mission);
@@ -581,8 +586,11 @@ function init() {
       report.hidden = true;
       writtenReport.replaceChildren();
       reportStatus.textContent = '';
+      if (xmlWindow) xmlWindow.hidden = true;
       root.hidden = false;
       frame.hidden = false;
+      if (report) report.hidden = true;
+      document.body.style.overflow = 'hidden';
       if (missionIndex < missions.length) {
         renderMission();
       } else {
@@ -600,15 +608,13 @@ function init() {
     } catch (error) {
       root.hidden = true;
       frame.hidden = true;
+      if (xmlWindow) xmlWindow.hidden = false;
+      document.body.style.overflow = '';
       reportStatus.textContent = 'A captura guiada não foi liberada: ' + error.message;
     }
   };
   const addImage = async rawBlob => {
     if (!missions.length || reportBuilt) return;
-    if (pending.length >= MAX_PER_MISSION) {
-      setStatus('Limite de seis capturas atingido nesta missão. Confirme a etapa ou revise as imagens já adicionadas.');
-      return;
-    }
     try {
       const optimized = await toWebP(rawBlob);
       const digest = await imageDigest(optimized.blob);
@@ -634,7 +640,7 @@ function init() {
       };
       item.url = URL.createObjectURL(optimized.blob);
       pending.push(item);
-      count.textContent = pending.length + '/' + MAX_PER_MISSION;
+      count.textContent = String(pending.length);
       renderPendingGallery(missions[missionIndex]);
       updateConfirmAvailability();
       setStatus('Captura ' + pending.length + ' recebida e otimizada em WebP (' + Math.round(item.size / 1024) + ' KB). Confira se a área está inteira e legível.');
@@ -650,23 +656,26 @@ function init() {
     try {
       stopStream();
       stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
-      video = document.createElement('video');
+      video = preview;
       video.muted = true;
       video.playsInline = true;
       video.srcObject = stream;
+      video.hidden = false;
+      if (emptyPreview) emptyPreview.hidden = true;
       await video.play();
       const track = stream.getVideoTracks()[0];
       track?.addEventListener('ended', () => { stopStream(); setStatus('Compartilhamento encerrado. Você ainda pode enviar capturas pela galeria.'); }, { once: true });
       captureButton.disabled = true;
-      captureButton.textContent = 'Captura de tela ativada';
-      setStatus('Tela compartilhada. Selecione a tela ou aba do Blogger, conforme as opções oferecidas pelo navegador, e use Capturar tela para registrar a imagem.');
+      captureButton.textContent = 'Captura conectada';
+      if (takeFrameButton) takeFrameButton.disabled = false;
+      setStatus('Captura conectada. A prévia da aba compartilhada aparece no visor. Volte à plataforma para registrar cada imagem.');
     } catch {
       stopStream();
       setStatus('O compartilhamento foi cancelado ou não é compatível neste dispositivo. Use Enviar captura da galeria.');
     }
   };
   const captureFrame = async () => {
-    if (!video || video.readyState < 2) {
+    if (!video || !stream || video.readyState < 2) {
       setStatus('Primeiro inicie a captura de tela ou envie um print da galeria.');
       return;
     }
@@ -738,6 +747,9 @@ function init() {
     stopStream();
     root.hidden = true;
     frame.hidden = true;
+    document.body.style.overflow = '';
+    if (xmlWindow) xmlWindow.hidden = true;
+    if (report) report.hidden = false;
     const category = categorySelect?.value || '';
     const summary = missions.map(mission => mission.title).join(', ');
     reportHeading.textContent = 'Orientações do Layout — ' + (category || 'categoria a confirmar');
@@ -889,7 +901,7 @@ function init() {
     else await captureFrame();
   });
   captureButton.addEventListener('contextmenu', event => event.preventDefault());
-  root.querySelector('[data-take-frame]')?.addEventListener('click', captureFrame);
+  takeFrameButton?.addEventListener('click', captureFrame);
   uploadButton.addEventListener('click', () => uploadInput.click());
   uploadInput.addEventListener('change', async () => {
     const file = uploadInput.files?.[0];
