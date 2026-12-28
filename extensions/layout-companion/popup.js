@@ -8,7 +8,7 @@ let snapshot = null;
 
 function collectLayoutDomInventory() {
   if (location.origin !== 'https://www.blogger.com' ||
-      !/^\\/blog\\/layout(?:\\/|$)/.test(location.pathname)) {
+      !(location.pathname === '/blog/layout' || location.pathname.startsWith('/blog/layout/'))) {
     throw new Error('A aba deixou de estar no Layout oficial do Blogger. Inspeção cancelada.');
   }
   const limit = 300;
