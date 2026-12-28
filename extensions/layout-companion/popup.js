@@ -7,6 +7,10 @@ const output = document.getElementById('output');
 let snapshot = null;
 
 function collectLayoutDomInventory() {
+  if (location.origin !== 'https://www.blogger.com' ||
+      !/^\\/blog\\/layout(?:\\/|$)/.test(location.pathname)) {
+    throw new Error('A aba deixou de estar no Layout oficial do Blogger. Inspeção cancelada.');
+  }
   const limit = 300;
   const selector = 'button,[role="button"],[aria-expanded],iframe,main,[role="main"],[role="region"],section,h1,h2,h3,h4';
   const elements = [...document.querySelectorAll(selector)].slice(0, limit);
