@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { dirname, resolve } from 'node:path';
 import { isAllowedLayoutUrl, safeSnapshotName } from '../extensions/layout-companion/core.js';
 
 test('Layout probe accepts only the official HTTPS Blogger Layout path', () => {
@@ -17,4 +20,24 @@ test('diagnostic file names are safe and bounded', () => {
   assert.equal(safeSnapshotName('../../conta?token=abc'), 'conta-token-abc');
   assert.equal(safeSnapshotName(''), 'blogger-layout');
   assert.ok(safeSnapshotName('a'.repeat(100)).length <= 48);
+});
+
+test('companion manifest keeps permissions minimal and scoped to an explicit action', async () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const manifestPath = resolve(here, '../extensions/layout-companion/manifest.json');
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+  assert.equal(manifest.manifest_version, 3);
+  assert.deepEqual([...manifest.permissions].sort(), ['activeTab', 'scripting']);
+  assert.equal('host_permissions' in manifest, false);
+  assert.equal('content_scripts' in manifest, false);
+  assert.equal('optional_host_permissions' in manifest, false);
+});
+
+test('companion probe revalidates the active document before reading its DOM', async () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const source = await readFile(resolve(here, '../extensions/layout-companion/popup.js'), 'utf8');
+  assert.match(source, /location\.origin !== 'https:\/\/www\.blogger\.com'/);
+  assert.match(source, /Inspeção cancelada/);
+  assert.match(source, /document\.querySelectorAll\(selector\)/);
+  assert.doesNotMatch(source, /document\.cookie|localStorage|sessionStorage|fetch\(|XMLHttpRequest/);
 });
