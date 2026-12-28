@@ -14,7 +14,7 @@ function collectLayoutDomInventory() {
     const interactive = element.matches('button,[role="button"],[aria-expanded]');
     const heading = /^H[1-4]$/.test(element.tagName);
     const text = interactive || heading
-      ? String(element.innerText || element.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 160)
+      ? String(element.innerText || element.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 160)
       : '';
     return {
       index,
@@ -35,7 +35,7 @@ function collectLayoutDomInventory() {
     inspectedAt: new Date().toISOString(),
     page: {
       origin: location.origin,
-      path: location.pathname.replace(/(\\/blog\\/layout\\/)[^/]+/, '$1[blog-id-redacted]'),
+      path: location.pathname.replace(/(\/blog\/layout\/)[^/]+/, '$1[blog-id-redacted]'),
       title: document.title
     },
     counts: {
