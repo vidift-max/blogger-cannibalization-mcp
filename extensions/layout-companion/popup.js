@@ -12,6 +12,11 @@ function collectLayoutDomInventory() {
     throw new Error('A aba deixou de estar no Layout oficial do Blogger. Inspeção cancelada.');
   }
   const limit = 300;
+  const safeAttribute = value => String(value || '')
+    .replace(/[\\w.+-]+@[\\w.-]+\\.[a-z]{2,}/gi, '[email-redacted]')
+    .replace(/\\s+/g, ' ')
+    .trim()
+    .slice(0, 120);
   const selector = 'button,[role="button"],[aria-expanded],iframe,main,[role="main"],[role="region"],section,h1,h2,h3,h4';
   const matched = [...document.querySelectorAll(selector)];
   const isSensitiveAccountControl = element => {
@@ -31,14 +36,14 @@ function collectLayoutDomInventory() {
     return {
       index,
       tag: element.tagName.toLowerCase(),
-      id: String(element.id || '').slice(0, 120),
-      classes: [...element.classList].slice(0, 8),
-      role: element.getAttribute('role') || '',
-      ariaLabel: element.getAttribute('aria-label') || '',
-      title: element.getAttribute('title') || '',
+      id: safeAttribute(element.id),
+      classes: [...element.classList].slice(0, 8).map(safeAttribute),
+      role: safeAttribute(element.getAttribute('role')),
+      ariaLabel: safeAttribute(element.getAttribute('aria-label')),
+      title: safeAttribute(element.getAttribute('title')),
       expanded: element.getAttribute('aria-expanded'),
       text,
-      iframeTitle: element.tagName === 'IFRAME' ? (element.getAttribute('title') || '') : ''
+      iframeTitle: element.tagName === 'IFRAME' ? safeAttribute(element.getAttribute('title')) : ''
     };
   });
   return {
@@ -48,7 +53,7 @@ function collectLayoutDomInventory() {
     page: {
       origin: location.origin,
       path: location.pathname.replace(/(\/blog\/layout\/)[^/]+/, '$1[blog-id-redacted]'),
-      title: document.title
+      title: 'Blogger Layout'
     },
     counts: {
       totalMatched: matched.length,
@@ -94,7 +99,7 @@ downloadButton.addEventListener('click', () => {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = safeSnapshotName(snapshot.page.title) + '-layout-dom.json';
+  link.download = 'blogger-layout-dom.json';
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
