@@ -226,7 +226,7 @@ test('architecture fingerprint safely normalizes missing optional XML attributes
 
 test('guided capture explains the platform-only border and Android gallery fallback', async () => {
   assert.match(capture, /borda laranja marca apenas esta plataforma/);
-  assert.match(capture, /não permite desenhar por cima do Blogger em outra aba/);
+  assert.match(capture, /não aparece por cima do Blogger em outra aba/);
   assert.match(capture, /envie uma captura pela galeria/);
 });
 
