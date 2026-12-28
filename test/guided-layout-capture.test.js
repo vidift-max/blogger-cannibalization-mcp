@@ -15,13 +15,25 @@ test('guided Layout capture is unlocked only after the Blogger XML is validated'
   assert.match(capture, /extractBloggerLayoutArchitecture\(xml\)/);
 });
 
-test('capture missions have a hard maximum of six images and explicit user confirmation', () => {
-  assert.match(capture, /MAX_PER_MISSION = 6/);
+test('capture missions allow complementary images without a fixed per-mission count and require explicit confirmation', () => {
+  assert.doesNotMatch(capture, /MAX_PER_MISSION/);
+  assert.doesNotMatch(capture, /pending\.length >= MAX_PER_MISSION/);
   assert.match(html, /data-mission-confirm/);
   assert.match(html, /data-confirm-mission disabled/);
   assert.match(capture, /const ready = Boolean\(confirmBox\.checked && pending\.length && reviewed\)/);
   assert.match(capture, /confirmBox\.addEventListener\('change', updateConfirmAvailability\)/);
   assert.match(capture, /if \(!confirmBox\.checked\) return/);
+});
+
+test('guided capture is a dedicated camera window with a live screen preview and two declared modes', () => {
+  assert.match(html, /class="camera-window" id="guidedLayoutCapture" hidden role="dialog" aria-modal="true"/);
+  assert.match(html, /data-screen-preview/);
+  assert.match(html, /data-camera-empty/);
+  assert.match(capture, /preview\.srcObject = stream/);
+  assert.match(capture, /if \(xmlWindow\) xmlWindow\.hidden = true/);
+  assert.match(capture, /if \(report\) report\.hidden = false/);
+  assert.match(html, /value="manual" checked/);
+  assert.match(html, /value="automatic" disabled/);
 });
 
 test('guided capture offers direct screen sharing and gallery upload fallback', () => {
