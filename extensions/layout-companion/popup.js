@@ -13,7 +13,15 @@ function collectLayoutDomInventory() {
   }
   const limit = 300;
   const selector = 'button,[role="button"],[aria-expanded],iframe,main,[role="main"],[role="region"],section,h1,h2,h3,h4';
-  const elements = [...document.querySelectorAll(selector)].slice(0, limit);
+  const matched = [...document.querySelectorAll(selector)];
+  const isSensitiveAccountControl = element => {
+    if (element.closest('header,nav,[role="banner"],[role="navigation"]')) return true;
+    const label = [element.getAttribute('aria-label'), element.getAttribute('title'),
+      element.innerText || element.textContent || ''].join(' ').toLowerCase();
+    return /\\b(account|conta|profile|perfil|sign out|sair)\\b/.test(label) ||
+      /[\\w.+-]+@[\\w.-]+\\.[a-z]{2,}/i.test(label);
+  };
+  const elements = matched.filter(element => !isSensitiveAccountControl(element)).slice(0, limit);
   const nodes = elements.map((element, index) => {
     const interactive = element.matches('button,[role="button"],[aria-expanded]');
     const heading = /^H[1-4]$/.test(element.tagName);
@@ -43,9 +51,9 @@ function collectLayoutDomInventory() {
       title: document.title
     },
     counts: {
-      totalMatched: document.querySelectorAll(selector).length,
+      totalMatched: matched.length,
       included: nodes.length,
-      truncated: document.querySelectorAll(selector).length > limit
+      truncated: matched.length > limit
     },
     nodes
   };
