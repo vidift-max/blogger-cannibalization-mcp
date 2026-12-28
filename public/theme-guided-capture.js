@@ -660,7 +660,6 @@ function init() {
       video = preview;
       video.muted = true;
       video.playsInline = true;
-      video.srcObject = stream;
       video.hidden = false;
       if (emptyPreview) emptyPreview.hidden = true;
       await video.play();
