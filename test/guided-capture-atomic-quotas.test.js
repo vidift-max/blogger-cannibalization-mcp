@@ -55,7 +55,7 @@ test('central readiness fails closed until reservation migration is present', ()
   assert.match(routes, /guided-captures\/reconcile/);
 });
 
-test('capture instructions work with a phone as well as a tablet', () => {
+test('capture instructions support tablets and notebooks', () => {
   assert.match(theme, /neste dispositivo/);
   assert.match(theme, /@media\(max-height:520px\)[\s\S]*?min-height:44px/);
   assert.match(captureUi, /galeria do dispositivo/);
