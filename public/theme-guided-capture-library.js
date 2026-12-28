@@ -663,6 +663,21 @@ function initCaptureLibrary() {
   centralButton?.addEventListener('click', () => syncLocalToCentral(root, String(window.__selectedBloggerBlogId || ''), centralStatus, centralButton));
   refresh?.addEventListener('click', load);
   root.addEventListener('guided-capture-library:changed', load);
+  window.addEventListener('guided-capture:export-current-run', async event => {
+    const detail = event.detail || {};
+    const blogId = String(detail.blogId || '');
+    const captureRunId = String(detail.captureRunId || '');
+    const button = detail.button;
+    const status = detail.status;
+    if (!blogId || !captureRunId || !button || !status) return;
+    try {
+      const records = await readRunRecords(blogId, captureRunId);
+      const expectedCaptures = records.filter(item => item && item.blob instanceof Blob && item.kind !== 'report');
+      await downloadRunArchive(blogId, captureRunId, expectedCaptures, status, button);
+    } catch (error) {
+      status.textContent = 'Não foi possível preparar o ZIP desta inspeção: ' + error.message + '. Nenhuma captura foi apagada.';
+    }
+  });
   window.addEventListener('blogger:selected-blog-changed', load);
   load();
 }

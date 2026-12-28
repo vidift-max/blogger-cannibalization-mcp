@@ -8,6 +8,13 @@ import { buildEvidenceZip } from '../public/layout-evidence-export.js';
 const html = await readFile(new URL('../public/theme.html', import.meta.url), 'utf8');
 const capture = await readFile(new URL('../public/theme-guided-capture.js', import.meta.url), 'utf8');
 
+test('XML window requires a deliberate Examinar meu tema action after selecting or restoring the XML', () => {
+  assert.match(html, /id="examineTheme" class="button" type="button" disabled>Examinar meu tema/);
+  assert.match(html, /examine\.addEventListener\('click'/);
+  assert.match(html, /examine\.disabled=false/);
+  assert.match(html, /Toque em Examinar meu tema para iniciar/);
+});
+
 test('guided Layout capture is unlocked only after the Blogger XML is validated', () => {
   assert.match(html, /blogger-theme:validated/);
   assert.match(html, /detail:\{xml:source\.value,blogId\}/);
@@ -15,13 +22,33 @@ test('guided Layout capture is unlocked only after the Blogger XML is validated'
   assert.match(capture, /extractBloggerLayoutArchitecture\(xml\)/);
 });
 
-test('capture missions have a hard maximum of six images and explicit user confirmation', () => {
-  assert.match(capture, /MAX_PER_MISSION = 6/);
+test('capture missions allow complementary images without a fixed per-mission count and require explicit confirmation', () => {
+  assert.doesNotMatch(capture, /MAX_PER_MISSION/);
+  assert.doesNotMatch(capture, /pending\.length >= MAX_PER_MISSION/);
   assert.match(html, /data-mission-confirm/);
   assert.match(html, /data-confirm-mission disabled/);
   assert.match(capture, /const ready = Boolean\(confirmBox\.checked && pending\.length && reviewed\)/);
   assert.match(capture, /confirmBox\.addEventListener\('change', updateConfirmAvailability\)/);
   assert.match(capture, /if \(!confirmBox\.checked\) return/);
+});
+
+test('guided capture is a dedicated camera window with a live screen preview and two declared modes', () => {
+  assert.match(html, /class="camera-window" id="guidedLayoutCapture" hidden role="dialog" aria-modal="true"/);
+  assert.match(html, /data-screen-preview/);
+  assert.match(html, /data-camera-empty/);
+  assert.match(html, /class="camera-shutter" type="button" data-take-frame disabled/);
+  assert.match(html, /\.camera-shutter\{position:absolute;left:50%;top:50%/);
+  assert.match(capture, /preview\.srcObject = stream/);
+  assert.match(capture, /if \(xmlWindow\) xmlWindow\.hidden = true/);
+  assert.match(capture, /if \(report\) report\.hidden = false/);
+  assert.match(html, /value="manual" checked/);
+  assert.match(html, /value="automatic" disabled/);
+  assert.match(html, /\.wrap > section:not\(#xml-required\):not\(#guidedLayoutCapture\):not\(#guidedLayoutReport\)\{display:none!important\}/);
+  assert.match(html, /#guidedLayoutReport\{position:fixed;inset:0/);
+  assert.match(html, /id="exportLayoutEvidence"[^>]*hidden>Baixar ZIP das capturas desta inspeção/);
+  assert.match(capture, /guided-capture:export-current-run/);
+  assert.match(capture, /exportReportButton\.hidden = reportCaptures\.length === 0/);
+  assert.match(capture, /document\.body\.style\.overflow = 'hidden'/);
 });
 
 test('guided capture offers direct screen sharing and gallery upload fallback', () => {
@@ -211,7 +238,7 @@ test('architecture fingerprint safely normalizes missing optional XML attributes
 
 test('guided capture explains the platform-only border and Android gallery fallback', async () => {
   assert.match(capture, /borda laranja marca apenas esta plataforma/);
-  assert.match(capture, /não permite desenhar por cima do Blogger em outra aba/);
+  assert.match(capture, /não aparece por cima do Blogger em outra aba/);
   assert.match(capture, /envie uma captura pela galeria/);
 });
 
