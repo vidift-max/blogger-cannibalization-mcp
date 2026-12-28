@@ -45,6 +45,9 @@ test('guided capture is a dedicated camera window with a live screen preview and
   assert.match(html, /value="automatic" disabled/);
   assert.match(html, /\.wrap > section:not\(#xml-required\):not\(#guidedLayoutCapture\):not\(#guidedLayoutReport\)\{display:none!important\}/);
   assert.match(html, /#guidedLayoutReport\{position:fixed;inset:0/);
+  assert.match(html, /id="exportLayoutEvidence"[^>]*hidden>Baixar ZIP das capturas desta inspeção/);
+  assert.match(capture, /guided-capture:export-current-run/);
+  assert.match(capture, /exportReportButton\.hidden = reportCaptures\.length === 0/);
   assert.match(capture, /document\.body\.style\.overflow = 'hidden'/);
 });
 
