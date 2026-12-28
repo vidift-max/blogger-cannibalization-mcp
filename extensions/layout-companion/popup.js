@@ -1,4 +1,4 @@
-import { isAllowedLayoutUrl, safeSnapshotName } from './core.js';
+import { isAllowedLayoutUrl } from './core.js';
 
 const inspectButton = document.getElementById('inspect');
 const downloadButton = document.getElementById('download');
