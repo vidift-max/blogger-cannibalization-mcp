@@ -910,6 +910,14 @@ function init() {
       const csrfCookie = document.cookie.split('; ').find(value => value.startsWith('csrf='));
       const csrf = csrfCookie ? decodeURIComponent(csrfCookie.slice(5)) : '';
       if (!csrf) throw new Error('A sessão segura da plataforma não foi encontrada. Atualize a página e entre novamente.');
+      const readinessResponse = await fetch('/api/editorial/media/guided-captures/readiness', {
+        credentials: 'same-origin',
+        cache: 'no-store'
+      });
+      const readiness = await readinessResponse.json().catch(() => ({}));
+      if (!readinessResponse.ok || !readiness.ready) {
+        throw new Error('A galeria privada ainda não está pronta. Pendências: ' + (readiness.blockers || ['verificação de prontidão indisponível']).join(', ') + '. As capturas locais continuam disponíveis.');
+      }
       if (!serverCaptureRunId) {
         const startResponse = await fetch('/api/editorial/media/guided-captures/runs', {
           method: 'POST',
