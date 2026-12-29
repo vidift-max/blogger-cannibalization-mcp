@@ -17,10 +17,12 @@ Esta é a primeira estrutura executável do aplicativo desktop. Ela contém:
 
 ## Limitações que permanecem abertas
 
-- O provedor de análise visual ainda não está ligado. Confirmar uma área não aprova a missão nem libera a seguinte.
+- O adaptador de análise visual está integrado ao fluxo e usa OpenAI Responses API com saída JSON estruturada. A execução real permanece bloqueada até OPENAI_API_KEY estar configurada; sem a chave, a missão não é aprovada e o app permite retomar a captura. LAYOUT_CAMERA_VISION_MODEL pode substituir o modelo padrão.
+- Cada missão só gera uma chamada de visão por conjunto de imagens; a resposta fica armazenada e só é invalidada quando uma nova captura é enviada. Isso evita repetir cobranças ao reconfirmar sem novas imagens.
+- As capturas são transmitidas à OpenAI API para análise e podem gerar cobrança por uso. A interface informa isso antes de abrir a câmera.
 - Após a confirmação explícita de uma missão, o app envia as imagens à galeria privada por HTTPS usando um token temporário, limitado a um blog/inspeção e válido por 15 minutos. O token fica apenas em memória; as cópias locais permanecem preservadas.
-- As migrations 043 e 044 armazenam as missões temporárias e removem o teto fixo de 30 missões. Enquanto as migrations necessárias não forem aplicadas, a plataforma bloqueia a emissão e mantém a opção local.
-- O retorno automático do aplicativo à terceira janela da plataforma ainda não foi implementado; após a recuperação e confirmação humana das missões no fluxo existente, a plataforma prepara o Resumo.
+- As migrations 043, 044 e 045 armazenam as missões temporárias, removem o teto fixo de 30 missões e persistem os resultados de validação visual. Enquanto as migrations necessárias não forem aplicadas, a plataforma bloqueia a emissão e mantém a opção local.
+- Após a IA aprovar todas as missões, o app fecha automaticamente. A plataforma ainda precisa receber esse estado e abrir diretamente a terceira janela (Resumo); o retorno automático ao Resumo ainda não está concluído.
 - A captura depende de suporte a `getDisplayMedia` no WebView e de autorização do sistema; precisa ser validada em cada desktop suportado. O envio usa um comando nativo Rust/reqwest para evitar depender de cookies do navegador ou permissões CORS do WebView. O atalho externo usa o plugin Opener com escopo limitado a `https://www.blogger.com/**`.
 - A janela flutuante ainda ocupa a área onde aparece. O usuário pode clicar no navegador fora dela; clicar através da própria janela (click-through) ainda não foi implementado.
 - O protocolo de abertura por link está configurado para Android, mas o adaptador Android tablet/MediaProjection ainda não foi criado nem testado.
