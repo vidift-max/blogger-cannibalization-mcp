@@ -37,13 +37,14 @@ test('central screenshots are private objects with tenant and selected-blog owne
   assert.doesNotMatch(migration, /public_url/);
 });
 
-test('server enforces screenshot format, size, dimensions, mission count and account quotas', () => {
+test('server enforces screenshot format, size, dimensions and general account quotas without per-mission cap', () => {
   assert.match(routes, /CAPTURE_MAX_BYTES = 5 \* 1024 \* 1024/);
   assert.match(routes, /CAPTURE_MAX_PER_BLOG = 100/);
   assert.match(routes, /CAPTURE_MAX_BLOG_BYTES = 100 \* 1024 \* 1024/);
   assert.match(routes, /CAPTURE_MAX_USER_BYTES = 500 \* 1024 \* 1024/);
   assert.match(routes, /image\.mimeType !== 'image\/webp'/);
-  assert.match(routes, /missionCount/);
+  assert.doesNotMatch(routes, /missionCount\s*>=\s*6/);
+  assert.doesNotMatch(routes, /GUIDED_CAPTURE_MISSION_LIMIT/);
 });
 
 test('central upload requires explicit user confirmation and preserves local copies', () => {
@@ -102,4 +103,6 @@ test('guided captures have no six-image per-mission ceiling; only the general bl
   assert.match(routes, /CAPTURE_MAX_PER_BLOG = 100/);
   assert.match(routes, /order > CAPTURE_MAX_PER_BLOG/);
   assert.doesNotMatch(routes, /order > 6/);
+  assert.doesNotMatch(routes, /missionCount\s*>=\s*6/);
+  assert.doesNotMatch(routes, /GUIDED_CAPTURE_MISSION_LIMIT/);
 });
