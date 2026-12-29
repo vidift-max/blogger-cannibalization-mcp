@@ -10,6 +10,64 @@ const CAPTURE_UPLOAD_URL: &str =
 const CAPTURE_VALIDATION_URL: &str =
     "https://blogger-cannibalization-ai.onrender.com/api/editorial/media/guided-captures/companion-validation";
 
+const COMPANION_HANDOFF_EXCHANGE_URL: &str =
+    "https://blogger-cannibalization-ai.onrender.com/api/editorial/media/guided-captures/companion-exchange";
+
+#[tauri::command]
+async fn exchange_companion_handoff_code(
+    code: String,
+    blog_id: String,
+    capture_run_id: String,
+    architecture_fingerprint: String,
+) -> Result<String, String> {
+    if !(40..=64).contains(&code.len())
+        || !code.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
+        || blog_id.is_empty()
+        || !blog_id.bytes().all(|byte| byte.is_ascii_digit())
+        || capture_run_id.len() != 36
+        || architecture_fingerprint.len() != 64
+        || !architecture_fingerprint.bytes().all(|byte| byte.is_ascii_hexdigit())
+    {
+        return Err("O código de conexão não passou pela validação local.".into());
+    }
+    let body = serde_json::to_vec(&serde_json::json!({ "code": code }))
+        .map_err(|_| "Não foi possível preparar a troca segura do código.".to_string())?;
+    let response = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(Duration::from_secs(30))
+        .build()
+        .map_err(|_| "Não foi possível iniciar a conexão segura.".to_string())?
+        .post(COMPANION_HANDOFF_EXCHANGE_URL)
+        .header(reqwest::header::CONTENT_TYPE, "application/json")
+        .body(body)
+        .send()
+        .await
+        .map_err(|_| "Não foi possível trocar o código com a plataforma.".to_string())?;
+    let status = response.status();
+    let body = response.text().await
+        .map_err(|_| "A plataforma não devolveu uma resposta legível.".to_string())?;
+    let parsed: Value = serde_json::from_str(&body)
+        .map_err(|_| format!("A plataforma respondeu com HTTP {} sem JSON válido.", status.as_u16()))?;
+    if !status.is_success() {
+        let reason = parsed.get("error").and_then(Value::as_str).unwrap_or("guided_capture_handoff_exchange_failed");
+        return Err(format!("A conexão foi recusada (HTTP {}): {}", status.as_u16(), reason));
+    }
+    if parsed.get("blogId").and_then(Value::as_str) != Some(blog_id.as_str())
+        || parsed.get("captureRunId").and_then(Value::as_str) != Some(capture_run_id.as_str())
+        || parsed.get("architectureFingerprint").and_then(Value::as_str) != Some(architecture_fingerprint.as_str())
+    {
+        return Err("A autorização recebida não corresponde a este blog e inspeção.".into());
+    }
+    let token = parsed.get("token").and_then(Value::as_str)
+        .ok_or_else(|| "A plataforma não devolveu a autorização do aplicativo.".to_string())?;
+    if !(40..=64).contains(&token.len())
+        || !token.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
+    {
+        return Err("A autorização recebida é inválida.".into());
+    }
+    Ok(token.to_string())
+}
+
 #[tauri::command]
 async fn fetch_companion_missions(
     token: String,
@@ -190,7 +248,7 @@ fn main() {
     builder
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_deep_link::init())
-        .invoke_handler(tauri::generate_handler![fetch_companion_missions, upload_companion_capture, validate_companion_mission])
+        .invoke_handler(tauri::generate_handler![exchange_companion_handoff_code, fetch_companion_missions, upload_companion_capture, validate_companion_mission])
         .run(tauri::generate_context!())
         .expect("Não foi possível iniciar a Câmera do Layout");
 }
