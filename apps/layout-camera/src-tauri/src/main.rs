@@ -7,6 +7,8 @@ use std::time::Duration;
 
 const CAPTURE_UPLOAD_URL: &str =
     "https://blogger-cannibalization-ai.onrender.com/api/editorial/media/guided-captures";
+const CAPTURE_VALIDATION_URL: &str =
+    "https://blogger-cannibalization-ai.onrender.com/api/editorial/media/guided-captures/companion-validation";
 
 #[tauri::command]
 async fn fetch_companion_missions(
@@ -137,6 +139,45 @@ async fn upload_companion_capture(
     Ok(parsed)
 }
 
+#[tauri::command]
+async fn validate_companion_mission(
+    token: String,
+    mission_id: String,
+) -> Result<Value, String> {
+    if !(40..=64).contains(&token.len())
+        || !token.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
+        || mission_id.is_empty()
+        || mission_id.len() > 120
+        || !mission_id.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
+    {
+        return Err("A solicitação de validação não passou pela validação local.".into());
+    }
+    let body = serde_json::to_vec(&serde_json::json!({ "missionId": mission_id }))
+        .map_err(|_| "Não foi possível preparar a solicitação de validação.".to_string())?;
+    let response = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(Duration::from_secs(90))
+        .build()
+        .map_err(|_| "Não foi possível iniciar a conexão segura.".to_string())?
+        .post(CAPTURE_VALIDATION_URL)
+        .bearer_auth(token)
+        .header(reqwest::header::CONTENT_TYPE, "application/json")
+        .body(body)
+        .send()
+        .await
+        .map_err(|_| "A validação visual não respondeu. As capturas locais foram preservadas.".to_string())?;
+    let status = response.status();
+    let body = response.text().await
+        .map_err(|_| "A plataforma não devolveu um resultado legível.".to_string())?;
+    let parsed: Value = serde_json::from_str(&body)
+        .map_err(|_| format!("A plataforma respondeu com HTTP {} sem JSON válido.", status.as_u16()))?;
+    if !status.is_success() {
+        let code = parsed.get("error").and_then(Value::as_str).unwrap_or("guided_capture_validation_failed");
+        return Err(format!("A validação visual não foi concluída (HTTP {}): {}", status.as_u16(), code));
+    }
+    Ok(parsed)
+}
+
 fn main() {
     #[cfg(desktop)]
     let builder = tauri::Builder::default().plugin(
@@ -149,7 +190,7 @@ fn main() {
     builder
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_deep_link::init())
-        .invoke_handler(tauri::generate_handler![fetch_companion_missions, upload_companion_capture])
+        .invoke_handler(tauri::generate_handler![fetch_companion_missions, upload_companion_capture, validate_companion_mission])
         .run(tauri::generate_context!())
         .expect("Não foi possível iniciar a Câmera do Layout");
 }
