@@ -9,3 +9,19 @@ export function isValidRemoteControlSnapshot(control) {
 export function canAcceptCaptureGrant({ remoteControlState, handoffReady }) {
   return remoteControlState === 'running' && handoffReady === true;
 }
+
+// Remote control revisions are monotonic. A response with an older revision,
+// or a conflicting state at the same revision, must never overwrite local state.
+export function evaluateRemoteControlSnapshot(control, { lastRevision = -1, currentState = 'running' } = {}) {
+  if (!isValidRemoteControlSnapshot(control) || !Number.isInteger(lastRevision) || lastRevision < -1 ||
+      !['running', 'paused', 'stopped'].includes(currentState)) {
+    return { accepted: false, reason: 'invalid_snapshot' };
+  }
+  const revision = Number(control.revision);
+  if (revision < lastRevision) return { accepted: false, reason: 'stale_revision' };
+  if (revision === lastRevision) {
+    if (control.state !== currentState) return { accepted: false, reason: 'conflicting_revision' };
+    return { accepted: false, unchanged: true, reason: 'unchanged' };
+  }
+  return { accepted: true, revision, previousState: currentState, state: control.state, changed: control.state !== currentState };
+}
