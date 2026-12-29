@@ -58,7 +58,7 @@ Use a Tauri 2 application shell as the candidate shared UI/runtime, with platfor
 5. approved: the validator confirms coverage and readability; only now advance.
 6. Session complete: all missions are approved; hand off to the platform report and close the camera app.
 
-Validation must fail closed. A successful image upload, non-empty file, or user checkbox alone is not proof that a Gadget was fully captured. Until a local, free vision provider is integrated and tested, semantic coverage validation remains unavailable; the app must not claim AI visual approval or advance to the next mission.
+Validation must fail closed. A successful image upload, non-empty file, or user checkbox alone is not proof that a Gadget was fully captured. A free on-device technical preflight may flag dark or nearly uniform screenshots, but semantic coverage validation remains unavailable until a local visual validator is integrated and tested; the app must not claim AI visual approval or advance to the next mission.
 
 The first implementation of the mission state machine is in src/layout-camera-session.js. A legacy OpenAI Responses API adapter remains in src/layout-camera-vision.js for reference, but it is disabled and must not be called by the companion. The companion stops after securely uploading confirmed captures and explicitly reports that free local visual validation is not yet integrated. No paid API call or screenshot transfer to an external AI provider is part of this flow. Migration 045 stores private per-mission validation results for a future approved provider.
 
