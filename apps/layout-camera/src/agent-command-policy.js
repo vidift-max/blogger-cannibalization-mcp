@@ -2,7 +2,7 @@ const ALLOWED_HOST = 'www.blogger.com';
 const ALLOWED_PATHS = [/^\/blog\/layout(?:\/|$)/, /^\/blog\/settings(?:\/|$)/];
 const MAX_SCROLL_PX = 800;
 const ALLOWED_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End', 'Tab', 'Escape']);
-const MUTATION_WORDS = /\b(save|salvar|publish|publicar|delete|excluir|remove|remover|apply|aplicar|submit|enviar|ativar|desativar)\b/i;
+const MUTATION_WORDS = /\b(save|salvar|publish|publicar|delete|excluir|remove|remover|apply|aplicar|submit|enviar|ativar|desativar|edit|editar|update|atualizar|change|alterar|add|adicionar|create|criar|enable|disable|activate|deactivate)\b/i;
 
 function reject(reason) {
   return { ok: false, reason };
