@@ -2,6 +2,7 @@ import './style.css';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { invoke } from '@tauri-apps/api/core';
+import { assessCaptureQuality } from './local-capture-quality.js';
 import {
   createLayoutCameraSession,
   addLayoutMissionCapture,
@@ -458,11 +459,28 @@ async function takeCapture() {
     setStatus('Esta tela não atende ao tamanho mínimo ou a imagem continua acima de 5 MB. A captura não foi contabilizada; ajuste a janela ou o enquadramento e tente novamente.');
     return;
   }
+  let quality;
+  try {
+    const sampleCanvas = document.createElement('canvas');
+    sampleCanvas.width = 64;
+    sampleCanvas.height = 36;
+    const sampleContext = sampleCanvas.getContext('2d', { willReadFrequently: true });
+    sampleContext.drawImage(canvas, 0, 0, sampleCanvas.width, sampleCanvas.height);
+    quality = assessCaptureQuality({
+      width: canvas.width,
+      height: canvas.height,
+      pixels: sampleContext.getImageData(0, 0, sampleCanvas.width, sampleCanvas.height).data,
+      fileSize: blob.size
+    });
+  } catch {
+    quality = { usable: false, warnings: ['pré-análise local indisponível nesta captura'] };
+  }
   const captureId = crypto.randomUUID();
   const metadata = {
     contentType: blob.type || 'image/webp',
     width: canvas.width,
     height: canvas.height,
+    quality,
     createdAt: new Date().toISOString()
   };
   try {
@@ -474,7 +492,9 @@ async function takeCapture() {
       return;
     }
     updateMissionUI();
-    setStatus('Captura salva localmente. Você pode navegar e fazer outras capturas desta mesma área.');
+    setStatus(quality.warnings.length
+      ? 'Captura salva localmente. Atenção: ' + quality.warnings.join(', ') + '. Confira a imagem e, se necessário, capture novamente. A pré-análise não aprova a missão.'
+      : 'Captura salva localmente. Pré-análise técnica sem alertas; isso não confirma cobertura da missão. Você pode continuar capturando esta área.');
   } catch (error) {
     setStatus('Falha ao salvar a captura localmente. A imagem não foi contabilizada.');
     console.error(error);
