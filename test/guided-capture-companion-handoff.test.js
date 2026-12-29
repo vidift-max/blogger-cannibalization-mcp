@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const read = path => readFile(new URL(path, import.meta.url), 'utf8');
+
+test('platform deep link carries a one-time handoff code, never a bearer upload token', async () => {
+  const theme = await read('../public/theme-guided-capture.js');
+  assert.match(theme, /companion-code/);
+  assert.match(theme, /handoffCode: codeResult\.handoffCode/);
+  assert.match(theme, /version: 2/);
+  assert.doesNotMatch(theme, /uploadToken: tokenResult\.token/);
+  assert.doesNotMatch(theme, /companion-token/);
+});
+
+test('handoff code is stored only as a hash and expires after two minutes', async () => {
+  const migration = await read('../db/migrations/043_layout_camera_companion_upload_tokens.sql');
+  const routes = await read('../src/editorial-media-routes.js');
+  assert.match(migration, /handoff_code_hash CHAR\(64\) PRIMARY KEY/);
+  assert.match(migration, /token_hash CHAR\(64\) UNIQUE/);
+  assert.match(migration, /handoff_expires_at TIMESTAMPTZ NOT NULL/);
+  assert.match(migration, /exchanged_at TIMESTAMPTZ/);
+  assert.match(routes, /hashSession\(handoffCode\)/);
+  assert.match(routes, /interval '2 minutes'/);
+  assert.match(routes, /grant\.exchanged_at IS NULL/);
+  assert.match(routes, /grant\.handoff_expires_at>now\(\)/);
+  assert.match(routes, /SET token_hash=\$1, exchanged_at=now\(\)/);
+});
+
+test('native companion redeems the code over HTTPS and checks blog/run binding before using token', async () => {
+  const native = await read('../apps/layout-camera/src-tauri/src/main.rs');
+  const app = await read('../apps/layout-camera/src/main.js');
+  assert.match(native, /exchange_companion_handoff_code/);
+  assert.match(native, /COMPANION_HANDOFF_EXCHANGE_URL/);
+  assert.match(native, /redirect\(reqwest::redirect::Policy::none\(\)\)/);
+  assert.match(native, /parsed\.get\("blogId"\)/);
+  assert.match(native, /parsed\.get\("captureRunId"\)/);
+  assert.match(native, /parsed\.get\("architectureFingerprint"\)/);
+  assert.match(app, /payload\?\.version !== 2/);
+  assert.match(app, /invoke\('exchange_companion_handoff_code'/);
+  assert.match(app, /let handoffReady = false/);
+  assert.doesNotMatch(app, /String\(payload\.uploadToken\)/);
+});
+
+test('the bearer token remains in app memory and is not persisted with handoff metadata', async () => {
+  const app = await read('../apps/layout-camera/src/main.js');
+  const handoffBlock = app.slice(app.indexOf('const nextHandoff ='), app.indexOf('if (session.sessionId', app.indexOf('const nextHandoff =')));
+  assert.doesNotMatch(handoffBlock, /token|authorization/i);
+  assert.match(app, /uploadToken = token/);
+  assert.match(app, /localStorage\.setItem\(HANDOFF_KEY, JSON\.stringify\(handoff\)\)/);
+});
