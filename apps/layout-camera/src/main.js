@@ -307,8 +307,9 @@ async function takeCapture() {
     setStatus('Aguarde a imagem da tela aparecer antes de capturar.');
     return;
   }
-  canvas.width = video.videoWidth;
-  canvas.height = video.videoHeight;
+  const scale = Math.min(1, 1920 / video.videoWidth, 1920 / video.videoHeight);
+  canvas.width = Math.round(video.videoWidth * scale);
+  canvas.height = Math.round(video.videoHeight * scale);
   if (zoom >= 1) {
     const sourceWidth = video.videoWidth / zoom;
     const sourceHeight = video.videoHeight / zoom;
@@ -318,13 +319,20 @@ async function takeCapture() {
   } else {
     context.fillStyle = '#080b10';
     context.fillRect(0, 0, canvas.width, canvas.height);
-    const targetWidth = video.videoWidth * zoom;
-    const targetHeight = video.videoHeight * zoom;
+    const targetWidth = canvas.width * zoom;
+    const targetHeight = canvas.height * zoom;
     context.drawImage(video, (canvas.width - targetWidth) / 2, (canvas.height - targetHeight) / 2, targetWidth, targetHeight);
   }
-  const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', 0.92));
+  let blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', 0.84));
+  if (blob?.size > 5 * 1024 * 1024) {
+    blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', 0.68));
+  }
   if (!blob) {
     setStatus('A imagem não pôde ser criada. Tente novamente.');
+    return;
+  }
+  if (canvas.width < 800 || canvas.height < 450 || blob.size > 5 * 1024 * 1024) {
+    setStatus('Esta tela não atende ao tamanho mínimo ou a imagem continua acima de 5 MB. A captura não foi contabilizada; ajuste a janela ou o enquadramento e tente novamente.');
     return;
   }
   const captureId = crypto.randomUUID();
