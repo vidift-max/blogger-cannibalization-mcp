@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { sanitizeLayoutObservation, layoutObservationLimits } from '../src/layout-companion-observation.js';
 
 function sample(overrides = {}) {
@@ -74,4 +75,27 @@ test('does not retain arbitrary properties or raw element IDs', () => {
   const result = sanitizeLayoutObservation(value);
   assert.equal(JSON.stringify(result).includes('should not persist'), false);
   assert.equal(JSON.stringify(result).includes('private-blog-id'), false);
+});
+
+
+test('authenticated observation endpoint revalidates run scope and bounds per-run storage', () => {
+  const source = readFileSync(new URL('../src/editorial-media-routes.js', import.meta.url), 'utf8');
+  const routeStart = source.indexOf("editorialMediaRouter.post('/guided-captures/companion-observation'");
+  const routeEnd = source.indexOf("editorialMediaRouter.get('/guided-captures/companion-missions'", routeStart);
+  assert.ok(routeStart >= 0 && routeEnd > routeStart);
+  const route = source.slice(routeStart, routeEnd);
+  assert.match(route, /authenticateGuidedCaptureToken/);
+  assert.match(route, /architecture_fingerprint=\$4/);
+  assert.match(route, /status='active'/);
+  assert.match(route, /pg_advisory_xact_lock/);
+  assert.match(route, /total >= 120/);
+  assert.match(route, /guided_layout_capture_observations/);
+  assert.match(route, /sanitizeLayoutObservation\(req\.body\)/);
+});
+
+test('observation migration ties stored evidence to the owning blog and capture run', () => {
+  const migration = readFileSync(new URL('../db/migrations/048_layout_companion_observations.sql', import.meta.url), 'utf8');
+  assert.match(migration, /FOREIGN KEY \(blog_id,user_id\) REFERENCES blogs\(id,user_id\)/);
+  assert.match(migration, /FOREIGN KEY \(capture_run_id,user_id,blog_id\)/);
+  assert.match(migration, /jsonb_typeof\(observation\) = 'object'/);
 });
