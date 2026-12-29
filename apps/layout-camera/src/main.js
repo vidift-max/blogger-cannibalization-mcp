@@ -6,6 +6,7 @@ import {
   createLayoutCameraSession,
   addLayoutMissionCapture,
   confirmLayoutMissionCaptures,
+  applyLayoutMissionValidation,
   getLayoutCameraSessionProgress
 } from '../../../src/layout-camera-session.js';
 
@@ -275,10 +276,14 @@ function setStatus(message) {
 
 function updateMissionUI() {
   const mission = currentMission();
-  if (mission) $('mission-prompt').textContent = handoffReady ? mission.instruction : 'Aguardando as missões reais enviadas pela plataforma.';
+  if (mission) {
+    $('mission-prompt').textContent = handoffReady ? mission.instruction : 'Aguardando as missões reais enviadas pela plataforma.';
+  } else if (session.status === 'complete') {
+    $('mission-prompt').textContent = 'Todas as áreas foram capturadas e aprovadas pela validação visual.';
+  }
   const progress = getLayoutCameraSessionProgress(session);
   $('capture-count').textContent = progress.currentCaptureCount + (progress.currentCaptureCount === 1 ? ' captura' : ' capturas');
-  $('confirm-area').disabled = !handoffReady || !progress.currentCaptureCount;
+  $('confirm-area').disabled = !handoffReady || !mission || !progress.currentCaptureCount || progress.awaitingValidation;
 }
 
 async function startCapture() {
@@ -398,28 +403,62 @@ async function openBlogger() {
 }
 
 async function confirmArea() {
+  const mission = currentMission();
+  if (!mission) return;
   try {
-    session = confirmLayoutMissionCaptures(session, currentMission().id);
+    session = confirmLayoutMissionCaptures(session, mission.id);
     if (!persistSession()) {
       setStatus('A confirmação não pôde ser salva. As imagens permanecem no dispositivo; libere espaço e confirme novamente.');
       return;
     }
     setStatus('Capturas confirmadas. Enviando cópias à galeria privada da plataforma…');
-    const mission = currentMission();
     const sent = await uploadMissionCaptures(mission);
-    if (sent) setStatus('Capturas preservadas e enviadas à galeria privada. A análise visual ainda não está conectada; esta missão permanece aberta e nenhuma próxima etapa será liberada.');
+    if (!sent) return;
+    setStatus('Capturas enviadas. A IA está examinando cobertura, enquadramento e legibilidade…');
+    const response = await invoke('validate_companion_mission', {
+      token: uploadToken,
+      missionId: mission.id
+    });
+    const validation = response?.validation;
+    session = applyLayoutMissionValidation(session, mission.id, {
+      ...validation,
+      feedback: validation?.summary || ''
+    });
+    if (!persistSession()) {
+      setStatus('A validação foi recebida, mas o progresso não pôde ser salvo localmente. As imagens continuam preservadas; não feche o aplicativo.');
+      return;
+    }
+    updateMissionUI();
+    if (!validation?.passed) {
+      const missing = Array.isArray(validation?.missingAreas) ? validation.missingAreas.join(' • ') : '';
+      setStatus((validation?.summary || 'A captura ainda não cobre toda a área solicitada.') +
+        (missing ? ' Falta registrar: ' + missing : ' Faça capturas complementares e confirme novamente.'));
+      return;
+    }
+    if (session.status === 'complete') {
+      setStatus('Todas as áreas foram aprovadas. Fechando a câmera e devolvendo o foco à plataforma…');
+      await closeApp({ automatic: true });
+      return;
+    }
+    setStatus('Área aprovada pela validação visual. A próxima missão está liberada.');
   } catch (error) {
-    setStatus(error.message);
+    const message = String(error?.message || error);
+    if (message.includes('guided_capture_vision_not_configured')) {
+      setStatus('As capturas foram preservadas, mas a chave do serviço de visão ainda não está configurada. Esta missão não foi aprovada e nenhuma próxima etapa foi liberada.');
+    } else {
+      setStatus('A validação não foi concluída: ' + message + '. As capturas locais foram preservadas; a missão continua aberta.');
+    }
+    updateMissionUI();
   }
 }
 
-async function closeApp() {
+async function closeApp({ automatic = false } = {}) {
   const hasImages = session.missions.some(mission => mission.captures.length > 0);
   if (hasImages && !persistSession()) return;
   const message = hasImages
     ? 'As capturas e o progresso foram salvos neste dispositivo. Deseja fechar o aplicativo?'
     : 'Deseja fechar o aplicativo de câmera?';
-  if (!window.confirm(message)) return;
+  if (!automatic && !window.confirm(message)) return;
   stopCapture();
   try {
     await getCurrentWindow().close();
