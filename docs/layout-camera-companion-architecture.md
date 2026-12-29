@@ -58,9 +58,9 @@ Use a Tauri 2 application shell as the candidate shared UI/runtime, with platfor
 5. approved: the validator confirms coverage and readability; only now advance.
 6. Session complete: all missions are approved; hand off to the platform report and close the camera app.
 
-Validation must fail closed. A successful image upload, non-empty file, or user checkbox alone is not proof that a Gadget was fully captured. Until an authorized vision provider is configured and tested, semantic coverage validation remains unavailable; technical checks must be labelled as technical checks and the app must not claim AI visual approval.
+Validation must fail closed. A successful image upload, non-empty file, or user checkbox alone is not proof that a Gadget was fully captured. Until a local, free vision provider is integrated and tested, semantic coverage validation remains unavailable; the app must not claim AI visual approval or advance to the next mission.
 
-The first implementation of this state machine is in src/layout-camera-session.js. The OpenAI Responses API adapter is in src/layout-camera-vision.js and uses strict JSON Schema output. It sends the full mission image set as WebP data URLs, requires a per-image assessment, caches a mission result until new evidence is uploaded, and fails closed on provider errors, refusals, incomplete responses, unreadable images, or missing coverage. The adapter requires OPENAI_API_KEY; The default is the lower-cost image-capable gpt-6-luna model; LAYOUT_CAMERA_VISION_MODEL can override it. Migration 045 stores private per-mission validation results. API calls can incur usage charges, and screenshots are transmitted to OpenAI for analysis only after the user confirms the mission and the provider key is configured. Tests use mocked HTTP responses and do not make paid API calls.
+The first implementation of the mission state machine is in src/layout-camera-session.js. A legacy OpenAI Responses API adapter remains in src/layout-camera-vision.js for reference, but it is disabled and must not be called by the companion. The companion stops after securely uploading confirmed captures and explicitly reports that free local visual validation is not yet integrated. No paid API call or screenshot transfer to an external AI provider is part of this flow. Migration 045 stores private per-mission validation results for a future approved provider.
 
 ## Release gates
 
@@ -75,7 +75,7 @@ The first implementation of this state machine is in src/layout-camera-session.j
 - Automatic Gadget interaction stays disabled until DOM selectors, state changes, safe stop behavior, and capture sequencing are tested against a real Blogger test blog.
 - No production deployment, Blogger write, database migration, or merge is part of this branch.
 
-## Platform references
+## Agent contract\n\nThe dedicated scope, generated mission prompt, proposed MCP command set, command safety limits, and implementation gates are specified in [docs/layout-inspection-agent.md](./layout-inspection-agent.md). The agent runtime and browser-control bridge are not implemented yet.\n\n## Platform references
 
 - Tauri window always-on-top API: https://v2.tauri.app/reference/javascript/api/namespacewebviewwindow/
 - Tauri mobile plugin development and permissions: https://v2.tauri.app/develop/plugins/develop-mobile/
