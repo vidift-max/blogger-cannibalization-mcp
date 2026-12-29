@@ -17,6 +17,9 @@ Esta é a primeira estrutura executável do aplicativo desktop. Ela contém:
 - visor com moldura, instrução sequencial, zoom e botão de captura estática;
 - modo manual disponível; modo automático desabilitado;
 - gravação local das imagens em IndexedDB e progresso da missão em armazenamento local;
+- proteção do botão X nativo: solicita confirmação antes de fechar e preserva imagens/progresso;
+- ao minimizar, encerra o compartilhamento de tela e exige nova autorização ao retornar;
+- recuperação de imagens salvas no IndexedDB caso o processo tenha sido interrompido antes de gravar o progresso da missão; a recuperação só associa arquivos da mesma sessão e missão, sem apagar capturas.
 - confirmação do usuário separada da validação.
 
 ## Pré-análise local gratuita
@@ -34,7 +37,7 @@ Essa verificação **não reconhece Gadgets, não interpreta o conteúdo do Blog
 - A captura depende de suporte a `getDisplayMedia` no WebView e de autorização do sistema; precisa ser validada em cada desktop suportado. O envio usa um comando nativo Rust/reqwest para evitar depender de cookies do navegador ou permissões CORS do WebView. O atalho externo usa o plugin Opener com escopo limitado a `https://www.blogger.com/**`.
 - A janela flutuante ainda ocupa a área onde aparece. O usuário pode clicar no navegador fora dela; clicar através da própria janela (click-through) ainda não foi implementado.
 - O protocolo de abertura por link está configurado para Android, mas o adaptador Android tablet/MediaProjection ainda não foi criado nem testado.
-- Fechar o app preserva os arquivos e o estado no armazenamento local deste WebView, mas recuperação real precisa ser testada no pacote nativo.
+- O fechamento pelo botão X do sistema agora passa por confirmação e o app tenta preservar arquivos/estado; a recuperação real de encerramento, queda do processo e reinicialização ainda precisa ser testada no pacote nativo.
 
 ## Desenvolvimento
 
