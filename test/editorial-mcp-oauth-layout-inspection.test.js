@@ -30,3 +30,29 @@ test('Layout companion status is documented as status-only and cannot mutate Blo
   assert.match(tool, /Returns only the latest active capture run/);
   assert.match(tool, /It cannot start browser actions or change Blogger content/);
 });
+
+
+test('MCP exposes only separately scoped pause, resume and stop controls for the companion session', async () => {
+  const server = await readFile(new URL('../src/editorial-mcp-oauth-server.js', import.meta.url), 'utf8');
+  for (const [name, state] of [
+    ['pause_selected_blog_layout_inspection', 'paused'],
+    ['resume_selected_blog_layout_inspection', 'running'],
+    ['stop_selected_blog_layout_inspection', 'stopped']
+  ]) {
+    const start = server.indexOf("server.registerTool('" + name + "'");
+    assert.ok(start >= 0, name + ' must be registered');
+    const end = server.indexOf("\\n  server.registerTool('", start + 1);
+    const tool = server.slice(start, end < 0 ? server.length : end);
+    assert.match(tool, /requireScope\\(auth,'editorial:layout:control'\\)/);
+    assert.match(tool, new RegExp("setSelectedBlogLayoutInspectionControl\\('" + state + "'\\)"));
+    assert.match(tool, /Does not interact with or modify Blogger content/);
+  }
+  const helperStart = server.indexOf('async function setSelectedBlogLayoutInspectionControl');
+  const helperEnd = server.indexOf("server.registerTool('pause_selected_blog_layout_inspection'", helperStart);
+  const helper = server.slice(helperStart, helperEnd);
+  assert.match(helper, /await loadSelectedBlog\\(auth\\)/);
+  assert.match(helper, /JOIN editorial_selected_blogs/);
+  assert.match(helper, /r\\.status='active'/);
+  assert.match(helper, /state <> 'stopped'/);
+  assert.doesNotMatch(helper, /UPDATE\\s+(?:blogs|posts|pages)|publish|delete/i);
+});
