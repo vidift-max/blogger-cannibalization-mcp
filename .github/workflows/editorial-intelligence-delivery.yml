@@ -1,6 +1,23 @@
 name: Validate Editorial Intelligence Delivery
 
 on:
+  push:
+    branches:
+      - feat/editorial-intelligence-delivery-v2
+    paths:
+      - "src/editorial-intelligence.js"
+      - "src/editorial-script-inventory.js"
+      - "src/editorial-mcp-oauth-*.js"
+      - "src/chatgpt-editorial.js"
+      - "src/claude-editorial.js"
+      - "src/routes.js"
+      - "public/editorial-create.*"
+      - "db/migrations/047_editorial_intelligence_knowledge.sql"
+      - "test/editorial-intelligence*.test.js"
+      - "test/editorial-script-inventory.test.js"
+      - "test/editorial-mcp-oauth-*.test.js"
+      - "package.json"
+      - "package-lock.json"
   pull_request:
     branches:
       - feat/layout-camera-companion-app
