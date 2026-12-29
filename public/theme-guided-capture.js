@@ -952,7 +952,7 @@ function init() {
       const missionPayload = missions.map(mission => ({
         id: mission.id,
         title: mission.title,
-        instruction: textInstructions(mission, categorySelect?.value || '', architecture).join(' ').slice(0, 1800)
+        instruction: textInstructions(mission, categorySelect?.value || '', architecture).join(' ')
       }));
       const tokenResponse = await fetch('/api/editorial/media/guided-captures/companion-token', {
         method: 'POST',
