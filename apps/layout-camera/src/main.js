@@ -570,7 +570,7 @@ async function closeApp({ automatic = false } = {}) {
   if (closeRequestInFlight) return;
   closeRequestInFlight = true;
   const hasImages = session.missions.some(mission => mission.captures.length > 0);
-  if (hasImages && !persistSession()) return;
+  if (hasImages && !persistSession()) { closeRequestInFlight = false; return; }
   const message = hasImages
     ? 'As capturas e o progresso foram salvos neste dispositivo. Deseja fechar o aplicativo?'
     : 'Deseja fechar o aplicativo de câmera?';
