@@ -48,10 +48,10 @@ export function validateInspectionCommand(command, context = {}) {
   if (command.type === 'click' || command.type === 'open_panel' || command.type === 'close_panel') {
     const target = command.target;
     if (!validTarget(target)) return reject('invalid_target');
-    if (looksLikeMutationTarget(target)) return reject('mutation_control_blocked');
     if (command.type === 'click' && target.source === 'visual' && target.width * target.height > target.viewportWidth * target.viewportHeight * 0.2) {
       return reject('visual_target_too_broad');
     }
+    if (looksLikeMutationTarget(target)) return reject('mutation_control_blocked');
     return { ok: true, command: { type: command.type, target: { ...target } } };
   }
 
