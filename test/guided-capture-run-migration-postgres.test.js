@@ -105,7 +105,7 @@ test('migrations 041-043 isolate capture runs, remove the six-image ceiling and 
       [tokenHash]
     );
     assert.equal(tokenRow.rowCount, 1);
-    assert.equal(tokenRow.rows[0].blog_id, 12);
+    assert.equal(String(tokenRow.rows[0].blog_id), '12');
     assert.equal(tokenRow.rows[0].capture_run_id, runA);
 
     await client.query(
