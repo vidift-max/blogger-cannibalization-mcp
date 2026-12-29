@@ -258,7 +258,6 @@ function updateMissionUI() {
   const progress = getLayoutCameraSessionProgress(session);
   $('capture-count').textContent = progress.currentCaptureCount + (progress.currentCaptureCount === 1 ? ' captura' : ' capturas');
   $('confirm-area').disabled = !handoffReady || !progress.currentCaptureCount;
-  persistSession();
 }
 
 async function startCapture() {
@@ -349,7 +348,10 @@ async function takeCapture() {
     await persistImage(captureId, blob, metadata);
     session = addLayoutMissionCapture(session, currentMission().id, { captureId, ...metadata });
     captures.push({ captureId, blob, metadata });
-    persistSession();
+    if (!persistSession()) {
+      setStatus('A imagem foi salva localmente, mas o progresso da missão não foi confirmado. Não feche o aplicativo; tente novamente após liberar espaço.');
+      return;
+    }
     updateMissionUI();
     setStatus('Captura salva localmente. Você pode navegar e fazer outras capturas desta mesma área.');
   } catch (error) {
@@ -377,7 +379,10 @@ async function openBlogger() {
 async function confirmArea() {
   try {
     session = confirmLayoutMissionCaptures(session, currentMission().id);
-    persistSession();
+    if (!persistSession()) {
+      setStatus('A confirmação não pôde ser salva. As imagens permanecem no dispositivo; libere espaço e confirme novamente.');
+      return;
+    }
     setStatus('Capturas confirmadas. Enviando cópias à galeria privada da plataforma…');
     const mission = currentMission();
     const sent = await uploadMissionCaptures(mission);
