@@ -93,7 +93,7 @@ small{display:block;color:#667085;margin-top:14px;line-height:1.5}.scope{padding
 <input type="hidden" name="_csrf" id="csrfToken">
 <label for="blog_id">Blogger que poderá ser consultado</label>
 <select id="blog_id" name="blog_id" required>${options || '<option value="">Selecione primeiro um Blogger na Central Editorial</option>'}</select>
-<div class="scope"><strong>Permissões solicitadas</strong><p>Leitura do catálogo, sincronização e métricas de desempenho do blog autorizado (Search Console e GA4 quando conectados). Não permite publicar, editar, excluir ou alterar configurações do Blogger.</p></div>
+<div class="scope"><strong>Permissões solicitadas</strong><p>Leitura do catálogo, sincronização e métricas de desempenho do blog autorizado (Search Console e GA4 quando conectados). Não permite publicar, editar, excluir ou alterar configurações do Blogger.</p>${String(pending.scope || '').split(/\\s+/).includes('editorial:layout:control') ? '<p>Também permite PAUSAR, RETOMAR e PARAR a sessão do aplicativo Câmera do Layout. Esse controle não clica, digita nem altera o Blogger.</p>' : ''}</div>
 <button type="submit" ${blogs.rows.length && selectedBlogId ? '' : 'disabled'}>Aprovar conexão</button>
 <small>A autorização expira se não for concluída em 10 minutos. Você poderá revogar a conexão nas configurações da aplicação.</small>
 </form></main><script>
