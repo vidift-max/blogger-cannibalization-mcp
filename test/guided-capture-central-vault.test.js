@@ -128,3 +128,20 @@ test('companion vision validation is token-scoped, mission-bound, cached until n
   assert.match(migration, /CHECK \(status IN \('approved', 'needs_more_captures'\)\)/);
 });
 
+
+
+test('companion vision validation is token-scoped, mission-bound, cached until new evidence, and fail-closed without a key', async () => {
+  const migration = await readFile(new URL('../db/migrations/045_layout_camera_vision_validations.sql', import.meta.url), 'utf8');
+  assert.match(routes, /import \{ validateLayoutMissionCaptures \} from '\.\/layout-camera-vision\.js'/);
+  assert.match(routes, /post\('\/guided-captures\/companion-validation', authenticateGuidedCaptureToken/);
+  assert.match(routes, /process\.env\.OPENAI_API_KEY/);
+  assert.match(routes, /guided_capture_vision_not_configured/);
+  assert.match(routes, /guided_layout_capture_mission_validations/);
+  assert.match(routes, /cached\.rowCount/);
+  assert.match(routes, /DELETE FROM guided_layout_capture_mission_validations/);
+  assert.match(routes, /validation\.passed \? 'approved' : 'needs_more_captures'/);
+  assert.match(routes, /jsonb_array_length\(\$4::jsonb\)/);
+  assert.match(migration, /FOREIGN KEY \(capture_run_id, user_id, blog_id\)/);
+  assert.match(migration, /CHECK \(status IN \('approved', 'needs_more_captures'\)\)/);
+});
+
