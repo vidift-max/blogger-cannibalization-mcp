@@ -60,7 +60,7 @@ function makeMissions(architecture) {
     const sections = groups.get(role) || [];
     if (sections.length) missions.push({ id: role, role, title: roleLabels[role], sections });
   }
-  return missions.slice(0, 30);
+  return missions;
 }
 
 function openDb() {
