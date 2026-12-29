@@ -2,6 +2,7 @@
 
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
         .run(tauri::generate_context!())
         .expect("Não foi possível iniciar a Câmera do Layout");
 }
