@@ -722,56 +722,9 @@ function init() {
     await addImage(blob);
   };
   const confirmMission = async () => {
-    if (!confirmBox.checked) return;
-    const missionForReview = missions[missionIndex];
-    const expectedForReview = visualEvidenceItemsForMission(missionForReview);
-    const reviewComplete = expectedForReview.length
-      ? isVisualEvidenceComplete(missionForReview, evidenceByMission[missionForReview.id] || {})
-      : Boolean(visualEvidence?.querySelector('[data-empty-area-review]')?.checked);
-    if (!reviewComplete) { setStatus('Antes de confirmar, marque o resultado visual de cada seção ou Gadget listado.'); return; }
-    if (!pending.length) { setStatus('Faça pelo menos uma captura antes de confirmar esta missão.'); return; }
-    confirmButton.disabled = true;
-    confirmButton.textContent = 'Verificando capturas…';
-    try {
-      const mission = missions[missionIndex];
-      const missionEvidence = evidenceByMission[mission.id] || {};
-      for (const item of pending) {
-        await persistCapture({
-          ...item,
-          url: undefined,
-          architectureFingerprint: architectureKey,
-          captureRunId,
-          evidence: missionEvidence,
-          missionNextIndex: missionIndex + 1
-        });
-        seenDigests.add(item.digest);
-      }
-      const completedMissionIds = missions.slice(0, missionIndex + 1).map(item => item.id);
-      await persistCapture({
-        id: 'progress:' + blogId + ':' + captureRunId,
-        kind: 'progress',
-        blogId,
-        captureRunId,
-        architectureKey,
-        completedMissionIds,
-        evidenceByMission,
-        nextIndex: missionIndex + 1,
-        updatedAt: new Date().toISOString()
-      });
-      missionSuccess.hidden = false;
-      missionSuccess.textContent = '✓ Missão cumprida: ' + mission.title + '.';
-      setStatus('Capturas registradas. Resolução, formato, tamanho e duplicatas foram verificados. A cobertura visual completa ainda depende da conferência do conteúdo da imagem.');
-      pending.forEach(item => URL.revokeObjectURL(item.url));
-      pending = [];
-      missionIndex++;
-      confirmButton.textContent = 'Confirmar missão';
-      if (missionIndex < missions.length) renderMission();
-      else finishMissions();
-    } catch (error) {
-      confirmButton.disabled = false;
-      confirmButton.textContent = 'Confirmar missão';
-      setStatus('Não foi possível guardar as capturas: ' + error.message + '. Elas continuam nesta etapa; tente confirmar novamente.');
-    }
+    // The in-page camera is intentionally retired. A user confirmation here must never
+    // mark a mission complete, persist a nextIndex, or release another mission.
+    setStatus('A captura nesta página foi desativada. Use o aplicativo independente de câmera na etapa do tema.');
   };
   const finishMissions = async () => {
     stopStream();
