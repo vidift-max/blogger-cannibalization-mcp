@@ -95,12 +95,11 @@ test('central mission completion requires non-empty visual evidence and a matchi
 });
 
 
-test('guided capture reports whether restored progress came from this browser or the private central gallery', () => {
-  assert.match(capture, /recoveredLocalProgress/);
-  assert.match(capture, /recoveredCentralProgress/);
-  assert.match(capture, /Progresso recuperado da galeria central privada/);
-  assert.match(capture, /Progresso recuperado deste navegador/);
-  assert.match(capture, /Arquivo do tema analisado:[\s\S]*recoveryNote/);
+test('platform resume imports private images but never trusts legacy manual progress as AI approval', () => {
+  assert.match(capture, /readApprovedCaptures\(blogId, captureRunId\)/);
+  assert.match(capture, /Ignore legacy manual progress/);
+  assert.doesNotMatch(capture, /recoveredLocalProgress|recoveredCentralProgress/);
+  assert.doesNotMatch(capture, /missionIndex = Math\.max/);
 });
 
 
