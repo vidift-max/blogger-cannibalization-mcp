@@ -69,6 +69,18 @@ test('isolated preview declares viewport and responsive overflow protections', a
 });
 
 
+test('article and page creation exposes the two intelligence modes and passes the choice to both assistants', async () => {
+  const html = await readFile(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
+  const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  assert.match(html, /name="intelligenceMode" value="advanced"/);
+  assert.match(html, /name="intelligenceMode" value="standard" checked/);
+  assert.match(html, /Inteligência superior/);
+  assert.match(html, /Inteligência normal/);
+  assert.match(script, /intelligenceMode: document\.querySelector\('input\[name="intelligenceMode"\]:checked'\)/);
+  assert.match(script, /get_selected_blog_intelligence|intelligenceMode/);
+  assert.match(script, /O modo de inteligência mudou/);
+});
+
 test('HTML model extraction is automatic and no manual CSS, JavaScript or design-token boxes remain', async () => {
   const html = await readFile(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
   const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
@@ -78,7 +90,7 @@ test('HTML model extraction is automatic and no manual CSS, JavaScript or design
   assert.doesNotMatch(html, /Onde reutilizar esta arquitetura|<select id="htmlArchitectureType"/);
   assert.match(html, /Extrair estrutura automaticamente/);
   assert.match(html, /Salvar estrutura extraída/);
-  assert.match(html, /economizar tokens no Claude, ChatGPT ou outra IA/i);
+  assert.match(html, /economizar tokens no ChatGPT e no Claude/i);
   for (const id of ['globalCss','globalJs','globalDesignTokens','saveGlobalAssets','globalAssetLibrary']) {
     assert.doesNotMatch(html, new RegExp(id));
   }

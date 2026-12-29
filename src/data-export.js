@@ -46,6 +46,8 @@ const EXCLUDED_EXPORT_TABLES = new Set([
   'editorial_mcp_access_tokens', 'editorial_mcp_refresh_tokens',
   'editorial_mcp_authorization_codes', 'editorial_mcp_authorization_requests',
   'editorial_mcp_clients', 'oauth_pending_states',
+  // Global anonymized platform knowledge is reserved for platform-level administrative backup and is never included in tenant exports.
+  'editorial_intelligence_knowledge',
   // Capture reservations and remote control state are transient operational records, not restorable user content.
   'guided_layout_capture_reservations', 'guided_layout_capture_companion_controls'
 ]);
@@ -76,6 +78,7 @@ const EXPORT_QUERIES = {
   editorial_draft_versions: 'SELECT * FROM editorial_draft_versions WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
   editorial_drafts: 'SELECT * FROM editorial_drafts WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
   editorial_html_architecture_versions: 'SELECT * FROM editorial_html_architecture_versions WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
+  editorial_intelligence_delivery_events: 'SELECT * FROM editorial_intelligence_delivery_events WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
   editorial_issue_states: 'SELECT * FROM editorial_issue_states WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
   editorial_mcp_user_settings: 'SELECT * FROM editorial_mcp_user_settings WHERE user_id=$1 ORDER BY user_id LIMIT $2 OFFSET $3',
   editorial_media_assets: 'SELECT * FROM editorial_media_assets WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',

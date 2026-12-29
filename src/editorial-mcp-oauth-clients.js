@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { isExactRegisteredRedirectUri } from './editorial-mcp-oauth-primitives.js';
+import { isExactRegisteredRedirectUri, isAllowedEditorialMcpRedirectUri } from './editorial-mcp-oauth-primitives.js';
 
 const ALLOWED_GRANTS = new Set(['authorization_code', 'refresh_token']);
 const ALLOWED_RESPONSES = new Set(['code']);
@@ -20,7 +20,7 @@ function validateClientMetadata(client) {
     throw new Error('invalid_redirect_uris');
   }
   for (const uri of client.redirect_uris) {
-    if (!isExactRegisteredRedirectUri(uri, [uri])) {
+    if (!isExactRegisteredRedirectUri(uri, [uri]) || !isAllowedEditorialMcpRedirectUri(uri)) {
       throw new Error('invalid_redirect_uri');
     }
   }

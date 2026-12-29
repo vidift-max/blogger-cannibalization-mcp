@@ -26,6 +26,17 @@
     if ($('htmlArchitectureType')) $('htmlArchitectureType').value = $('contentType').value === 'page' ? 'page' : 'article';
     if (typeof invalidateArchitectureAnalysis === 'function') invalidateArchitectureAnalysis();
   });
+  $('intelligenceModeOptions')?.addEventListener('change', () => {
+    const mode = document.querySelector('input[name="intelligenceMode"]:checked')?.value || 'standard';
+    if ($('intelligenceModeStatus')) $('intelligenceModeStatus').textContent = mode === 'advanced'
+      ? 'Inteligência superior selecionada. O ChatGPT deverá verificar o catálogo, o tema, os scripts existentes e as evidências do AdSense antes de propor recursos especiais.'
+      : 'Inteligência normal selecionada. A criação mantém SEO e verificações básicas, sem acrescentar scripts especiais por iniciativa própria.';
+    if ($('chatgptPrompt')) $('chatgptPrompt').value = '';
+    if ($('claudePrompt')) $('claudePrompt').value = '';
+    updateCombinedPromptCopyState();
+    if ($('chatgptPromptStatus')) $('chatgptPromptStatus').textContent = 'O modo de inteligência mudou. Prepare novamente os prompts para aplicar a nova escolha.';
+    if ($('packageStatus')) $('packageStatus').textContent = 'O modo de inteligência mudou. Gere novamente o briefing para aplicar a nova escolha.';
+  });
   async function showEditorialMcpLinkWhenReady() {
     const container = $('editorialMcpLink');
     if (!container) return;
@@ -465,7 +476,9 @@
         category: $('researchCategory').value,
         researchContentType: $('researchContentType').value,
         market: $('researchMarket').value,
-        extraInstructions: $('researchExtra').value
+        extraInstructions: $('researchExtra').value,
+        intelligenceMode: document.querySelector('input[name="intelligenceMode"]:checked')?.value || 'standard',
+        editorialContentType: $('contentType').value
       });
       $('chatgptPrompt').value = data.prompt_for_chatgpt;
       updateCombinedPromptCopyState();
@@ -560,7 +573,8 @@
       const data = await api('/editorial/claude-package', {
         topic, contentType: $('contentType').value,
         blogId: selectedBlogId,
-        sources, researchContext
+        sources, researchContext,
+        intelligenceMode: document.querySelector('input[name="intelligenceMode"]:checked')?.value || 'standard'
       });
       const pkg = data.package;
       $('claudePrompt').value = pkg.prompt_for_claude;
