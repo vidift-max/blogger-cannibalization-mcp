@@ -20,7 +20,7 @@ const HANDOFF_KEY = 'blogger-layout-camera-handoff-v1';
 
 let session = restoreSession();
 let handoff = restoreHandoff();
-let handoffReady = Boolean(handoff && session.missions?.[0]?.id !== 'waiting-for-platform');
+let handoffReady = false; // Restored metadata never restores the bearer token; require a fresh one-time code.
 let uploadToken = '';
 let stream = null;
 let capturePaused = false;
@@ -80,14 +80,20 @@ async function applyHandoffUrl(rawUrl) {
   if (parsedUrl.protocol !== 'blogger-layout-camera:' || parsedUrl.hostname !== 'start') return false;
   try {
     const payload = decodeHandoffPayload(parsedUrl.searchParams.get('payload') || '');
-    if (payload?.version !== 1 || !/^[A-Za-z0-9_-]{40,64}$/.test(String(payload.uploadToken || '')) || !/^[0-9a-f-]{36}$/i.test(String(payload.sessionId)) ||
-        !/^[1-9]\d*$/.test(String(payload.blogId)) ||
+    if (payload?.version !== 2 || !/^[A-Za-z0-9_-]{40,64}$/.test(String(payload.handoffCode || '')) || !/^[0-9a-f-]{36}$/i.test(String(payload.sessionId)) ||
+        !/^[1-9]\\d*$/.test(String(payload.blogId)) ||
         !/^[0-9a-f-]{36}$/i.test(String(payload.serverCaptureRunId)) ||
         !/^[a-f0-9]{64}$/.test(String(payload.architectureFingerprint))) {
       throw new Error('Os dados recebidos da plataforma não passaram pela conferência de formato.');
     }
+    const token = await invoke('exchange_companion_handoff_code', {
+      code: String(payload.handoffCode),
+      blogId: String(payload.blogId),
+      captureRunId: String(payload.serverCaptureRunId),
+      architectureFingerprint: String(payload.architectureFingerprint)
+    });
     const missionResult = await invoke('fetch_companion_missions', {
-      token: String(payload.uploadToken),
+      token,
       blogId: String(payload.blogId),
       captureRunId: String(payload.serverCaptureRunId),
       architectureFingerprint: String(payload.architectureFingerprint)
@@ -127,7 +133,7 @@ async function applyHandoffUrl(rawUrl) {
       session = refreshed;
     }
     handoff = nextHandoff;
-    uploadToken = String(payload.uploadToken);
+    uploadToken = token;
     handoffReady = true;
     localStorage.setItem(HANDOFF_KEY, JSON.stringify(handoff));
     if (!persistSession()) {
