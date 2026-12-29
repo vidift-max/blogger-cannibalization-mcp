@@ -369,8 +369,8 @@ async function confirmArea() {
     persistSession();
     setStatus('Capturas confirmadas. Enviando cópias à galeria privada da plataforma…');
     const mission = currentMission();
-    await uploadMissionCaptures(mission);
-    setStatus('Capturas preservadas e enviadas quando a autorização estava válida. A análise visual ainda não está conectada; esta missão permanece aberta e nenhuma próxima etapa será liberada.');
+    const sent = await uploadMissionCaptures(mission);
+    if (sent) setStatus('Capturas preservadas e enviadas à galeria privada. A análise visual ainda não está conectada; esta missão permanece aberta e nenhuma próxima etapa será liberada.');
   } catch (error) {
     setStatus(error.message);
   }
