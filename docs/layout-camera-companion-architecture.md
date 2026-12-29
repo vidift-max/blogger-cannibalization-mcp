@@ -70,7 +70,7 @@ The first implementation of the mission state machine is in src/layout-camera-se
 - Verify the overlay does not block browser interaction and does not appear in saved screenshots unless intentionally requested.
 - Verify close-X recovery, session resume, duplicate handling, upload integrity, and idempotent return to the platform.
 - Verify the platform opens the third-window report with the correct images attached to the corresponding findings.
-- Apply migrations 042, 043, 044 and 045 only through the separately approved production migration process; never run them as part of this PR.
+- Apply migrations 041, 042, 043, 044 and 045 only through the separately approved production migration process; never run them as part of this PR.
 - Configure OPENAI_API_KEY and verify provider billing/usage with explicit user approval before enabling live visual analysis.
 - Automatic Gadget interaction stays disabled until DOM selectors, state changes, safe stop behavior, and capture sequencing are tested against a real Blogger test blog.
 - No production deployment, Blogger write, database migration, or merge is part of this branch.
@@ -89,4 +89,4 @@ The first implementation of the mission state machine is in src/layout-camera-se
 - O aplicativo nativo troca o código por HTTPS, sem seguir redirecionamentos, e confere se a autorização corresponde ao mesmo blog, rodada e fingerprint.
 - O servidor marca a troca atomicamente; um código expirado, revogado ou já utilizado não pode ser trocado novamente.
 - O token bearer permanece somente em memória no processo do aplicativo. Ao reiniciar o app, é necessário iniciar um novo handoff.
-- A migração 043 é necessária antes de ativar esse fluxo em qualquer ambiente.
+- A migração 043 é necessária antes de ativar esse fluxo em qualquer ambiente. O banco também impõe a ordem dos prazos e a consistência entre `exchanged_at` e `token_hash`; estados incompatíveis são recusados por constraints.
