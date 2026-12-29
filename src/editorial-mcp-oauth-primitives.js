@@ -4,7 +4,8 @@ import { sha256 } from './security.js';
 export const EDITORIAL_MCP_SCOPES = Object.freeze([
   'editorial:catalog:read',
   'editorial:sync:read',
-  'editorial:performance:read'
+  'editorial:performance:read',
+  'editorial:layout:control'
 ]);
 export const EDITORIAL_MCP_REFRESH_SCOPE = 'offline_access';
 
