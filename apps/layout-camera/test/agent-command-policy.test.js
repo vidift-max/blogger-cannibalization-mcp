@@ -29,7 +29,7 @@ test('blocks inactive, paused, stopped and out-of-scope sessions/pages', () => {
 });
 
 test('blocks save, publish, delete, remove and other mutation controls', () => {
-  for (const label of ['Salvar', 'Save changes', 'Publicar', 'Delete Gadget', 'Remover', 'Apply changes']) {
+  for (const label of ['Salvar', 'Save changes', 'Publicar', 'Delete Gadget', 'Remover', 'Apply changes', 'Editar Gadget', 'Edit HTML', 'Update settings', 'Atualizar configuração', 'Alterar layout', 'Add widget', 'Adicionar Gadget', 'Create page', 'Criar página', 'Enable feature', 'Desativar opção']) {
     const result = validateInspectionCommand({ type: 'click', target: { ...domTarget, label } }, active);
     assert.equal(result.ok, false, label);
     assert.equal(result.reason, 'mutation_control_blocked', label);
