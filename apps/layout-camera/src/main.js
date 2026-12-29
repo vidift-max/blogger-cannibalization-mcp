@@ -1,5 +1,6 @@
 import './style.css';
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import { openUrl } from '@tauri-apps/plugin-opener';
 import {
   createLayoutCameraSession,
   addLayoutMissionCapture,
@@ -171,6 +172,15 @@ function changeZoom(delta) {
   $('zoom-level').textContent = Math.round(zoom * 100) + '%';
 }
 
+async function openBlogger() {
+  try {
+    await openUrl('https://www.blogger.com/');
+    setStatus('Blogger aberto no navegador padrão. Volte para esta câmera para continuar as capturas.');
+  } catch (error) {
+    setStatus('Não foi possível abrir o Blogger: ' + (error?.message || 'erro desconhecido'));
+  }
+}
+
 function confirmArea() {
   try {
     session = confirmLayoutMissionCaptures(session, currentMission().id);
@@ -204,6 +214,7 @@ $('shutter').addEventListener('click', takeCapture);
 $('zoom-in').addEventListener('click', () => changeZoom(0.1));
 $('zoom-out').addEventListener('click', () => changeZoom(-0.1));
 $('confirm-area').addEventListener('click', confirmArea);
+$('open-blogger').addEventListener('click', openBlogger);
 $('close-app').addEventListener('click', closeApp);
 
 updateMissionUI();
