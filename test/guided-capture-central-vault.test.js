@@ -112,6 +112,14 @@ test('guided captures have no six-image per-mission ceiling; only the general bl
 });
 
 
+test('platform receives private validation status and waits for every mission before the report handoff', () => {
+  assert.match(routes, /get\('\/guided-captures\/validation-status', currentUser/);
+  assert.match(routes, /completed: run\.rows\[0\]\.status === 'completed'/);
+  assert.match(routes, /SELECT mission_id,status,result,validated_at/);
+  assert.match(routes, /missionValidationsSchema: schema\.rows\[0\]\?\.mission_validations_ready === true/);
+  assert.match(routes, /migration_045_not_applied/);
+});
+
 test('companion vision validation is token-scoped, mission-bound, cached until new evidence, and fail-closed without a key', async () => {
   const migration = await readFile(new URL('../db/migrations/045_layout_camera_vision_validations.sql', import.meta.url), 'utf8');
   assert.match(routes, /import \{ validateLayoutMissionCaptures \} from '\.\/layout-camera-vision\.js'/);
