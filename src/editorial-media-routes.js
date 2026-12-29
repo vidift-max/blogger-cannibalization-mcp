@@ -145,13 +145,13 @@ async function reconcileStaleCaptureReservations({ userId, config }) {
   }
 }
 
-async function authenticateGuidedCaptureUpload(req, res, next) {
+async function authenticateGuidedCaptureToken(req, res, next) {
   const authorization = String(req.headers.authorization || '');
   const match = authorization.match(/^Bearer ([A-Za-z0-9_-]{40,64})$/);
-  if (!match) return currentUser(req, res, () => requireCsrf(req, res, next));
+  if (!match) return res.status(401).json({ error: 'guided_capture_companion_token_required' });
   try {
     const grant = await pool.query(
-      `SELECT user_id,blog_id,capture_run_id,architecture_fingerprint
+      `SELECT user_id,blog_id,capture_run_id,architecture_fingerprint,mission_payload
        FROM guided_layout_capture_companion_tokens
        WHERE token_hash=$1 AND revoked_at IS NULL AND expires_at>now()
        LIMIT 1`,
@@ -166,6 +166,14 @@ async function authenticateGuidedCaptureUpload(req, res, next) {
     console.error('[guided-capture-companion-auth]', error?.code || 'token_lookup_failed');
     return res.status(503).json({ error: 'guided_capture_companion_auth_unavailable' });
   }
+}
+
+async function authenticateGuidedCaptureUpload(req, res, next) {
+  const authorization = String(req.headers.authorization || '');
+  if (!/^Bearer [A-Za-z0-9_-]{40,64}$/.test(authorization)) {
+    return currentUser(req, res, () => requireCsrf(req, res, next));
+  }
+  return authenticateGuidedCaptureToken(req, res, next);
 }
 
 async function selectedCaptureBlog(userId, blogId) {
@@ -475,9 +483,28 @@ editorialMediaRouter.post('/guided-captures/companion-token', currentUser, requi
   const blogId = String(req.body?.blogId || '');
   const captureRunId = String(req.body?.captureRunId || '');
   const architectureFingerprint = String(req.body?.architectureFingerprint || '');
-  if (!/^[1-9]\d*$/.test(blogId) || !UUID_PATTERN.test(captureRunId) ||
-      !/^[a-f0-9]{64}$/.test(architectureFingerprint)) {
+  const incomingMissions = req.body?.missions;
+  if (!/^[1-9]\\d*$/.test(blogId) || !UUID_PATTERN.test(captureRunId) ||
+      !/^[a-f0-9]{64}$/.test(architectureFingerprint) ||
+      !Array.isArray(incomingMissions) || !incomingMissions.length) {
     return res.status(400).json({ error: 'guided_capture_companion_request_invalid' });
+  }
+  const seenMissionIds = new Set();
+  const missions = [];
+  for (const mission of incomingMissions) {
+    const id = String(mission?.id || '');
+    const title = String(mission?.title || '').trim();
+    const instruction = String(mission?.instruction || '').trim();
+    if (!/^[a-zA-Z0-9_-]{1,120}$/.test(id) || seenMissionIds.has(id) ||
+        !title || title.length > 180 || !instruction || instruction.length > 1800) {
+      return res.status(400).json({ error: 'guided_capture_companion_mission_invalid' });
+    }
+    seenMissionIds.add(id);
+    missions.push({ id, title, instruction });
+  }
+  const missionPayload = JSON.stringify(missions);
+  if (Buffer.byteLength(missionPayload, 'utf8') > 512 * 1024) {
+    return res.status(413).json({ error: 'guided_capture_companion_missions_too_large' });
   }
   try {
     if (!await selectedCaptureBlog(req.user.id, blogId)) {
@@ -491,13 +518,13 @@ editorialMediaRouter.post('/guided-captures/companion-token', currentUser, requi
     );
     const saved = await pool.query(
       `INSERT INTO guided_layout_capture_companion_tokens
-       (token_hash,user_id,blog_id,capture_run_id,architecture_fingerprint,expires_at)
-       SELECT $1,$2,$3,r.id,$5,now()+interval '15 minutes'
+       (token_hash,user_id,blog_id,capture_run_id,architecture_fingerprint,mission_payload,expires_at)
+       SELECT $1,$2,$3,r.id,$5,$6::jsonb,now()+interval '15 minutes'
        FROM guided_layout_capture_runs r
        WHERE r.id=$4 AND r.user_id=$2 AND r.blog_id=$3
          AND r.architecture_fingerprint=$5 AND r.status='active'
        RETURNING expires_at`,
-      [hashSession(token), req.user.id, blogId, captureRunId, architectureFingerprint]
+      [hashSession(token), req.user.id, blogId, captureRunId, architectureFingerprint, missionPayload]
     );
     if (!saved.rowCount) return res.status(409).json({ error: 'guided_capture_run_not_active' });
     return res.json({ token, expiresAt: saved.rows[0].expires_at, scope: 'single-blog-single-run-upload-only' });
@@ -505,6 +532,30 @@ editorialMediaRouter.post('/guided-captures/companion-token', currentUser, requi
     if (error?.code === '42P01') return res.status(503).json({ error: 'guided_capture_companion_migration_pending' });
     console.error('[guided-capture-companion-token]', error?.code || 'token_create_failed');
     return res.status(503).json({ error: 'guided_capture_companion_token_failed' });
+  }
+});
+
+editorialMediaRouter.get('/guided-captures/companion-missions', authenticateGuidedCaptureToken, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, private');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  const grant = req.captureCompanionGrant;
+  if (String(req.query?.blogId || '') !== String(grant.blog_id) ||
+      String(req.query?.captureRunId || '') !== String(grant.capture_run_id) ||
+      String(req.query?.architectureFingerprint || '') !== String(grant.architecture_fingerprint)) {
+    return res.status(403).json({ error: 'guided_capture_companion_scope_mismatch' });
+  }
+  try {
+    const active = await pool.query(
+      `SELECT 1 FROM guided_layout_capture_runs
+       WHERE id=$1 AND user_id=$2 AND blog_id=$3
+         AND architecture_fingerprint=$4 AND status='active' LIMIT 1`,
+      [grant.capture_run_id, grant.user_id, grant.blog_id, grant.architecture_fingerprint]
+    );
+    if (!active.rowCount) return res.status(409).json({ error: 'guided_capture_run_not_active' });
+    return res.json({ missions: Array.isArray(grant.mission_payload) ? grant.mission_payload : [] });
+  } catch (error) {
+    console.error('[guided-capture-companion-missions]', error?.code || 'mission_fetch_failed');
+    return res.status(503).json({ error: 'guided_capture_companion_missions_unavailable' });
   }
 });
 
