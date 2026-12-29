@@ -7,7 +7,8 @@ import {
   confirmLayoutMissionCaptures,
   applyLayoutMissionValidation,
   reopenLayoutMissionAfterValidationError,
-  getLayoutCameraSessionProgress
+  getLayoutCameraSessionProgress,
+  isValidLayoutCameraSession
 } from '../../../src/layout-camera-session.js';
 
 test('companion session accepts complementary captures and never advances on confirmation alone', () => {
@@ -163,4 +164,24 @@ test('native window close is intercepted and minimizing stops screen sharing whi
   assert.match(app, /if \(stream\) pauseCapture\(\)/);
   assert.match(app, /Aplicativo minimizado/);
   assert.match(app, /As capturas e o progresso foram salvos neste dispositivo/);
+});
+
+test('restored sessions are validated and malformed state is never accepted as progress', () => {
+  const valid = createLayoutCameraSession([
+    { id: 'layout', title: 'Layout', instruction: 'Capture o Layout.' },
+    { id: 'gadgets', title: 'Gadgets', instruction: 'Capture os Gadgets.' }
+  ], { sessionId: 'restore-safe' });
+  assert.equal(isValidLayoutCameraSession(valid), true);
+  const badIndex = structuredClone(valid);
+  badIndex.currentMissionIndex = 99;
+  assert.equal(isValidLayoutCameraSession(badIndex), false);
+  const duplicateCapture = structuredClone(valid);
+  duplicateCapture.missions[0].captures = [{ captureId: 'same' }];
+  duplicateCapture.missions[1].captures = [{ captureId: 'same' }];
+  assert.equal(isValidLayoutCameraSession(duplicateCapture), false);
+  const falseApproval = structuredClone(valid);
+  falseApproval.missions[0].status = 'approved';
+  falseApproval.missions[0].userConfirmed = true;
+  falseApproval.currentMissionIndex = 1;
+  assert.equal(isValidLayoutCameraSession(falseApproval), false);
 });
