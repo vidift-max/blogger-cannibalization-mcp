@@ -79,3 +79,66 @@ export const inspectionCommandLimits = Object.freeze({
   allowedHost: ALLOWED_HOST,
   allowedPaths: Object.freeze(['/blog/layout', '/blog/settings'])
 });
+
+
+/**
+ * Create a deterministic, one-command-at-a-time inspection runtime.
+ * Adapters are injected by the host; this module itself has no browser,
+ * network, timer, or Blogger access. It is not an autonomous service.
+ */
+export function createInspectionAgentRuntime({ observe, plan, execute, getContext }) {
+  if (![observe, plan, execute, getContext].every(value => typeof value === 'function')) {
+    throw new TypeError('inspection_runtime_adapters_required');
+  }
+
+  let state = 'ready';
+  let inFlight = false;
+  let sequence = 0;
+
+  async function step() {
+    if (state === 'paused' || state === 'stopped') return { state, executed: false, reason: 'runtime_not_running' };
+    if (inFlight) return { state, executed: false, reason: 'step_already_running' };
+    inFlight = true;
+    try {
+      const context = await getContext();
+      if (!context?.sessionActive || context.paused || context.stopped) {
+        state = context?.stopped ? 'stopped' : context?.paused ? 'paused' : 'blocked';
+        return { state, executed: false, reason: 'session_not_active' };
+      }
+      const observation = await observe();
+      if (state !== 'ready' && state !== 'running') return { state, executed: false, reason: 'runtime_interrupted' };
+      const proposed = await plan(observation);
+      if (state !== 'ready' && state !== 'running') return { state, executed: false, reason: 'runtime_interrupted' };
+      const validation = validateInspectionCommand(proposed, context);
+      if (!validation.ok) {
+        state = 'blocked';
+        return { state, executed: false, reason: validation.reason };
+      }
+      if (validation.command.type === 'pause') {
+        state = 'paused';
+        return { state, executed: false, reason: 'paused_by_plan' };
+      }
+      if (validation.command.type === 'stop') {
+        state = 'stopped';
+        return { state, executed: false, reason: 'stopped_by_plan' };
+      }
+      state = 'running';
+      const result = await execute(validation.command, { sequence: ++sequence, observation });
+      if (state === 'running') state = 'ready';
+      return { state, executed: true, sequence, result };
+    } catch (error) {
+      state = 'blocked';
+      return { state, executed: false, reason: 'runtime_adapter_error', error };
+    } finally {
+      inFlight = false;
+    }
+  }
+
+  return Object.freeze({
+    step,
+    pause() { if (state !== 'stopped') state = 'paused'; return state; },
+    resume() { if (state === 'paused') state = 'ready'; return state; },
+    stop() { state = 'stopped'; return state; },
+    getState() { return state; }
+  });
+}
