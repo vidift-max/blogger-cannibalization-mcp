@@ -57,7 +57,7 @@ Os nomes acima são contrato proposto; não afirmar que as ferramentas já estã
 - Allowlist de domínio e aba/janela vinculada à sessão; nenhuma navegação para outros sites.
 - Permissões separadas para observar, clicar, rolar, usar teclado e capturar; menor privilégio.
 - O usuário vê estado de conexão, missão, ação atual e controles permanentes PAUSAR/PARAR.
-- O companion possui pausa local e agora consulta um canal autenticado de controle remoto a cada 2 segundos. A plataforma pode gravar `running`, `paused` ou `stopped` por usuário/blog/inspeção. Pausar interrompe o stream local, bloqueia uploads/ações do companion e preserva a sessão; retomar exige nova autorização do sistema para captura; parar bloqueia permanentemente as demais rotas do token e mantém apenas a leitura do estado terminal. Os três botões já aparecem na plataforma após iniciar o companion. O runtime autônomo do agente ainda precisa ser implementado.
+- O companion possui pausa local e agora consulta um canal autenticado de controle remoto a cada 2 segundos. A plataforma pode gravar `running`, `paused` ou `stopped` por usuário/blog/inspeção. Pausar interrompe o stream local, bloqueia uploads/ações do companion e preserva a sessão; retomar exige nova autorização do sistema para captura; parar bloqueia permanentemente as demais rotas do token e mantém apenas a leitura do estado terminal. Os três botões já aparecem na plataforma após iniciar o companion. Existe agora um núcleo de runtime determinístico de passo único com adaptadores injetados, revalidação da autorização imediatamente antes da ação, bloqueio de concorrência e pausa/parada. Ele ainda não está conectado ao transporte MCP, ao navegador, ao executor nativo nem a um serviço autônomo.
 - Um comando por vez, com timeout, limite de deslocamento, validação de alvo e observação posterior.
 - Não clicar em controles que possam salvar ou alterar estado do Blogger. Se um elemento tiver efeito ambíguo, parar e pedir intervenção humana.
 - Não executar publicação, edição, exclusão, ativação, desativação, instalação, movimentação, reordenação ou salvamento.
@@ -92,7 +92,7 @@ O prompt deve ser montado no servidor com blog, tipo de missão, missão atual, 
 1. **Contrato e sessão:** estados, permissões, prompt de missão, registro de auditoria e ferramentas MCP somente de leitura/status.
 2. **Ponte local manual:** canal autenticado app ↔ plataforma, estado de conexão, pausa/parada, captura e retorno de progresso.
 3. **Controle assistido:** clique, rolagem e teclas permitidas em ambiente de teste, com observação posterior e allowlist.
-4. **Agente automático:** runtime com ciclo observar/agir, só após testes reais da ponte e do adaptador DOM.
+4. **Agente automático:** conectar o núcleo de runtime existente ao transporte MCP e aos adaptadores reais de navegador/DOM, só após testes da ponte; então implementar o serviço autônomo e o ciclo contínuo observar/agir.
 5. **Visão local gratuita:** integrar modelo local somente depois de medir compatibilidade, RAM, tempo e qualidade no dispositivo-alvo. Nenhuma API paga ou chamada externa de visão.
 6. **Validação real:** testar Layout e Configurações em blog de teste, incluindo Gadgets longos, rolagem, múltiplas capturas, pausa, retomada, perda de conexão e retorno ao Resumo.
 
