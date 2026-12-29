@@ -99,7 +99,8 @@ test('native companion upload grants are short-lived, hashed, tenant-scoped and 
   assert.match(routes, /authenticateGuidedCaptureUpload/);
   assert.match(routes, /guided_capture_companion_scope_mismatch/);
   assert.match(companionMigration, /mission_payload JSONB/);
-  assert.match(routes, /guided-captures\/companion-missions/);
+  assert.match(routes, /guided-captures\/companion-missions', authenticateGuidedCaptureToken/);
+  assert.match(routes, /SELECT user_id,blog_id,capture_run_id,architecture_fingerprint,mission_payload/);
   assert.match(routes, /Buffer\.byteLength\(missionPayload, 'utf8'\)/);
   assert.match(routes, /guided_capture_companion_mission_invalid/);
   assert.match(routes, /migration_043_not_applied/);
