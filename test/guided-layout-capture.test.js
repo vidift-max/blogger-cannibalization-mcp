@@ -383,3 +383,12 @@ test('platform launcher requests a short-lived scoped token before opening the i
   assert.match(capture, /uploadToken: tokenResult\.token/);
   assert.match(capture, /blogger-layout-camera:\/\/start\?payload=/);
 });
+
+
+test('captures uploaded by the independent companion are restored into the current platform mission for visual review', () => {
+  assert.match(capture, /const recovered = await readApprovedCaptures\(blogId, captureRunId\)/);
+  assert.match(capture, /item\.missionId === currentMissionId/);
+  assert.match(capture, /item\.architectureFingerprint === architectureKey/);
+  assert.match(capture, /url: URL\.createObjectURL\(item\.blob\)/);
+  assert.match(capture, /captura\(s\) recuperada\(s\) desta missão/);
+});
