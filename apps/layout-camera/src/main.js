@@ -3,7 +3,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { invoke } from '@tauri-apps/api/core';
 import { assessCaptureQuality } from './local-capture-quality.js';
-import { canAcceptCaptureGrant } from './capture-permission-guard.js';
+import { canAcceptCaptureGrant, isValidRemoteControlSnapshot } from './capture-permission-guard.js';
 import {
   createLayoutCameraSession,
   addLayoutMissionCapture,
@@ -377,8 +377,7 @@ async function startCapture() {
     });
     // Re-read server control after the OS prompt: a local poll may be stale.
     const latestControl = await invoke('poll_companion_control', { token: uploadToken });
-    if (!Number.isInteger(Number(latestControl?.revision)) ||
-        !['running', 'paused', 'stopped'].includes(latestControl?.state)) {
+    if (!isValidRemoteControlSnapshot(latestControl)) {
       throw new Error('Não foi possível confirmar o estado remoto da inspeção.');
     }
     remoteControlState = latestControl.state;
