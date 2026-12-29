@@ -127,6 +127,19 @@ export function applyLayoutMissionValidation(session, missionId, result) {
   return next;
 }
 
+export function reopenLayoutMissionAfterValidationError(session, missionId) {
+  const mission = currentMission(session);
+  if (!mission || mission.id !== missionId || mission.status !== 'validating') {
+    throw new Error('Somente a missão atual em validação pode ser reaberta.');
+  }
+  const next = structuredClone(session);
+  const target = next.missions[next.currentMissionIndex];
+  target.userConfirmed = false;
+  target.status = 'capturing';
+  target.validation = null;
+  return next;
+}
+
 export function getLayoutCameraSessionProgress(session) {
   assertSession(session);
   const approved = session.missions.filter(item => item.status === 'approved').length;
