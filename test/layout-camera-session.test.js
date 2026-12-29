@@ -93,6 +93,34 @@ test('does not allow confirmation without an image or validation before confirma
   assert.throws(() => applyLayoutMissionValidation(session, 'overview', { passed: true }), /precisa confirmar/);
 });
 
+
+test('allows the user to add missing images and reconfirm the same mission', () => {
+  let session = createLayoutCameraSession(missions);
+  session = addCaptures(session, 'overview', 4);
+  session = confirmLayoutMissionCaptures(session, 'overview');
+  session = applyLayoutMissionValidation(session, 'overview', {
+    passed: false,
+    coverageComplete: false,
+    readable: true,
+    feedback: 'A parte inferior não foi enquadrada.',
+    missingAreas: ['parte inferior']
+  });
+  session = addLayoutMissionCapture(session, 'overview', {
+    captureId: 'overview-extra',
+    contentType: 'image/webp',
+    width: 1600,
+    height: 900
+  });
+  assert.equal(session.missions[0].captures.length, 5);
+  assert.equal(session.missions[0].status, 'capturing');
+  session = confirmLayoutMissionCaptures(session, 'overview');
+  session = applyLayoutMissionValidation(session, 'overview', {
+    passed: true, coverageComplete: true, readable: true
+  });
+  assert.equal(session.currentMissionIndex, 1);
+  assert.equal(session.missions[0].captures.length, 5);
+});
+
 test('session updates are immutable', () => {
   const session = createLayoutCameraSession(missions);
   const next = addLayoutMissionCapture(session, 'overview', { captureId: 'one' });
