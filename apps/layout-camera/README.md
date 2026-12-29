@@ -17,8 +17,7 @@ Esta é a primeira estrutura executável do aplicativo desktop. Ela contém:
 
 ## Limitações que permanecem abertas
 
-- O adaptador de análise visual está integrado ao fluxo e usa OpenAI Responses API com saída JSON estruturada. A execução real permanece bloqueada por padrão e só pode ser ativada explicitamente com LAYOUT_CAMERA_VISION_ENABLED=true e OPENAI_API_KEY configurada; sem a flag e a chave, nenhuma chamada paga é feita, a missão não é aprovada e o app permite retomar a captura. O modelo padrão é gpt-6-luna, escolhido por aceitar imagens e saídas estruturadas com custo de tokens menor; LAYOUT_CAMERA_VISION_MODEL pode substituí-lo.
-- As capturas são transmitidas à OpenAI API para análise e podem gerar cobrança por uso. A feature flag permanece desligada por padrão para impedir chamadas e cobranças acidentais. A interface informa isso antes de abrir a câmera.
+- A análise visual automática local e gratuita ainda não está disponível. A integração paga com serviço externo permanece desligada e não deve ser ativada. Sem um validador local disponível, nenhuma missão é aprovada automaticamente nem a próxima é liberada.
 - Após a confirmação explícita de uma missão, o app envia as imagens à galeria privada por HTTPS usando um token temporário, limitado a um blog/inspeção, usado para upload e validação visual e válido por 15 minutos. O token fica apenas em memória; as cópias locais permanecem preservadas.
 - As migrations 043, 044 e 045 armazenam as missões temporárias, removem o teto fixo de 30 missões e persistem os resultados de validação visual. Enquanto as migrations necessárias não forem aplicadas, a plataforma bloqueia a emissão e mantém a opção local.
 - Após a IA aprovar todas as missões, o app fecha automaticamente. A plataforma consulta o estado privado, recupera as imagens e monta diretamente a terceira janela (Resumo), mostrando somente os pontos de atenção e as respectivas evidências. Esse fluxo está implementado e coberto por testes de CI, mas ainda não foi validado em execução real com o app nativo e o navegador.
@@ -38,6 +37,10 @@ npm run dev
 Para compilar a interface: `npm run build`.
 
 Para empacotar com Tauri 2, instale Rust e os pré-requisitos nativos do seu sistema e execute o Tauri CLI na pasta do aplicativo. O binário não é produzido por esta etapa de validação web.
+
+## Instalação Android e distribuição
+
+Consulte [INSTALL-ANDROID.md](./INSTALL-ANDROID.md). A plataforma deverá oferecer o instalador somente depois de existir um pacote Android real, assinado e testado. O protocolo de deep link Android, por si só, não significa que já exista um APK instalável.
 
 ## Instalação Android e distribuição
 
