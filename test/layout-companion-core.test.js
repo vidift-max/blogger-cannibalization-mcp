@@ -48,6 +48,9 @@ test('companion probe revalidates the active document before reading its DOM', a
   assert.doesNotMatch(source, /document\.cookie|localStorage|sessionStorage|fetch\(|XMLHttpRequest/);
   assert.match(source, /isSensitiveAccountControl/);
   assert.match(source, /safeAttribute/);
+  assert.match(source, /structuralClasses = new Set/);
+  assert.doesNotMatch(source, /id: safeAttribute\(element\.id\)/);
+  assert.match(source, /Element IDs and arbitrary class names can contain tenant-specific identifiers/);
   assert.match(source, /email-redacted/);
   assert.match(source, /blogger-layout-dom\.json/);
   assert.doesNotMatch(source, /title: document\\.title/);
