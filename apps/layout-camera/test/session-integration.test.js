@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import {
   createLayoutCameraSession,
   addLayoutMissionCapture,
@@ -27,4 +28,25 @@ test('companion session accepts complementary captures and never advances on con
   assert.equal(progress.awaitingValidation, true);
   assert.equal(session.currentMissionIndex, 0);
   assert.equal(session.missions[0].status, 'validating');
+});
+
+
+test('companion accepts only platform-supplied mission handoffs instead of inventing a fixed three-mission plan', async () => {
+  const app = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.match(app, /blogger-layout-camera:/);
+  assert.match(app, /payload\.missions\.length > 30/);
+  assert.match(app, /architectureFingerprint/);
+  assert.match(app, /waiting-for-platform/);
+  assert.doesNotMatch(app, /id: 'overview'.*id: 'header'.*id: 'gadgets'/s);
+});
+
+test('Tauri companion registers the platform handoff protocol for desktop and Android', async () => {
+  const config = JSON.parse(await readFile(new URL('../src-tauri/tauri.conf.json', import.meta.url), 'utf8'));
+  const cargo = await readFile(new URL('../src-tauri/Cargo.toml', import.meta.url), 'utf8');
+  const rust = await readFile(new URL('../src-tauri/src/main.rs', import.meta.url), 'utf8');
+  assert.deepEqual(config.plugins['deep-link'].desktop.schemes, ['blogger-layout-camera']);
+  assert.deepEqual(config.plugins['deep-link'].mobile[0].scheme, ['blogger-layout-camera']);
+  assert.match(cargo, /tauri-plugin-deep-link/);
+  assert.match(cargo, /tauri-plugin-single-instance/);
+  assert.match(rust, /tauri_plugin_deep_link::init/);
 });
