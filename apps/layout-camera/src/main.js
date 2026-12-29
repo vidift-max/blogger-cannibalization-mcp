@@ -53,6 +53,7 @@ function restoreHandoff() {
     const saved = localStorage.getItem(HANDOFF_KEY);
     const parsed = saved ? JSON.parse(saved) : null;
     if (parsed?.version === 1 && /^[1-9]\d*$/.test(String(parsed.blogId)) &&
+        /^[0-9a-f-]{36}$/i.test(String(parsed.serverCaptureRunId)) &&
         /^[a-f0-9]{64}$/.test(parsed.architectureFingerprint) &&
         Array.isArray(parsed.missions) && parsed.missions.length > 0) return parsed;
   } catch (error) {
@@ -211,7 +212,7 @@ async function blobToBase64(blob) {
 }
 
 async function uploadMissionCaptures(mission) {
-  if (!uploadToken) {
+  if (!uploadToken || !handoff?.serverCaptureRunId) {
     setStatus('As imagens continuam salvas neste dispositivo. Volte à plataforma e toque novamente em “Abrir aplicativo independente” para renovar a autorização temporária antes de enviar.');
     return false;
   }
