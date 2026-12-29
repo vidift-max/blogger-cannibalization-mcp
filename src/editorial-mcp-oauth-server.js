@@ -176,7 +176,7 @@ async function refreshSelectedCorpus(auth) {
     Array.isArray(sync?.results) && sync.results.length === 1 &&
     sync.results[0].status === 'success';
   const freshness = syncFreshness(blog.synced_at);
-  return { blog, corpus, sync, syncComplete, freshness, refreshedAt:new Date().toISOString() };
+  return { blog, corpus, sync, syncComplete, freshness, catalogSchemaComplete:pageTable.rowCount===1, refreshedAt:new Date().toISOString() };
 }
 
 function createSelectedBlogServer(auth) {
@@ -373,13 +373,14 @@ function createSelectedBlogServer(auth) {
   }, async ({mode,content_type}) => {
     requireScope(auth,'editorial:catalog:read');
     try {
-      const {blog,corpus,syncComplete,freshness}=await refreshSelectedCorpus(auth);
-      const catalogComplete=syncComplete===true&&freshness.status==='fresh';
+      const {blog,corpus,syncComplete,freshness,catalogSchemaComplete}=await refreshSelectedCorpus(auth);
+      const catalogComplete=syncComplete===true&&freshness.status==='fresh'&&catalogSchemaComplete===true;
       const profileResult=await dbQuery(
         'SELECT confirmed_profile,detected_profile,scan_status FROM editorial_blog_profiles WHERE user_id=$1 AND blog_id=$2 LIMIT 1',
         [auth.userId,auth.blogId]
       );
-      const profile=profileResult.rows[0]?.confirmed_profile||profileResult.rows[0]?.detected_profile||{};
+      const profileRow=profileResult.rows[0]||{};
+      const profile=profileRow.confirmed_profile?.niche?profileRow.confirmed_profile:(profileRow.detected_profile||{});
       const niche=String(profile?.niche||'general').slice(0,80).toLowerCase();
       const knowledgeResult=await dbQuery(
         `SELECT id,kind,title,summary,guidance,niches,tags,evidence,asset,advanced_only,status,visibility
@@ -438,6 +439,7 @@ function createSelectedBlogServer(auth) {
         refreshed_at:new Date().toISOString(),
         catalog_freshness:freshness,
         sync_complete:syncComplete,
+        catalog_schema_complete:catalogSchemaComplete,
         resource_inventory:{
           ...scriptInventory,
           inline_script_fingerprints_omitted:true
