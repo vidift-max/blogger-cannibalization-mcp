@@ -5,6 +5,8 @@ import {
   createLayoutCameraSession,
   addLayoutMissionCapture,
   confirmLayoutMissionCaptures,
+  applyLayoutMissionValidation,
+  reopenLayoutMissionAfterValidationError,
   getLayoutCameraSessionProgress
 } from '../../../src/layout-camera-session.js';
 
@@ -72,10 +74,54 @@ test('confirmed companion captures upload through native HTTPS using a scoped to
   assert.match(rust, /guided-captures/);
 });
 
-test('the companion treats confirmation as a request for visual validation and never advances on its own', async () => {
+test('only a successful visual validation advances the companion to the next mission', () => {
+  const missions = [
+    { id: 'overview', title: 'Layout inteiro', instruction: 'Capture o Layout inteiro.' },
+    { id: 'header', title: 'Cabeçalho', instruction: 'Capture o cabeçalho.' }
+  ];
+  let session = createLayoutCameraSession(missions, { sessionId: 'validation-test' });
+  session = addLayoutMissionCapture(session, 'overview', {
+    captureId: 'overview-validated',
+    contentType: 'image/webp',
+    width: 1600,
+    height: 900
+  });
+  session = confirmLayoutMissionCaptures(session, 'overview');
+  assert.equal(session.currentMissionIndex, 0);
+  session = applyLayoutMissionValidation(session, 'overview', {
+    passed: true,
+    coverageComplete: true,
+    readable: true,
+    feedback: 'Cobertura completa.'
+  });
+  assert.equal(session.currentMissionIndex, 1);
+  assert.equal(session.missions[0].status, 'approved');
+  assert.equal(session.status, 'active');
+});
+
+test('provider failures reopen the current mission without fabricating an AI rejection', () => {
+  const missions = [{ id: 'overview', title: 'Layout inteiro', instruction: 'Capture o Layout inteiro.' }];
+  let session = createLayoutCameraSession(missions, { sessionId: 'retry-test' });
+  session = addLayoutMissionCapture(session, 'overview', {
+    captureId: 'overview-retry',
+    contentType: 'image/webp',
+    width: 1600,
+    height: 900
+  });
+  session = confirmLayoutMissionCaptures(session, 'overview');
+  session = reopenLayoutMissionAfterValidationError(session, 'overview');
+  assert.equal(session.currentMissionIndex, 0);
+  assert.equal(session.missions[0].status, 'capturing');
+  assert.equal(session.missions[0].userConfirmed, false);
+  assert.equal(session.missions[0].captures.length, 1);
+});
+
+test('the companion invokes the scoped vision validator and only closes automatically after every mission passes', async () => {
   const app = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
-  assert.match(app, /session = confirmLayoutMissionCaptures\(session, currentMission\(\)\.id\)/);
-  assert.match(app, /análise visual ainda não está conectada/);
-  assert.doesNotMatch(app, /applyLayoutMissionValidation/);
-  assert.doesNotMatch(app, /currentMissionIndex\s*\+\+/);
+  const rust = await readFile(new URL('../src-tauri/src/main.rs', import.meta.url), 'utf8');
+  assert.match(app, /invoke\('validate_companion_mission'/);
+  assert.match(app, /applyLayoutMissionValidation\(session, mission\.id/);
+  assert.match(app, /closeApp\(\{ automatic: true \}\)/);
+  assert.match(rust, /validate_companion_mission/);
+  assert.match(rust, /CAPTURE_VALIDATION_URL/);
 });
