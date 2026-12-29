@@ -69,6 +69,18 @@ test('isolated preview declares viewport and responsive overflow protections', a
 });
 
 
+test('article and page creation exposes the two intelligence modes and passes the choice to both assistants', async () => {
+  const html = await readFile(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
+  const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  assert.match(html, /name="intelligenceMode" value="advanced"/);
+  assert.match(html, /name="intelligenceMode" value="standard" checked/);
+  assert.match(html, /Inteligência superior/);
+  assert.match(html, /Inteligência normal/);
+  assert.match(script, /intelligenceMode: document\.querySelector\('input\[name="intelligenceMode"\]:checked'\)/);
+  assert.match(script, /get_selected_blog_intelligence|intelligenceMode/);
+  assert.match(script, /O modo de inteligência mudou/);
+});
+
 test('HTML model extraction is automatic and no manual CSS, JavaScript or design-token boxes remain', async () => {
   const html = await readFile(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
   const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
