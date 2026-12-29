@@ -116,13 +116,13 @@ test('screen indicator is a thin orange frame without shadow or dark overlay', (
   assert.doesNotMatch(html, /#guidedCaptureFrame\{[^}]*box-shadow:/s);
 });
 
-test('approved mission progress and image fingerprints can be restored after reopening the page', () => {
-  assert.match(capture, /readCaptureProgress\(blogId, captureRunId\)/);
+test('approved images can be restored after reopening but legacy manual progress cannot skip AI validation', () => {
   assert.match(capture, /readApprovedCaptures\(blogId, captureRunId\)/);
   assert.match(capture, /architectureFingerprint\(architecture\)/);
-  assert.match(capture, /savedProgress\?\.architectureKey === architectureKey/);
+  assert.match(capture, /Ignore legacy manual progress/);
+  assert.doesNotMatch(capture, /readCaptureProgress\(blogId, captureRunId\)/);
+  assert.doesNotMatch(capture, /savedProgress\?\.architectureKey/);
   assert.doesNotMatch(capture, /nextIndex: missionIndex \+ 1/);
-  assert.match(capture, /progress:' \+ blogId \+ ':' \+ captureRunId/);
 });
 
 
@@ -142,10 +142,11 @@ test('legacy Layout captures without a run ID cannot enter a new inspection repo
   assert.match(capture, /item\.captureRunId === captureRunId && item\.architectureFingerprint === architectureKey/);
 });
 
-test('reopened sessions do not count progress from a different XML structure', () => {
-  assert.match(capture, /savedProgress\?\.architectureKey === architectureKey/);
-  assert.match(capture, /missionIndex = Math\.max\(0, Math\.min\(missions\.length/);
+test('reopened Layout sessions always restart mission approval at the first unvalidated area', () => {
+  assert.match(capture, /missionIndex = 0/);
+  assert.match(capture, /Ignore legacy manual progress/);
   assert.match(capture, /for \(const item of savedCaptures\) if \(item\.digest\) seenDigests\.add/);
+  assert.doesNotMatch(capture, /missionIndex = Math\.max\(0, Math\.min\(missions\.length/);
 });
 
 test('the independent camera advances only after the server visual validator approves coverage', () => {
