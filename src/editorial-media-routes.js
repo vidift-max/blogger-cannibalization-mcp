@@ -164,7 +164,10 @@ async function authenticateGuidedCaptureToken(req, res, next) {
       [hashSession(match[1])]
     );
     if (!grant.rowCount) return res.status(401).json({ error: 'guided_capture_companion_token_invalid_or_expired' });
-    if (grant.rows[0].control_state === 'stopped' && req.path !== '/guided-captures/companion-control') {
+    if (req.path !== '/guided-captures/companion-control' && grant.rows[0].control_state === 'paused') {
+      return res.status(423).json({ error: 'guided_capture_companion_paused' });
+    }
+    if (req.path !== '/guided-captures/companion-control' && grant.rows[0].control_state === 'stopped') {
       return res.status(403).json({ error: 'guided_capture_companion_stopped' });
     }
     req.user = { id: grant.rows[0].user_id };
@@ -634,7 +637,7 @@ editorialMediaRouter.post('/guided-captures/companion-control', currentUser, req
   const blogId = String(req.body?.blogId || '');
   const runId = String(req.body?.captureRunId || '');
   const action = String(req.body?.action || '');
-  if (!/^[1-9]\\d*$/.test(blogId) || !UUID_PATTERN.test(runId) ||
+  if (!/^[1-9]\d*$/.test(blogId) || !UUID_PATTERN.test(runId) ||
       !['resume', 'pause', 'stop'].includes(action)) {
     return res.status(400).json({ error: 'guided_capture_control_request_invalid' });
   }
