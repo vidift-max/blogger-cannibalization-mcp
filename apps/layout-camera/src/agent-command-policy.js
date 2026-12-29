@@ -85,6 +85,7 @@ const SESSION_BINDING_FIELDS = Object.freeze([
   ['userId', 'user_id'],
   ['blogId', 'blog_id'],
   ['captureRunId', 'capture_run_id'],
+  ['permissionRevision', 'permission_revision'],
   ['origin', 'origin']
 ]);
 
