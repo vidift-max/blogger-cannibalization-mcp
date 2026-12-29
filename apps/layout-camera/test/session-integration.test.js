@@ -143,3 +143,14 @@ test('pause control stops screen capture while preserving the current mission an
   assert.match(app, /pause-camera'\)\.addEventListener\('click', pauseCapture\)/);
   assert.match(app, /capturePaused = false;/);
 });
+
+
+test('companion runs a free local technical preflight but never treats it as semantic mission approval', async () => {
+  const app = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+  const quality = await readFile(new URL('../src/local-capture-quality.js', import.meta.url), 'utf8');
+  assert.match(app, /assessCaptureQuality/);
+  assert.match(app, /Pré-análise técnica sem alertas/);
+  assert.match(app, /A pré-análise não aprova a missão/);
+  assert.match(quality, /does not understand Blogger content or approve mission coverage/);
+  assert.doesNotMatch(quality, /coverageComplete|missionApproved/);
+});
