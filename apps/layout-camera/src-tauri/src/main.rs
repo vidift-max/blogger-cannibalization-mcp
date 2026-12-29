@@ -28,11 +28,14 @@ async fn upload_companion_capture(
         || !blog_id.bytes().all(|byte| byte.is_ascii_digit())
         || capture_run_id.len() != 36
         || architecture_fingerprint.len() != 64
+        || !architecture_fingerprint.bytes().all(|byte| byte.is_ascii_hexdigit())
         || mission_id.is_empty()
         || mission_id.len() > 120
+        || !mission_id.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
         || mission_title.trim().is_empty()
         || mission_title.len() > 180
         || order == 0
+        || order > 100
     {
         return Err("Os dados da missão não passaram pela validação local.".into());
     }
@@ -66,6 +69,7 @@ async fn upload_companion_capture(
         .part("file", file);
 
     let response = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(60))
         .build()
         .map_err(|_| "Não foi possível iniciar a conexão segura.".to_string())?
