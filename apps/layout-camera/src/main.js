@@ -82,7 +82,7 @@ function applyHandoffUrl(rawUrl) {
         !/^[1-9]\d*$/.test(String(payload.blogId)) ||
         !/^[0-9a-f-]{36}$/i.test(String(payload.serverCaptureRunId)) ||
         !/^[a-f0-9]{64}$/.test(String(payload.architectureFingerprint)) ||
-        !Array.isArray(payload.missions) || payload.missions.length < 1 || payload.missions.length > 30) {
+        !Array.isArray(payload.missions) || payload.missions.length < 1) {
       throw new Error('Os dados recebidos da plataforma não passaram pela conferência de formato.');
     }
     const safeMissions = payload.missions.map((mission, index) => {
