@@ -23,7 +23,7 @@ function requireScope(auth, scope) {
 }
 
 function normalizedHost(value) {
-  return String(value || '').toLowerCase().replace(/^www\\./, '').replace(/\\.$/, '');
+  return String(value || '').toLowerCase().replace(/^www\./, '').replace(/\.$/, '');
 }
 
 function searchConsolePropertyMatches(siteUrl, host) {
@@ -42,7 +42,7 @@ function normalizedEditorialUrl(value) {
     const url = new URL(String(value || ''));
     if (!['http:', 'https:'].includes(url.protocol)) return null;
     let pathname = url.pathname || '/';
-    if (pathname.length > 1) pathname = pathname.replace(/\\/+$/, '');
+    if (pathname.length > 1) pathname = pathname.replace(/\/+$/, '');
     return url.protocol + '//' + url.host.toLowerCase() + pathname;
   } catch {
     return null;
