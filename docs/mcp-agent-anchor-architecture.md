@@ -58,7 +58,9 @@ O MCP central poderá expor ferramentas com escopos distintos para:
 
 Cada agente recebe somente as ferramentas necessárias à missão atual. O MCP não concede permissões globais só porque o usuário conectou o ChatGPT.
 
-A camada editorial deverá oferecer ao ChatGPT ferramentas autenticadas. A primeira ferramenta de desempenho implementada é `get_blog_search_performance`, que:
+A camada editorial deverá oferecer ao ChatGPT ferramentas autenticadas. No servidor OAuth usado pelos assinantes, a ferramenta `get_selected_blog_search_performance` exige o escopo adicional `editorial:performance:read`, solicitado e aprovado pelo titular da conta. Esse escopo é somente de leitura e limitado ao único Blogger autorizado.
+
+A primeira ferramenta de desempenho implementada é `get_blog_search_performance`, que:
 - consulta somente o blog ativo do assinante;
 - compara períodos completos equivalentes do Search Console (7 a 90 dias, por padrão 28);
 - retorna cliques, impressões, CTR e posição média por página e consulta;
