@@ -53,6 +53,7 @@ function restoreSession() {
       sessionRestoreWarning = true;
     }
   } catch (error) {
+    sessionRestoreWarning = true;
     console.warn('Não foi possível restaurar a sessão local:', error);
   }
   return createLayoutCameraSession(waitingMission, { sessionId: crypto.randomUUID() });
