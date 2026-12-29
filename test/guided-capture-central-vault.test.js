@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 const routes = await readFile(new URL('../src/editorial-media-routes.js', import.meta.url), 'utf8');
 const deleteRoute = await readFile(new URL('../src/guided-capture-delete-route.js', import.meta.url), 'utf8');
 const migration = await readFile(new URL('../db/migrations/038_guided_layout_capture_vault.sql', import.meta.url), 'utf8');
+const uncappedMigration = await readFile(new URL('../db/migrations/042_remove_per_mission_capture_ceiling.sql', import.meta.url), 'utf8');
 const library = await readFile(new URL('../public/theme-guided-capture-library.js', import.meta.url), 'utf8');
 const capture = await readFile(new URL('../public/theme-guided-capture.js', import.meta.url), 'utf8');
 const html = await readFile(new URL('../public/theme.html', import.meta.url), 'utf8');
@@ -45,6 +46,9 @@ test('server enforces screenshot format, size, dimensions and general account qu
   assert.match(routes, /image\.mimeType !== 'image\/webp'/);
   assert.doesNotMatch(routes, /missionCount\s*>=\s*6/);
   assert.doesNotMatch(routes, /GUIDED_CAPTURE_MISSION_LIMIT/);
+  assert.match(uncappedMigration, /guided_layout_captures_capture_order_check/);
+  assert.match(uncappedMigration, /guided_layout_capture_reservations_capture_order_check/);
+  assert.match(uncappedMigration, /CHECK \(capture_order > 0\)/);
 });
 
 test('central upload requires explicit user confirmation and preserves local copies', () => {
