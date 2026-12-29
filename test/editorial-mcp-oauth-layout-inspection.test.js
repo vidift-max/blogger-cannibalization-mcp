@@ -41,18 +41,25 @@ test('MCP exposes only separately scoped pause, resume and stop controls for the
   ]) {
     const start = server.indexOf("server.registerTool('" + name + "'");
     assert.ok(start >= 0, name + ' must be registered');
-    const end = server.indexOf("\\n  server.registerTool('", start + 1);
+    const end = server.indexOf("\n  server.registerTool('", start + 1);
     const tool = server.slice(start, end < 0 ? server.length : end);
-    assert.match(tool, /requireScope\\(auth,'editorial:layout:control'\\)/);
-    assert.match(tool, new RegExp("setSelectedBlogLayoutInspectionControl\\('" + state + "'\\)"));
-    assert.match(tool, /Does not interact with or modify Blogger content/);
+    assert.ok(tool.includes("requireScope(auth,'editorial:layout:control')"));
+    assert.ok(tool.includes("setSelectedBlogLayoutInspectionControl('" + state + "')"));
+    assert.ok(tool.includes('Does not interact with or modify Blogger content'));
   }
   const helperStart = server.indexOf('async function setSelectedBlogLayoutInspectionControl');
   const helperEnd = server.indexOf("server.registerTool('pause_selected_blog_layout_inspection'", helperStart);
   const helper = server.slice(helperStart, helperEnd);
-  assert.match(helper, /await loadSelectedBlog\\(auth\\)/);
-  assert.match(helper, /JOIN editorial_selected_blogs/);
-  assert.match(helper, /r\\.status='active'/);
-  assert.match(helper, /state <> 'stopped'/);
-  assert.doesNotMatch(helper, /UPDATE\\s+(?:blogs|posts|pages)|publish|delete/i);
+  assert.ok(helper.includes('await loadSelectedBlog(auth)'));
+  assert.ok(helper.includes('JOIN editorial_selected_blogs'));
+  assert.ok(helper.includes("r.status='active'"));
+  assert.ok(helper.includes("state <> 'stopped'"));
+  assert.doesNotMatch(helper, /UPDATE\s+(?:blogs|posts|pages)|publish|delete/i);
+});
+
+test('OAuth consent explicitly discloses the additional companion control permission', async () => {
+  const routes = await readFile(new URL('../src/editorial-mcp-oauth-routes.js', import.meta.url), 'utf8');
+  assert.ok(routes.includes("editorial:layout:control"));
+  assert.ok(routes.includes('PAUSAR, RETOMAR e PARAR'));
+  assert.ok(routes.includes('Esse controle não clica, digita nem altera o Blogger.'));
 });
