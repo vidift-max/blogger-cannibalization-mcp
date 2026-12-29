@@ -230,7 +230,8 @@ async function loadSearchConsolePerformance(userId, blog, days) {
         endDate: range.endDate,
         dimensions: [dimension],
         rowLimit: 250,
-        type: 'web'
+        type: 'web',
+        dataState: 'final'
       }
     });
     return response.data.rows || [];
