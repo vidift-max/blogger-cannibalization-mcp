@@ -64,9 +64,13 @@ function normalizeKnowledgeItem(item, advanced) {
     const reusable = asset.reuse_authorized === true &&
       ['original', 'permissive', 'explicit_permission'].includes(asset.license_class) &&
       codeStatus === 'approved' &&
+      asset.security_review_status === 'approved' &&
+      asset.performance_review_status === 'approved' &&
+      asset.license_review_status === 'approved' &&
+      code.trim().length > 0 &&
       code.length <= 12000 &&
-      !/\b(eval|new Function|document\.write|javascript:)\b/i.test(code) &&
-      !/\son[a-z]+\s*=|<script\b[^>]*src=/i.test(code);
+      !/\b(eval|new Function|document\.write|javascript:|XMLHttpRequest|WebSocket|EventSource|importScripts)\b/i.test(code) &&
+      !/\son[a-z]+\s*=|<script\b[^>]*src=|document\.cookie|localStorage|sessionStorage|window\.open/i.test(code);
     normalizedAsset = {
       type: 'javascript_pattern',
       purpose: cleanText(asset.purpose, 500),
