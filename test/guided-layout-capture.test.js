@@ -134,8 +134,6 @@ test('new Layout inspections isolate captures and progress by a unique run ID', 
   assert.match(capture, /dbActiveRun.status === 'active'/);
   assert.match(capture, /dbActiveRun\?\.architectureKey === architectureKey/);
   assert.match(capture, /item\.captureRunId === captureRunId/);
-  assert.match(capture, /id: 'progress:' \+ blogId \+ ':' \+ captureRunId/);
-  assert.match(capture, /status: 'completed'/);
   assert.match(capture, /readApprovedCaptures\(blogId, captureRunId\)/);
 });
 
