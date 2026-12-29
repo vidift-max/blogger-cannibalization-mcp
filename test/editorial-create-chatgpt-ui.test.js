@@ -78,7 +78,7 @@ test('HTML model extraction is automatic and no manual CSS, JavaScript or design
   assert.doesNotMatch(html, /Onde reutilizar esta arquitetura|<select id="htmlArchitectureType"/);
   assert.match(html, /Extrair estrutura automaticamente/);
   assert.match(html, /Salvar estrutura extraída/);
-  assert.match(html, /economizar tokens no Claude, ChatGPT ou outra IA/i);
+  assert.match(html, /economizar tokens no ChatGPT e no Claude/i);
   for (const id of ['globalCss','globalJs','globalDesignTokens','saveGlobalAssets','globalAssetLibrary']) {
     assert.doesNotMatch(html, new RegExp(id));
   }
