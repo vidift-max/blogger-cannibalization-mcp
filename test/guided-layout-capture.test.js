@@ -406,11 +406,11 @@ test('Layout mission generation and companion handoff do not truncate at thirty 
 test('the XML step launches only the independent camera app and never opens the legacy in-page camera', () => {
   assert.match(html, /id="layoutCompanionLauncher" class="step" hidden/);
   assert.match(html, /id="layoutCompanionLaunch" class="button" type="button" data-open-companion disabled/);
-  assert.match(html, /#guidedCaptureFrame,#guidedLayoutCapture\\{display:none!important\\}/);
-  assert.match(html, /#layoutCompanionLauncher\\[hidden\\]\\{display:none!important\\}/);
-  assert.match(capture, /document\\.querySelector\\('\[data-open-companion\\]'\\)/);
-  assert.match(capture, /companionLauncher\\.hidden = false/);
-  assert.match(capture, /root\\.hidden = true/);
-  assert.doesNotMatch(capture, /root\\.hidden = false/);
+  assert.match(html, /#guidedCaptureFrame,#guidedLayoutCapture\{display:none!important\}/);
+  assert.match(html, /#layoutCompanionLauncher\[hidden\]\{display:none!important\}/);
+  assert.match(capture, /document\.querySelector\('\[data-open-companion\]'\)/);
+  assert.match(capture, /companionLauncher\.hidden = false/);
+  assert.match(capture, /root\.hidden = true/);
+  assert.doesNotMatch(capture, /root\.hidden = false/);
 });
 
