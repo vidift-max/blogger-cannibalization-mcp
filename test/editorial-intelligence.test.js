@@ -106,6 +106,19 @@ test('code without reuse permission or with unsafe constructs is never transmitt
   assert.equal(asset.reuse_authorized, false);
 });
 
+test('reusable JavaScript requires independent code, security, performance and license approvals', () => {
+  for (const missing of ['security_review_status','performance_review_status','license_review_status']) {
+    const asset = { ...sharedKnowledge[1].asset, [missing]: 'pending' };
+    const result = buildEditorialIntelligenceDelivery({
+      mode: 'advanced', contentType: 'article', niche: 'finance',
+      ...completeInventory,
+      knowledge: [{ ...sharedKnowledge[1], asset }]
+    });
+    assert.equal(result.knowledge[0].asset.code, null, missing);
+    assert.equal(result.knowledge[0].asset.reuse_authorized, false, missing);
+  }
+});
+
 test('private, pending and cross-niche knowledge are excluded', () => {
   const result = buildEditorialIntelligenceDelivery({
     mode: 'advanced', contentType: 'article', niche: 'games',
