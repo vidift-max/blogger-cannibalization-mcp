@@ -32,7 +32,7 @@ test('capture missions allow complementary images without a fixed per-mission co
   assert.match(capture, /if \(!confirmBox\.checked\) return/);
 });
 
-test('guided capture is a dedicated camera window with a live screen preview and two declared modes', () => {
+test('legacy embedded camera controls remain inert while the independent app owns the capture experience', () => {
   assert.match(html, /class="camera-window" id="guidedLayoutCapture" hidden role="dialog" aria-modal="true"/);
   assert.match(html, /data-screen-preview/);
   assert.match(html, /data-camera-empty/);
@@ -48,7 +48,8 @@ test('guided capture is a dedicated camera window with a live screen preview and
   assert.match(html, /id="exportLayoutEvidence"[^>]*hidden>Baixar ZIP das capturas desta inspeção/);
   assert.match(capture, /guided-capture:export-current-run/);
   assert.match(capture, /exportReportButton\.hidden = reportCaptures\.length === 0/);
-  assert.match(capture, /document\.body\.style\.overflow = 'hidden'/);
+  assert.match(capture, /document\.body\.style\.overflow = ''/);
+  assert.match(html, /#guidedCaptureFrame,#guidedLayoutCapture\\{display:none!important\\}/);
 });
 
 test('guided capture offers direct screen sharing and gallery upload fallback', () => {
