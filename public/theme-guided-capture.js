@@ -640,7 +640,7 @@ function init() {
       if (companionLauncher) companionLauncher.hidden = true;
       if (companionButton) companionButton.disabled = true;
       setStatus('A análise do XML não liberou o aplicativo: ' + error.message);
-      reportStatus.textContent = 'A análise do XML não liberou o aplicativo: ' + error.message;
+      reportStatus.textContent = 'A análise do arquivo do tema não liberou o aplicativo: ' + error.message;
     }
   };
   const addImage = async rawBlob => {
