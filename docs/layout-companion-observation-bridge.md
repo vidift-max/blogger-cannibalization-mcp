@@ -35,6 +35,8 @@ O servidor agora dispõe de um primeiro endpoint de recebimento:
 - valida usuário, blog, execução, fingerprint e estado remoto antes de persistir;
 - aceita somente o formato sanitizado de inventário descrito acima;
 - grava a observação numa tabela própria, isolada por usuário/blog/execução;
+- limita cada execução a 120 observações, com trava transacional por execução para impedir que envios simultâneos ultrapassem a cota;
+- inclui a nova tabela no backup individual, com consulta paginada e escopo do proprietário;
 - devolve somente o identificador e contadores da observação, sem expor conteúdo de outros tenants.
 
 A migration `048_layout_companion_observations.sql` cria a tabela e os índices. Ela **não foi aplicada** a nenhum banco. O endpoint ainda não está ligado à extensão nem ao Companion por transporte local; portanto, não declarar que o inventário já chega automaticamente à plataforma.
