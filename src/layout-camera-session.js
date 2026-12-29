@@ -27,7 +27,7 @@ export function isValidLayoutCameraSession(session) {
     if (!mission || typeof mission.id !== 'string' || !mission.id ||
         missionIds.has(mission.id) ||
         !['pending', 'capturing', 'validating', 'needs_more_captures', 'approved'].includes(mission.status) ||
-        typeof mission.userConfirmed !== 'boolean ||
+        typeof mission.userConfirmed !== 'boolean' ||
         !Array.isArray(mission.captures)) return false;
     missionIds.add(mission.id);
     for (const capture of mission.captures) {
