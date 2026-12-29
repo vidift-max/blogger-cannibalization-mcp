@@ -14,15 +14,15 @@
       {
         "label": "main",
         "title": "Câmera do Layout — Blogger SEO Inteligência",
-        "width": 1120,
-        "height": 760,
-        "minWidth": 720,
-        "minHeight": 560,
+        "width": 640,
+        "height": 480,
+        "minWidth": 520,
+        "minHeight": 400,
         "center": true,
         "resizable": true,
         "decorations": false,
         "transparent": false,
-        "alwaysOnTop": false
+        "alwaysOnTop": true
       }
     ],
     "security": {
@@ -31,7 +31,13 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["app", "dmg", "msi", "deb", "rpm"],
+    "targets": [
+      "app",
+      "dmg",
+      "msi",
+      "deb",
+      "rpm"
+    ],
     "category": "Utility",
     "shortDescription": "Captura guiada e independente do Layout do Blogger",
     "longDescription": "Aplicativo companion para capturar imagens autorizadas da tela e organizar missões do Layout do Blogger."
