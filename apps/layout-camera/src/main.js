@@ -382,7 +382,7 @@ async function startCapture() {
       throw new Error('Não foi possível confirmar o estado remoto da inspeção.');
     }
     remoteControlState = latestControl.state;
-    lastRemoteControlRevision = Number(latestControl.revision);
+    // Leave revision for the regular poller so it can also update pause/stop UI.
     // Remote PAUSE/STOP can arrive while the OS permission dialog is open.
     if (!canAcceptCaptureGrant({ remoteControlState, handoffReady })) {
       grantedStream.getTracks().forEach(track => track.stop());
