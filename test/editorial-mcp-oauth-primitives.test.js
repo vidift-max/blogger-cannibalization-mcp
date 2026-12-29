@@ -60,6 +60,8 @@ test('only exact ChatGPT and Claude redirect hosts are allowed for MCP clients',
   assert.equal(isAllowedEditorialMcpRedirectUri('https://claude.ai/api/mcp/auth_callback'), true);
   assert.equal(isAllowedEditorialMcpRedirectUri('https://sub.chatgpt.com/callback'), false);
   assert.equal(isAllowedEditorialMcpRedirectUri('https://chatgpt.com.evil.example/callback'), false);
+  assert.equal(isAllowedEditorialMcpRedirectUri('https://chatgpt.com/unknown/callback'), false);
+  assert.equal(isAllowedEditorialMcpRedirectUri('https://claude.ai/other/callback'), false);
   assert.equal(isAllowedEditorialMcpRedirectUri('https://evil.example/callback'), false);
   assert.equal(isAllowedEditorialMcpRedirectUri('http://127.0.0.1:3456/callback'), false);
 });
