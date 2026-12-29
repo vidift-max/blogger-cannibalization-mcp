@@ -81,6 +81,31 @@ export const inspectionCommandLimits = Object.freeze({
 });
 
 
+const SESSION_BINDING_FIELDS = Object.freeze([
+  ['userId', 'user_id'],
+  ['blogId', 'blog_id'],
+  ['captureRunId', 'capture_run_id'],
+  ['origin', 'origin']
+]);
+
+function sessionBinding(context) {
+  const binding = {};
+  for (const [camel, snake] of SESSION_BINDING_FIELDS) {
+    const value = context?.[camel] ?? context?.[snake];
+    if (value !== undefined && value !== null) binding[camel] = String(value);
+  }
+  return binding;
+}
+
+function sameSessionBinding(expected, actual) {
+  const current = sessionBinding(actual);
+  const keys = new Set([...Object.keys(expected), ...Object.keys(current)]);
+  for (const key of keys) {
+    if (!Object.hasOwn(expected, key) || !Object.hasOwn(current, key) || expected[key] !== current[key]) return false;
+  }
+  return true;
+}
+
 /**
  * Create a deterministic, one-command-at-a-time inspection runtime.
  * Adapters are injected by the host; this module itself has no browser,
@@ -105,6 +130,7 @@ export function createInspectionAgentRuntime({ observe, plan, execute, getContex
     let executionStarted = false;
     try {
       const context = await getContext();
+      const expectedSessionBinding = sessionBinding(context);
       if (!context?.sessionActive || context.paused || context.stopped) {
         state = context?.stopped ? 'stopped' : context?.paused ? 'paused' : 'blocked';
         return { state, executed: false, reason: 'session_not_active' };
@@ -122,6 +148,10 @@ export function createInspectionAgentRuntime({ observe, plan, execute, getContex
       const executionContext = await getContext();
       if (controller.signal.aborted || (state !== 'ready' && state !== 'running')) {
         return { state, executed: false, reason: 'runtime_interrupted' };
+      }
+      if (!sameSessionBinding(expectedSessionBinding, executionContext)) {
+        state = 'blocked';
+        return { state, executed: false, reason: 'session_binding_changed' };
       }
       if (!executionContext?.sessionActive || executionContext.paused || executionContext.stopped) {
         state = executionContext?.stopped ? 'stopped' : executionContext?.paused ? 'paused' : 'blocked';
