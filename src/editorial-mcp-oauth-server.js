@@ -2,6 +2,9 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
 import { query as dbQuery } from './db.js';
+import { decryptSecret } from './security.js';
+import { buildEditorialIntelligenceDelivery } from './editorial-intelligence.js';
+import { buildExistingResourceInventory } from './editorial-script-inventory.js';
 import { buildEditorialBrief } from './editorial-brief.js';
 import { selectEditorialContext } from './editorial-context.js';
 import { refreshBloggerCatalog, authForUser, loadGa4Pageviews } from './routes.js';
@@ -152,13 +155,13 @@ async function refreshSelectedCorpus(auth) {
   const [posts,pages] = await Promise.all([
     dbQuery(
       `SELECT id,blog_id,blogger_post_id AS blogger_document_id,title,url,
-              content_text,labels,updated_at,published_at
+              content_html,content_text,labels,updated_at,published_at
        FROM posts WHERE user_id=$1 AND blog_id=$2${postFilter}`,
       [auth.userId, auth.blogId]
     ),
     pageTable.rowCount ? dbQuery(
       `SELECT id,blog_id,blogger_page_id AS blogger_document_id,title,url,
-              content_text,updated_at
+              content_html,content_text,updated_at
        FROM pages WHERE user_id=$1 AND blog_id=$2${pageFilter}`,
       [auth.userId, auth.blogId]
     ) : Promise.resolve({ rows: [] })
@@ -181,7 +184,7 @@ function createSelectedBlogServer(auth) {
     { name:'blogger-editorial-central', version:'2.3.0' },
     {
       capabilities:{ tools:{} },
-      instructions:'This connection is permanently scoped to exactly one Blogger selected and approved by its owner during OAuth consent. Never ask for or accept a blog_id. All content and metrics tools read only this authorized Blogger. When asked about Layout Camera inspection status, call get_selected_blog_layout_inspection_status. If and only if the separate editorial:layout:control scope was granted, you may use the dedicated pause/resume/stop tools to control that capture session; these controls never click, type, publish, edit, delete, or change Blogger settings. Do not access other blogs. Before external topic research, call get_selected_blog_editorial_brief and proceed only when editorial_decision_safe is true. When editorial:performance:read is granted, call get_selected_blog_search_performance before growth or article-selection advice; distinguish Search clicks from GA4 page views, use available ChatGPT web search to research Google-indexed niche sites and current news (if web search is unavailable, disclose that limitation), never invent competitor traffic, and balance proven topics with emerging niche opportunities while avoiding topic saturation and cannibalization.'
+      instructions:'This connection is permanently scoped to exactly one Blogger selected and approved by its owner during OAuth consent. Never ask for or accept a blog_id. All content and metrics tools read only this authorized Blogger. For article/page creation or review, call get_selected_blog_intelligence with the selected mode and content type; the platform returns reviewed, anonymized knowledge and the inventory gates for this Blogger. Use JavaScript only when advanced mode is requested and the complete article/page catalog, theme and existing-script inventories are verified. Do not treat shared observations as official Google policy or as proof of AdSense causality. When asked about Layout Camera inspection status, call get_selected_blog_layout_inspection_status. If and only if the separate editorial:layout:control scope was granted, you may use the dedicated pause/resume/stop tools to control that capture session; these controls never click, type, publish, edit, delete, or change Blogger settings. Do not access other blogs. Before external topic research, call get_selected_blog_editorial_brief and proceed only when editorial_decision_safe is true. When editorial:performance:read is granted, call get_selected_blog_search_performance before growth or article-selection advice; distinguish Search clicks from GA4 page views, use available ChatGPT web search to research Google-indexed niche sites and current news (if web search is unavailable, disclose that limitation), never invent competitor traffic, and balance proven topics with emerging niche opportunities while avoiding topic saturation and cannibalization.'
     }
   );
 
@@ -357,6 +360,100 @@ function createSelectedBlogServer(auth) {
     const brief=buildEditorialBrief({corpus,query:topic,sourceTitle:source_title||'',limit:12});
     const safe=freshness.status==='fresh'&&syncComplete;
     return result({blog:{name:blog.name,url:blog.url},refreshed_at:refreshedAt,total_documents:corpus.length,sync_complete:syncComplete,freshness,editorial_decision_safe:safe,must_check_before_external_research:true,warning:safe?null:'The authorized Blogger catalog could not be fully refreshed or its freshness is unknown. Do not start external research.',brief});
+  });
+
+
+  server.registerTool('get_selected_blog_intelligence', {
+    title:'Get reviewed editorial intelligence for this Blogger',
+    description:'Delivers approved anonymized platform knowledge for the one OAuth-authorized Blogger, including AdSense evidence classifications and, in advanced mode, JavaScript/resource guidance. JavaScript recommendations are blocked unless the full article/page catalog, saved theme XML and existing script inventory are complete. Read-only; never edits or publishes Blogger content.',
+    inputSchema:{
+      mode:z.enum(['standard','advanced']),
+      content_type:z.enum(['article','page'])
+    }
+  }, async ({mode,content_type}) => {
+    requireScope(auth,'editorial:catalog:read');
+    try {
+      const {blog,corpus,syncComplete,freshness}=await refreshSelectedCorpus(auth);
+      const catalogComplete=syncComplete===true&&freshness.status==='fresh';
+      const profileResult=await dbQuery(
+        'SELECT confirmed_profile,detected_profile,scan_status FROM editorial_blog_profiles WHERE user_id=$1 AND blog_id=$2 LIMIT 1',
+        [auth.userId,auth.blogId]
+      );
+      const profile=profileResult.rows[0]?.confirmed_profile||profileResult.rows[0]?.detected_profile||{};
+      const niche=String(profile?.niche||'general').slice(0,80).toLowerCase();
+      const knowledgeResult=await dbQuery(
+        `SELECT id,kind,title,summary,guidance,niches,tags,evidence,asset,advanced_only,status,visibility
+         FROM editorial_intelligence_knowledge
+         WHERE status='approved' AND visibility='shared_anonymized'
+           AND (cardinality(niches)=0 OR $1=ANY(niches) OR 'general'=ANY(niches))
+         ORDER BY advanced_only ASC,updated_at DESC LIMIT 500`,
+        [niche]
+      );
+      const themeResult=await dbQuery(
+        `SELECT encrypted_xml,created_at FROM blogger_theme_architectures
+         WHERE user_id=$1 AND blog_id=$2 ORDER BY created_at DESC,id DESC LIMIT 1`,
+        [auth.userId,auth.blogId]
+      );
+      let themeXml=null;
+      if(themeResult.rowCount){
+        try { themeXml=decryptSecret(themeResult.rows[0].encrypted_xml); }
+        catch { themeXml=null; }
+      }
+      const scriptInventory=buildExistingResourceInventory({
+        documents:corpus,
+        themeXml,
+        themeAvailable:typeof themeXml==='string'&&themeXml.length>0,
+        catalogComplete
+      });
+      const delivery=buildEditorialIntelligenceDelivery({
+        mode,
+        contentType:content_type,
+        niche,
+        blog:{name:blog.name,url:blog.url},
+        catalog:{
+          complete:catalogComplete,
+          fresh:freshness.status==='fresh',
+          expected_documents:corpus.length,
+          scanned_documents:corpus.length
+        },
+        theme:{available:scriptInventory.theme_scanned,complete:scriptInventory.theme_scanned},
+        scripts:scriptInventory,
+        knowledge:knowledgeResult.rows,
+        adsense:{
+          account_status_available:false,
+          reason:'adsense_account_api_not_connected',
+          note:'No approval status, ad serving status, impressions or revenue is inferred from the content catalog.'
+        }
+      });
+      await dbQuery(
+        `INSERT INTO editorial_intelligence_delivery_events
+         (user_id,blog_id,mode,content_type,knowledge_count,catalog_complete,javascript_ready)
+         VALUES($1,$2,$3,$4,$5,$6,$7)`,
+        [auth.userId,auth.blogId,mode,content_type,delivery.knowledge_count,
+          delivery.inventory.catalog_complete,delivery.javascript_recommendations_allowed]
+      );
+      return result({
+        available:true,
+        blog:{name:blog.name,url:blog.url,niche},
+        refreshed_at:new Date().toISOString(),
+        catalog_freshness:freshness,
+        sync_complete:syncComplete,
+        resource_inventory:{
+          ...scriptInventory,
+          inline_script_fingerprints_omitted:true
+        },
+        ...delivery
+      });
+    } catch(error) {
+      if(error?.code==='42P01'||error?.code==='42703'){
+        return result({
+          available:false,
+          reason:'editorial_intelligence_schema_pending',
+          note:'The required intelligence or blog-profile database schema has not been applied. No fallback data or cross-tenant lookup is used.'
+        });
+      }
+      throw error;
+    }
   });
 
   server.registerTool('get_selected_blog_search_performance', {
