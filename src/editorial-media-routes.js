@@ -164,7 +164,9 @@ async function authenticateGuidedCaptureToken(req, res, next) {
       [hashSession(match[1])]
     );
     if (!grant.rowCount) return res.status(401).json({ error: 'guided_capture_companion_token_invalid_or_expired' });
-    if (req.path !== '/guided-captures/companion-control' && grant.rows[0].control_state === 'paused') {
+    const readOnlyBootstrap = req.path === '/guided-captures/companion-control' ||
+      req.path === '/guided-captures/companion-missions';
+    if (!readOnlyBootstrap && grant.rows[0].control_state === 'paused') {
       return res.status(423).json({ error: 'guided_capture_companion_paused' });
     }
     if (req.path !== '/guided-captures/companion-control' && grant.rows[0].control_state === 'stopped') {
