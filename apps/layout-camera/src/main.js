@@ -3,7 +3,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { invoke } from '@tauri-apps/api/core';
 import { assessCaptureQuality } from './local-capture-quality.js';
-import { canAcceptCaptureGrant, isValidRemoteControlSnapshot } from './capture-permission-guard.js';
+import { canAcceptCaptureGrant, isValidRemoteControlSnapshot, evaluateRemoteControlSnapshot } from './capture-permission-guard.js';
 import {
   createLayoutCameraSession,
   addLayoutMissionCapture,
@@ -172,14 +172,14 @@ async function pollRemoteControl() {
   controlPollInFlight = true;
   try {
     const control = await invoke('poll_companion_control', { token: uploadToken });
-    if (!isValidRemoteControlSnapshot(control)) return;
-    const revision = Number(control.revision);
-    // Ignore out-of-order responses so a delayed poll cannot undo a newer PAUSE/STOP.
-    if (revision < lastRemoteControlRevision) return;
-    if (revision === lastRemoteControlRevision && control.state === remoteControlState) return;
-    lastRemoteControlRevision = revision;
-    const previous = remoteControlState;
-    remoteControlState = control.state;
+    const decision = evaluateRemoteControlSnapshot(control, {
+      lastRevision: lastRemoteControlRevision,
+      currentState: remoteControlState
+    });
+    if (!decision.accepted) return;
+    lastRemoteControlRevision = decision.revision;
+    const previous = decision.previousState;
+    remoteControlState = decision.state;
     if (control.state === 'paused') {
       if (stream) pauseCapture();
       else {
