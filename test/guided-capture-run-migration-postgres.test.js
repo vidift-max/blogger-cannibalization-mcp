@@ -97,13 +97,14 @@ test('migrations 041-045 isolate capture runs, remove ceilings, create scoped gr
       [randomUUID(), '9'.repeat(64), fingerprintA, runA]
     );
     assert.equal(seventhCapture.rows[0].capture_order, 7);
+    const handoffCodeHash = 'd'.repeat(64);
     const tokenHash = 'c'.repeat(64);
     const missionPayload = [{ id: 'header', title: 'Cabeçalho', instruction: 'Capture toda a área do cabeçalho.' }];
     await client.query(
       `INSERT INTO guided_layout_capture_companion_tokens
-       (token_hash,user_id,blog_id,capture_run_id,architecture_fingerprint,mission_payload,expires_at)
-       VALUES ($1,7,12,$2,$3,$4::jsonb,now()+interval '15 minutes')`,
-      [tokenHash, runA, fingerprintA, JSON.stringify(missionPayload)]
+       (handoff_code_hash,token_hash,user_id,blog_id,capture_run_id,architecture_fingerprint,mission_payload,handoff_expires_at,expires_at)
+       VALUES ($1,$2,7,12,$3,$4,$5::jsonb,now()+interval '2 minutes',now()+interval '15 minutes')`,
+      [handoffCodeHash, tokenHash, runA, fingerprintA, JSON.stringify(missionPayload)]
     );
     const tokenRow = await client.query(
       'SELECT token_hash,blog_id,capture_run_id,mission_payload FROM guided_layout_capture_companion_tokens WHERE token_hash=$1',
