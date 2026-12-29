@@ -19,6 +19,12 @@ Esta é a primeira estrutura executável do aplicativo desktop. Ela contém:
 - gravação local das imagens em IndexedDB e progresso da missão em armazenamento local;
 - confirmação do usuário separada da validação.
 
+## Pré-análise local gratuita
+
+O companion agora executa uma verificação técnica local de cada imagem, sem enviar pixels a um serviço de IA: resolução, brilho médio, variação tonal e sinais simples de conteúdo visível. Alertas de imagem escura, quase uniforme ou com baixa resolução são mostrados ao usuário, e a cópia local é preservada.
+
+Essa verificação **não reconhece Gadgets, não interpreta o conteúdo do Blogger, não comprova cobertura da missão e não aprova automaticamente uma área**. A missão permanece aberta até existir um validador visual semântico local, gratuito e testado. Nenhuma API paga é chamada.
+
 ## Limitações que permanecem abertas
 
 - A análise visual automática local e gratuita ainda não está disponível. A integração paga com serviço externo permanece desligada e não deve ser ativada. Sem um validador local disponível, nenhuma missão é aprovada automaticamente nem a próxima é liberada.
