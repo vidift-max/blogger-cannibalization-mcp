@@ -510,6 +510,11 @@ editorialMediaRouter.post('/guided-captures/companion-token', currentUser, requi
     if (!await selectedCaptureBlog(req.user.id, blogId)) {
       return res.status(404).json({ error: 'editorial_media_blog_not_selected' });
     }
+    await pool.query(
+      `DELETE FROM guided_layout_capture_companion_tokens
+       WHERE expires_at < now()-interval '1 day'
+          OR revoked_at < now()-interval '1 day'`
+    );
     const token = randomBytes(32).toString('base64url');
     await pool.query(
       `UPDATE guided_layout_capture_companion_tokens SET revoked_at=now()
