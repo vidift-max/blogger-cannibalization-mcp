@@ -41,5 +41,22 @@
     "category": "Utility",
     "shortDescription": "Captura guiada e independente do Layout do Blogger",
     "longDescription": "Aplicativo companion para capturar imagens autorizadas da tela e organizar missões do Layout do Blogger."
+  },
+  "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": [
+          "blogger-layout-camera"
+        ]
+      },
+      "mobile": [
+        {
+          "scheme": [
+            "blogger-layout-camera"
+          ],
+          "appLink": false
+        }
+      ]
+    }
   }
 }
