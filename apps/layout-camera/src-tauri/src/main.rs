@@ -1,5 +1,95 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
+use reqwest::multipart::{Form, Part};
+use serde_json::Value;
+use std::time::Duration;
+
+const CAPTURE_UPLOAD_URL: &str =
+    "https://blogger-cannibalization-ai.onrender.com/api/editorial/media/guided-captures";
+
+#[tauri::command]
+async fn upload_companion_capture(
+    token: String,
+    blog_id: String,
+    capture_run_id: String,
+    mission_id: String,
+    mission_title: String,
+    order: u16,
+    architecture_fingerprint: String,
+    image_base64: String,
+) -> Result<Value, String> {
+    if !(40..=64).contains(&token.len())
+        || !token.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
+    {
+        return Err("A autorização temporária do aplicativo é inválida.".into());
+    }
+    if blog_id.is_empty()
+        || !blog_id.bytes().all(|byte| byte.is_ascii_digit())
+        || capture_run_id.len() != 36
+        || architecture_fingerprint.len() != 64
+        || mission_id.is_empty()
+        || mission_id.len() > 120
+        || mission_title.trim().is_empty()
+        || mission_title.len() > 180
+        || order == 0
+    {
+        return Err("Os dados da missão não passaram pela validação local.".into());
+    }
+    if image_base64.len() > 7 * 1024 * 1024 {
+        return Err("A imagem ultrapassa o limite de envio do aplicativo.".into());
+    }
+    let image = BASE64
+        .decode(image_base64.as_bytes())
+        .map_err(|_| "A imagem não pôde ser decodificada.".to_string())?;
+    if image.is_empty()
+        || image.len() > 5 * 1024 * 1024
+        || image.len() < 12
+        || &image[0..4] != b"RIFF"
+        || &image[8..12] != b"WEBP"
+    {
+        return Err("O arquivo não é uma imagem WebP válida ou ultrapassa 5 MB.".into());
+    }
+
+    let file = Part::bytes(image)
+        .file_name("layout-capture.webp")
+        .mime_str("image/webp")
+        .map_err(|_| "Não foi possível preparar a imagem.".to_string())?;
+    let form = Form::new()
+        .text("blogId", blog_id)
+        .text("captureRunId", capture_run_id)
+        .text("missionId", mission_id)
+        .text("missionTitle", mission_title)
+        .text("order", order.to_string())
+        .text("architectureFingerprint", architecture_fingerprint)
+        .text("evidence", "{}")
+        .part("file", file);
+
+    let response = reqwest::Client::builder()
+        .timeout(Duration::from_secs(60))
+        .build()
+        .map_err(|_| "Não foi possível iniciar a conexão segura.".to_string())?
+        .post(CAPTURE_UPLOAD_URL)
+        .bearer_auth(token)
+        .multipart(form)
+        .send()
+        .await
+        .map_err(|_| "Falha de conexão ao enviar a captura. A cópia local foi preservada.".to_string())?;
+
+    let status = response.status();
+    let body = response
+        .text()
+        .await
+        .map_err(|_| "O servidor não devolveu uma confirmação legível.".to_string())?;
+    let parsed: Value = serde_json::from_str(&body)
+        .map_err(|_| format!("O servidor respondeu com HTTP {} sem confirmação JSON.", status.as_u16()))?;
+    if !status.is_success() {
+        let code = parsed.get("error").and_then(Value::as_str).unwrap_or("guided_capture_upload_failed");
+        return Err(format!("Envio recusado pelo servidor (HTTP {}): {}", status.as_u16(), code));
+    }
+    Ok(parsed)
+}
+
 fn main() {
     #[cfg(desktop)]
     let builder = tauri::Builder::default().plugin(
@@ -12,6 +102,7 @@ fn main() {
     builder
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_deep_link::init())
+        .invoke_handler(tauri::generate_handler![upload_companion_capture])
         .run(tauri::generate_context!())
         .expect("Não foi possível iniciar a Câmera do Layout");
 }
