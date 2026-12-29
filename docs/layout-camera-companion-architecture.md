@@ -80,3 +80,13 @@ The first implementation of the mission state machine is in src/layout-camera-se
 - Tauri window always-on-top API: https://v2.tauri.app/reference/javascript/api/namespacewebviewwindow/
 - Tauri mobile plugin development and permissions: https://v2.tauri.app/develop/plugins/develop-mobile/
 - Android MediaProjection user-consent model: https://developer.android.com/media/platform/av-capture
+
+
+## Troca segura do vínculo com o aplicativo
+
+- A plataforma cria um código aleatório de uso único, armazena somente seu hash e limita a validade do código a 2 minutos.
+- O deep link contém apenas esse código e os identificadores do blog/inspeção; nunca contém o token bearer de captura.
+- O aplicativo nativo troca o código por HTTPS, sem seguir redirecionamentos, e confere se a autorização corresponde ao mesmo blog, rodada e fingerprint.
+- O servidor marca a troca atomicamente; um código expirado, revogado ou já utilizado não pode ser trocado novamente.
+- O token bearer permanece somente em memória no processo do aplicativo. Ao reiniciar o app, é necessário iniciar um novo handoff.
+- A migração 043 é necessária antes de ativar esse fluxo em qualquer ambiente.
