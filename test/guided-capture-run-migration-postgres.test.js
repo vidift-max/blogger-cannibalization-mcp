@@ -102,8 +102,8 @@ test('migrations 041-045 isolate capture runs, remove ceilings, create scoped gr
     const missionPayload = [{ id: 'header', title: 'Cabeçalho', instruction: 'Capture toda a área do cabeçalho.' }];
     await client.query(
       `INSERT INTO guided_layout_capture_companion_tokens
-       (handoff_code_hash,token_hash,user_id,blog_id,capture_run_id,architecture_fingerprint,mission_payload,handoff_expires_at,expires_at)
-       VALUES ($1,$2,7,12,$3,$4,$5::jsonb,now()+interval '2 minutes',now()+interval '15 minutes')`,
+       (handoff_code_hash,token_hash,user_id,blog_id,capture_run_id,architecture_fingerprint,mission_payload,handoff_expires_at,expires_at,exchanged_at)
+       VALUES ($1,$2,7,12,$3,$4,$5::jsonb,now()+interval '2 minutes',now()+interval '15 minutes',now())`,
       [handoffCodeHash, tokenHash, runA, fingerprintA, JSON.stringify(missionPayload)]
     );
     const tokenRow = await client.query(
@@ -114,6 +114,16 @@ test('migrations 041-045 isolate capture runs, remove ceilings, create scoped gr
     assert.equal(String(tokenRow.rows[0].blog_id), '12');
     assert.equal(tokenRow.rows[0].capture_run_id, runA);
     assert.deepEqual(tokenRow.rows[0].mission_payload, missionPayload);
+    await assert.rejects(
+      client.query(
+        `INSERT INTO guided_layout_capture_companion_tokens
+         (handoff_code_hash,token_hash,user_id,blog_id,capture_run_id,architecture_fingerprint,handoff_expires_at,expires_at)
+         VALUES ($1,$2,7,12,$3,$4,now()+interval '20 minutes',now()+interval '15 minutes')`,
+        ['e'.repeat(64), 'f'.repeat(64), runA, fingerprintA]
+      ),
+      error => error.code === '23514' &&
+        ['guided_layout_capture_companion_tokens_expiry_order_check', 'guided_layout_capture_companion_tokens_exchange_pair_check'].includes(error.constraint)
+    );
     const validationResult = {
       passed: true,
       coverageComplete: true,
