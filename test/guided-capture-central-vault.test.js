@@ -59,12 +59,13 @@ test('central upload requires explicit user confirmation and preserves local cop
   assert.match(library, /private/);
 });
 
-test('cross-device resume uses the same XML fingerprint and private central progress', () => {
+test('cross-device resume binds private images and visual validation to the same XML fingerprint and capture run', () => {
   assert.match(capture, /guided-captures\/readiness/);
   assert.match(capture, /guided-captures\?blogId=/);
-  assert.match(capture, /architecture_fingerprint === architectureKey/);
-  assert.match(capture, /item\.evidence/);
-  assert.match(migration, /guided_layout_mission_progress/);
+  assert.match(capture, /architectureFingerprint: architectureKey/);
+  assert.match(capture, /capture\.architecture_fingerprint !== architectureKey/);
+  assert.match(capture, /validation-status\?blogId=/);
+  assert.match(migration, /guided_layout_capture_runs/);
 });
 
 test('server does not mistake capture-order conflicts for duplicate-image retries', () => {
