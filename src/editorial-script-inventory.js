@@ -50,7 +50,7 @@ function scanMarkup(markup, baseUrl) {
   iframeCount = (html.match(/<iframe\b/gi) || []).length;
   inlineEventAttributeCount = (html.match(/\son[a-z]+\s*=/gi) || []).length;
   javascriptUrlCount = (html.match(/(?:href|src)\s*=\s*["']?\s*javascript:/gi) || []).length;
-  const openScriptCount = (html.match(/<script\\b/gi) || []).length;
+  const openScriptCount = (html.match(/<script\b/gi) || []).length;
   const scriptMarkupComplete = openScriptCount === scripts.length;
   return { scripts, gifs, iframeCount, inlineEventAttributeCount, javascriptUrlCount, scriptMarkupComplete };
 }
