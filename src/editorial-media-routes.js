@@ -512,7 +512,7 @@ editorialMediaRouter.post('/guided-captures/companion-token', currentUser, requi
     }
     await pool.query(
       `DELETE FROM guided_layout_capture_companion_tokens
-       WHERE expires_at < now()-interval '1 day'
+       WHERE expires_at < now()
           OR revoked_at < now()-interval '1 day'`
     );
     const token = randomBytes(32).toString('base64url');
