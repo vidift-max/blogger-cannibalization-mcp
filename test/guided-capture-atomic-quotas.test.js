@@ -89,6 +89,7 @@ test('database migration removes six-image order checks while preserving positiv
 test('native companion upload grants are short-lived, hashed, tenant-scoped and limited to one active run', () => {
   assert.match(companionMigration, /token_hash CHAR\(64\) PRIMARY KEY/);
   assert.match(companionMigration, /FOREIGN KEY \(blog_id,user_id\) REFERENCES blogs\(id,user_id\)/);
+  assert.match(companionMigration, /mission_payload JSONB NOT NULL/);
   assert.match(routes, /guided-captures\/companion-token', currentUser, requireCsrf/);
   assert.match(routes, /randomBytes\(32\)\.toString\('base64url'\)/);
   assert.match(routes, /hashSession\(token\)/);
