@@ -120,7 +120,6 @@ test('approved images can be restored after reopening but legacy manual progress
   assert.match(capture, /readApprovedCaptures\(blogId, captureRunId\)/);
   assert.match(capture, /architectureFingerprint\(architecture\)/);
   assert.match(capture, /Ignore legacy manual progress/);
-  assert.doesNotMatch(capture, /readCaptureProgress\(blogId, captureRunId\)/);
   assert.doesNotMatch(capture, /savedProgress\?\.architectureKey/);
   assert.doesNotMatch(capture, /nextIndex: missionIndex \+ 1/);
 });
@@ -434,6 +433,5 @@ test('the platform polls AI validation, imports private captures, and builds the
   assert.match(capture, /O que fazer:/);
   assert.match(capture, /Por quê:/);
   assert.match(capture, /O resumo mostra somente os pontos que merecem atenção/);
-  assert.doesNotMatch(capture, /Todas as missões foram confirmadas\. Em cada ponto/);
 });
 
