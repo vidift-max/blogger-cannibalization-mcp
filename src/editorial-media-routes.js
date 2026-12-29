@@ -521,9 +521,9 @@ editorialMediaRouter.post('/guided-captures', currentUser, requireCsrf, parseMed
           ((SELECT COUNT(*) FROM guided_layout_captures WHERE user_id=$1 AND blog_id=$2) +
            (SELECT COUNT(*) FROM guided_layout_capture_reservations WHERE user_id=$1 AND blog_id=$2))::int AS blog_count,
           ((SELECT COALESCE(SUM(byte_size),0) FROM guided_layout_captures WHERE user_id=$1 AND blog_id=$2) +
-           (SELECT COALESCE(SUM(byte_size),0) FROM guided_layout_capture_reservations WHERE user_id=$1 AND blog_id=$2))::bigint AS blog_bytes,
+           (SELECT COALESCE(SUM(byte_size),0) FROM guided_layout_capture_reservations WHERE user_id=$1 AND blog_id=$2))::bigint AS blog_bytes
 `,
-        [req.user.id, blogId, missionId, captureRunId]
+        [req.user.id, blogId]
       );
       const q = quota.rows[0];
       if (Number(q.blog_count) >= CAPTURE_MAX_PER_BLOG ||
