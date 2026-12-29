@@ -96,7 +96,7 @@ async function applyHandoffUrl(rawUrl) {
     const safeMissions = missionResult.missions.map((mission, index) => {
       if (!/^[a-zA-Z0-9_-]{1,120}$/.test(String(mission?.id || '')) ||
           !String(mission?.title || '').trim() || String(mission.title).length > 180 ||
-          !String(mission?.instruction || '').trim() || String(mission.instruction).length > 1800) {
+          !String(mission?.instruction || '').trim() || String(mission.instruction).length > 6000) {
         throw new Error('Uma das missões recebidas está incompleta ou inválida.');
       }
       return { id: String(mission.id), title: String(mission.title), instruction: String(mission.instruction), order: index };
