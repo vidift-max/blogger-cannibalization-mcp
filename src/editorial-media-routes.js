@@ -496,7 +496,7 @@ editorialMediaRouter.post('/guided-captures/companion-token', currentUser, requi
     const title = String(mission?.title || '').trim();
     const instruction = String(mission?.instruction || '').trim();
     if (!/^[a-zA-Z0-9_-]{1,120}$/.test(id) || seenMissionIds.has(id) ||
-        !title || title.length > 180 || !instruction || instruction.length > 1800) {
+        !title || title.length > 180 || !instruction || instruction.length > 6000) {
       return res.status(400).json({ error: 'guided_capture_companion_mission_invalid' });
     }
     seenMissionIds.add(id);
