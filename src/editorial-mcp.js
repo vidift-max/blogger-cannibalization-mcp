@@ -191,6 +191,18 @@ function normalizedHost(value) {
   return String(value || '').toLowerCase().replace(/^www\\./, '').replace(/\\.$/, '');
 }
 
+function normalizedEditorialUrl(value) {
+  try {
+    const url = new URL(String(value || ''));
+    if (!['http:', 'https:'].includes(url.protocol)) return null;
+    let pathname = url.pathname || '/';
+    if (pathname.length > 1) pathname = pathname.replace(/\\/+$/, '');
+    return url.protocol + '//' + url.host.toLowerCase() + pathname;
+  } catch {
+    return null;
+  }
+}
+
 function searchConsolePropertyMatches(siteUrl, host) {
   if (String(siteUrl || '').startsWith('sc-domain:')) {
     return normalizedHost(String(siteUrl).slice('sc-domain:'.length)) === host;
@@ -494,6 +506,17 @@ function createServer() {
           ? 'search_console_read_scope_missing'
           : String(error?.code || 'search_console_request_failed').slice(0, 120)
       };
+    }
+
+    if (performance.available) {
+      const documentByUrl = new Map(corpus.map(item => [
+        normalizedEditorialUrl(item.url),
+        { title: item.title, document_type: item.document_type }
+      ]).filter(([url]) => Boolean(url)));
+      performance.pages = performance.pages.map(item => ({
+        ...item,
+        ...(documentByUrl.get(normalizedEditorialUrl(item.key)) || {})
+      }));
     }
 
     let ga4 = { available: false, reason: 'ga4_data_unavailable', documents: [] };
