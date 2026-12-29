@@ -71,3 +71,11 @@ test('confirmed companion captures upload through native HTTPS using a scoped to
   assert.match(rust, /image\.len\(\) > 5 \* 1024 \* 1024/);
   assert.match(rust, /guided-captures/);
 });
+
+test('the companion treats confirmation as a request for visual validation and never advances on its own', async () => {
+  const app = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.match(app, /session = confirmLayoutMissionCaptures\\(session, currentMission\\(\\)\\.id\\)/);
+  assert.match(app, /análise visual ainda não está conectada/);
+  assert.doesNotMatch(app, /applyLayoutMissionValidation/);
+  assert.doesNotMatch(app, /currentMissionIndex\\s*\\+\\+/);
+});
