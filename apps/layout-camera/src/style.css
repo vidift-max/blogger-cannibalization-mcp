@@ -53,3 +53,5 @@ p { color: #bac4d2; line-height: 1.65; }
   .mission-actions button { width: 100%; }
   .mission-prompt { bottom: 64px; }
 }
+
+.privacy-note { margin-top: 1rem; padding: .75rem; border-left: 3px solid #d97706; background: rgb(217 119 6 / 8%); border-radius: 6px; color: #d6d9e0; font-size: .86rem; line-height: 1.5; }
