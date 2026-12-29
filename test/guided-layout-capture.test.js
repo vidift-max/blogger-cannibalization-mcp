@@ -148,12 +148,11 @@ test('reopened Layout sessions always restart mission approval at the first unva
   assert.doesNotMatch(capture, /missionIndex = Math\.max\(0, Math\.min\(missions\.length/);
 });
 
-test('the independent camera advances only after the server visual validator approves coverage', () => {
+test('the companion does not advance a mission until a real local visual validator is integrated', () => {
   assert.match(companion, /session = confirmLayoutMissionCaptures/);
-  assert.match(companion, /invoke\('validate_companion_mission'/);
-  assert.match(companion, /applyLayoutMissionValidation\(session, mission\.id/);
+  assert.doesNotMatch(companion, /invoke\('validate_companion_mission'/);
+  assert.match(companion, /validação visual local e gratuita ainda não está integrada/);
   assert.match(companion, /reopenLayoutMissionAfterValidationError/);
-  assert.match(companion, /closeApp\(\{ automatic: true \}\)/);
   assert.doesNotMatch(companion, /currentMissionIndex\s*\+\+/);
 });
 
@@ -435,3 +434,16 @@ test('the platform polls AI validation, imports private captures, and builds the
   assert.match(capture, /O resumo mostra somente os pontos que merecem atenção/);
 });
 
+
+test('independent companion exposes minimize, maximize/restore and close controls', async () => {
+  const app = await readFile(new URL('../apps/layout-camera/src/main.js', import.meta.url), 'utf8');
+  const html = await readFile(new URL('../apps/layout-camera/index.html', import.meta.url), 'utf8');
+  assert.match(html, /id="minimize-app"/);
+  assert.match(html, /id="maximize-app"/);
+  assert.match(html, /id="close-app"/);
+  assert.match(app, /getCurrentWindow\(\)\.minimize\(\)/);
+  assert.match(app, /appWindow\.isMaximized\(\)/);
+  assert.match(app, /appWindow\.unmaximize\(\)/);
+  assert.match(app, /appWindow\.maximize\(\)/);
+  assert.match(app, /$('close-app')\.addEventListener\('click', closeApp\)/);
+});
