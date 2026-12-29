@@ -465,7 +465,9 @@
         category: $('researchCategory').value,
         researchContentType: $('researchContentType').value,
         market: $('researchMarket').value,
-        extraInstructions: $('researchExtra').value
+        extraInstructions: $('researchExtra').value,
+        intelligenceMode: document.querySelector('input[name="intelligenceMode"]:checked')?.value || 'standard',
+        editorialContentType: $('contentType').value
       });
       $('chatgptPrompt').value = data.prompt_for_chatgpt;
       updateCombinedPromptCopyState();
@@ -560,7 +562,8 @@
       const data = await api('/editorial/claude-package', {
         topic, contentType: $('contentType').value,
         blogId: selectedBlogId,
-        sources, researchContext
+        sources, researchContext,
+        intelligenceMode: document.querySelector('input[name="intelligenceMode"]:checked')?.value || 'standard'
       });
       const pkg = data.package;
       $('claudePrompt').value = pkg.prompt_for_claude;
