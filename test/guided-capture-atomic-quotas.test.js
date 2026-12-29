@@ -93,6 +93,7 @@ test('native companion upload grants are short-lived, hashed, tenant-scoped and 
   assert.match(routes, /guided-captures\/companion-token', currentUser, requireCsrf/);
   assert.match(routes, /randomBytes\(32\)\.toString\('base64url'\)/);
   assert.match(routes, /hashSession\(token\)/);
+  assert.match(routes, /DELETE FROM guided_layout_capture_companion_tokens/);
   assert.match(routes, /interval '15 minutes'/);
   assert.match(routes, /r\.status='active'/);
   assert.match(routes, /authenticateGuidedCaptureUpload/);
