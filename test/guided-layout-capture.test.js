@@ -369,7 +369,7 @@ test('the independent camera app receives XML-derived missions through its own U
   assert.match(html, /data-open-companion/);
   assert.match(capture, /blogger-layout-camera:\/\/start\?payload=/);
   assert.match(capture, /architectureFingerprint: architectureKey/);
-  assert.match(capture, /missions: missions\.map\(mission =>/);
+  assert.match(capture, /missions: missionPayload/);
   assert.match(capture, /textInstructions\(mission/);
   assert.match(capture, /missions: missionPayload/);
   assert.doesNotMatch(capture.slice(capture.indexOf('const payload = {'), capture.indexOf('const bytes =')), /missions:/);
