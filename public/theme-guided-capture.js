@@ -460,7 +460,9 @@ function init() {
     confirmButton.disabled = true;
     confirmButton.classList.remove('is-ready');
     renderPendingGallery(mission);
-    setStatus('Pronto para capturar. Revise também a lista visual do arquivo do tema antes de confirmar a missão.');
+    setStatus(pending.length
+      ? pending.length + ' captura(s) recuperada(s) desta missão. Confira as imagens e complete a conferência visual antes de confirmar.'
+      : 'Pronto para capturar. Revise também a lista visual do arquivo do tema antes de confirmar a missão.');
   };
   const loadArchitecture = async (xml, selectedBlogId) => {
     try {
@@ -582,6 +584,21 @@ function init() {
         }
       } catch {
         reportStatus.textContent = 'Não foi possível recuperar o progresso local. As missões começarão do início; as capturas aprovadas continuam na galeria.';
+      }
+      if (missionIndex < missions.length) {
+        try {
+          const currentMissionId = missions[missionIndex].id;
+          const recovered = await readApprovedCaptures(blogId, captureRunId);
+          pending = recovered
+            .filter(item => item.missionId === currentMissionId &&
+              item.architectureFingerprint === architectureKey && item.blob instanceof Blob)
+            .sort((a, b) => Number(a.order) - Number(b.order))
+            .map(item => ({ ...item, order: Number(item.order) || 1, url: URL.createObjectURL(item.blob) }));
+          count.textContent = String(pending.length);
+        } catch {
+          pending = [];
+          centralImagesUnavailable = true;
+        }
       }
       reportBuilt = false;
       clearReportImageUrls();
