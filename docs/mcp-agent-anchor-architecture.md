@@ -36,12 +36,15 @@ Usar um MCP central compartilhado como âncora de ferramentas, contexto autoriza
 - Manual permanece disponível como alternativa. Automático só é habilitado depois que runtime, ponte browser, adaptador de controle e validador visual local passarem pelos testes de aceite.
 - Se não houver ponte ou validador compatível, o app informa a limitação e oferece modo manual; nunca simula automação.
 
-## ChatGPT como supervisor opcional
+## ChatGPT como âncora principal da experiência conectada
 
-- Quando o usuário conecta o MCP ao ChatGPT, o ChatGPT pode usar ferramentas autorizadas para analisar artigos, páginas, canibalização, SEO, planejamento editorial e resultados de inspeção.
-- O ChatGPT pode fornecer análise e orientação ao agente quando existir um canal de coordenação autenticado e implementado.
-- A sessão do ChatGPT não é o runtime do agente e não deve ser necessária para manter a captura em andamento.
-- Sem ChatGPT externo, o agente interno continua com seu próprio runtime. O modelo local/gratuito ainda precisa ser escolhido, integrado e validado; não declarar essa capacidade pronta antes dos testes.
+- A conexão MCP individual do assinante com seu próprio ChatGPT é a entrada principal para a inteligência editorial e a coordenação dos agentes especializados.
+- O ChatGPT não será apenas um supervisor passivo: deverá atuar como estrategista editorial, pesquisador e assistente de criação, consultando as ferramentas autorizadas para analisar o blog, desempenho, canibalização, oportunidades de mercado, notícias, sites concorrentes e resultados de inspeção.
+- O usuário não precisa interpretar métricas ou escolher tecnicamente entre sinais. O ChatGPT combina os dados disponíveis, explica a recomendação em linguagem simples e orienta a próxima ação editorial.
+- A inteligência editorial deve equilibrar assuntos que já crescem no blog, novas oportunidades encontradas em sites e notícias do nicho e áreas ainda pouco exploradas. Não deve insistir indefinidamente em um único tema popular; deve evitar saturação temática e canibalização por intenção de pesquisa.
+- O ChatGPT coordena os agentes por ferramentas e um canal autenticado de contexto/tarefas, com escopos limitados por usuário, blog e missão. Essa coordenação precisa ser implementada; não acontece automaticamente pela conexão MCP.
+- A sessão externa do ChatGPT não é o runtime de execução do aplicativo de captura. O agente de inspeção mantém um runtime próprio para continuar uma missão autorizada mesmo quando o ChatGPT estiver fechado.
+- Sem ChatGPT externo, o runtime interno pode executar somente as missões que tiverem sido explicitamente projetadas para operação autônoma; não deve simular a capacidade estratégica completa do ChatGPT. O modelo local/gratuito ainda precisa ser escolhido, integrado e validado.
 
 ## Agentes especializados e ferramentas compartilhadas
 
@@ -54,6 +57,17 @@ O MCP central poderá expor ferramentas com escopos distintos para:
 - desempenho e relatórios.
 
 Cada agente recebe somente as ferramentas necessárias à missão atual. O MCP não concede permissões globais só porque o usuário conectou o ChatGPT.
+
+A camada editorial deverá evoluir para oferecer ao ChatGPT ferramentas autenticadas de:
+- desempenho por artigo/página, usando métricas reais do Search Console e, quando conectado, GA4;
+- análise de crescimento, queda, estabilidade e maturidade de cada tema, considerando períodos comparáveis e idade do conteúdo;
+- pesquisa externa focada em Google, sites e blogs do nicho, notícias e fontes primárias, com URLs e datas verificáveis;
+- comparação entre oportunidades externas e o catálogo completo do blog autorizado;
+- detecção de sobreposição por intenção de pesquisa e prevenção de canibalização;
+- estratégia de portfólio editorial, diversificando subtemas e evitando concentração excessiva em um único assunto;
+- geração de briefing e apoio à criação, mantendo publicação e alterações no Blogger sujeitas à aprovação explícita do proprietário.
+
+As ferramentas devem retornar evidências e limitações, não métricas inventadas. Se uma fonte de desempenho não estiver conectada, o ChatGPT deve informar a lacuna e não apresentar estimativas como visualizações reais.
 
 ## Segurança e aprovação humana
 
