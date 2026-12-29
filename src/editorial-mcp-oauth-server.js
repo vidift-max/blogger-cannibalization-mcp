@@ -383,7 +383,7 @@ function createSelectedBlogServer(auth) {
       const profile=profileRow.confirmed_profile?.niche?profileRow.confirmed_profile:(profileRow.detected_profile||{});
       const niche=String(profile?.niche||'general').slice(0,80).toLowerCase();
       const knowledgeResult=await dbQuery(
-        `SELECT id,kind,title,summary,guidance,niches,tags,evidence,asset,advanced_only,status,visibility
+        `SELECT id,category,kind,title,summary,guidance,niches,tags,evidence,asset,advanced_only,status,visibility
          FROM editorial_intelligence_knowledge
          WHERE status='approved' AND visibility='shared_anonymized'
            AND (cardinality(niches)=0 OR $1=ANY(niches) OR 'general'=ANY(niches))
