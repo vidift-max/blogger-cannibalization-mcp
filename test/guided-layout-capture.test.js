@@ -31,7 +31,7 @@ test('capture missions allow complementary images without a fixed per-mission co
   assert.match(capture, /const ready = Boolean\(confirmBox\.checked && pending\.length && reviewed\)/);
   assert.match(capture, /confirmBox\.addEventListener\('change', updateConfirmAvailability\)/);
   assert.match(companion, /confirmLayoutMissionCaptures/);
-  assert.match(companion, /capturas confirmadas/);
+  assert.match(companion, /Capturas confirmadas/);
 });
 
 test('legacy embedded camera controls remain inert while the independent app owns the capture experience', () => {
