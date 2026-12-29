@@ -75,7 +75,7 @@ export function isAllowedEditorialMcpRedirectUri(redirectUri) {
   if (typeof redirectUri !== 'string') return false;
   try {
     const parsed = new URL(redirectUri);
-    if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.hash) return false;
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.hash || parsed.search) return false;
     const host = parsed.hostname.toLowerCase();
     if (host === 'chatgpt.com') {
       return parsed.pathname === '/connector_platform_oauth_redirect' ||
