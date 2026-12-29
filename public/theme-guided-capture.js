@@ -195,7 +195,7 @@ function textInstructions(mission, category, architecture) {
     lines.push('O arquivo do tema não lista Gadgets nesta área. Isso não prova que a área esteja vazia na tela publicada.');
   }
   if (mission.role === 'overview') {
-    lines.push('Capture a visão geral do Layout, incluindo o início e o final da página. Se a tela for longa, use até seis capturas complementares sem repetir o mesmo trecho.');
+    lines.push('Capture a visão geral do Layout, incluindo o início e o final da página. Se a tela for longa, use quantas capturas complementares forem necessárias, sem repetir o mesmo trecho; somente as cotas gerais de armazenamento da conta se aplicam.');
     lines.push('Depois da captura, abra cada área identificada nas missões seguintes e registre seus Gadgets.');
   } else {
     lines.push('No Blogger, abra Layout e localize a seção pelo nome/ID indicado. Capture a área inteira e os detalhes necessários para que os nomes dos Gadgets e suas opções fiquem legíveis.');
