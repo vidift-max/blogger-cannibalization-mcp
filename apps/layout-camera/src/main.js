@@ -457,6 +457,27 @@ $('zoom-in').addEventListener('click', () => changeZoom(0.1));
 $('zoom-out').addEventListener('click', () => changeZoom(-0.1));
 $('confirm-area').addEventListener('click', confirmArea);
 $('open-blogger').addEventListener('click', openBlogger);
+async function minimizeApp() {
+  try {
+    setStatus('Aplicativo minimizado. A sessão e as capturas permanecem preservadas; nenhuma ação automática será executada enquanto estiver minimizado.');
+    await getCurrentWindow().minimize();
+  } catch (error) {
+    setStatus('Não foi possível minimizar a janela: ' + (error?.message || 'erro desconhecido'));
+  }
+}
+
+async function toggleWindowSize() {
+  try {
+    const appWindow = getCurrentWindow();
+    if (await appWindow.isMaximized()) await appWindow.unmaximize();
+    else await appWindow.maximize();
+  } catch (error) {
+    setStatus('Não foi possível ampliar ou restaurar a janela: ' + (error?.message || 'erro desconhecido'));
+  }
+}
+
+$('minimize-app').addEventListener('click', minimizeApp);
+$('maximize-app').addEventListener('click', toggleWindowSize);
 $('close-app').addEventListener('click', closeApp);
 
 updateMissionUI();
