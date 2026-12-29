@@ -64,6 +64,24 @@ test('OAuth client registry rejects confidential clients and unsafe redirects', 
   }), /unsupported_client_flow/);
 });
 
+test('OAuth client registration rejects platforms outside the closed provider allowlist', async () => {
+  const store = createEditorialMcpClientsStore({ async query() { throw new Error('must_not_query'); } });
+  await assert.rejects(store.registerClient({
+    ...client, client_name: 'Other AI', client_uri: 'https://other-ai.example',
+    redirect_uris: ['https://other-ai.example/oauth/callback']
+  }), /invalid_redirect_uri/);
+  await assert.rejects(store.registerClient({
+    ...client, client_name: 'Spoofed ChatGPT',
+    redirect_uris: ['https://chatgpt.com.evil.example/oauth/callback']
+  }), /invalid_redirect_uri/);
+  const claude = await store.registerClient({
+    ...client, client_name: 'Claude', client_uri: 'https://claude.ai',
+    redirect_uris: ['https://claude.ai/api/mcp/auth_callback']
+  }).catch(error => error);
+  // Registration reaches the persistence layer only for the approved Claude origin.
+  assert.equal(claude.message, 'must_not_query');
+});
+
 test('OAuth client lookup returns undefined for unknown or malformed identifiers', async () => {
   let queried = false;
   const store = createEditorialMcpClientsStore({
