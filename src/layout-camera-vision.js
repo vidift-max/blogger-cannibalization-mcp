@@ -1,4 +1,4 @@
-const DEFAULT_MODEL = 'gpt-6.3-astra';
+const DEFAULT_MODEL = 'gpt-6-luna';
 const RESPONSES_URL = 'https://api.openai.com/v1/responses';
 const MAX_CAPTURE_BYTES_PER_RUN = 100 * 1024 * 1024;
 
@@ -145,7 +145,7 @@ export async function validateLayoutMissionCaptures({
     return {
       type: 'input_image',
       image_url: 'data:image/webp;base64,' + capture.buffer.toString('base64'),
-      detail: 'original',
+      detail: 'high',
       // The position is also stated in the accompanying text; keep the source order.
       _captureIndex: index + 1
     };
