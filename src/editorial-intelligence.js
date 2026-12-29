@@ -87,6 +87,7 @@ function normalizeKnowledgeItem(item, advanced) {
   return {
     id: cleanText(item.id, 100),
     kind: item.kind,
+    category: cleanText(item.category, 100) || 'general',
     title,
     summary,
     niches,
