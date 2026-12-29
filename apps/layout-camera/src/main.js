@@ -3,6 +3,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { invoke } from '@tauri-apps/api/core';
 import { assessCaptureQuality } from './local-capture-quality.js';
+import { canAcceptCaptureGrant } from './capture-permission-guard.js';
 import {
   createLayoutCameraSession,
   addLayoutMissionCapture,
@@ -369,10 +370,20 @@ async function startCapture() {
     return;
   }
   try {
-    stream = await navigator.mediaDevices.getDisplayMedia({
+    const grantedStream = await navigator.mediaDevices.getDisplayMedia({
       video: { frameRate: { ideal: 15, max: 30 } },
       audio: false
     });
+    // Remote PAUSE/STOP can arrive while the OS permission dialog is open.
+    // Never let a late permission grant revive a revoked or paused capture.
+    if (!canAcceptCaptureGrant({ remoteControlState, handoffReady })) {
+      grantedStream.getTracks().forEach(track => track.stop());
+      setStatus(remoteControlState === 'paused'
+        ? 'A permissão chegou depois de PAUSAR. A captura foi encerrada; aguarde RETOMAR e autorize novamente.'
+        : 'A permissão chegou depois de PARAR ou perder a sessão. A captura foi encerrada sem iniciar.');
+      return;
+    }
+    stream = grantedStream;
     video.srcObject = stream;
     await video.play();
     capturePaused = false;
