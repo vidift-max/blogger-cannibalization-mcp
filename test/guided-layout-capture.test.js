@@ -7,6 +7,7 @@ import { buildEvidenceZip } from '../public/layout-evidence-export.js';
 
 const html = await readFile(new URL('../public/theme.html', import.meta.url), 'utf8');
 const capture = await readFile(new URL('../public/theme-guided-capture.js', import.meta.url), 'utf8');
+const companion = await readFile(new URL('../apps/layout-camera/src/main.js', import.meta.url), 'utf8');
 
 test('XML window requires a deliberate Examinar meu tema action after selecting or restoring the XML', () => {
   assert.match(html, /id="examineTheme" class="button" type="button" disabled>Examinar meu tema/);
@@ -29,7 +30,8 @@ test('capture missions allow complementary images without a fixed per-mission co
   assert.match(html, /data-confirm-mission disabled/);
   assert.match(capture, /const ready = Boolean\(confirmBox\.checked && pending\.length && reviewed\)/);
   assert.match(capture, /confirmBox\.addEventListener\('change', updateConfirmAvailability\)/);
-  assert.match(capture, /if \(!confirmBox\.checked\) return/);
+  assert.match(companion, /confirmLayoutMissionCaptures/);
+  assert.match(companion, /capturas confirmadas/);
 });
 
 test('legacy embedded camera controls remain inert while the independent app owns the capture experience', () => {
@@ -49,7 +51,7 @@ test('legacy embedded camera controls remain inert while the independent app own
   assert.match(capture, /guided-capture:export-current-run/);
   assert.match(capture, /exportReportButton\.hidden = reportCaptures\.length === 0/);
   assert.match(capture, /document\.body\.style\.overflow = ''/);
-  assert.match(html, /#guidedCaptureFrame,#guidedLayoutCapture\\{display:none!important\\}/);
+  assert.ok(html.includes('#guidedCaptureFrame,#guidedLayoutCapture{display:none!important}'));
 });
 
 test('guided capture offers direct screen sharing and gallery upload fallback', () => {
@@ -119,7 +121,7 @@ test('approved mission progress and image fingerprints can be restored after reo
   assert.match(capture, /readApprovedCaptures\(blogId, captureRunId\)/);
   assert.match(capture, /architectureFingerprint\(architecture\)/);
   assert.match(capture, /savedProgress\?\.architectureKey === architectureKey/);
-  assert.match(capture, /nextIndex: missionIndex \+ 1/);
+  assert.doesNotMatch(capture, /nextIndex: missionIndex \+ 1/);
   assert.match(capture, /progress:' \+ blogId \+ ':' \+ captureRunId/);
 });
 
@@ -148,23 +150,18 @@ test('reopened sessions do not count progress from a different XML structure', (
   assert.match(capture, /for \(const item of savedCaptures\) if \(item\.digest\) seenDigests\.add/);
 });
 
-test('guided capture requires a user visual comparison for every XML section or widget', () => {
-  assert.match(html, /data-visual-evidence/);
-  assert.match(capture, /renderVisualEvidence\(mission\)/);
-  assert.match(capture, /Aparece na captura/);
-  assert.match(capture, /Não aparece na captura/);
-  assert.match(capture, /Não consegui confirmar/);
-  assert.match(capture, /reviewComplete/);
-  assert.match(capture, /Antes de confirmar, marque o resultado visual/);
+test('the independent camera does not approve visual coverage without a real validator', () => {
+  assert.match(companion, /session = confirmLayoutMissionCaptures/);
+  assert.match(companion, /análise visual ainda não está conectada/);
+  assert.doesNotMatch(companion, /applyLayoutMissionValidation/);
+  assert.doesNotMatch(companion, /currentMissionIndex\s*\+\+/);
 });
 
-test('visual evidence is persisted with mission progress and included in the written guide', () => {
-  assert.match(capture, /evidenceByMission/);
-  assert.match(capture, /evidenceByMission,\s*nextIndex/);
-  assert.match(capture, /buildWrittenGuide\(architecture, \[mission\], category, summary, evidenceByMission\)/);
-  assert.match(capture, /conferência visual=/);
-  assert.match(capture, /não localizada na captura/);
-  assert.match(capture, /não altere o arquivo do tema por tentativa/);
+test('companion images are stored locally and uploaded only after the user confirms the area', () => {
+  assert.match(companion, /persistImage\(captureId, blob, metadata\)/);
+  assert.match(companion, /confirmLayoutMissionCaptures/);
+  assert.match(companion, /uploadMissionCaptures\(mission\)/);
+  assert.match(companion, /As cópias locais foram preservadas/);
 });
 
 test('visual checklist is explicitly user-reviewed and not represented as automated AI image recognition', () => {
