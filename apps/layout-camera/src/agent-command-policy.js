@@ -109,7 +109,15 @@ export function createInspectionAgentRuntime({ observe, plan, execute, getContex
       if (state !== 'ready' && state !== 'running') return { state, executed: false, reason: 'runtime_interrupted' };
       const proposed = await plan(observation);
       if (state !== 'ready' && state !== 'running') return { state, executed: false, reason: 'runtime_interrupted' };
-      const validation = validateInspectionCommand(proposed, context);
+      // Refresh authorization immediately before execution; remote pause/stop
+      // may have arrived while observation or planning was in progress.
+      const executionContext = await getContext();
+      if (state !== 'ready' && state !== 'running') return { state, executed: false, reason: 'runtime_interrupted' };
+      if (!executionContext?.sessionActive || executionContext.paused || executionContext.stopped) {
+        state = executionContext?.stopped ? 'stopped' : executionContext?.paused ? 'paused' : 'blocked';
+        return { state, executed: false, reason: 'session_not_active' };
+      }
+      const validation = validateInspectionCommand(proposed, executionContext);
       if (!validation.ok) {
         state = 'blocked';
         return { state, executed: false, reason: validation.reason };
