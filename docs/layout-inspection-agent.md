@@ -16,7 +16,7 @@ Não é um agente genérico de administração do Blogger. Não publica, edita, 
 
 ## Experiência do usuário
 
-1. O usuário seleciona o blog e escolhe Layout ou Configurações na plataforma.
+1. O usuário seleciona o blog e escolhe Layout ou Configurações na plataforma. O aplicativo abre com uma orientação inicial e um botão para avançar; em seguida, o usuário pode abrir o visor.
 2. A plataforma cria uma sessão vinculada ao usuário, blog, tipo de missão, origem e permissões.
 3. A plataforma gera o prompt de sistema/missão a partir de dados confiáveis da sessão. O usuário não precisa escrever nem copiar prompts.
 4. O aplicativo companion recebe a sessão e estabelece um canal autenticado com o serviço de agente.
@@ -75,6 +75,14 @@ O prompt deve ser montado no servidor com blog, tipo de missão, missão atual, 
 - interromper diante de incerteza ou ação potencialmente mutável;
 - devolver imagens, metadados, evidências e lacunas;
 - nunca alterar o Blogger.
+
+## Requisitos da janela independente
+
+- Controles visíveis para minimizar, ampliar/restaurar e fechar.
+- Minimizar não conclui nem apaga a missão; restaurar devolve o foco à janela.
+- O usuário pode deixar a janela minimizada enquanto realiza login e navega até o Layout.
+- Fechar preserva as capturas e o progresso local; não equivale a concluir.
+- O visor e os controles não podem interceptar cliques no navegador fora da área ocupada pela janela. Click-through da própria janela é uma capacidade distinta e ainda precisa ser avaliada/testada.
 
 ## Etapas de implementação e gates
 
