@@ -178,7 +178,7 @@ async function refreshSelectedCorpus(auth) {
 
 function createSelectedBlogServer(auth) {
   const server = new McpServer(
-    { name:'blogger-editorial-central', version:'2.2.0' },
+    { name:'blogger-editorial-central', version:'2.3.0' },
     {
       capabilities:{ tools:{} },
       instructions:'This connection is permanently scoped to exactly one Blogger selected and approved by its owner during OAuth consent. Never ask for or accept a blog_id. All tools read only this authorized Blogger. Do not publish, edit, delete, change settings, or access other blogs. Before external topic research, call get_selected_blog_editorial_brief and proceed only when editorial_decision_safe is true. When editorial:performance:read is granted, call get_selected_blog_search_performance before growth or article-selection advice; distinguish Search clicks from GA4 page views, never invent competitor traffic, and balance proven topics with emerging niche opportunities while avoiding topic saturation and cannibalization.'
