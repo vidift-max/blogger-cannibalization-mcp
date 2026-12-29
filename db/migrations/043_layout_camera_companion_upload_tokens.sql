@@ -1,5 +1,5 @@
--- Short-lived bearer grants let the native companion upload screenshots
--- to exactly one authenticated user's selected blog and active capture run.
+-- Short-lived bearer grants let the native companion upload screenshots and
+-- request visual validation for exactly one selected blog and active capture run.
 -- Mission definitions are temporary handoff data and expire with the grant.
 CREATE TABLE IF NOT EXISTS guided_layout_capture_companion_tokens (
   token_hash CHAR(64) PRIMARY KEY
