@@ -6,8 +6,6 @@ import {
   createLayoutCameraSession,
   addLayoutMissionCapture,
   confirmLayoutMissionCaptures,
-  applyLayoutMissionValidation,
-  reopenLayoutMissionAfterValidationError,
   getLayoutCameraSessionProgress
 } from '../../../src/layout-camera-session.js';
 
