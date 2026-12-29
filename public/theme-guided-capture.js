@@ -1108,28 +1108,28 @@ function init() {
         title: mission.title,
         instruction: textInstructions(mission, categorySelect?.value || '', architecture).join(' ')
       }));
-      const tokenResponse = await fetch('/api/editorial/media/guided-captures/companion-token', {
+      const codeResponse = await fetch('/api/editorial/media/guided-captures/companion-code', {
         method: 'POST',
         credentials: 'same-origin',
         cache: 'no-store',
         headers: { 'content-type': 'application/json', 'x-csrf-token': csrf },
         body: JSON.stringify({ blogId, captureRunId: serverCaptureRunId, architectureFingerprint: architectureKey, missions: missionPayload })
       });
-      const tokenResult = await tokenResponse.json().catch(() => ({}));
-      if (!tokenResponse.ok || !tokenResult.token) {
-        const reason = tokenResult.error === 'guided_capture_companion_migration_pending'
+      const codeResult = await codeResponse.json().catch(() => ({}));
+      if (!codeResponse.ok || !codeResult.handoffCode) {
+        const reason = codeResult.error === 'guided_capture_companion_migration_pending'
           ? 'A migração segura 043 ainda precisa ser aplicada pelo administrador.'
-          : 'Não foi possível emitir a autorização temporária (' + (tokenResult.error || tokenResponse.status) + ').';
+          : 'Não foi possível emitir o código descartável (' + (codeResult.error || codeResponse.status) + ').';
         throw new Error(reason);
       }
       const payload = {
-      version: 1,
-      sessionId: captureRunId,
-      serverCaptureRunId,
-      blogId,
-      architectureFingerprint: architectureKey,
-      uploadToken: tokenResult.token
-    };
+        version: 2,
+        sessionId: captureRunId,
+        serverCaptureRunId,
+        blogId,
+        architectureFingerprint: architectureKey,
+        handoffCode: codeResult.handoffCode
+      };
     const bytes = new TextEncoder().encode(JSON.stringify(payload));
     let binary = '';
     for (const byte of bytes) binary += String.fromCharCode(byte);
@@ -1147,7 +1147,7 @@ function init() {
       link.click();
       link.remove();
       startValidationPolling();
-      setStatus('Missões e autorização temporária enviadas ao aplicativo independente. O token vale 15 minutos e só permite enviar imagens deste blog e desta inspeção.');
+      setStatus('Código de conexão enviado ao aplicativo. Ele expira em 2 minutos e só pode ser usado uma vez; a autorização fica protegida dentro do aplicativo.');
     } catch (error) {
       setStatus(error?.message || 'Não foi possível abrir o aplicativo independente.');
     } finally {
