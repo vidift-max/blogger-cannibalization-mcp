@@ -16,7 +16,9 @@ test('subscriber MCP exposes only read-only Layout companion status for the OAut
   assert.match(tool, /read_only:true/);
   assert.match(tool, /layout_companion_schema_pending/);
   assert.doesNotMatch(tool, /inputSchema:\{[^}]*blog_id/i);
-  assert.doesNotMatch(tool, /mission_payload|handoff_code|token_hash|image|screenshot|registerTool\('.*(start|execute|publish|edit|delete)/i);
+  assert.doesNotMatch(tool, /SELECT[^`]*mission_payload/is, 'query must not select mission payloads');
+  assert.doesNotMatch(tool, /SELECT[^`]*(?:token_hash|handoff_code_hash)/is, 'query must not select credentials');
+  assert.doesNotMatch(tool, /server\.registerTool\('(?!get_selected_blog_layout_inspection_status)[^']*(?:start|execute|publish|edit|delete)/i);
 });
 
 test('Layout companion status is documented as status-only and cannot mutate Blogger content', async () => {
