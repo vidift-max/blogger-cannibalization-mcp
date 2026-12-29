@@ -158,6 +158,7 @@ async function applyHandoffUrl(rawUrl) {
       return false;
     }
     updateMissionUI();
+    void recoverSavedCaptures();
     setStatus('Missões reais recebidas e salvas. Controle remoto conectado; confira a primeira orientação e prossiga.');
     void pollRemoteControl();
     $('next-intro').disabled = false;
