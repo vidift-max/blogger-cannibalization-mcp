@@ -9,6 +9,50 @@ const CAPTURE_UPLOAD_URL: &str =
     "https://blogger-cannibalization-ai.onrender.com/api/editorial/media/guided-captures";
 
 #[tauri::command]
+async fn fetch_companion_missions(
+    token: String,
+    blog_id: String,
+    capture_run_id: String,
+    architecture_fingerprint: String,
+) -> Result<Value, String> {
+    if !(40..=64).contains(&token.len())
+        || !token.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
+        || blog_id.is_empty()
+        || !blog_id.bytes().all(|byte| byte.is_ascii_digit())
+        || capture_run_id.len() != 36
+        || architecture_fingerprint.len() != 64
+        || !architecture_fingerprint.bytes().all(|byte| byte.is_ascii_hexdigit())
+    {
+        return Err("A solicitação de missões não passou pela validação local.".into());
+    }
+    let response = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(Duration::from_secs(30))
+        .build()
+        .map_err(|_| "Não foi possível iniciar a conexão segura.".to_string())?
+        .get("https://blogger-cannibalization-ai.onrender.com/api/editorial/media/guided-captures/companion-missions")
+        .query(&[
+            ("blogId", blog_id.as_str()),
+            ("captureRunId", capture_run_id.as_str()),
+            ("architectureFingerprint", architecture_fingerprint.as_str()),
+        ])
+        .bearer_auth(token)
+        .send()
+        .await
+        .map_err(|_| "Não foi possível recuperar as missões da plataforma.".to_string())?;
+    let status = response.status();
+    let body = response.text().await
+        .map_err(|_| "A plataforma não devolveu uma resposta legível.".to_string())?;
+    let parsed: Value = serde_json::from_str(&body)
+        .map_err(|_| format!("A plataforma respondeu com HTTP {} sem JSON válido.", status.as_u16()))?;
+    if !status.is_success() {
+        let code = parsed.get("error").and_then(Value::as_str).unwrap_or("guided_capture_missions_unavailable");
+        return Err(format!("Não foi possível receber as missões (HTTP {}): {}", status.as_u16(), code));
+    }
+    Ok(parsed)
+}
+
+#[tauri::command]
 async fn upload_companion_capture(
     token: String,
     blog_id: String,
@@ -105,7 +149,7 @@ fn main() {
     builder
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_deep_link::init())
-        .invoke_handler(tauri::generate_handler![upload_companion_capture])
+        .invoke_handler(tauri::generate_handler![fetch_companion_missions, upload_companion_capture])
         .run(tauri::generate_context!())
         .expect("Não foi possível iniciar a Câmera do Layout");
 }
