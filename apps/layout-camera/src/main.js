@@ -113,7 +113,16 @@ async function applyHandoffUrl(rawUrl) {
     if (session.sessionId !== nextHandoff.sessionId || session.missions[0]?.id === 'waiting-for-platform') {
       session = createLayoutCameraSession(safeMissions, { sessionId: nextHandoff.sessionId });
     } else {
-      session = { ...session, missions: session.missions.map((item, index) => ({ ...item, title: safeMissions[index].title, instruction: safeMissions[index].instruction })) };
+      const previousById = new Map(session.missions.map(item => [item.id, item]));
+      const refreshed = createLayoutCameraSession(safeMissions, { sessionId: nextHandoff.sessionId });
+      refreshed.missions = refreshed.missions.map(item => {
+        const previous = previousById.get(item.id);
+        return previous
+          ? { ...item, ...previous, title: item.title, instruction: item.instruction, order: item.order }
+          : item;
+      });
+      refreshed.currentMissionIndex = Math.min(session.currentMissionIndex, Math.max(0, refreshed.missions.length - 1));
+      session = refreshed;
     }
     handoff = nextHandoff;
     uploadToken = String(payload.uploadToken);
