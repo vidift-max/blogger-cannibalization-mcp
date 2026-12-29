@@ -19,7 +19,14 @@ CREATE TABLE IF NOT EXISTS guided_layout_capture_companion_tokens (
   expires_at TIMESTAMPTZ NOT NULL,
   revoked_at TIMESTAMPTZ,
   CONSTRAINT guided_layout_capture_companion_tokens_blog_user_fk
-    FOREIGN KEY (blog_id,user_id) REFERENCES blogs(id,user_id) ON DELETE CASCADE
+    FOREIGN KEY (blog_id,user_id) REFERENCES blogs(id,user_id) ON DELETE CASCADE,
+  CONSTRAINT guided_layout_capture_companion_tokens_expiry_order_check
+    CHECK (created_at < handoff_expires_at AND handoff_expires_at <= expires_at),
+  CONSTRAINT guided_layout_capture_companion_tokens_exchange_pair_check
+    CHECK (
+      (exchanged_at IS NULL AND token_hash IS NULL) OR
+      (exchanged_at IS NOT NULL AND token_hash IS NOT NULL)
+    )
 );
 
 CREATE INDEX IF NOT EXISTS guided_layout_capture_companion_tokens_expiry_idx
