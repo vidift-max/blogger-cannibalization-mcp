@@ -6,6 +6,7 @@ import {
   createLayoutCameraSession,
   addLayoutMissionCapture,
   confirmLayoutMissionCaptures,
+  reopenLayoutMissionAfterValidationError,
   getLayoutCameraSessionProgress
 } from '../../../src/layout-camera-session.js';
 
@@ -422,11 +423,7 @@ async function confirmArea() {
       session = reopenLayoutMissionAfterValidationError(session, mission.id);
       persistSession();
     }
-    if (message.includes('guided_capture_vision_not_enabled')) {
-      setStatus('As capturas foram preservadas, mas a análise por API ainda não foi ativada com uma chave de serviço. Esta missão não foi aprovada e nenhuma próxima etapa foi liberada.');
-    } else {
-      setStatus('A validação não foi concluída: ' + message + '. As capturas locais foram preservadas; a missão continua aberta.');
-    }
+    setStatus('O envio das capturas não foi concluído: ' + message + '. As cópias locais foram preservadas; a missão continua aberta. Nenhuma API paga foi chamada.');
     updateMissionUI();
   }
 }
