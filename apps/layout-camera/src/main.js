@@ -172,8 +172,10 @@ async function pollRemoteControl() {
   controlPollInFlight = true;
   try {
     const control = await invoke('poll_companion_control', { token: uploadToken });
-    const revision = Number(control?.revision);
-    if (!Number.isInteger(revision) || revision < 0) return;
+    if (!isValidRemoteControlSnapshot(control)) return;
+    const revision = Number(control.revision);
+    // Ignore out-of-order responses so a delayed poll cannot undo a newer PAUSE/STOP.
+    if (revision < lastRemoteControlRevision) return;
     if (revision === lastRemoteControlRevision && control.state === remoteControlState) return;
     lastRemoteControlRevision = revision;
     const previous = remoteControlState;
