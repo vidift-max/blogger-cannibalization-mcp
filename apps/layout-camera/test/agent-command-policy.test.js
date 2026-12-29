@@ -120,3 +120,20 @@ test('inspection runtime does not run concurrent steps', async () => {
   release();
   assert.equal((await first).executed, true);
 });
+
+
+test('inspection runtime rechecks remote pause immediately before executing a planned action', async () => {
+  const { createInspectionAgentRuntime } = await import('../src/agent-command-policy.js');
+  let contextReads = 0;
+  let executions = 0;
+  const runtime = createInspectionAgentRuntime({
+    getContext: async () => (++contextReads === 1 ? active : { ...active, paused: true }),
+    observe: async () => ({ page: 'layout' }),
+    plan: async () => ({ type: 'scroll', deltaY: 200 }),
+    execute: async () => { executions += 1; }
+  });
+  const result = await runtime.step();
+  assert.equal(result.state, 'paused');
+  assert.equal(result.reason, 'session_not_active');
+  assert.equal(executions, 0);
+});
