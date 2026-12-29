@@ -68,8 +68,8 @@ VALUES
 (
   'adsense-site-readiness-unique-content','adsense',ARRAY['general'],'best_practice',
   'AdSense site readiness: original content and clear navigation',
-  'Google AdSense recommends that a site have unique, relevant content, clear and easy-to-use navigation, and a good user experience. The guidance emphasizes what is special and useful about the pages, not a fixed article-count target.',
-  'Examine the whole site and representative pages for original value, usefulness, clear navigation and a complete visitor experience. Do not infer a required number of articles or guarantee approval from this checklist.',
+  'Google AdSense recommends that a site have unique, relevant content, clear and easy-to-use navigation, and a good user experience. This readiness page does not specify a fixed article-count threshold; it focuses on the usefulness and experience of the pages.',
+  'Examine the whole site and representative pages for original value, usefulness, clear navigation and a complete visitor experience. Do not infer a required number of articles from this page or guarantee approval from this checklist.',
   ARRAY['adsense','original-content','navigation','user-experience'],
   '{"source_label":"Google AdSense Help — Make sure your site pages are ready for AdSense","source_url":"https://support.google.com/adsense/answer/7299563?hl=en","verified_at":"2026-12-29","confidence":"high","note":"Official AdSense readiness guidance; recommendations are not a guarantee of approval."}'::jsonb,
   FALSE,'approved','shared_anonymized',now()
