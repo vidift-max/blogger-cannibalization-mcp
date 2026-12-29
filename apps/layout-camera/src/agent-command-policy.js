@@ -23,7 +23,9 @@ function validTarget(target) {
 
 function looksLikeMutationTarget(target) {
   if (!target) return false;
-  const descriptor = [target.label, target.text, target.ariaLabel, target.role].filter(Boolean).join(' ');
+  const descriptor = [target.label, target.text, target.ariaLabel].filter(Boolean).join(' ').trim();
+  // Unknown or unlabeled controls are ambiguous; inspection must fail closed.
+  if (!descriptor) return true;
   return MUTATION_WORDS.test(descriptor);
 }
 
