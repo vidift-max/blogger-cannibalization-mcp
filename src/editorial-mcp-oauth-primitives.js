@@ -75,9 +75,14 @@ export function isAllowedEditorialMcpRedirectUri(redirectUri) {
   if (typeof redirectUri !== 'string') return false;
   try {
     const parsed = new URL(redirectUri);
-    return parsed.protocol === 'https:' &&
-      !parsed.username && !parsed.password && !parsed.hash &&
-      EDITORIAL_MCP_ALLOWED_REDIRECT_HOSTS.includes(parsed.hostname.toLowerCase());
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.hash) return false;
+    const host = parsed.hostname.toLowerCase();
+    if (host === 'chatgpt.com') {
+      return parsed.pathname === '/connector_platform_oauth_redirect' ||
+        /^\\/connector\\/oauth\\/[A-Za-z0-9_-]{1,160}$/.test(parsed.pathname);
+    }
+    if (host === 'claude.ai') return parsed.pathname === '/api/mcp/auth_callback';
+    return false;
   } catch {
     return false;
   }
