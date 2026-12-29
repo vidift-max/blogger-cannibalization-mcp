@@ -7,7 +7,7 @@ Aplicativo independente Tauri 2, separado da página da plataforma e da extensã
 Esta é a primeira estrutura executável do aplicativo desktop. Ela contém:
 - janela própria, compacta e flutuante sobre o navegador no desktop; pode ser movida pela barra superior e o navegador continua clicável fora da área ocupada pela câmera;
 - explicação inicial antes de abrir o visor;
-- recebe as missões reais produzidas pelo XML/plataforma por protocolo de link próprio (sem inventar uma lista fixa de três missões);
+- recebe todas as missões reais produzidas pelo XML/plataforma por protocolo de link próprio; o link leva apenas o token e os identificadores, e a lista completa é recuperada por HTTPS, sem truncar em 30 missões;
 - atalho para abrir o Layout do blog selecionado no navegador padrão sem fechar a câmera;
 - pedido explícito de permissão para compartilhar uma tela/janela;
 - visor com moldura, instrução sequencial, zoom e botão de captura estática;
@@ -19,7 +19,7 @@ Esta é a primeira estrutura executável do aplicativo desktop. Ela contém:
 
 - O provedor de análise visual ainda não está ligado. Confirmar uma área não aprova a missão nem libera a seguinte.
 - Após a confirmação explícita de uma missão, o app envia as imagens à galeria privada por HTTPS usando um token temporário, limitado a um blog/inspeção e válido por 15 minutos. O token fica apenas em memória; as cópias locais permanecem preservadas.
-- A migration 043 cria os tokens de upload. Enquanto ela não for aplicada, a plataforma bloqueia a emissão e mantém a opção local.
+- As migrations 043 e 044 armazenam as missões temporárias e removem o teto fixo de 30 missões. Enquanto as migrations necessárias não forem aplicadas, a plataforma bloqueia a emissão e mantém a opção local.
 - O retorno automático do aplicativo à terceira janela da plataforma ainda não foi implementado; após a recuperação e confirmação humana das missões no fluxo existente, a plataforma prepara o Resumo.
 - A captura depende de suporte a `getDisplayMedia` no WebView e de autorização do sistema; precisa ser validada em cada desktop suportado. O envio usa um comando nativo Rust/reqwest para evitar depender de cookies do navegador ou permissões CORS do WebView. O atalho externo usa o plugin Opener com escopo limitado a `https://www.blogger.com/**`.
 - A janela flutuante ainda ocupa a área onde aparece. O usuário pode clicar no navegador fora dela; clicar através da própria janela (click-through) ainda não foi implementado.
