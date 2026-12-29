@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 const routes = await readFile(new URL('../src/editorial-media-routes.js', import.meta.url), 'utf8');
 const migration = await readFile(new URL('../db/migrations/039_guided_layout_capture_reservations.sql', import.meta.url), 'utf8');
 const uncappedMigration = await readFile(new URL('../db/migrations/042_remove_per_mission_capture_ceiling.sql', import.meta.url), 'utf8');
+const companionMigration = await readFile(new URL('../db/migrations/043_layout_camera_companion_upload_tokens.sql', import.meta.url), 'utf8');
 const theme = await readFile(new URL('../public/theme.html', import.meta.url), 'utf8');
 const captureUi = await readFile(new URL('../public/theme-guided-capture.js', import.meta.url), 'utf8');
 
@@ -81,4 +82,18 @@ test('database migration removes six-image order checks while preserving positiv
   assert.match(uncappedMigration, /DROP CONSTRAINT IF EXISTS guided_layout_captures_capture_order_check/);
   assert.match(uncappedMigration, /DROP CONSTRAINT IF EXISTS guided_layout_capture_reservations_capture_order_check/);
   assert.equal((uncappedMigration.match(/CHECK \(capture_order > 0\)/g) || []).length, 2);
+});
+
+
+test('native companion upload grants are short-lived, hashed, tenant-scoped and limited to one active run', () => {
+  assert.match(companionMigration, /token_hash CHAR\(64\) PRIMARY KEY/);
+  assert.match(companionMigration, /FOREIGN KEY \(blog_id,user_id\) REFERENCES blogs\(id,user_id\)/);
+  assert.match(routes, /guided-captures\/companion-token', currentUser, requireCsrf/);
+  assert.match(routes, /randomBytes\(32\)\.toString\('base64url'\)/);
+  assert.match(routes, /hashSession\(token\)/);
+  assert.match(routes, /interval '15 minutes'/);
+  assert.match(routes, /r\.status='active'/);
+  assert.match(routes, /authenticateGuidedCaptureUpload/);
+  assert.match(routes, /guided_capture_companion_scope_mismatch/);
+  assert.match(routes, /migration_043_not_applied/);
 });
