@@ -661,7 +661,7 @@ editorialMediaRouter.get('/guided-captures/validation-status', currentUser, asyn
   res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
   const blogId = String(req.query.blogId || '');
   const runId = String(req.query.captureRunId || '');
-  if (!/^[1-9]\\d*$/.test(blogId) || !UUID_PATTERN.test(runId)) {
+  if (!/^[1-9]\d*$/.test(blogId) || !UUID_PATTERN.test(runId)) {
     return res.status(400).json({ error: 'guided_capture_run_required' });
   }
   try {
