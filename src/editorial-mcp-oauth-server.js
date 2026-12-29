@@ -4,7 +4,10 @@ import { z } from 'zod';
 import { query as dbQuery } from './db.js';
 import { buildEditorialBrief } from './editorial-brief.js';
 import { selectEditorialContext } from './editorial-context.js';
-import { refreshBloggerCatalog } from './routes.js';
+import { refreshBloggerCatalog, authForUser, loadGa4Pageviews } from './routes.js';
+import { google } from 'googleapis';
+import { normalizeGa4Url, ga4PageviewKey } from './ga4-pageviews.js';
+import { buildSearchPerformanceRanges, compareSearchAnalyticsRows } from './editorial-performance.js';
 import { syncFreshness, editorialUseWarning } from './editorial-mcp-auth.js';
 import { isEditorialMcpOriginAllowed, isEditorialMcpMethodAllowed } from './editorial-mcp-auth.js';
 
@@ -17,6 +20,91 @@ function requireScope(auth, scope) {
     error.code = 'EDITORIAL_MCP_INSUFFICIENT_SCOPE';
     throw error;
   }
+}
+
+function normalizedHost(value) {
+  return String(value || '').toLowerCase().replace(/^www\\./, '').replace(/\\.$/, '');
+}
+
+function searchConsolePropertyMatches(siteUrl, host) {
+  if (String(siteUrl || '').startsWith('sc-domain:')) {
+    return normalizedHost(String(siteUrl).slice('sc-domain:'.length)) === host;
+  }
+  try {
+    return normalizedHost(new URL(siteUrl).hostname) === host;
+  } catch {
+    return false;
+  }
+}
+
+function normalizedEditorialUrl(value) {
+  try {
+    const url = new URL(String(value || ''));
+    if (!['http:', 'https:'].includes(url.protocol)) return null;
+    let pathname = url.pathname || '/';
+    if (pathname.length > 1) pathname = pathname.replace(/\\/+$/, '');
+    return url.protocol + '//' + url.host.toLowerCase() + pathname;
+  } catch {
+    return null;
+  }
+}
+
+async function loadSearchConsolePerformance(userId, blog, days) {
+  const token = await dbQuery('SELECT scopes FROM oauth_tokens WHERE user_id=$1', [userId]);
+  const scopes = token.rows[0]?.scopes || [];
+  const readScopes = [
+    'https://www.googleapis.com/auth/webmasters.readonly',
+    'https://www.googleapis.com/auth/webmasters'
+  ];
+  if (!readScopes.some(scope => scopes.includes(scope))) {
+    return { available: false, reason: 'search_console_read_scope_missing' };
+  }
+  const host = normalizedHost(new URL(blog.url).hostname);
+  const auth = await authForUser(userId);
+  const api = google.searchconsole({ version: 'v1', auth });
+  const siteResponse = await api.sites.list();
+  const property = (siteResponse.data.siteEntry || [])
+    .find(site => searchConsolePropertyMatches(site.siteUrl, host));
+  if (!property) return { available: false, reason: 'search_console_property_not_found' };
+  const ranges = buildSearchPerformanceRanges(days);
+  const fetchRows = async (range, dimension) => {
+    const response = await api.searchanalytics.query({
+      siteUrl: property.siteUrl,
+      requestBody: {
+        startDate: range.startDate,
+        endDate: range.endDate,
+        dimensions: [dimension],
+        rowLimit: 250,
+        type: 'web',
+        dataState: 'final'
+      }
+    });
+    return response.data.rows || [];
+  };
+  const [currentPages, previousPages, currentQueries, previousQueries] = await Promise.all([
+    fetchRows(ranges.current, 'page'),
+    fetchRows(ranges.previous, 'page'),
+    fetchRows(ranges.current, 'query'),
+    fetchRows(ranges.previous, 'query')
+  ]);
+  const pages = compareSearchAnalyticsRows(currentPages, previousPages)
+    .filter(row => {
+      try { return normalizedHost(new URL(row.key).hostname) === host; } catch { return false; }
+    }).slice(0, 30);
+  const queries = compareSearchAnalyticsRows(currentQueries, previousQueries).slice(0, 30);
+  return {
+    available: true,
+    property: property.siteUrl,
+    ranges,
+    pages,
+    queries,
+    metric_definition: {
+      clicks: 'Google Search clicks, not page views.',
+      impressions: 'Times the result was shown in Google Search.',
+      ctr: 'Clicks divided by impressions.',
+      position: 'Average Google Search position; a lower number is better.'
+    }
+  };
 }
 
 async function loadSelectedBlog(auth) {
@@ -93,7 +181,7 @@ function createSelectedBlogServer(auth) {
     { name:'blogger-editorial-central', version:'2.2.0' },
     {
       capabilities:{ tools:{} },
-      instructions:'This connection is permanently scoped to exactly one Blogger selected and approved by its owner during OAuth consent. Never ask for or accept a blog_id. All tools read only this authorized Blogger. Do not publish, edit, delete, change settings, or access other blogs. Before external topic research, call get_selected_blog_editorial_brief and proceed only when editorial_decision_safe is true.'
+      instructions:'This connection is permanently scoped to exactly one Blogger selected and approved by its owner during OAuth consent. Never ask for or accept a blog_id. All tools read only this authorized Blogger. Do not publish, edit, delete, change settings, or access other blogs. Before external topic research, call get_selected_blog_editorial_brief and proceed only when editorial_decision_safe is true. When editorial:performance:read is granted, call get_selected_blog_search_performance before growth or article-selection advice; distinguish Search clicks from GA4 page views, never invent competitor traffic, and balance proven topics with emerging niche opportunities while avoiding topic saturation and cannibalization.'
     }
   );
 
@@ -166,6 +254,86 @@ function createSelectedBlogServer(auth) {
     const brief=buildEditorialBrief({corpus,query:topic,sourceTitle:source_title||'',limit:12});
     const safe=freshness.status==='fresh'&&syncComplete;
     return result({blog:{name:blog.name,url:blog.url},refreshed_at:refreshedAt,total_documents:corpus.length,sync_complete:syncComplete,freshness,editorial_decision_safe:safe,must_check_before_external_research:true,warning:safe?null:'The authorized Blogger catalog could not be fully refreshed or its freshness is unknown. Do not start external research.',brief});
+  });
+
+  server.registerTool('get_selected_blog_search_performance', {
+    title:'Analyze authorized Blogger growth in Google',
+    description:'Reads Search Console clicks, impressions, CTR and average position for the one Blogger approved during OAuth consent. Compares equivalent finalized periods. When GA4 is authorized and mapped, also returns actual page views by article/page. These metrics are read-only and never include other blogs or tenants.',
+    inputSchema:{days:z.number().int().min(7).max(90).optional()}
+  }, async ({days}) => {
+    requireScope(auth,'editorial:performance:read');
+    const {blog,corpus,syncComplete,freshness,refreshedAt}=await refreshSelectedCorpus(auth);
+    let searchConsole={available:false,reason:'search_console_not_available'};
+    try {
+      searchConsole=await loadSearchConsolePerformance(auth.userId,blog,days||28);
+    } catch(error) {
+      searchConsole={
+        available:false,
+        reason:error?.code==='SEARCH_CONSOLE_SCOPE_REQUIRED'
+          ? 'search_console_read_scope_missing'
+          : String(error?.code||'search_console_request_failed').slice(0,120)
+      };
+    }
+    if(searchConsole.available) {
+      const byUrl=new Map(corpus.map(item=>[
+        normalizedEditorialUrl(item.url),
+        {title:item.title,document_type:item.document_type}
+      ]).filter(([url])=>Boolean(url)));
+      searchConsole.pages=searchConsole.pages.map(item=>({
+        ...item,
+        ...(byUrl.get(normalizedEditorialUrl(item.key))||{})
+      }));
+    }
+    let ga4={available:false,reason:'ga4_data_unavailable',documents:[]};
+    const ga4Results=await Promise.allSettled([
+      loadGa4Pageviews(auth.userId,String(auth.blogId),'articles'),
+      loadGa4Pageviews(auth.userId,String(auth.blogId),'pages')
+    ]);
+    if(ga4Results.some(item=>item.status==='fulfilled'&&item.value?.available)) {
+      const [articleViews,pageViews]=ga4Results.map(item=>
+        item.status==='fulfilled'?item.value:{available:false,counts:new Map()});
+      const documents=corpus.map(item=>{
+        const viewData=item.document_type==='page'?pageViews:articleViews;
+        const normalized=normalizeGa4Url(item.url);
+        const key=normalized?ga4PageviewKey(normalized.hostName,normalized.pagePath):null;
+        return {
+          document_type:item.document_type,
+          title:item.title,
+          url:item.url,
+          page_views_28d:viewData.available&&key?(viewData.counts.get(key)??null):null,
+          page_views_all_time:viewData.allTime?.available&&key?(viewData.allTime.counts.get(key)??null):null,
+          fetched_at:viewData.fetchedAt||null,
+          stale:viewData.stale===true
+        };
+      });
+      ga4={
+        available:true,
+        period:articleViews.period||pageViews.period||'Últimos 28 dias',
+        fetched_at:articleViews.fetchedAt||pageViews.fetchedAt||null,
+        stale:articleViews.stale===true||pageViews.stale===true,
+        all_time_available:articleViews.allTime?.available===true||pageViews.allTime?.available===true,
+        documents:documents.sort((a,b)=>(b.page_views_28d??-1)-(a.page_views_28d??-1)).slice(0,50)
+      };
+    } else if(ga4Results.some(item=>item.status==='rejected')) {
+      ga4={available:false,reason:'ga4_report_request_failed',documents:[]};
+    }
+    const metricsAvailable=searchConsole.available===true||ga4.available===true;
+    return result({
+      available:metricsAvailable,
+      blog:{name:blog.name,url:blog.url},
+      refreshed_at:refreshedAt,
+      freshness,
+      sync_complete:syncComplete,
+      editorial_decision_safe:metricsAvailable&&freshness.status==='fresh'&&syncComplete,
+      warning:!metricsAvailable
+        ? 'Search Console e GA4 não forneceram métricas disponíveis. Não invente visualizações nem crescimento.'
+        : freshness.status==='fresh'&&syncComplete
+          ? 'Compare períodos equivalentes e interprete amostras pequenas com cautela. Cliques do Google e visualizações GA4 são métricas diferentes.'
+          : 'O catálogo do Blogger está desatualizado ou a sincronização está incompleta. Use as métricas apenas como observação, não como base para criar novas URLs.',
+      search_console:searchConsole,
+      ga4,
+      catalog_documents:corpus.length
+    });
   });
 
   return server;
