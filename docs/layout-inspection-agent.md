@@ -25,6 +25,8 @@ Não é um agente genérico de administração do Blogger. Não publica, edita, 
 7. As capturas são associadas à missão e devolvidas à plataforma. A validação de cobertura/legibilidade deve ser feita por um provedor local gratuito efetivamente integrado; até isso existir e passar em testes, não declarar aprovação visual automática.
 8. Quando todas as missões forem aprovadas, a plataforma abre a terceira janela (Resumo). Se houver falha, o agente pede novas capturas sem apagar as anteriores.
 
+A conexão multiusuário automática do aplicativo com o MCP central e o papel opcional do ChatGPT supervisor estão especificados em [docs/mcp-agent-anchor-architecture.md](./mcp-agent-anchor-architecture.md). Essa também é uma decisão arquitetural, ainda não um serviço MCP multi-tenant operacional.
+
 ## Arquitetura
 
 - **Plataforma:** fonte de verdade para blog selecionado, missões derivadas do XML ou do catálogo de configurações, autorização, progresso e relatório.
