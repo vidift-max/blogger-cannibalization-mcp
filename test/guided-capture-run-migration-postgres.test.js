@@ -96,19 +96,21 @@ test('migrations 041-044 isolate capture runs, remove capture and mission ceilin
     );
     assert.equal(seventhCapture.rows[0].capture_order, 7);
     const tokenHash = 'c'.repeat(64);
+    const missionPayload = [{ id: 'header', title: 'Cabeçalho', instruction: 'Capture toda a área do cabeçalho.' }];
     await client.query(
       `INSERT INTO guided_layout_capture_companion_tokens
-       (token_hash,user_id,blog_id,capture_run_id,architecture_fingerprint,expires_at)
-       VALUES ($1,7,12,$2,$3,now()+interval '15 minutes')`,
-      [tokenHash, runA, fingerprintA]
+       (token_hash,user_id,blog_id,capture_run_id,architecture_fingerprint,mission_payload,expires_at)
+       VALUES ($1,7,12,$2,$3,$4::jsonb,now()+interval '15 minutes')`,
+      [tokenHash, runA, fingerprintA, JSON.stringify(missionPayload)]
     );
     const tokenRow = await client.query(
-      'SELECT token_hash,blog_id,capture_run_id FROM guided_layout_capture_companion_tokens WHERE token_hash=$1',
+      'SELECT token_hash,blog_id,capture_run_id,mission_payload FROM guided_layout_capture_companion_tokens WHERE token_hash=$1',
       [tokenHash]
     );
     assert.equal(tokenRow.rowCount, 1);
     assert.equal(String(tokenRow.rows[0].blog_id), '12');
     assert.equal(tokenRow.rows[0].capture_run_id, runA);
+    assert.deepEqual(tokenRow.rows[0].mission_payload, missionPayload);
     await client.query(
       `INSERT INTO guided_layout_capture_run_progress
        (user_id,blog_id,capture_run_id,mission_id,architecture_fingerprint,next_index)
