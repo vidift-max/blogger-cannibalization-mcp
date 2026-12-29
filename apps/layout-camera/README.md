@@ -58,3 +58,7 @@ Consulte [INSTALL-ANDROID.md](./INSTALL-ANDROID.md). A plataforma deverá oferec
 ## Instalação Android e distribuição
 
 Consulte [INSTALL-ANDROID.md](./INSTALL-ANDROID.md). A plataforma deverá oferecer o instalador somente depois de existir um pacote Android real, assinado e testado. O protocolo de deep link Android, por si só, não significa que já exista um APK instalável.
+
+## Observação estrutural do Layout
+
+A plataforma agora tem um endpoint autenticado para receber inventários DOM sanitizados do Layout, vinculado ao mesmo usuário, blog, execução e fingerprint do Companion. A migration 048 cria o armazenamento privado; ela não é aplicada automaticamente. A extensão ainda exporta o JSON localmente e **não está conectada ao endpoint**. A ponte local autenticada entre extensão e aplicativo permanece pendente.
