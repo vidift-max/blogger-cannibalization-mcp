@@ -1071,6 +1071,64 @@ function init() {
     }, 2500);
   };
 
+  let remoteControlPanel = null;
+  let remoteControlState = 'running';
+  const showRemoteControlPanel = () => {
+    if (remoteControlPanel || !serverCaptureRunId) return;
+    const host = companionLauncher || companionStatus?.parentElement || companionButton?.parentElement;
+    if (!host) return;
+    remoteControlPanel = document.createElement('div');
+    remoteControlPanel.className = 'layout-companion-remote-controls';
+    remoteControlPanel.setAttribute('role', 'group');
+    remoteControlPanel.setAttribute('aria-label', 'Controle remoto do aplicativo de captura');
+    remoteControlPanel.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;';
+    const actions = [
+      ['pause', 'Pausar agente'],
+      ['resume', 'Retomar agente'],
+      ['stop', 'Parar agente']
+    ];
+    for (const [action, label] of actions) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = label;
+      button.dataset.remoteAction = action;
+      button.addEventListener('click', async () => {
+        const csrfCookie = document.cookie.split('; ').find(value => value.startsWith('csrf='));
+        const csrf = csrfCookie ? decodeURIComponent(csrfCookie.slice(5)) : '';
+        if (!csrf) { setStatus('Sessão segura indisponível. Atualize a página e entre novamente.'); return; }
+        for (const item of remoteControlPanel.querySelectorAll('button')) item.disabled = true;
+        try {
+          const response = await fetch('/api/editorial/media/guided-captures/companion-control', {
+            method: 'POST',
+            credentials: 'same-origin',
+            cache: 'no-store',
+            headers: { 'content-type': 'application/json', 'x-csrf-token': csrf },
+            body: JSON.stringify({ blogId, captureRunId: serverCaptureRunId, action })
+          });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok || !result.ok) throw new Error(result.error || 'controle_remoto_recusado');
+          remoteControlState = result.state;
+          const stopped = remoteControlState === 'stopped';
+          remoteControlPanel.querySelector('[data-remote-action="pause"]').disabled = stopped || remoteControlState === 'paused';
+          remoteControlPanel.querySelector('[data-remote-action="resume"]').disabled = stopped || remoteControlState === 'running';
+          remoteControlPanel.querySelector('[data-remote-action="stop"]').disabled = stopped;
+          setStatus(action === 'pause'
+            ? 'PAUSAR enviado e confirmado pelo servidor. O aplicativo interromperá a captura na próxima consulta.'
+            : action === 'resume'
+              ? 'RETOMAR confirmado. O aplicativo pedirá nova autorização para voltar a capturar.'
+              : 'PARAR confirmado. A autorização de captura será bloqueada; a sessão local será preservada.');
+        } catch (error) {
+          setStatus('Não foi possível aplicar o controle remoto: ' + (error?.message || 'erro desconhecido'));
+          for (const item of remoteControlPanel.querySelectorAll('button')) item.disabled = false;
+        }
+      });
+      remoteControlPanel.append(button);
+    }
+    host.append(remoteControlPanel);
+    remoteControlPanel.querySelector('[data-remote-action="pause"]').disabled = remoteControlState === 'paused';
+    remoteControlPanel.querySelector('[data-remote-action="resume"]').disabled = remoteControlState === 'running';
+  };
+
   companionButton?.addEventListener('click', async () => {
     if (!blogId || !architectureKey || !captureRunId || !missions.length) {
       setStatus('Primeiro carregue e valide o XML do tema para preparar as missões reais.');
@@ -1147,6 +1205,7 @@ function init() {
       link.click();
       link.remove();
       startValidationPolling();
+      showRemoteControlPanel();
       setStatus('Código de conexão enviado ao aplicativo. Ele expira em 2 minutos e só pode ser usado uma vez; a autorização fica protegida dentro do aplicativo.');
     } catch (error) {
       setStatus(error?.message || 'Não foi possível abrir o aplicativo independente.');
