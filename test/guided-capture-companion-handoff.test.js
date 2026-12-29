@@ -22,8 +22,8 @@ test('handoff code is stored only as a hash and expires after two minutes', asyn
   assert.match(migration, /exchanged_at TIMESTAMPTZ/);
   assert.match(routes, /hashSession\(handoffCode\)/);
   assert.match(routes, /interval '2 minutes'/);
-  assert.match(routes, /grant\.exchanged_at IS NULL/);
-  assert.match(routes, /grant\.handoff_expires_at>now\(\)/);
+  assert.match(routes, /grant_row\.exchanged_at IS NULL/);
+  assert.match(routes, /grant_row\.handoff_expires_at>now\(\)/);
   assert.match(routes, /SET token_hash=\$1, exchanged_at=now\(\)/);
 });
 
