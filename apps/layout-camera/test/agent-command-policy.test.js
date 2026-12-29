@@ -197,3 +197,39 @@ test('remote stop signals an executing adapter and reports that the action had a
   assert.equal(result.interrupted, true);
   assert.equal(result.reason, 'runtime_interrupted');
 });
+
+
+test('inspection runtime blocks execution if the authorized user, blog, run or origin changes mid-step', async () => {
+  const { createInspectionAgentRuntime } = await import('../src/agent-command-policy.js');
+  const initial = { ...active, userId: 'user-1', blogId: 'blog-1', captureRunId: 'run-1', origin: 'https://www.blogger.com' };
+  const changed = { ...initial, blogId: 'blog-2' };
+  let contextReads = 0;
+  let executions = 0;
+  const runtime = createInspectionAgentRuntime({
+    getContext: async () => (++contextReads === 1 ? initial : changed),
+    observe: async () => ({ page: 'layout' }),
+    plan: async () => ({ type: 'scroll', deltaY: 120 }),
+    execute: async () => { executions += 1; }
+  });
+  const result = await runtime.step();
+  assert.equal(result.state, 'blocked');
+  assert.equal(result.executed, false);
+  assert.equal(result.reason, 'session_binding_changed');
+  assert.equal(executions, 0);
+});
+
+test('inspection runtime also blocks when a previously bound session identity disappears', async () => {
+  const { createInspectionAgentRuntime } = await import('../src/agent-command-policy.js');
+  const initial = { ...active, user_id: 'user-1', blog_id: 'blog-1', capture_run_id: 'run-1' };
+  const changed = { ...active, user_id: 'user-1', capture_run_id: 'run-1' };
+  let contextReads = 0;
+  const runtime = createInspectionAgentRuntime({
+    getContext: async () => (++contextReads === 1 ? initial : changed),
+    observe: async () => ({}),
+    plan: async () => ({ type: 'observe' }),
+    execute: async () => assert.fail('must not execute without the original blog binding')
+  });
+  const result = await runtime.step();
+  assert.equal(result.reason, 'session_binding_changed');
+  assert.equal(result.executed, false);
+});
