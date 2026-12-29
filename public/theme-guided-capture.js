@@ -900,16 +900,36 @@ function init() {
     report.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  companionButton?.addEventListener('click', () => {
+  companionButton?.addEventListener('click', async () => {
     if (!blogId || !architectureKey || !captureRunId || !missions.length) {
       setStatus('Primeiro carregue e valide o XML do tema para preparar as missões reais.');
       return;
     }
-    const payload = {
+    companionButton.disabled = true;
+    try {
+      const csrfCookie = document.cookie.split('; ').find(value => value.startsWith('csrf='));
+      const csrf = csrfCookie ? decodeURIComponent(csrfCookie.slice(5)) : '';
+      if (!csrf) throw new Error('A sessão segura da plataforma não foi encontrada. Atualize a página e entre novamente.');
+      const tokenResponse = await fetch('/api/editorial/media/guided-captures/companion-token', {
+        method: 'POST',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { 'content-type': 'application/json', 'x-csrf-token': csrf },
+        body: JSON.stringify({ blogId, captureRunId, architectureFingerprint: architectureKey })
+      });
+      const tokenResult = await tokenResponse.json().catch(() => ({}));
+      if (!tokenResponse.ok || !tokenResult.token) {
+        const reason = tokenResult.error === 'guided_capture_companion_migration_pending'
+          ? 'A migração segura 043 ainda precisa ser aplicada pelo administrador.'
+          : 'Não foi possível emitir a autorização temporária (' + (tokenResult.error || tokenResponse.status) + ').';
+        throw new Error(reason);
+      }
+      const payload = {
       version: 1,
       sessionId: captureRunId,
       blogId,
       architectureFingerprint: architectureKey,
+      uploadToken: tokenResult.token,
       missions: missions.map(mission => ({
         id: mission.id,
         title: mission.title,
@@ -924,15 +944,20 @@ function init() {
       setStatus('O pacote de missões ficou maior que o limite seguro do link. Reduza os detalhes do XML e tente novamente.');
       return;
     }
-    const deepLink = 'blogger-layout-camera://start?payload=' + encoded;
-    const link = document.createElement('a');
-    link.href = deepLink;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setStatus('Solicitação enviada ao aplicativo independente. Se nada abrir, esta versão do aplicativo ainda não está instalada ou associada ao link.');
+      const deepLink = 'blogger-layout-camera://start?payload=' + encoded;
+      const link = document.createElement('a');
+      link.href = deepLink;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setStatus('Missões e autorização temporária enviadas ao aplicativo independente. O token vale 15 minutos e só permite enviar imagens deste blog e desta inspeção.');
+    } catch (error) {
+      setStatus(error?.message || 'Não foi possível abrir o aplicativo independente.');
+    } finally {
+      companionButton.disabled = false;
+    }
   });
   exportReportButton?.addEventListener('click', () => {
     window.dispatchEvent(new CustomEvent('guided-capture:export-current-run', {
