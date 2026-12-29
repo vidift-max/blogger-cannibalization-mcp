@@ -38,6 +38,18 @@
       <label>Blog de destino<select id="blogSelect" required><option value="">Selecione o Blogger de destino</option></select></label>
       <label class="topic-field">Assunto ou pergunta<input id="topic" maxlength="500" placeholder="Ex.: Como comparar contas digitais sem tarifas" required></label>
     </div>
+    <fieldset id="intelligenceModeOptions" class="intelligence-mode-options">
+      <legend>Inteligência para este artigo ou página</legend>
+      <label class="intelligence-mode-card">
+        <input type="radio" name="intelligenceMode" value="advanced">
+        <span><strong>Inteligência superior</strong><small>Analisa AdSense, monetização, SEO, experiência do leitor e recursos especiais, incluindo JavaScript quando houver benefício real e o inventário completo estiver disponível.</small></span>
+      </label>
+      <label class="intelligence-mode-card">
+        <input type="radio" name="intelligenceMode" value="standard" checked>
+        <span><strong>Inteligência normal</strong><small>Criação editorial e SEO com as verificações básicas de segurança e conformidade. Não acrescenta novos scripts especiais por iniciativa própria.</small></span>
+      </label>
+      <p id="intelligenceModeStatus" class="muted" role="status">Modo normal selecionado. Você poderá mudar esta opção em cada criação.</p>
+    </fieldset>
     <h3>Preparar pesquisa externa para o ChatGPT</h3>
     <div id="editorialMcpLink" class="notice"><strong>Conectar o catálogo pelo MCP (opcional)</strong><p class="muted">Não cole este endereço como mensagem. Para conexão direta, abra o ChatGPT no navegador, vá a Plugins → + → Adicionar servidor MCP personalizado, informe este endereço e conclua a autorização OAuth.</p><p class="muted">A conexão completa de servidores MCP personalizados está disponível atualmente para ChatGPT Business e Enterprise/Edu na web; a documentação não lista o plano Free. A conexão não é feita pelo aplicativo móvel. Se a opção não aparecer na sua conta, use o modo de pesquisa manual e o prompt para ChatGPT logo abaixo.</p><a id="editorialMcpEndpoint" href="https://blogger-cannibalization-ai.onrender.com/mcp" target="_blank" rel="noopener noreferrer">https://blogger-cannibalization-ai.onrender.com/mcp</a><p><button id="copyEditorialMcpEndpoint" type="button" class="secondary-button" aria-label="Copiar endereço MCP">Copiar endereço MCP</button></p><p class="muted"><a href="https://help.openai.com/pt-br/articles/12584461-connecting-custom-mcp-servers-in-chatgpt" target="_blank" rel="noopener noreferrer">Ver instruções oficiais do ChatGPT</a></p><p id="editorialMcpStatus" class="muted" role="status">Verificando descoberta OAuth do MCP…</p></div>
     <div class="editorial-form editorial-research-options">
