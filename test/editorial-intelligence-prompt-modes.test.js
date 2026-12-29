@@ -39,7 +39,7 @@ test('Claude brief carries advanced mode and requires MCP evidence before drafti
     brief: { relevant_documents: [], cannibalization_findings: [], occupied_topics: [] },
     intelligenceMode: 'advanced'
   });
-  assert.equal(result.intelligence_mode, undefined);
+  assert.equal(result.intelligence_mode, 'advanced');
   assert.equal(result.topic, 'Budgeting guide');
   assert.match(result.prompt_for_claude, /MODO DE INTELIGÊNCIA: advanced/);
   assert.match(result.prompt_for_claude, /get_selected_blog_intelligence/);
