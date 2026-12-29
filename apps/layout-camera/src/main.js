@@ -23,6 +23,7 @@ let handoff = restoreHandoff();
 let handoffReady = Boolean(handoff && session.missions?.[0]?.id !== 'waiting-for-platform');
 let uploadToken = '';
 let stream = null;
+let capturePaused = false;
 let zoom = 1;
 let captures = [];
 let database = null;
@@ -302,6 +303,9 @@ async function startCapture() {
     });
     video.srcObject = stream;
     await video.play();
+    capturePaused = false;
+    $('open-camera').textContent = 'Abrir câmera';
+    $('camera-state-message').textContent = 'A sessão fica preservada quando você pausa ou fecha o aplicativo.';
     permissionState.hidden = true;
     viewfinder.hidden = false;
     $('mission-footer').hidden = false;
@@ -326,7 +330,23 @@ function stopCapture() {
   $('mission-footer').hidden = true;
 }
 
+function pauseCapture() {
+  if (!stream) {
+    setStatus('A captura já está pausada. A sessão e as imagens continuam preservadas.');
+    return;
+  }
+  if (!persistSession()) return;
+  capturePaused = true;
+  stopCapture();
+  $('open-camera').textContent = 'Retomar captura';
+  $('camera-state-message').textContent = 'Captura pausada. A missão e todas as imagens foram preservadas. Toque em Retomar captura para autorizar a tela novamente.';
+}
+
 async function takeCapture() {
+  if (capturePaused) {
+    setStatus('A captura está pausada. Retome a câmera antes de fazer outra imagem.');
+    return;
+  }
   if (!handoffReady || !currentMission()) {
     setStatus('A câmera ainda não recebeu uma missão válida da plataforma.');
     return;
@@ -452,6 +472,7 @@ $('next-intro').addEventListener('click', () => {
   cameraScreen.hidden = false;
 });
 $('open-camera').addEventListener('click', startCapture);
+$('pause-camera').addEventListener('click', pauseCapture);
 $('shutter').addEventListener('click', takeCapture);
 $('zoom-in').addEventListener('click', () => changeZoom(0.1));
 $('zoom-out').addEventListener('click', () => changeZoom(-0.1));
