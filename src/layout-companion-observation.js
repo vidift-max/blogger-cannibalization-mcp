@@ -6,7 +6,13 @@ const EMAIL = /[\\w.+-]+@[\\w.-]+\\.[a-z]{2,}/gi;
 const CONTROL_CHARS = /[\\u0000-\\u001f\\u007f]/g;
 
 function safeLabel(value, limit = MAX_TEXT) {
-  return String(value ?? '')
+  const raw = String(value ?? '');
+  if (/(?:\\baccount\\b|\\bconta\\b|\\bprofile\\b|\\bperfil\\b|sign out|sair)/i.test(raw) || EMAIL.test(raw)) {
+    EMAIL.lastIndex = 0;
+    return '';
+  }
+  EMAIL.lastIndex = 0;
+  return raw
     .replace(EMAIL, '[redacted]')
     .replace(CONTROL_CHARS, ' ')
     .replace(/\\s+/g, ' ')
