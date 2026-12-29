@@ -919,7 +919,7 @@ function init() {
     const bytes = new TextEncoder().encode(JSON.stringify(payload));
     let binary = '';
     for (const byte of bytes) binary += String.fromCharCode(byte);
-    const encoded = btoa(binary).replace(/=/g, '').replace(/\\+/g, '-').replace(/\\//g, '_');
+    const encoded = btoa(binary).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
     if (encoded.length > 16000) {
       setStatus('O pacote de missões ficou maior que o limite seguro do link. Reduza os detalhes do XML e tente novamente.');
       return;
