@@ -120,5 +120,5 @@ test('remote companion controls are scoped to owner, blog and active run with te
   assert.match(native, /guided-captures\/companion-control/);
   assert.match(app, /setInterval\(\(\) => \{ void pollRemoteControl\(\); \}, 2000\)/);
   assert.match(app, /A plataforma enviou PARAR/);
-  assert.match(app, /A plataforma enviou PAUSAR/);
+  assert.match(app, /A plataforma solicitou PAUSAR/);
 });
