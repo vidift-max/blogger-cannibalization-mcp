@@ -90,7 +90,6 @@ async function validateImageBytes(buffer) {
 }
 
 const CAPTURE_MAX_BYTES = 5 * 1024 * 1024;
-const CAPTURE_MAX_PER_BLOG = 100;
 const CAPTURE_MAX_BLOG_BYTES = 100 * 1024 * 1024;
 const CAPTURE_MAX_USER_BYTES = 500 * 1024 * 1024;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -316,7 +315,7 @@ editorialMediaRouter.get('/guided-captures/readiness', currentUser, async (_req,
         ...(!checks.companionControlsSchema ? ['migration_046_not_applied'] : []),
         ...(!checks.privateObjectStorage ? ['private_object_storage_not_configured'] : [])
       ],
-      limits: { maxFileBytes: CAPTURE_MAX_BYTES, maxCapturesPerBlog: CAPTURE_MAX_PER_BLOG, maxBytesPerBlog: CAPTURE_MAX_BLOG_BYTES, maxBytesPerUser: CAPTURE_MAX_USER_BYTES }
+      limits: { maxFileBytes: CAPTURE_MAX_BYTES, maxBytesPerBlog: CAPTURE_MAX_BLOG_BYTES, maxBytesPerUser: CAPTURE_MAX_USER_BYTES }
     });
   } catch (error) {
     console.error('[guided-capture-readiness]', error?.code || 'readiness_failed');
@@ -837,7 +836,7 @@ editorialMediaRouter.post('/guided-captures', authenticateGuidedCaptureUpload, p
   const captureRunId = String(req.body?.captureRunId || '');
   if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'editorial_media_blog_required' });
   if (!/^[a-zA-Z0-9_-]{1,120}$/.test(missionId) || !missionTitle || missionTitle.length > 180) return res.status(400).json({ error: 'guided_capture_mission_invalid' });
-  if (!Number.isInteger(order) || order < 1 || order > CAPTURE_MAX_PER_BLOG) return res.status(400).json({ error: 'guided_capture_order_invalid' });
+  if (!Number.isSafeInteger(order) || order < 1 || order > 2147483647) return res.status(400).json({ error: 'guided_capture_order_invalid' });
   if (!/^[a-f0-9]{64}$/.test(architectureFingerprint) || !evidence || !UUID_PATTERN.test(captureRunId)) return res.status(400).json({ error: 'guided_capture_run_required' });
   if (req.captureCompanionGrant &&
       (String(req.captureCompanionGrant.blog_id) !== blogId ||
@@ -919,20 +918,15 @@ editorialMediaRouter.post('/guided-captures', authenticateGuidedCaptureUpload, p
 
       const quota = await client.query(
         `SELECT
-          ((SELECT COUNT(*) FROM guided_layout_captures WHERE user_id=$1) +
-           (SELECT COUNT(*) FROM guided_layout_capture_reservations WHERE user_id=$1))::int AS total_count,
           ((SELECT COALESCE(SUM(byte_size),0) FROM guided_layout_captures WHERE user_id=$1) +
            (SELECT COALESCE(SUM(byte_size),0) FROM guided_layout_capture_reservations WHERE user_id=$1))::bigint AS total_bytes,
-          ((SELECT COUNT(*) FROM guided_layout_captures WHERE user_id=$1 AND blog_id=$2) +
-           (SELECT COUNT(*) FROM guided_layout_capture_reservations WHERE user_id=$1 AND blog_id=$2))::int AS blog_count,
           ((SELECT COALESCE(SUM(byte_size),0) FROM guided_layout_captures WHERE user_id=$1 AND blog_id=$2) +
            (SELECT COALESCE(SUM(byte_size),0) FROM guided_layout_capture_reservations WHERE user_id=$1 AND blog_id=$2))::bigint AS blog_bytes
 `,
         [req.user.id, blogId]
       );
       const q = quota.rows[0];
-      if (Number(q.blog_count) >= CAPTURE_MAX_PER_BLOG ||
-          Number(q.blog_bytes) + image.byteSize > CAPTURE_MAX_BLOG_BYTES ||
+      if (Number(q.blog_bytes) + image.byteSize > CAPTURE_MAX_BLOG_BYTES ||
           Number(q.total_bytes) + image.byteSize > CAPTURE_MAX_USER_BYTES) {
         const error = new Error('guided_capture_storage_quota_reached');
         error.code = 'GUIDED_CAPTURE_QUOTA_REACHED';
