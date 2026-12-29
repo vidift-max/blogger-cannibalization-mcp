@@ -488,7 +488,7 @@ editorialMediaRouter.post('/guided-captures/companion-code', currentUser, requir
   const captureRunId = String(req.body?.captureRunId || '');
   const architectureFingerprint = String(req.body?.architectureFingerprint || '');
   const incomingMissions = req.body?.missions;
-  if (!/^[1-9]\\d*$/.test(blogId) || !UUID_PATTERN.test(captureRunId) ||
+  if (!/^[1-9]\d*$/.test(blogId) || !UUID_PATTERN.test(captureRunId) ||
       !/^[a-f0-9]{64}$/.test(architectureFingerprint) ||
       !Array.isArray(incomingMissions) || !incomingMissions.length) {
     return res.status(400).json({ error: 'guided_capture_companion_request_invalid' });
@@ -572,7 +572,7 @@ editorialMediaRouter.post('/guided-captures/companion-exchange', async (req, res
          AND capture_run.blog_id=grant_row.blog_id
          AND capture_run.architecture_fingerprint=grant_row.architecture_fingerprint
          AND capture_run.status='active'
-       RETURNING grant.blog_id,grant.capture_run_id,grant.architecture_fingerprint,grant_row.expires_at`,
+       RETURNING grant_row.blog_id,grant_row.capture_run_id,grant_row.architecture_fingerprint,grant_row.expires_at`,
       [hashSession(token), hashSession(code)]
     );
     if (!exchanged.rowCount) {
@@ -584,7 +584,7 @@ editorialMediaRouter.post('/guided-captures/companion-exchange', async (req, res
       blogId: String(grant.blog_id),
       captureRunId: grant.capture_run_id,
       architectureFingerprint: grant.architecture_fingerprint,
-      expiresAt: grant_row.expires_at
+      expiresAt: grant.expires_at
     });
   } catch (error) {
     if (error?.code === '42P01') return res.status(503).json({ error: 'guided_capture_companion_migration_pending' });
