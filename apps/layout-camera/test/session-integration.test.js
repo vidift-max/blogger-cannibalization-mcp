@@ -126,3 +126,18 @@ test('the companion never calls paid visual validation while the free local prov
   assert.match(rust, /validate_companion_mission/);
   assert.match(rust, /CAPTURE_VALIDATION_URL/);
 });
+
+
+test('pause control stops screen capture while preserving the current mission and local progress', async () => {
+  const app = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /id="pause-camera"/);
+  assert.match(html, /id="camera-state-message"/);
+  assert.match(app, /function pauseCapture\(\)/);
+  assert.match(app, /if \(!persistSession\(\)\) return;/);
+  assert.match(app, /capturePaused = true;/);
+  assert.match(app, /stopCapture\(\);/);
+  assert.match(app, /Retomar captura/);
+  assert.match(app, /pause-camera'\)\.addEventListener\('click', pauseCapture\)/);
+  assert.match(app, /capturePaused = false;/);
+});
