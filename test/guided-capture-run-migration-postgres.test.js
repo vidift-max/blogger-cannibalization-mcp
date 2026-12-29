@@ -9,8 +9,9 @@ const migration = await readFile(new URL('../db/migrations/041_guided_layout_cap
 const uncappedMigration = await readFile(new URL('../db/migrations/042_remove_per_mission_capture_ceiling.sql', import.meta.url), 'utf8');
 const companionTokenMigration = await readFile(new URL('../db/migrations/043_layout_camera_companion_upload_tokens.sql', import.meta.url), 'utf8');
 const uncappedMissionMigration = await readFile(new URL('../db/migrations/044_remove_layout_mission_count_ceiling.sql', import.meta.url), 'utf8');
+const visionValidationMigration = await readFile(new URL('../db/migrations/045_layout_camera_vision_validations.sql', import.meta.url), 'utf8');
 
-test('migrations 041-044 isolate capture runs, remove capture and mission ceilings, and create scoped companion grants', {
+test('migrations 041-045 isolate capture runs, remove ceilings, create scoped grants and store visual validation', {
   skip: !databaseUrl && 'LEGACY_RESTORE_TEST_DATABASE_URL is not configured'
 }, async () => {
   const { Pool } = pg;
@@ -61,6 +62,7 @@ test('migrations 041-044 isolate capture runs, remove capture and mission ceilin
     await client.query(uncappedMigration);
     await client.query(companionTokenMigration);
     await client.query(uncappedMissionMigration);
+    await client.query(visionValidationMigration);
 
     const legacy = await client.query('SELECT count(*)::int AS n FROM guided_layout_captures WHERE capture_run_id IS NULL');
     assert.equal(legacy.rows[0].n, 1);
@@ -111,6 +113,28 @@ test('migrations 041-044 isolate capture runs, remove capture and mission ceilin
     assert.equal(String(tokenRow.rows[0].blog_id), '12');
     assert.equal(tokenRow.rows[0].capture_run_id, runA);
     assert.deepEqual(tokenRow.rows[0].mission_payload, missionPayload);
+    const validationResult = {
+      passed: true,
+      coverageComplete: true,
+      readable: true,
+      summary: 'Cobertura completa.',
+      missingAreas: [],
+      captureAssessment: []
+    };
+    await client.query(
+      `INSERT INTO guided_layout_capture_mission_validations
+       (user_id,blog_id,capture_run_id,mission_id,architecture_fingerprint,status,result,provider,model)
+       VALUES (7,12,$1,'header',$2,'approved',$3::jsonb,'openai','test-vision-model')`,
+      [runA, fingerprintA, JSON.stringify(validationResult)]
+    );
+    const storedValidation = await client.query(
+      `SELECT status,result,provider,model FROM guided_layout_capture_mission_validations
+       WHERE user_id=7 AND blog_id=12 AND capture_run_id=$1 AND mission_id='header'`,
+      [runA]
+    );
+    assert.equal(storedValidation.rows[0].status, 'approved');
+    assert.deepEqual(storedValidation.rows[0].result, validationResult);
+    assert.equal(storedValidation.rows[0].provider, 'openai');
     await client.query(
       `INSERT INTO guided_layout_capture_run_progress
        (user_id,blog_id,capture_run_id,mission_id,architecture_fingerprint,next_index)
