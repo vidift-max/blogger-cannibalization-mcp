@@ -38,6 +38,9 @@ CREATE INDEX IF NOT EXISTS editorial_intelligence_delivery_idx
 CREATE INDEX IF NOT EXISTS editorial_intelligence_niches_idx
   ON editorial_intelligence_knowledge USING GIN(niches);
 
+-- Parent key required for the composite owner-scoped foreign key below.
+CREATE UNIQUE INDEX IF NOT EXISTS blogs_id_user_id_unique ON blogs(id,user_id);
+
 -- Audit only that a package was delivered; never store article bodies, prompts, credentials or script contents.
 CREATE TABLE IF NOT EXISTS editorial_intelligence_delivery_events (
   id BIGSERIAL PRIMARY KEY,
