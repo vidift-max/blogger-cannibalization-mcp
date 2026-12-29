@@ -13,6 +13,8 @@ test('subscriber OAuth MCP exposes growth metrics only behind its read-only perf
   assert.match(tool, /requireScope\(auth,'editorial:performance:read'\)/);
   assert.match(tool, /loadSearchConsolePerformance/);
   assert.match(tool, /loadGa4Pageviews/);
+  assert.match(tool, /metricsFreshForDecision/);
+  assert.match(tool, /ga4\.stale!==true/);
   assert.doesNotMatch(tool, /blog_id/);
   assert.match(server, /never invent competitor traffic/i);
 });
