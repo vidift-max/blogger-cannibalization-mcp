@@ -302,6 +302,10 @@ async function uploadMissionCaptures(mission) {
   }
   let uploaded = 0;
   for (let index = 0; index < mission.captures.length; index += 1) {
+    if (remoteControlState !== 'running') {
+      setStatus('O controle remoto interrompeu o envio. As capturas locais restantes foram preservadas.');
+      return false;
+    }
     const capture = mission.captures[index];
     const record = await readImageRecord(capture.captureId);
     if (!record?.blob) throw new Error('Uma captura local não foi encontrada. Nenhuma imagem foi apagada.');
@@ -349,6 +353,12 @@ function updateMissionUI() {
 }
 
 async function startCapture() {
+  if (remoteControlState !== 'running') {
+    setStatus(remoteControlState === 'paused'
+      ? 'A plataforma pausou esta inspeção. Aguarde RETOMAR antes de autorizar a captura.'
+      : 'Esta inspeção foi parada pela plataforma. Gere uma nova autorização para iniciar outra sessão.');
+    return;
+  }
   if (!handoffReady) {
     setStatus('Primeiro abra a Câmera do Layout pelo botão da plataforma para receber as missões reais.');
     return;
@@ -404,6 +414,10 @@ function pauseCapture() {
 }
 
 async function takeCapture() {
+  if (remoteControlState !== 'running') {
+    setStatus('A captura está bloqueada pelo controle remoto da plataforma.');
+    return;
+  }
   if (capturePaused) {
     setStatus('A captura está pausada. Retome a câmera antes de fazer outra imagem.');
     return;
