@@ -1,4 +1,5 @@
 name: Validate Editorial Intelligence Delivery
+# Runs on the dedicated intelligence PR and its feature-branch pushes.
 
 on:
   push:
@@ -30,7 +31,6 @@ on:
       - "src/editorial-intelligence.js"
       - "src/editorial-script-inventory.js"
       - "src/editorial-mcp-oauth-*.js"
-      - "src/editorial-mcp-oauth-server.js"
       - "src/chatgpt-editorial.js"
       - "src/claude-editorial.js"
       - "src/routes.js"
