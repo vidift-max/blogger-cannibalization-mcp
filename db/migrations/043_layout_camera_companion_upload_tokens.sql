@@ -1,9 +1,11 @@
--- Short-lived bearer grants let the native companion upload screenshots and
--- request visual validation for exactly one selected blog and active capture run.
--- Mission definitions are temporary handoff data and expire with the grant.
+-- A deep-link carries only a short-lived, single-use handoff code.
+-- The native app exchanges it over HTTPS for a scoped bearer token; the bearer
+-- token is never placed in the deep-link URL or persisted in browser storage.
 CREATE TABLE IF NOT EXISTS guided_layout_capture_companion_tokens (
-  token_hash CHAR(64) PRIMARY KEY
-    CHECK (token_hash ~ '^[a-f0-9]{64}$'),
+  handoff_code_hash CHAR(64) PRIMARY KEY
+    CHECK (handoff_code_hash ~ '^[a-f0-9]{64}$'),
+  token_hash CHAR(64) UNIQUE
+    CHECK (token_hash IS NULL OR token_hash ~ '^[a-f0-9]{64}$'),
   user_id BIGINT NOT NULL,
   blog_id BIGINT NOT NULL,
   capture_run_id UUID NOT NULL,
@@ -12,6 +14,8 @@ CREATE TABLE IF NOT EXISTS guided_layout_capture_companion_tokens (
   mission_payload JSONB NOT NULL DEFAULT '[]'::jsonb
     CHECK (jsonb_typeof(mission_payload) = 'array'),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  handoff_expires_at TIMESTAMPTZ NOT NULL,
+  exchanged_at TIMESTAMPTZ,
   expires_at TIMESTAMPTZ NOT NULL,
   revoked_at TIMESTAMPTZ,
   CONSTRAINT guided_layout_capture_companion_tokens_blog_user_fk
