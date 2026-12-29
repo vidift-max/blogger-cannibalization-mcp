@@ -9,7 +9,8 @@ import {
   addLayoutMissionCapture,
   confirmLayoutMissionCaptures,
   reopenLayoutMissionAfterValidationError,
-  getLayoutCameraSessionProgress
+  getLayoutCameraSessionProgress,
+  isValidLayoutCameraSession
 } from '../../../src/layout-camera-session.js';
 
 const waitingMission = [
@@ -22,6 +23,7 @@ const HANDOFF_KEY = 'blogger-layout-camera-handoff-v1';
 
 let session = restoreSession();
 let handoff = restoreHandoff();
+let sessionRestoreWarning = false;
 let handoffReady = false; // Restored metadata never restores the bearer token; require a fresh one-time code.
 let uploadToken = '';
 let stream = null;
@@ -46,7 +48,8 @@ function restoreSession() {
     const saved = localStorage.getItem(SESSION_KEY);
     if (saved) {
       const parsed = JSON.parse(saved);
-      if (parsed?.version === 1 && Array.isArray(parsed.missions)) return parsed;
+      if (isValidLayoutCameraSession(parsed)) return parsed;
+      sessionRestoreWarning = true;
     }
   } catch (error) {
     console.warn('Não foi possível restaurar a sessão local:', error);
@@ -639,6 +642,7 @@ $('maximize-app').addEventListener('click', toggleWindowSize);
 $('close-app').addEventListener('click', closeApp);
 
 updateMissionUI();
+if (sessionRestoreWarning) setStatus('A sessão salva tinha dados inconsistentes. O arquivo original foi preservado; nenhuma captura foi apagada. Reabra a missão pela plataforma para recuperar a sessão com segurança.');
 void installNativeCloseGuard();
 listenForPlatformHandoff();
 setInterval(() => { void pollRemoteControl(); }, 2000);
