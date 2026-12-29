@@ -116,12 +116,13 @@ test('provider failures reopen the current mission without fabricating an AI rej
   assert.equal(session.missions[0].captures.length, 1);
 });
 
-test('the companion invokes the scoped vision validator and only closes automatically after every mission passes', async () => {
+test('the companion never calls paid visual validation while the free local provider is unavailable', async () => {
   const app = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
   const rust = await readFile(new URL('../src-tauri/src/main.rs', import.meta.url), 'utf8');
-  assert.match(app, /invoke\('validate_companion_mission'/);
-  assert.match(app, /applyLayoutMissionValidation\(session, mission\.id/);
-  assert.match(app, /closeApp\(\{ automatic: true \}\)/);
+  assert.doesNotMatch(app, /invoke\('validate_companion_mission'/);
+  assert.match(app, /validação visual local e gratuita ainda não está integrada/);
+  assert.match(app, /nenhuma API paga será chamada/);
+  assert.match(app, /uploadMissionCaptures\(mission\)/);
   assert.match(rust, /validate_companion_mission/);
   assert.match(rust, /CAPTURE_VALIDATION_URL/);
 });
