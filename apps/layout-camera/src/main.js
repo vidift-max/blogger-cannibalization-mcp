@@ -111,9 +111,13 @@ function applyHandoffUrl(rawUrl) {
     uploadToken = String(payload.uploadToken);
     handoffReady = true;
     localStorage.setItem(HANDOFF_KEY, JSON.stringify(handoff));
-    persistSession();
+    if (!persistSession()) {
+      handoffReady = false;
+      uploadToken = '';
+      return false;
+    }
     updateMissionUI();
-    setStatus('Missões reais recebidas da plataforma. Confira a primeira orientação e prossiga.');
+    setStatus('Missões reais recebidas e salvas. Confira a primeira orientação e prossiga.');
     $('next-intro').disabled = false;
     return true;
   } catch (error) {
