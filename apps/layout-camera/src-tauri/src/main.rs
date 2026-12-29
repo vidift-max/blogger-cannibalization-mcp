@@ -156,7 +156,7 @@ async fn validate_companion_mission(
         .map_err(|_| "Não foi possível preparar a solicitação de validação.".to_string())?;
     let response = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
-        .timeout(Duration::from_secs(90))
+        .timeout(Duration::from_secs(210))
         .build()
         .map_err(|_| "Não foi possível iniciar a conexão segura.".to_string())?
         .post(CAPTURE_VALIDATION_URL)
