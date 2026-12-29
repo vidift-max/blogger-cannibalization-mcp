@@ -10,7 +10,8 @@ import {
   confirmLayoutMissionCaptures,
   reopenLayoutMissionAfterValidationError,
   getLayoutCameraSessionProgress,
-  isValidLayoutCameraSession
+  isValidLayoutCameraSession,
+  recoverOrphanedLayoutCaptures
 } from '../../../src/layout-camera-session.js';
 
 const waitingMission = [
@@ -265,6 +266,16 @@ async function persistImage(captureId, blob, metadata) {
   });
 }
 
+async function listImageRecords() {
+  const db = await openDatabase();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(STORE_NAME, 'readonly');
+    const request = transaction.objectStore(STORE_NAME).getAll();
+    request.onsuccess = () => resolve(Array.isArray(request.result) ? request.result : []);
+    request.onerror = () => reject(request.error);
+  });
+}
+
 async function readImageRecord(captureId) {
   const db = await openDatabase();
   return new Promise((resolve, reject) => {
@@ -507,6 +518,8 @@ async function takeCapture() {
     width: canvas.width,
     height: canvas.height,
     quality,
+    sessionId: session.sessionId,
+    missionId: currentMission().id,
     createdAt: new Date().toISOString()
   };
   try {
@@ -524,6 +537,20 @@ async function takeCapture() {
   } catch (error) {
     setStatus('Falha ao salvar a captura localmente. A imagem não foi contabilizada.');
     console.error(error);
+  }
+}
+
+async function recoverSavedCaptures() {
+  try {
+    const records = await listImageRecords();
+    const result = recoverOrphanedLayoutCaptures(session, records);
+    if (!result.recovered.length) return;
+    session = result.session;
+    if (!persistSession()) return;
+    updateMissionUI();
+    setStatus(result.recovered.length + ' captura(s) local(is) recuperada(s) após interrupção. Nenhuma imagem anterior foi apagada; confira a missão antes de continuar.');
+  } catch (error) {
+    setStatus('Não foi possível conferir as capturas locais recuperáveis. Os arquivos permanecem preservados: ' + (error?.message || 'erro desconhecido'));
   }
 }
 
@@ -642,6 +669,7 @@ $('maximize-app').addEventListener('click', toggleWindowSize);
 $('close-app').addEventListener('click', closeApp);
 
 updateMissionUI();
+void recoverSavedCaptures();
 if (sessionRestoreWarning) setStatus('A sessão salva tinha dados inconsistentes. O arquivo original foi preservado; nenhuma captura foi apagada. Reabra a missão pela plataforma para recuperar a sessão com segurança.');
 void installNativeCloseGuard();
 listenForPlatformHandoff();
