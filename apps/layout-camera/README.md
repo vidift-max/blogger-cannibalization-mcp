@@ -27,7 +27,7 @@ Essa verificação **não reconhece Gadgets, não interpreta o conteúdo do Blog
 
 ## Limitações que permanecem abertas
 
-- A análise visual automática local e gratuita ainda não está disponível. A integração paga com serviço externo permanece desligada e não deve ser ativada. Sem um validador local disponível, nenhuma missão é aprovada automaticamente nem a próxima é liberada.
+- A pré-análise técnica local e gratuita verifica resolução, brilho e variação tonal, mas não interpreta o conteúdo do Blogger nem valida cobertura semântica. O validador visual semântico local ainda não está disponível. A integração paga permanece desligada; nenhuma missão é aprovada automaticamente.
 - Após a confirmação explícita de uma missão, o app envia as imagens à galeria privada por HTTPS usando uma autorização temporária, limitada a um blog/inspeção, usada para upload e validação visual e válida por 15 minutos. O aplicativo troca o código de uso único por HTTPS; o token fica apenas em memória; as cópias locais permanecem preservadas.
 - As migrations 043, 044 e 045 armazenam as missões temporárias, removem o teto fixo de 30 missões e persistem os resultados de validação visual. Enquanto as migrations necessárias não forem aplicadas, a plataforma bloqueia a emissão e mantém a opção local.
 - Após a IA aprovar todas as missões, o app fecha automaticamente. A plataforma consulta o estado privado, recupera as imagens e monta diretamente a terceira janela (Resumo), mostrando somente os pontos de atenção e as respectivas evidências. Esse fluxo está implementado e coberto por testes de CI, mas ainda não foi validado em execução real com o app nativo e o navegador.
