@@ -36,6 +36,9 @@ test('companion accepts only platform-supplied mission handoffs instead of inven
   assert.match(app, /blogger-layout-camera:/);
   assert.match(app, /payload\.missions\.length > 30/);
   assert.match(app, /architectureFingerprint/);
+  assert.match(app, /serverCaptureRunId/);
+  assert.match(app, /captureRunId: handoff\.serverCaptureRunId/);
+  assert.match(app, /canvas\.toBlob\(resolve, 'image\/webp', 0\.68\)/);
   assert.match(app, /waiting-for-platform/);
   assert.doesNotMatch(app, /id: 'overview'.*id: 'header'.*id: 'gadgets'/s);
 });
