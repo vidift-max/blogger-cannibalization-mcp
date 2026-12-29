@@ -26,3 +26,15 @@ O módulo `src/layout-companion-observation.js` define e testa a sanitização d
 
 ## Próxima implementação
 Adicionar pareamento, autenticação de dispositivo, armazenamento limitado e endpoints de observação; testar isolamento entre usuários, replay, expiração, revogação, pausa/parada e payload. Só depois conectar a extensão. Nenhuma execução DOM será incluída nessa fase.
+
+## Etapa implementada nesta branch
+
+O servidor agora dispõe de um primeiro endpoint de recebimento:
+- `POST /api/editorial/media/guided-captures/companion-observation`;
+- exige o token temporário emitido para o Companion;
+- valida usuário, blog, execução, fingerprint e estado remoto antes de persistir;
+- aceita somente o formato sanitizado de inventário descrito acima;
+- grava a observação numa tabela própria, isolada por usuário/blog/execução;
+- devolve somente o identificador e contadores da observação, sem expor conteúdo de outros tenants.
+
+A migration `048_layout_companion_observations.sql` cria a tabela e os índices. Ela **não foi aplicada** a nenhum banco. O endpoint ainda não está ligado à extensão nem ao Companion por transporte local; portanto, não declarar que o inventário já chega automaticamente à plataforma.
