@@ -154,3 +154,13 @@ test('companion runs a free local technical preflight but never treats it as sem
   assert.match(quality, /does not understand Blogger content or approve mission coverage/);
   assert.doesNotMatch(quality, /coverageComplete|missionApproved/);
 });
+
+test('native window close is intercepted and minimizing stops screen sharing while preserving captures', async () => {
+  const app = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.match(app, /onCloseRequested\(async event =>/);
+  assert.match(app, /event\.preventDefault\(\)/);
+  assert.match(app, /closeApproved = true/);
+  assert.match(app, /if \(stream\) pauseCapture\(\)/);
+  assert.match(app, /Aplicativo minimizado/);
+  assert.match(app, /As capturas e o progresso foram salvos neste dispositivo/);
+});
