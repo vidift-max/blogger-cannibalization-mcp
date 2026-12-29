@@ -57,7 +57,7 @@ Os nomes acima são contrato proposto; não afirmar que as ferramentas já estã
 - Allowlist de domínio e aba/janela vinculada à sessão; nenhuma navegação para outros sites.
 - Permissões separadas para observar, clicar, rolar, usar teclado e capturar; menor privilégio.
 - O usuário vê estado de conexão, missão, ação atual e controles permanentes PAUSAR/PARAR.
-- O companion agora possui um controle local **Pausar captura**: ele interrompe o stream de tela, persiste o progresso e exige nova autorização do sistema para retomar. Isso não equivale ainda a `inspection_pause`/`inspection_stop` do agente remoto; esses controles só poderão ser declarados operacionais depois da implementação do runtime e do canal autenticado de comandos.
+- O companion possui pausa local e agora consulta um canal autenticado de controle remoto a cada 2 segundos. A plataforma pode gravar `running`, `paused` ou `stopped` por usuário/blog/inspeção. Pausar interrompe o stream local e preserva a sessão; retomar exige nova autorização do sistema para captura; parar bloqueia as demais rotas do token e mantém apenas a leitura do estado terminal. A tela administrativa/plataforma para emitir esses comandos e o runtime autônomo do agente ainda precisam ser implementados.
 - Um comando por vez, com timeout, limite de deslocamento, validação de alvo e observação posterior.
 - Não clicar em controles que possam salvar ou alterar estado do Blogger. Se um elemento tiver efeito ambíguo, parar e pedir intervenção humana.
 - Não executar publicação, edição, exclusão, ativação, desativação, instalação, movimentação, reordenação ou salvamento.
