@@ -79,7 +79,8 @@ export function isAllowedEditorialMcpRedirectUri(redirectUri) {
     const host = parsed.hostname.toLowerCase();
     if (host === 'chatgpt.com') {
       return parsed.pathname === '/connector_platform_oauth_redirect' ||
-        /^\\/connector\\/oauth\\/[A-Za-z0-9_-]{1,160}$/.test(parsed.pathname);
+        (parsed.pathname.startsWith('/connector/oauth/') &&
+          /^[A-Za-z0-9_-]{1,160}$/.test(parsed.pathname.slice('/connector/oauth/'.length)));
     }
     if (host === 'claude.ai') return parsed.pathname === '/api/mcp/auth_callback';
     return false;
