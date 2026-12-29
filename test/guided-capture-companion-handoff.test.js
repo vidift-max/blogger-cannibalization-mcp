@@ -93,3 +93,24 @@ test('a new or invalid deep-link attempt clears any previous in-memory bearer gr
   assert.ok(clearReady > start && clearReady < exchange);
   assert.ok(clearToken > start && clearToken < exchange);
 });
+
+
+test('remote companion controls are scoped to owner, blog and active run with terminal stop', async () => {
+  const migration = await read('../db/migrations/046_layout_camera_companion_controls.sql');
+  const routes = await read('../src/editorial-media-routes.js');
+  const native = await read('../apps/layout-camera/src-tauri/src/main.rs');
+  const app = await read('../apps/layout-camera/src/main.js');
+  assert.match(migration, /state IN \\('running', 'paused', 'stopped'\\)/);
+  assert.match(migration, /UNIQUE \\(user_id, blog_id, capture_run_id\\)/);
+  assert.match(routes, /post\\('\/guided-captures\/companion-control', currentUser, requireCsrf/);
+  assert.match(routes, /selectedCaptureBlog\\(req\\.user\\.id, blogId\\)/);
+  assert.match(routes, /WHERE id=\\$1 AND user_id=\\$2 AND blog_id=\\$3 AND status='active'/);
+  assert.match(routes, /state <> 'stopped'/);
+  assert.match(routes, /control_state === 'stopped'/);
+  assert.match(routes, /req\\.path !== '\/guided-captures\/companion-control'/);
+  assert.match(native, /poll_companion_control/);
+  assert.match(native, /guided-captures\/companion-control/);
+  assert.match(app, /setInterval\\(\\(\\) => \\{ void pollRemoteControl\\(\\); \\}, 2000\\)/);
+  assert.match(app, /A plataforma enviou PARAR/);
+  assert.match(app, /A plataforma enviou PAUSAR/);
+});
