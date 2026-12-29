@@ -10,7 +10,11 @@
     <main id="app" class="app-shell">
       <header class="topbar">
         <div class="brand" data-tauri-drag-region><span class="brand-mark" data-tauri-drag-region>●</span><span data-tauri-drag-region>Câmera do Layout</span></div>
-        <button id="close-app" class="icon-button close-button" aria-label="Fechar aplicativo" title="Fechar">×</button>
+        <nav class="window-controls" aria-label="Controles da janela">
+          <button id="minimize-app" class="icon-button" aria-label="Minimizar aplicativo" title="Minimizar">−</button>
+          <button id="maximize-app" class="icon-button" aria-label="Ampliar ou restaurar janela" title="Ampliar ou restaurar">□</button>
+          <button id="close-app" class="icon-button close-button" aria-label="Fechar aplicativo" title="Fechar">×</button>
+        </nav>
       </header>
 
       <section id="intro-screen" class="screen intro-screen">
