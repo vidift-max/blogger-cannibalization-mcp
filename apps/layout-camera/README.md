@@ -2,6 +2,10 @@
 
 Aplicativo independente Tauri 2, separado da página da plataforma e da extensão do navegador.
 
+## Agente de Inspeção Inteligente
+
+O contrato inicial do agente, suas ferramentas MCP propostas, limites de segurança e etapas de validação estão em [docs/layout-inspection-agent.md](../../docs/layout-inspection-agent.md). Essa especificação ainda não significa que o agente ou o controle automático estejam operacionais.
+
 ## Estado desta entrega
 
 Esta é a primeira estrutura executável do aplicativo desktop. Ela contém:
