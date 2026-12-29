@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 
 const routes = await readFile(new URL('../src/editorial-media-routes.js', import.meta.url), 'utf8');
 const migration = await readFile(new URL('../db/migrations/039_guided_layout_capture_reservations.sql', import.meta.url), 'utf8');
+const uncappedMigration = await readFile(new URL('../db/migrations/042_remove_per_mission_capture_ceiling.sql', import.meta.url), 'utf8');
 const theme = await readFile(new URL('../public/theme.html', import.meta.url), 'utf8');
 const captureUi = await readFile(new URL('../public/theme-guided-capture.js', import.meta.url), 'utf8');
 
@@ -20,7 +21,8 @@ test('quota checks include active reservations under a cross-instance transactio
   assert.match(routes, /pg_advisory_xact_lock\(hashtextextended\(\$1::text, 7319052026\)\)/);
   assert.match(routes, /guided_layout_capture_reservations WHERE user_id=\$1/);
   assert.match(routes, /guided_layout_capture_reservations WHERE user_id=\$1 AND blog_id=\$2/);
-  assert.match(routes, /guided_layout_capture_reservations WHERE user_id=\$1 AND blog_id=\$2 AND capture_run_id=\$4 AND mission_id=\$3/);
+  assert.match(routes, /guided_layout_capture_reservations WHERE user_id=\$1 AND blog_id=\$2\)/);
+  assert.doesNotMatch(routes, /mission_count/);
   assert.match(routes, /FOR UPDATE OF s,b/);
 });
 
@@ -70,4 +72,11 @@ test('quota accounting includes captures while their private objects are being d
   const quotaSql = routes.slice(start, end);
   assert.match(quotaSql, /FROM guided_layout_captures WHERE user_id=\$1\)/);
   assert.doesNotMatch(quotaSql, /guided_layout_captures[^\n]*status='ready'/);
+});
+
+
+test('database migration removes six-image order checks while preserving positive order values', () => {
+  assert.match(uncappedMigration, /DROP CONSTRAINT IF EXISTS guided_layout_captures_capture_order_check/);
+  assert.match(uncappedMigration, /DROP CONSTRAINT IF EXISTS guided_layout_capture_reservations_capture_order_check/);
+  assert.equal((uncappedMigration.match(/CHECK \(capture_order > 0\)/g) || []).length, 2);
 });
