@@ -188,19 +188,7 @@ function getDocument(corpus, type, id) {
 }
 
 function normalizedHost(value) {
-  return String(value || '').toLowerCase().replace(/^www\\./, '').replace(/\\.$/, '');
-}
-
-function normalizedEditorialUrl(value) {
-  try {
-    const url = new URL(String(value || ''));
-    if (!['http:', 'https:'].includes(url.protocol)) return null;
-    let pathname = url.pathname || '/';
-    if (pathname.length > 1) pathname = pathname.replace(/\\/+$/, '');
-    return url.protocol + '//' + url.host.toLowerCase() + pathname;
-  } catch {
-    return null;
-  }
+  return String(value || '').toLowerCase().replace(/^www\./, '').replace(/\.$/, '');
 }
 
 function searchConsolePropertyMatches(siteUrl, host) {
@@ -211,6 +199,18 @@ function searchConsolePropertyMatches(siteUrl, host) {
     return normalizedHost(new URL(siteUrl).hostname) === host;
   } catch {
     return false;
+  }
+}
+
+function normalizedEditorialUrl(value) {
+  try {
+    const url = new URL(String(value || ''));
+    if (!['http:', 'https:'].includes(url.protocol)) return null;
+    let pathname = url.pathname || '/';
+    if (pathname.length > 1) pathname = pathname.replace(/\/+$/, '');
+    return url.protocol + '//' + url.host.toLowerCase() + pathname;
+  } catch {
+    return null;
   }
 }
 
