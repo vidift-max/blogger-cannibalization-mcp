@@ -7,6 +7,7 @@ import {
   addLayoutMissionCapture,
   confirmLayoutMissionCaptures,
   applyLayoutMissionValidation,
+  reopenLayoutMissionAfterValidationError,
   getLayoutCameraSessionProgress
 } from '../../../src/layout-camera-session.js';
 
@@ -443,6 +444,11 @@ async function confirmArea() {
     setStatus('Área aprovada pela validação visual. A próxima missão está liberada.');
   } catch (error) {
     const message = String(error?.message || error);
+    const current = session.missions[session.currentMissionIndex];
+    if (current?.id === mission.id && current.status === 'validating') {
+      session = reopenLayoutMissionAfterValidationError(session, mission.id);
+      persistSession();
+    }
     if (message.includes('guided_capture_vision_not_configured')) {
       setStatus('As capturas foram preservadas, mas a chave do serviço de visão ainda não está configurada. Esta missão não foi aprovada e nenhuma próxima etapa foi liberada.');
     } else {
