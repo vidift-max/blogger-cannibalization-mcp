@@ -415,33 +415,8 @@ async function confirmArea() {
     setStatus('Capturas confirmadas. Enviando cópias à galeria privada da plataforma…');
     const sent = await uploadMissionCaptures(mission);
     if (!sent) return;
-    setStatus('Capturas enviadas. A IA está examinando cobertura, enquadramento e legibilidade…');
-    const response = await invoke('validate_companion_mission', {
-      token: uploadToken,
-      missionId: mission.id
-    });
-    const validation = response?.validation;
-    session = applyLayoutMissionValidation(session, mission.id, {
-      ...validation,
-      feedback: validation?.summary || ''
-    });
-    if (!persistSession()) {
-      setStatus('A validação foi recebida, mas o progresso não pôde ser salvo localmente. As imagens continuam preservadas; não feche o aplicativo.');
-      return;
-    }
-    updateMissionUI();
-    if (!validation?.passed) {
-      const missing = Array.isArray(validation?.missingAreas) ? validation.missingAreas.join(' • ') : '';
-      setStatus((validation?.summary || 'A captura ainda não cobre toda a área solicitada.') +
-        (missing ? ' Falta registrar: ' + missing : ' Faça capturas complementares e confirme novamente.'));
-      return;
-    }
-    if (session.status === 'complete') {
-      setStatus('Todas as áreas foram aprovadas. Fechando a câmera e devolvendo o foco à plataforma…');
-      await closeApp({ automatic: true });
-      return;
-    }
-    setStatus('Área aprovada pela validação visual. A próxima missão está liberada.');
+    setStatus('Capturas enviadas à galeria privada. A validação visual local e gratuita ainda não está integrada; esta missão permanece aberta e nenhuma API paga será chamada.');
+    return;
   } catch (error) {
     const message = String(error?.message || error);
     const current = session.missions[session.currentMissionIndex];
