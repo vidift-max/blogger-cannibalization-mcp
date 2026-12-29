@@ -78,6 +78,12 @@ async function applyHandoffUrl(rawUrl) {
   let parsedUrl;
   try { parsedUrl = new URL(rawUrl); } catch { return false; }
   if (parsedUrl.protocol !== 'blogger-layout-camera:' || parsedUrl.hostname !== 'start') return false;
+  // A new handoff attempt invalidates any previous in-memory grant first.
+  // If this code is malformed, expired or already consumed, fail closed.
+  handoffReady = false;
+  uploadToken = '';
+  updateMissionUI();
+  setStatus('Validando o novo código de conexão…');
   try {
     const payload = decodeHandoffPayload(parsedUrl.searchParams.get('payload') || '');
     if (payload?.version !== 2 || !/^[A-Za-z0-9_-]{40,64}$/.test(String(payload.handoffCode || '')) || !/^[0-9a-f-]{36}$/i.test(String(payload.sessionId)) ||
