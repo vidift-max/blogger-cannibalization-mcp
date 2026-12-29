@@ -363,3 +363,12 @@ test('customer-facing Layout guidance uses friendly theme-file wording instead o
   assert.doesNotMatch(customerLines.join('\n'), /\bXML\b/i);
   assert.match(capture, /arquivo do tema/i);
 });
+
+
+test('the independent camera app receives XML-derived missions through its own URI scheme', () => {
+  assert.match(html, /data-open-companion/);
+  assert.match(capture, /blogger-layout-camera:\/\/start\?payload=/);
+  assert.match(capture, /architectureFingerprint: architectureKey/);
+  assert.match(capture, /missions: missions\.map\(mission =>/);
+  assert.match(capture, /textInstructions\(mission/);
+});
