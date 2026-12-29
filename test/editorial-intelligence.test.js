@@ -29,7 +29,8 @@ const sharedKnowledge = [
     asset: {
       type: 'javascript_pattern', purpose: 'Calculate loan estimates',
       license: 'Original project code', license_class: 'original',
-      reuse_authorized: true, code_review_status: 'approved',
+      reuse_authorized: true, code_review_status: 'approved', security_review_status: 'approved',
+      performance_review_status: 'approved', license_review_status: 'approved',
       performance_budget_kb: 8, compatibility: ['mobile', 'tablet', 'desktop'],
       code: 'function calculatePayment(principal, rate, months) { return principal * rate / (1 - Math.pow(1 + rate, -months)); }'
     }
