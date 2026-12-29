@@ -14,7 +14,8 @@ import {
   syncFreshness,
   editorialUseWarning
 } from './editorial-mcp-auth.js';
-import { refreshBloggerCatalog, authForUser } from './routes.js';
+import { refreshBloggerCatalog, authForUser, loadGa4Pageviews } from './routes.js';
+import { normalizeGa4Url, ga4PageviewKey } from './ga4-pageviews.js';
 import { google } from 'googleapis';
 import { buildSearchPerformanceRanges, compareSearchAnalyticsRows } from './editorial-performance.js';
 
@@ -506,6 +507,42 @@ function createServer() {
         editorial_decision_safe: false
       });
     }
+
+    let ga4 = { available: false, reason: 'ga4_data_unavailable', documents: [] };
+    const ga4Results = await Promise.allSettled([
+      loadGa4Pageviews(userId, String(blog.id), 'articles'),
+      loadGa4Pageviews(userId, String(blog.id), 'pages')
+    ]);
+    if (ga4Results.some(item => item.status === 'fulfilled' && item.value?.available)) {
+      const [articleViews, pageViews] = ga4Results.map(item =>
+        item.status === 'fulfilled' ? item.value : { available: false, counts: new Map() });
+      const documents = corpus.map(item => {
+        const type = item.document_type === 'page' ? 'pages' : 'articles';
+        const viewData = type === 'pages' ? pageViews : articleViews;
+        const normalized = normalizeGa4Url(item.url);
+        const key = normalized ? ga4PageviewKey(normalized.hostName, normalized.pagePath) : null;
+        return {
+          document_type: item.document_type,
+          title: item.title,
+          url: item.url,
+          page_views_28d: viewData.available && key ? (viewData.counts.get(key) ?? null) : null,
+          page_views_all_time: viewData.allTime?.available && key ? (viewData.allTime.counts.get(key) ?? null) : null,
+          fetched_at: viewData.fetchedAt || null,
+          stale: viewData.stale === true
+        };
+      });
+      ga4 = {
+        available: true,
+        period: articleViews.period || pageViews.period || 'Últimos 28 dias',
+        fetched_at: articleViews.fetchedAt || pageViews.fetchedAt || null,
+        stale: articleViews.stale === true || pageViews.stale === true,
+        all_time_available: articleViews.allTime?.available === true || pageViews.allTime?.available === true,
+        documents: documents.sort((a, b) => (b.page_views_28d || -1) - (a.page_views_28d || -1)).slice(0, 50)
+      };
+    } else if (ga4Results.some(item => item.status === 'rejected')) {
+      ga4 = { available: false, reason: 'ga4_report_request_failed', documents: [] };
+    }
+
     return result({
       available: true,
       source: 'Google Search Console',
@@ -515,9 +552,10 @@ function createServer() {
       sync_complete: syncComplete,
       editorial_decision_safe: freshness.status === 'fresh' && syncComplete,
       warning: freshness.status === 'fresh' && syncComplete
-        ? 'Compare os períodos e interprete páginas com pouca amostra com cautela.'
+        ? 'Compare os períodos e interprete páginas com pouca amostra com cautela. GA4 page views são uma métrica separada dos cliques do Google.'
         : 'O catálogo do Blogger está desatualizado ou a sincronização está incompleta. Use as métricas como observação, não como base para criar novas URLs.',
       ...performance,
+      ga4,
       catalog_documents: corpus.length
     });
   });
