@@ -6,6 +6,7 @@ const routes = await readFile(new URL('../src/editorial-media-routes.js', import
 const migration = await readFile(new URL('../db/migrations/039_guided_layout_capture_reservations.sql', import.meta.url), 'utf8');
 const uncappedMigration = await readFile(new URL('../db/migrations/042_remove_per_mission_capture_ceiling.sql', import.meta.url), 'utf8');
 const companionMigration = await readFile(new URL('../db/migrations/043_layout_camera_companion_upload_tokens.sql', import.meta.url), 'utf8');
+const uncappedMissionMigration = await readFile(new URL('../db/migrations/044_remove_layout_mission_count_ceiling.sql', import.meta.url), 'utf8');
 const theme = await readFile(new URL('../public/theme.html', import.meta.url), 'utf8');
 const captureUi = await readFile(new URL('../public/theme-guided-capture.js', import.meta.url), 'utf8');
 
@@ -96,4 +97,8 @@ test('native companion upload grants are short-lived, hashed, tenant-scoped and 
   assert.match(routes, /authenticateGuidedCaptureUpload/);
   assert.match(routes, /guided_capture_companion_scope_mismatch/);
   assert.match(routes, /migration_043_not_applied/);
+  assert.match(routes, /migration_044_not_applied/);
+  assert.match(routes, /missionCountUncapped/);
+  assert.doesNotMatch(routes, /nextIndex > 30/);
+  assert.match(uncappedMissionMigration, /CHECK \(next_index >= 0\)/);
 });
