@@ -199,25 +199,31 @@ test('remote stop signals an executing adapter and reports that the action had a
 });
 
 
-test('inspection runtime blocks execution if the authorized user, blog, run or origin changes mid-step', async () => {
+test('inspection runtime blocks execution if any authorized session identity changes mid-step', async () => {
   const { createInspectionAgentRuntime } = await import('../src/agent-command-policy.js');
   const initial = { ...active, userId: 'user-1', blogId: 'blog-1', captureRunId: 'run-1', origin: 'https://www.blogger.com' };
-  const changed = { ...initial, blogId: 'blog-2' };
-  let contextReads = 0;
-  let executions = 0;
-  const runtime = createInspectionAgentRuntime({
-    getContext: async () => (++contextReads === 1 ? initial : changed),
-    observe: async () => ({ page: 'layout' }),
-    plan: async () => ({ type: 'scroll', deltaY: 120 }),
-    execute: async () => { executions += 1; }
-  });
-  const result = await runtime.step();
-  assert.equal(result.state, 'blocked');
-  assert.equal(result.executed, false);
-  assert.equal(result.reason, 'session_binding_changed');
-  assert.equal(executions, 0);
+  const changes = [
+    ['userId', 'user-2'],
+    ['blogId', 'blog-2'],
+    ['captureRunId', 'run-2'],
+    ['origin', 'https://accounts.google.com']
+  ];
+  for (const [field, value] of changes) {
+    let contextReads = 0;
+    let executions = 0;
+    const runtime = createInspectionAgentRuntime({
+      getContext: async () => (++contextReads === 1 ? initial : { ...initial, [field]: value }),
+      observe: async () => ({ page: 'layout' }),
+      plan: async () => ({ type: 'scroll', deltaY: 120 }),
+      execute: async () => { executions += 1; }
+    });
+    const result = await runtime.step();
+    assert.equal(result.state, 'blocked', field);
+    assert.equal(result.executed, false, field);
+    assert.equal(result.reason, 'session_binding_changed', field);
+    assert.equal(executions, 0, field);
+  }
 });
-
 test('inspection runtime also blocks when a previously bound session identity disappears', async () => {
   const { createInspectionAgentRuntime } = await import('../src/agent-command-policy.js');
   const initial = { ...active, user_id: 'user-1', blog_id: 'blog-1', capture_run_id: 'run-1' };
