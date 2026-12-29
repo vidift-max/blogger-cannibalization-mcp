@@ -23,6 +23,10 @@ test('accepts only remote control snapshots with a known state and non-negative 
   assert.equal(isValidRemoteControlSnapshot({ state: 'unknown', revision: 14 }), false);
   assert.equal(isValidRemoteControlSnapshot({ state: 'running', revision: -1 }), false);
   assert.equal(isValidRemoteControlSnapshot({ state: 'running', revision: 1.5 }), false);
+  assert.equal(isValidRemoteControlSnapshot({ state: 'running', revision: null }), false);
+  assert.equal(isValidRemoteControlSnapshot({ state: 'running', revision: '' }), false);
+  assert.equal(isValidRemoteControlSnapshot({ state: 'running', revision: '   ' }), false);
+  assert.equal(isValidRemoteControlSnapshot({ state: 'running', revision: true }), false);
   assert.equal(isValidRemoteControlSnapshot({ state: 'running' }), false);
   assert.equal(isValidRemoteControlSnapshot(null), false);
 });
