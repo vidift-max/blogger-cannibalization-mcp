@@ -58,7 +58,15 @@ O MCP central poderá expor ferramentas com escopos distintos para:
 
 Cada agente recebe somente as ferramentas necessárias à missão atual. O MCP não concede permissões globais só porque o usuário conectou o ChatGPT.
 
-A camada editorial deverá evoluir para oferecer ao ChatGPT ferramentas autenticadas de:
+A camada editorial deverá oferecer ao ChatGPT ferramentas autenticadas. A primeira ferramenta de desempenho implementada é `get_blog_search_performance`, que:
+- consulta somente o blog ativo do assinante;
+- compara períodos completos equivalentes do Search Console (7 a 90 dias, por padrão 28);
+- retorna cliques, impressões, CTR e posição média por página e consulta;
+- quando GA4 estiver autorizado e associado ao blog, acrescenta visualizações reais por artigo/página nos últimos 28 dias e no histórico disponível;
+- identifica amostras pequenas e separa cliques de pesquisa de visualizações GA4;
+- bloqueia conclusões editoriais seguras quando o catálogo estiver desatualizado ou a sincronização incompleta.
+
+As ferramentas seguintes deverão ampliar essa base para:
 - desempenho por artigo/página, usando métricas reais do Search Console e, quando conectado, GA4;
 - análise de crescimento, queda, estabilidade e maturidade de cada tema, considerando períodos comparáveis e idade do conteúdo;
 - pesquisa externa focada em Google, sites e blogs do nicho, notícias e fontes primárias, com URLs e datas verificáveis;
