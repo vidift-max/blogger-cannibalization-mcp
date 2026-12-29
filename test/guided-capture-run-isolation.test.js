@@ -62,7 +62,7 @@ test('central capture client creates a server run, sends its ID, completes it an
   assert.match(library, /if \(started\.alreadyCompleted\)/);
   assert.match(captureUi, /guided-captures\/runs\/active/);
   assert.match(captureUi, /serverCaptureRunId = active\?\.run\?\.id/);
-  assert.doesNotMatch(captureUi, /method: 'POST'[\s\S]*guided-captures\/runs/);
+  assert.match(captureUi, /const startResponse = await fetch\('[^']*guided-captures\/runs'/);
   assert.match(captureUi, /captureRunId=' \+ encodeURIComponent\(serverCaptureRunId\)/);
   assert.match(captureUi, /serverCaptureRunId: serverCaptureRunId \|\| null/);
   assert.match(captureUi, /for \(const saved of savedCaptures\)[\s\S]*serverCaptureRunId/);
