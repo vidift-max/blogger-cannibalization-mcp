@@ -13,7 +13,8 @@ const html = await readFile(new URL('../public/theme.html', import.meta.url), 'u
 test('central capture APIs are authenticated and writes require CSRF', () => {
   assert.match(routes, /editorialMediaRouter\.get\('\/guided-captures\/readiness', currentUser/);
   assert.match(routes, /editorialMediaRouter\.get\('\/guided-captures', currentUser/);
-  assert.match(routes, /editorialMediaRouter\.post\('\/guided-captures', currentUser, requireCsrf/);
+  assert.match(routes, /editorialMediaRouter\.post\('\/guided-captures', authenticateGuidedCaptureUpload/);
+  assert.match(routes, /return currentUser\(req, res, \(\) => requireCsrf\(req, res, next\)\)/);
   assert.match(routes, /editorialMediaRouter\.put\('\/guided-captures\/progress', currentUser, requireCsrf/);
   assert.match(routes, /registerGuidedCaptureDeleteRoute\(editorialMediaRouter/);
   assert.match(deleteRoute, /router\.delete\('\/guided-captures\/:captureId', currentUser, requireCsrf/);
