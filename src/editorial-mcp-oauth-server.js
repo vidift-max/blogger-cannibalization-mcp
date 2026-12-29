@@ -202,6 +202,8 @@ function createSelectedBlogServer(auth) {
   }, async () => {
     requireScope(auth,'editorial:catalog:read');
     try {
+      // Revalidate that this OAuth-selected blog is still connected before exposing run metadata.
+      await loadSelectedBlog(auth);
       const active=await dbQuery(
         `SELECT r.id,r.status,r.created_at,r.updated_at,r.completed_at,
                 COALESCE(c.state,'running') AS control_state,
