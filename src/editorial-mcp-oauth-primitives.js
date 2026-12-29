@@ -68,6 +68,21 @@ export function isExactRegisteredRedirectUri(redirectUri, registeredUris) {
   }
 }
 
+// Only first-party ChatGPT and Claude redirect origins are accepted for MCP clients.
+export const EDITORIAL_MCP_ALLOWED_REDIRECT_HOSTS = Object.freeze(['chatgpt.com', 'claude.ai']);
+
+export function isAllowedEditorialMcpRedirectUri(redirectUri) {
+  if (typeof redirectUri !== 'string') return false;
+  try {
+    const parsed = new URL(redirectUri);
+    return parsed.protocol === 'https:' &&
+      !parsed.username && !parsed.password && !parsed.hash &&
+      EDITORIAL_MCP_ALLOWED_REDIRECT_HOSTS.includes(parsed.hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
 export function isExpectedEditorialMcpResource(resource, expectedResource) {
   if (typeof resource !== 'string' || typeof expectedResource !== 'string' ||
       !resource || resource !== expectedResource) return false;
