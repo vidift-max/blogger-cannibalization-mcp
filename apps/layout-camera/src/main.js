@@ -72,7 +72,7 @@ function decodeHandoffPayload(value) {
   return JSON.parse(new TextDecoder().decode(bytes));
 }
 
-function applyHandoffUrl(rawUrl) {
+async function applyHandoffUrl(rawUrl) {
   let parsedUrl;
   try { parsedUrl = new URL(rawUrl); } catch { return false; }
   if (parsedUrl.protocol !== 'blogger-layout-camera:' || parsedUrl.hostname !== 'start') return false;
@@ -81,11 +81,19 @@ function applyHandoffUrl(rawUrl) {
     if (payload?.version !== 1 || !/^[A-Za-z0-9_-]{40,64}$/.test(String(payload.uploadToken || '')) || !/^[0-9a-f-]{36}$/i.test(String(payload.sessionId)) ||
         !/^[1-9]\d*$/.test(String(payload.blogId)) ||
         !/^[0-9a-f-]{36}$/i.test(String(payload.serverCaptureRunId)) ||
-        !/^[a-f0-9]{64}$/.test(String(payload.architectureFingerprint)) ||
-        !Array.isArray(payload.missions) || payload.missions.length < 1) {
+        !/^[a-f0-9]{64}$/.test(String(payload.architectureFingerprint))) {
       throw new Error('Os dados recebidos da plataforma não passaram pela conferência de formato.');
     }
-    const safeMissions = payload.missions.map((mission, index) => {
+    const missionResult = await invoke('fetch_companion_missions', {
+      token: String(payload.uploadToken),
+      blogId: String(payload.blogId),
+      captureRunId: String(payload.serverCaptureRunId),
+      architectureFingerprint: String(payload.architectureFingerprint)
+    });
+    if (!Array.isArray(missionResult?.missions) || !missionResult.missions.length) {
+      throw new Error('A plataforma não devolveu uma lista de missões válida.');
+    }
+    const safeMissions = missionResult.missions.map((mission, index) => {
       if (!/^[a-zA-Z0-9_-]{1,120}$/.test(String(mission?.id || '')) ||
           !String(mission?.title || '').trim() || String(mission.title).length > 180 ||
           !String(mission?.instruction || '').trim() || String(mission.instruction).length > 1800) {
@@ -131,9 +139,9 @@ async function listenForPlatformHandoff() {
   try {
     const deepLink = await import('@tauri-apps/plugin-deep-link');
     const currentUrls = await deepLink.getCurrent();
-    for (const url of currentUrls || []) applyHandoffUrl(url);
-    await deepLink.onOpenUrl(urls => {
-      for (const url of urls || []) applyHandoffUrl(url);
+    for (const url of currentUrls || []) await applyHandoffUrl(url);
+    await deepLink.onOpenUrl(async urls => {
+      for (const url of urls || []) await applyHandoffUrl(url);
     });
   } catch (error) {
     setStatus('A integração por link ainda não está disponível neste pacote. Abra o aplicativo pelo atalho da plataforma após instalar a versão atualizada.');
