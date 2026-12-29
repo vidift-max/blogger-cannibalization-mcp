@@ -38,7 +38,7 @@ function response(payload, status = 200) {
 test('vision validation fails closed when the provider key is not configured', async () => {
   let called = false;
   await assert.rejects(
-    validateLayoutMissionCaptures({ mission, captures, apiKey: '', fetchImpl: async () => { called = true; } }),
+    validateLayoutMissionCaptures({ mission, captures, apiKey: '', enabled: true, fetchImpl: async () => { called = true; } }),
     /layout_vision_provider_not_configured/
   );
   assert.equal(called, false);
@@ -50,6 +50,7 @@ test('vision validation sends every capture to Responses API with strict structu
     mission,
     captures,
     apiKey: 'test-secret',
+    enabled: true,
     model: 'test-vision-model',
     fetchImpl: async (url, options) => {
       request = { url, options, body: JSON.parse(options.body) };
@@ -84,6 +85,7 @@ test('model approval cannot override incomplete coverage or unreadable evidence'
     mission,
     captures,
     apiKey: 'test-secret',
+    enabled: true,
     fetchImpl: async () => response({
       status: 'completed',
       output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(incomplete) }] }]
@@ -100,6 +102,7 @@ test('vision validation rejects a missing assessment for any submitted capture',
       mission,
       captures,
       apiKey: 'test-secret',
+    enabled: true,
       fetchImpl: async () => response({
         status: 'completed',
         output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(incomplete) }] }]
@@ -115,6 +118,7 @@ test('provider refusals and incomplete responses never approve a mission', async
       mission,
       captures,
       apiKey: 'test-secret',
+    enabled: true,
       fetchImpl: async () => response({
         status: 'completed',
         output: [{ type: 'message', content: [{ type: 'refusal', refusal: 'refused' }] }]
@@ -127,6 +131,7 @@ test('provider refusals and incomplete responses never approve a mission', async
       mission,
       captures,
       apiKey: 'test-secret',
+    enabled: true,
       fetchImpl: async () => response({ status: 'incomplete', incomplete_details: { reason: 'max_output_tokens' } })
     }),
     /layout_vision_response_incomplete/
@@ -140,6 +145,7 @@ test('invalid image inputs and oversized capture payloads are rejected before th
       mission,
       captures: [{ buffer: Buffer.from('png'), contentType: 'image/png' }],
       apiKey: 'test-secret',
+    enabled: true,
       fetchImpl: async () => { called = true; }
     }),
     /layout_vision_capture_invalid/
@@ -150,6 +156,7 @@ test('invalid image inputs and oversized capture payloads are rejected before th
       mission,
       captures: [{ buffer: Buffer.alloc(100 * 1024 * 1024 + 1), contentType: 'image/webp' }],
       apiKey: 'test-secret',
+    enabled: true,
       fetchImpl: async () => { called = true; }
     }),
     /layout_vision_payload_too_large/
@@ -175,6 +182,7 @@ test('vision findings must cite real capture indices and remain recommendations 
     mission,
     captures,
     apiKey: 'test-secret',
+    enabled: true,
     fetchImpl: async () => response({
       status: 'completed',
       output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(withFinding) }] }]
@@ -192,6 +200,7 @@ test('vision findings must cite real capture indices and remain recommendations 
       mission,
       captures,
       apiKey: 'test-secret',
+    enabled: true,
       fetchImpl: async () => response({
         status: 'completed',
         output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(invalid) }] }]
@@ -199,5 +208,22 @@ test('vision findings must cite real capture indices and remain recommendations 
     }),
     /layout_vision_finding_invalid/
   );
+});
+
+
+
+test('vision provider stays disabled even if an API key exists until the explicit flag is enabled', async () => {
+  let called = false;
+  await assert.rejects(
+    validateLayoutMissionCaptures({
+      mission,
+      captures,
+      apiKey: 'test-secret',
+      enabled: false,
+      fetchImpl: async () => { called = true; }
+    }),
+    /layout_vision_provider_not_enabled/
+  );
+  assert.equal(called, false);
 });
 
