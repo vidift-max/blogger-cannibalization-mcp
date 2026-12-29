@@ -81,11 +81,19 @@ test('PostgreSQL isolates Blogger catalog and reusable HTML architecture by user
       'editorial_draft_versions_draft_owner_fk',
       'editorial_drafts_asset_library_owner_fk',
       'editorial_drafts_architecture_owner_fk',
-      'blogger_theme_architectures_blog_owner_fk'
+      'blogger_theme_architectures_blog_owner_fk',
+      'editorial_intelligence_delivery_blog_owner_fk'
     ]) {
       assert.ok(enforcedOwnership.has(constraint),
         'database must enforce tenant ownership through ' + constraint);
     }
+
+    const sharedKnowledgeCount = await client.query(
+      `SELECT count(*)::int AS count FROM editorial_intelligence_knowledge
+       WHERE status='approved' AND visibility='shared_anonymized'`
+    );
+    assert.ok(sharedKnowledgeCount.rows[0].count >= 5,
+      'migration 047 must seed verified general AdSense and Search guidance');
 
     const cssPlacementSchema = await client.query(
       `SELECT column_default,is_nullable FROM information_schema.columns
@@ -107,6 +115,24 @@ test('PostgreSQL isolates Blogger catalog and reusable HTML architecture by user
         (81002, 71001, 'blog-a-2', 'A Blog Two', 'https://a-two.example.invalid'),
         (82001, 71002, 'blog-b-1', 'B Blog One', 'https://b-one.example.invalid')
     `);
+    await client.query(
+      `INSERT INTO editorial_intelligence_delivery_events
+       (user_id,blog_id,mode,content_type,knowledge_count,catalog_complete,javascript_ready)
+       VALUES (71001,81001,'advanced','article',5,true,false)`
+    );
+    const deliveryAudit = await client.query(
+      'SELECT user_id,blog_id,mode,content_type FROM editorial_intelligence_delivery_events WHERE user_id=71001'
+    );
+    assert.equal(deliveryAudit.rowCount, 1);
+    assert.equal(deliveryAudit.rows[0].mode, 'advanced');
+    await assert.rejects(
+      client.query(
+        `INSERT INTO editorial_intelligence_delivery_events
+         (user_id,blog_id,mode,content_type) VALUES (71001,82001,'standard','page')`
+      ),
+      /foreign key/i
+    );
+
     await client.query(`
       INSERT INTO editorial_selected_blogs(user_id,blog_id) VALUES
         (71001,81001),(71002,82001)
