@@ -283,7 +283,9 @@ function init() {
   const missionInstruction = root.querySelector('[data-mission-instruction]');
   const count = root.querySelector('[data-capture-count]');
   const captureButton = root.querySelector('[data-capture-screen]');
-  const companionButton = root.querySelector('[data-open-companion]');
+  const companionButton = document.querySelector('[data-open-companion]');
+  const companionLauncher = document.getElementById('layoutCompanionLauncher');
+  const companionStatus = document.getElementById('layoutCompanionStatus');
   const uploadInput = root.querySelector('[data-upload-capture]');
   const uploadButton = root.querySelector('[data-upload-button]');
   const confirmBox = root.querySelector('[data-mission-confirm]');
@@ -323,7 +325,10 @@ function init() {
     for (const url of reportImageUrls.splice(0)) URL.revokeObjectURL(url);
   };
 
-  const setStatus = message => { status.textContent = message; };
+  const setStatus = message => {
+    if (status) status.textContent = message;
+    if (companionStatus) companionStatus.textContent = message;
+  };
   const stopStream = () => {
     if (stream) stream.getTracks().forEach(track => track.stop());
     stream = null;
@@ -465,6 +470,8 @@ function init() {
       : 'Pronto para capturar. Revise também a lista visual do arquivo do tema antes de confirmar a missão.');
   };
   const loadArchitecture = async (xml, selectedBlogId) => {
+    if (companionLauncher) companionLauncher.hidden = true;
+    if (companionButton) companionButton.disabled = true;
     try {
       architecture = extractBloggerLayoutArchitecture(xml);
       if (!architecture.sections.length) throw new Error('O XML não contém seções Blogger reconhecíveis.');
@@ -606,16 +613,16 @@ function init() {
       if (exportReportButton) exportReportButton.hidden = true;
       writtenReport.replaceChildren();
       reportStatus.textContent = '';
-      if (xmlWindow) xmlWindow.hidden = true;
-      root.hidden = false;
-      frame.hidden = false;
+      // A plataforma prepara as missões, mas a captura acontece somente no app independente.
+      // Não mostrar o modal antigo, não iniciar captura embutida e não fabricar um Resumo.
+      root.hidden = true;
+      frame.hidden = true;
+      if (xmlWindow) xmlWindow.hidden = false;
       if (report) report.hidden = true;
-      document.body.style.overflow = 'hidden';
-      if (missionIndex < missions.length) {
-        renderMission();
-      } else {
-        finishMissions();
-      }
+      document.body.style.overflow = '';
+      if (companionLauncher) companionLauncher.hidden = false;
+      if (companionButton) companionButton.disabled = false;
+      setStatus('XML analisado: ' + architecture.totalSections + ' seções e ' + architecture.totalWidgets + ' Gadgets. Abra o aplicativo independente para iniciar as capturas.');
       if (missionIndex < missions.length) {
         const recoveryNote = missionIndex > 0
           ? recoveredCentralProgress
@@ -630,7 +637,10 @@ function init() {
       frame.hidden = true;
       if (xmlWindow) xmlWindow.hidden = false;
       document.body.style.overflow = '';
-      reportStatus.textContent = 'A captura guiada não foi liberada: ' + error.message;
+      if (companionLauncher) companionLauncher.hidden = true;
+      if (companionButton) companionButton.disabled = true;
+      setStatus('A análise do XML não liberou o aplicativo: ' + error.message);
+      reportStatus.textContent = 'A análise do XML não liberou o aplicativo: ' + error.message;
     }
   };
   const addImage = async rawBlob => {
