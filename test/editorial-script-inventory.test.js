@@ -54,3 +54,22 @@ test('counts unsafe inline event attributes and javascript URLs for review', () 
   assert.equal(result.inline_event_attribute_count, 1);
   assert.equal(result.javascript_url_count, 1);
 });
+
+test('incomplete script markup and oversized theme XML block JavaScript readiness', () => {
+  const unclosed = buildExistingResourceInventory({
+    catalogComplete: true,
+    themeAvailable: true,
+    themeXml: '<html></html>',
+    documents: [{ content_html: '<script src="https://cdn.example.com/incomplete.js">' }]
+  });
+  assert.equal(unclosed.script_markup_complete, false);
+  assert.equal(unclosed.complete, false);
+  const oversizedTheme = buildExistingResourceInventory({
+    catalogComplete: true,
+    themeAvailable: true,
+    themeXml: '<html>' + 'x'.repeat(5_000_001) + '</html>',
+    documents: [{ content_html: '<p>Complete document</p>' }]
+  });
+  assert.equal(oversizedTheme.theme_scanned, false);
+  assert.equal(oversizedTheme.complete, false);
+});
