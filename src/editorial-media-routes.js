@@ -3,6 +3,7 @@ import multer from 'multer';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { pool } from './db.js';
 import { registerGuidedCaptureDeleteRoute } from './guided-capture-delete-route.js';
+import { validateLayoutMissionCaptures } from './layout-camera-vision.js';
 import { currentUser, requireCsrf } from './routes.js';
 import {
   getEditorialMediaStorageConfig,
@@ -249,6 +250,7 @@ editorialMediaRouter.get('/guided-captures/readiness', currentUser, async (_req,
         to_regclass(current_schema() || '.guided_layout_capture_runs') IS NOT NULL AS runs_ready,
         to_regclass(current_schema() || '.guided_layout_capture_run_progress') IS NOT NULL AS run_progress_ready,
         to_regclass(current_schema() || '.guided_layout_capture_companion_tokens') IS NOT NULL AS companion_tokens_ready,
+        to_regclass(current_schema() || '.guided_layout_capture_mission_validations') IS NOT NULL AS mission_validations_ready,
         (SELECT COUNT(*) = 2 FROM information_schema.columns
          WHERE table_schema=current_schema()
            AND table_name IN ('guided_layout_captures','guided_layout_capture_reservations')
@@ -277,6 +279,7 @@ editorialMediaRouter.get('/guided-captures/readiness', currentUser, async (_req,
       captureRunsSchema: schema.rows[0]?.runs_ready === true,
       runProgressSchema: schema.rows[0]?.run_progress_ready === true,
       companionUploadTokensSchema: schema.rows[0]?.companion_tokens_ready === true,
+      missionValidationsSchema: schema.rows[0]?.mission_validations_ready === true,
       captureRunColumns: schema.rows[0]?.capture_run_columns_ready === true,
       sourceRunColumn: schema.rows[0]?.source_run_column_ready === true,
       captureOrderUncapped: schema.rows[0]?.capture_order_uncapped === true,
@@ -294,6 +297,7 @@ editorialMediaRouter.get('/guided-captures/readiness', currentUser, async (_req,
         ...(!checks.captureOrderUncapped ? ['migration_042_not_applied'] : []),
         ...(!checks.missionCountUncapped ? ['migration_044_not_applied'] : []),
         ...(!checks.companionUploadTokensSchema ? ['migration_043_not_applied'] : []),
+        ...(!checks.missionValidationsSchema ? ['migration_045_not_applied'] : []),
         ...(!checks.privateObjectStorage ? ['private_object_storage_not_configured'] : [])
       ],
       limits: { maxFileBytes: CAPTURE_MAX_BYTES, maxCapturesPerBlog: CAPTURE_MAX_PER_BLOG, maxBytesPerBlog: CAPTURE_MAX_BLOG_BYTES, maxBytesPerUser: CAPTURE_MAX_USER_BYTES }
@@ -563,6 +567,88 @@ editorialMediaRouter.get('/guided-captures/companion-missions', authenticateGuid
   }
 });
 
+editorialMediaRouter.post('/guided-captures/companion-validation', authenticateGuidedCaptureToken, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, private');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  if (!process.env.OPENAI_API_KEY) {
+    return res.status(503).json({ error: 'guided_capture_vision_not_configured' });
+  }
+  const grant = req.captureCompanionGrant;
+  const missionId = String(req.body?.missionId || '');
+  if (!/^[a-zA-Z0-9_-]{1,120}$/.test(missionId)) {
+    return res.status(400).json({ error: 'guided_capture_mission_invalid' });
+  }
+  const mission = (Array.isArray(grant.mission_payload) ? grant.mission_payload : [])
+    .find(item => item?.id === missionId);
+  if (!mission) return res.status(404).json({ error: 'guided_capture_mission_not_in_grant' });
+  const config = getEditorialPrivateCaptureStorageConfig();
+  if (!config) return res.status(503).json({ error: 'guided_capture_private_storage_not_configured' });
+  try {
+    const active = await pool.query(
+      `SELECT 1 FROM guided_layout_capture_runs
+       WHERE id=$1 AND user_id=$2 AND blog_id=$3
+         AND architecture_fingerprint=$4 AND status='active' LIMIT 1`,
+      [grant.capture_run_id, grant.user_id, grant.blog_id, grant.architecture_fingerprint]
+    );
+    if (!active.rowCount) return res.status(409).json({ error: 'guided_capture_run_not_active' });
+    const saved = await pool.query(
+      `SELECT id,object_key,mime_type,byte_size,width,height
+       FROM guided_layout_captures
+       WHERE user_id=$1 AND blog_id=$2 AND capture_run_id=$3
+         AND mission_id=$4 AND architecture_fingerprint=$5 AND status='ready'
+       ORDER BY capture_order ASC,created_at ASC`,
+      [grant.user_id, grant.blog_id, grant.capture_run_id, missionId, grant.architecture_fingerprint]
+    );
+    if (!saved.rowCount) return res.status(409).json({ error: 'guided_capture_mission_has_no_captures' });
+    const captures = [];
+    for (const row of saved.rows) {
+      const object = await getPrivateEditorialCaptureObject({ config, objectKey: row.object_key });
+      if (!object || object.body.length !== Number(row.byte_size) || object.contentType !== 'image/webp') {
+        return res.status(503).json({ error: 'guided_capture_object_unavailable' });
+      }
+      captures.push({
+        buffer: object.body,
+        contentType: object.contentType,
+        width: Number(row.width),
+        height: Number(row.height)
+      });
+    }
+    const validation = await validateLayoutMissionCaptures({
+      mission: { id: mission.id, title: mission.title, instruction: mission.instruction },
+      captures
+    });
+    const validationStatus = validation.passed ? 'approved' : 'needs_more_captures';
+    await pool.query(
+      `INSERT INTO guided_layout_capture_mission_validations
+       (user_id,blog_id,capture_run_id,mission_id,architecture_fingerprint,status,result,provider,model,validated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,now())
+       ON CONFLICT (user_id,blog_id,capture_run_id,mission_id)
+       DO UPDATE SET architecture_fingerprint=EXCLUDED.architecture_fingerprint,
+         status=EXCLUDED.status,result=EXCLUDED.result,provider=EXCLUDED.provider,
+         model=EXCLUDED.model,validated_at=now()`,
+      [grant.user_id, grant.blog_id, grant.capture_run_id, missionId,
+        grant.architecture_fingerprint, validationStatus, JSON.stringify(validation),
+        validation.provider, validation.model]
+    );
+    if (validation.passed) {
+      await pool.query(
+        `UPDATE guided_layout_capture_runs r
+         SET status='completed',completed_at=now(),updated_at=now()
+         WHERE r.id=$1 AND r.user_id=$2 AND r.blog_id=$3 AND r.status='active'
+           AND (SELECT COUNT(*) FROM guided_layout_capture_mission_validations v
+                WHERE v.user_id=$2 AND v.blog_id=$3 AND v.capture_run_id=$1
+                  AND v.status='approved') = jsonb_array_length($4::jsonb)`,
+        [grant.capture_run_id, grant.user_id, grant.blog_id, JSON.stringify(grant.mission_payload || [])]
+      );
+    }
+    return res.json({ validation });
+  } catch (error) {
+    if (error?.code === '42P01') return res.status(503).json({ error: 'guided_capture_validation_schema_pending' });
+    console.error('[guided-capture-vision-validation]', error?.code || 'validation_failed');
+    return res.status(503).json({ error: 'guided_capture_validation_failed' });
+  }
+});
+
 editorialMediaRouter.post('/guided-captures', authenticateGuidedCaptureUpload, parseMediaUpload, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store, private');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
@@ -728,6 +814,11 @@ editorialMediaRouter.post('/guided-captures', authenticateGuidedCaptureUpload, p
         throw error;
       }
       const saved = reservation.rows[0];
+      await finalize.query(
+        `DELETE FROM guided_layout_capture_mission_validations
+         WHERE user_id=$1 AND blog_id=$2 AND capture_run_id=$3 AND mission_id=$4`,
+        [req.user.id, blogId, captureRunId, missionId]
+      );
       const result = await finalize.query(
         `INSERT INTO guided_layout_captures
          (id,user_id,blog_id,mission_id,mission_title,capture_order,object_key,mime_type,byte_size,width,height,sha256,architecture_fingerprint,capture_run_id)
