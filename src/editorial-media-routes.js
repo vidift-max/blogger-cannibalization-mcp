@@ -570,8 +570,8 @@ editorialMediaRouter.get('/guided-captures/companion-missions', authenticateGuid
 editorialMediaRouter.post('/guided-captures/companion-validation', authenticateGuidedCaptureToken, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store, private');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
-  if (!process.env.OPENAI_API_KEY) {
-    return res.status(503).json({ error: 'guided_capture_vision_not_configured' });
+  if (process.env.LAYOUT_CAMERA_VISION_ENABLED !== 'true' || !process.env.OPENAI_API_KEY) {
+    return res.status(503).json({ error: 'guided_capture_vision_not_enabled' });
   }
   const grant = req.captureCompanionGrant;
   const missionId = String(req.body?.missionId || '');
