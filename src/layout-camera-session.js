@@ -1,0 +1,143 @@
+const SESSION_VERSION = 1;
+
+function assertSession(session) {
+  if (!session || session.version !== SESSION_VERSION || !Array.isArray(session.missions)) {
+    throw new TypeError('Sessão de câmera inválida.');
+  }
+}
+
+function currentMission(session) {
+  assertSession(session);
+  if (session.status !== 'active') throw new Error('A sessão não está ativa.');
+  return session.missions[session.currentMissionIndex] || null;
+}
+
+export function createLayoutCameraSession(missions, { sessionId, createdAt = new Date().toISOString() } = {}) {
+  if (!Array.isArray(missions) || missions.length === 0) {
+    throw new TypeError('Informe ao menos uma missão de captura.');
+  }
+  const ids = missions.map(item => String(item?.id || '').trim());
+  if (ids.some(id => !id) || new Set(ids).size !== ids.length) {
+    throw new TypeError('Cada missão precisa ter um identificador único.');
+  }
+
+  return {
+    version: SESSION_VERSION,
+    sessionId: String(sessionId || ''),
+    status: 'active',
+    createdAt,
+    currentMissionIndex: 0,
+    missions: missions.map((item, index) => ({
+      id: ids[index],
+      title: String(item.title || ''),
+      instruction: String(item.instruction || ''),
+      order: index,
+      status: 'pending',
+      userConfirmed: false,
+      captures: [],
+      validation: null
+    }))
+  };
+}
+
+export function addLayoutMissionCapture(session, missionId, capture) {
+  const mission = currentMission(session);
+  if (!mission || mission.id !== missionId) {
+    throw new Error('Só é permitido registrar imagens da missão atualmente aberta.');
+  }
+  if (mission.status === 'approved') throw new Error('Esta missão já foi aprovada.');
+  if (!capture || !String(capture.captureId || '').trim()) {
+    throw new TypeError('A captura precisa ter um identificador.');
+  }
+  if (mission.captures.some(item => item.captureId === capture.captureId)) {
+    throw new Error('Esta captura já foi registrada.');
+  }
+
+  const next = structuredClone(session);
+  const target = next.missions[next.currentMissionIndex];
+  target.captures.push({
+    captureId: String(capture.captureId),
+    sha256: String(capture.sha256 || ''),
+    contentType: String(capture.contentType || ''),
+    width: Number.isFinite(capture.width) ? capture.width : null,
+    height: Number.isFinite(capture.height) ? capture.height : null,
+    createdAt: String(capture.createdAt || new Date().toISOString())
+  });
+  target.status = 'capturing';
+  target.userConfirmed = false;
+  target.validation = null;
+  return next;
+}
+
+export function confirmLayoutMissionCaptures(session, missionId) {
+  const mission = currentMission(session);
+  if (!mission || mission.id !== missionId) {
+    throw new Error('A confirmação precisa corresponder à missão atual.');
+  }
+  if (mission.captures.length === 0) {
+    throw new Error('Registre ao menos uma captura antes de confirmar.');
+  }
+
+  const next = structuredClone(session);
+  const target = next.missions[next.currentMissionIndex];
+  target.userConfirmed = true;
+  target.status = 'validating';
+  target.validation = null;
+  return next;
+}
+
+export function applyLayoutMissionValidation(session, missionId, result) {
+  const mission = currentMission(session);
+  if (!mission || mission.id !== missionId) {
+    throw new Error('A validação precisa corresponder à missão atual.');
+  }
+  if (!mission.userConfirmed || mission.status !== 'validating') {
+    throw new Error('O usuário precisa confirmar as capturas antes da validação.');
+  }
+  if (!result || typeof result.passed !== 'boolean') {
+    throw new TypeError('A validação precisa informar o resultado.');
+  }
+
+  const coverageComplete = result.coverageComplete === true;
+  const readable = result.readable === true;
+  const passed = result.passed && coverageComplete && readable;
+  const next = structuredClone(session);
+  const target = next.missions[next.currentMissionIndex];
+  target.validation = {
+    passed,
+    coverageComplete,
+    readable,
+    feedback: String(result.feedback || ''),
+    missingAreas: Array.isArray(result.missingAreas) ? result.missingAreas.map(String) : [],
+    validatedAt: String(result.validatedAt || new Date().toISOString())
+  };
+
+  if (!passed) {
+    target.status = 'needs_more_captures';
+    target.userConfirmed = false;
+    return next;
+  }
+
+  target.status = 'approved';
+  target.userConfirmed = true;
+  next.currentMissionIndex += 1;
+  if (next.currentMissionIndex >= next.missions.length) {
+    next.status = 'complete';
+  }
+  return next;
+}
+
+export function getLayoutCameraSessionProgress(session) {
+  assertSession(session);
+  const approved = session.missions.filter(item => item.status === 'approved').length;
+  const current = session.missions[session.currentMissionIndex] || null;
+  return {
+    status: session.status,
+    approvedMissions: approved,
+    totalMissions: session.missions.length,
+    currentMissionId: current?.id || null,
+    currentCaptureCount: current?.captures.length || 0,
+    awaitingUserConfirmation: Boolean(current && current.captures.length && !current.userConfirmed),
+    awaitingValidation: current?.status === 'validating'
+  };
+}
