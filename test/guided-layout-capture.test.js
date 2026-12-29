@@ -415,3 +415,12 @@ test('the XML step launches only the independent camera app and never opens the 
   assert.doesNotMatch(capture, /root\.hidden = false/);
 });
 
+
+
+test('the retired in-page confirmation cannot persist progress or advance a mission', () => {
+  const start = capture.indexOf('const confirmMission = async () => {');
+  const end = capture.indexOf('const finishMissions = async () => {', start);
+  const retiredHandler = capture.slice(start, end);
+  assert.match(retiredHandler, /captura nesta página foi desativada/);
+  assert.doesNotMatch(retiredHandler, /persistCapture|nextIndex|missionIndex\+\+|finishMissions\(/);
+});
