@@ -113,6 +113,7 @@ test('remote companion controls are scoped to owner, blog and active run with te
   assert.match(routes, /WHERE id=\$1 AND user_id=\$2 AND blog_id=\$3 AND status='active'/);
   assert.match(routes, /state <> 'stopped'/);
   assert.match(routes, /control_state === 'paused'/);
+  assert.match(routes, /readOnlyBootstrap/);
   assert.match(routes, /control_state === 'stopped'/);
   assert.match(routes, /req\.path !== '\/guided-captures\/companion-control'/);
   assert.match(native, /poll_companion_control/);
