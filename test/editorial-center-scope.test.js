@@ -62,7 +62,7 @@ test('creation stays outside the Editorial Center navigation', async () => {
   assert.ok(shell.includes('/corrections-center.html'));
   assert.ok(creation.includes('Criação inteligente de artigos e páginas'));
   assert.ok(creation.includes('CENTRAL EDITORIAL'));
-  assert.ok(creation.includes('<h1>Criação com Claude</h1>'));
+  assert.ok(creation.includes('<h1>Criação inteligente de artigos e páginas</h1>'));
   assert.ok(center.includes('Central Editorial'));
 });
 
