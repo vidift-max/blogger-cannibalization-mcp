@@ -20,6 +20,7 @@ on:
       - "test/editorial-mcp-oauth-*.test.js"
       - "package.json"
       - "package-lock.json"
+      - ".github/workflows/editorial-intelligence-delivery.yml"
   pull_request:
     branches:
       - feat/layout-camera-companion-app
