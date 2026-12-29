@@ -723,7 +723,7 @@ function init() {
   };
   const confirmMission = async () => {
     // The in-page camera is intentionally retired. A user confirmation here must never
-    // mark a mission complete, persist a nextIndex, or release another mission.
+    // approve a mission, save progress as complete, or release another mission.
     setStatus('A captura nesta página foi desativada. Use o aplicativo independente de câmera na etapa do tema.');
   };
   const finishMissions = async () => {
