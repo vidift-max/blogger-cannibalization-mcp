@@ -46,7 +46,7 @@ const EXCLUDED_EXPORT_TABLES = new Set([
   'editorial_mcp_access_tokens', 'editorial_mcp_refresh_tokens',
   'editorial_mcp_authorization_codes', 'editorial_mcp_authorization_requests',
   'editorial_mcp_clients', 'oauth_pending_states',
-  // Global anonymized platform knowledge is backed up through the admin-only platform backup, not tenant exports.
+  // Global anonymized platform knowledge is reserved for platform-level administrative backup and is never included in tenant exports.
   'editorial_intelligence_knowledge',
   // Capture reservations and remote control state are transient operational records, not restorable user content.
   'guided_layout_capture_reservations', 'guided_layout_capture_companion_controls'
