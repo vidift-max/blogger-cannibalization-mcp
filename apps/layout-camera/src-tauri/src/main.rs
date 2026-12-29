@@ -113,6 +113,38 @@ async fn fetch_companion_missions(
 }
 
 #[tauri::command]
+async fn poll_companion_control(token: String) -> Result<Value, String> {
+    if !(40..=64).contains(&token.len())
+        || !token.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
+    {
+        return Err("A autorização temporária do aplicativo é inválida.".into());
+    }
+    let response = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(Duration::from_secs(10))
+        .build()
+        .map_err(|_| "Não foi possível iniciar a conexão segura.".to_string())?
+        .get("https://blogger-cannibalization-ai.onrender.com/api/editorial/media/guided-captures/companion-control")
+        .bearer_auth(token)
+        .send()
+        .await
+        .map_err(|_| "Não foi possível consultar o estado remoto de controle.".to_string())?;
+    let status = response.status();
+    let body = response.text().await
+        .map_err(|_| "A plataforma não devolveu o estado remoto.".to_string())?;
+    let parsed: Value = serde_json::from_str(&body)
+        .map_err(|_| format!("A plataforma respondeu com HTTP {} sem JSON válido.", status.as_u16()))?;
+    if !status.is_success() {
+        let code = parsed.get("error").and_then(Value::as_str).unwrap_or("guided_capture_control_unavailable");
+        return Err(format!("Controle remoto indisponível (HTTP {}): {}", status.as_u16(), code));
+    }
+    match parsed.get("state").and_then(Value::as_str) {
+        Some("running") | Some("paused") | Some("stopped") => Ok(parsed),
+        _ => Err("A plataforma devolveu um estado remoto desconhecido.".into())
+    }
+}
+
+#[tauri::command]
 async fn upload_companion_capture(
     token: String,
     blog_id: String,
@@ -248,7 +280,7 @@ fn main() {
     builder
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_deep_link::init())
-        .invoke_handler(tauri::generate_handler![exchange_companion_handoff_code, fetch_companion_missions, upload_companion_capture, validate_companion_mission])
+        .invoke_handler(tauri::generate_handler![exchange_companion_handoff_code, fetch_companion_missions, poll_companion_control, upload_companion_capture, validate_companion_mission])
         .run(tauri::generate_context!())
         .expect("Não foi possível iniciar a Câmera do Layout");
 }
