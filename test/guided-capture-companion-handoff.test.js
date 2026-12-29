@@ -101,6 +101,11 @@ test('remote companion controls are scoped to owner, blog and active run with te
   const routes = await read('../src/editorial-media-routes.js');
   const native = await read('../apps/layout-camera/src-tauri/src/main.rs');
   const app = await read('../apps/layout-camera/src/main.js');
+  const platform = await read('../public/theme-guided-capture.js');
+  assert.match(platform, /Pausar agente/);
+  assert.match(platform, /Retomar agente/);
+  assert.match(platform, /Parar agente/);
+  assert.match(platform, /guided-captures\/companion-control/);
   assert.match(migration, /state IN \('running', 'paused', 'stopped'\)/);
   assert.match(migration, /UNIQUE \(user_id, blog_id, capture_run_id\)/);
   assert.match(routes, /post\('\/guided-captures\/companion-control', currentUser, requireCsrf/);
