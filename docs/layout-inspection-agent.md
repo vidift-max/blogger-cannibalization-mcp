@@ -16,7 +16,7 @@ Não é um agente genérico de administração do Blogger. Não publica, edita, 
 
 ## Experiência do usuário
 
-1. O usuário seleciona o blog e escolhe Layout ou Configurações na plataforma. O aplicativo abre com uma orientação inicial e um botão para avançar; em seguida, o usuário pode abrir o visor.
+1. O usuário seleciona o blog e escolhe Layout ou Configurações na plataforma. Após um handoff válido, o aplicativo abre automaticamente a tela da missão e apresenta a primeira orientação. A permissão oficial do sistema para compartilhar a tela ainda exige um toque do usuário; o app não contorna esse diálogo.
 2. A plataforma cria uma sessão vinculada ao usuário, blog, tipo de missão, origem e permissões.
 3. A plataforma gera o prompt de sistema/missão a partir de dados confiáveis da sessão. O usuário não precisa escrever nem copiar prompts.
 4. O aplicativo companion recebe a sessão e estabelece um canal autenticado com o serviço de agente.
@@ -83,7 +83,9 @@ O prompt deve ser montado no servidor com blog, tipo de missão, missão atual, 
 ## Requisitos da janela independente
 
 - Controles visíveis para minimizar, ampliar/restaurar e fechar.
-- Minimizar não conclui nem apaga a missão; restaurar devolve o foco à janela.
+- Minimizar não conclui nem apaga a missão; a captura de tela é interrompida e precisa ser autorizada novamente ao retornar.
+- O botão X nativo é interceptado e pede confirmação antes de fechar; dados de sessão inconsistentes geram aviso sem apagar o armazenamento original.
+- Se uma imagem foi salva no IndexedDB mas o progresso local falhou, o app tenta recuperar a imagem apenas para a mesma sessão e missão atual.
 - O usuário pode deixar a janela minimizada enquanto realiza login e navega até o Layout.
 - Fechar preserva as capturas e o progresso local; não equivale a concluir.
 - O visor e os controles não podem interceptar cliques no navegador fora da área ocupada pela janela. Click-through da própria janela é uma capacidade distinta e ainda precisa ser avaliada/testada.
@@ -110,7 +112,7 @@ O prompt deve ser montado no servidor com blog, tipo de missão, missão atual, 
 - Usuário inicia missão na plataforma sem redigir prompt.
 - Agente consegue identificar a sessão e a página correta.
 - Cada clique/rolagem/tecla é limitado à área e à sessão autorizadas.
-- Capturas de uma área extensa cobrem todo o conteúdo, sem teto artificial por Gadget.
+- Capturas de uma área extensa podem ser numerosas, sem teto fixo de quantidade por Gadget; o armazenamento temporário ainda possui limites em bytes (5 MB por imagem, 100 MB por blog e 500 MB por conta nesta configuração).
 - Capturas antigas permanecem preservadas quando novas são solicitadas.
 - Pausa/parada funcionam imediatamente e a sessão pode ser retomada com segurança.
 - Sem provedor visual local validado, a interface declara a validação indisponível e não aprova automaticamente.
