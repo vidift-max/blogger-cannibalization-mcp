@@ -13,6 +13,9 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .topbar { height: 58px; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; border-bottom: 1px solid #2a3341; background: #151b25; }
 .brand { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 650; letter-spacing: .01em; }
 .brand-mark { color: #6ed6a0; font-size: 18px; }
+.window-controls { display: flex; align-items: center; gap: 4px; }
+.window-controls .icon-button { font-size: 22px; }
+.window-controls .close-button:hover { background: #6b2730; }
 .icon-button { border: 0; color: #f4f6fa; background: transparent; font-size: 28px; line-height: 1; width: 40px; height: 40px; border-radius: 10px; }
 .icon-button:hover { background: #303a49; }
 .screen { flex: 1; min-height: 0; }
