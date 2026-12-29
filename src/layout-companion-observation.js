@@ -2,12 +2,12 @@ const MAX_NODES = 300;
 const MAX_TEXT = 160;
 const MAX_CLASSES = 8;
 const MAX_CLASS_LENGTH = 64;
-const EMAIL = /[\\w.+-]+@[\\w.-]+\\.[a-z]{2,}/gi;
-const CONTROL_CHARS = /[\\u0000-\\u001f\\u007f]/g;
+const EMAIL = /[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi;
+const CONTROL_CHARS = /[\u0000-\u001f\u007f]/g;
 
 function safeLabel(value, limit = MAX_TEXT) {
   const raw = String(value ?? '');
-  if (/(?:\\baccount\\b|\\bconta\\b|\\bprofile\\b|\\bperfil\\b|sign out|sair)/i.test(raw) || EMAIL.test(raw)) {
+  if (/(?:\baccount\b|\bconta\b|\bprofile\b|\bperfil\b|sign out|sair)/i.test(raw) || EMAIL.test(raw)) {
     EMAIL.lastIndex = 0;
     return '';
   }
@@ -15,7 +15,7 @@ function safeLabel(value, limit = MAX_TEXT) {
   return raw
     .replace(EMAIL, '[redacted]')
     .replace(CONTROL_CHARS, ' ')
-    .replace(/\\s+/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim()
     .slice(0, limit);
 }
