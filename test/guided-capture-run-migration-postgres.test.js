@@ -6,8 +6,10 @@ import pg from 'pg';
 
 const databaseUrl = process.env.LEGACY_RESTORE_TEST_DATABASE_URL;
 const migration = await readFile(new URL('../db/migrations/041_guided_layout_capture_runs.sql', import.meta.url), 'utf8');
+const uncappedMigration = await readFile(new URL('../db/migrations/042_remove_per_mission_capture_ceiling.sql', import.meta.url), 'utf8');
+const companionTokenMigration = await readFile(new URL('../db/migrations/043_layout_camera_companion_upload_tokens.sql', import.meta.url), 'utf8');
 
-test('migration 041 isolates capture runs, preserves legacy rows and rejects new null-run writes', {
+test('migrations 041-043 isolate capture runs, remove the six-image ceiling and create scoped companion grants', {
   skip: !databaseUrl && 'LEGACY_RESTORE_TEST_DATABASE_URL is not configured'
 }, async () => {
   const { Pool } = pg;
@@ -55,6 +57,30 @@ test('migration 041 isolates capture runs, preserves legacy rows and rejects new
     );
 
     await client.query(migration);
+    await client.query(uncappedMigration);
+    await client.query(companionTokenMigration);
+
+    const seventhCapture = await client.query(
+      `INSERT INTO guided_layout_captures
+       (id,user_id,blog_id,mission_id,capture_order,sha256,architecture_fingerprint,capture_run_id)
+       VALUES ($1,7,12,'header',7,$2,$3,$4) RETURNING capture_order`,
+      [randomUUID(), '9'.repeat(64), fingerprintA, runA]
+    );
+    assert.equal(seventhCapture.rows[0].capture_order, 7);
+    const tokenHash = 'c'.repeat(64);
+    await client.query(
+      `INSERT INTO guided_layout_capture_companion_tokens
+       (token_hash,user_id,blog_id,capture_run_id,architecture_fingerprint,expires_at)
+       VALUES ($1,7,12,$2,$3,now()+interval '15 minutes')`,
+      [tokenHash, runA, fingerprintA]
+    );
+    const tokenRow = await client.query(
+      'SELECT token_hash,blog_id,capture_run_id FROM guided_layout_capture_companion_tokens WHERE token_hash=$1',
+      [tokenHash]
+    );
+    assert.equal(tokenRow.rowCount, 1);
+    assert.equal(tokenRow.rows[0].blog_id, 12);
+    assert.equal(tokenRow.rows[0].capture_run_id, runA);
 
     const legacy = await client.query('SELECT count(*)::int AS n FROM guided_layout_captures WHERE capture_run_id IS NULL');
     assert.equal(legacy.rows[0].n, 1);
