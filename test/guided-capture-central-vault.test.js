@@ -65,7 +65,7 @@ test('cross-device resume binds private images and visual validation to the same
   assert.match(capture, /architectureFingerprint: architectureKey/);
   assert.match(capture, /capture\.architecture_fingerprint !== architectureKey/);
   assert.match(capture, /validation-status\?blogId=/);
-  assert.match(migration, /guided_layout_capture_runs/);
+  assert.match(routes, /guided_layout_capture_runs/);
 });
 
 test('server does not mistake capture-order conflicts for duplicate-image retries', () => {
