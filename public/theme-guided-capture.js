@@ -910,12 +910,26 @@ function init() {
       const csrfCookie = document.cookie.split('; ').find(value => value.startsWith('csrf='));
       const csrf = csrfCookie ? decodeURIComponent(csrfCookie.slice(5)) : '';
       if (!csrf) throw new Error('A sessão segura da plataforma não foi encontrada. Atualize a página e entre novamente.');
+      if (!serverCaptureRunId) {
+        const startResponse = await fetch('/api/editorial/media/guided-captures/runs', {
+          method: 'POST',
+          credentials: 'same-origin',
+          cache: 'no-store',
+          headers: { 'content-type': 'application/json', 'x-csrf-token': csrf },
+          body: JSON.stringify({ blogId, architectureFingerprint: architectureKey, sourceCaptureRunId: captureRunId })
+        });
+        const startResult = await startResponse.json().catch(() => ({}));
+        if (!startResponse.ok || !startResult.run?.id || startResult.run.status !== 'active') {
+          throw new Error('Não foi possível preparar a rodada privada no servidor (' + (startResult.error || startResponse.status) + ').');
+        }
+        serverCaptureRunId = startResult.run.id;
+      }
       const tokenResponse = await fetch('/api/editorial/media/guided-captures/companion-token', {
         method: 'POST',
         credentials: 'same-origin',
         cache: 'no-store',
         headers: { 'content-type': 'application/json', 'x-csrf-token': csrf },
-        body: JSON.stringify({ blogId, captureRunId, architectureFingerprint: architectureKey })
+        body: JSON.stringify({ blogId, captureRunId: serverCaptureRunId, architectureFingerprint: architectureKey })
       });
       const tokenResult = await tokenResponse.json().catch(() => ({}));
       if (!tokenResponse.ok || !tokenResult.token) {
@@ -927,6 +941,7 @@ function init() {
       const payload = {
       version: 1,
       sessionId: captureRunId,
+      serverCaptureRunId,
       blogId,
       architectureFingerprint: architectureKey,
       uploadToken: tokenResult.token,
