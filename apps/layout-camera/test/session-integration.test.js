@@ -66,7 +66,9 @@ test('confirmed companion captures upload through native HTTPS using a scoped to
   const rust = await readFile(new URL('../src-tauri/src/main.rs', import.meta.url), 'utf8');
   assert.match(app, /uploadMissionCaptures\(mission\)/);
   assert.match(app, /invoke\('upload_companion_capture'/);
-  assert.match(app, /uploadToken = String\(payload\.uploadToken\)/);
+  assert.match(app, /uploadToken = token/);
+  assert.match(app, /invoke\('exchange_companion_handoff_code'/);
+  assert.match(app, /let handoffReady = false/);
   assert.match(app, /localStorage\.setItem\(HANDOFF_KEY, JSON\.stringify\(handoff\)\)/);
   assert.match(rust, /\.bearer_auth\(token\)/);
   assert.match(rust, /CAPTURE_UPLOAD_URL/);
