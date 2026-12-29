@@ -8,7 +8,24 @@ const resultSchema = {
     passed: { type: 'boolean' },
     coverageComplete: { type: 'boolean' },
     readable: { type: 'boolean' },
+    needsAttention: { type: 'boolean' },
     summary: { type: 'string' },
+    findings: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          title: { type: 'string' },
+          recommendation: { type: 'string' },
+          reason: { type: 'string' },
+          action: { type: 'string', enum: ['keep', 'enable', 'disable', 'install', 'uninstall', 'move', 'reorder', 'inspect', 'none'] },
+          severity: { type: 'string', enum: ['high', 'medium', 'low'] },
+          evidenceIndices: { type: 'array', items: { type: 'integer' } }
+        },
+        required: ['title', 'recommendation', 'reason', 'action', 'severity', 'evidenceIndices'],
+        additionalProperties: false
+      }
+    },
     missingAreas: { type: 'array', items: { type: 'string' } },
     captureAssessment: {
       type: 'array',
@@ -24,7 +41,7 @@ const resultSchema = {
       }
     }
   },
-  required: ['passed', 'coverageComplete', 'readable', 'summary', 'missingAreas', 'captureAssessment'],
+  required: ['passed', 'coverageComplete', 'readable', 'needsAttention', 'summary', 'findings', 'missingAreas', 'captureAssessment'],
   additionalProperties: false
 };
 
@@ -45,7 +62,9 @@ function validateResult(value, captureCount) {
       typeof value.passed !== 'boolean' ||
       typeof value.coverageComplete !== 'boolean' ||
       typeof value.readable !== 'boolean' ||
+      typeof value.needsAttention !== 'boolean' ||
       typeof value.summary !== 'string' ||
+      !Array.isArray(value.findings) ||
       !Array.isArray(value.missingAreas) ||
       !value.missingAreas.every(item => typeof item === 'string') ||
       !Array.isArray(value.captureAssessment)) {
@@ -62,12 +81,37 @@ function validateResult(value, captureCount) {
   if (value.captureAssessment.length !== captureCount) {
     throw new Error('layout_vision_capture_assessment_incomplete');
   }
+  const findings = value.findings.map(item => {
+    const actions = ['keep', 'enable', 'disable', 'install', 'uninstall', 'move', 'reorder', 'inspect', 'none'];
+    const severities = ['high', 'medium', 'low'];
+    if (!item || typeof item.title !== 'string' || !item.title.trim() ||
+        typeof item.recommendation !== 'string' || !item.recommendation.trim() ||
+        typeof item.reason !== 'string' || !item.reason.trim() ||
+        !actions.includes(item.action) || !severities.includes(item.severity) ||
+        !Array.isArray(item.evidenceIndices) || !item.evidenceIndices.length ||
+        !item.evidenceIndices.every(index => Number.isInteger(index) && index >= 1 && index <= captureCount)) {
+      throw new Error('layout_vision_finding_invalid');
+    }
+    return {
+      title: item.title.slice(0, 240),
+      recommendation: item.recommendation.slice(0, 1200),
+      reason: item.reason.slice(0, 1200),
+      action: item.action,
+      severity: item.severity,
+      evidenceIndices: [...new Set(item.evidenceIndices)]
+    };
+  });
+  if (value.needsAttention !== (findings.length > 0)) {
+    throw new Error('layout_vision_findings_state_invalid');
+  }
   const coverageComplete = value.coverageComplete === true && value.missingAreas.length === 0;
   const readable = value.readable === true && value.captureAssessment.some(item => item.usable);
   return {
     passed: value.passed === true && coverageComplete && readable,
     coverageComplete,
     readable,
+    needsAttention: findings.length > 0,
+    findings,
     summary: value.summary.slice(0, 2000),
     missingAreas: value.missingAreas.map(item => item.slice(0, 300)).slice(0, 100),
     captureAssessment: value.captureAssessment.sort((a, b) => a.index - b.index),
@@ -117,6 +161,10 @@ export async function validateLayoutMissionCaptures({
         'A missão só passa se toda a área pedida estiver coberta e o conteúdo essencial estiver legível.',
         'Se houver dúvida, área cortada, rolagem faltante, texto ilegível ou Gadget parcialmente mostrado, marque como não aprovado e liste o que falta.',
         'Não use conhecimento externo para inferir conteúdo que não aparece nas imagens.',
+        'Depois de validar cobertura, identifique somente problemas visuais concretos que estejam visíveis ou descritos na instrução/estrutura da missão.',
+        'Se houver problemas, gere findings com recomendação objetiva, motivo, ação sugerida, gravidade e índices das imagens que provam o problema.',
+        'Ações são apenas recomendações para decisão humana; nunca execute alterações. Se não houver problema comprovado, needsAttention=false e findings=[].',
+        'Se a recomendação depender de informação ausente, use action=inspect em vez de inventar uma correção.',
         'JSON only, according to the required schema.',
         'Missão: ' + mission.title,
         'Instrução: ' + mission.instruction,
