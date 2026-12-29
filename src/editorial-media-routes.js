@@ -3,6 +3,7 @@ import multer from 'multer';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { pool } from './db.js';
 import { registerGuidedCaptureDeleteRoute } from './guided-capture-delete-route.js';
+import { sanitizeLayoutObservation } from './layout-companion-observation.js';
 import { validateLayoutMissionCaptures } from './layout-camera-vision.js';
 import { currentUser, requireCsrf } from './routes.js';
 import {
