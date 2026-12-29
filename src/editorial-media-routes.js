@@ -558,21 +558,21 @@ editorialMediaRouter.post('/guided-captures/companion-exchange', async (req, res
   try {
     const token = randomBytes(32).toString('base64url');
     const exchanged = await pool.query(
-      `UPDATE guided_layout_capture_companion_tokens grant
+      `UPDATE guided_layout_capture_companion_tokens grant_row
        SET token_hash=$1, exchanged_at=now()
-       FROM guided_layout_capture_runs run
-       WHERE grant.handoff_code_hash=$2
-         AND grant.exchanged_at IS NULL
-         AND grant.handoff_expires_at>now()
-         AND grant.revoked_at IS NULL
-         AND grant.token_hash IS NULL
-         AND grant.expires_at>now()
-         AND run.id=grant.capture_run_id
-         AND run.user_id=grant.user_id
-         AND run.blog_id=grant.blog_id
-         AND run.architecture_fingerprint=grant.architecture_fingerprint
-         AND run.status='active'
-       RETURNING grant.blog_id,grant.capture_run_id,grant.architecture_fingerprint,grant.expires_at`,
+       FROM guided_layout_capture_runs capture_run
+       WHERE grant_row.handoff_code_hash=$2
+         AND grant_row.exchanged_at IS NULL
+         AND grant_row.handoff_expires_at>now()
+         AND grant_row.revoked_at IS NULL
+         AND grant_row.token_hash IS NULL
+         AND grant_row.expires_at>now()
+         AND capture_run.id=grant_row.capture_run_id
+         AND capture_run.user_id=grant_row.user_id
+         AND capture_run.blog_id=grant_row.blog_id
+         AND capture_run.architecture_fingerprint=grant_row.architecture_fingerprint
+         AND capture_run.status='active'
+       RETURNING grant.blog_id,grant.capture_run_id,grant.architecture_fingerprint,grant_row.expires_at`,
       [hashSession(token), hashSession(code)]
     );
     if (!exchanged.rowCount) {
@@ -584,7 +584,7 @@ editorialMediaRouter.post('/guided-captures/companion-exchange', async (req, res
       blogId: String(grant.blog_id),
       captureRunId: grant.capture_run_id,
       architectureFingerprint: grant.architecture_fingerprint,
-      expiresAt: grant.expires_at
+      expiresAt: grant_row.expires_at
     });
   } catch (error) {
     if (error?.code === '42P01') return res.status(503).json({ error: 'guided_capture_companion_migration_pending' });
