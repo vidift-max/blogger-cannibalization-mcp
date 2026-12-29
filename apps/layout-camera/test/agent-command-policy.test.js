@@ -206,6 +206,7 @@ test('inspection runtime blocks execution if any authorized session identity cha
     ['userId', 'user-2'],
     ['blogId', 'blog-2'],
     ['captureRunId', 'run-2'],
+    ['permissionRevision', '2'],
     ['origin', 'https://accounts.google.com']
   ];
   for (const [field, value] of changes) {
