@@ -223,7 +223,14 @@ editorialMediaRouter.get('/guided-captures/readiness', currentUser, async (_req,
            AND column_name='capture_run_id') AS capture_run_columns_ready,
         EXISTS (SELECT 1 FROM information_schema.columns
          WHERE table_schema=current_schema() AND table_name='guided_layout_capture_runs'
-           AND column_name='source_capture_run_id') AS source_run_column_ready`
+           AND column_name='source_capture_run_id') AS source_run_column_ready,
+        (SELECT COUNT(*) = 2 FROM pg_constraint c
+         JOIN pg_class t ON t.oid=c.conrelid
+         JOIN pg_namespace n ON n.oid=t.relnamespace
+         WHERE n.nspname=current_schema()
+           AND t.relname IN ('guided_layout_captures','guided_layout_capture_reservations')
+           AND c.contype='c'
+           AND pg_get_constraintdef(c.oid) LIKE '%capture_order > 0%') AS capture_order_uncapped`
     );
     const checks = {
       capturesSchema: schema.rows[0]?.captures_ready === true,
@@ -233,6 +240,7 @@ editorialMediaRouter.get('/guided-captures/readiness', currentUser, async (_req,
       runProgressSchema: schema.rows[0]?.run_progress_ready === true,
       captureRunColumns: schema.rows[0]?.capture_run_columns_ready === true,
       sourceRunColumn: schema.rows[0]?.source_run_column_ready === true,
+      captureOrderUncapped: schema.rows[0]?.capture_order_uncapped === true,
       privateObjectStorage: Boolean(getEditorialPrivateCaptureStorageConfig())
     };
     return res.json({
@@ -243,6 +251,7 @@ editorialMediaRouter.get('/guided-captures/readiness', currentUser, async (_req,
         ...(!checks.capturesSchema || !checks.progressSchema ? ['migration_038_not_applied'] : []),
         ...(!checks.reservationSchema ? ['migration_039_not_applied'] : []),
         ...(!checks.captureRunsSchema || !checks.runProgressSchema || !checks.captureRunColumns || !checks.sourceRunColumn ? ['migration_041_not_applied'] : []),
+        ...(!checks.captureOrderUncapped ? ['migration_042_not_applied'] : []),
         ...(!checks.privateObjectStorage ? ['private_object_storage_not_configured'] : [])
       ],
       limits: { maxFileBytes: CAPTURE_MAX_BYTES, maxCapturesPerBlog: CAPTURE_MAX_PER_BLOG, maxBytesPerBlog: CAPTURE_MAX_BLOG_BYTES, maxBytesPerUser: CAPTURE_MAX_USER_BYTES }
