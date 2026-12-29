@@ -46,7 +46,7 @@ const EXCLUDED_EXPORT_TABLES = new Set([
   'editorial_mcp_access_tokens', 'editorial_mcp_refresh_tokens',
   'editorial_mcp_authorization_codes', 'editorial_mcp_authorization_requests',
   'editorial_mcp_clients', 'oauth_pending_states',
-  // In-flight capture reservations are transient upload state, not restorable user content.
+  // Capture reservations and remote control state are transient operational records, not restorable user content.
   'guided_layout_capture_reservations', 'guided_layout_capture_companion_controls'
 ]);
 
