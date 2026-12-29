@@ -379,7 +379,7 @@ test('platform launcher requests a short-lived scoped token before opening the i
   assert.match(capture, /captureRunId: serverCaptureRunId/);
   assert.match(capture, /guided-captures\/companion-code/);
   assert.match(capture, /x-csrf-token/);
-  assert.match(capture, /uploadToken: tokenResult\.token/);
+  assert.match(capture, /handoffCode: codeResult\.handoffCode/);
   assert.match(capture, /blogger-layout-camera:\/\/start\?payload=/);
 });
 
