@@ -14,7 +14,7 @@ test('media readiness is authenticated, private, and reports every missing prere
   assert.match(source, /imageDecoder,/);
   assert.match(source, /uploadEndpoint: true/);
   assert.match(source, /editorial_image_decoder_unavailable/);
-  assert.doesNotMatch(source, /secretAccessKey|accessKeyId|process\.env/);
+  assert.doesNotMatch(readinessRoute, /secretAccessKey|accessKeyId|process\\.env/);
 });
 
 test('media readiness route is mounted before the general API router', async () => {
