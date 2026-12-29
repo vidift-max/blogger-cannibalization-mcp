@@ -617,6 +617,74 @@ editorialMediaRouter.get('/guided-captures/companion-missions', authenticateGuid
   }
 });
 
+editorialMediaRouter.post('/guided-captures/companion-control', currentUser, requireCsrf, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, private');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  const blogId = String(req.body?.blogId || '');
+  const runId = String(req.body?.captureRunId || '');
+  const action = String(req.body?.action || '');
+  if (!/^[1-9]\\d*$/.test(blogId) || !UUID_PATTERN.test(runId) ||
+      !['resume', 'pause', 'stop'].includes(action)) {
+    return res.status(400).json({ error: 'guided_capture_control_request_invalid' });
+  }
+  try {
+    if (!await selectedCaptureBlog(req.user.id, blogId)) {
+      return res.status(404).json({ error: 'editorial_media_blog_not_selected' });
+    }
+    const active = await pool.query(
+      `SELECT 1 FROM guided_layout_capture_runs
+       WHERE id=$1 AND user_id=$2 AND blog_id=$3 AND status='active' LIMIT 1`,
+      [runId, req.user.id, blogId]
+    );
+    if (!active.rowCount) return res.status(409).json({ error: 'guided_capture_run_not_active' });
+    const state = action === 'stop' ? 'stopped' : action === 'pause' ? 'paused' : 'running';
+    const saved = await pool.query(
+      `INSERT INTO guided_layout_capture_companion_controls
+       (user_id,blog_id,capture_run_id,state,revision,updated_at)
+       VALUES ($1,$2,$3,$4,1,now())
+       ON CONFLICT (user_id,blog_id,capture_run_id)
+       DO UPDATE SET state=EXCLUDED.state,revision=guided_layout_capture_companion_controls.revision+1,updated_at=now()
+       WHERE guided_layout_capture_companion_controls.state <> 'stopped'
+       RETURNING state,revision,updated_at`,
+      [req.user.id, blogId, runId, state]
+    );
+    if (!saved.rowCount) return res.status(409).json({ error: 'guided_capture_control_already_stopped' });
+    if (action === 'stop') {
+      await pool.query(
+        `UPDATE guided_layout_capture_companion_tokens SET revoked_at=now()
+         WHERE user_id=$1 AND blog_id=$2 AND capture_run_id=$3 AND revoked_at IS NULL`,
+        [req.user.id, blogId, runId]
+      );
+    }
+    return res.json({ ok: true, ...saved.rows[0] });
+  } catch (error) {
+    if (error?.code === '42P01') return res.status(503).json({ error: 'guided_capture_control_schema_pending' });
+    console.error('[guided-capture-companion-control]', error?.code || 'control_failed');
+    return res.status(503).json({ error: 'guided_capture_control_failed' });
+  }
+});
+
+editorialMediaRouter.get('/guided-captures/companion-control', authenticateGuidedCaptureToken, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, private');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  const grant = req.captureCompanionGrant;
+  try {
+    const result = await pool.query(
+      `SELECT state,revision,updated_at
+       FROM guided_layout_capture_companion_controls
+       WHERE user_id=$1 AND blog_id=$2 AND capture_run_id=$3
+       LIMIT 1`,
+      [grant.user_id, grant.blog_id, grant.capture_run_id]
+    );
+    const control = result.rows[0] || { state: 'running', revision: 0, updated_at: null };
+    return res.json({ state: control.state, revision: Number(control.revision), updatedAt: control.updated_at });
+  } catch (error) {
+    if (error?.code === '42P01') return res.status(503).json({ error: 'guided_capture_control_schema_pending' });
+    console.error('[guided-capture-companion-poll]', error?.code || 'poll_failed');
+    return res.status(503).json({ error: 'guided_capture_control_unavailable' });
+  }
+});
+
 editorialMediaRouter.post('/guided-captures/companion-validation', authenticateGuidedCaptureToken, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store, private');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
