@@ -70,7 +70,7 @@ test('vision validation sends every capture to Responses API with strict structu
   assert.equal(request.body.text.format.strict, true);
   const parts = request.body.input[1].content;
   assert.equal(parts.filter(part => part.type === 'input_image').length, 2);
-  assert.ok(parts.filter(part => part.type === 'input_image').every(part => part.detail === 'original'));
+  assert.ok(parts.filter(part => part.type === 'input_image').every(part => part.detail === 'high'));
   assert.ok(parts[1].image_url.startsWith('data:image/webp;base64,'));
   assert.equal(result.passed, true);
   assert.equal(result.coverageComplete, true);
