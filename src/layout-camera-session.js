@@ -46,6 +46,43 @@ export function isValidLayoutCameraSession(session) {
     session.missions.slice(0, session.currentMissionIndex).every(mission => mission.status === 'approved');
 }
 
+export function recoverOrphanedLayoutCaptures(session, records) {
+  if (!isValidLayoutCameraSession(session) || !Array.isArray(records) ||
+      session.status !== 'active' || session.currentMissionIndex >= session.missions.length) {
+    return { session, recovered: [] };
+  }
+  const current = session.missions[session.currentMissionIndex];
+  if (current.status === 'approved' || current.status === 'validating') {
+    return { session, recovered: [] };
+  }
+  const known = new Set(session.missions.flatMap(mission => mission.captures.map(capture => capture.captureId)));
+  const recovered = [];
+  const next = structuredClone(session);
+  const target = next.missions[next.currentMissionIndex];
+  for (const record of records) {
+    const captureId = String(record?.captureId || '');
+    const metadata = record?.metadata;
+    if (!captureId || known.has(captureId) ||
+        metadata?.sessionId !== session.sessionId ||
+        metadata?.missionId !== current.id) continue;
+    known.add(captureId);
+    const capture = {
+      captureId,
+      contentType: String(metadata.contentType || 'image/webp'),
+      width: Number.isFinite(metadata.width) ? metadata.width : null,
+      height: Number.isFinite(metadata.height) ? metadata.height : null,
+      createdAt: String(metadata.createdAt || '')
+    };
+    target.captures.push(capture);
+    recovered.push(captureId);
+  }
+  if (!recovered.length) return { session, recovered };
+  target.status = 'capturing';
+  target.userConfirmed = false;
+  target.validation = null;
+  return { session: next, recovered };
+}
+
 export function createLayoutCameraSession(missions, { sessionId, createdAt = new Date().toISOString() } = {}) {
   if (!Array.isArray(missions) || missions.length === 0) {
     throw new TypeError('Informe ao menos uma missão de captura.');
