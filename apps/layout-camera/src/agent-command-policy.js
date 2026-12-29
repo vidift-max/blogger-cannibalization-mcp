@@ -94,25 +94,35 @@ export function createInspectionAgentRuntime({ observe, plan, execute, getContex
   let state = 'ready';
   let inFlight = false;
   let sequence = 0;
+  let activeController = null;
 
   async function step() {
     if (state === 'paused' || state === 'stopped') return { state, executed: false, reason: 'runtime_not_running' };
     if (inFlight) return { state, executed: false, reason: 'step_already_running' };
     inFlight = true;
+    const controller = new AbortController();
+    activeController = controller;
+    let executionStarted = false;
     try {
       const context = await getContext();
       if (!context?.sessionActive || context.paused || context.stopped) {
         state = context?.stopped ? 'stopped' : context?.paused ? 'paused' : 'blocked';
         return { state, executed: false, reason: 'session_not_active' };
       }
-      const observation = await observe();
-      if (state !== 'ready' && state !== 'running') return { state, executed: false, reason: 'runtime_interrupted' };
-      const proposed = await plan(observation);
-      if (state !== 'ready' && state !== 'running') return { state, executed: false, reason: 'runtime_interrupted' };
+      const observation = await observe({ signal: controller.signal });
+      if (controller.signal.aborted || (state !== 'ready' && state !== 'running')) {
+        return { state, executed: false, reason: 'runtime_interrupted' };
+      }
+      const proposed = await plan(observation, { signal: controller.signal });
+      if (controller.signal.aborted || (state !== 'ready' && state !== 'running')) {
+        return { state, executed: false, reason: 'runtime_interrupted' };
+      }
       // Refresh authorization immediately before execution; remote pause/stop
       // may have arrived while observation or planning was in progress.
       const executionContext = await getContext();
-      if (state !== 'ready' && state !== 'running') return { state, executed: false, reason: 'runtime_interrupted' };
+      if (controller.signal.aborted || (state !== 'ready' && state !== 'running')) {
+        return { state, executed: false, reason: 'runtime_interrupted' };
+      }
       if (!executionContext?.sessionActive || executionContext.paused || executionContext.stopped) {
         state = executionContext?.stopped ? 'stopped' : executionContext?.paused ? 'paused' : 'blocked';
         return { state, executed: false, reason: 'session_not_active' };
@@ -131,22 +141,57 @@ export function createInspectionAgentRuntime({ observe, plan, execute, getContex
         return { state, executed: false, reason: 'stopped_by_plan' };
       }
       state = 'running';
-      const result = await execute(validation.command, { sequence: ++sequence, observation });
+      executionStarted = true;
+      const result = await execute(validation.command, {
+        sequence: ++sequence,
+        observation,
+        signal: controller.signal
+      });
+      if (controller.signal.aborted || state === 'paused' || state === 'stopped') {
+        return {
+          state,
+          executed: true,
+          interrupted: true,
+          reason: 'runtime_interrupted_during_execution',
+          sequence,
+          result
+        };
+      }
       if (state === 'running') state = 'ready';
       return { state, executed: true, sequence, result };
     } catch (error) {
+      if (controller.signal.aborted || state === 'paused' || state === 'stopped') {
+        return {
+          state,
+          executed: executionStarted,
+          interrupted: true,
+          reason: 'runtime_interrupted',
+          ...(executionStarted ? { sequence } : {})
+        };
+      }
       state = 'blocked';
       return { state, executed: false, reason: 'runtime_adapter_error', error };
     } finally {
+      if (activeController === controller) activeController = null;
       inFlight = false;
     }
   }
 
   return Object.freeze({
     step,
-    pause() { if (state !== 'stopped') state = 'paused'; return state; },
+    pause() {
+      if (state !== 'stopped') {
+        state = 'paused';
+        activeController?.abort('runtime_paused');
+      }
+      return state;
+    },
     resume() { if (state === 'paused') state = 'ready'; return state; },
-    stop() { state = 'stopped'; return state; },
+    stop() {
+      state = 'stopped';
+      activeController?.abort('runtime_stopped');
+      return state;
+    },
     getState() { return state; }
   });
 }
