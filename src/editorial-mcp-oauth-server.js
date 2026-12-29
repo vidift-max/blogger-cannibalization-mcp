@@ -181,7 +181,7 @@ function createSelectedBlogServer(auth) {
     { name:'blogger-editorial-central', version:'2.3.0' },
     {
       capabilities:{ tools:{} },
-      instructions:'This connection is permanently scoped to exactly one Blogger selected and approved by its owner during OAuth consent. Never ask for or accept a blog_id. All tools read only this authorized Blogger. When asked about Layout Camera inspection status, call get_selected_blog_layout_inspection_status; it is status-only and does not control a browser or change Blogger content. Do not publish, edit, delete, change settings, or access other blogs. Before external topic research, call get_selected_blog_editorial_brief and proceed only when editorial_decision_safe is true. When editorial:performance:read is granted, call get_selected_blog_search_performance before growth or article-selection advice; distinguish Search clicks from GA4 page views, use available ChatGPT web search to research Google-indexed niche sites and current news (if web search is unavailable, disclose that limitation), never invent competitor traffic, and balance proven topics with emerging niche opportunities while avoiding topic saturation and cannibalization.'
+      instructions:'This connection is permanently scoped to exactly one Blogger selected and approved by its owner during OAuth consent. Never ask for or accept a blog_id. All content and metrics tools read only this authorized Blogger. When asked about Layout Camera inspection status, call get_selected_blog_layout_inspection_status. If and only if the separate editorial:layout:control scope was granted, you may use the dedicated pause/resume/stop tools to control that capture session; these controls never click, type, publish, edit, delete, or change Blogger settings. Do not access other blogs. Before external topic research, call get_selected_blog_editorial_brief and proceed only when editorial_decision_safe is true. When editorial:performance:read is granted, call get_selected_blog_search_performance before growth or article-selection advice; distinguish Search clicks from GA4 page views, use available ChatGPT web search to research Google-indexed niche sites and current news (if web search is unavailable, disclose that limitation), never invent competitor traffic, and balance proven topics with emerging niche opportunities while avoiding topic saturation and cannibalization.'
     }
   );
 
@@ -244,6 +244,51 @@ function createSelectedBlogServer(auth) {
       throw error;
     }
   });
+
+  async function setSelectedBlogLayoutInspectionControl(state) {
+    requireScope(auth,'editorial:layout:control');
+    await loadSelectedBlog(auth);
+    const saved = await dbQuery(
+      `INSERT INTO guided_layout_capture_companion_controls
+         (user_id,blog_id,capture_run_id,state,revision,updated_at)
+       SELECT r.user_id,r.blog_id,r.id,$3,1,now()
+       FROM guided_layout_capture_runs r
+       JOIN editorial_selected_blogs selected
+         ON selected.user_id=r.user_id AND selected.blog_id=r.blog_id
+       WHERE r.user_id=$1 AND r.blog_id=$2 AND r.status='active'
+       ORDER BY r.created_at DESC LIMIT 1
+       ON CONFLICT (user_id,blog_id,capture_run_id)
+       DO UPDATE SET state=EXCLUDED.state,
+         revision=guided_layout_capture_companion_controls.revision+1,
+         updated_at=now()
+       WHERE guided_layout_capture_companion_controls.state <> 'stopped'
+       RETURNING capture_run_id,state,revision,updated_at`,
+      [auth.userId,auth.blogId,state]
+    );
+    if(!saved.rowCount) {
+      return {available:false,reason:'no_active_run_or_control_already_stopped',read_only_blogger:true};
+    }
+    return {available:true,...saved.rows[0],read_only_blogger:true,
+      note:'Only the companion capture session was controlled. No Blogger content or settings were changed.'};
+  }
+
+  server.registerTool('pause_selected_blog_layout_inspection', {
+    title:'Pause Layout inspection',
+    description:'Pauses the active Layout Camera companion session for the OAuth-approved Blogger. Requires editorial:layout:control. Does not interact with or modify Blogger content.',
+    inputSchema:{}
+  }, async () => result(await setSelectedBlogLayoutInspectionControl('paused')));
+
+  server.registerTool('resume_selected_blog_layout_inspection', {
+    title:'Resume Layout inspection',
+    description:'Resumes the active Layout Camera companion session. The user must still grant screen capture permission again locally. Requires editorial:layout:control. Does not interact with or modify Blogger content.',
+    inputSchema:{}
+  }, async () => result(await setSelectedBlogLayoutInspectionControl('running')));
+
+  server.registerTool('stop_selected_blog_layout_inspection', {
+    title:'Stop Layout inspection',
+    description:'Permanently stops the active Layout Camera companion session; stopped sessions cannot be resumed. Requires editorial:layout:control. Does not interact with or modify Blogger content.',
+    inputSchema:{}
+  }, async () => result(await setSelectedBlogLayoutInspectionControl('stopped')));
 
   server.registerTool('get_selected_blog_sync_status', {
     title:'Get authorized Blogger sync status',
