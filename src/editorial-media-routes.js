@@ -248,6 +248,12 @@ editorialMediaRouter.get('/guided-captures/readiness', currentUser, async (_req,
         EXISTS (SELECT 1 FROM information_schema.columns
          WHERE table_schema=current_schema() AND table_name='guided_layout_capture_runs'
            AND column_name='source_capture_run_id') AS source_run_column_ready,
+        EXISTS (SELECT 1 FROM pg_constraint c
+         JOIN pg_class t ON t.oid=c.conrelid
+         JOIN pg_namespace n ON n.oid=t.relnamespace
+         WHERE n.nspname=current_schema() AND t.relname='guided_layout_capture_run_progress'
+           AND c.conname='guided_layout_capture_run_progress_next_index_check'
+           AND pg_get_constraintdef(c.oid) LIKE '%next_index >= 0%') AS mission_count_uncapped,
         (SELECT COUNT(*) = 2 FROM pg_constraint c
          JOIN pg_class t ON t.oid=c.conrelid
          JOIN pg_namespace n ON n.oid=t.relnamespace
@@ -266,6 +272,7 @@ editorialMediaRouter.get('/guided-captures/readiness', currentUser, async (_req,
       captureRunColumns: schema.rows[0]?.capture_run_columns_ready === true,
       sourceRunColumn: schema.rows[0]?.source_run_column_ready === true,
       captureOrderUncapped: schema.rows[0]?.capture_order_uncapped === true,
+      missionCountUncapped: schema.rows[0]?.mission_count_uncapped === true,
       privateObjectStorage: Boolean(getEditorialPrivateCaptureStorageConfig())
     };
     return res.json({
@@ -277,6 +284,7 @@ editorialMediaRouter.get('/guided-captures/readiness', currentUser, async (_req,
         ...(!checks.reservationSchema ? ['migration_039_not_applied'] : []),
         ...(!checks.captureRunsSchema || !checks.runProgressSchema || !checks.captureRunColumns || !checks.sourceRunColumn ? ['migration_041_not_applied'] : []),
         ...(!checks.captureOrderUncapped ? ['migration_042_not_applied'] : []),
+        ...(!checks.missionCountUncapped ? ['migration_044_not_applied'] : []),
         ...(!checks.companionUploadTokensSchema ? ['migration_043_not_applied'] : []),
         ...(!checks.privateObjectStorage ? ['private_object_storage_not_configured'] : [])
       ],
@@ -743,7 +751,7 @@ editorialMediaRouter.put('/guided-captures/progress', currentUser, requireCsrf, 
   const nextIndex = Number(req.body?.nextIndex);
   if (!/^[1-9]\d*$/.test(blogId) || !UUID_PATTERN.test(runId) ||
       !/^[a-zA-Z0-9_-]{1,120}$/.test(missionId) || !/^[a-f0-9]{64}$/.test(architectureFingerprint) ||
-      !evidence || !Object.keys(evidence).length || !Number.isInteger(nextIndex) || nextIndex < 1 || nextIndex > 30) {
+      !evidence || !Object.keys(evidence).length || !Number.isInteger(nextIndex) || nextIndex < 1) {
     return res.status(400).json({ error: 'guided_capture_progress_invalid' });
   }
   try {
