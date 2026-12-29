@@ -445,5 +445,5 @@ test('independent companion exposes minimize, maximize/restore and close control
   assert.match(app, /appWindow\.isMaximized\(\)/);
   assert.match(app, /appWindow\.unmaximize\(\)/);
   assert.match(app, /appWindow\.maximize\(\)/);
-  assert.match(app, /$('close-app')\.addEventListener\('click', closeApp\)/);
+  assert.match(app, /\$\('close-app'\)\.addEventListener\('click', closeApp\)/);
 });
