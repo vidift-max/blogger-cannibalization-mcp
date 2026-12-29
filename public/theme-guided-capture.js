@@ -949,12 +949,17 @@ function init() {
         }
         serverCaptureRunId = startResult.run.id;
       }
+      const missionPayload = missions.map(mission => ({
+        id: mission.id,
+        title: mission.title,
+        instruction: textInstructions(mission, categorySelect?.value || '', architecture).join(' ').slice(0, 1800)
+      }));
       const tokenResponse = await fetch('/api/editorial/media/guided-captures/companion-token', {
         method: 'POST',
         credentials: 'same-origin',
         cache: 'no-store',
         headers: { 'content-type': 'application/json', 'x-csrf-token': csrf },
-        body: JSON.stringify({ blogId, captureRunId: serverCaptureRunId, architectureFingerprint: architectureKey })
+        body: JSON.stringify({ blogId, captureRunId: serverCaptureRunId, architectureFingerprint: architectureKey, missions: missionPayload })
       });
       const tokenResult = await tokenResponse.json().catch(() => ({}));
       if (!tokenResponse.ok || !tokenResult.token) {
@@ -969,12 +974,7 @@ function init() {
       serverCaptureRunId,
       blogId,
       architectureFingerprint: architectureKey,
-      uploadToken: tokenResult.token,
-      missions: missions.map(mission => ({
-        id: mission.id,
-        title: mission.title,
-        instruction: textInstructions(mission, categorySelect?.value || '', architecture).join(' ').slice(0, 1800)
-      }))
+      uploadToken: tokenResult.token
     };
     const bytes = new TextEncoder().encode(JSON.stringify(payload));
     let binary = '';
