@@ -141,6 +141,8 @@ async function applyHandoffUrl(rawUrl) {
     handoff = nextHandoff;
     uploadToken = token;
     handoffReady = true;
+    remoteControlState = 'running';
+    lastRemoteControlRevision = -1;
     localStorage.setItem(HANDOFF_KEY, JSON.stringify(handoff));
     if (!persistSession()) {
       handoffReady = false;
@@ -148,13 +150,60 @@ async function applyHandoffUrl(rawUrl) {
       return false;
     }
     updateMissionUI();
-    setStatus('Missões reais recebidas e salvas. Confira a primeira orientação e prossiga.');
+    setStatus('Missões reais recebidas e salvas. Controle remoto conectado; confira a primeira orientação e prossiga.');
+    void pollRemoteControl();
     $('next-intro').disabled = false;
     return true;
   } catch (error) {
     setStatus('Não foi possível receber as missões: ' + (error?.message || 'dados inválidos'));
     console.error(error);
     return false;
+  }
+}
+
+let controlPollInFlight = false;
+let lastRemoteControlRevision = -1;
+let remoteControlState = 'running';
+
+async function pollRemoteControl() {
+  if (!handoffReady || !uploadToken || controlPollInFlight) return;
+  controlPollInFlight = true;
+  try {
+    const control = await invoke('poll_companion_control', { token: uploadToken });
+    const revision = Number(control?.revision);
+    if (!Number.isInteger(revision) || revision < 0) return;
+    if (revision === lastRemoteControlRevision && control.state === remoteControlState) return;
+    lastRemoteControlRevision = revision;
+    const previous = remoteControlState;
+    remoteControlState = control.state;
+    if (control.state === 'paused') {
+      if (stream) pauseCapture();
+      else {
+        capturePaused = true;
+        $('open-camera').textContent = 'Retomar captura';
+        $('camera-state-message').textContent = 'Pausado pela plataforma. A sessão e as capturas foram preservadas.';
+        setStatus('A plataforma solicitou PAUSAR. Nenhuma nova captura será iniciada até a retomada.');
+      }
+    } else if (control.state === 'stopped') {
+      stopCapture();
+      capturePaused = true;
+      handoffReady = false;
+      uploadToken = '';
+      updateMissionUI();
+      $('open-camera').disabled = true;
+      setStatus('A plataforma enviou PARAR. A autorização remota foi encerrada; as capturas locais foram preservadas.');
+    } else if (control.state === 'running' && previous === 'paused') {
+      capturePaused = true;
+      $('open-camera').disabled = false;
+      $('open-camera').textContent = 'Retomar captura';
+      $('camera-state-message').textContent = 'A plataforma retomou a missão. Autorize novamente a captura para continuar.';
+      setStatus('A plataforma enviou RETOMAR. Por segurança, toque em “Retomar captura” para autorizar a tela novamente.');
+    }
+  } catch (error) {
+    // Keep the last safe local state during a transient network failure.
+    console.warn('Não foi possível consultar o controle remoto:', error?.message || error);
+  } finally {
+    controlPollInFlight = false;
   }
 }
 
@@ -515,3 +564,4 @@ $('close-app').addEventListener('click', closeApp);
 
 updateMissionUI();
 listenForPlatformHandoff();
+setInterval(() => { void pollRemoteControl(); }, 2000);
