@@ -535,7 +535,7 @@ editorialMediaRouter.post('/guided-captures/companion-token', currentUser, requi
       [hashSession(token), req.user.id, blogId, captureRunId, architectureFingerprint, missionPayload]
     );
     if (!saved.rowCount) return res.status(409).json({ error: 'guided_capture_run_not_active' });
-    return res.json({ token, expiresAt: saved.rows[0].expires_at, scope: 'single-blog-single-run-upload-only' });
+    return res.json({ token, expiresAt: saved.rows[0].expires_at, scope: 'single-blog-single-run-capture-and-validation' });
   } catch (error) {
     if (error?.code === '42P01') return res.status(503).json({ error: 'guided_capture_companion_migration_pending' });
     console.error('[guided-capture-companion-token]', error?.code || 'token_create_failed');
@@ -591,6 +591,13 @@ editorialMediaRouter.post('/guided-captures/companion-validation', authenticateG
       [grant.capture_run_id, grant.user_id, grant.blog_id, grant.architecture_fingerprint]
     );
     if (!active.rowCount) return res.status(409).json({ error: 'guided_capture_run_not_active' });
+    const cached = await pool.query(
+      `SELECT result FROM guided_layout_capture_mission_validations
+       WHERE user_id=$1 AND blog_id=$2 AND capture_run_id=$3
+         AND mission_id=$4 AND architecture_fingerprint=$5 LIMIT 1`,
+      [grant.user_id, grant.blog_id, grant.capture_run_id, missionId, grant.architecture_fingerprint]
+    );
+    if (cached.rowCount) return res.json({ validation: cached.rows[0].result, cached: true });
     const saved = await pool.query(
       `SELECT id,object_key,mime_type,byte_size,width,height
        FROM guided_layout_captures
