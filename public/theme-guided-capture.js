@@ -485,7 +485,6 @@ function init() {
       pending = [];
       evidenceByMission = {};
       seenDigests = new Set();
-      let recoveredLocalProgress = false;
       const dbActiveRun = await (async () => {
         const db = await openDb();
         try {
@@ -507,18 +506,10 @@ function init() {
           status: 'active', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
         });
       }
-      let recoveredCentralProgress = false;
       try {
-        const [savedProgress, savedCaptures] = await Promise.all([
-          readCaptureProgress(blogId, captureRunId),
-          readApprovedCaptures(blogId, captureRunId)
-        ]);
+        // Ignore legacy manual progress: only the independent app's visual validator may approve a mission.
+        const savedCaptures = await readApprovedCaptures(blogId, captureRunId);
         for (const item of savedCaptures) if (item.digest) seenDigests.add(item.digest);
-        if (savedProgress?.architectureKey === architectureKey) {
-          missionIndex = Math.max(0, Math.min(missions.length, Number(savedProgress.nextIndex) || 0));
-          evidenceByMission = savedProgress.evidenceByMission && typeof savedProgress.evidenceByMission === 'object' ? savedProgress.evidenceByMission : {};
-          recoveredLocalProgress = missionIndex > 0;
-        }
         try {
           const readiness = await fetch('/api/editorial/media/guided-captures/readiness', { credentials: 'same-origin', cache: 'no-store' }).then(response => response.ok ? response.json() : null);
           if (readiness?.ready) {
@@ -536,8 +527,6 @@ function init() {
                 '&captureRunId=' + encodeURIComponent(serverCaptureRunId), { credentials: 'same-origin', cache: 'no-store' })
                 .then(response => response.ok ? response.json() : null);
               if (remote?.mode === 'central_private') {
-                const matching = (remote.progress || []).filter(item => item.architecture_fingerprint === architectureKey);
-                const progressByMission = new Map(matching.map(item => [item.mission_id, item]));
                 const knownRemoteIds = new Set(savedCaptures.map(item => item.remoteCaptureId).filter(Boolean));
                 const knownDigests = new Set(savedCaptures.map(item => item.digest).filter(Boolean));
                 for (const capture of remote.captures || []) {
@@ -549,7 +538,6 @@ function init() {
                       '/content?captureRunId=' + encodeURIComponent(serverCaptureRunId), { credentials: 'same-origin', cache: 'no-store' });
                     if (!imageResponse.ok) throw new Error('central_capture_content_unavailable');
                     const blob = await imageResponse.blob();
-                    const missionProgress = progressByMission.get(capture.mission_id);
                     await persistCapture({
                       id: 'central-import:' + capture.id,
                       remoteCaptureId: capture.id,
@@ -568,8 +556,8 @@ function init() {
                       capturedAt: capture.created_at,
                       blob,
                       architectureFingerprint: architectureKey,
-                      evidence: missionProgress?.evidence || {},
-                      missionNextIndex: Number(missionProgress?.next_index) || 0,
+                      evidence: {},
+                      missionNextIndex: 0,
                       centralImported: true
                     });
                     knownRemoteIds.add(capture.id);
@@ -577,11 +565,6 @@ function init() {
                   } catch {
                     centralImagesUnavailable = true;
                   }
-                }
-                if (matching.length) {
-                  missionIndex = Math.max(missionIndex, ...matching.map(item => Number(item.next_index) || 0));
-                  for (const item of matching) evidenceByMission[item.mission_id] = item.evidence || {};
-                  recoveredCentralProgress = matching.some(item => Number(item.next_index) > 0);
                 }
               }
             }
@@ -623,14 +606,7 @@ function init() {
       if (companionLauncher) companionLauncher.hidden = false;
       if (companionButton) companionButton.disabled = false;
       setStatus('Arquivo do tema analisado: ' + architecture.totalSections + ' seções e ' + architecture.totalWidgets + ' Gadgets. Abra o aplicativo independente para iniciar as capturas.');
-      if (missionIndex < missions.length) {
-        const recoveryNote = missionIndex > 0
-          ? recoveredCentralProgress
-            ? ' Progresso recuperado da galeria central privada' + (recoveredLocalProgress ? ' e deste navegador' : '') + ': ' + missionIndex + ' de ' + missions.length + ' missões já confirmadas.'
-            : ' Progresso recuperado deste navegador: ' + missionIndex + ' de ' + missions.length + ' missões já confirmadas.'
-          : '';
-        reportStatus.textContent = 'Arquivo do tema analisado: ' + architecture.totalSections + ' seções e ' + architecture.totalWidgets + ' Gadgets. Missões preparadas.' + recoveryNote;
-      }
+      reportStatus.textContent = 'Arquivo do tema analisado: ' + architecture.totalSections + ' seções e ' + architecture.totalWidgets + ' Gadgets. As missões aguardam validação visual do aplicativo independente.';
       document.getElementById('detectEditorialCategory')?.click();
     } catch (error) {
       root.hidden = true;
