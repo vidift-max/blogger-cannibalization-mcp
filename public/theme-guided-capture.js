@@ -1060,9 +1060,9 @@ function init() {
           setStatus('A validação terminou, mas uma ou mais imagens ainda não puderam ser recuperadas. A plataforma tentará novamente.');
           return;
         }
-        clearInterval(validationPollTimer);
-        validationPollTimer = null;
         await finishValidatedMissions(status.validations || []);
+        if (validationPollTimer) clearInterval(validationPollTimer);
+        validationPollTimer = null;
       } catch (error) {
         setStatus('A câmera terminou, mas a plataforma ainda está recuperando o resumo: ' + (error?.message || 'aguarde um instante') + '.');
       } finally {
