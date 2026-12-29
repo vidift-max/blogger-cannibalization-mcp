@@ -202,3 +202,13 @@ test('orphaned images are recovered only for the same session and current missio
   assert.equal(result.session.missions[0].captures[0].captureId, 'lost-1');
   assert.equal(session.missions[0].captures.length, 0);
 });
+
+test('a valid platform handoff opens the guided camera screen automatically but keeps OS capture permission user-initiated', async () => {
+  const app = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+  const handoff = app.slice(app.indexOf('async function applyHandoffUrl'), app.indexOf('let controlPollInFlight'));
+  assert.match(handoff, /introScreen\.hidden = true/);
+  assert.match(handoff, /cameraScreen\.hidden = false/);
+  assert.match(handoff, /Agente ativado/);
+  assert.match(handoff, /toque em “Abrir câmera”/);
+  assert.doesNotMatch(handoff, /startCapture\(\)/);
+});
