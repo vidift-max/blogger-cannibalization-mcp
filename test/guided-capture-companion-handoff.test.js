@@ -49,3 +49,34 @@ test('the bearer token remains in app memory and is not persisted with handoff m
   assert.match(app, /uploadToken = token/);
   assert.match(app, /localStorage\.setItem\(HANDOFF_KEY, JSON\.stringify\(handoff\)\)/);
 });
+
+test('exchange atomically consumes one code, binds it to the active run and returns a scoped token only once', async () => {
+  const routes = await read('../src/editorial-media-routes.js');
+  const exchange = routes.slice(
+    routes.indexOf("post('/guided-captures/companion-exchange'"),
+    routes.indexOf("get('/guided-captures/companion-missions'")
+  );
+  assert.match(exchange, /randomBytes\(32\)\.toString\('base64url'\)/);
+  assert.match(exchange, /UPDATE guided_layout_capture_companion_tokens grant_row/);
+  assert.match(exchange, /grant_row\.handoff_code_hash=\$2/);
+  assert.match(exchange, /grant_row\.exchanged_at IS NULL/);
+  assert.match(exchange, /grant_row\.revoked_at IS NULL/);
+  assert.match(exchange, /grant_row\.token_hash IS NULL/);
+  assert.match(exchange, /capture_run\.user_id=grant_row\.user_id/);
+  assert.match(exchange, /capture_run\.blog_id=grant_row\.blog_id/);
+  assert.match(exchange, /capture_run\.architecture_fingerprint=grant_row\.architecture_fingerprint/);
+  assert.match(exchange, /capture_run\.status='active'/);
+  assert.match(exchange, /guided_capture_handoff_code_invalid_expired_or_used/);
+  assert.match(exchange, /return res\.json\(\{[\s\S]*token,/);
+  assert.match(exchange, /Cache-Control', 'no-store, private'/);
+});
+
+test('bearer token is not written to browser storage or restored after app restart', async () => {
+  const app = await read('../apps/layout-camera/src/main.js');
+  assert.match(app, /let handoffReady = false/);
+  assert.match(app, /uploadToken = ''/);
+  assert.match(app, /uploadToken = token/);
+  assert.doesNotMatch(app, /localStorage\.setItem\([^\n]*(?:token|authorization)/i);
+  assert.doesNotMatch(app, /localStorage\.getItem\([^\n]*(?:token|authorization)/i);
+  assert.match(app, /Restored metadata never restores the bearer token/);
+});
