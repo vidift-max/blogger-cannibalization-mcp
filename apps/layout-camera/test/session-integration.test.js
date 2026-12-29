@@ -34,7 +34,9 @@ test('companion session accepts complementary captures and never advances on con
 test('companion accepts only platform-supplied mission handoffs instead of inventing a fixed three-mission plan', async () => {
   const app = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.match(app, /blogger-layout-camera:/);
-  assert.match(app, /payload\.missions\.length > 30/);
+  assert.match(app, /invoke\('fetch_companion_missions'/);
+  assert.match(app, /missionResult\.missions\.map/);
+  assert.doesNotMatch(app, /payload\.missions\.length > 30/);
   assert.match(app, /architectureFingerprint/);
   assert.match(app, /serverCaptureRunId/);
   assert.match(app, /captureRunId: handoff\.serverCaptureRunId/);
@@ -52,6 +54,8 @@ test('Tauri companion registers the platform handoff protocol for desktop and An
   assert.match(cargo, /tauri-plugin-deep-link/);
   assert.match(cargo, /tauri-plugin-single-instance/);
   assert.match(rust, /tauri_plugin_deep_link::init/);
+  assert.match(rust, /fetch_companion_missions/);
+  assert.match(rust, /guided-captures\/companion-missions/);
 });
 
 
