@@ -12,6 +12,8 @@ on:
       - "src/chatgpt-editorial.js"
       - "src/claude-editorial.js"
       - "src/routes.js"
+      - "src/data-export.js"
+      - "test/data-export.test.js"
       - "public/editorial-create.*"
       - "db/migrations/047_editorial_intelligence_knowledge.sql"
       - "test/editorial-intelligence*.test.js"
