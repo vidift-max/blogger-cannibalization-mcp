@@ -1,8 +1,11 @@
 // A screen-share permission prompt may remain open while remote control changes.
 // Re-check the authoritative local state after the user grants permission.
 export function isValidRemoteControlSnapshot(control) {
-  const revision = Number(control?.revision);
-  return Number.isInteger(revision) && revision >= 0 &&
+  const rawRevision = control?.revision;
+  const hasRevision = typeof rawRevision === 'number' ||
+    (typeof rawRevision === 'string' && rawRevision.trim().length > 0);
+  const revision = hasRevision ? Number(rawRevision) : NaN;
+  return hasRevision && Number.isInteger(revision) && revision >= 0 &&
     ['running', 'paused', 'stopped'].includes(control?.state);
 }
 
