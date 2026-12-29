@@ -1,3 +1,4 @@
+import './style.css';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import {
   createLayoutCameraSession,
