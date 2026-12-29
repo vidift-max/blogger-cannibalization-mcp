@@ -369,18 +369,26 @@ async function startCapture() {
     setStatus('Este ambiente não oferece captura de tela. Abra o aplicativo em um desktop compatível.');
     return;
   }
+  let grantedStream = null;
   try {
-    const grantedStream = await navigator.mediaDevices.getDisplayMedia({
+    grantedStream = await navigator.mediaDevices.getDisplayMedia({
       video: { frameRate: { ideal: 15, max: 30 } },
       audio: false
     });
+    // Re-read server control after the OS prompt: a local poll may be stale.
+    const latestControl = await invoke('poll_companion_control', { token: uploadToken });
+    if (!Number.isInteger(Number(latestControl?.revision)) ||
+        !['running', 'paused', 'stopped'].includes(latestControl?.state)) {
+      throw new Error('Não foi possível confirmar o estado remoto da inspeção.');
+    }
+    remoteControlState = latestControl.state;
+    lastRemoteControlRevision = Number(latestControl.revision);
     // Remote PAUSE/STOP can arrive while the OS permission dialog is open.
-    // Never let a late permission grant revive a revoked or paused capture.
     if (!canAcceptCaptureGrant({ remoteControlState, handoffReady })) {
       grantedStream.getTracks().forEach(track => track.stop());
       setStatus(remoteControlState === 'paused'
-        ? 'A permissão chegou depois de PAUSAR. A captura foi encerrada; aguarde RETOMAR e autorize novamente.'
-        : 'A permissão chegou depois de PARAR ou perder a sessão. A captura foi encerrada sem iniciar.');
+        ? 'A plataforma pausou durante a autorização. A captura foi encerrada; aguarde RETOMAR.'
+        : 'A plataforma parou a inspeção. A captura foi encerrada sem iniciar.');
       return;
     }
     stream = grantedStream;
@@ -398,9 +406,10 @@ async function startCapture() {
     });
     setStatus('Modo manual ativo. Navegue no Blogger e capture uma área por vez.');
   } catch (error) {
+    grantedStream?.getTracks().forEach(track => track.stop());
     setStatus(error?.name === 'NotAllowedError'
       ? 'Permissão de captura cancelada. Nenhuma imagem foi registrada.'
-      : 'Não foi possível iniciar a captura de tela: ' + (error?.message || 'erro desconhecido'));
+      : 'Não foi possível confirmar a autorização ou iniciar a captura: ' + (error?.message || 'erro desconhecido'));
   }
 }
 
