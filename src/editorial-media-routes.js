@@ -240,6 +240,7 @@ editorialMediaRouter.get('/guided-captures/readiness', currentUser, async (_req,
         to_regclass(current_schema() || '.guided_layout_capture_reservations') IS NOT NULL AS reservations_ready,
         to_regclass(current_schema() || '.guided_layout_capture_runs') IS NOT NULL AS runs_ready,
         to_regclass(current_schema() || '.guided_layout_capture_run_progress') IS NOT NULL AS run_progress_ready,
+        to_regclass(current_schema() || '.guided_layout_capture_companion_tokens') IS NOT NULL AS companion_tokens_ready,
         (SELECT COUNT(*) = 2 FROM information_schema.columns
          WHERE table_schema=current_schema()
            AND table_name IN ('guided_layout_captures','guided_layout_capture_reservations')
@@ -261,6 +262,7 @@ editorialMediaRouter.get('/guided-captures/readiness', currentUser, async (_req,
       reservationSchema: schema.rows[0]?.reservations_ready === true,
       captureRunsSchema: schema.rows[0]?.runs_ready === true,
       runProgressSchema: schema.rows[0]?.run_progress_ready === true,
+      companionUploadTokensSchema: schema.rows[0]?.companion_tokens_ready === true,
       captureRunColumns: schema.rows[0]?.capture_run_columns_ready === true,
       sourceRunColumn: schema.rows[0]?.source_run_column_ready === true,
       captureOrderUncapped: schema.rows[0]?.capture_order_uncapped === true,
@@ -275,6 +277,7 @@ editorialMediaRouter.get('/guided-captures/readiness', currentUser, async (_req,
         ...(!checks.reservationSchema ? ['migration_039_not_applied'] : []),
         ...(!checks.captureRunsSchema || !checks.runProgressSchema || !checks.captureRunColumns || !checks.sourceRunColumn ? ['migration_041_not_applied'] : []),
         ...(!checks.captureOrderUncapped ? ['migration_042_not_applied'] : []),
+        ...(!checks.companionUploadTokensSchema ? ['migration_043_not_applied'] : []),
         ...(!checks.privateObjectStorage ? ['private_object_storage_not_configured'] : [])
       ],
       limits: { maxFileBytes: CAPTURE_MAX_BYTES, maxCapturesPerBlog: CAPTURE_MAX_PER_BLOG, maxBytesPerBlog: CAPTURE_MAX_BLOG_BYTES, maxBytesPerUser: CAPTURE_MAX_USER_BYTES }
@@ -473,6 +476,11 @@ editorialMediaRouter.post('/guided-captures/companion-token', currentUser, requi
       return res.status(404).json({ error: 'editorial_media_blog_not_selected' });
     }
     const token = randomBytes(32).toString('base64url');
+    await pool.query(
+      `UPDATE guided_layout_capture_companion_tokens SET revoked_at=now()
+       WHERE user_id=$1 AND blog_id=$2 AND capture_run_id=$3 AND revoked_at IS NULL`,
+      [req.user.id, blogId, captureRunId]
+    );
     const saved = await pool.query(
       `INSERT INTO guided_layout_capture_companion_tokens
        (token_hash,user_id,blog_id,capture_run_id,architecture_fingerprint,expires_at)
