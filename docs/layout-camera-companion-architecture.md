@@ -44,7 +44,7 @@ Use a Tauri 2 application shell as the candidate shared UI/runtime, with platfor
 
 ### Shared session protocol
 - The platform creates a short-lived capture session bound to the selected blog and validated theme architecture.
-- The companion app receives only the session ID, mission instructions, and narrowly scoped upload/return credentials.
+- The companion app receives only the session ID, mission instructions, and narrowly scoped upload and visual-validation credentials.
 - Capture uploads are bound to the active session and mission; do not send Blogger cookies, OAuth tokens, or unrelated page data to the companion.
 - The app reports capture metadata and validation state; the platform owns the final report and AI interpretation.
 - Closing early persists local pending state and approved captures; completion handoff is idempotent.
