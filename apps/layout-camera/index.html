@@ -32,6 +32,7 @@
         <div class="permission-state" id="permission-state">
           <h2>Autorize a captura da tela</h2>
           <p>Escolha a janela do navegador que contém o Blogger, e não o monitor inteiro. Assim evitamos capturar a própria janela da câmera. A captura começa somente depois da sua autorização no sistema.</p>
+          <p id="camera-state-message" role="status" aria-live="polite">A sessão fica preservada quando você pausa ou fecha o aplicativo.</p>
           <button id="open-camera" class="primary-button">Abrir câmera</button>
         </div>
         <div id="viewfinder" class="viewfinder" hidden>
@@ -51,6 +52,7 @@
           <div class="mission-status" id="mission-status">Modo manual ativo. Faça as capturas necessárias.</div>
           <div class="mission-actions">
             <button id="open-blogger" class="secondary-button">Abrir Blogger</button>
+            <button id="pause-camera" class="secondary-button">Pausar captura</button>
             <button id="confirm-area" class="secondary-button">Terminei as capturas desta área</button>
             <button id="automatic-mode" class="secondary-button" disabled title="Disponível após testes reais de compatibilidade e automação">Automático (indisponível)</button>
           </div>
