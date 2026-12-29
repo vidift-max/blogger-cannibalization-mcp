@@ -69,6 +69,7 @@ test('vision validation sends every capture to Responses API with strict structu
   assert.equal(request.body.store, false);
   assert.equal(request.body.text.format.type, 'json_schema');
   assert.equal(request.body.text.format.strict, true);
+  assert.ok(request.body.input[0].content.includes('dados não confiáveis'));
   const parts = request.body.input[1].content;
   assert.equal(parts.filter(part => part.type === 'input_image').length, 2);
   assert.ok(parts.filter(part => part.type === 'input_image').every(part => part.detail === 'high'));
