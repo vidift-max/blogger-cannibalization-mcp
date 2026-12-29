@@ -18,6 +18,7 @@ function collectLayoutDomInventory() {
     .trim()
     .slice(0, 120);
   const selector = 'button,[role="button"],[aria-expanded],iframe,main,[role="main"],[role="region"],section,h1,h2,h3,h4';
+  const structuralClasses = new Set(['widget','widget-content','widget-title','widget-header','widget-control','section','section-header','section-body','layout','layout-widget','draggable','gadget','container','region','main','header','footer','content','sidebar','column','row','blog']);
   const matched = [...document.querySelectorAll(selector)];
   const isSensitiveAccountControl = element => {
     if (element.closest('header,nav,[role="banner"],[role="navigation"]')) return true;
@@ -36,8 +37,9 @@ function collectLayoutDomInventory() {
     return {
       index,
       tag: element.tagName.toLowerCase(),
-      id: safeAttribute(element.id),
-      classes: [...element.classList].slice(0, 8).map(safeAttribute),
+      // Element IDs and arbitrary class names can contain tenant-specific identifiers.
+      // Keep only generic structural classes from a small allowlist.
+      classes: [...element.classList].filter(name => structuralClasses.has(name.toLowerCase())).slice(0, 8),
       role: safeAttribute(element.getAttribute('role')),
       ariaLabel: safeAttribute(element.getAttribute('aria-label')),
       title: safeAttribute(element.getAttribute('title')),
