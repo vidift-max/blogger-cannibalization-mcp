@@ -50,7 +50,7 @@ function restoreHandoff() {
   try {
     const saved = localStorage.getItem(HANDOFF_KEY);
     const parsed = saved ? JSON.parse(saved) : null;
-    if (parsed?.version === 1 && /^[1-9]\\d*$/.test(String(parsed.blogId)) &&
+    if (parsed?.version === 1 && /^[1-9]\d*$/.test(String(parsed.blogId)) &&
         /^[a-f0-9]{64}$/.test(parsed.architectureFingerprint) &&
         Array.isArray(parsed.missions) && parsed.missions.length > 0) return parsed;
   } catch (error) {
@@ -76,7 +76,7 @@ function applyHandoffUrl(rawUrl) {
   try {
     const payload = decodeHandoffPayload(parsedUrl.searchParams.get('payload') || '');
     if (payload?.version !== 1 || !/^[0-9a-f-]{36}$/i.test(String(payload.sessionId)) ||
-        !/^[1-9]\\d*$/.test(String(payload.blogId)) ||
+        !/^[1-9]\d*$/.test(String(payload.blogId)) ||
         !/^[a-f0-9]{64}$/.test(String(payload.architectureFingerprint)) ||
         !Array.isArray(payload.missions) || payload.missions.length < 1 || payload.missions.length > 30) {
       throw new Error('Os dados recebidos da plataforma não passaram pela conferência de formato.');
@@ -107,7 +107,6 @@ function applyHandoffUrl(rawUrl) {
     localStorage.setItem(HANDOFF_KEY, JSON.stringify(handoff));
     persistSession();
     updateMissionUI();
-listenForPlatformHandoff();
     setStatus('Missões reais recebidas da plataforma. Confira a primeira orientação e prossiga.');
     $('next-intro').disabled = false;
     return true;
@@ -331,3 +330,4 @@ $('open-blogger').addEventListener('click', openBlogger);
 $('close-app').addEventListener('click', closeApp);
 
 updateMissionUI();
+listenForPlatformHandoff();
