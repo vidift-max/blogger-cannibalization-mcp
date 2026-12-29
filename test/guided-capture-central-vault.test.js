@@ -126,7 +126,7 @@ test('companion vision validation is token-scoped, mission-bound, cached until n
   assert.match(routes, /import \{ validateLayoutMissionCaptures \} from '\.\/layout-camera-vision\.js'/);
   assert.match(routes, /post\('\/guided-captures\/companion-validation', authenticateGuidedCaptureToken/);
   assert.match(routes, /process\.env\.OPENAI_API_KEY/);
-  assert.match(routes, /process\\.env\\.LAYOUT_CAMERA_VISION_ENABLED !== 'true'/);
+  assert.ok(routes.includes("process.env.LAYOUT_CAMERA_VISION_ENABLED !== 'true'"));
   assert.match(routes, /guided_capture_vision_not_enabled/);
   assert.match(routes, /guided_layout_capture_mission_validations/);
   assert.match(routes, /cached\.rowCount/);
