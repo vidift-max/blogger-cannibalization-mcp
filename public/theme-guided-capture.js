@@ -856,6 +856,221 @@ function init() {
     report.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  const importLatestCentralCaptures = async () => {
+    if (!serverCaptureRunId) throw new Error('A rodada privada ainda não foi criada.');
+    const remoteResponse = await fetch('/api/editorial/media/guided-captures?blogId=' +
+      encodeURIComponent(blogId) + '&captureRunId=' + encodeURIComponent(serverCaptureRunId), {
+      credentials: 'same-origin', cache: 'no-store'
+    });
+    if (!remoteResponse.ok) throw new Error('Não foi possível consultar a galeria privada.');
+    const remote = await remoteResponse.json();
+    if (remote?.mode !== 'central_private') throw new Error('A galeria privada não devolveu as capturas desta inspeção.');
+    const local = await readApprovedCaptures(blogId, captureRunId);
+    const knownIds = new Set(local.map(item => item.remoteCaptureId).filter(Boolean));
+    const knownDigests = new Set(local.map(item => item.digest).filter(Boolean));
+    for (const capture of remote.captures || []) {
+      if (capture.capture_run_id !== serverCaptureRunId ||
+          capture.architecture_fingerprint !== architectureKey ||
+          knownIds.has(capture.id) || knownDigests.has(capture.sha256)) continue;
+      const imageResponse = await fetch('/api/editorial/media/guided-captures/' +
+        encodeURIComponent(capture.id) + '/content?captureRunId=' + encodeURIComponent(serverCaptureRunId), {
+        credentials: 'same-origin', cache: 'no-store'
+      });
+      if (!imageResponse.ok) throw new Error('Uma captura aprovada não pôde ser recuperada da galeria privada.');
+      const blob = await imageResponse.blob();
+      await persistCapture({
+        id: 'central-import:' + capture.id,
+        remoteCaptureId: capture.id,
+        kind: 'capture',
+        blogId,
+        captureRunId,
+        serverCaptureRunId,
+        missionId: capture.mission_id,
+        missionTitle: capture.mission_title,
+        order: Number(capture.capture_order),
+        digest: capture.sha256,
+        width: capture.width,
+        height: capture.height,
+        mimeType: capture.mime_type,
+        size: capture.byte_size,
+        capturedAt: capture.created_at,
+        blob,
+        architectureFingerprint: architectureKey,
+        evidence: {},
+        missionNextIndex: 0,
+        centralImported: true
+      });
+      knownIds.add(capture.id);
+      knownDigests.add(capture.sha256);
+    }
+    return readApprovedCaptures(blogId, captureRunId);
+  };
+
+  const finishValidatedMissions = async validations => {
+    stopStream();
+    root.hidden = true;
+    frame.hidden = true;
+    document.body.style.overflow = '';
+    if (xmlWindow) xmlWindow.hidden = true;
+    if (report) report.hidden = false;
+    reportHeading.textContent = 'Resumo do Layout — ' + (categorySelect?.value || 'categoria a confirmar');
+    writtenReport.replaceChildren();
+    clearReportImageUrls();
+    const notice = document.createElement('p');
+    notice.className = 'notice';
+    notice.textContent = 'Todas as áreas passaram pela validação visual. O resumo mostra somente os pontos que merecem atenção. Nenhuma alteração foi feita no Blogger; cada recomendação depende da sua decisão.';
+    writtenReport.append(notice);
+    const approvedCaptures = await readApprovedCaptures(blogId, captureRunId);
+    const reportCaptures = approvedCaptures
+      .filter(item => item.captureRunId === captureRunId &&
+        item.architectureFingerprint === architectureKey && item.missionId && item.blob instanceof Blob)
+      .sort((a, b) => String(a.missionId).localeCompare(String(b.missionId)) || Number(a.order) - Number(b.order));
+    if (exportReportButton) exportReportButton.hidden = reportCaptures.length === 0;
+    const validationByMission = new Map(validations.map(item => [item.mission_id, item.result || {}]));
+    const actionLabels = {
+      keep: 'Manter',
+      enable: 'Ativar',
+      disable: 'Desativar',
+      install: 'Instalar',
+      uninstall: 'Desinstalar',
+      move: 'Mover',
+      reorder: 'Reorganizar',
+      inspect: 'Inspecionar antes de decidir',
+      none: 'Nenhuma alteração'
+    };
+    const severityLabels = { high: 'Prioridade alta', medium: 'Prioridade média', low: 'Prioridade baixa' };
+    let displayedFindings = 0;
+    let displayedImages = 0;
+    for (const mission of missions) {
+      const validation = validationByMission.get(mission.id);
+      const findings = Array.isArray(validation?.findings) ? validation.findings : [];
+      if (!findings.length) continue;
+      const card = document.createElement('article');
+      card.className = 'layout-report-mission';
+      const heading = document.createElement('h4');
+      heading.textContent = mission.title;
+      card.append(heading);
+      const captures = reportCaptures.filter(item => item.missionId === mission.id);
+      for (const finding of findings) {
+        displayedFindings++;
+        const focus = document.createElement('section');
+        focus.className = 'layout-report-focus';
+        const title = document.createElement('h5');
+        title.textContent = finding.title || 'Ponto para revisar';
+        focus.append(title);
+        const severity = document.createElement('p');
+        severity.className = 'muted';
+        severity.textContent = severityLabels[finding.severity] || 'Revisar';
+        focus.append(severity);
+        const evidenceIndices = Array.isArray(finding.evidenceIndices) ? finding.evidenceIndices : [];
+        for (const index of evidenceIndices) {
+          const item = captures.find(capture => Number(capture.order) === Number(index));
+          if (!item) continue;
+          const figure = document.createElement('figure');
+          figure.className = 'layout-report-capture';
+          const image = document.createElement('img');
+          const url = URL.createObjectURL(item.blob);
+          reportImageUrls.push(url);
+          image.src = url;
+          image.alt = 'Evidência visual ' + index + ' da missão ' + mission.title;
+          image.loading = 'lazy';
+          image.decoding = 'async';
+          const caption = document.createElement('figcaption');
+          caption.textContent = 'Evidência ' + index + ' · ' + (item.width || '?') + ' × ' + (item.height || '?');
+          figure.append(image, caption);
+          focus.append(figure);
+          displayedImages++;
+        }
+        const action = document.createElement('p');
+        action.className = 'layout-report-recommendation';
+        action.textContent = 'Ação sugerida: ' + (actionLabels[finding.action] || 'Inspecionar antes de decidir');
+        const recommendation = document.createElement('p');
+        recommendation.className = 'layout-report-recommendation';
+        recommendation.textContent = 'O que fazer: ' + String(finding.recommendation || '');
+        const reason = document.createElement('p');
+        reason.className = 'layout-report-reason';
+        reason.textContent = 'Por quê: ' + String(finding.reason || '');
+        focus.append(action, recommendation, reason);
+        card.append(focus);
+      }
+      writtenReport.append(card);
+    }
+    if (!displayedFindings) {
+      const clear = document.createElement('p');
+      clear.className = 'notice';
+      clear.textContent = 'A validação não identificou problemas visuais comprovados que exijam intervenção nas áreas capturadas.';
+      writtenReport.append(clear);
+    }
+    report.hidden = false;
+    reportBuilt = true;
+    reportStatus.textContent = displayedFindings
+      ? displayedFindings + ' ponto(s) para atenção, com ' + displayedImages + ' imagem(ns) de evidência.'
+      : 'Nenhum ponto de atenção comprovado nas capturas. ' + displayedImages + ' imagem(ns) foram preservadas na galeria.';
+    try {
+      const reportText = [
+        reportHeading.textContent || 'Resumo do Layout',
+        reportStatus.textContent || '',
+        writtenReport.innerText || writtenReport.textContent || ''
+      ].filter(Boolean).join('\\n\\n');
+      await persistCapture({
+        id: 'report:' + blogId + ':' + captureRunId,
+        kind: 'report',
+        blogId,
+        captureRunId,
+        architectureFingerprint: architectureKey,
+        reportTitle: reportHeading.textContent || 'Resumo do Layout',
+        reportText,
+        updatedAt: new Date().toISOString()
+      });
+      await persistCapture({
+        id: 'active-run:' + blogId, kind: 'active-run', blogId, captureRunId,
+        architectureKey, status: 'completed', updatedAt: new Date().toISOString()
+      });
+    } catch {
+      reportStatus.textContent += ' O resumo não pôde ser salvo localmente; baixe o pacote antes de fechar a página.';
+    }
+    report.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  let validationPollTimer = null;
+  let validationPollBusy = false;
+  const startValidationPolling = () => {
+    if (validationPollTimer) clearInterval(validationPollTimer);
+    validationPollTimer = setInterval(async () => {
+      if (validationPollBusy || reportBuilt || !serverCaptureRunId) return;
+      validationPollBusy = true;
+      try {
+        const response = await fetch('/api/editorial/media/guided-captures/validation-status?blogId=' +
+          encodeURIComponent(blogId) + '&captureRunId=' + encodeURIComponent(serverCaptureRunId), {
+          credentials: 'same-origin', cache: 'no-store'
+        });
+        if (!response.ok) return;
+        const status = await response.json();
+        if (status.status !== 'completed' || status.completed !== true) return;
+        const byMission = new Map((status.validations || []).map(item => [item.mission_id, item.result || {}]));
+        const allApproved = missions.every(mission => {
+          const result = byMission.get(mission.id);
+          return result?.passed === true && result.coverageComplete === true && result.readable === true;
+        });
+        if (!allApproved) return;
+        const allCaptures = await importLatestCentralCaptures();
+        const allMissionImagesPresent = missions.every(mission =>
+          allCaptures.some(item => item.missionId === mission.id && item.blob instanceof Blob));
+        if (!allMissionImagesPresent) {
+          setStatus('A validação terminou, mas uma ou mais imagens ainda não puderam ser recuperadas. A plataforma tentará novamente.');
+          return;
+        }
+        clearInterval(validationPollTimer);
+        validationPollTimer = null;
+        await finishValidatedMissions(status.validations || []);
+      } catch (error) {
+        setStatus('A câmera terminou, mas a plataforma ainda está recuperando o resumo: ' + (error?.message || 'aguarde um instante') + '.');
+      } finally {
+        validationPollBusy = false;
+      }
+    }, 2500);
+  };
+
   companionButton?.addEventListener('click', async () => {
     if (!blogId || !architectureKey || !captureRunId || !missions.length) {
       setStatus('Primeiro carregue e valide o XML do tema para preparar as missões reais.');
@@ -931,6 +1146,7 @@ function init() {
       document.body.append(link);
       link.click();
       link.remove();
+      startValidationPolling();
       setStatus('Missões e autorização temporária enviadas ao aplicativo independente. O token vale 15 minutos e só permite enviar imagens deste blog e desta inspeção.');
     } catch (error) {
       setStatus(error?.message || 'Não foi possível abrir o aplicativo independente.');
