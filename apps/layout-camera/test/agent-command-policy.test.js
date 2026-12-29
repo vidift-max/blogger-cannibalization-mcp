@@ -201,7 +201,7 @@ test('remote stop signals an executing adapter and reports that the action had a
 
 test('inspection runtime blocks execution if any authorized session identity changes mid-step', async () => {
   const { createInspectionAgentRuntime } = await import('../src/agent-command-policy.js');
-  const initial = { ...active, userId: 'user-1', blogId: 'blog-1', captureRunId: 'run-1', origin: 'https://www.blogger.com' };
+  const initial = { ...active, userId: 'user-1', blogId: 'blog-1', captureRunId: 'run-1', permissionRevision: '1', origin: 'https://www.blogger.com' };
   const changes = [
     ['userId', 'user-2'],
     ['blogId', 'blog-2'],
