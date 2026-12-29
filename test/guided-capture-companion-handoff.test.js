@@ -82,3 +82,14 @@ test('bearer token is not written to browser storage or restored after app resta
   assert.doesNotMatch(app, /localStorage\.getItem\([^\n]*(?:token|authorization)/i);
   assert.match(app, /Restored metadata never restores the bearer token/);
 });
+
+test('a new or invalid deep-link attempt clears any previous in-memory bearer grant before redemption', async () => {
+  const app = await read('../apps/layout-camera/src/main.js');
+  const start = app.indexOf('async function applyHandoffUrl');
+  const exchange = app.indexOf("invoke('exchange_companion_handoff_code'", start);
+  const clearReady = app.indexOf('handoffReady = false;', start);
+  const clearToken = app.indexOf("uploadToken = '';", start);
+  assert.ok(start >= 0 && exchange > start);
+  assert.ok(clearReady > start && clearReady < exchange);
+  assert.ok(clearToken > start && clearToken < exchange);
+});
