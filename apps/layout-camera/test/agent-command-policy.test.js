@@ -10,6 +10,9 @@ test('allows bounded observation, capture, Gadget clicks and panel inspection on
   assert.equal(validateInspectionCommand({ type: 'click', target: domTarget }, active).ok, true);
   assert.equal(validateInspectionCommand({ type: 'open_panel', target: domTarget }, active).ok, true);
   assert.equal(validateInspectionCommand({ type: 'close_panel', target: domTarget }, active).ok, true);
+  for (const type of ['click', 'open_panel', 'close_panel']) {
+    assert.equal(validateInspectionCommand({ type, target: { id: 'unknown-control', source: 'dom', role: 'button' } }, active).reason, 'mutation_control_blocked');
+  }
 });
 
 test('allows small scroll steps and only navigation keys', () => {
