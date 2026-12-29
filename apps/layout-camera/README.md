@@ -11,7 +11,7 @@ O contrato inicial do agente, suas ferramentas MCP propostas, limites de seguran
 Esta é a primeira estrutura executável do aplicativo desktop. Ela contém:
 - janela própria, compacta e flutuante sobre o navegador no desktop; pode ser movida pela barra superior e o navegador continua clicável fora da área ocupada pela câmera;
 - explicação inicial antes de abrir o visor;
-- recebe todas as missões reais produzidas pelo XML/plataforma por protocolo de link próprio; o link leva apenas o token e os identificadores, e a lista completa é recuperada por HTTPS, sem truncar em 30 missões;
+- recebe todas as missões reais produzidas pelo XML/plataforma por protocolo de link próprio; o link leva apenas um código aleatório de uso único, válido por 2 minutos, e a lista completa é recuperada por HTTPS, sem truncar em 30 missões;
 - atalho para abrir o Layout do blog selecionado no navegador padrão sem fechar a câmera;
 - pedido explícito de permissão para compartilhar uma tela/janela;
 - visor com moldura, instrução sequencial, zoom e botão de captura estática;
@@ -22,7 +22,7 @@ Esta é a primeira estrutura executável do aplicativo desktop. Ela contém:
 ## Limitações que permanecem abertas
 
 - A análise visual automática local e gratuita ainda não está disponível. A integração paga com serviço externo permanece desligada e não deve ser ativada. Sem um validador local disponível, nenhuma missão é aprovada automaticamente nem a próxima é liberada.
-- Após a confirmação explícita de uma missão, o app envia as imagens à galeria privada por HTTPS usando um token temporário, limitado a um blog/inspeção, usado para upload e validação visual e válido por 15 minutos. O token fica apenas em memória; as cópias locais permanecem preservadas.
+- Após a confirmação explícita de uma missão, o app envia as imagens à galeria privada por HTTPS usando uma autorização temporária, limitada a um blog/inspeção, usada para upload e validação visual e válida por 15 minutos. O aplicativo troca o código de uso único por HTTPS; o token fica apenas em memória; as cópias locais permanecem preservadas.
 - As migrations 043, 044 e 045 armazenam as missões temporárias, removem o teto fixo de 30 missões e persistem os resultados de validação visual. Enquanto as migrations necessárias não forem aplicadas, a plataforma bloqueia a emissão e mantém a opção local.
 - Após a IA aprovar todas as missões, o app fecha automaticamente. A plataforma consulta o estado privado, recupera as imagens e monta diretamente a terceira janela (Resumo), mostrando somente os pontos de atenção e as respectivas evidências. Esse fluxo está implementado e coberto por testes de CI, mas ainda não foi validado em execução real com o app nativo e o navegador.
 - A captura depende de suporte a `getDisplayMedia` no WebView e de autorização do sistema; precisa ser validada em cada desktop suportado. O envio usa um comando nativo Rust/reqwest para evitar depender de cookies do navegador ou permissões CORS do WebView. O atalho externo usa o plugin Opener com escopo limitado a `https://www.blogger.com/**`.
