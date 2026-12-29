@@ -483,29 +483,16 @@ function createServer() {
     if (!blog) return result({ available: false, reason: 'selected_blog_not_found' });
     const freshness = corpusFreshness(blogs);
     const syncComplete = syncMatchesCatalog(sync, blogs, blog.id);
-    let performance;
+    let performance = { available: false, reason: 'search_console_not_available' };
     try {
       performance = await loadSearchConsolePerformance(userId, blog, days || 28);
     } catch (error) {
-      const reason = error?.code === 'SEARCH_CONSOLE_SCOPE_REQUIRED'
-        ? 'search_console_read_scope_missing'
-        : String(error?.code || 'search_console_request_failed').slice(0, 120);
-      return result({
+      performance = {
         available: false,
-        reason,
-        selected_blog: { id: String(blog.id), name: blog.name, url: blog.url },
-        freshness,
-        editorial_decision_safe: false,
-        warning: 'Não foi possível confirmar os dados de desempenho do Google Search. Não invente visualizações nem crescimento.'
-      });
-    }
-    if (!performance.available) {
-      return result({
-        ...performance,
-        selected_blog: { id: String(blog.id), name: blog.name, url: blog.url },
-        freshness,
-        editorial_decision_safe: false
-      });
+        reason: error?.code === 'SEARCH_CONSOLE_SCOPE_REQUIRED'
+          ? 'search_console_read_scope_missing'
+          : String(error?.code || 'search_console_request_failed').slice(0, 120)
+      };
     }
 
     let ga4 = { available: false, reason: 'ga4_data_unavailable', documents: [] };
@@ -537,24 +524,26 @@ function createServer() {
         fetched_at: articleViews.fetchedAt || pageViews.fetchedAt || null,
         stale: articleViews.stale === true || pageViews.stale === true,
         all_time_available: articleViews.allTime?.available === true || pageViews.allTime?.available === true,
-        documents: documents.sort((a, b) => (b.page_views_28d || -1) - (a.page_views_28d || -1)).slice(0, 50)
+        documents: documents.sort((a, b) => (b.page_views_28d ?? -1) - (a.page_views_28d ?? -1)).slice(0, 50)
       };
     } else if (ga4Results.some(item => item.status === 'rejected')) {
       ga4 = { available: false, reason: 'ga4_report_request_failed', documents: [] };
     }
 
+    const anyMetricsAvailable = performance.available === true || ga4.available === true;
     return result({
-      available: true,
-      source: 'Google Search Console',
+      available: anyMetricsAvailable,
       selected_blog: { id: String(blog.id), name: blog.name, url: blog.url },
       refreshed_at,
       freshness,
       sync_complete: syncComplete,
-      editorial_decision_safe: freshness.status === 'fresh' && syncComplete,
-      warning: freshness.status === 'fresh' && syncComplete
-        ? 'Compare os períodos e interprete páginas com pouca amostra com cautela. GA4 page views são uma métrica separada dos cliques do Google.'
-        : 'O catálogo do Blogger está desatualizado ou a sincronização está incompleta. Use as métricas como observação, não como base para criar novas URLs.',
-      ...performance,
+      editorial_decision_safe: anyMetricsAvailable && freshness.status === 'fresh' && syncComplete,
+      warning: !anyMetricsAvailable
+        ? 'Search Console e GA4 não forneceram métricas disponíveis. Não invente visualizações nem crescimento.'
+        : freshness.status === 'fresh' && syncComplete
+          ? 'Compare os períodos e interprete páginas com pouca amostra com cautela. Cliques do Google e visualizações GA4 são métricas diferentes.'
+          : 'O catálogo do Blogger está desatualizado ou a sincronização está incompleta. Use as métricas como observação, não como base para criar novas URLs.',
+      search_console: performance,
       ga4,
       catalog_documents: corpus.length
     });
