@@ -204,7 +204,7 @@ export async function validateLayoutMissionCaptures({
           }
         }
       }),
-      signal: AbortSignal.timeout(60000)
+      signal: AbortSignal.timeout(180000)
     });
   } catch {
     throw new Error('layout_vision_provider_request_failed');
