@@ -1,6 +1,6 @@
 import express from 'express';
 import multer from 'multer';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { pool } from './db.js';
 import { registerGuidedCaptureDeleteRoute } from './guided-capture-delete-route.js';
 import { currentUser, requireCsrf } from './routes.js';
@@ -142,6 +142,29 @@ async function reconcileStaleCaptureReservations({ userId, config }) {
     throw error;
   } finally {
     client.release();
+  }
+}
+
+async function authenticateGuidedCaptureUpload(req, res, next) {
+  const authorization = String(req.headers.authorization || '');
+  const match = authorization.match(/^Bearer ([A-Za-z0-9_-]{40,64})$/);
+  if (!match) return currentUser(req, res, () => requireCsrf(req, res, next));
+  try {
+    const grant = await pool.query(
+      `SELECT user_id,blog_id,capture_run_id,architecture_fingerprint
+       FROM guided_layout_capture_companion_tokens
+       WHERE token_hash=$1 AND revoked_at IS NULL AND expires_at>now()
+       LIMIT 1`,
+      [hashSession(match[1])]
+    );
+    if (!grant.rowCount) return res.status(401).json({ error: 'guided_capture_companion_token_invalid_or_expired' });
+    req.user = { id: grant.rows[0].user_id };
+    req.captureCompanionGrant = grant.rows[0];
+    return next();
+  } catch (error) {
+    if (error?.code === '42P01') return res.status(503).json({ error: 'guided_capture_companion_migration_pending' });
+    console.error('[guided-capture-companion-auth]', error?.code || 'token_lookup_failed');
+    return res.status(503).json({ error: 'guided_capture_companion_auth_unavailable' });
   }
 }
 
@@ -435,7 +458,41 @@ editorialMediaRouter.get('/guided-captures', currentUser, async (req, res) => {
   }
 });
 
-editorialMediaRouter.post('/guided-captures', currentUser, requireCsrf, parseMediaUpload, async (req, res) => {
+editorialMediaRouter.post('/guided-captures/companion-token', currentUser, requireCsrf, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, private');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  const blogId = String(req.body?.blogId || '');
+  const captureRunId = String(req.body?.captureRunId || '');
+  const architectureFingerprint = String(req.body?.architectureFingerprint || '');
+  if (!/^[1-9]\\d*$/.test(blogId) || !UUID_PATTERN.test(captureRunId) ||
+      !/^[a-f0-9]{64}$/.test(architectureFingerprint)) {
+    return res.status(400).json({ error: 'guided_capture_companion_request_invalid' });
+  }
+  try {
+    if (!await selectedCaptureBlog(req.user.id, blogId)) {
+      return res.status(404).json({ error: 'editorial_media_blog_not_selected' });
+    }
+    const token = randomBytes(32).toString('base64url');
+    const saved = await pool.query(
+      `INSERT INTO guided_layout_capture_companion_tokens
+       (token_hash,user_id,blog_id,capture_run_id,architecture_fingerprint,expires_at)
+       SELECT $1,$2,$3,r.id,$5,now()+interval '15 minutes'
+       FROM guided_layout_capture_runs r
+       WHERE r.id=$4 AND r.user_id=$2 AND r.blog_id=$3
+         AND r.architecture_fingerprint=$5 AND r.status='active'
+       RETURNING expires_at`,
+      [hashSession(token), req.user.id, blogId, captureRunId, architectureFingerprint]
+    );
+    if (!saved.rowCount) return res.status(409).json({ error: 'guided_capture_run_not_active' });
+    return res.json({ token, expiresAt: saved.rows[0].expires_at, scope: 'single-blog-single-run-upload-only' });
+  } catch (error) {
+    if (error?.code === '42P01') return res.status(503).json({ error: 'guided_capture_companion_migration_pending' });
+    console.error('[guided-capture-companion-token]', error?.code || 'token_create_failed');
+    return res.status(503).json({ error: 'guided_capture_companion_token_failed' });
+  }
+});
+
+editorialMediaRouter.post('/guided-captures', authenticateGuidedCaptureUpload, parseMediaUpload, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store, private');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
   const blogId = String(req.body?.blogId || '');
@@ -449,6 +506,12 @@ editorialMediaRouter.post('/guided-captures', currentUser, requireCsrf, parseMed
   if (!/^[a-zA-Z0-9_-]{1,120}$/.test(missionId) || !missionTitle || missionTitle.length > 180) return res.status(400).json({ error: 'guided_capture_mission_invalid' });
   if (!Number.isInteger(order) || order < 1 || order > CAPTURE_MAX_PER_BLOG) return res.status(400).json({ error: 'guided_capture_order_invalid' });
   if (!/^[a-f0-9]{64}$/.test(architectureFingerprint) || !evidence || !UUID_PATTERN.test(captureRunId)) return res.status(400).json({ error: 'guided_capture_run_required' });
+  if (req.captureCompanionGrant &&
+      (String(req.captureCompanionGrant.blog_id) !== blogId ||
+       String(req.captureCompanionGrant.capture_run_id) !== captureRunId ||
+       String(req.captureCompanionGrant.architecture_fingerprint) !== architectureFingerprint)) {
+    return res.status(403).json({ error: 'guided_capture_companion_scope_mismatch' });
+  }
   if (!req.file?.buffer?.length) return res.status(400).json({ error: 'editorial_media_file_required' });
   if (req.file.size > CAPTURE_MAX_BYTES) return res.status(413).json({ error: 'guided_capture_file_too_large', maxBytes: CAPTURE_MAX_BYTES });
   const config = getEditorialPrivateCaptureStorageConfig();
