@@ -283,6 +283,7 @@ function init() {
   const missionInstruction = root.querySelector('[data-mission-instruction]');
   const count = root.querySelector('[data-capture-count]');
   const captureButton = root.querySelector('[data-capture-screen]');
+  const companionButton = root.querySelector('[data-open-companion]');
   const uploadInput = root.querySelector('[data-upload-capture]');
   const uploadButton = root.querySelector('[data-upload-button]');
   const confirmBox = root.querySelector('[data-mission-confirm]');
@@ -899,6 +900,40 @@ function init() {
     report.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  companionButton?.addEventListener('click', () => {
+    if (!blogId || !architectureKey || !captureRunId || !missions.length) {
+      setStatus('Primeiro carregue e valide o XML do tema para preparar as missões reais.');
+      return;
+    }
+    const payload = {
+      version: 1,
+      sessionId: captureRunId,
+      blogId,
+      architectureFingerprint: architectureKey,
+      missions: missions.map(mission => ({
+        id: mission.id,
+        title: mission.title,
+        instruction: textInstructions(mission, categorySelect?.value || '', architecture).join(' ').slice(0, 1800)
+      }))
+    };
+    const bytes = new TextEncoder().encode(JSON.stringify(payload));
+    let binary = '';
+    for (const byte of bytes) binary += String.fromCharCode(byte);
+    const encoded = btoa(binary).replace(/=/g, '').replace(/\\+/g, '-').replace(/\\//g, '_');
+    if (encoded.length > 16000) {
+      setStatus('O pacote de missões ficou maior que o limite seguro do link. Reduza os detalhes do XML e tente novamente.');
+      return;
+    }
+    const deepLink = 'blogger-layout-camera://start?payload=' + encoded;
+    const link = document.createElement('a');
+    link.href = deepLink;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setStatus('Solicitação enviada ao aplicativo independente. Se nada abrir, esta versão do aplicativo ainda não está instalada ou associada ao link.');
+  });
   exportReportButton?.addEventListener('click', () => {
     window.dispatchEvent(new CustomEvent('guided-capture:export-current-run', {
       detail: { blogId, captureRunId, button: exportReportButton, status: reportStatus }
