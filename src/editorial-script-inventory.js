@@ -62,8 +62,10 @@ export function buildExistingResourceInventory({
   if (!Array.isArray(documents) || documents.length > MAX_DOCUMENTS) {
     throw new Error('invalid_document_inventory');
   }
-  const theme = typeof themeXml === 'string' ? themeXml.slice(0, MAX_THEME_XML) : '';
-  const themeIsComplete = themeAvailable === true && theme.length > 0;
+  const themeInput = typeof themeXml === 'string' ? themeXml : '';
+  const themeWithinLimit = themeInput.length <= MAX_THEME_XML;
+  const theme = themeWithinLimit ? themeInput : '';
+  const themeIsComplete = themeAvailable === true && themeWithinLimit && theme.length > 0;
   const documentHtmlComplete = documents.every(item =>
     item && typeof item.content_html === 'string' && item.content_html.length <= MAX_HTML_PER_DOCUMENT
   );
@@ -74,13 +76,15 @@ export function buildExistingResourceInventory({
   const inlineFingerprints = [...new Set(allScripts.filter(item => item.kind === 'inline').map(item => item.fingerprint))];
   const gifs = scans.reduce((sum, item) => sum + item.gifs.length, 0);
   const scriptCount = allScripts.length;
-  const complete = catalogComplete === true && themeIsComplete && documentHtmlComplete;
+  const scriptMarkupComplete = scans.every(item => item.scriptMarkupComplete === true);
+  const complete = catalogComplete === true && themeIsComplete && documentHtmlComplete && scriptMarkupComplete;
   return {
     available: complete,
     complete,
     documents_scanned: documents.length,
     theme_scanned: themeIsComplete,
     document_html_complete: documentHtmlComplete,
+    script_markup_complete: scriptMarkupComplete,
     script_count: scriptCount,
     inline_script_count: allScripts.filter(item => item.kind === 'inline').length,
     external_script_count: allScripts.filter(item => item.kind === 'external').length,
