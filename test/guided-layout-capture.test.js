@@ -392,3 +392,10 @@ test('captures uploaded by the independent companion are restored into the curre
   assert.match(capture, /url: URL\.createObjectURL\(item\.blob\)/);
   assert.match(capture, /captura\(s\) recuperada\(s\) desta missão/);
 });
+
+
+test('Layout mission generation and companion handoff do not truncate at thirty missions', () => {
+  assert.doesNotMatch(capture, /missions\.slice\(0, 30\)/);
+  assert.doesNotMatch(capture, /payload\.missions\.length > 30/);
+  assert.match(capture, /return missions;/);
+});
