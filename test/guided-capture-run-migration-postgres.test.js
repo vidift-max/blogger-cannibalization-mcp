@@ -10,8 +10,9 @@ const uncappedMigration = await readFile(new URL('../db/migrations/042_remove_pe
 const companionTokenMigration = await readFile(new URL('../db/migrations/043_layout_camera_companion_upload_tokens.sql', import.meta.url), 'utf8');
 const uncappedMissionMigration = await readFile(new URL('../db/migrations/044_remove_layout_mission_count_ceiling.sql', import.meta.url), 'utf8');
 const visionValidationMigration = await readFile(new URL('../db/migrations/045_layout_camera_vision_validations.sql', import.meta.url), 'utf8');
+const companionControlMigration = await readFile(new URL('../db/migrations/046_layout_camera_companion_controls.sql', import.meta.url), 'utf8');
 
-test('migrations 041-045 isolate capture runs, remove ceilings, create scoped grants and store visual validation', {
+test('migrations 041-046 isolate capture runs, remove ceilings, create scoped grants, store validation and remote controls', {
   skip: !databaseUrl && 'LEGACY_RESTORE_TEST_DATABASE_URL is not configured'
 }, async () => {
   const { Pool } = pg;
@@ -63,6 +64,7 @@ test('migrations 041-045 isolate capture runs, remove ceilings, create scoped gr
     await client.query(companionTokenMigration);
     await client.query(uncappedMissionMigration);
     await client.query(visionValidationMigration);
+    await client.query(companionControlMigration);
 
     const legacy = await client.query('SELECT count(*)::int AS n FROM guided_layout_captures WHERE capture_run_id IS NULL');
     assert.equal(legacy.rows[0].n, 1);
@@ -151,6 +153,46 @@ test('migrations 041-045 isolate capture runs, remove ceilings, create scoped gr
        (user_id,blog_id,capture_run_id,mission_id,architecture_fingerprint,next_index)
        VALUES (7,12,$1,'mission-after-thirty',$2,31)`,
       [runA, fingerprintA]
+    );
+    await client.query(
+      `INSERT INTO guided_layout_capture_companion_controls
+       (user_id,blog_id,capture_run_id,state)
+       VALUES (7,12,$1,'running')`,
+      [runA]
+    );
+    await client.query(
+      `UPDATE guided_layout_capture_companion_controls
+       SET state='paused',revision=revision+1,updated_at=now()
+       WHERE user_id=7 AND blog_id=12 AND capture_run_id=$1`,
+      [runA]
+    );
+    const pausedControl = await client.query(
+      `SELECT state,revision FROM guided_layout_capture_companion_controls
+       WHERE user_id=7 AND blog_id=12 AND capture_run_id=$1`,
+      [runA]
+    );
+    assert.equal(pausedControl.rows[0].state, 'paused');
+    assert.equal(Number(pausedControl.rows[0].revision), 2);
+    await client.query(
+      `UPDATE guided_layout_capture_companion_controls
+       SET state='stopped',revision=revision+1,updated_at=now()
+       WHERE user_id=7 AND blog_id=12 AND capture_run_id=$1`,
+      [runA]
+    );
+    const stoppedControl = await client.query(
+      `SELECT state,revision FROM guided_layout_capture_companion_controls
+       WHERE user_id=7 AND blog_id=12 AND capture_run_id=$1`,
+      [runA]
+    );
+    assert.equal(stoppedControl.rows[0].state, 'stopped');
+    assert.equal(Number(stoppedControl.rows[0].revision), 3);
+    await assert.rejects(
+      client.query(
+        `INSERT INTO guided_layout_capture_companion_controls
+         (user_id,blog_id,capture_run_id,state) VALUES (8,12,$1,'running')`,
+        [runA]
+      ),
+      error => error.code === '23503'
     );
     const highMissionProgress = await client.query(
       `SELECT next_index FROM guided_layout_capture_run_progress
