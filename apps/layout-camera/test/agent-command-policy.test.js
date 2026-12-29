@@ -137,3 +137,63 @@ test('inspection runtime rechecks remote pause immediately before executing a pl
   assert.equal(result.reason, 'session_not_active');
   assert.equal(executions, 0);
 });
+
+
+test('remote pause aborts an in-flight planning adapter before any command is executed', async () => {
+  const { createInspectionAgentRuntime } = await import('../src/agent-command-policy.js');
+  let releasePlan;
+  let planStarted;
+  const started = new Promise(resolve => { planStarted = resolve; });
+  const waitForPlan = new Promise(resolve => { releasePlan = resolve; });
+  let executions = 0;
+  let receivedSignal;
+  const runtime = createInspectionAgentRuntime({
+    getContext: async () => active,
+    observe: async () => ({}),
+    plan: async (_snapshot, { signal }) => {
+      receivedSignal = signal;
+      planStarted();
+      await waitForPlan;
+      return { type: 'observe' };
+    },
+    execute: async () => { executions += 1; }
+  });
+  const pending = runtime.step();
+  await started;
+  assert.equal(runtime.pause(), 'paused');
+  assert.equal(receivedSignal.aborted, true);
+  releasePlan();
+  const result = await pending;
+  assert.equal(result.executed, false);
+  assert.equal(result.reason, 'runtime_interrupted');
+  assert.equal(executions, 0);
+  assert.equal(runtime.getState(), 'paused');
+});
+
+test('remote stop signals an executing adapter and reports that the action had already started', async () => {
+  const { createInspectionAgentRuntime } = await import('../src/agent-command-policy.js');
+  let signal;
+  let markStarted;
+  const started = new Promise(resolve => { markStarted = resolve; });
+  const runtime = createInspectionAgentRuntime({
+    getContext: async () => active,
+    observe: async () => ({}),
+    plan: async () => ({ type: 'observe' }),
+    execute: async (_command, meta) => {
+      signal = meta.signal;
+      markStarted();
+      return new Promise((_resolve, reject) => {
+        signal.addEventListener('abort', () => reject(new Error('adapter_aborted')), { once: true });
+      });
+    }
+  });
+  const pending = runtime.step();
+  await started;
+  assert.equal(runtime.stop(), 'stopped');
+  assert.equal(signal.aborted, true);
+  const result = await pending;
+  assert.equal(result.state, 'stopped');
+  assert.equal(result.executed, true);
+  assert.equal(result.interrupted, true);
+  assert.equal(result.reason, 'runtime_interrupted');
+});
