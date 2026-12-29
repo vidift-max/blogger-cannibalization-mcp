@@ -481,14 +481,14 @@ editorialMediaRouter.get('/guided-captures', currentUser, async (req, res) => {
   }
 });
 
-editorialMediaRouter.post('/guided-captures/companion-token', currentUser, requireCsrf, async (req, res) => {
+editorialMediaRouter.post('/guided-captures/companion-code', currentUser, requireCsrf, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store, private');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
   const blogId = String(req.body?.blogId || '');
   const captureRunId = String(req.body?.captureRunId || '');
   const architectureFingerprint = String(req.body?.architectureFingerprint || '');
   const incomingMissions = req.body?.missions;
-  if (!/^[1-9]\d*$/.test(blogId) || !UUID_PATTERN.test(captureRunId) ||
+  if (!/^[1-9]\\d*$/.test(blogId) || !UUID_PATTERN.test(captureRunId) ||
       !/^[a-f0-9]{64}$/.test(architectureFingerprint) ||
       !Array.isArray(incomingMissions) || !incomingMissions.length) {
     return res.status(400).json({ error: 'guided_capture_companion_request_invalid' });
@@ -516,9 +516,10 @@ editorialMediaRouter.post('/guided-captures/companion-token', currentUser, requi
     }
     await pool.query(
       `DELETE FROM guided_layout_capture_companion_tokens
-       WHERE expires_at < now() OR revoked_at IS NOT NULL`
+       WHERE expires_at < now() OR revoked_at IS NOT NULL OR
+         (handoff_expires_at < now() AND exchanged_at IS NULL)`
     );
-    const token = randomBytes(32).toString('base64url');
+    const handoffCode = randomBytes(32).toString('base64url');
     await pool.query(
       `UPDATE guided_layout_capture_companion_tokens SET revoked_at=now()
        WHERE user_id=$1 AND blog_id=$2 AND capture_run_id=$3 AND revoked_at IS NULL`,
@@ -526,20 +527,69 @@ editorialMediaRouter.post('/guided-captures/companion-token', currentUser, requi
     );
     const saved = await pool.query(
       `INSERT INTO guided_layout_capture_companion_tokens
-       (token_hash,user_id,blog_id,capture_run_id,architecture_fingerprint,mission_payload,expires_at)
-       SELECT $1,$2,$3,r.id,$5,$6::jsonb,now()+interval '15 minutes'
+       (handoff_code_hash,user_id,blog_id,capture_run_id,architecture_fingerprint,mission_payload,expires_at,handoff_expires_at)
+       SELECT $1,$2,$3,r.id,$5,$6::jsonb,now()+interval '15 minutes',now()+interval '2 minutes'
        FROM guided_layout_capture_runs r
        WHERE r.id=$4 AND r.user_id=$2 AND r.blog_id=$3
          AND r.architecture_fingerprint=$5 AND r.status='active'
-       RETURNING expires_at`,
-      [hashSession(token), req.user.id, blogId, captureRunId, architectureFingerprint, missionPayload]
+       RETURNING handoff_expires_at`,
+      [hashSession(handoffCode), req.user.id, blogId, captureRunId, architectureFingerprint, missionPayload]
     );
     if (!saved.rowCount) return res.status(409).json({ error: 'guided_capture_run_not_active' });
-    return res.json({ token, expiresAt: saved.rows[0].expires_at, scope: 'single-blog-single-run-capture-and-validation' });
+    return res.json({
+      handoffCode,
+      expiresAt: saved.rows[0].handoff_expires_at,
+      scope: 'single-blog-single-run-one-time-exchange'
+    });
   } catch (error) {
     if (error?.code === '42P01') return res.status(503).json({ error: 'guided_capture_companion_migration_pending' });
-    console.error('[guided-capture-companion-token]', error?.code || 'token_create_failed');
-    return res.status(503).json({ error: 'guided_capture_companion_token_failed' });
+    console.error('[guided-capture-companion-code]', error?.code || 'code_create_failed');
+    return res.status(503).json({ error: 'guided_capture_companion_code_failed' });
+  }
+});
+
+editorialMediaRouter.post('/guided-captures/companion-exchange', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, private');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  const code = String(req.body?.code || '');
+  if (!/^[A-Za-z0-9_-]{40,64}$/.test(code)) {
+    return res.status(400).json({ error: 'guided_capture_handoff_code_invalid' });
+  }
+  try {
+    const token = randomBytes(32).toString('base64url');
+    const exchanged = await pool.query(
+      `UPDATE guided_layout_capture_companion_tokens grant
+       SET token_hash=$1, exchanged_at=now()
+       FROM guided_layout_capture_runs run
+       WHERE grant.handoff_code_hash=$2
+         AND grant.exchanged_at IS NULL
+         AND grant.handoff_expires_at>now()
+         AND grant.revoked_at IS NULL
+         AND grant.token_hash IS NULL
+         AND grant.expires_at>now()
+         AND run.id=grant.capture_run_id
+         AND run.user_id=grant.user_id
+         AND run.blog_id=grant.blog_id
+         AND run.architecture_fingerprint=grant.architecture_fingerprint
+         AND run.status='active'
+       RETURNING grant.blog_id,grant.capture_run_id,grant.architecture_fingerprint,grant.expires_at`,
+      [hashSession(token), hashSession(code)]
+    );
+    if (!exchanged.rowCount) {
+      return res.status(401).json({ error: 'guided_capture_handoff_code_invalid_expired_or_used' });
+    }
+    const grant = exchanged.rows[0];
+    return res.json({
+      token,
+      blogId: String(grant.blog_id),
+      captureRunId: grant.capture_run_id,
+      architectureFingerprint: grant.architecture_fingerprint,
+      expiresAt: grant.expires_at
+    });
+  } catch (error) {
+    if (error?.code === '42P01') return res.status(503).json({ error: 'guided_capture_companion_migration_pending' });
+    console.error('[guided-capture-companion-exchange]', error?.code || 'exchange_failed');
+    return res.status(503).json({ error: 'guided_capture_companion_exchange_failed' });
   }
 });
 
