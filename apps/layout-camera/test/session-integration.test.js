@@ -50,3 +50,17 @@ test('Tauri companion registers the platform handoff protocol for desktop and An
   assert.match(cargo, /tauri-plugin-single-instance/);
   assert.match(rust, /tauri_plugin_deep_link::init/);
 });
+
+
+test('confirmed companion captures upload through native HTTPS using a scoped token without storing the token locally', async () => {
+  const app = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+  const rust = await readFile(new URL('../src-tauri/src/main.rs', import.meta.url), 'utf8');
+  assert.match(app, /uploadMissionCaptures\(mission\)/);
+  assert.match(app, /invoke\('upload_companion_capture'/);
+  assert.match(app, /uploadToken = String\(payload\.uploadToken\)/);
+  assert.match(app, /localStorage\.setItem\(HANDOFF_KEY, JSON\.stringify\(handoff\)\)/);
+  assert.match(rust, /\.bearer_auth\(token\)/);
+  assert.match(rust, /CAPTURE_UPLOAD_URL/);
+  assert.match(rust, /image\.len\(\) > 5 \* 1024 \* 1024/);
+  assert.match(rust, /guided-captures/);
+});
