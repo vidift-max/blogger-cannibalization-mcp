@@ -124,9 +124,11 @@ export async function validateLayoutMissionCaptures({
   mission,
   captures,
   apiKey = process.env.OPENAI_API_KEY,
+  enabled = process.env.LAYOUT_CAMERA_VISION_ENABLED === 'true',
   model = process.env.LAYOUT_CAMERA_VISION_MODEL || DEFAULT_MODEL,
   fetchImpl = fetch
 } = {}) {
+  if (enabled !== true) throw new Error('layout_vision_provider_not_enabled');
   if (!apiKey || typeof apiKey !== 'string' || !apiKey.trim()) {
     throw new Error('layout_vision_provider_not_configured');
   }
