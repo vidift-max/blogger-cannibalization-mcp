@@ -12,6 +12,40 @@ function currentMission(session) {
   return session.missions[session.currentMissionIndex] || null;
 }
 
+export function isValidLayoutCameraSession(session) {
+  if (!session || session.version !== SESSION_VERSION ||
+      typeof session.sessionId !== 'string' || !session.sessionId ||
+      !['active', 'complete'].includes(session.status) ||
+      !Array.isArray(session.missions) || session.missions.length === 0 ||
+      !Number.isInteger(session.currentMissionIndex) ||
+      session.currentMissionIndex < 0 || session.currentMissionIndex > session.missions.length) {
+    return false;
+  }
+  const missionIds = new Set();
+  const captureIds = new Set();
+  for (const mission of session.missions) {
+    if (!mission || typeof mission.id !== 'string' || !mission.id ||
+        missionIds.has(mission.id) ||
+        !['pending', 'capturing', 'validating', 'needs_more_captures', 'approved'].includes(mission.status) ||
+        typeof mission.userConfirmed !== 'boolean ||
+        !Array.isArray(mission.captures)) return false;
+    missionIds.add(mission.id);
+    for (const capture of mission.captures) {
+      if (!capture || typeof capture.captureId !== 'string' || !capture.captureId ||
+          captureIds.has(capture.captureId)) return false;
+      captureIds.add(capture.captureId);
+    }
+    if (mission.status === 'approved' && (!mission.userConfirmed || mission.validation?.passed !== true)) return false;
+    if (mission.status === 'validating' && (!mission.userConfirmed || mission.captures.length === 0)) return false;
+  }
+  if (session.status === 'complete') {
+    return session.currentMissionIndex === session.missions.length &&
+      session.missions.every(mission => mission.status === 'approved');
+  }
+  return session.currentMissionIndex < session.missions.length &&
+    session.missions.slice(0, session.currentMissionIndex).every(mission => mission.status === 'approved');
+}
+
 export function createLayoutCameraSession(missions, { sessionId, createdAt = new Date().toISOString() } = {}) {
   if (!Array.isArray(missions) || missions.length === 0) {
     throw new TypeError('Informe ao menos uma missão de captura.');
