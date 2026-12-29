@@ -32,7 +32,7 @@ const MAX_MULTIPART_FIELD_BYTES = 64 * 1024;
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  // Guided capture sends six scalar fields alongside its single image file.
+  // Guided capture sends seven scalar fields alongside its single image file.
   // Evidence JSON can exceed 2 KB for themes with many widgets.
   limits: { fileSize: MAX_BYTES, files: 1, fields: MAX_MULTIPART_FIELDS, fieldSize: MAX_MULTIPART_FIELD_BYTES }
 });
@@ -534,12 +534,6 @@ editorialMediaRouter.post('/guided-captures', currentUser, requireCsrf, parseMed
         error.code = 'GUIDED_CAPTURE_QUOTA_REACHED';
         throw error;
       }
-      const missionCount = Number(q.mission_count || 0);
-      if (missionCount >= 6) {
-        const error = new Error('guided_capture_mission_limit_reached');
-        error.code = 'GUIDED_CAPTURE_MISSION_LIMIT';
-        throw error;
-      }
       await client.query(
         `INSERT INTO guided_layout_capture_reservations
          (upload_id,user_id,blog_id,mission_id,mission_title,capture_order,object_key,byte_size,sha256,architecture_fingerprint,capture_run_id)
@@ -644,7 +638,6 @@ editorialMediaRouter.post('/guided-captures', currentUser, requireCsrf, parseMed
     if (error?.code === '42P01') return res.status(503).json({ error: 'guided_capture_schema_pending' });
     if (error?.code === 'GUIDED_CAPTURE_BLOG_NOT_SELECTED') return res.status(404).json({ error: 'editorial_media_blog_not_selected' });
     if (error?.code === 'GUIDED_CAPTURE_QUOTA_REACHED') return res.status(413).json({ error: 'guided_capture_storage_quota_reached' });
-    if (error?.code === 'GUIDED_CAPTURE_MISSION_LIMIT') return res.status(409).json({ error: 'guided_capture_mission_limit_reached' });
     if (error?.code === 'GUIDED_CAPTURE_DUPLICATE') return res.status(409).json({ error: 'guided_capture_duplicate' });
     if (error?.code === 'GUIDED_CAPTURE_ORDER_CONFLICT') return res.status(409).json({ error: 'guided_capture_order_conflict' });
     if (error?.code === 'GUIDED_CAPTURE_RESERVATION_MISSING') return res.status(503).json({ error: 'guided_capture_reservation_missing' });
