@@ -1,0 +1,39 @@
+name: Validate Editorial Intelligence Delivery
+
+on:
+  pull_request:
+    branches:
+      - feat/layout-camera-companion-app
+    paths:
+      - "src/editorial-intelligence.js"
+      - "src/editorial-script-inventory.js"
+      - "src/editorial-mcp-oauth-*.js"
+      - "src/editorial-mcp-oauth-server.js"
+      - "src/chatgpt-editorial.js"
+      - "src/claude-editorial.js"
+      - "src/routes.js"
+      - "public/editorial-create.*"
+      - "db/migrations/047_editorial_intelligence_knowledge.sql"
+      - "test/editorial-intelligence*.test.js"
+      - "test/editorial-script-inventory.test.js"
+      - "test/editorial-mcp-oauth-*.test.js"
+      - "package.json"
+      - "package-lock.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run check
+      - run: npm test
