@@ -8,6 +8,8 @@ import {
   validateEditorialMcpPkceChallenge,
   verifyEditorialMcpPkce,
   isExactRegisteredRedirectUri,
+  isAllowedEditorialMcpRedirectUri,
+  EDITORIAL_MCP_ALLOWED_REDIRECT_HOSTS,
   isExpectedEditorialMcpResource,
   createEditorialMcpOpaqueToken,
   hashEditorialMcpToken,
@@ -50,6 +52,16 @@ test('redirect URI must exactly match registration and use secure transport', ()
   assert.equal(isExactRegisteredRedirectUri('http://evil.example/callback', ['http://evil.example/callback']), false);
   assert.equal(isExactRegisteredRedirectUri('https://user:pass@client.example/callback', ['https://user:pass@client.example/callback']), false);
   assert.equal(isExactRegisteredRedirectUri('https://client.example/callback#fragment', ['https://client.example/callback#fragment']), false);
+});
+
+test('only exact ChatGPT and Claude redirect hosts are allowed for MCP clients', () => {
+  assert.deepEqual(EDITORIAL_MCP_ALLOWED_REDIRECT_HOSTS, ['chatgpt.com', 'claude.ai']);
+  assert.equal(isAllowedEditorialMcpRedirectUri('https://chatgpt.com/connector/oauth/callback'), true);
+  assert.equal(isAllowedEditorialMcpRedirectUri('https://claude.ai/api/mcp/auth_callback'), true);
+  assert.equal(isAllowedEditorialMcpRedirectUri('https://sub.chatgpt.com/callback'), false);
+  assert.equal(isAllowedEditorialMcpRedirectUri('https://chatgpt.com.evil.example/callback'), false);
+  assert.equal(isAllowedEditorialMcpRedirectUri('https://evil.example/callback'), false);
+  assert.equal(isAllowedEditorialMcpRedirectUri('http://127.0.0.1:3456/callback'), false);
 });
 
 test('resource identifier is exact and HTTPS; no audience substitution', () => {
