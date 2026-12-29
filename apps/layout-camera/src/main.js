@@ -29,6 +29,8 @@ let capturePaused = false;
 let zoom = 1;
 let captures = [];
 let database = null;
+let closeApproved = false;
+let closeRequestInFlight = false;
 
 const $ = (id) => document.getElementById(id);
 const introScreen = $('intro-screen');
@@ -565,17 +567,34 @@ async function confirmArea() {
 }
 
 async function closeApp({ automatic = false } = {}) {
+  if (closeRequestInFlight) return;
+  closeRequestInFlight = true;
   const hasImages = session.missions.some(mission => mission.captures.length > 0);
   if (hasImages && !persistSession()) return;
   const message = hasImages
     ? 'As capturas e o progresso foram salvos neste dispositivo. Deseja fechar o aplicativo?'
     : 'Deseja fechar o aplicativo de câmera?';
-  if (!automatic && !window.confirm(message)) return;
+  if (!automatic && !window.confirm(message)) { closeRequestInFlight = false; return; }
   stopCapture();
+  closeApproved = true;
   try {
     await getCurrentWindow().close();
   } catch {
+    closeRequestInFlight = false;
+    closeApproved = false;
     window.close();
+  }
+}
+
+async function installNativeCloseGuard() {
+  try {
+    await getCurrentWindow().onCloseRequested(async event => {
+      if (closeApproved) return;
+      event.preventDefault();
+      await closeApp();
+    });
+  } catch (error) {
+    setStatus('Aviso: não foi possível ativar a proteção do botão X do sistema. ' + (error?.message || ''));
   }
 }
 
@@ -596,6 +615,8 @@ $('confirm-area').addEventListener('click', confirmArea);
 $('open-blogger').addEventListener('click', openBlogger);
 async function minimizeApp() {
   try {
+    // Stop screen sharing before minimizing; the local mission and captures remain saved.
+    if (stream) pauseCapture();
     setStatus('Aplicativo minimizado. A sessão e as capturas permanecem preservadas; nenhuma ação automática será executada enquanto estiver minimizado.');
     await getCurrentWindow().minimize();
   } catch (error) {
@@ -618,5 +639,6 @@ $('maximize-app').addEventListener('click', toggleWindowSize);
 $('close-app').addEventListener('click', closeApp);
 
 updateMissionUI();
+void installNativeCloseGuard();
 listenForPlatformHandoff();
 setInterval(() => { void pollRemoteControl(); }, 2000);
