@@ -8,16 +8,17 @@ import {
   getLayoutCameraSessionProgress
 } from '../../../src/layout-camera-session.js';
 
-const missions = [
-  { id: 'overview', title: 'Layout inteiro', instruction: 'Etapa 1 — Capture o Layout inteiro, incluindo a parte superior e inferior.' },
-  { id: 'header', title: 'Cabeçalho', instruction: 'Etapa 2 — Abra o cabeçalho e capture toda a área, de cima até embaixo.' },
-  { id: 'gadgets', title: 'Gadgets', instruction: 'Etapa 3 — Abra cada Gadget e capture todas as partes necessárias.' }
+const waitingMission = [
+  { id: 'waiting-for-platform', title: 'Aguardando a plataforma', instruction: 'Abra a Câmera do Layout pelo botão da plataforma para receber as missões reais do XML.' }
 ];
 const SESSION_KEY = 'blogger-layout-camera-session-v1';
 const DB_NAME = 'blogger-layout-camera-captures';
 const STORE_NAME = 'images';
+const HANDOFF_KEY = 'blogger-layout-camera-handoff-v1';
 
 let session = restoreSession();
+let handoff = restoreHandoff();
+let handoffReady = Boolean(handoff && session.missions?.[0]?.id !== 'waiting-for-platform');
 let stream = null;
 let zoom = 1;
 let captures = [];
@@ -42,7 +43,93 @@ function restoreSession() {
   } catch (error) {
     console.warn('Não foi possível restaurar a sessão local:', error);
   }
-  return createLayoutCameraSession(missions, { sessionId: crypto.randomUUID() });
+  return createLayoutCameraSession(waitingMission, { sessionId: crypto.randomUUID() });
+}
+
+function restoreHandoff() {
+  try {
+    const saved = localStorage.getItem(HANDOFF_KEY);
+    const parsed = saved ? JSON.parse(saved) : null;
+    if (parsed?.version === 1 && /^[1-9]\\d*$/.test(String(parsed.blogId)) &&
+        /^[a-f0-9]{64}$/.test(parsed.architectureFingerprint) &&
+        Array.isArray(parsed.missions) && parsed.missions.length > 0) return parsed;
+  } catch (error) {
+    console.warn('Não foi possível restaurar os dados de integração:', error);
+  }
+  return null;
+}
+
+function decodeHandoffPayload(value) {
+  if (!/^[A-Za-z0-9_-]+$/.test(value) || value.length > 16000) {
+    throw new Error('O pacote de missões está vazio ou ultrapassa o tamanho permitido.');
+  }
+  const base64 = value.replace(/-/g, '+').replace(/_/g, '/');
+  const binary = atob(base64 + '='.repeat((4 - base64.length % 4) % 4));
+  const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
+function applyHandoffUrl(rawUrl) {
+  let parsedUrl;
+  try { parsedUrl = new URL(rawUrl); } catch { return false; }
+  if (parsedUrl.protocol !== 'blogger-layout-camera:' || parsedUrl.hostname !== 'start') return false;
+  try {
+    const payload = decodeHandoffPayload(parsedUrl.searchParams.get('payload') || '');
+    if (payload?.version !== 1 || !/^[0-9a-f-]{36}$/i.test(String(payload.sessionId)) ||
+        !/^[1-9]\\d*$/.test(String(payload.blogId)) ||
+        !/^[a-f0-9]{64}$/.test(String(payload.architectureFingerprint)) ||
+        !Array.isArray(payload.missions) || payload.missions.length < 1 || payload.missions.length > 30) {
+      throw new Error('Os dados recebidos da plataforma não passaram pela conferência de formato.');
+    }
+    const safeMissions = payload.missions.map((mission, index) => {
+      if (!/^[a-zA-Z0-9_-]{1,120}$/.test(String(mission?.id || '')) ||
+          !String(mission?.title || '').trim() || String(mission.title).length > 180 ||
+          !String(mission?.instruction || '').trim() || String(mission.instruction).length > 1800) {
+        throw new Error('Uma das missões recebidas está incompleta ou inválida.');
+      }
+      return { id: String(mission.id), title: String(mission.title), instruction: String(mission.instruction), order: index };
+    });
+    const nextHandoff = {
+      version: 1,
+      sessionId: String(payload.sessionId),
+      blogId: String(payload.blogId),
+      architectureFingerprint: String(payload.architectureFingerprint),
+      missions: safeMissions,
+      receivedAt: new Date().toISOString()
+    };
+    if (session.sessionId !== nextHandoff.sessionId || session.missions[0]?.id === 'waiting-for-platform') {
+      session = createLayoutCameraSession(safeMissions, { sessionId: nextHandoff.sessionId });
+    } else {
+      session = { ...session, missions: session.missions.map((item, index) => ({ ...item, title: safeMissions[index].title, instruction: safeMissions[index].instruction })) };
+    }
+    handoff = nextHandoff;
+    handoffReady = true;
+    localStorage.setItem(HANDOFF_KEY, JSON.stringify(handoff));
+    persistSession();
+    updateMissionUI();
+listenForPlatformHandoff();
+    setStatus('Missões reais recebidas da plataforma. Confira a primeira orientação e prossiga.');
+    $('next-intro').disabled = false;
+    return true;
+  } catch (error) {
+    setStatus('Não foi possível receber as missões: ' + (error?.message || 'dados inválidos'));
+    console.error(error);
+    return false;
+  }
+}
+
+async function listenForPlatformHandoff() {
+  try {
+    const deepLink = await import('@tauri-apps/plugin-deep-link');
+    const currentUrls = await deepLink.getCurrent();
+    for (const url of currentUrls || []) applyHandoffUrl(url);
+    await deepLink.onOpenUrl(urls => {
+      for (const url of urls || []) applyHandoffUrl(url);
+    });
+  } catch (error) {
+    setStatus('A integração por link ainda não está disponível neste pacote. Abra o aplicativo pelo atalho da plataforma após instalar a versão atualizada.');
+    console.warn('Deep link indisponível:', error);
+  }
 }
 
 function persistSession() {
@@ -90,14 +177,18 @@ function setStatus(message) {
 
 function updateMissionUI() {
   const mission = currentMission();
-  if (mission) $('mission-prompt').textContent = mission.instruction;
+  if (mission) $('mission-prompt').textContent = handoffReady ? mission.instruction : 'Aguardando as missões reais enviadas pela plataforma.';
   const progress = getLayoutCameraSessionProgress(session);
   $('capture-count').textContent = progress.currentCaptureCount + (progress.currentCaptureCount === 1 ? ' captura' : ' capturas');
-  $('confirm-area').disabled = !progress.currentCaptureCount;
+  $('confirm-area').disabled = !handoffReady || !progress.currentCaptureCount;
   persistSession();
 }
 
 async function startCapture() {
+  if (!handoffReady) {
+    setStatus('Primeiro abra a Câmera do Layout pelo botão da plataforma para receber as missões reais.');
+    return;
+  }
   if (!navigator.mediaDevices?.getDisplayMedia) {
     setStatus('Este ambiente não oferece captura de tela. Abra o aplicativo em um desktop compatível.');
     return;
@@ -134,13 +225,29 @@ function stopCapture() {
 }
 
 async function takeCapture() {
+  if (!handoffReady || !currentMission()) {
+    setStatus('A câmera ainda não recebeu uma missão válida da plataforma.');
+    return;
+  }
   if (!stream || !video.videoWidth || !video.videoHeight) {
     setStatus('Aguarde a imagem da tela aparecer antes de capturar.');
     return;
   }
   canvas.width = video.videoWidth;
   canvas.height = video.videoHeight;
-  context.drawImage(video, 0, 0, canvas.width, canvas.height);
+  if (zoom >= 1) {
+    const sourceWidth = video.videoWidth / zoom;
+    const sourceHeight = video.videoHeight / zoom;
+    const sourceX = (video.videoWidth - sourceWidth) / 2;
+    const sourceY = (video.videoHeight - sourceHeight) / 2;
+    context.drawImage(video, sourceX, sourceY, sourceWidth, sourceHeight, 0, 0, canvas.width, canvas.height);
+  } else {
+    context.fillStyle = '#080b10';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    const targetWidth = video.videoWidth * zoom;
+    const targetHeight = video.videoHeight * zoom;
+    context.drawImage(video, (canvas.width - targetWidth) / 2, (canvas.height - targetHeight) / 2, targetWidth, targetHeight);
+  }
   const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', 0.92));
   if (!blob) {
     setStatus('A imagem não pôde ser criada. Tente novamente.');
@@ -174,7 +281,8 @@ function changeZoom(delta) {
 
 async function openBlogger() {
   try {
-    await openUrl('https://www.blogger.com/');
+    if (!handoffReady || !handoff?.blogId) throw new Error('A plataforma ainda não enviou o blog selecionado.');
+    await openUrl('https://www.blogger.com/blog/layout/' + encodeURIComponent(handoff.blogId));
     setStatus('Blogger aberto no navegador padrão. Volte para esta câmera para continuar as capturas.');
   } catch (error) {
     setStatus('Não foi possível abrir o Blogger: ' + (error?.message || 'erro desconhecido'));
@@ -207,6 +315,10 @@ async function closeApp() {
 }
 
 $('next-intro').addEventListener('click', () => {
+  if (!handoffReady) {
+    setStatus('Aguardando o envio das missões reais pela plataforma. Abra a câmera pelo botão de integração.');
+    return;
+  }
   introScreen.hidden = true;
   cameraScreen.hidden = false;
 });
