@@ -375,6 +375,9 @@ test('the independent camera app receives XML-derived missions through its own U
 
 
 test('platform launcher requests a short-lived scoped token before opening the independent camera', () => {
+  assert.match(capture, /guided-captures\/runs/);
+  assert.match(capture, /sourceCaptureRunId: captureRunId/);
+  assert.match(capture, /captureRunId: serverCaptureRunId/);
   assert.match(capture, /guided-captures\/companion-token/);
   assert.match(capture, /x-csrf-token/);
   assert.match(capture, /uploadToken: tokenResult\.token/);
