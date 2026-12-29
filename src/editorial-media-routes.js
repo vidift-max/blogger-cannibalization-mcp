@@ -438,7 +438,7 @@ editorialMediaRouter.post('/guided-captures', currentUser, requireCsrf, parseMed
   const captureRunId = String(req.body?.captureRunId || '');
   if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'editorial_media_blog_required' });
   if (!/^[a-zA-Z0-9_-]{1,120}$/.test(missionId) || !missionTitle || missionTitle.length > 180) return res.status(400).json({ error: 'guided_capture_mission_invalid' });
-  if (!Number.isInteger(order) || order < 1 || order > 6) return res.status(400).json({ error: 'guided_capture_order_invalid' });
+  if (!Number.isInteger(order) || order < 1 || order > CAPTURE_MAX_PER_BLOG) return res.status(400).json({ error: 'guided_capture_order_invalid' });
   if (!/^[a-f0-9]{64}$/.test(architectureFingerprint) || !evidence || !UUID_PATTERN.test(captureRunId)) return res.status(400).json({ error: 'guided_capture_run_required' });
   if (!req.file?.buffer?.length) return res.status(400).json({ error: 'editorial_media_file_required' });
   if (req.file.size > CAPTURE_MAX_BYTES) return res.status(413).json({ error: 'guided_capture_file_too_large', maxBytes: CAPTURE_MAX_BYTES });
