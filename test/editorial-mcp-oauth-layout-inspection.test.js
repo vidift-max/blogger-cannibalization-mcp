@@ -9,7 +9,7 @@ test('subscriber MCP exposes only read-only Layout companion status for the OAut
   assert.ok(start >= 0 && end > start, 'Layout status tool must be registered');
   const tool = server.slice(start, end);
   assert.match(tool, /requireScope\(auth,'editorial:catalog:read'\)/);
-  assert.match(tool, /await loadSelectedBlog\\(auth\\)/, 'must revalidate current selected-blog ownership before returning status');
+  assert.match(tool, /await loadSelectedBlog\(auth\)/, 'must revalidate current selected-blog ownership before returning status');
   assert.match(tool, /WHERE r\.user_id=\$1 AND r\.blog_id=\$2 AND r\.status='active'/);
   assert.match(tool, /guided_layout_capture_companion_controls/);
   assert.match(tool, /COALESCE\(c\.state,'running'\)/);
