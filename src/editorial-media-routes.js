@@ -609,6 +609,61 @@ editorialMediaRouter.post('/guided-captures/companion-exchange', async (req, res
   }
 });
 
+editorialMediaRouter.post('/guided-captures/companion-observation', authenticateGuidedCaptureToken, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, private');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  const grant = req.captureCompanionGrant;
+  let client;
+  try {
+    const observation = sanitizeLayoutObservation(req.body);
+    const active = await pool.query(
+      `SELECT 1 FROM guided_layout_capture_runs
+       WHERE id=$1 AND user_id=$2 AND blog_id=$3
+         AND architecture_fingerprint=$4 AND status='active'
+       LIMIT 1`,
+      [grant.capture_run_id, grant.user_id, grant.blog_id, grant.architecture_fingerprint]
+    );
+    if (!active.rowCount) return res.status(409).json({ error: 'guided_capture_run_not_active' });
+    client = await pool.connect();
+    await client.query('BEGIN');
+    await client.query(
+      'SELECT pg_advisory_xact_lock(hashtextextended($1::text, 7319052026))',
+      [String(grant.capture_run_id)]
+    );
+    const quota = await client.query(
+      `SELECT count(*)::int AS total FROM guided_layout_capture_observations
+       WHERE user_id=$1 AND blog_id=$2 AND capture_run_id=$3`,
+      [grant.user_id, grant.blog_id, grant.capture_run_id]
+    );
+    if (quota.rows[0]?.total >= 120) {
+      await client.query('ROLLBACK');
+      return res.status(429).json({ error: 'guided_capture_observation_run_limit_reached', maxObservations: 120 });
+    }
+    const saved = await client.query(
+      `INSERT INTO guided_layout_capture_observations
+       (user_id,blog_id,capture_run_id,architecture_fingerprint,observation)
+       VALUES ($1,$2,$3,$4,$5::jsonb) RETURNING id,created_at`,
+      [grant.user_id, grant.blog_id, grant.capture_run_id, grant.architecture_fingerprint, JSON.stringify(observation)]
+    );
+    await client.query('COMMIT');
+    return res.status(201).json({
+      accepted: true,
+      observationId: saved.rows[0].id,
+      createdAt: saved.rows[0].created_at,
+      included: observation.counts.included,
+      truncated: observation.counts.truncated
+    });
+  } catch (error) {
+    if (client) { try { await client.query('ROLLBACK'); } catch {} }
+    if (error?.code === '42P01') return res.status(503).json({ error: 'guided_capture_observation_migration_pending' });
+    if (error instanceof TypeError) return res.status(400).json({ error: 'guided_capture_observation_invalid', message: error.message });
+    console.error('[guided-capture-companion-observation]', error?.code || 'observation_store_failed');
+    return res.status(503).json({ error: 'guided_capture_observation_unavailable' });
+  } finally {
+    client?.release();
+  }
+});
+
 editorialMediaRouter.get('/guided-captures/companion-missions', authenticateGuidedCaptureToken, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store, private');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
