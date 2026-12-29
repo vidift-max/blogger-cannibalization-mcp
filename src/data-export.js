@@ -55,7 +55,7 @@ const KEYLESS_EXPORT_TABLES = new Set([
   'editorial_selected_blogs', 'indexing_recovery_settings',
   'guided_layout_captures', 'guided_layout_mission_progress',
   'guided_layout_capture_runs', 'guided_layout_capture_run_progress',
-  'guided_layout_capture_mission_validations'
+  'guided_layout_capture_mission_validations', 'guided_layout_capture_observations'
 ]);
 
 const EXPORT_QUERIES = {
@@ -87,6 +87,7 @@ const EXPORT_QUERIES = {
   guided_layout_capture_runs: 'SELECT * FROM guided_layout_capture_runs WHERE user_id=$1 ORDER BY created_at,id LIMIT $2 OFFSET $3',
   guided_layout_capture_run_progress: 'SELECT * FROM guided_layout_capture_run_progress WHERE user_id=$1 ORDER BY blog_id,capture_run_id,mission_id LIMIT $2 OFFSET $3',
   guided_layout_capture_mission_validations: 'SELECT * FROM guided_layout_capture_mission_validations WHERE user_id=$1 ORDER BY blog_id,capture_run_id,mission_id LIMIT $2 OFFSET $3',
+  guided_layout_capture_observations: 'SELECT * FROM guided_layout_capture_observations WHERE user_id=$1 ORDER BY blog_id,capture_run_id,created_at,id LIMIT $2 OFFSET $3',
   indexing_recovery_runs: 'SELECT * FROM indexing_recovery_runs WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
   indexing_recovery_settings: 'SELECT * FROM indexing_recovery_settings WHERE user_id=$1 ORDER BY blog_id LIMIT $2 OFFSET $3',
   indexing_remediation_actions: 'SELECT * FROM indexing_remediation_actions WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
