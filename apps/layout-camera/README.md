@@ -20,7 +20,7 @@ Esta é a primeira estrutura executável do aplicativo desktop. Ela contém:
 - O provedor de análise visual ainda não está ligado. Confirmar uma área não aprova a missão nem libera a seguinte.
 - Após a confirmação explícita de uma missão, o app envia as imagens à galeria privada por HTTPS usando um token temporário, limitado a um blog/inspeção e válido por 15 minutos. O token fica apenas em memória; as cópias locais permanecem preservadas.
 - A migration 043 cria os tokens de upload. Enquanto ela não for aplicada, a plataforma bloqueia a emissão e mantém a opção local.
-- A integração de retorno seguro para a terceira janela da plataforma ainda não foi implementada.
+- O retorno automático do aplicativo à terceira janela da plataforma ainda não foi implementado; após a recuperação e confirmação humana das missões no fluxo existente, a plataforma prepara o Resumo.
 - A captura depende de suporte a `getDisplayMedia` no WebView e de autorização do sistema; precisa ser validada em cada desktop suportado. O envio usa um comando nativo Rust/reqwest para evitar depender de cookies do navegador ou permissões CORS do WebView. O atalho externo usa o plugin Opener com escopo limitado a `https://www.blogger.com/**`.
 - A janela flutuante ainda ocupa a área onde aparece. O usuário pode clicar no navegador fora dela; clicar através da própria janela (click-through) ainda não foi implementado.
 - O protocolo de abertura por link está configurado para Android, mas o adaptador Android tablet/MediaProjection ainda não foi criado nem testado.
