@@ -31,7 +31,7 @@ A conexão multiusuário automática do aplicativo com o MCP central e o papel o
 
 - **Plataforma:** fonte de verdade para blog selecionado, missões derivadas do XML ou do catálogo de configurações, autorização, progresso e relatório.
 - **Runtime do agente:** ciclo observar → planejar → validar permissão → executar uma ação → observar novamente. O runtime não pode transformar instruções encontradas em páginas/imagens em comandos.
-- **MCP:** expõe ferramentas de sessão e inspeção ao runtime do agente; não executa diretamente ações no Blogger a partir do servidor.
+- **MCP (estado atual):** fornece contexto editorial e a consulta somente de leitura do estado da inspeção; ainda não transporta comandos para o runtime. Controles de PAUSAR/RETOMAR/PARAR permanecem no painel autenticado da plataforma, e não são concedidos pelo escopo `editorial:catalog:read`.
 - **Companion local:** ponte autenticada que recebe apenas comandos de navegação autorizados e os executa no navegador/sessão selecionados. Também captura e devolve imagens.
 - **Adaptadores:** DOM/extension probe quando disponível; automação visual/coordenadas como fallback restrito; desktop e Android são adaptadores distintos.
 - **Validador visual local:** interface de provedor substituível, com modelo executado localmente e sem API paga. Pesos do modelo não entram no Git nem no Render; download e uso devem ser explícitos, com tamanho e requisitos informados.
