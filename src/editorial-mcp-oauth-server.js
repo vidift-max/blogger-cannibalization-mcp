@@ -248,23 +248,31 @@ function createSelectedBlogServer(auth) {
   async function setSelectedBlogLayoutInspectionControl(state) {
     requireScope(auth,'editorial:layout:control');
     await loadSelectedBlog(auth);
-    const saved = await dbQuery(
-      `INSERT INTO guided_layout_capture_companion_controls
-         (user_id,blog_id,capture_run_id,state,revision,updated_at)
-       SELECT r.user_id,r.blog_id,r.id,$3,1,now()
-       FROM guided_layout_capture_runs r
-       JOIN editorial_selected_blogs selected
-         ON selected.user_id=r.user_id AND selected.blog_id=r.blog_id
-       WHERE r.user_id=$1 AND r.blog_id=$2 AND r.status='active'
-       ORDER BY r.created_at DESC LIMIT 1
-       ON CONFLICT (user_id,blog_id,capture_run_id)
-       DO UPDATE SET state=EXCLUDED.state,
-         revision=guided_layout_capture_companion_controls.revision+1,
-         updated_at=now()
-       WHERE guided_layout_capture_companion_controls.state <> 'stopped'
-       RETURNING capture_run_id,state,revision,updated_at`,
-      [auth.userId,auth.blogId,state]
-    );
+    let saved;
+    try {
+      saved = await dbQuery(
+        `INSERT INTO guided_layout_capture_companion_controls
+           (user_id,blog_id,capture_run_id,state,revision,updated_at)
+         SELECT r.user_id,r.blog_id,r.id,$3,1,now()
+         FROM guided_layout_capture_runs r
+         JOIN editorial_selected_blogs selected
+           ON selected.user_id=r.user_id AND selected.blog_id=r.blog_id
+         WHERE r.user_id=$1 AND r.blog_id=$2 AND r.status='active'
+         ORDER BY r.created_at DESC LIMIT 1
+         ON CONFLICT (user_id,blog_id,capture_run_id)
+         DO UPDATE SET state=EXCLUDED.state,
+           revision=guided_layout_capture_companion_controls.revision+1,
+           updated_at=now()
+         WHERE guided_layout_capture_companion_controls.state <> 'stopped'
+         RETURNING capture_run_id,state,revision,updated_at`,
+        [auth.userId,auth.blogId,state]
+      );
+    } catch(error) {
+      if(error?.code==='42P01') {
+        return {available:false,reason:'layout_companion_schema_pending',read_only_blogger:true};
+      }
+      throw error;
+    }
     if(!saved.rowCount) {
       return {available:false,reason:'no_active_run_or_control_already_stopped',read_only_blogger:true};
     }
