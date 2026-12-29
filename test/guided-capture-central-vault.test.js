@@ -96,3 +96,10 @@ test('guided capture reports whether restored progress came from this browser or
   assert.match(capture, /Progresso recuperado deste navegador/);
   assert.match(capture, /Arquivo do tema analisado:[\s\S]*recoveryNote/);
 });
+
+
+test('guided captures have no six-image per-mission ceiling; only the general blog storage quota bounds order', () => {
+  assert.match(routes, /CAPTURE_MAX_PER_BLOG = 100/);
+  assert.match(routes, /order > CAPTURE_MAX_PER_BLOG/);
+  assert.doesNotMatch(routes, /order > 6/);
+});
