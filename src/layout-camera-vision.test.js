@@ -17,7 +17,9 @@ const passedResult = {
   passed: true,
   coverageComplete: true,
   readable: true,
+  needsAttention: false,
   summary: 'Área inteira e legível.',
+  findings: [],
   missingAreas: [],
   captureAssessment: [
     { index: 1, usable: true, issue: '' },
@@ -154,3 +156,48 @@ test('invalid image inputs and oversized capture payloads are rejected before th
   );
   assert.equal(called, false);
 });
+
+
+test('vision findings must cite real capture indices and remain recommendations for human approval', async () => {
+  const withFinding = {
+    ...passedResult,
+    needsAttention: true,
+    findings: [{
+      title: 'Gadget de navegação fora de alinhamento',
+      recommendation: 'Reorganizar a posição após conferir a dependência do tema.',
+      reason: 'A imagem mostra o menu deslocado em relação ao cabeçalho.',
+      action: 'reorder',
+      severity: 'medium',
+      evidenceIndices: [1]
+    }]
+  };
+  const result = await validateLayoutMissionCaptures({
+    mission,
+    captures,
+    apiKey: 'test-secret',
+    fetchImpl: async () => response({
+      status: 'completed',
+      output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(withFinding) }] }]
+    })
+  });
+  assert.equal(result.passed, true);
+  assert.equal(result.needsAttention, true);
+  assert.equal(result.findings[0].evidenceIndices[0], 1);
+  const invalid = {
+    ...withFinding,
+    findings: [{ ...withFinding.findings[0], evidenceIndices: [3] }]
+  };
+  await assert.rejects(
+    validateLayoutMissionCaptures({
+      mission,
+      captures,
+      apiKey: 'test-secret',
+      fetchImpl: async () => response({
+        status: 'completed',
+        output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(invalid) }] }]
+      })
+    }),
+    /layout_vision_finding_invalid/
+  );
+});
+
