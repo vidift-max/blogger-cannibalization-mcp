@@ -60,28 +60,6 @@ test('migrations 041-043 isolate capture runs, remove the six-image ceiling and 
     await client.query(uncappedMigration);
     await client.query(companionTokenMigration);
 
-    const seventhCapture = await client.query(
-      `INSERT INTO guided_layout_captures
-       (id,user_id,blog_id,mission_id,capture_order,sha256,architecture_fingerprint,capture_run_id)
-       VALUES ($1,7,12,'header',7,$2,$3,$4) RETURNING capture_order`,
-      [randomUUID(), '9'.repeat(64), fingerprintA, runA]
-    );
-    assert.equal(seventhCapture.rows[0].capture_order, 7);
-    const tokenHash = 'c'.repeat(64);
-    await client.query(
-      `INSERT INTO guided_layout_capture_companion_tokens
-       (token_hash,user_id,blog_id,capture_run_id,architecture_fingerprint,expires_at)
-       VALUES ($1,7,12,$2,$3,now()+interval '15 minutes')`,
-      [tokenHash, runA, fingerprintA]
-    );
-    const tokenRow = await client.query(
-      'SELECT token_hash,blog_id,capture_run_id FROM guided_layout_capture_companion_tokens WHERE token_hash=$1',
-      [tokenHash]
-    );
-    assert.equal(tokenRow.rowCount, 1);
-    assert.equal(tokenRow.rows[0].blog_id, 12);
-    assert.equal(tokenRow.rows[0].capture_run_id, runA);
-
     const legacy = await client.query('SELECT count(*)::int AS n FROM guided_layout_captures WHERE capture_run_id IS NULL');
     assert.equal(legacy.rows[0].n, 1);
     await assert.rejects(
@@ -108,6 +86,28 @@ test('migrations 041-043 isolate capture runs, remove the six-image ceiling and 
        VALUES ($1,7,12,$2,$3),($4,7,12,$5,$6),($7,8,22,$2,$8)`,
       [runA, fingerprintA, sourceRunA, runB, fingerprintB, sourceRunB, otherRun, randomUUID()]
     );
+    const seventhCapture = await client.query(
+      `INSERT INTO guided_layout_captures
+       (id,user_id,blog_id,mission_id,capture_order,sha256,architecture_fingerprint,capture_run_id)
+       VALUES ($1,7,12,'header',7,$2,$3,$4) RETURNING capture_order`,
+      [randomUUID(), '9'.repeat(64), fingerprintA, runA]
+    );
+    assert.equal(seventhCapture.rows[0].capture_order, 7);
+    const tokenHash = 'c'.repeat(64);
+    await client.query(
+      `INSERT INTO guided_layout_capture_companion_tokens
+       (token_hash,user_id,blog_id,capture_run_id,architecture_fingerprint,expires_at)
+       VALUES ($1,7,12,$2,$3,now()+interval '15 minutes')`,
+      [tokenHash, runA, fingerprintA]
+    );
+    const tokenRow = await client.query(
+      'SELECT token_hash,blog_id,capture_run_id FROM guided_layout_capture_companion_tokens WHERE token_hash=$1',
+      [tokenHash]
+    );
+    assert.equal(tokenRow.rowCount, 1);
+    assert.equal(tokenRow.rows[0].blog_id, 12);
+    assert.equal(tokenRow.rows[0].capture_run_id, runA);
+
     await client.query(
       `INSERT INTO guided_layout_captures
        (id,user_id,blog_id,mission_id,capture_order,sha256,architecture_fingerprint,capture_run_id)
