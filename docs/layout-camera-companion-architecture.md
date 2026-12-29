@@ -60,7 +60,7 @@ Use a Tauri 2 application shell as the candidate shared UI/runtime, with platfor
 
 Validation must fail closed. A successful image upload, non-empty file, or user checkbox alone is not proof that a Gadget was fully captured. Until an authorized vision provider is configured and tested, semantic coverage validation remains unavailable; technical checks must be labelled as technical checks and the app must not claim AI visual approval.
 
-The first implementation of this state machine is in src/layout-camera-session.js, with tests in test/layout-camera-session.test.js.
+The first implementation of this state machine is in src/layout-camera-session.js. The OpenAI Responses API adapter is in src/layout-camera-vision.js and uses strict JSON Schema output. It sends the full mission image set as WebP data URLs, requires a per-image assessment, caches a mission result until new evidence is uploaded, and fails closed on provider errors, refusals, incomplete responses, unreadable images, or missing coverage. The adapter requires OPENAI_API_KEY; LAYOUT_CAMERA_VISION_MODEL can override its default model. Migration 045 stores private per-mission validation results. API calls can incur usage charges, and screenshots are transmitted to OpenAI for analysis only after the user confirms the mission and the provider key is configured. Tests use mocked HTTP responses and do not make paid API calls.
 
 ## Release gates
 
@@ -70,6 +70,8 @@ The first implementation of this state machine is in src/layout-camera-session.j
 - Verify the overlay does not block browser interaction and does not appear in saved screenshots unless intentionally requested.
 - Verify close-X recovery, session resume, duplicate handling, upload integrity, and idempotent return to the platform.
 - Verify the platform opens the third-window report with the correct images attached to the corresponding findings.
+- Apply migrations 042, 043, 044 and 045 only through the separately approved production migration process; never run them as part of this PR.
+- Configure OPENAI_API_KEY and verify provider billing/usage with explicit user approval before enabling live visual analysis.
 - Automatic Gadget interaction stays disabled until DOM selectors, state changes, safe stop behavior, and capture sequencing are tested against a real Blogger test blog.
 - No production deployment, Blogger write, database migration, or merge is part of this branch.
 
