@@ -1,6 +1,7 @@
 import './style.css';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { openUrl } from '@tauri-apps/plugin-opener';
+import { invoke } from '@tauri-apps/api/core';
 import {
   createLayoutCameraSession,
   addLayoutMissionCapture,
@@ -19,6 +20,7 @@ const HANDOFF_KEY = 'blogger-layout-camera-handoff-v1';
 let session = restoreSession();
 let handoff = restoreHandoff();
 let handoffReady = Boolean(handoff && session.missions?.[0]?.id !== 'waiting-for-platform');
+let uploadToken = '';
 let stream = null;
 let zoom = 1;
 let captures = [];
@@ -75,7 +77,7 @@ function applyHandoffUrl(rawUrl) {
   if (parsedUrl.protocol !== 'blogger-layout-camera:' || parsedUrl.hostname !== 'start') return false;
   try {
     const payload = decodeHandoffPayload(parsedUrl.searchParams.get('payload') || '');
-    if (payload?.version !== 1 || !/^[0-9a-f-]{36}$/i.test(String(payload.sessionId)) ||
+    if (payload?.version !== 1 || !/^[A-Za-z0-9_-]{40,64}$/.test(String(payload.uploadToken || '')) || !/^[0-9a-f-]{36}$/i.test(String(payload.sessionId)) ||
         !/^[1-9]\d*$/.test(String(payload.blogId)) ||
         !/^[a-f0-9]{64}$/.test(String(payload.architectureFingerprint)) ||
         !Array.isArray(payload.missions) || payload.missions.length < 1 || payload.missions.length > 30) {
@@ -103,6 +105,7 @@ function applyHandoffUrl(rawUrl) {
       session = { ...session, missions: session.missions.map((item, index) => ({ ...item, title: safeMissions[index].title, instruction: safeMissions[index].instruction })) };
     }
     handoff = nextHandoff;
+    uploadToken = String(payload.uploadToken);
     handoffReady = true;
     localStorage.setItem(HANDOFF_KEY, JSON.stringify(handoff));
     persistSession();
@@ -164,6 +167,78 @@ async function persistImage(captureId, blob, metadata) {
     transaction.onerror = () => reject(transaction.error);
     transaction.onabort = () => reject(transaction.error);
   });
+}
+
+async function readImageRecord(captureId) {
+  const db = await openDatabase();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(STORE_NAME, 'readonly');
+    const request = transaction.objectStore(STORE_NAME).get(captureId);
+    request.onsuccess = () => resolve(request.result || null);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function markImageUploaded(captureId, remoteCaptureId) {
+  const db = await openDatabase();
+  await new Promise((resolve, reject) => {
+    const transaction = db.transaction(STORE_NAME, 'readwrite');
+    const store = transaction.objectStore(STORE_NAME);
+    const request = store.get(captureId);
+    request.onsuccess = () => {
+      const record = request.result;
+      if (!record) return reject(new Error('A imagem local não foi encontrada depois do envio.'));
+      record.metadata = { ...record.metadata, serverCaptureId: String(remoteCaptureId), uploadedAt: new Date().toISOString() };
+      store.put(record);
+    };
+    request.onerror = () => reject(request.error);
+    transaction.oncomplete = resolve;
+    transaction.onerror = () => reject(transaction.error);
+    transaction.onabort = () => reject(transaction.error);
+  });
+}
+
+async function blobToBase64(blob) {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
+  }
+  return btoa(binary);
+}
+
+async function uploadMissionCaptures(mission) {
+  if (!uploadToken) {
+    setStatus('As imagens continuam salvas neste dispositivo. Volte à plataforma e toque novamente em “Abrir aplicativo independente” para renovar a autorização temporária antes de enviar.');
+    return false;
+  }
+  let uploaded = 0;
+  for (let index = 0; index < mission.captures.length; index += 1) {
+    const capture = mission.captures[index];
+    const record = await readImageRecord(capture.captureId);
+    if (!record?.blob) throw new Error('Uma captura local não foi encontrada. Nenhuma imagem foi apagada.');
+    if (record.metadata?.serverCaptureId) continue;
+    const imageBase64 = await blobToBase64(record.blob);
+    const response = await invoke('upload_companion_capture', {
+      token: uploadToken,
+      blogId: handoff.blogId,
+      captureRunId: handoff.sessionId,
+      missionId: mission.id,
+      missionTitle: mission.title,
+      order: index + 1,
+      architectureFingerprint: handoff.architectureFingerprint,
+      imageBase64
+    });
+    const remoteId = response?.capture?.id;
+    if (!remoteId) throw new Error('O servidor não confirmou o registro de uma das imagens.');
+    await markImageUploaded(capture.captureId, remoteId);
+    uploaded += 1;
+  }
+  setStatus(uploaded
+    ? uploaded + ' captura(s) enviada(s) à galeria privada da plataforma. As cópias locais foram preservadas.'
+    : 'Todas as capturas desta missão já estavam na galeria privada da plataforma.');
+  return true;
 }
 
 function currentMission() {
@@ -288,11 +363,14 @@ async function openBlogger() {
   }
 }
 
-function confirmArea() {
+async function confirmArea() {
   try {
     session = confirmLayoutMissionCaptures(session, currentMission().id);
     persistSession();
-    setStatus('Capturas confirmadas. A validação visual ainda não está conectada; esta missão permanece aberta e nenhuma próxima etapa será liberada.');
+    setStatus('Capturas confirmadas. Enviando cópias à galeria privada da plataforma…');
+    const mission = currentMission();
+    await uploadMissionCaptures(mission);
+    setStatus('Capturas preservadas e enviadas quando a autorização estava válida. A análise visual ainda não está conectada; esta missão permanece aberta e nenhuma próxima etapa será liberada.');
   } catch (error) {
     setStatus(error.message);
   }
