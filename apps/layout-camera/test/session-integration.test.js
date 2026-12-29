@@ -8,7 +8,8 @@ import {
   applyLayoutMissionValidation,
   reopenLayoutMissionAfterValidationError,
   getLayoutCameraSessionProgress,
-  isValidLayoutCameraSession
+  isValidLayoutCameraSession,
+  recoverOrphanedLayoutCaptures
 } from '../../../src/layout-camera-session.js';
 
 test('companion session accepts complementary captures and never advances on confirmation alone', () => {
@@ -184,4 +185,20 @@ test('restored sessions are validated and malformed state is never accepted as p
   falseApproval.missions[0].userConfirmed = true;
   falseApproval.currentMissionIndex = 1;
   assert.equal(isValidLayoutCameraSession(falseApproval), false);
+});
+
+test('orphaned images are recovered only for the same session and current mission', () => {
+  const session = createLayoutCameraSession([
+    { id: 'layout', title: 'Layout', instruction: 'Capture o Layout.' },
+    { id: 'gadgets', title: 'Gadgets', instruction: 'Capture os Gadgets.' }
+  ], { sessionId: 'recover-session' });
+  const result = recoverOrphanedLayoutCaptures(session, [
+    { captureId: 'lost-1', metadata: { sessionId: 'recover-session', missionId: 'layout', width: 1600, height: 900 } },
+    { captureId: 'wrong-session', metadata: { sessionId: 'another-session', missionId: 'layout' } },
+    { captureId: 'wrong-mission', metadata: { sessionId: 'recover-session', missionId: 'gadgets' } }
+  ]);
+  assert.deepEqual(result.recovered, ['lost-1']);
+  assert.equal(result.session.missions[0].captures.length, 1);
+  assert.equal(result.session.missions[0].captures[0].captureId, 'lost-1');
+  assert.equal(session.missions[0].captures.length, 0);
 });
