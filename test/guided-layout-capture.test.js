@@ -148,10 +148,12 @@ test('reopened sessions do not count progress from a different XML structure', (
   assert.match(capture, /for \(const item of savedCaptures\) if \(item\.digest\) seenDigests\.add/);
 });
 
-test('the independent camera does not approve visual coverage without a real validator', () => {
+test('the independent camera advances only after the server visual validator approves coverage', () => {
   assert.match(companion, /session = confirmLayoutMissionCaptures/);
-  assert.match(companion, /análise visual ainda não está conectada/);
-  assert.doesNotMatch(companion, /applyLayoutMissionValidation/);
+  assert.match(companion, /invoke\('validate_companion_mission'/);
+  assert.match(companion, /applyLayoutMissionValidation\(session, mission\.id/);
+  assert.match(companion, /reopenLayoutMissionAfterValidationError/);
+  assert.match(companion, /closeApp\(\{ automatic: true \}\)/);
   assert.doesNotMatch(companion, /currentMissionIndex\s*\+\+/);
 });
 
