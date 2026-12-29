@@ -195,6 +195,54 @@ function createSelectedBlogServer(auth) {
     return result({ blog:{id:String(blog.id),name:blog.name,url:blog.url},sync_status:blog.sync_status,last_synced_at:blog.synced_at,last_successful_sync_at:blog.last_successful_sync_at,last_sync_error:blog.last_sync_error });
   });
 
+  server.registerTool('get_selected_blog_layout_inspection_status', {
+    title:'Get authorized Layout inspection status',
+    description:'Read-only status for the Layout Camera companion connected to this authorized Blogger. Returns only the latest active capture run and its remote pause/resume/stop state; never returns bearer tokens, mission payloads, screenshots, or Blogger mutation controls.',
+    inputSchema:{}
+  }, async () => {
+    requireScope(auth,'editorial:catalog:read');
+    try {
+      const active=await dbQuery(
+        `SELECT r.id,r.status,r.created_at,r.updated_at,r.completed_at,
+                COALESCE(c.state,'running') AS control_state,
+                COALESCE(c.revision,0) AS control_revision,
+                c.updated_at AS control_updated_at
+         FROM guided_layout_capture_runs r
+         LEFT JOIN guided_layout_capture_companion_controls c
+           ON c.user_id=r.user_id AND c.blog_id=r.blog_id
+          AND c.capture_run_id=r.id
+         WHERE r.user_id=$1 AND r.blog_id=$2 AND r.status='active'
+         ORDER BY r.created_at DESC
+         LIMIT 1`,
+        [auth.userId,auth.blogId]
+      );
+      if(!active.rowCount) {
+        return result({available:true,active:false,blog_id:String(auth.blogId),message:'No active Layout inspection run is connected.'});
+      }
+      const run=active.rows[0];
+      return result({
+        available:true,
+        active:true,
+        blog_id:String(auth.blogId),
+        capture_run_id:run.id,
+        run_status:run.status,
+        control_state:run.control_state,
+        control_revision:Number(run.control_revision),
+        control_updated_at:run.control_updated_at,
+        created_at:run.created_at,
+        updated_at:run.updated_at,
+        completed_at:run.completed_at,
+        read_only:true,
+        note:'This tool reports status only. It cannot start browser actions or change Blogger content.'
+      });
+    } catch(error) {
+      if(error?.code==='42P01') {
+        return result({available:false,active:false,reason:'layout_companion_schema_pending'});
+      }
+      throw error;
+    }
+  });
+
   server.registerTool('get_selected_blog_sync_status', {
     title:'Get authorized Blogger sync status',
     description:'Returns synchronization history for the one Blogger approved for this connection.',
