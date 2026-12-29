@@ -484,7 +484,7 @@ editorialMediaRouter.post('/guided-captures/companion-token', currentUser, requi
   const captureRunId = String(req.body?.captureRunId || '');
   const architectureFingerprint = String(req.body?.architectureFingerprint || '');
   const incomingMissions = req.body?.missions;
-  if (!/^[1-9]\\d*$/.test(blogId) || !UUID_PATTERN.test(captureRunId) ||
+  if (!/^[1-9]\d*$/.test(blogId) || !UUID_PATTERN.test(captureRunId) ||
       !/^[a-f0-9]{64}$/.test(architectureFingerprint) ||
       !Array.isArray(incomingMissions) || !incomingMissions.length) {
     return res.status(400).json({ error: 'guided_capture_companion_request_invalid' });
