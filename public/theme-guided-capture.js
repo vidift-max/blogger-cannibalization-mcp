@@ -622,7 +622,7 @@ function init() {
       document.body.style.overflow = '';
       if (companionLauncher) companionLauncher.hidden = false;
       if (companionButton) companionButton.disabled = false;
-      setStatus('XML analisado: ' + architecture.totalSections + ' seções e ' + architecture.totalWidgets + ' Gadgets. Abra o aplicativo independente para iniciar as capturas.');
+      setStatus('Arquivo do tema analisado: ' + architecture.totalSections + ' seções e ' + architecture.totalWidgets + ' Gadgets. Abra o aplicativo independente para iniciar as capturas.');
       if (missionIndex < missions.length) {
         const recoveryNote = missionIndex > 0
           ? recoveredCentralProgress
