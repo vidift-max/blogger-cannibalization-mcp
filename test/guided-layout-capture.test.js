@@ -422,3 +422,18 @@ test('the retired in-page confirmation cannot persist progress or advance a miss
   assert.match(retiredHandler, /captura nesta página foi desativada/);
   assert.doesNotMatch(retiredHandler, /persistCapture|nextIndex|missionIndex\+\+|finishMissions\(/);
 });
+
+
+test('the platform polls AI validation, imports private captures, and builds the third-window attention summary', () => {
+  assert.match(capture, /validation-status\?blogId=/);
+  assert.match(capture, /startValidationPolling/);
+  assert.match(capture, /finishValidatedMissions/);
+  assert.match(capture, /importLatestCentralCaptures/);
+  assert.match(capture, /finding\.evidenceIndices/);
+  assert.match(capture, /Ação sugerida:/);
+  assert.match(capture, /O que fazer:/);
+  assert.match(capture, /Por quê:/);
+  assert.match(capture, /O resumo mostra somente os pontos que merecem atenção/);
+  assert.doesNotMatch(capture, /Todas as missões foram confirmadas\. Em cada ponto/);
+});
+
