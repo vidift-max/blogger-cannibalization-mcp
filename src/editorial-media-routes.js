@@ -152,13 +152,21 @@ async function authenticateGuidedCaptureToken(req, res, next) {
   if (!match) return res.status(401).json({ error: 'guided_capture_companion_token_required' });
   try {
     const grant = await pool.query(
-      `SELECT user_id,blog_id,capture_run_id,architecture_fingerprint,mission_payload
-       FROM guided_layout_capture_companion_tokens
-       WHERE token_hash=$1 AND revoked_at IS NULL AND expires_at>now()
+      `SELECT grant_row.user_id,grant_row.blog_id,grant_row.capture_run_id,
+              grant_row.architecture_fingerprint,grant_row.mission_payload,
+              COALESCE(control.state,'running') AS control_state
+       FROM guided_layout_capture_companion_tokens grant_row
+       LEFT JOIN guided_layout_capture_companion_controls control
+         ON control.user_id=grant_row.user_id AND control.blog_id=grant_row.blog_id
+        AND control.capture_run_id=grant_row.capture_run_id
+       WHERE grant_row.token_hash=$1 AND grant_row.revoked_at IS NULL AND grant_row.expires_at>now()
        LIMIT 1`,
       [hashSession(match[1])]
     );
     if (!grant.rowCount) return res.status(401).json({ error: 'guided_capture_companion_token_invalid_or_expired' });
+    if (grant.rows[0].control_state === 'stopped' && req.path !== '/guided-captures/companion-control') {
+      return res.status(403).json({ error: 'guided_capture_companion_stopped' });
+    }
     req.user = { id: grant.rows[0].user_id };
     req.captureCompanionGrant = grant.rows[0];
     return next();
@@ -649,13 +657,7 @@ editorialMediaRouter.post('/guided-captures/companion-control', currentUser, req
       [req.user.id, blogId, runId, state]
     );
     if (!saved.rowCount) return res.status(409).json({ error: 'guided_capture_control_already_stopped' });
-    if (action === 'stop') {
-      await pool.query(
-        `UPDATE guided_layout_capture_companion_tokens SET revoked_at=now()
-         WHERE user_id=$1 AND blog_id=$2 AND capture_run_id=$3 AND revoked_at IS NULL`,
-        [req.user.id, blogId, runId]
-      );
-    }
+    // Keep the narrow token valid only for polling the terminal stop state; all other companion routes are blocked by the auth middleware.
     return res.json({ ok: true, ...saved.rows[0] });
   } catch (error) {
     if (error?.code === '42P01') return res.status(503).json({ error: 'guided_capture_control_schema_pending' });
