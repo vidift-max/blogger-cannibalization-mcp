@@ -656,6 +656,47 @@ editorialMediaRouter.post('/guided-captures/companion-validation', authenticateG
   }
 });
 
+editorialMediaRouter.get('/guided-captures/validation-status', currentUser, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, private');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  const blogId = String(req.query.blogId || '');
+  const runId = String(req.query.captureRunId || '');
+  if (!/^[1-9]\\d*$/.test(blogId) || !UUID_PATTERN.test(runId)) {
+    return res.status(400).json({ error: 'guided_capture_run_required' });
+  }
+  try {
+    if (!await selectedCaptureBlog(req.user.id, blogId)) {
+      return res.status(404).json({ error: 'editorial_media_blog_not_selected' });
+    }
+    const run = await pool.query(
+      `SELECT status,architecture_fingerprint,completed_at
+       FROM guided_layout_capture_runs
+       WHERE id=$1 AND user_id=$2 AND blog_id=$3 LIMIT 1`,
+      [runId, req.user.id, blogId]
+    );
+    if (!run.rowCount) return res.status(404).json({ error: 'guided_capture_run_not_found' });
+    const validations = await pool.query(
+      `SELECT mission_id,status,result,validated_at
+       FROM guided_layout_capture_mission_validations
+       WHERE user_id=$1 AND blog_id=$2 AND capture_run_id=$3
+       ORDER BY validated_at ASC`,
+      [req.user.id, blogId, runId]
+    );
+    return res.json({
+      captureRunId: runId,
+      status: run.rows[0].status,
+      completed: run.rows[0].status === 'completed',
+      architectureFingerprint: run.rows[0].architecture_fingerprint,
+      completedAt: run.rows[0].completed_at,
+      validations: validations.rows
+    });
+  } catch (error) {
+    if (error?.code === '42P01') return res.status(503).json({ error: 'guided_capture_validation_schema_pending' });
+    console.error('[guided-capture-validation-status]', error?.code || 'status_failed');
+    return res.status(503).json({ error: 'guided_capture_validation_status_failed' });
+  }
+});
+
 editorialMediaRouter.post('/guided-captures', authenticateGuidedCaptureUpload, parseMediaUpload, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store, private');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
