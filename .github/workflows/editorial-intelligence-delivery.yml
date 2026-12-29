@@ -17,6 +17,8 @@ on:
       - "public/editorial-create.*"
       - "db/migrations/047_editorial_intelligence_knowledge.sql"
       - "test/editorial-intelligence*.test.js"
+      - "test/editorial-center-scope.test.js"
+      - "test/editorial-create-chatgpt-ui.test.js"
       - "test/editorial-script-inventory.test.js"
       - "test/editorial-mcp-oauth-*.test.js"
       - "package.json"
