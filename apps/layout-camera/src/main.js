@@ -159,8 +159,10 @@ async function applyHandoffUrl(rawUrl) {
       return false;
     }
     updateMissionUI();
+    introScreen.hidden = true;
+    cameraScreen.hidden = false;
     void recoverSavedCaptures();
-    setStatus('Missões reais recebidas e salvas. Controle remoto conectado; confira a primeira orientação e prossiga.');
+    setStatus('Agente ativado: missões recebidas. Siga a primeira orientação; toque em “Abrir câmera” para autorizar o compartilhamento de tela.');
     void pollRemoteControl();
     $('next-intro').disabled = false;
     return true;
