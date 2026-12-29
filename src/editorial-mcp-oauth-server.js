@@ -318,18 +318,21 @@ function createSelectedBlogServer(auth) {
       ga4={available:false,reason:'ga4_report_request_failed',documents:[]};
     }
     const metricsAvailable=searchConsole.available===true||ga4.available===true;
+    const metricsFreshForDecision=searchConsole.available===true||(ga4.available===true&&ga4.stale!==true);
     return result({
       available:metricsAvailable,
       blog:{name:blog.name,url:blog.url},
       refreshed_at:refreshedAt,
       freshness,
       sync_complete:syncComplete,
-      editorial_decision_safe:metricsAvailable&&freshness.status==='fresh'&&syncComplete,
+      editorial_decision_safe:metricsFreshForDecision&&freshness.status==='fresh'&&syncComplete,
       warning:!metricsAvailable
         ? 'Search Console e GA4 não forneceram métricas disponíveis. Não invente visualizações nem crescimento.'
-        : freshness.status==='fresh'&&syncComplete
-          ? 'Compare períodos equivalentes e interprete amostras pequenas com cautela. Cliques do Google e visualizações GA4 são métricas diferentes.'
-          : 'O catálogo do Blogger está desatualizado ou a sincronização está incompleta. Use as métricas apenas como observação, não como base para criar novas URLs.',
+        : !metricsFreshForDecision
+          ? 'O cache de GA4 está desatualizado e Search Console não está disponível. Atualize as métricas antes de decidir novas pautas.'
+          : freshness.status==='fresh'&&syncComplete
+            ? 'Compare períodos equivalentes e interprete amostras pequenas com cautela. Cliques do Google e visualizações GA4 são métricas diferentes.'
+            : 'O catálogo do Blogger está desatualizado ou a sincronização está incompleta. Use as métricas apenas como observação, não como base para criar novas URLs.',
       search_console:searchConsole,
       ga4,
       catalog_documents:corpus.length
