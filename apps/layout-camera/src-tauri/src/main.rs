@@ -35,7 +35,6 @@ async fn upload_companion_capture(
         || mission_title.trim().is_empty()
         || mission_title.len() > 180
         || order == 0
-        || order > 100
     {
         return Err("Os dados da missão não passaram pela validação local.".into());
     }
