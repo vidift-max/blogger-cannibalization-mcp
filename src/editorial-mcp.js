@@ -14,7 +14,9 @@ import {
   syncFreshness,
   editorialUseWarning
 } from './editorial-mcp-auth.js';
-import { refreshBloggerCatalog } from './routes.js';
+import { refreshBloggerCatalog, authForUser } from './routes.js';
+import { google } from 'googleapis';
+import { buildSearchPerformanceRanges, compareSearchAnalyticsRows } from './editorial-performance.js';
 
 const MAX_RESULTS = 20;
 const EXPECTED_EDITORIAL_BLOGS = 9;
@@ -182,6 +184,80 @@ function getDocument(corpus, type, id) {
   return corpus.find(item =>
     item.document_type === type && String(item.id) === String(id)
   );
+}
+
+function normalizedHost(value) {
+  return String(value || '').toLowerCase().replace(/^www\\./, '').replace(/\\.$/, '');
+}
+
+function searchConsolePropertyMatches(siteUrl, host) {
+  if (String(siteUrl || '').startsWith('sc-domain:')) {
+    return normalizedHost(String(siteUrl).slice('sc-domain:'.length)) === host;
+  }
+  try {
+    return normalizedHost(new URL(siteUrl).hostname) === host;
+  } catch {
+    return false;
+  }
+}
+
+async function loadSearchConsolePerformance(userId, blog, days) {
+  const token = await dbQuery('SELECT scopes FROM oauth_tokens WHERE user_id=$1', [userId]);
+  const scopes = token.rows[0]?.scopes || [];
+  const readScopes = [
+    'https://www.googleapis.com/auth/webmasters.readonly',
+    'https://www.googleapis.com/auth/webmasters'
+  ];
+  if (!readScopes.some(scope => scopes.includes(scope))) {
+    return { available: false, reason: 'search_console_read_scope_missing' };
+  }
+
+  const host = normalizedHost(new URL(blog.url).hostname);
+  const auth = await authForUser(userId);
+  const api = google.searchconsole({ version: 'v1', auth });
+  const sitesResponse = await api.sites.list();
+  const sites = sitesResponse.data.siteEntry || [];
+  const property = sites.find(site => searchConsolePropertyMatches(site.siteUrl, host));
+  if (!property) return { available: false, reason: 'search_console_property_not_found' };
+
+  const ranges = buildSearchPerformanceRanges(days);
+  const fetchRows = async (range, dimension) => {
+    const response = await api.searchanalytics.query({
+      siteUrl: property.siteUrl,
+      requestBody: {
+        startDate: range.startDate,
+        endDate: range.endDate,
+        dimensions: [dimension],
+        rowLimit: 250,
+        type: 'web'
+      }
+    });
+    return response.data.rows || [];
+  };
+  const [currentPages, previousPages, currentQueries, previousQueries] = await Promise.all([
+    fetchRows(ranges.current, 'page'),
+    fetchRows(ranges.previous, 'page'),
+    fetchRows(ranges.current, 'query'),
+    fetchRows(ranges.previous, 'query')
+  ]);
+  const pages = compareSearchAnalyticsRows(currentPages, previousPages)
+    .filter(row => {
+      try { return normalizedHost(new URL(row.key).hostname) === host; } catch { return false; }
+    }).slice(0, 30);
+  const queries = compareSearchAnalyticsRows(currentQueries, previousQueries).slice(0, 30);
+  return {
+    available: true,
+    property: property.siteUrl,
+    ranges,
+    pages,
+    queries,
+    metric_definition: {
+      clicks: 'Google Search clicks, not page views.',
+      impressions: 'Times the result was shown in Google Search.',
+      ctr: 'Clicks divided by impressions.',
+      position: 'Average Google Search position; a lower number is better.'
+    }
+  };
 }
 
 function createServer() {
@@ -390,6 +466,59 @@ function createServer() {
       selected_blog: blogs[0] ? { id: String(blogs[0].id), name: blogs[0].name, url: blogs[0].url } : null,
       warning: syncMatchesCatalog(sync, blogs, blog_id) ? editorialUseWarning(freshness.status) : 'Selected Blogger catalog sync is incomplete. Do not start external news research.',
       brief: buildEditorialBrief({ corpus, query: queryText, sourceTitle: title || '', limit: 12 })
+    });
+  });
+
+  server.registerTool('get_blog_search_performance', {
+    title: 'Analyze the selected blog growth in Google Search',
+    description: 'Reads Search Console clicks, impressions, CTR and average position for the currently selected blog. Compares the latest complete period with the immediately preceding period. These are Google Search metrics, not Analytics page views. Never use another tenant or another selected blog.',
+    inputSchema: {
+      days: z.number().int().min(7).max(90).optional()
+    }
+  }, async ({ days }) => {
+    const userId = editorialMcpUserId();
+    const { blogs, corpus, refreshed_at, sync } = await refreshAndLoadCorpus(userId);
+    const blog = blogs[0];
+    if (!blog) return result({ available: false, reason: 'selected_blog_not_found' });
+    const freshness = corpusFreshness(blogs);
+    const syncComplete = syncMatchesCatalog(sync, blogs, blog.id);
+    let performance;
+    try {
+      performance = await loadSearchConsolePerformance(userId, blog, days || 28);
+    } catch (error) {
+      const reason = error?.code === 'SEARCH_CONSOLE_SCOPE_REQUIRED'
+        ? 'search_console_read_scope_missing'
+        : String(error?.code || 'search_console_request_failed').slice(0, 120);
+      return result({
+        available: false,
+        reason,
+        selected_blog: { id: String(blog.id), name: blog.name, url: blog.url },
+        freshness,
+        editorial_decision_safe: false,
+        warning: 'Não foi possível confirmar os dados de desempenho do Google Search. Não invente visualizações nem crescimento.'
+      });
+    }
+    if (!performance.available) {
+      return result({
+        ...performance,
+        selected_blog: { id: String(blog.id), name: blog.name, url: blog.url },
+        freshness,
+        editorial_decision_safe: false
+      });
+    }
+    return result({
+      available: true,
+      source: 'Google Search Console',
+      selected_blog: { id: String(blog.id), name: blog.name, url: blog.url },
+      refreshed_at,
+      freshness,
+      sync_complete: syncComplete,
+      editorial_decision_safe: freshness.status === 'fresh' && syncComplete,
+      warning: freshness.status === 'fresh' && syncComplete
+        ? 'Compare os períodos e interprete páginas com pouca amostra com cautela.'
+        : 'O catálogo do Blogger está desatualizado ou a sincronização está incompleta. Use as métricas como observação, não como base para criar novas URLs.',
+      ...performance,
+      catalog_documents: corpus.length
     });
   });
 
