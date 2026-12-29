@@ -55,3 +55,68 @@ test('pause and stop are always represented as explicit control commands', () =>
 test('unknown command types fail closed', () => {
   assert.equal(validateInspectionCommand({ type: 'execute_script', source: 'alert(1)' }, active).reason, 'command_not_allowed');
 });
+
+
+test('inspection runtime executes one validated command per step and records order', async () => {
+  const { createInspectionAgentRuntime } = await import('../src/agent-command-policy.js');
+  const events = [];
+  const runtime = createInspectionAgentRuntime({
+    getContext: async () => active,
+    observe: async () => { events.push('observe'); return { page: 'layout' }; },
+    plan: async snapshot => { events.push('plan'); assert.equal(snapshot.page, 'layout'); return { type: 'scroll', deltaY: 300 }; },
+    execute: async (command, meta) => { events.push('execute'); assert.equal(command.deltaY, 300); return meta.sequence; }
+  });
+  assert.deepEqual(await runtime.step(), { state: 'ready', executed: true, sequence: 1, result: 1 });
+  assert.deepEqual(events, ['observe', 'plan', 'execute']);
+});
+
+test('inspection runtime fails closed on unsafe plans and does not execute them', async () => {
+  const { createInspectionAgentRuntime } = await import('../src/agent-command-policy.js');
+  let executions = 0;
+  const runtime = createInspectionAgentRuntime({
+    getContext: async () => active,
+    observe: async () => ({}),
+    plan: async () => ({ type: 'click', target: { id: 'save-button', source: 'dom', label: 'Salvar' } }),
+    execute: async () => { executions += 1; }
+  });
+  const result = await runtime.step();
+  assert.equal(result.state, 'blocked');
+  assert.equal(result.reason, 'mutation_control_blocked');
+  assert.equal(executions, 0);
+});
+
+test('pause and stop interrupt the inspection runtime and prevent subsequent actions', async () => {
+  const { createInspectionAgentRuntime } = await import('../src/agent-command-policy.js');
+  let executions = 0;
+  const runtime = createInspectionAgentRuntime({
+    getContext: async () => active,
+    observe: async () => ({}),
+    plan: async () => ({ type: 'observe' }),
+    execute: async () => { executions += 1; }
+  });
+  assert.equal(runtime.pause(), 'paused');
+  assert.equal((await runtime.step()).reason, 'runtime_not_running');
+  assert.equal(runtime.resume(), 'ready');
+  assert.equal((await runtime.step()).executed, true);
+  assert.equal(runtime.stop(), 'stopped');
+  assert.equal((await runtime.step()).reason, 'runtime_not_running');
+  assert.equal(executions, 1);
+});
+
+test('inspection runtime does not run concurrent steps', async () => {
+  const { createInspectionAgentRuntime } = await import('../src/agent-command-policy.js');
+  let release;
+  const wait = new Promise(resolve => { release = resolve; });
+  const runtime = createInspectionAgentRuntime({
+    getContext: async () => active,
+    observe: async () => { await wait; return {}; },
+    plan: async () => ({ type: 'observe' }),
+    execute: async () => 'ok'
+  });
+  const first = runtime.step();
+  await Promise.resolve();
+  const second = await runtime.step();
+  assert.equal(second.reason, 'step_already_running');
+  release();
+  assert.equal((await first).executed, true);
+});
