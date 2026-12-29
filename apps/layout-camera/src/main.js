@@ -79,6 +79,7 @@ function applyHandoffUrl(rawUrl) {
     const payload = decodeHandoffPayload(parsedUrl.searchParams.get('payload') || '');
     if (payload?.version !== 1 || !/^[A-Za-z0-9_-]{40,64}$/.test(String(payload.uploadToken || '')) || !/^[0-9a-f-]{36}$/i.test(String(payload.sessionId)) ||
         !/^[1-9]\d*$/.test(String(payload.blogId)) ||
+        !/^[0-9a-f-]{36}$/i.test(String(payload.serverCaptureRunId)) ||
         !/^[a-f0-9]{64}$/.test(String(payload.architectureFingerprint)) ||
         !Array.isArray(payload.missions) || payload.missions.length < 1 || payload.missions.length > 30) {
       throw new Error('Os dados recebidos da plataforma não passaram pela conferência de formato.');
@@ -95,6 +96,7 @@ function applyHandoffUrl(rawUrl) {
       version: 1,
       sessionId: String(payload.sessionId),
       blogId: String(payload.blogId),
+      serverCaptureRunId: String(payload.serverCaptureRunId),
       architectureFingerprint: String(payload.architectureFingerprint),
       missions: safeMissions,
       receivedAt: new Date().toISOString()
@@ -223,7 +225,7 @@ async function uploadMissionCaptures(mission) {
     const response = await invoke('upload_companion_capture', {
       token: uploadToken,
       blogId: handoff.blogId,
-      captureRunId: handoff.sessionId,
+      captureRunId: handoff.serverCaptureRunId,
       missionId: mission.id,
       missionTitle: mission.title,
       order: index + 1,
