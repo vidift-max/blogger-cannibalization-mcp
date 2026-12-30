@@ -403,6 +403,19 @@ function createSelectedBlogServer(auth) {
            FROM editorial_monetization_cohorts
            WHERE status='approved' AND cohort_size>=5
              AND (niche=$1 OR niche='general')
+             AND (
+               SELECT COUNT(DISTINCT observation.blog_id)
+               FROM editorial_monetization_cohort_members member
+               JOIN editorial_monetization_observations observation
+                 ON observation.id=member.observation_id
+               JOIN editorial_monetization_learning_consents consent
+                 ON consent.user_id=observation.user_id
+                AND consent.blog_id=observation.blog_id AND consent.revoked_at IS NULL
+               WHERE member.cohort_id=editorial_monetization_cohorts.id
+                 AND observation.status='approved_for_aggregation'
+                 AND observation.share_anonymized=TRUE
+                 AND observation.consented_at IS NOT NULL
+             )>=5
            ORDER BY updated_at DESC LIMIT 30`,
           [niche]
         );
