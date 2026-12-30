@@ -5,15 +5,16 @@ function validCount(value) {
 }
 
 function clean(value, max = 120) {
-  return String(value ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, max);
+  return String(value ?? '').replace(/[\\u0000-\\u001f\\u007f]/g, '').trim().slice(0, max);
 }
 
 export function buildMonetizationCurationDraft(observations = []) {
   if (!Array.isArray(observations)) throw new Error('observations_must_be_array');
   const groups = new Map();
   for (const item of observations) {
+    // Only records that have passed an independent review may contribute to a draft.
     if (!item ||
-        item.status !== 'pending_review' ||
+        item.status !== 'approved_for_aggregation' ||
         item.share_anonymized !== true ||
         item.consent_active !== true ||
         item.reviewed !== true) continue;
