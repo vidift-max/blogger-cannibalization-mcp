@@ -26,6 +26,8 @@ test('AdSense site and report queries remain bound to the authenticated owner bl
   assert.match(source, /accounts\.reports\.generate/);
   assert.match(source, /const auth=await authForUser\(req\.user\.id\)/);
   assert.match(source, /adsense_assistance_consent_required/);
+  assert.match(source, /AS assistance_active/);
+  assert.match(source, /row\\?\.assistance_active/);
   assert.match(source, /FROM editorial_adsense_assistance_consents/);
   assert.ok(source.includes("router.post('/integrations/google/adsense/authorize'"));
   assert.ok(source.includes("res.redirect('/settings.html?adsense=consent_required')"));
