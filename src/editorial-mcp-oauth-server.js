@@ -716,7 +716,7 @@ function createSelectedBlogServer(auth) {
       niche:z.string().max(120).optional(),
       niche_confidence:z.enum(['high','medium','low','unknown']).optional(),
       approval_state:z.enum(['approved','not_approved','under_review','restricted','unknown']).optional(),
-      ad_serving_state:z.enum(['observed_impressions','code_detected_only','ready_no_activity','not_detected','unknown']).optional(),
+      ad_serving_state:z.enum(['observed_impressions','ad_requests_only','code_detected_only','ready_no_activity','not_detected','unknown']).optional(),
       historical_article_count:z.number().int().min(0).max(100000).optional(),
       approval_date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
       historical_count_evidence:z.string().max(1000).optional(),
