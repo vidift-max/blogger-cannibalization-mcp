@@ -34,6 +34,8 @@ on:
       - "db/migrations/048_adsense_observatory_collective_learning.sql"
       - "test/adsense-observatory*.test.js"
       - "src/editorial-mcp-oauth-routes.js"
+      - "src/editorial-mcp-oauth-server.js"
+      - "test/editorial-mcp-oauth-intelligence-tool.test.js"
       - "public/settings.html"
       - "public/settings.js"
       - "test/editorial-mcp-oauth-settings-ui.test.js"
