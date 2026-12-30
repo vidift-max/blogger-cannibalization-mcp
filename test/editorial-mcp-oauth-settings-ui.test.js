@@ -58,7 +58,7 @@ test('AdSense assistance consent is explicit, per selected blog and separate fro
 
 test('collective monetization learning has a separate optional per-blog consent and revocation UI', () => {
   assert.match(settings,/id="adsenseCollectiveLearningEnabled"/);
-  assert.match(settings,/mínimo de cinco blogs distintos do mesmo nicho/);
+  assert.match(settings,/pelo menos cinco blogs distintos do mesmo nicho/);
   assert.match(script,/adsense\/learning-consent\?blogId=/);
   assert.match(script,/adsense\/learning-consent/);
   assert.match(script,/affected_cohorts_requeued|coortes afetadas foram reavaliadas/);
