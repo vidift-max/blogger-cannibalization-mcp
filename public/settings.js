@@ -514,6 +514,48 @@
   }
 
   if (status) loadMcpStatus();
+  loadAdsenseAssistanceConsent();
+
+  async function loadAdsenseAssistanceConsent() {
+    const toggle = document.getElementById('adsenseAssistanceEnabled');
+    const status = document.getElementById('adsenseAssistanceStatus');
+    if (!toggle || !status) return;
+    try {
+      const data = await mcpRequest('/adsense/assistance-consent');
+      toggle.checked = data.enabled === true;
+      toggle.disabled = !data.blog;
+      status.textContent = data.blog
+        ? 'Blog selecionado: ' + (data.blog.name || data.blog.url || 'blog ativo') + '. ' + (data.enabled ? 'Autorização privada ativa.' : 'Autorização ainda não concedida.')
+        : 'Selecione um blog na plataforma antes de conceder esta autorização.';
+    } catch (error) {
+      toggle.disabled = true;
+      status.textContent = error.message === 'not_authenticated'
+        ? 'Entre na plataforma para configurar esta autorização.'
+        : 'Não foi possível consultar a autorização. Atualize a página e tente novamente.';
+    }
+  }
+  document.getElementById('saveAdsenseAssistance')?.addEventListener('click', async event => {
+    const button = event.currentTarget;
+    const toggle = document.getElementById('adsenseAssistanceEnabled');
+    const status = document.getElementById('adsenseAssistanceStatus');
+    button.disabled = true;
+    try {
+      const data = await mcpRequest('/adsense/assistance-consent', {
+        method: 'POST',
+        body: JSON.stringify({ enabled: toggle.checked })
+      });
+      status.textContent = data.enabled
+        ? 'Autorização privada salva para ' + data.blog_name + '. A conexão da conta AdSense ainda exigirá autorização Google separada.'
+        : 'Autorização revogada para ' + data.blog_name + '.';
+      status.style.color = '#027a48';
+    } catch (error) {
+      status.textContent = 'Não foi possível salvar: ' + error.message;
+      status.style.color = '#b42318';
+    } finally {
+      button.disabled = false;
+    }
+  });
+
   loadMcpSettings();
   loadMcpConnections();
   document.getElementById('saveMcpExternalEnabled')?.addEventListener('click', async event => {
