@@ -11,7 +11,7 @@ test('builds OAuth 2.1 and protected resource discovery for the exact MCP URL', 
   assert.deepEqual(data.authorizationServer.code_challenge_methods_supported,['S256']);
   assert.deepEqual(data.authorizationServer.token_endpoint_auth_methods_supported,['none']);
   assert.ok(data.authorizationServer.scopes_supported.includes('offline_access'));
-  assert.deepEqual(data.protectedResource.scopes_supported, ['editorial:catalog:read', 'editorial:sync:read', 'editorial:performance:read', 'editorial:layout:control']);
+  assert.deepEqual(data.protectedResource.scopes_supported, ['editorial:catalog:read', 'editorial:sync:read', 'editorial:performance:read', 'editorial:monetization:submit', 'editorial:layout:control']);
   assert.ok(!data.protectedResource.scopes_supported.includes('offline_access'));
   assert.equal(data.protectedResource.resource,'https://example.test/mcp');
   assert.deepEqual(data.protectedResource.authorization_servers,['https://example.test']);
