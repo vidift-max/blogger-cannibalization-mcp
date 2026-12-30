@@ -2,6 +2,8 @@ import { isAllowedLayoutUrl } from './core.js';
 
 const inspectButton = document.getElementById('inspect');
 const downloadButton = document.getElementById('download');
+const connectButton = document.getElementById('connect-companion');
+const sendButton = document.getElementById('send-companion');
 const status = document.getElementById('status');
 const output = document.getElementById('output');
 let snapshot = null;
@@ -99,11 +101,100 @@ inspectButton.addEventListener('click', async () => {
     output.textContent = JSON.stringify(snapshot, null, 2);
     output.hidden = false;
     downloadButton.disabled = false;
+    sendButton.disabled = false;
     status.textContent = snapshot.counts.included + ' elementos estruturais/controles registrados localmente. Nenhuma ação foi executada no Blogger.';
   } catch (error) {
     status.textContent = error.message || 'Não foi possível examinar esta aba.';
   } finally {
     inspectButton.disabled = false;
+  }
+});
+
+async function connectToCompanion() {
+  const granted = await chrome.permissions.request({ origins: ['http://127.0.0.1/*'] });
+  if (!granted) throw new Error('A permissão para conectar ao Companion neste dispositivo não foi concedida.');
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  const nonce = btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+  await chrome.storage.session.set({
+    layoutCompanionPairNonce: nonce,
+    layoutCompanionBridgeToken: ''
+  });
+  const deepLink = 'blogger-layout-camera://pair?extensionId=' +
+    encodeURIComponent(chrome.runtime.id) + '&nonce=' + encodeURIComponent(nonce);
+  await chrome.tabs.create({ url: deepLink, active: false });
+  status.textContent = 'Pedido enviado ao Companion. Autorize a extensão na janela do aplicativo; depois toque em “Enviar diagnóstico”.';
+}
+
+async function getCompanionBridgeToken() {
+  const saved = await chrome.storage.session.get([
+    'layoutCompanionPairNonce',
+    'layoutCompanionBridgeToken'
+  ]);
+  if (saved.layoutCompanionBridgeToken) return saved.layoutCompanionBridgeToken;
+  if (!saved.layoutCompanionPairNonce) {
+    throw new Error('Conecte primeiro ao Companion e aprove a solicitação na janela do aplicativo.');
+  }
+  const response = await fetch('http://127.0.0.1:43127/pair', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ nonce: saved.layoutCompanionPairNonce }),
+    credentials: 'omit',
+    cache: 'no-store',
+    redirect: 'error'
+  });
+  if (response.status === 202) {
+    throw new Error('Aguardando sua aprovação na janela do Companion. Autorize a extensão e tente novamente.');
+  }
+  if (!response.ok) throw new Error('O Companion não aceitou o pareamento. Conecte novamente pelo botão.');
+  const result = await response.json();
+  if (typeof result.token !== 'string' || result.token.length < 32) {
+    throw new Error('O Companion devolveu uma autorização local inválida.');
+  }
+  await chrome.storage.session.set({ layoutCompanionBridgeToken: result.token });
+  return result.token;
+}
+
+connectButton.addEventListener('click', async () => {
+  connectButton.disabled = true;
+  try {
+    await connectToCompanion();
+  } catch (error) {
+    status.textContent = error?.message || 'Não foi possível iniciar a conexão local.';
+  } finally {
+    connectButton.disabled = false;
+  }
+});
+
+sendButton.addEventListener('click', async () => {
+  if (!snapshot) return;
+  sendButton.disabled = true;
+  try {
+    const token = await getCompanionBridgeToken();
+    const response = await fetch('http://127.0.0.1:43127/observation', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer ' + token
+      },
+      body: JSON.stringify(snapshot),
+      credentials: 'omit',
+      cache: 'no-store',
+      redirect: 'error'
+    });
+    const result = await response.json().catch(() => ({}));
+    if (response.status === 401 || response.status === 403) {
+      await chrome.storage.session.remove('layoutCompanionBridgeToken');
+      throw new Error('A autorização local expirou ou foi encerrada. Conecte novamente pelo botão.');
+    }
+    if (!response.ok || result.accepted !== true) {
+      throw new Error('O Companion não confirmou o inventário (' + (result.error || response.status) + '). O JSON local continua disponível.');
+    }
+    status.textContent = 'Diagnóstico enviado e aceito pela plataforma (' + result.included + ' elementos). Nenhuma ação foi executada no Blogger.';
+  } catch (error) {
+    status.textContent = error?.message || 'Falha ao enviar. Você ainda pode salvar o JSON como alternativa.';
+  } finally {
+    sendButton.disabled = false;
   }
 });
 
