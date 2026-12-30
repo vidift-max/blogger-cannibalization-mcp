@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const js = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+const rust = readFileSync(new URL('../src-tauri/src/main.rs', import.meta.url), 'utf8');
+
+test('Companion requires explicit extension pairing approval', () => {
+  assert.match(html, /id="extension-pairing"/);
+  assert.match(html, /id="approve-extension"/);
+  assert.match(html, /id="deny-extension"/);
+  assert.match(js, /blogger-layout-camera:' \+?\s*$/m) === false;
+  assert.match(js, /register_companion_extension_pairing/);
+  assert.match(js, /approve_companion_extension_pairing/);
+  assert.match(js, /deny_companion_extension_pairing/);
+  assert.match(js, /set_companion_bridge_context/);
+  assert.match(js, /clear_companion_bridge_context/);
+});
+
+test('local bridge is loopback-only, origin-bound and payload-bounded', () => {
+  assert.match(rust, /127\.0\.0\.1:43127/);
+  assert.match(rust, /chrome-extension:\/\//);
+  assert.match(rust, /Access-Control-Allow-Origin/);
+  assert.match(rust, /COMPANION_LOCAL_BRIDGE_MAX_BYTES: usize = 96 \* 1024/);
+  assert.match(rust, /\/pair/);
+  assert.match(rust, /\/observation/);
+  assert.match(rust, /COMPANION_OBSERVATION_URL/);
+  assert.doesNotMatch(rust, /Access-Control-Allow-Origin", "\*"/);
+});
+
+test('extension pairing does not expose the platform token to the browser extension', () => {
+  assert.match(rust, /fn set_companion_bridge_context/);
+  assert.match(rust, /context\.token/);
+  assert.match(rust, /bearer_auth\(context\.token\)/);
+  assert.match(js, /O token da plataforma continua somente no Companion/);
+});
