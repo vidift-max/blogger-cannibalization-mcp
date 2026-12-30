@@ -59,7 +59,7 @@ import { createBloggerWriteOAuthState, verifyBloggerWriteOAuthState } from './bl
 
 export const router = express.Router();
 router.use('/auto-apply', createAutoApplyQueueRouter({ query, pool, currentUser, requireCsrf }));
-router.use(createAdsenseObservatoryRouter({ query, currentUser, requireCsrf, oauthClient, encryptSecret, decryptSecret, getTokenEncryptionKey, audit }));
+router.use(createAdsenseObservatoryRouter({ query, pool, currentUser, requireCsrf, oauthClient, encryptSecret, decryptSecret, getTokenEncryptionKey, audit }));
 
 const SESSION_MS = 14 * 24 * 60 * 60 * 1000;
 
