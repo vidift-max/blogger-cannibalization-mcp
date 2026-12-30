@@ -51,3 +51,6 @@ jobs:
       - name: Check native Tauri application
         working-directory: .
         run: cargo check --manifest-path apps/layout-camera/src-tauri/Cargo.toml
+      - name: Build native Linux Companion binary
+        working-directory: .
+        run: cargo build --release --manifest-path apps/layout-camera/src-tauri/Cargo.toml
