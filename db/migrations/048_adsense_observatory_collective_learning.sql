@@ -143,3 +143,14 @@ CREATE TABLE IF NOT EXISTS editorial_monetization_learning_consents (
   CONSTRAINT monetization_learning_consent_blog_owner_fk
     FOREIGN KEY (blog_id,user_id) REFERENCES blogs(id,user_id) ON DELETE CASCADE
 );
+
+-- Internal mapping supports consent withdrawal and cohort re-review without exposing identities.
+CREATE TABLE IF NOT EXISTS editorial_monetization_cohort_members (
+  cohort_id UUID NOT NULL REFERENCES editorial_monetization_cohorts(id) ON DELETE CASCADE,
+  observation_id UUID NOT NULL REFERENCES editorial_monetization_observations(id) ON DELETE CASCADE,
+  added_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY(cohort_id,observation_id),
+  UNIQUE(observation_id)
+);
+CREATE INDEX IF NOT EXISTS editorial_monetization_cohort_members_observation_idx
+  ON editorial_monetization_cohort_members(observation_id);
