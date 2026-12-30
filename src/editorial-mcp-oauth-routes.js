@@ -186,7 +186,7 @@ document.getElementById('csrfToken').value=match?decodeURIComponent(match[1]):''
         if (!selected.rowCount) return res.json({ blog: null, enabled: false });
         const row = selected.rows[0];
         return res.json({
-          blog: { name: row.name, url: row.url },
+          blog: { id: String(row.id), name: row.name, url: row.url },
           enabled: Boolean(row.consent_version),
           consent_version: row.consent_version || null,
           granted_at: row.granted_at || null
