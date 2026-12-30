@@ -31,6 +31,20 @@ function verifyState(value, key) {
   return { userId, sessionHash };
 }
 
+export function isPositiveBlogId(value) {
+  return typeof value === 'string' && /^[1-9]\\d*$/.test(value);
+}
+
+export function normalizeAdsenseHost(value) {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  try {
+    const candidate = value.includes('://') ? value : `https://${value}`;
+    return new URL(candidate).hostname.toLowerCase().replace(/^www\\./, '');
+  } catch {
+    return null;
+  }
+}
+
 export async function authForAdsenseUser({userId,query,oauthClient,encryptSecret,decryptSecret}={}) {
     const found = await query(
       `SELECT encrypted_access_token,encrypted_refresh_token,token_expires_at
@@ -94,8 +108,18 @@ export function createAdsenseObservatoryRouter({
   const authForUser = userId => authForAdsenseUser({userId,query,oauthClient,encryptSecret,decryptSecret});
 
 
-  router.post('/integrations/google/adsense/authorize', currentUser, requireCsrf, (req,res,next) => {
+  router.post('/integrations/google/adsense/authorize', currentUser, requireCsrf, async (req,res,next) => {
     try {
+      const consent = await query(
+        `SELECT 1 FROM editorial_selected_blogs s
+         JOIN blogs b ON b.id=s.blog_id AND b.user_id=s.user_id
+         JOIN editorial_adsense_assistance_consents c
+           ON c.user_id=b.user_id AND c.blog_id=b.id AND c.revoked_at IS NULL
+         WHERE s.user_id=$1 LIMIT 1`,
+        [req.user.id]
+      );
+      if (!consent.rowCount)
+        return res.status(403).json({available:false,reason:'adsense_assistance_consent_required'});
       const client = oauthClient();
       const state = createState(req.user.id, req.sessionHash, getTokenEncryptionKey());
       const authorizationUrl = client.generateAuthUrl({
@@ -126,6 +150,15 @@ export function createAdsenseObservatoryRouter({
         [state.sessionHash,state.userId]
       );
       if (!session.rowCount) return res.status(401).send('Sua sessão expirou. Entre novamente e tente autorizar o AdSense.');
+      const consent = await query(
+        `SELECT 1 FROM editorial_selected_blogs s
+         JOIN blogs b ON b.id=s.blog_id AND b.user_id=s.user_id
+         JOIN editorial_adsense_assistance_consents c
+           ON c.user_id=b.user_id AND c.blog_id=b.id AND c.revoked_at IS NULL
+         WHERE s.user_id=$1 LIMIT 1`,
+        [state.userId]
+      );
+      if (!consent.rowCount) return res.redirect('/settings.html?adsense=consent_required');
       if (typeof req.query.error === 'string') return res.redirect('/settings.html?adsense=cancelled');
       if (typeof req.query.code !== 'string') return res.status(400).send('O Google não retornou o código de autorização AdSense.');
       const client = oauthClient();
@@ -226,7 +259,7 @@ export function createAdsenseObservatoryRouter({
         return res.status(403).json({available:false,reason:'adsense_assistance_consent_required'});
       const blog=selected.rows[0];
       let host;
-      try { host=new URL(blog.url).hostname.toLowerCase().replace(/^www\\./,''); }
+      try { host=new URL(blog.url).hostname.toLowerCase().replace(/^www\./,''); }
       catch { return res.status(422).json({available:false,reason:'blog_url_invalid'}); }
       const auth=await authForUser(req.user.id);
       const api=google.adsense({version:'v2',auth});
@@ -247,7 +280,7 @@ export function createAdsenseObservatoryRouter({
             pageToken
           });
           for(const site of response.data.sites||[]) {
-            const siteHost=String(site.domain||'').toLowerCase().replace(/^www\\./,'');
+            const siteHost=String(site.domain||'').toLowerCase().replace(/^www\./,'');
             if(siteHost!==host) continue;
             sites.push({
               account_display_name:account.displayName||null,
@@ -277,9 +310,12 @@ export function createAdsenseObservatoryRouter({
   router.get('/integrations/google/adsense/reports',currentUser,async(req,res,next)=>{
     try {
       const blogId=String(req.query.blogId||'');
-      if(!/^[1-9]\\d*$/.test(blogId))return res.status(400).json({available:false,reason:'valid_blog_id_required'});
+      if(!/^[1-9]\d*$/.test(blogId))return res.status(400).json({available:false,reason:'valid_blog_id_required'});
       const blogResult=await query(
-        'SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2 LIMIT 1',
+        `SELECT b.id,b.name,b.url
+         FROM editorial_selected_blogs s
+         JOIN blogs b ON b.id=s.blog_id AND b.user_id=s.user_id
+         WHERE b.id=$1 AND s.user_id=$2 LIMIT 1`,
         [blogId,req.user.id]
       );
       if(!blogResult.rowCount)return res.status(404).json({available:false,reason:'selected_blog_not_found'});
@@ -292,7 +328,7 @@ export function createAdsenseObservatoryRouter({
       if(!assistanceConsent.rowCount)
         return res.status(403).json({available:false,reason:'adsense_assistance_consent_required'});
       let host;
-      try { host=new URL(blog.url).hostname.toLowerCase().replace(/^www\\./,''); }
+      try { host=new URL(blog.url).hostname.toLowerCase().replace(/^www\./,''); }
       catch { return res.status(422).json({available:false,reason:'blog_url_invalid'}); }
       const auth=await authForUser(req.user.id);
       const api=google.adsense({version:'v2',auth});
@@ -304,7 +340,7 @@ export function createAdsenseObservatoryRouter({
         do {
           const response=await api.accounts.sites.list({parent:account.name,pageSize:100,pageToken});
           for(const site of response.data.sites||[]) {
-            const siteHost=String(site.domain||'').toLowerCase().replace(/^www\\./,'');
+            const siteHost=String(site.domain||'').toLowerCase().replace(/^www\./,'');
             if(siteHost===host)matches.push({account,site});
           }
           pageToken=response.data.nextPageToken||undefined;
@@ -329,7 +365,7 @@ export function createAdsenseObservatoryRouter({
         const end=report.data.endDate;
         const formatDate=value=>{
           if(!value)return null;
-          if(typeof value==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(value))return value;
+          if(typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value))return value;
           if(Number.isInteger(value.year)&&Number.isInteger(value.month)&&Number.isInteger(value.day))
             return String(value.year).padStart(4,'0')+'-'+String(value.month).padStart(2,'0')+'-'+String(value.day).padStart(2,'0');
           return null;
@@ -338,7 +374,7 @@ export function createAdsenseObservatoryRouter({
         reportEndDate=reportEndDate||formatDate(end);
         for(const row of report.data.rows||[]) {
           const cells=row.cells||[];
-          const rowHost=String(cells[0]?.value||'').toLowerCase().replace(/^www\\./,'');
+          const rowHost=String(cells[0]?.value||'').toLowerCase().replace(/^www\./,'');
           if(rowHost!==host)continue;
           totals.impressions+=Number(cells[1]?.value||0)||0;
           totals.ad_requests+=Number(cells[2]?.value||0)||0;
@@ -398,7 +434,7 @@ export function createAdsenseObservatoryRouter({
   router.get('/integrations/google/adsense/learning-consent',currentUser,async(req,res,next)=>{
     try {
       const blogId=String(req.query.blogId||'');
-      if(!/^[1-9]\\d*$/.test(blogId))return res.status(400).json({available:false,reason:'valid_blog_id_required'});
+      if(!/^[1-9]\d*$/.test(blogId))return res.status(400).json({available:false,reason:'valid_blog_id_required'});
       const blog=await query('SELECT id FROM blogs WHERE id=$1 AND user_id=$2 LIMIT 1',[blogId,req.user.id]);
       if(!blog.rowCount)return res.status(404).json({available:false,reason:'selected_blog_not_found'});
       const consent=await query(
@@ -416,7 +452,7 @@ export function createAdsenseObservatoryRouter({
   router.post('/integrations/google/adsense/learning-consent',currentUser,requireCsrf,async(req,res,next)=>{
     const blogId=String(req.body?.blogId||'');
     const enabled=req.body?.enabled;
-    if(!/^[1-9]\\d*$/.test(blogId)||typeof enabled!=='boolean')
+    if(!/^[1-9]\d*$/.test(blogId)||typeof enabled!=='boolean')
       return res.status(400).json({updated:false,reason:'valid_blog_id_and_enabled_required'});
     let client;
     try {
