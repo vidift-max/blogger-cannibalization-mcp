@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { validateInspectionCommand, inspectionCommandLimits } from '../src/agent-command-policy.js';
 
-const active = { sessionActive: true, paused: false, stopped: false, host: 'www.blogger.com', origin: 'https://www.blogger.com', pathname: '/blog/layout/123', userId: 'user-1', blogId: 'blog-1', captureRunId: 'run-1', permissionRevision: '1' };
+const active = { sessionActive: true, paused: false, stopped: false, host: 'www.blogger.com', origin: 'https://www.blogger.com', pathname: '/blog/layout/123', userId: 'user-1', blogId: 'blog-1', captureRunId: 'run-1', permissionRevision: '1', permissions: { observe: true, capture: true, click: true, scroll: true, keypress: true } };
 const domTarget = { id: 'gadget-html1', source: 'dom', label: 'HTML/JavaScript Gadget', role: 'button' };
 
 test('allows bounded observation, capture, Gadget clicks and panel inspection on an authorized Blogger page', () => {
@@ -30,6 +30,31 @@ test('blocks inactive, paused, stopped and out-of-scope sessions/pages', () => {
   assert.equal(validateInspectionCommand({ type: 'capture' }, { ...active, origin: 'https://accounts.google.com' }).reason, 'page_outside_inspection_allowlist');
   assert.equal(validateInspectionCommand({ type: 'capture' }, { ...active, pathname: '/blog/posts/123' }).reason, 'page_outside_inspection_allowlist');
   assert.equal(validateInspectionCommand({ type: 'capture' }, { ...active, pathname: '/blog/settings/basic' }).ok, true);
+});
+
+test('blocks every capability when its explicit session permission is missing or false', () => {
+  const cases = [
+    [{ type: 'observe' }, 'observe'],
+    [{ type: 'capture' }, 'capture'],
+    [{ type: 'click', target: domTarget }, 'click'],
+    [{ type: 'open_panel', target: domTarget }, 'click'],
+    [{ type: 'close_panel', target: domTarget }, 'click'],
+    [{ type: 'scroll', deltaY: 100 }, 'scroll'],
+    [{ type: 'keypress', key: 'PageDown' }, 'keypress']
+  ];
+  for (const [command, permission] of cases) {
+    assert.equal(validateInspectionCommand(command, { ...active, permissions: { ...active.permissions, [permission]: false } }).reason, 'permission_not_granted', permission);
+    const missing = { ...active, permissions: { ...active.permissions } };
+    delete missing.permissions[permission];
+    assert.equal(validateInspectionCommand(command, missing).reason, 'permission_not_granted', permission + ' missing');
+    assert.equal(validateInspectionCommand(command, { ...active, permissions: undefined }).reason, 'permission_not_granted', permission + ' permissions missing');
+  }
+});
+
+test('pause and stop remain available as safety controls without granting browser capabilities', () => {
+  const restricted = { ...active, permissions: {} };
+  assert.equal(validateInspectionCommand({ type: 'pause' }, restricted).ok, true);
+  assert.equal(validateInspectionCommand({ type: 'stop' }, restricted).ok, true);
 });
 
 test('blocks save, publish, delete, remove and other mutation controls', () => {
