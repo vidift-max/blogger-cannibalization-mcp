@@ -545,6 +545,31 @@ fn handle_companion_bridge_request(mut request: tiny_http::Request, inner: &Arc<
         bridge_response(request, 400, r#"{"error":"companion_bridge_observation_invalid"}"#.into(), allowed_origin);
         return;
     }
+
+    // Revalidate the exact pairing and inspection context after reading the
+    // request body. A pairing can be revoked or the handoff replaced while a
+    // request is in flight; a stale snapshot must never forward an observation.
+    let context_is_current = inner.lock().map(|guard| {
+        let same_context = guard.context.as_ref().is_some_and(|current| {
+            current.token == context.token
+                && current.blog_id == context.blog_id
+                && current.capture_run_id == context.capture_run_id
+                && current.architecture_fingerprint == context.architecture_fingerprint
+        });
+        let same_pairing = guard.pairing.as_ref().is_some_and(|current| {
+            current.extension_id == pairing.extension_id
+                && current.nonce == pairing.nonce
+                && current.approved
+                && current.local_token.as_deref() == Some(local_token)
+                && companion_pairing_is_active(current)
+        });
+        same_context && same_pairing
+    }).unwrap_or(false);
+    if !context_is_current {
+        bridge_response(request, 409, r#"{"error":"companion_bridge_session_changed"}"#.into(), allowed_origin);
+        return;
+    }
+
     let client = match reqwest::blocking::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(30))
