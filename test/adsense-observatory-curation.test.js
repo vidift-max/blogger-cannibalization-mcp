@@ -7,7 +7,7 @@ function row(i, overrides = {}) {
     observation_id: 'obs-' + i,
     blog_fingerprint: 'blog-' + i,
     niche: 'finanças',
-    status: 'pending_review',
+    status: 'approved_for_aggregation',
     share_anonymized: true,
     consent_active: true,
     reviewed: true,
@@ -19,7 +19,7 @@ function row(i, overrides = {}) {
   };
 }
 
-test('curation drafts require five distinct, reviewed, consented blogs in the same niche', () => {
+test('curation drafts require five distinct, independently reviewed, consented blogs in the same niche', () => {
   assert.deepEqual(buildMonetizationCurationDraft([row(1),row(2),row(3),row(4)]),[]);
   const drafts=buildMonetizationCurationDraft([row(1),row(2),row(3),row(4),row(5)]);
   assert.equal(drafts.length,1);
@@ -29,13 +29,14 @@ test('curation drafts require five distinct, reviewed, consented blogs in the sa
   assert.equal(drafts[0].cohort.status,'draft');
 });
 
-test('unreviewed, withdrawn, nonconsenting and duplicate blog records are excluded', () => {
+test('pending, unreviewed, withdrawn, nonconsenting and duplicate blog records are excluded', () => {
   const rows=[
     row(1),row(2),row(3),row(4),
-    row(5,{reviewed:false}),
-    row(6,{consent_active:false}),
-    row(7,{status:'withdrawn'}),
-    row(8,{blog_fingerprint:'blog-1'})
+    row(5,{status:'pending_review'}),
+    row(6,{reviewed:false}),
+    row(7,{consent_active:false}),
+    row(8,{status:'withdrawn'}),
+    row(9,{blog_fingerprint:'blog-1'})
   ];
   assert.deepEqual(buildMonetizationCurationDraft(rows),[]);
 });
