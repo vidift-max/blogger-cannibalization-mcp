@@ -122,7 +122,7 @@ async function connectToCompanion() {
   });
   const deepLink = 'blogger-layout-camera://pair?extensionId=' +
     encodeURIComponent(chrome.runtime.id) + '&nonce=' + encodeURIComponent(nonce);
-  await chrome.tabs.create({ url: deepLink, active: false });
+  await chrome.tabs.create({ url: deepLink, active: true });
   status.textContent = 'Pedido enviado ao Companion. Autorize a extensão na janela do aplicativo; depois toque em “Enviar diagnóstico”.';
 }
 
