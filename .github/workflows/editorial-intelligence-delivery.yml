@@ -28,7 +28,16 @@ on:
   pull_request:
     branches:
       - feat/layout-camera-companion-app
+      - feat/editorial-intelligence-delivery-v2
     paths:
+      - "src/adsense-observatory*.js"
+      - "db/migrations/048_adsense_observatory_collective_learning.sql"
+      - "test/adsense-observatory*.test.js"
+      - "src/editorial-mcp-oauth-routes.js"
+      - "public/settings.html"
+      - "public/settings.js"
+      - "test/editorial-mcp-oauth-settings-ui.test.js"
+      - "test/tenant-isolation-postgres.test.js"
       - "src/editorial-intelligence.js"
       - "src/editorial-script-inventory.js"
       - "src/editorial-mcp-oauth-*.js"
