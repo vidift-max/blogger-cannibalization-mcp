@@ -32,14 +32,14 @@ function verifyState(value, key) {
 }
 
 export function isPositiveBlogId(value) {
-  return typeof value === 'string' && /^[1-9]\\d*$/.test(value);
+  return typeof value === 'string' && /^[1-9]\d*$/.test(value);
 }
 
 export function normalizeAdsenseHost(value) {
   if (typeof value !== 'string' || !value.trim()) return null;
   try {
     const candidate = value.includes('://') ? value : `https://${value}`;
-    return new URL(candidate).hostname.toLowerCase().replace(/^www\\./, '');
+    return new URL(candidate).hostname.toLowerCase().replace(/^www\./, '');
   } catch {
     return null;
   }
