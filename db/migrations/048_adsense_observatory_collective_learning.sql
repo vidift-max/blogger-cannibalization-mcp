@@ -131,3 +131,15 @@ CREATE TABLE IF NOT EXISTS editorial_monetization_cohorts (
 
 CREATE INDEX IF NOT EXISTS editorial_monetization_cohorts_delivery_idx
   ON editorial_monetization_cohorts(status,niche,updated_at DESC);
+
+-- Separate opt-in controls whether a private observation may enter the anonymized review queue.
+CREATE TABLE IF NOT EXISTS editorial_monetization_learning_consents (
+  user_id BIGINT NOT NULL REFERENCES app_users(id) ON DELETE CASCADE,
+  blog_id BIGINT NOT NULL,
+  consent_version TEXT NOT NULL,
+  granted_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  revoked_at TIMESTAMPTZ,
+  PRIMARY KEY(user_id,blog_id),
+  CONSTRAINT monetization_learning_consent_blog_owner_fk
+    FOREIGN KEY (blog_id,user_id) REFERENCES blogs(id,user_id) ON DELETE CASCADE
+);
