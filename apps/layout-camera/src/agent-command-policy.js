@@ -35,7 +35,7 @@ function looksLikeMutationTarget(target) {
  */
 export function validateInspectionCommand(command, context = {}) {
   if (!context.sessionActive || context.paused || context.stopped) return reject('session_not_active');
-  if (context.host !== ALLOWED_HOST || !ALLOWED_PATHS.some(pattern => pattern.test(String(context.pathname || '')))) {
+  if (context.host !== ALLOWED_HOST || context.origin !== 'https://www.blogger.com' || !ALLOWED_PATHS.some(pattern => pattern.test(String(context.pathname || '')))) {
     return reject('page_outside_inspection_allowlist');
   }
   if (!command || typeof command !== 'object' || typeof command.type !== 'string') return reject('invalid_command');
@@ -98,6 +98,12 @@ function sessionBinding(context) {
   return binding;
 }
 
+const REQUIRED_SESSION_BINDING_FIELDS = Object.freeze(['userId', 'blogId', 'captureRunId', 'permissionRevision', 'origin']);
+
+function hasCompleteSessionBinding(binding) {
+  return REQUIRED_SESSION_BINDING_FIELDS.every(field => typeof binding[field] === 'string' && binding[field].trim().length > 0);
+}
+
 function sameSessionBinding(expected, actual) {
   const current = sessionBinding(actual);
   const keys = new Set([...Object.keys(expected), ...Object.keys(current)]);
@@ -132,6 +138,10 @@ export function createInspectionAgentRuntime({ observe, plan, execute, getContex
     try {
       const context = await getContext();
       const expectedSessionBinding = sessionBinding(context);
+      if (!hasCompleteSessionBinding(expectedSessionBinding)) {
+        state = 'blocked';
+        return { state, executed: false, reason: 'session_binding_incomplete' };
+      }
       if (!context?.sessionActive || context.paused || context.stopped) {
         state = context?.stopped ? 'stopped' : context?.paused ? 'paused' : 'blocked';
         return { state, executed: false, reason: 'session_not_active' };
