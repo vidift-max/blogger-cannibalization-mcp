@@ -382,7 +382,7 @@ fn bridge_extension_id_from_origin(origin: &str) -> Option<&str> {
     if valid_extension_id(id) { Some(id) } else { None }
 }
 
-fn bridge_response(mut request: tiny_http::Request, status: u16, body: String, origin: Option<&str>) {
+fn bridge_response(request: tiny_http::Request, status: u16, body: String, origin: Option<&str>) {
     let mut response = Response::from_string(body).with_status_code(StatusCode(status));
     if let Some(origin) = origin {
         response.add_header(Header::from_bytes("Access-Control-Allow-Origin", origin).unwrap());
@@ -451,7 +451,7 @@ fn handle_companion_bridge_request(mut request: tiny_http::Request, inner: &Arc<
         return;
     }
 
-    let path = request.url().split('?').next().unwrap_or_default();
+    let path = request.url().split('?').next().unwrap_or_default().to_string();
     let mut body = Vec::new();
     if request.as_reader().take((COMPANION_LOCAL_BRIDGE_MAX_BYTES + 1) as u64).read_to_end(&mut body).is_err()
         || body.len() > COMPANION_LOCAL_BRIDGE_MAX_BYTES
