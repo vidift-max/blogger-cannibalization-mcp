@@ -20,6 +20,9 @@ test('OAuth MCP transmits only approved anonymized knowledge for the selected Bl
   assert.match(tool,/status='approved' AND cohort_size>=5/);
   assert.match(tool,/visibility:'shared_anonymized'/);
   assert.match(tool,/cohortKnowledge/);
+  assert.match(tool,/monetizationCohortsAvailable=false/);
+  assert.match(tool,/error\?\.code!=='42P01'&&error\?\.code!=='42703'/);
+
 
   assert.match(tool, /editorial_intelligence_schema_pending/);
   assert.doesNotMatch(tool, /inputSchema:\{[^}]*blog_id/);
