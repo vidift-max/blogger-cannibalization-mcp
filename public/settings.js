@@ -516,19 +516,28 @@
   if (status) loadMcpStatus();
   loadAdsenseAssistanceConsent();
 
+  let selectedAdsenseBlogId = null;
+  let adsenseAssistanceGranted = false;
+
   async function loadAdsenseAssistanceConsent() {
     const toggle = document.getElementById('adsenseAssistanceEnabled');
     const status = document.getElementById('adsenseAssistanceStatus');
+    const connect = document.getElementById('connectAdsenseAccount');
     if (!toggle || !status) return;
     try {
       const data = await mcpRequest('/adsense/assistance-consent');
-      toggle.checked = data.enabled === true;
+      selectedAdsenseBlogId = data.blog?.id || null;
+      adsenseAssistanceGranted = data.enabled === true;
+      toggle.checked = adsenseAssistanceGranted;
       toggle.disabled = !data.blog;
+      if (connect) connect.disabled = !selectedAdsenseBlogId || !adsenseAssistanceGranted;
       status.textContent = data.blog
         ? 'Blog selecionado: ' + (data.blog.name || data.blog.url || 'blog ativo') + '. ' + (data.enabled ? 'Autorização privada ativa.' : 'Autorização ainda não concedida.')
         : 'Selecione um blog na plataforma antes de conceder esta autorização.';
+      await loadAdsenseConnectionStatus();
     } catch (error) {
       toggle.disabled = true;
+      if (connect) connect.disabled = true;
       status.textContent = error.message === 'not_authenticated'
         ? 'Entre na plataforma para configurar esta autorização.'
         : 'Não foi possível consultar a autorização. Atualize a página e tente novamente.';
@@ -544,14 +553,129 @@
         method: 'POST',
         body: JSON.stringify({ enabled: toggle.checked })
       });
+      adsenseAssistanceGranted = data.enabled === true;
+      const connect = document.getElementById('connectAdsenseAccount');
+      if (connect) connect.disabled = !selectedAdsenseBlogId || !adsenseAssistanceGranted;
       status.textContent = data.enabled
-        ? 'Autorização privada salva para ' + data.blog_name + '. A conexão da conta AdSense ainda exigirá autorização Google separada.'
+        ? 'Autorização privada salva para ' + data.blog_name + '. Agora você pode conectar a conta Google AdSense separadamente.'
         : 'Autorização revogada para ' + data.blog_name + '.';
       status.style.color = '#027a48';
+      await loadAdsenseConnectionStatus();
     } catch (error) {
       status.textContent = 'Não foi possível salvar: ' + error.message;
       status.style.color = '#b42318';
     } finally {
+      button.disabled = false;
+    }
+  });
+
+  async function loadAdsenseConnectionStatus() {
+    const status = document.getElementById('adsenseConnectionStatus');
+    const connect = document.getElementById('connectAdsenseAccount');
+    const report = document.getElementById('loadAdsenseReport');
+    const revoke = document.getElementById('revokeAdsenseConnection');
+    if (!status) return;
+    try {
+      const data = await mcpRequest('/api/integrations/google/adsense/status');
+      status.textContent = data.connected
+        ? 'Conta Google AdSense conectada em modo somente leitura.'
+        : 'Conta Google AdSense ainda não conectada.';
+      status.style.color = data.connected ? '#027a48' : '#667085';
+      if (connect) connect.disabled = !selectedAdsenseBlogId || !adsenseAssistanceGranted || data.connected;
+      if (report) report.disabled = !selectedAdsenseBlogId || !adsenseAssistanceGranted || !data.connected;
+      if (revoke) revoke.disabled = !data.connected;
+    } catch (error) {
+      status.textContent = 'Não foi possível verificar a conexão AdSense: ' + error.message;
+      if (connect) connect.disabled = !selectedAdsenseBlogId || !adsenseAssistanceGranted;
+      if (report) report.disabled = true;
+      if (revoke) revoke.disabled = true;
+    }
+  }
+
+  document.getElementById('connectAdsenseAccount')?.addEventListener('click', async event => {
+    const button = event.currentTarget;
+    const status = document.getElementById('adsenseConnectionStatus');
+    if (!selectedAdsenseBlogId || !adsenseAssistanceGranted) {
+      if (status) status.textContent = 'Conceda e salve primeiro a autorização privada deste blog.';
+      return;
+    }
+    button.disabled = true;
+    try {
+      const data = await mcpRequest('/api/integrations/google/adsense/authorize', {
+        method: 'POST',
+        body: JSON.stringify({})
+      });
+      if (!data.authorizationUrl) throw new Error('authorization_url_missing');
+      window.location.assign(data.authorizationUrl);
+    } catch (error) {
+      if (status) status.textContent = 'Não foi possível iniciar a conexão Google: ' + error.message;
+      button.disabled = false;
+    }
+  });
+
+  document.getElementById('refreshAdsenseStatus')?.addEventListener('click', loadAdsenseConnectionStatus);
+
+  document.getElementById('loadAdsenseReport')?.addEventListener('click', async event => {
+    const button = event.currentTarget;
+    const status = document.getElementById('adsenseConnectionStatus');
+    const results = document.getElementById('adsenseReportResults');
+    if (!selectedAdsenseBlogId || !adsenseAssistanceGranted) {
+      if (status) status.textContent = 'A autorização privada deste blog é necessária para consultar relatórios.';
+      return;
+    }
+    button.disabled = true;
+    if (results) results.textContent = 'Consultando relatório AdSense dos últimos 30 dias…';
+    try {
+      const data = await mcpRequest('/api/integrations/google/adsense/reports?blogId=' + encodeURIComponent(selectedAdsenseBlogId));
+      if (!results) return;
+      results.replaceChildren();
+      const heading = document.createElement('p');
+      heading.textContent = 'Relatório de ' + (data.blog?.name || 'blog selecionado') + ' (' + (data.report_start_date || 'período indisponível') + ' a ' + (data.report_end_date || 'período indisponível') + ')';
+      results.append(heading);
+      const metrics = data.metrics || {};
+      const currency = data.currency_code;
+      const format = value => Number(value || 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+      const lines = [
+        'Impressões: ' + format(metrics.impressions),
+        'Solicitações de anúncio: ' + format(metrics.ad_requests),
+        'Solicitações correspondidas: ' + format(metrics.matched_ad_requests),
+        'Cliques: ' + format(metrics.clicks),
+        'Ganhos estimados: ' + (currency ? currency + ' ' : '') + format(metrics.estimated_earnings)
+      ];
+      const list = document.createElement('ul');
+      for (const line of lines) {
+        const item = document.createElement('li');
+        item.textContent = line;
+        list.append(item);
+      }
+      results.append(list);
+      const note = document.createElement('p');
+      note.textContent = data.has_activity
+        ? 'A API retornou atividade de anúncios no período. Isso não representa garantia de receita futura.'
+        : 'Nenhuma atividade de anúncios foi registrada no período consultado. Código de anúncio ou status READY, isoladamente, não provam exibição.';
+      results.append(note);
+    } catch (error) {
+      if (results) results.textContent = 'Não foi possível consultar o relatório: ' + error.message;
+    } finally {
+      await loadAdsenseConnectionStatus();
+    }
+  });
+
+  document.getElementById('revokeAdsenseConnection')?.addEventListener('click', async event => {
+    const button = event.currentTarget;
+    const status = document.getElementById('adsenseConnectionStatus');
+    button.disabled = true;
+    try {
+      await mcpRequest('/api/integrations/google/adsense/revoke', {
+        method: 'POST',
+        body: JSON.stringify({})
+      });
+      if (status) status.textContent = 'Conexão Google AdSense revogada.';
+      const results = document.getElementById('adsenseReportResults');
+      if (results) results.textContent = '';
+      await loadAdsenseConnectionStatus();
+    } catch (error) {
+      if (status) status.textContent = 'Não foi possível revogar a conexão: ' + error.message;
       button.disabled = false;
     }
   });
