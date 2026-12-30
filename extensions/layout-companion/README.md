@@ -31,6 +31,7 @@ Se o Companion não estiver disponível, use **Salvar JSON como alternativa manu
 - Sem cookies, permissões de conta, tokens Google/MCP ou acesso a hosts externos.
 - O inventário é limitado a 300 nós e 96 KiB; dados sensíveis conhecidos são redigidos e o servidor sanitiza novamente.
 - O transporte local aceita somente pareamento e envio de observação, com origem exata da extensão e token local temporário.
+- O pedido de pareamento expira em 2 minutos; após aprovação, o nonce só pode entregar o token uma vez e a autorização local expira em 15 minutos. Para reconectar, inicie um novo pareamento.
 - O token de acesso à plataforma permanece no Companion.
 - A extensão não automatiza Gadgets nem executa comandos de edição.
 
