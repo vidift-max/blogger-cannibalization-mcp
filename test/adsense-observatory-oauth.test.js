@@ -19,6 +19,8 @@ test('AdSense site and report queries remain bound to the authenticated owner bl
   const source = await readFile(new URL('../src/adsense-observatory-oauth.js', import.meta.url), 'utf8');
   assert.match(source, /SELECT id,name,url FROM blogs WHERE id=\$1 AND user_id=\$2/);
   assert.match(source, /accounts\.sites\.list/);
+  assert.match(source, /JOIN editorial_adsense_assistance_consents c/);
+  assert.match(source, /siteHost!==host/);
   assert.match(source, /accounts\.reports\.generate/);
   assert.match(source, /const auth=await authForUser\(req\.user\.id\)/);
   assert.match(source, /adsense_assistance_consent_required/);
