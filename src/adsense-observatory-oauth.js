@@ -210,14 +210,22 @@ export function createAdsenseObservatoryRouter({
   router.get('/integrations/google/adsense/status',currentUser,async(req,res,next)=>{
     try {
       const found=await query(
-        `SELECT consented_at,last_checked_at,revoked_at,encrypted_refresh_token
+        `SELECT consented_at,last_checked_at,revoked_at,encrypted_refresh_token,
+           EXISTS (
+             SELECT 1
+             FROM editorial_selected_blogs selected
+             JOIN blogs b ON b.id=selected.blog_id AND b.user_id=selected.user_id
+             JOIN editorial_adsense_assistance_consents consent
+               ON consent.user_id=b.user_id AND consent.blog_id=b.id AND consent.revoked_at IS NULL
+             WHERE selected.user_id=adsense_oauth_connections.user_id
+           ) AS assistance_active
          FROM adsense_oauth_connections WHERE user_id=$1 LIMIT 1`,
         [req.user.id]
       );
       const row=found.rows[0];
       res.setHeader('Cache-Control','no-store, private');
       return res.json({
-        connected:Boolean(row?.encrypted_refresh_token&&!row.revoked_at),
+        connected:Boolean(row?.encrypted_refresh_token&&!row.revoked_at&&row.assistance_active),
         consentedAt:row?.consented_at||null,
         lastCheckedAt:row?.last_checked_at||null,
         revoked:Boolean(row?.revoked_at)
