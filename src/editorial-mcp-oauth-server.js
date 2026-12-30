@@ -6,7 +6,7 @@ import { query as dbQuery } from './db.js';
 import { decryptSecret, encryptSecret } from './security.js';
 import { oauthClient } from './blogger.js';
 import { authForAdsenseUser } from './adsense-observatory-oauth.js';
-import { classifyAdsenseApproval, classifyAdServingEvidence } from './adsense-observatory.js';
+import { classifyAdsenseApproval, classifyAdServingEvidence, detectAdCodeSignals } from './adsense-observatory.js';
 import { buildEditorialIntelligenceDelivery } from './editorial-intelligence.js';
 import { buildExistingResourceInventory } from './editorial-script-inventory.js';
 import { buildEditorialBrief } from './editorial-brief.js';
@@ -669,8 +669,10 @@ function createSelectedBlogServer(auth) {
         );
       }
       await dbQuery('UPDATE adsense_oauth_connections SET last_checked_at=now(),updated_at=now() WHERE user_id=$1 AND revoked_at IS NULL',[auth.userId]);
+      const adCode=detectAdCodeSignals({documents:corpus});
       const serving=classifyAdServingEvidence({
         siteState:selected.state,
+        adCodeDetected:adCode.detected,
         report:{available:reportAvailable,impressions:totals.impressions,ad_requests:totals.ad_requests,matched_ad_requests:totals.matched_ad_requests}
       });
       return result({
@@ -683,6 +685,8 @@ function createSelectedBlogServer(auth) {
         ads_txt_state:selected.adsTxtState||null,
         auto_ads_enabled:typeof selected.autoAdsEnabled==='boolean'?selected.autoAdsEnabled:null,
         ad_serving_state:serving.state,
+        ad_code_detected:adCode.detected,
+        ad_code_evidence:adCode,
         report_available:reportAvailable,
         report_unavailable_reason:reportError,
         report_date_range:'LAST_30_DAYS',
