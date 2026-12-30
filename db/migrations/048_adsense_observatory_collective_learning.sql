@@ -113,7 +113,7 @@ CREATE TABLE IF NOT EXISTS editorial_monetization_cohorts (
   id UUID PRIMARY KEY,
   niche TEXT NOT NULL,
   subniche TEXT,
-  cohort_size INTEGER NOT NULL CHECK (cohort_size >= 5),
+  cohort_size INTEGER NOT NULL CHECK (cohort_size >= 0),
   observation_window_start DATE,
   observation_window_end DATE,
   pattern_summary TEXT NOT NULL,
@@ -123,6 +123,7 @@ CREATE TABLE IF NOT EXISTS editorial_monetization_cohorts (
   causal_claim BOOLEAN NOT NULL DEFAULT FALSE CHECK (causal_claim = FALSE),
   status TEXT NOT NULL DEFAULT 'draft'
     CHECK (status IN ('draft','review','approved','retired')),
+  CONSTRAINT monetization_approved_cohort_minimum CHECK (status <> 'approved' OR cohort_size >= 5),
   reviewed_by BIGINT REFERENCES app_users(id) ON DELETE SET NULL,
   reviewed_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
