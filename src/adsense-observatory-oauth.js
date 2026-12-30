@@ -512,7 +512,7 @@ export function createAdsenseObservatoryRouter({
             await client.query(
               `UPDATE editorial_monetization_cohorts c
                SET cohort_size=counts.member_count,
-                   status=CASE WHEN counts.member_count<5 THEN 'retired' ELSE 'review' END,
+                   status=CASE WHEN c.status='retired' OR counts.member_count<5 THEN 'retired' ELSE 'review' END,
                    updated_at=now()
                FROM (
                  SELECT ids.id,COUNT(m.observation_id)::integer AS member_count
