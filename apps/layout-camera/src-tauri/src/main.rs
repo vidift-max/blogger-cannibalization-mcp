@@ -645,3 +645,34 @@ fn main() {
         .run(tauri::generate_context!())
         .expect("Não foi possível iniciar a Câmera do Layout");
 }
+
+
+#[cfg(test)]
+mod companion_bridge_tests {
+    use super::*;
+
+    #[test]
+    fn accepts_only_chrome_extension_ids() {
+        assert!(valid_extension_id("abcdefghijklmnopabcdefghijklmnop"));
+        assert!(!valid_extension_id("abcdefghijklmnopabcdefghijklmnopx"));
+        assert!(!valid_extension_id("abcdefghijklmnopabcdefghijklmn0p"));
+        assert!(!valid_extension_id("chrome-extension://abcdefghijklmnopabcdefghijklmnop"));
+    }
+
+    #[test]
+    fn accepts_only_43_character_base64url_pairing_nonces() {
+        assert!(valid_pairing_nonce("A".repeat(43).as_str()));
+        assert!(!valid_pairing_nonce("A".repeat(42).as_str()));
+        assert!(!valid_pairing_nonce("A".repeat(44).as_str()));
+        assert!(!valid_pairing_nonce("A".repeat(42) + "=").as_str());
+    }
+
+    #[test]
+    fn validates_only_temporary_platform_token_shape() {
+        assert!(valid_companion_token(&"A".repeat(40)));
+        assert!(valid_companion_token(&"a".repeat(64)));
+        assert!(!valid_companion_token(&"A".repeat(39)));
+        assert!(!valid_companion_token(&"A".repeat(65)));
+        assert!(!valid_companion_token("token with spaces"));
+    }
+}
