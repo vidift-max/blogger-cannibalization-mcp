@@ -57,6 +57,8 @@ test('AdSense status MCP checks only the selected tenant blog and separates read
   assert.ok(start >= 0 && end > start, 'AdSense status tool must be registered');
   const tool = server.slice(start, end);
   assert.match(tool, /requireScope\(auth,'editorial:monetization:read'\)/);
+  assert.match(tool, /FROM editorial_adsense_assistance_consents/);
+  assert.match(tool, /adsense_assistance_consent_required/);
   assert.match(tool, /loadSelectedBlog\(auth\)|refreshSelectedCorpus\(auth\)/);
   assert.match(tool, /authForAdsenseUser/);
   assert.match(tool, /accounts\.sites\.list/);
