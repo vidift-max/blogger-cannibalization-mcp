@@ -45,6 +45,9 @@ jobs:
         run: npm run build
       - name: Run companion tests
         run: npm test
+      - name: Run native Companion bridge tests
+        working-directory: .
+        run: cargo test --manifest-path apps/layout-camera/src-tauri/Cargo.toml
       - name: Check native Tauri application
         working-directory: .
         run: cargo check --manifest-path apps/layout-camera/src-tauri/Cargo.toml
