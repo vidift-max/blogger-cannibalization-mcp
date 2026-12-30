@@ -2,6 +2,7 @@ import express from 'express';
 import crypto from 'node:crypto';
 import { google } from 'googleapis';
 import { ADSENSE_READONLY_SCOPE } from './adsense-observatory.js';
+import { sha256 } from './security.js';
 
 function createState(userId, sessionHash, key) {
   const issuedAt = Date.now().toString();
@@ -112,7 +113,6 @@ export function createAdsenseObservatoryRouter({
       const state = verifyState(req.query.state,getTokenEncryptionKey());
       const sid = req.cookies?.sid;
       if (!state || !sid) return res.status(400).send('A validação da autorização AdSense falhou.');
-      const { sha256 } = await import('./security.js');
       if (sha256(sid) !== state.sessionHash) return res.status(400).send('A sessão não corresponde à autorização AdSense.');
       const session = await query(
         `SELECT u.id FROM user_sessions s
@@ -241,6 +241,117 @@ export function createAdsenseObservatoryRouter({
     } catch(error) {
       const reason=error?.code==='ADSENSE_OAUTH_NOT_CONNECTED'?'adsense_oauth_not_connected':
         String(error?.code||'adsense_api_request_failed').slice(0,100);
+      res.setHeader('Cache-Control','no-store, private');
+      return res.status(error?.code==='ADSENSE_OAUTH_NOT_CONNECTED'?409:502).json({available:false,reason});
+    }
+  });
+
+
+  router.get('/integrations/google/adsense/reports',currentUser,async(req,res,next)=>{
+    try {
+      const blogId=String(req.query.blogId||'');
+      if(!/^[1-9]\\d*$/.test(blogId))return res.status(400).json({available:false,reason:'valid_blog_id_required'});
+      const blogResult=await query(
+        'SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2 LIMIT 1',
+        [blogId,req.user.id]
+      );
+      if(!blogResult.rowCount)return res.status(404).json({available:false,reason:'selected_blog_not_found'});
+      const blog=blogResult.rows[0];
+      let host;
+      try { host=new URL(blog.url).hostname.toLowerCase().replace(/^www\\./,''); }
+      catch { return res.status(422).json({available:false,reason:'blog_url_invalid'}); }
+      const auth=await authForAdsenseUser(req.user.id);
+      const api=google.adsense({version:'v2',auth});
+      const accountList=await api.accounts.list({pageSize:100});
+      const accounts=accountList.data.accounts||[];
+      const matches=[];
+      for(const account of accounts) {
+        let pageToken;
+        do {
+          const response=await api.accounts.sites.list({parent:account.name,pageSize:100,pageToken});
+          for(const site of response.data.sites||[]) {
+            const siteHost=String(site.domain||'').toLowerCase().replace(/^www\\./,'');
+            if(siteHost===host)matches.push({account,site});
+          }
+          pageToken=response.data.nextPageToken||undefined;
+        } while(pageToken);
+      }
+      if(!matches.length)return res.status(404).json({available:false,reason:'blog_not_found_in_adsense_sites'});
+      const totals={impressions:0,ad_requests:0,matched_ad_requests:0,clicks:0,estimated_earnings:0};
+      let reportAvailable=false;
+      let reportStartDate=null;
+      let reportEndDate=null;
+      for(const match of matches) {
+        const report=await api.accounts.reports.generate({
+          account:match.account.name,
+          dateRange:'LAST_30_DAYS',
+          dimensions:['OWNED_SITE_DOMAIN_NAME'],
+          metrics:['IMPRESSIONS','AD_REQUESTS','MATCHED_AD_REQUESTS','CLICKS','ESTIMATED_EARNINGS']
+        });
+        reportAvailable=true;
+        const start=report.data.startDate;
+        const end=report.data.endDate;
+        const formatDate=value=>{
+          if(!value)return null;
+          if(typeof value==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(value))return value;
+          if(Number.isInteger(value.year)&&Number.isInteger(value.month)&&Number.isInteger(value.day))
+            return String(value.year).padStart(4,'0')+'-'+String(value.month).padStart(2,'0')+'-'+String(value.day).padStart(2,'0');
+          return null;
+        };
+        reportStartDate=reportStartDate||formatDate(start);
+        reportEndDate=reportEndDate||formatDate(end);
+        for(const row of report.data.rows||[]) {
+          const cells=row.cells||[];
+          const rowHost=String(cells[0]?.value||'').toLowerCase().replace(/^www\\./,'');
+          if(rowHost!==host)continue;
+          totals.impressions+=Number(cells[1]?.value||0)||0;
+          totals.ad_requests+=Number(cells[2]?.value||0)||0;
+          totals.matched_ad_requests+=Number(cells[3]?.value||0)||0;
+          totals.clicks+=Number(cells[4]?.value||0)||0;
+          totals.estimated_earnings+=Number(cells[5]?.value||0)||0;
+        }
+      }
+      const selectedSite=matches[0].site;
+      const hasActivity=totals.impressions>0||totals.ad_requests>0||totals.matched_ad_requests>0;
+      let snapshotStored=false;
+      if(reportStartDate&&reportEndDate) {
+        await query(
+          `INSERT INTO adsense_site_snapshots
+            (user_id,blog_id,site_uri,site_state,ads_txt_state,auto_ads_enabled,source,observed_at,evidence)
+           VALUES($1,$2,$3,$4,$5,$6,'adsense_management_api_v2',now(),$7::jsonb)`,
+          [req.user.id,blog.id,blog.url,selectedSite.state||'UNKNOWN',selectedSite.adsTxtState||null,
+           typeof selectedSite.autoAdsEnabled==='boolean'?selectedSite.autoAdsEnabled:null,
+           JSON.stringify({account_count:matches.length,report_date_range:'LAST_30_DAYS'})]
+        );
+        await query(
+          `INSERT INTO adsense_report_snapshots
+            (user_id,blog_id,site_uri,report_start_date,report_end_date,metrics,currency_code,has_activity,observed_at)
+           VALUES($1,$2,$3,$4,$5,$6::jsonb,$7,$8,now())`,
+          [req.user.id,blog.id,blog.url,reportStartDate,reportEndDate,JSON.stringify(totals),
+           report.data.headers?.find(header=>header.name==='ESTIMATED_EARNINGS')?.currencyCode||null,
+           hasActivity]
+        );
+        snapshotStored=true;
+      }
+      await query('UPDATE adsense_oauth_connections SET last_checked_at=now(),updated_at=now() WHERE user_id=$1 AND revoked_at IS NULL',[req.user.id]);
+      res.setHeader('Cache-Control','no-store, private');
+      return res.json({
+        available:reportAvailable,
+        blog:{name:blog.name,url:blog.url},
+        site_state:selectedSite.state||'UNKNOWN',
+        ads_txt_state:selectedSite.adsTxtState||null,
+        auto_ads_enabled:typeof selectedSite.autoAdsEnabled==='boolean'?selectedSite.autoAdsEnabled:null,
+        report_date_range:'LAST_30_DAYS',
+        report_start_date:reportStartDate,
+        report_end_date:reportEndDate,
+        has_activity:hasActivity,
+        metrics:totals,
+        snapshot_stored:snapshotStored,
+        note:'API report activity is evidence of AdSense ad requests/impressions. A detected ad tag or READY site status alone is not proof that ads were served.'
+      });
+    } catch(error) {
+      const reason=error?.code==='ADSENSE_OAUTH_NOT_CONNECTED'?'adsense_oauth_not_connected':
+        String(error?.code||'adsense_report_request_failed').slice(0,100);
       res.setHeader('Cache-Control','no-store, private');
       return res.status(error?.code==='ADSENSE_OAUTH_NOT_CONNECTED'?409:502).json({available:false,reason});
     }
