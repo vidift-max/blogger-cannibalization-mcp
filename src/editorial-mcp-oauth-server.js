@@ -600,10 +600,12 @@ function createSelectedBlogServer(auth) {
       }
       const totals={impressions:0,ad_requests:0,matched_ad_requests:0,clicks:0,estimated_earnings:0};
       let reportAvailable=false;
+      let reportError=null;
       let reportStartDate=null;
       let reportEndDate=null;
       let currencyCode=null;
       for(const match of matches) {
+        try {
         const report=await api.accounts.reports.generate({
           account:match.account.name,
           dateRange:'LAST_30_DAYS',
@@ -629,6 +631,10 @@ function createSelectedBlogServer(auth) {
           totals.matched_ad_requests+=Number(cells[3]?.value||0)||0;
           totals.clicks+=Number(cells[4]?.value||0)||0;
           totals.estimated_earnings+=Number(cells[5]?.value||0)||0;
+        }
+        } catch(error) {
+          reportError=String(error?.code||'adsense_report_unavailable').slice(0,100);
+          break;
         }
       }
       const selected=matches[0].site;
@@ -678,6 +684,7 @@ function createSelectedBlogServer(auth) {
         auto_ads_enabled:typeof selected.autoAdsEnabled==='boolean'?selected.autoAdsEnabled:null,
         ad_serving_state:serving.state,
         report_available:reportAvailable,
+        report_unavailable_reason:reportError,
         report_date_range:'LAST_30_DAYS',
         report_start_date:reportStartDate,
         report_end_date:reportEndDate,
