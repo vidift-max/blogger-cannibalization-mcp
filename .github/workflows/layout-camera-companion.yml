@@ -4,6 +4,10 @@ on:
   pull_request:
     paths:
       - "apps/layout-camera/**"
+      - "extensions/layout-companion/**"
+      - "test/layout-companion-core.test.js"
+      - "package.json"
+      - "package-lock.json"
       - "apps/layout-camera/src/agent-command-policy.js"
       - "apps/layout-camera/test/agent-command-policy.test.js"
       - "docs/layout-inspection-agent.md"
