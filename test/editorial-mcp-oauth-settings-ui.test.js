@@ -54,3 +54,22 @@ test('AdSense assistance consent is explicit, per selected blog and separate fro
   assert.match(routes, /blog: \{ id: String\(row\.id\), name: row\.name, url: row\.url \}/);
   assert.match(routes, /revoked_at=COALESCE\(revoked_at,now\(\)\)/);
 });
+
+test('collective monetization learning has a separate optional per-blog consent and revocation UI', () => {
+  assert.match(settings,/id="adsenseCollectiveLearningEnabled"/);
+  assert.match(settings,/mínimo de cinco blogs distintos do mesmo nicho/);
+  assert.match(script,/adsense\/learning-consent\?blogId=/);
+  assert.match(script,/adsense\/learning-consent/);
+  assert.match(script,/affected_cohorts_requeued|coortes afetadas foram reavaliadas/);
+  assert.match(routes,/router\.post\('\/integrations\/google\/adsense\/learning-consent',currentUser,requireCsrf/);
+});
+
+test('monetization admin panel uses restricted review APIs and safe text rendering', () => {
+  assert.match(settings,/id="monetizationAdminPanel" hidden/);
+  assert.match(settings,/id="curateMonetizationCohorts"/);
+  assert.match(script,/admin\/monetization\/observations/);
+  assert.match(script,/admin\/monetization\/cohorts\/draft/);
+  assert.match(script,/createElement\('article'\)/);
+  assert.match(script,/textContent=String\(textValue/);
+  assert.match(script,/if\(queue\.response\.status===403\)\{panel\.hidden=true;return;\}/);
+});
