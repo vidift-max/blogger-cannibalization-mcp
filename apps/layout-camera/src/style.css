@@ -60,3 +60,24 @@ p { color: #bac4d2; line-height: 1.65; }
 }
 
 .privacy-note { margin-top: 1rem; padding: .75rem; border-left: 3px solid #d97706; background: rgb(217 119 6 / 8%); border-radius: 6px; color: #d6d9e0; font-size: .86rem; line-height: 1.5; }
+
+
+.extension-pairing {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid rgba(249, 115, 22, .55);
+  border-radius: 10px;
+  background: rgba(249, 115, 22, .08);
+}
+.extension-pairing p {
+  margin: 0 0 10px;
+  overflow-wrap: anywhere;
+}
+.pairing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pairing-actions button {
+  flex: 1 1 140px;
+}
