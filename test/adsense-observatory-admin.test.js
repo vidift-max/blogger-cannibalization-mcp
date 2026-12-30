@@ -30,3 +30,14 @@ test('admin review queue does not select tenant or account identifiers', async (
   const selectedColumns=query.match(/SELECT([\s\S]*?)FROM editorial_monetization_observations/i)?.[1]||'';
   assert.doesNotMatch(selectedColumns,/user_id|blog_id|domain|publisher_id|account_id/i);
 });
+
+test('admin review queue excludes raw user-supplied evidence text and source URLs', async () => {
+  const source=await readFile(new URL('../src/adsense-observatory-oauth.js',import.meta.url),'utf8');
+  const start=source.indexOf("router.get('/admin/monetization/observations'");
+  const end=source.indexOf("router.post('/admin/monetization/observations/:id/review'",start);
+  const query=source.slice(start,end);
+  assert.ok(start>=0&&end>start);
+  assert.match(query,/evidence_confidence/);
+  assert.match(query,/evidence_observed_at/);
+  assert.doesNotMatch(query,/o\.evidence\s*,|historical_count_evidence|source_url|->>'note'/);
+});
