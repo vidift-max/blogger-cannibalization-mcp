@@ -54,7 +54,7 @@ function collectLayoutDomInventory() {
     inspectedAt: new Date().toISOString(),
     page: {
       origin: location.origin,
-      path: location.pathname.replace(/(\\/blog\\/layout\\/)[^/]+/, '$1[blog-id-redacted]'),
+      path: location.pathname.replace(/(\/blog\/layout\/)[^/]+/, '$1[blog-id-redacted]'),
       title: 'Blogger Layout'
     },
     counts: {
