@@ -41,6 +41,23 @@ export function validateInspectionCommand(command, context = {}) {
   if (!command || typeof command !== 'object' || typeof command.type !== 'string') return reject('invalid_command');
   if (command.type === 'pause' || command.type === 'stop') return { ok: true, command: { type: command.type } };
 
+  const requiredPermission = ({
+    observe: 'observe',
+    capture: 'capture',
+    click: 'click',
+    open_panel: 'click',
+    close_panel: 'click',
+    scroll: 'scroll',
+    keypress: 'keypress'
+  })[command.type];
+  if (!requiredPermission) return reject('command_not_allowed');
+  // Every capability is opt-in for the active inspection session. Missing,
+  // malformed, or false permission values fail closed.
+  if (!context.permissions || typeof context.permissions !== 'object' ||
+      context.permissions[requiredPermission] !== true) {
+    return reject('permission_not_granted');
+  }
+
   if (command.type === 'observe' || command.type === 'capture') {
     return { ok: true, command: { type: command.type } };
   }
