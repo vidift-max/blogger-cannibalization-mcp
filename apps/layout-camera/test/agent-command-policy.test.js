@@ -249,6 +249,8 @@ test('inspection runtime also blocks when a previously bound session identity di
   const { createInspectionAgentRuntime } = await import('../src/agent-command-policy.js');
   const initial = { ...active, user_id: 'user-1', blog_id: 'blog-1', capture_run_id: 'run-1' };
   const changed = { ...active, user_id: 'user-1', capture_run_id: 'run-1' };
+  delete changed.blogId;
+  delete changed.blog_id;
   let contextReads = 0;
   const runtime = createInspectionAgentRuntime({
     getContext: async () => (++contextReads === 1 ? initial : changed),
