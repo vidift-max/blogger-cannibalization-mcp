@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { validateInspectionCommand, inspectionCommandLimits } from '../src/agent-command-policy.js';
 
-const active = { sessionActive: true, paused: false, stopped: false, host: 'www.blogger.com', pathname: '/blog/layout/123' };
+const active = { sessionActive: true, paused: false, stopped: false, host: 'www.blogger.com', origin: 'https://www.blogger.com', pathname: '/blog/layout/123', userId: 'user-1', blogId: 'blog-1', captureRunId: 'run-1', permissionRevision: '1' };
 const domTarget = { id: 'gadget-html1', source: 'dom', label: 'HTML/JavaScript Gadget', role: 'button' };
 
 test('allows bounded observation, capture, Gadget clicks and panel inspection on an authorized Blogger page', () => {
@@ -27,6 +27,7 @@ test('blocks inactive, paused, stopped and out-of-scope sessions/pages', () => {
   assert.equal(validateInspectionCommand({ type: 'click', target: domTarget }, { ...active, paused: true }).reason, 'session_not_active');
   assert.equal(validateInspectionCommand({ type: 'capture' }, { ...active, stopped: true }).reason, 'session_not_active');
   assert.equal(validateInspectionCommand({ type: 'capture' }, { ...active, host: 'accounts.google.com' }).reason, 'page_outside_inspection_allowlist');
+  assert.equal(validateInspectionCommand({ type: 'capture' }, { ...active, origin: 'https://accounts.google.com' }).reason, 'page_outside_inspection_allowlist');
   assert.equal(validateInspectionCommand({ type: 'capture' }, { ...active, pathname: '/blog/posts/123' }).reason, 'page_outside_inspection_allowlist');
   assert.equal(validateInspectionCommand({ type: 'capture' }, { ...active, pathname: '/blog/settings/basic' }).ok, true);
 });
@@ -68,6 +69,23 @@ test('inspection runtime executes one validated command per step and records ord
   });
   assert.deepEqual(await runtime.step(), { state: 'ready', executed: true, sequence: 1, result: 1 });
   assert.deepEqual(events, ['observe', 'plan', 'execute']);
+});
+
+test('inspection runtime blocks execution when required user, blog, run, permission revision or origin bindings are missing', async () => {
+  const { createInspectionAgentRuntime } = await import('../src/agent-command-policy.js');
+  let executions = 0;
+  const incomplete = { ...active };
+  delete incomplete.blogId;
+  const runtime = createInspectionAgentRuntime({
+    getContext: async () => incomplete,
+    observe: async () => ({}),
+    plan: async () => ({ type: 'observe' }),
+    execute: async () => { executions += 1; }
+  });
+  const result = await runtime.step();
+  assert.equal(result.state, 'blocked');
+  assert.equal(result.reason, 'session_binding_incomplete');
+  assert.equal(executions, 0);
 });
 
 test('inspection runtime fails closed on unsafe plans and does not execute them', async () => {
