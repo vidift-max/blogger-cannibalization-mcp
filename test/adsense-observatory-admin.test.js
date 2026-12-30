@@ -68,7 +68,8 @@ test('cohort approval is separately reviewed and records reviewer and audit even
   assert.ok(start>=0&&end>start);
   const route=source.slice(start,end);
   assert.match(route,/requireCsrf,requireEditorialIntelligenceAdmin/);
-  assert.match(route,/COUNT\(\*\)>=5/);
+  assert.match(route,/COUNT\(DISTINCT o\.blog_id\)/);
+  assert.match(route,/consent\.revoked_at IS NULL/);
   assert.match(route,/reviewed_by=\$3/);
   assert.match(route,/monetization_cohort_approved/);
   assert.match(route,/await client\.query\('COMMIT'\)/);
