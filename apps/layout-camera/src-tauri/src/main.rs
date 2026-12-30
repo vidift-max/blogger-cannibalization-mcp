@@ -664,7 +664,8 @@ mod companion_bridge_tests {
         assert!(valid_pairing_nonce("A".repeat(43).as_str()));
         assert!(!valid_pairing_nonce("A".repeat(42).as_str()));
         assert!(!valid_pairing_nonce("A".repeat(44).as_str()));
-        assert!(!valid_pairing_nonce("A".repeat(42) + "=").as_str());
+        let padded = "A".repeat(42) + "=";
+        assert!(!valid_pairing_nonce(&padded));
     }
 
     #[test]
