@@ -59,6 +59,16 @@ Consulte [INSTALL-ANDROID.md](./INSTALL-ANDROID.md). A plataforma deverá oferec
 
 Consulte [INSTALL-ANDROID.md](./INSTALL-ANDROID.md). A plataforma deverá oferecer o instalador somente depois de existir um pacote Android real, assinado e testado. O protocolo de deep link Android, por si só, não significa que já exista um APK instalável.
 
-## Observação estrutural do Layout
+## Observação estrutural do Layout e ponte local
 
-A plataforma agora tem um endpoint autenticado para receber inventários DOM sanitizados do Layout, vinculado ao mesmo usuário, blog, execução e fingerprint do Companion. A migration 048 cria o armazenamento privado; ela não é aplicada automaticamente. A extensão ainda exporta o JSON localmente e **não está conectada ao endpoint**. A ponte local autenticada entre extensão e aplicativo permanece pendente.
+A plataforma tem um endpoint autenticado para receber inventários DOM sanitizados do Layout, vinculado ao mesmo usuário, blog, execução e fingerprint do Companion. A migration 048 cria o armazenamento privado; ela não é aplicada automaticamente.
+
+Foi adicionada uma ponte local autenticada entre a extensão e o Companion:
+- listener limitado a `127.0.0.1:43127`, iniciado apenas após uma inspeção válida;
+- permissão de loopback solicitada pela extensão somente quando o usuário toca em **Conectar ao Companion**;
+- pareamento por deep link com nonce e aprovação explícita do ID da extensão dentro do Companion;
+- token local separado, mantido na sessão da extensão; o token da plataforma permanece no Companion;
+- transporte limitado aos endpoints locais de pareamento e envio do inventário, com origem exata da extensão e payload máximo de 96 KiB;
+- o Companion encaminha a observação ao endpoint HTTPS, que repete a sanitização e valida os vínculos de usuário/blog/execução/fingerprint e o estado remoto.
+
+O arquivo JSON continua disponível como alternativa. A ponte foi implementada no código, mas precisa concluir CI nativa e teste manual em navegador real antes de ser considerada operacional. Ela não executa cliques, não abre/fecha Gadgets e não altera o Blogger.
