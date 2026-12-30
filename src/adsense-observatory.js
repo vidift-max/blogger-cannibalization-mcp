@@ -39,17 +39,17 @@ export function detectAdCodeSignals({documents = [], themeXml = ''} = {}) {
   const html = [
     ...documents.filter(item => item && typeof item.content_html === 'string').map(item => item.content_html),
     typeof themeXml === 'string' ? themeXml : ''
-  ].join('\\n');
-  const scripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script\\s*>/gi)];
+  ].join('\n');
+  const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
   const externalAdScripts = scripts.filter(([,attributes]) =>
-    /(?:pagead2\\.googlesyndication\\.com|googlesyndication\\.com\\/pagead).*adsbygoogle\\.js|adsbygoogle\\.js/i.test(attributes)
+    /(?:pagead2\.googlesyndication\.com|googlesyndication\.com\/pagead).*adsbygoogle\.js|adsbygoogle\.js/i.test(attributes)
   ).length;
   const inlineAdScripts = scripts.filter(([,attributes,body]) =>
-    !/\\bsrc\\s*=/i.test(attributes) &&
+    !/\bsrc\s*=/i.test(attributes) &&
     /adsbygoogle/i.test(body) &&
-    /ca-pub-\\d{8,}/i.test(body)
+    /ca-pub-\d{8,}/i.test(body)
   ).length;
-  const adSlots = (html.match(/<ins\\b[^>]*class\\s*=\\s*["'][^"']*adsbygoogle[^"']*["']/gi) || []).length;
+  const adSlots = (html.match(/<ins\b[^>]*class\s*=\s*["'][^"']*adsbygoogle[^"']*["']/gi) || []).length;
   return {
     detected: externalAdScripts > 0 || inlineAdScripts > 0 || adSlots > 0,
     external_ad_script_count: externalAdScripts,
