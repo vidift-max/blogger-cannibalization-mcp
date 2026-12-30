@@ -116,3 +116,14 @@ test('ad requests without impressions are not mislabeled as ads rendered', () =>
   assert.equal(result.state, 'ad_requests_only');
   assert.equal(result.provesRenderedAds, false);
 });
+
+test('detects AdSense tags and slots statically without treating prose mentions as ad code', () => {
+  const { detectAdCodeSignals } = await import('../src/adsense-observatory.js');
+  const detected = detectAdCodeSignals({documents:[{
+    content_html:'<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"></script><ins class="adsbygoogle"></ins>'
+  }]});
+  assert.equal(detected.detected,true);
+  assert.equal(detected.publisher_ids_omitted,true);
+  const prose = detectAdCodeSignals({documents:[{content_html:'<p>O termo adsbygoogle aparece neste texto explicativo.</p>'}]});
+  assert.equal(prose.detected,false);
+});
