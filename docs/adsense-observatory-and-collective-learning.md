@@ -107,9 +107,8 @@ Não publicar: "O blog X foi aprovado com 23 artigos e ganha R$ Y", nem expor UR
 
 ## Ferramentas MCP planejadas
 
-Ferramentas somente leitura, vinculadas ao único blog autorizado:
-- `get_selected_blog_adsense_status`: estado da conta/site, configuração e disponibilidade de cada campo;
-- `get_selected_blog_adsense_performance`: métricas reportadas para intervalo solicitado;
+Ferramentas MCP vinculadas ao único blog autorizado (leitura para status; submissão de observação é uma gravação privada controlada por escopo):
+- `get_selected_blog_adsense_status`: estado do site, configuração e relatório dos últimos 30 dias quando disponível;
 - `get_selected_blog_monetization_diagnostics`: cruza evidência AdSense, catálogo, HTML e scripts;
 - `submit_monetization_observation`: envia ao agente coletivo uma observação estruturada, explicitando quais categorias o usuário autorizou compartilhar.
 
