@@ -73,5 +73,5 @@ test('monetization admin panel uses restricted review APIs and safe text renderi
   assert.match(script,/createElement\('article'\)/);
   assert.match(script,/textContent=String\(textValue/);
   assert.match(script,/if\(queue\.response\.status===403\)\{panel\.hidden=true;return;\}/);
-  assert.match(script,/Contagem histórica declarada \\(não verificada\\)/);
+  assert.match(script,/Contagem histórica declarada \(não verificada\)/);
 });
