@@ -34,6 +34,9 @@
           <p>Escolha a janela do navegador que contém o Blogger, e não o monitor inteiro. Assim evitamos capturar a própria janela da câmera. A captura começa somente depois da sua autorização no sistema.</p>
           <p id="camera-state-message" role="status" aria-live="polite">A sessão fica preservada quando você pausa ou fecha o aplicativo.</p>
           <button id="open-camera" class="primary-button">Abrir câmera</button>
+          <button id="import-observation" class="secondary-button" type="button">Importar diagnóstico da extensão</button>
+          <input id="observation-file" type="file" accept="application/json,.json" hidden />
+          <p class="muted">Na versão atual, a extensão salva um arquivo JSON. Selecione esse arquivo aqui para enviá-lo com a autorização temporária desta inspeção.</p>
         </div>
         <div id="viewfinder" class="viewfinder" hidden>
           <video id="screen-video" autoplay muted playsinline></video>
