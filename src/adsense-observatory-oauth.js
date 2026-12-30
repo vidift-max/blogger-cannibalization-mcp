@@ -542,7 +542,7 @@ export function createAdsenseObservatoryRouter({
   router.get('/admin/monetization/observations',currentUser,requireEditorialIntelligenceAdmin,async(req,res,next)=>{
     try {
       const pending=await query(
-        \`SELECT o.id,o.niche_confirmed,o.niche_confidence,o.approval_state,
+        `SELECT o.id,o.niche_confirmed,o.niche_confidence,o.approval_state,
                 o.ad_serving_state,o.current_article_count,o.current_page_count,
                 o.historical_article_count,o.approval_date,o.historical_count_evidence,
                 o.evidence_type,o.evidence,o.created_at
@@ -552,7 +552,7 @@ export function createAdsenseObservatoryRouter({
          WHERE o.status='pending_review' AND o.share_anonymized=TRUE
            AND o.consented_at IS NOT NULL
          ORDER BY o.created_at ASC
-         LIMIT 100\`
+         LIMIT 100`
       );
       res.setHeader('Cache-Control','no-store, private');
       return res.json({available:true,items:pending.rows});
@@ -566,14 +566,14 @@ export function createAdsenseObservatoryRouter({
   router.post('/admin/monetization/observations/:id/review',currentUser,requireCsrf,requireEditorialIntelligenceAdmin,async(req,res,next)=>{
     const id=String(req.params.id||'');
     const decision=req.body?.decision;
-    const reason=String(req.body?.reason||'').replace(/[\\u0000-\\u001f\\u007f]/g,'').trim().slice(0,500);
+    const reason=String(req.body?.reason||'').replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,500);
     if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)||
        !['approve','reject'].includes(decision)||reason.length<8)
       return res.status(400).json({reviewed:false,reason:'valid_observation_decision_and_review_reason_required'});
     try {
       const targetStatus=decision==='approve'?'approved_for_aggregation':'rejected';
       const updated=await query(
-        \`UPDATE editorial_monetization_observations o
+        `UPDATE editorial_monetization_observations o
          SET status=$2,reviewed_at=now(),updated_at=now()
          WHERE o.id=$1 AND o.status='pending_review' AND o.share_anonymized=TRUE
            AND o.consented_at IS NOT NULL
@@ -581,12 +581,12 @@ export function createAdsenseObservatoryRouter({
              SELECT 1 FROM editorial_monetization_learning_consents c
              WHERE c.user_id=o.user_id AND c.blog_id=o.blog_id AND c.revoked_at IS NULL
            )
-         RETURNING o.id,o.status,o.niche_confirmed,o.approval_state,o.ad_serving_state\`,
+         RETURNING o.id,o.status,o.niche_confirmed,o.approval_state,o.ad_serving_state`,
         [id,targetStatus]
       );
       if(!updated.rowCount)
         return res.status(409).json({reviewed:false,reason:'observation_not_pending_or_consent_inactive'});
-      await audit(req.user.id,'monetization_observation_'+decision+'d',{
+      await audit(req.user.id,decision==='approve'?'monetization_observation_approved':'monetization_observation_rejected',{
         observationId:id,reason
       });
       res.setHeader('Cache-Control','no-store, private');
