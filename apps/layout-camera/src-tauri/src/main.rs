@@ -352,6 +352,7 @@ struct CompanionExtensionPairing {
     approved: bool,
     created_at: Instant,
     approved_at: Option<Instant>,
+    nonce_consumed: bool,
 }
 
 #[derive(Default)]
@@ -487,10 +488,30 @@ fn handle_companion_bridge_request(mut request: tiny_http::Request, inner: &Arc<
             bridge_response(request, 202, r#"{"status":"approval_pending"}"#.into(), allowed_origin);
             return;
         }
+        if pairing.nonce_consumed {
+            bridge_response(request, 403, r#"{"error":"companion_bridge_pairing_nonce_consumed"}"#.into(), allowed_origin);
+            return;
+        }
         let Some(local_token) = pairing.local_token else {
             bridge_response(request, 503, r#"{"error":"companion_bridge_pairing_unavailable"}"#.into(), allowed_origin);
             return;
         };
+        let mut guard = match inner.lock() {
+            Ok(guard) => guard,
+            Err(_) => {
+                bridge_response(request, 503, r#"{"error":"companion_bridge_unavailable"}"#.into(), None);
+                return;
+            }
+        };
+        let Some(current) = guard.pairing.as_mut().filter(|current| {
+            current.extension_id == extension_id && current.nonce == pairing.nonce &&
+            !current.nonce_consumed && companion_pairing_is_active(current)
+        }) else {
+            bridge_response(request, 403, r#"{"error":"companion_bridge_pairing_nonce_consumed"}"#.into(), allowed_origin);
+            return;
+        };
+        current.nonce_consumed = true;
+        drop(guard);
         bridge_response(request, 200, serde_json::json!({"token":local_token}).to_string(), allowed_origin);
         return;
     }
@@ -610,6 +631,7 @@ fn register_companion_extension_pairing(
         approved: false,
         created_at: Instant::now(),
         approved_at: None,
+        nonce_consumed: false,
     });
     Ok(())
 }
@@ -700,7 +722,7 @@ mod companion_bridge_tests {
     fn pending_pairing_expires_after_two_minutes() {
         let pairing = CompanionExtensionPairing {
             extension_id: "a".repeat(32), nonce: "A".repeat(43), local_token: None,
-            approved: false, created_at: Instant::now() - Duration::from_secs(121), approved_at: None,
+            approved: false, created_at: Instant::now() - Duration::from_secs(121), approved_at: None, nonce_consumed: false,
         };
         assert!(!companion_pairing_is_active(&pairing));
     }
@@ -709,7 +731,7 @@ mod companion_bridge_tests {
     fn approved_pairing_expires_after_fifteen_minutes() {
         let pairing = CompanionExtensionPairing {
             extension_id: "a".repeat(32), nonce: "A".repeat(43), local_token: Some("B".repeat(40)),
-            approved: true, created_at: Instant::now(), approved_at: Some(Instant::now() - Duration::from_secs(901)),
+            approved: true, created_at: Instant::now(), approved_at: Some(Instant::now() - Duration::from_secs(901)), nonce_consumed: false,
         };
         assert!(!companion_pairing_is_active(&pairing));
     }
