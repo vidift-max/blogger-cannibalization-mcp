@@ -10,6 +10,9 @@ const CAPTURE_UPLOAD_URL: &str =
 const CAPTURE_VALIDATION_URL: &str =
     "https://blogger-cannibalization-ai.onrender.com/api/editorial/media/guided-captures/companion-validation";
 
+const COMPANION_OBSERVATION_URL: &str =
+    "https://blogger-cannibalization-ai.onrender.com/api/editorial/media/guided-captures/companion-observation";
+
 const COMPANION_HANDOFF_EXCHANGE_URL: &str =
     "https://blogger-cannibalization-ai.onrender.com/api/editorial/media/guided-captures/companion-exchange";
 
@@ -230,6 +233,62 @@ async fn upload_companion_capture(
 }
 
 #[tauri::command]
+async fn upload_companion_observation(
+    token: String,
+    blog_id: String,
+    capture_run_id: String,
+    architecture_fingerprint: String,
+    observation: Value,
+) -> Result<Value, String> {
+    if !(40..=64).contains(&token.len())
+        || !token.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
+        || blog_id.is_empty()
+        || !blog_id.bytes().all(|byte| byte.is_ascii_digit())
+        || capture_run_id.len() != 36
+        || architecture_fingerprint.len() != 64
+        || !architecture_fingerprint.bytes().all(|byte| byte.is_ascii_hexdigit())
+    {
+        return Err("A autorização ou o vínculo da inspeção é inválido.".into());
+    }
+    if observation.get("format").and_then(Value::as_str) != Some("blogger-layout-dom-inventory")
+        || observation.get("version").and_then(Value::as_u64) != Some(1)
+        || observation.pointer("/page/origin").and_then(Value::as_str) != Some("https://www.blogger.com")
+        || !matches!(observation.pointer("/page/path").and_then(Value::as_str),
+            Some("/blog/layout") | Some("/blog/layout/[blog-id-redacted]"))
+        || observation.get("nodes").and_then(Value::as_array).map_or(true, |nodes| nodes.len() > 300)
+    {
+        return Err("O arquivo não contém um inventário de Layout válido.".into());
+    }
+    let body = serde_json::to_vec(&observation)
+        .map_err(|_| "Não foi possível preparar o inventário.".to_string())?;
+    if body.len() > 96 * 1024 {
+        return Err("O inventário ultrapassa o tamanho permitido.".into());
+    }
+    let response = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(Duration::from_secs(30))
+        .build()
+        .map_err(|_| "Não foi possível iniciar a conexão segura.".to_string())?
+        .post(COMPANION_OBSERVATION_URL)
+        .bearer_auth(token)
+        .header(reqwest::header::CONTENT_TYPE, "application/json")
+        .body(body)
+        .send()
+        .await
+        .map_err(|_| "Não foi possível enviar o inventário. O arquivo local foi preservado.".to_string())?;
+    let status = response.status();
+    let body = response.text().await
+        .map_err(|_| "A plataforma não devolveu uma confirmação legível.".to_string())?;
+    let parsed: Value = serde_json::from_str(&body)
+        .map_err(|_| format!("A plataforma respondeu com HTTP {} sem JSON válido.", status.as_u16()))?;
+    if !status.is_success() {
+        let code = parsed.get("error").and_then(Value::as_str).unwrap_or("guided_capture_observation_failed");
+        return Err(format!("Envio recusado (HTTP {}): {}", status.as_u16(), code));
+    }
+    Ok(parsed)
+}
+
+#[tauri::command]
 async fn validate_companion_mission(
     token: String,
     mission_id: String,
@@ -280,7 +339,7 @@ fn main() {
     builder
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_deep_link::init())
-        .invoke_handler(tauri::generate_handler![exchange_companion_handoff_code, fetch_companion_missions, poll_companion_control, upload_companion_capture, validate_companion_mission])
+        .invoke_handler(tauri::generate_handler![exchange_companion_handoff_code, fetch_companion_missions, poll_companion_control, upload_companion_capture, validate_companion_mission, upload_companion_observation])
         .run(tauri::generate_context!())
         .expect("Não foi possível iniciar a Câmera do Layout");
 }
