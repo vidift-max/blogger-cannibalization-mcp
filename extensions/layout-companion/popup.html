@@ -14,12 +14,12 @@
 </head>
 <body>
   <h1>Diagnóstico do Layout</h1>
-  <p>Ferramenta de leitura local. Só examina a aba ativa quando você toca no botão. Não clica, não altera Gadgets e não envia dados pela internet.</p>
+  <p>Ferramenta de leitura local. Só examina a aba ativa quando você toca no botão. Não clica nem altera Gadgets. O diagnóstico é salvo em um arquivo para importação no Companion.</p>
   <button id="inspect" type="button">Examinar esta aba</button>
-  <button id="download" type="button" disabled>Baixar diagnóstico JSON</button>
+  <button id="download" type="button" disabled>Salvar diagnóstico para importar no Companion</button>
   <p id="status" role="status" aria-live="polite">Abra o Layout do Blogger nesta aba para começar.</p>
   <pre id="output" hidden></pre>
-  <p class="muted">Protótipo de diagnóstico. Não executa automação de Gadgets nem captura imagens.</p>
+  <p class="muted">O envio para a plataforma acontece no Companion, após você selecionar este arquivo e confirmar a inspeção ativa.</p>
   <script type="module" src="popup.js"></script>
 </body>
 </html>
