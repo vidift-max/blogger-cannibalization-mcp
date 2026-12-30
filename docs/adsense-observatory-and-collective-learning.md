@@ -134,20 +134,38 @@ A camada coletiva recebe somente um derivado anonimizado aprovado, sem chaves de
 
 ## Estado desta branch (ainda draft)
 
-Já existem nesta branch a migration 048, a conexão OAuth AdSense separada e somente leitura, endpoints de status/sites/relatórios, snapshots privados, ferramenta MCP de status do blog selecionado, ferramenta MCP de submissão privada de observações, consentimento/revogação por blog e um construtor de rascunhos de coortes anonimizadas por nicho (mínimo de cinco blogs revisados e consentidos). A API de curadoria administrativa agora oferece fila de observações pendentes e aprovação/rejeição com justificativa, protegidas por sessão, CSRF e allowlist explícita `EDITORIAL_INTELLIGENCE_ADMIN_USER_IDS` (IDs numéricos de `app_users`, separados por vírgula; ausente/inválida = acesso negado). A interface administrativa, a persistência/gestão completa de coortes aprovados e a entrega ao conhecimento global ainda estão pendentes. Não foi feita migration em produção, merge ou deploy.
+Implementados nesta branch:
+- Migration 048 para conexões/snapshots privados, observações, consentimento coletivo, coortes e vínculos internos de membros.
+- OAuth AdSense separado, escopo somente leitura, status/sites/relatórios e snapshots privados por blog.
+- Consentimento privado de assistência AdSense e consentimento coletivo separado, ambos revogáveis e limitados ao blog selecionado.
+- Ferramentas MCP de estado AdSense e submissão privada de observações.
+- Fila administrativa de observações pendentes; aprovação/rejeição exige sessão, CSRF, allowlist explícita `EDITORIAL_INTELLIGENCE_ADMIN_USER_IDS` e justificativa.
+- Fila sem IDs de tenant/conta, URLs ou texto livre de evidência.
+- Curadoria administrativa cria rascunhos de coortes por nicho a partir de observações aprovadas, revisadas e consentidas. HMAC de usuário/blog é usado apenas internamente para garantir cinco blogs distintos.
+- Aprovação/retirada administrativa de coortes é uma etapa separada, auditada e transacional. Antes de aprovar e antes de entregar ao MCP, o sistema revalida cinco blogs distintos com consentimento ativo.
+- Revogação retira observações compartilháveis e vínculos de coortes; coortes aposentadas não são reativadas automaticamente.
+- A tela Configurações contém o consentimento coletivo separado e a interface administrativa, que permanece oculta para usuários fora da allowlist.
+- O MCP Editorial entrega somente coortes aprovadas e agregadas, filtradas pelo nicho do blog autorizado. Se a migration ainda não estiver aplicada, o conhecimento editorial padrão continua disponível sem as coortes opcionais.
+- Testes unitários, HTTP com dependências simuladas, sintaxe e integração PostgreSQL passaram no CI run 52825202734 (run 82), no HEAD validado antes dos ajustes finais de revalidação de coorte; o CI do HEAD atual deve ser conferido no histórico da PR.
+
+Limites ainda importantes:
+- Contagens históricas declaradas pelo proprietário são marcadas como não verificadas; não entram na mediana de contagens verificadas.
+- A allowlist precisa receber o ID PostgreSQL correto de `app_users`. O ID GitHub não é substituto. Sem configuração, a API administrativa nega acesso.
+- OAuth real AdSense e sessão administrativa de conta de teste ainda não foram validados.
+- Nenhuma migration em produção, merge ou deploy foi executado.
 
 ## Fases de implementação
 
-1. Documentar o contrato, consentimento, estados e modelo de evidência.
-2. Adicionar armazenamento privado e snapshots por tenant.
-3. Adicionar OAuth AdSense separado, com escopo read-only e revogação.
-4. Implementar consultas Management API v2 para contas/sites e relatórios.
-5. Adicionar verificação estática do HTML público e correlação com métricas reportadas.
-6. Implementar diagnóstico editorial/técnico e contagem histórica apenas a partir de snapshots.
-7. Criar submissão MCP privada/pendente para o agente coletivo.
-8. Criar curadoria, anonimização, limiar mínimo de grupo e publicação de conhecimento.
-9. Entregar padrões aprovados ao MCP Editorial por nicho.
-10. Testar consentimento, isolamento multi-tenant, revogação, limites de API, erros, ausência de dados e trilha de auditoria.
+1. Documentar o contrato, consentimento, estados e modelo de evidência. **Concluído.**
+2. Adicionar armazenamento privado e snapshots por tenant. **Implementado na branch; migration ainda não aplicada em produção.**
+3. Adicionar OAuth AdSense separado, com escopo read-only e revogação. **Implementado; OAuth real pendente.**
+4. Implementar consultas Management API v2 para contas/sites e relatórios. **Implementado; validar com conta de teste.**
+5. Adicionar verificação estática do HTML público e correlação com métricas reportadas. **Parcial; ampliar auditoria editorial/HTML e políticas oficiais.**
+6. Implementar diagnóstico editorial/técnico e contagem histórica apenas a partir de snapshots. **Parcial; não inferir histórico ausente.**
+7. Criar submissão MCP privada/pendente para o agente coletivo. **Concluído na branch.**
+8. Criar curadoria, anonimização, limiar mínimo de grupo e publicação de conhecimento. **Implementado na branch; requer configuração de administrador e teste real de consentimento.**
+9. Entregar padrões aprovados ao MCP Editorial por nicho. **Implementado na branch; depende de coortes aprovadas e migration aplicada.**
+10. Testar consentimento, isolamento multi-tenant, revogação, limites de API, erros, ausência de dados e trilha de auditoria. **Testes automatizados/HTTP simulados e PostgreSQL aprovados; OAuth real e sessão administrativa real pendentes.**
 
 ## Referências oficiais
 
