@@ -53,6 +53,6 @@ test('public cohort summary excludes member identifiers and private financial fi
     row(3),row(4),row(5)
   ]);
   const serialized=JSON.stringify(drafts[0].cohort);
-  assert.doesNotMatch(serialized,/private\\.example|revenue|obs-|blog-/);
+  assert.doesNotMatch(serialized,/private\.example|revenue|obs-|blog-/);
   assert.equal(drafts[0].member_observation_ids.length,5);
 });
