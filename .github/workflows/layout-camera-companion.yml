@@ -4,6 +4,9 @@ on:
   pull_request:
     paths:
       - "apps/layout-camera/**"
+      - "apps/layout-camera/src/agent-command-policy.js"
+      - "apps/layout-camera/test/agent-command-policy.test.js"
+      - "docs/layout-inspection-agent.md"
       - "src/layout-camera-session.js"
       - "src/editorial-media-routes.js"
       - "src/layout-companion-observation.js"
