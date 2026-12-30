@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { isPositiveBlogId, normalizeAdsenseHost } from '../src/adsense-observatory-oauth.js';
 
 test('AdSense OAuth is separate, revocable and restricted to read-only scope', async () => {
   const source = await readFile(new URL('../src/adsense-observatory-oauth.js', import.meta.url), 'utf8');
@@ -25,6 +26,8 @@ test('AdSense site and report queries remain bound to the authenticated owner bl
   assert.match(source, /const auth=await authForUser\(req\.user\.id\)/);
   assert.match(source, /adsense_assistance_consent_required/);
   assert.match(source, /FROM editorial_adsense_assistance_consents/);
+  assert.match(source, /router\\.post\\('\\/integrations\\/google\\/adsense\\/authorize',[\\s\\S]*adsense_assistance_consent_required/);
+  assert.match(source, /state\\.userId[\\s\\S]*adsense_assistance_consent_required/);
   assert.doesNotMatch(source, /authForAdsenseUser\(req\.user\.id\)/);
   assert.match(source, /OWNED_SITE_DOMAIN_NAME/);
   assert.match(source, /IMPRESSIONS/);
@@ -51,4 +54,18 @@ test('collective learning consent is per-blog, CSRF-protected and revocation req
   assert.match(source, /status='withdrawn'/);
   assert.match(source, /editorial_monetization_cohort_members/);
   assert.match(source, /member_count<5 THEN 'retired' ELSE 'review'/);
+});
+
+
+test('AdSense identifiers, hostnames and report dates validate normal values correctly', () => {
+  assert.equal(isPositiveBlogId('123'), true);
+  assert.equal(isPositiveBlogId('1'), true);
+  assert.equal(isPositiveBlogId('0'), false);
+  assert.equal(isPositiveBlogId('12x'), false);
+  assert.equal(isPositiveBlogId('12\\\\34'), false);
+  assert.equal(normalizeAdsenseHost('https://www.example.com/path'), 'example.com');
+  assert.equal(normalizeAdsenseHost('www.example.com'), 'example.com');
+  assert.equal(normalizeAdsenseHost('not a url'), null);
+  assert.match('2026-12-30', /^\\d{4}-\\d{2}-\\d{2}$/);
+  assert.doesNotMatch('2026-12-3x', /^\\d{4}-\\d{2}-\\d{2}$/);
 });
