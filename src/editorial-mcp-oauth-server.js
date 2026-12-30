@@ -671,7 +671,7 @@ function createSelectedBlogServer(auth) {
       await dbQuery('UPDATE adsense_oauth_connections SET last_checked_at=now(),updated_at=now() WHERE user_id=$1 AND revoked_at IS NULL',[auth.userId]);
       const serving=classifyAdServingEvidence({
         siteState:selected.state,
-        report:{available:reportAvailable,impressions:totals.impressions,ad_requests:totals.ad_requests}
+        report:{available:reportAvailable,impressions:totals.impressions,ad_requests:totals.ad_requests,matched_ad_requests:totals.matched_ad_requests}
       });
       return result({
         available:true,
