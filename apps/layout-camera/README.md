@@ -51,9 +51,6 @@ Para compilar a interface: `npm run build`.
 
 Para empacotar com Tauri 2, instale Rust e os pré-requisitos nativos do seu sistema e execute o Tauri CLI na pasta do aplicativo. O binário não é produzido por esta etapa de validação web.
 
-## Instalação Android e distribuição
-
-Consulte [INSTALL-ANDROID.md](./INSTALL-ANDROID.md). A plataforma deverá oferecer o instalador somente depois de existir um pacote Android real, assinado e testado. O protocolo de deep link Android, por si só, não significa que já exista um APK instalável.
 
 ## Instalação Android e distribuição
 
