@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { isEditorialIntelligenceAdmin } from '../src/editorial-intelligence-admin-auth.js';
+
+test('collective monetization admin access requires an explicit server allowlist', () => {
+  assert.equal(isEditorialIntelligenceAdmin('321850959','321850959'),true);
+  assert.equal(isEditorialIntelligenceAdmin('321850959',undefined),false);
+  assert.equal(isEditorialIntelligenceAdmin('321850958','321850959'),false);
+});
+
+test('admin review endpoints require authentication, CSRF on writes and explicit admin identity', async () => {
+  const source=await readFile(new URL('../src/adsense-observatory-oauth.js',import.meta.url),'utf8');
+  assert.match(source,/EDITORIAL_INTELLIGENCE_ADMIN_USER_IDS/);
+  assert.match(source,/requireEditorialIntelligenceAdmin/);
+  assert.match(source,/requireCsrf,requireEditorialIntelligenceAdmin/);
+  assert.match(source,/o\.status='pending_review'/);
+  assert.match(source,/c\.revoked_at IS NULL/);
+  assert.match(source,/approved_for_aggregation/);
+  assert.match(source,/monetization_observation_rejected/);
+  assert.match(source,/reason\.length<8/);
+});
+
+test('admin review queue does not select tenant or account identifiers', async () => {
+  const source=await readFile(new URL('../src/adsense-observatory-oauth.js',import.meta.url),'utf8');
+  const start=source.indexOf("router.get('/admin/monetization/observations'");
+  const end=source.indexOf("router.post('/admin/monetization/observations/:id/review'",start);
+  const query=source.slice(start,end);
+  assert.ok(start>=0&&end>start);
+  assert.doesNotMatch(query,/user_id|blog_id|domain|publisher_id|account_id/i);
+});
