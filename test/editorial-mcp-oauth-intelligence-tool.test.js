@@ -73,6 +73,9 @@ test('AdSense status MCP checks only the selected tenant blog and separates read
   assert.match(tool, /classifyAdsenseApproval/);
   assert.match(tool, /classifyAdServingEvidence/);
   assert.match(tool, /historical_article_count_at_actual_approval:null/);
+  assert.match(tool,/replace\(\/\^www\\\.\//);
+  assert.match(tool,/\^\\d\{4\}-\\d\{2\}-\\d\{2\}\$/);
+
   assert.match(tool, /approval_transition_observed_at/);
   assert.doesNotMatch(tool, /inputSchema:\{[^}]*blog_id/);
 });
