@@ -94,6 +94,9 @@ async function applyHandoffUrl(rawUrl) {
     try {
       await invoke('register_companion_extension_pairing', { extensionId, nonce });
       pendingExtensionId = extensionId;
+      $('approve-extension').disabled = false;
+      $('deny-extension').disabled = false;
+      $('deny-extension').textContent = 'Recusar';
       $('extension-pairing').hidden = false;
       $('extension-pairing-message').textContent = 'A extensão ' + extensionId + ' solicitou conexão para enviar somente o inventário de leitura do Layout. Autorize apenas se você iniciou essa conexão.';
       setStatus('Solicitação de conexão recebida. Confira e autorize a extensão nesta janela.');
@@ -717,7 +720,7 @@ $('approve-extension').addEventListener('click', async () => {
   try {
     await invoke('approve_companion_extension_pairing', { extensionId: pendingExtensionId });
     $('extension-pairing-message').textContent = 'Extensão autorizada para esta inspeção. Volte à extensão e toque em “Enviar diagnóstico ao Companion”.';
-    $('deny-extension').disabled = true;
+    $('deny-extension').textContent = 'Desconectar extensão';
     setStatus('Conexão local autorizada. O token da plataforma continua somente no Companion.');
   } catch (error) {
     $('extension-pairing-message').textContent = 'Não foi possível autorizar: ' + (error?.message || 'solicitação expirada');
@@ -729,7 +732,7 @@ $('deny-extension').addEventListener('click', async () => {
   try { await invoke('deny_companion_extension_pairing', { extensionId: pendingExtensionId }); } catch {}
   pendingExtensionId = '';
   $('extension-pairing').hidden = true;
-  setStatus('Solicitação de conexão da extensão recusada.');
+  setStatus('Conexão local da extensão encerrada.');
 });
 $('observation-file').addEventListener('change', async event => {
   const file = event.target.files?.[0];
