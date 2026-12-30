@@ -51,5 +51,6 @@ test('AdSense assistance consent is explicit, per selected blog and separate fro
   assert.match(script, /adsense\/assistance-consent/);
   assert.match(routes, /router\.post\('\/adsense\/assistance-consent', authenticateUser, requireCsrf/);
   assert.match(routes, /JOIN blogs b ON b\.id=s\.blog_id AND b\.user_id=s\.user_id/);
+  assert.match(routes, /blog: \{ id: String\(row\.id\), name: row\.name, url: row\.url \}/);
   assert.match(routes, /revoked_at=COALESCE\(revoked_at,now\(\)\)/);
 });
