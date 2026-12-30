@@ -660,6 +660,15 @@ mod companion_bridge_tests {
     }
 
     #[test]
+    fn accepts_only_the_exact_paired_extension_origin() {
+        let id = "a".repeat(32);
+        let origin = format!("chrome-extension://{id}");
+        assert_eq!(bridge_extension_id_from_origin(&origin), Some(id.as_str()));
+        assert_eq!(bridge_extension_id_from_origin(&format!("{origin}.evil")), None);
+        assert_eq!(bridge_extension_id_from_origin("https://www.blogger.com"), None);
+    }
+
+    #[test]
     fn accepts_only_43_character_base64url_pairing_nonces() {
         assert!(valid_pairing_nonce("A".repeat(43).as_str()));
         assert!(!valid_pairing_nonce("A".repeat(42).as_str()));
