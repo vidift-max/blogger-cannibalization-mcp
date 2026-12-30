@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ADSENSE_READONLY_SCOPE,
+  detectAdCodeSignals,
   buildAnonymizedMonetizationCohort,
   buildPrivateMonetizationObservation,
   classifyAdServingEvidence,
@@ -118,7 +119,6 @@ test('ad requests without impressions are not mislabeled as ads rendered', () =>
 });
 
 test('detects AdSense tags and slots statically without treating prose mentions as ad code', () => {
-  const { detectAdCodeSignals } = await import('../src/adsense-observatory.js');
   const detected = detectAdCodeSignals({documents:[{
     content_html:'<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"></script><ins class="adsbygoogle"></ins>'
   }]});
