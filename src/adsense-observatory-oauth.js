@@ -84,8 +84,8 @@ export function createAdsenseObservatoryRouter({
   getTokenEncryptionKey,
   audit
 } = {}) {
-  if (![query,pool,currentUser,requireCsrf,oauthClient,encryptSecret,decryptSecret,getTokenEncryptionKey,audit]
-    .every(value => typeof value === 'function')) {
+  if (![query,currentUser,requireCsrf,oauthClient,encryptSecret,decryptSecret,getTokenEncryptionKey,audit]
+    .every(value => typeof value === 'function') || typeof pool?.connect !== 'function') {
     throw new Error('adsense_observatory_dependencies_required');
   }
   const router = express.Router();
