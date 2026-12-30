@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
@@ -539,6 +540,101 @@ function createSelectedBlogServer(auth) {
       ga4,
       catalog_documents:corpus.length
     });
+  });
+
+
+  server.registerTool('submit_monetization_observation', {
+    title:'Submit a private monetization observation',
+    description:'Stores findings about the one authorized Blogger for its owner. The observation stays private unless the owner separately enabled anonymized collective-learning consent; even then it enters a pending review queue and is never shared automatically.',
+    inputSchema:{
+      niche:z.string().max(120).optional(),
+      niche_confidence:z.enum(['high','medium','low','unknown']).optional(),
+      approval_state:z.enum(['approved','not_approved','under_review','restricted','unknown']).optional(),
+      ad_serving_state:z.enum(['observed_impressions','code_detected_only','ready_no_activity','not_detected','unknown']).optional(),
+      historical_article_count:z.number().int().min(0).max(100000).optional(),
+      approval_date:z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/).optional(),
+      historical_count_evidence:z.string().max(1000).optional(),
+      evidence_type:z.enum(['api_observed','owner_reported','public_html_observed','editorial_audit']).optional(),
+      evidence:z.object({
+        source_label:z.string().max(200).optional(),
+        source_url:z.string().max(1000).optional(),
+        observed_at:z.string().max(40).optional(),
+        note:z.string().max(1000).optional(),
+        confidence:z.enum(['high','medium','low','unverified']).optional()
+      }).optional(),
+      request_anonymized_review:z.boolean().optional()
+    }
+  }, async (input) => {
+    requireScope(auth,'editorial:monetization:submit');
+    try {
+      const {blog,corpus,syncComplete,freshness}=await refreshSelectedCorpus(auth);
+      const catalogComplete=syncComplete===true&&freshness.status==='fresh';
+      const currentArticles=catalogComplete?corpus.filter(item=>item.document_type==='article').length:null;
+      const currentPages=catalogComplete?corpus.filter(item=>item.document_type==='page').length:null;
+      const consent=await dbQuery(
+        `SELECT consent_version,granted_at FROM editorial_monetization_learning_consents
+         WHERE user_id=$1 AND blog_id=$2 AND revoked_at IS NULL LIMIT 1`,
+        [auth.userId,auth.blogId]
+      );
+      const share=Boolean(input.request_anonymized_review===true&&consent.rowCount===1);
+      const evidence=input.evidence||{};
+      let sourceUrl=null;
+      try {
+        const parsed=new URL(String(evidence.source_url||''));
+        if(parsed.protocol==='https:'&&!parsed.username&&!parsed.password)sourceUrl=parsed.toString();
+      } catch {}
+      const safeEvidence={
+        source_label:String(evidence.source_label||'').replace(/[\\u0000-\\u001f]/g,'').slice(0,200)||null,
+        source_url:sourceUrl,
+        observed_at:String(evidence.observed_at||'').slice(0,40)||null,
+        note:String(evidence.note||'').replace(/[\\u0000-\\u001f]/g,'').slice(0,1000)||null,
+        confidence:['high','medium','low','unverified'].includes(evidence.confidence)?evidence.confidence:'unverified'
+      };
+      const hasHistoricalProof=Number.isSafeInteger(input.historical_article_count)&&
+        input.historical_article_count>=0&&Boolean(input.approval_date)&&
+        Boolean(String(input.historical_count_evidence||'').trim());
+      const observationId=randomUUID();
+      await dbQuery(
+        `INSERT INTO editorial_monetization_observations
+          (id,user_id,blog_id,niche_confirmed,niche_confidence,approval_state,ad_serving_state,
+           current_article_count,current_page_count,historical_article_count,approval_date,
+           historical_count_evidence,evidence_type,evidence,share_anonymized,consent_version,
+           consented_at,status)
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15,$16,$17,$18)`,
+        [
+          observationId,auth.userId,auth.blogId,
+          String(input.niche||'').replace(/[\\u0000-\\u001f]/g,'').slice(0,120).toLowerCase()||null,
+          input.niche_confidence||'unknown',
+          input.approval_state||'unknown',
+          input.ad_serving_state||'unknown',
+          currentArticles,currentPages,
+          hasHistoricalProof?input.historical_article_count:null,
+          hasHistoricalProof?input.approval_date:null,
+          hasHistoricalProof?String(input.historical_count_evidence).slice(0,1000):null,
+          input.evidence_type||'owner_reported',
+          JSON.stringify(safeEvidence),
+          share,
+          share?consent.rows[0].consent_version:null,
+          share?consent.rows[0].granted_at:null,
+          share?'pending_review':'private'
+        ]
+      );
+      return result({
+        saved:true,
+        observation_id:observationId,
+        blog:{name:blog.name,url:blog.url},
+        catalog:{complete:catalogComplete,article_count:currentArticles,page_count:currentPages},
+        historical_count_recorded:hasHistoricalProof,
+        stored_as:share?'pending_review':'private',
+        collective_sharing:share?'owner consent verified; awaiting independent review':'not shared; separate active consent was not found or was not requested',
+        note:'No observation is shared automatically. Approval, ad code, ad requests, impressions and revenue remain distinct evidence types.'
+      });
+    } catch(error) {
+      if(error?.code==='42P01'||error?.code==='42703') {
+        return result({saved:false,available:false,reason:'monetization_observatory_schema_pending'});
+      }
+      throw error;
+    }
   });
 
   return server;
