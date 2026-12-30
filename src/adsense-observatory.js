@@ -25,7 +25,7 @@ function positiveMetric(value) {
 export function normalizeAdsenseSite(site = {}) {
   const rawState = safeText(site.state, 40).toUpperCase();
   return {
-    resource_name: /^accounts\/\d+\/sites\/[a-z0-9.-]+$/i.test(String(site.name || ''))
+    resource_name: /^accounts\/[a-z0-9_-]+\/sites\/[a-z0-9.-]+$/i.test(String(site.name || ''))
       ? String(site.name) : null,
     domain: safeText(site.domain, 253).toLowerCase().replace(/^https?:\/\//, '').replace(/\/$/, '') || null,
     state: SITE_STATES.has(rawState) ? rawState : 'UNKNOWN',
