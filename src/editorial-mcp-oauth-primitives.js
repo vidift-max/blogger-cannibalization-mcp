@@ -5,6 +5,7 @@ export const EDITORIAL_MCP_SCOPES = Object.freeze([
   'editorial:catalog:read',
   'editorial:sync:read',
   'editorial:performance:read',
+  'editorial:monetization:submit',
   'editorial:layout:control'
 ]);
 export const EDITORIAL_MCP_REFRESH_SCOPE = 'offline_access';
