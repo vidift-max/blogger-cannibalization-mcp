@@ -154,3 +154,16 @@ CREATE TABLE IF NOT EXISTS editorial_monetization_cohort_members (
 );
 CREATE INDEX IF NOT EXISTS editorial_monetization_cohort_members_observation_idx
   ON editorial_monetization_cohort_members(observation_id);
+
+-- Separate private assistance consent: does not imply consent to collective anonymized learning.
+CREATE TABLE IF NOT EXISTS editorial_adsense_assistance_consents (
+  user_id BIGINT NOT NULL REFERENCES app_users(id) ON DELETE CASCADE,
+  blog_id BIGINT NOT NULL,
+  consent_version TEXT NOT NULL,
+  granted_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  revoked_at TIMESTAMPTZ,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY(user_id,blog_id),
+  CONSTRAINT adsense_assistance_consent_blog_owner_fk
+    FOREIGN KEY (blog_id,user_id) REFERENCES blogs(id,user_id) ON DELETE CASCADE
+);
