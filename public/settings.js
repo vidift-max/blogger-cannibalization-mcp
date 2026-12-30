@@ -751,7 +751,7 @@
         appendAdminText(card,item.niche_confirmed||'Nicho não confirmado','strong');
         appendAdminText(card,'Confiança do nicho: '+(item.niche_confidence||'unknown')+' · Aprovação declarada/observada: '+(item.approval_state||'unknown'));
         appendAdminText(card,'Exibição: '+(item.ad_serving_state||'unknown')+' · Artigos atuais: '+(item.current_article_count??'indisponível')+' · Páginas: '+(item.current_page_count??'indisponível'));
-        appendAdminText(card,'Contagem histórica: '+(item.historical_article_count??'não comprovada')+' · Data informada: '+(item.approval_date||'não informada'));
+        appendAdminText(card,'Contagem histórica declarada (não verificada): '+(item.historical_article_count??'não informada')+' · Data informada: '+(item.approval_date||'não informada'));
         appendAdminText(card,'Evidência: '+(item.evidence_type||'não informada')+' · Confiança: '+(item.evidence_confidence||'unverified'));
         const actions=document.createElement('div');actions.style.cssText='display:flex;gap:8px;flex-wrap:wrap';
         for(const decision of ['approve','reject']) {
