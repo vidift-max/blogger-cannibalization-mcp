@@ -21,6 +21,8 @@ test('AdSense site and report queries remain bound to the authenticated owner bl
   assert.match(source, /accounts\.sites\.list/);
   assert.match(source, /accounts\.reports\.generate/);
   assert.match(source, /const auth=await authForUser\(req\.user\.id\)/);
+  assert.match(source, /adsense_assistance_consent_required/);
+  assert.match(source, /FROM editorial_adsense_assistance_consents/);
   assert.doesNotMatch(source, /authForAdsenseUser\(req\.user\.id\)/);
   assert.match(source, /OWNED_SITE_DOMAIN_NAME/);
   assert.match(source, /IMPRESSIONS/);
