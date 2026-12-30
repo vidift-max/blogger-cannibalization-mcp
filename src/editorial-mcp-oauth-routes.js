@@ -171,6 +171,75 @@ document.getElementById('csrfToken').value=match?decodeURIComponent(match[1]):''
       }
     });
 
+
+    router.get('/adsense/assistance-consent', authenticateUser, async (req, res) => {
+      try {
+        const selected = await query(
+          `SELECT b.id,b.name,b.url,c.consent_version,c.granted_at
+           FROM editorial_selected_blogs s
+           JOIN blogs b ON b.id=s.blog_id AND b.user_id=s.user_id
+           LEFT JOIN editorial_adsense_assistance_consents c
+             ON c.user_id=b.user_id AND c.blog_id=b.id AND c.revoked_at IS NULL
+           WHERE s.user_id=$1 LIMIT 1`,
+          [req.user.id]
+        );
+        if (!selected.rowCount) return res.json({ blog: null, enabled: false });
+        const row = selected.rows[0];
+        return res.json({
+          blog: { name: row.name, url: row.url },
+          enabled: Boolean(row.consent_version),
+          consent_version: row.consent_version || null,
+          granted_at: row.granted_at || null
+        });
+      } catch (error) {
+        console.error('[adsense-assistance-consent-read]', error?.message || 'consent_read_failed');
+        return sendOAuthError(res, 'server_error');
+      }
+    });
+
+    router.post('/adsense/assistance-consent', authenticateUser, requireCsrf, async (req, res) => {
+      try {
+        if (typeof req.body?.enabled !== 'boolean') return sendOAuthError(res, 'invalid_request');
+        const selected = await query(
+          `SELECT b.id,b.name FROM editorial_selected_blogs s
+           JOIN blogs b ON b.id=s.blog_id AND b.user_id=s.user_id
+           WHERE s.user_id=$1 LIMIT 1`,
+          [req.user.id]
+        );
+        if (!selected.rowCount) return sendOAuthError(res, 'invalid_request');
+        const blogId = selected.rows[0].id;
+        if (req.body.enabled) {
+          await query(
+            `INSERT INTO editorial_adsense_assistance_consents
+              (user_id,blog_id,consent_version,granted_at,revoked_at,updated_at)
+             VALUES($1,$2,'adsense-assistance-v1',now(),NULL,now())
+             ON CONFLICT(user_id,blog_id) DO UPDATE
+             SET consent_version=EXCLUDED.consent_version,granted_at=now(),
+                 revoked_at=NULL,updated_at=now()`,
+            [req.user.id, blogId]
+          );
+        } else {
+          await query(
+            `UPDATE editorial_adsense_assistance_consents
+             SET revoked_at=COALESCE(revoked_at,now()),updated_at=now()
+             WHERE user_id=$1 AND blog_id=$2`,
+            [req.user.id, blogId]
+          );
+        }
+        return res.json({
+          enabled: req.body.enabled,
+          blog_name: selected.rows[0].name,
+          note: req.body.enabled
+            ? 'Consentimento privado registrado para o blog selecionado.'
+            : 'Consentimento privado revogado para o blog selecionado.'
+        });
+      } catch (error) {
+        console.error('[adsense-assistance-consent-write]', error?.message || 'consent_write_failed');
+        if (error?.code === '42P01') return sendOAuthError(res, 'schema_pending', 503);
+        return sendOAuthError(res, 'server_error');
+      }
+    });
+
     router.get('/oauth/connections', authenticateUser, async (req, res) => {
       try {
         const result = await query(
