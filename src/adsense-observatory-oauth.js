@@ -194,6 +194,11 @@ export function createAdsenseObservatoryRouter({
 
   router.post('/integrations/google/adsense/revoke',currentUser,requireCsrf,async(req,res,next)=>{
     try {
+      const prior=await query('SELECT encrypted_refresh_token FROM adsense_oauth_connections WHERE user_id=$1 AND revoked_at IS NULL LIMIT 1',[req.user.id]);
+      if(prior.rowCount&&prior.rows[0].encrypted_refresh_token) {
+        try { await oauthClient().revokeToken(decryptSecret(prior.rows[0].encrypted_refresh_token)); }
+        catch(error) { console.warn('[adsense-google-revoke]',error?.code||'remote_revoke_failed'); }
+      }
       await query(
         `UPDATE adsense_oauth_connections SET
            encrypted_access_token=NULL,encrypted_refresh_token=NULL,revoked_at=now(),updated_at=now()
