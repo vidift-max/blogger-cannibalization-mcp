@@ -73,7 +73,7 @@ CREATE TABLE IF NOT EXISTS editorial_monetization_observations (
   approval_state TEXT NOT NULL DEFAULT 'unknown'
     CHECK (approval_state IN ('approved','not_approved','under_review','restricted','unknown')),
   ad_serving_state TEXT NOT NULL DEFAULT 'unknown'
-    CHECK (ad_serving_state IN ('observed_impressions','code_detected_only','ready_no_activity','not_detected','unknown')),
+    CHECK (ad_serving_state IN ('observed_impressions','ad_requests_only','code_detected_only','ready_no_activity','not_detected','unknown')),
   current_article_count INTEGER CHECK (current_article_count IS NULL OR current_article_count >= 0),
   current_page_count INTEGER CHECK (current_page_count IS NULL OR current_page_count >= 0),
   historical_article_count INTEGER CHECK (historical_article_count IS NULL OR historical_article_count >= 0),
