@@ -61,6 +61,7 @@ test('collective learning consent is per-blog, CSRF-protected and revocation req
   assert.match(source, /status='withdrawn'/);
   assert.match(source, /editorial_monetization_cohort_members/);
   assert.match(source, /member_count<5 THEN 'retired' ELSE 'review'/);
+  assert.match(source, /c\.status='retired' OR counts\.member_count<5/);
 });
 
 
