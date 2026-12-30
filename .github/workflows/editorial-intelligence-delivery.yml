@@ -8,6 +8,7 @@ on:
       - feat/adsense-observatory-collective-learning
     paths:
       - "src/adsense-observatory*.js"
+      - "src/editorial-intelligence-admin-auth.js"
       - "db/migrations/048_adsense_observatory_collective_learning.sql"
       - "test/adsense-observatory*.test.js"
       - "test/tenant-isolation-postgres.test.js"
@@ -36,6 +37,7 @@ on:
       - feat/editorial-intelligence-delivery-v2
     paths:
       - "src/adsense-observatory*.js"
+      - "src/editorial-intelligence-admin-auth.js"
       - "db/migrations/048_adsense_observatory_collective_learning.sql"
       - "test/adsense-observatory*.test.js"
       - "src/editorial-mcp-oauth-routes.js"
