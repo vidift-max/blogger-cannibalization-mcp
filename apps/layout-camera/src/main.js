@@ -564,6 +564,39 @@ function changeZoom(delta) {
   $('zoom-level').textContent = Math.round(zoom * 100) + '%';
 }
 
+async function importLayoutObservation(file) {
+  if (!handoffReady || !uploadToken || !handoff) {
+    setStatus('Conecte novamente esta inspeção pela plataforma antes de importar o diagnóstico.');
+    return;
+  }
+  if (!file || file.size < 2 || file.size > 96 * 1024) {
+    setStatus('O arquivo selecionado está vazio ou ultrapassa 96 KiB. Nenhum dado foi enviado.');
+    return;
+  }
+  try {
+    const observation = JSON.parse(await file.text());
+    if (remoteControlState !== 'running') {
+      setStatus('A inspeção está pausada ou parada. O diagnóstico não será enviado.');
+      return;
+    }
+    const result = await invoke('upload_companion_observation', {
+      token: uploadToken,
+      blogId: handoff.blogId,
+      captureRunId: handoff.serverCaptureRunId,
+      architectureFingerprint: handoff.architectureFingerprint,
+      observation
+    });
+    if (result?.accepted !== true || !result?.observationId) {
+      throw new Error('A plataforma não confirmou o recebimento do diagnóstico.');
+    }
+    setStatus('Diagnóstico estrutural recebido e armazenado na área privada desta inspeção. Elementos incluídos: ' +
+      String(result.included ?? '—') + '. O inventário não executou cliques nem alterou o Blogger.');
+  } catch (error) {
+    setStatus('Não foi possível importar o diagnóstico: ' + (error?.message || 'arquivo inválido') +
+      '. O arquivo original permanece no dispositivo.');
+  }
+}
+
 async function openBlogger() {
   try {
     if (!handoffReady || !handoff?.blogId) throw new Error('A plataforma ainda não enviou o blog selecionado.');
@@ -641,6 +674,12 @@ $('next-intro').addEventListener('click', () => {
   cameraScreen.hidden = false;
 });
 $('open-camera').addEventListener('click', startCapture);
+$('import-observation').addEventListener('click', () => $('observation-file').click());
+$('observation-file').addEventListener('change', async event => {
+  const file = event.target.files?.[0];
+  await importLayoutObservation(file);
+  event.target.value = '';
+});
 $('pause-camera').addEventListener('click', pauseCapture);
 $('shutter').addEventListener('click', takeCapture);
 $('zoom-in').addEventListener('click', () => changeZoom(0.1));
