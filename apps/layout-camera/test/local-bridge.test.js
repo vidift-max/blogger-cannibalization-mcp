@@ -10,7 +10,7 @@ test('Companion requires explicit extension pairing approval', () => {
   assert.match(html, /id="extension-pairing"/);
   assert.match(html, /id="approve-extension"/);
   assert.match(html, /id="deny-extension"/);
-  assert.match(js, /blogger-layout-camera:' \+?\s*$/m) === false;
+  assert.match(js, /parsedUrl\.hostname === 'pair'/);
   assert.match(js, /register_companion_extension_pairing/);
   assert.match(js, /approve_companion_extension_pairing/);
   assert.match(js, /deny_companion_extension_pairing/);
