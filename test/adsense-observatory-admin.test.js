@@ -19,6 +19,9 @@ test('admin review endpoints require authentication, CSRF on writes and explicit
   assert.match(source,/approved_for_aggregation/);
   assert.match(source,/monetization_observation_rejected/);
   assert.match(source,/reason\.length<8/);
+  assert.match(source,/await client\\.query\\('BEGIN'\\)/);
+  assert.match(source,/INSERT INTO audit_events\\(user_id,event_type,details\\)/);
+  assert.match(source,/await client\\.query\\('COMMIT'\\)/);
 });
 
 test('admin review queue does not select tenant or account identifiers', async () => {
