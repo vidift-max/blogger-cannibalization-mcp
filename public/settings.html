@@ -77,6 +77,12 @@
 <button id="saveAdsenseAssistance" type="button">Salvar autorização de análise AdSense</button>
 <p id="adsenseAssistanceStatus" class="muted" role="status" aria-live="polite">Carregando autorização do blog selecionado…</p>
 <p class="muted">Esta autorização é privada e vale somente para o blog selecionado. O compartilhamento de aprendizados anonimizados com a inteligência coletiva exige uma autorização separada e opcional.</p>
+<label style="display:flex;align-items:flex-start;gap:12px;margin:18px 0;font-weight:600">
+<input id="adsenseCollectiveLearningEnabled" type="checkbox" style="width:22px;height:22px;flex:0 0 auto;margin-top:2px">
+<span>Autorizo separadamente que observações deste blog sejam consideradas para aprendizado coletivo somente após anonimização, revisão independente e aprovação. Entendo que a plataforma exige uma coorte de pelo menos cinco blogs distintos do mesmo nicho e que posso revogar esta autorização.</span>
+</label>
+<button id="saveAdsenseCollectiveLearning" type="button" disabled>Salvar autorização de aprendizado coletivo</button>
+<p id="adsenseCollectiveLearningStatus" class="muted" role="status" aria-live="polite">A autorização coletiva ainda não foi consultada.</p>
 <div class="integration-actions" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
 <button id="connectAdsenseAccount" type="button" disabled>Conectar conta AdSense (somente leitura)</button>
 <button id="refreshAdsenseStatus" type="button">Verificar conexão AdSense</button>
@@ -110,6 +116,17 @@ Permitir conexão de plataformas de IA
 <p class="muted">A conexão deve ser adicionada e autorizada dentro do Claude. O endereço acima não significa que a conta já esteja conectada. A autorização atual permite consultar dados; a criação de propostas assistidas é feita no painel de auditoria, sem publicar.</p>
 <p class="muted">Como usar agora: em Artigos ou Páginas, execute a auditoria técnica. Em cada documento, escolha ChatGPT ou Claude, prepare a auditoria aprofundada, copie o prompt e cole o relatório recebido para salvá-lo. Depois prepare a correção usando esse relatório, cole o HTML corrigido e salve uma proposta com backup. O envio ao assistente é manual, pela sua própria conta; a plataforma não chama uma API de IA nem consome créditos em seu nome. Revise a proposta na Central de correções antes de qualquer aprovação no Blogger.</p>
 <p class="muted">A integração MCP de Claude continua somente leitura. A autorização do MCP permite consultar o catálogo ativo, não publicar nem corrigir diretamente o Blogger.</p>
+</section>
+<section class="card" id="monetizationAdminPanel" hidden>
+<h2>Administração — observatório de monetização</h2>
+<p class="muted">Área restrita à lista administrativa configurada no servidor. As observações individuais ficam em revisão; somente coortes agregadas e aprovadas são entregues ao MCP Editorial.</p>
+<div style="display:flex;gap:10px;flex-wrap:wrap">
+<button id="refreshMonetizationAdmin" type="button">Atualizar fila e coortes</button>
+<button id="curateMonetizationCohorts" type="button">Gerar rascunhos de coortes</button>
+</div>
+<p id="monetizationAdminStatus" class="muted" role="status" aria-live="polite"></p>
+<h3>Observações pendentes</h3><div id="monetizationAdminObservations" aria-live="polite"></div>
+<h3>Coortes agregadas</h3><div id="monetizationAdminCohorts" aria-live="polite"></div>
 </section>
 <section class="card"><h2>Sincronização automática</h2>
 <p class="muted">O Worker Cloudflare está configurado para verificar a fila de tarefas autorizadas a cada minuto e sincronizar o catálogo do Blogger diariamente às 08:17 UTC. O agendamento está publicado; a conclusão de cada sincronização deve ser confirmada pelo estado do catálogo do blog ativo.</p>
