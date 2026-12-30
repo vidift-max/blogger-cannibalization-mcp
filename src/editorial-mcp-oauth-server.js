@@ -605,7 +605,7 @@ function createSelectedBlogServer(auth) {
         decryptSecret
       });
       const api=google.adsense({version:'v2',auth:googleAuth});
-      const host=new URL(blog.url).hostname.toLowerCase().replace(/^www\\./,'');
+      const host=new URL(blog.url).hostname.toLowerCase().replace(/^www\./,'');
       const accounts=[];
       let accountPageToken;
       do {
@@ -619,7 +619,7 @@ function createSelectedBlogServer(auth) {
         do {
           const response=await api.accounts.sites.list({parent:account.name,pageSize:100,pageToken});
           for(const site of response.data.sites||[]) {
-            const siteHost=String(site.domain||'').toLowerCase().replace(/^www\\./,'');
+            const siteHost=String(site.domain||'').toLowerCase().replace(/^www\./,'');
             if(siteHost===host)matches.push({account,site});
           }
           pageToken=response.data.nextPageToken||undefined;
@@ -657,7 +657,7 @@ function createSelectedBlogServer(auth) {
         reportAvailable=true;
         const dateValue=value=>{
           if(!value)return null;
-          if(typeof value==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(value))return value;
+          if(typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value))return value;
           if(Number.isInteger(value.year)&&Number.isInteger(value.month)&&Number.isInteger(value.day))
             return String(value.year).padStart(4,'0')+'-'+String(value.month).padStart(2,'0')+'-'+String(value.day).padStart(2,'0');
           return null;
@@ -667,7 +667,7 @@ function createSelectedBlogServer(auth) {
         currencyCode=currencyCode||report.data.headers?.find(header=>header.name==='ESTIMATED_EARNINGS')?.currencyCode||null;
         for(const row of report.data.rows||[]) {
           const cells=row.cells||[];
-          if(String(cells[0]?.value||'').toLowerCase().replace(/^www\\./,'')!==host)continue;
+          if(String(cells[0]?.value||'').toLowerCase().replace(/^www\./,'')!==host)continue;
           totals.impressions+=Number(cells[1]?.value||0)||0;
           totals.ad_requests+=Number(cells[2]?.value||0)||0;
           totals.matched_ad_requests+=Number(cells[3]?.value||0)||0;
