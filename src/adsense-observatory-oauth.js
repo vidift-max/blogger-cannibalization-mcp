@@ -1,0 +1,488 @@
+import express from 'express';
+import crypto from 'node:crypto';
+import { google } from 'googleapis';
+import { ADSENSE_READONLY_SCOPE } from './adsense-observatory.js';
+import { sha256 } from './security.js';
+
+function createState(userId, sessionHash, key) {
+  const issuedAt = Date.now().toString();
+  const nonce = crypto.randomBytes(32).toString('base64url');
+  const payload = `adsense.${userId}.${sessionHash}.${issuedAt}.${nonce}`;
+  const signature = crypto.createHmac('sha256', key).update(payload).digest('base64url');
+  return `${payload}.${signature}`;
+}
+
+function verifyState(value, key) {
+  if (typeof value !== 'string') return null;
+  const parts = value.split('.');
+  if (parts.length !== 6 || parts[0] !== 'adsense') return null;
+  const [, userId, sessionHash, issuedAt, nonce, signature] = parts;
+  if (!/^[1-9]\d*$/.test(userId) ||
+      !/^[a-f0-9]{64}$/.test(sessionHash) ||
+      !/^\d{13}$/.test(issuedAt) ||
+      !/^[A-Za-z0-9_-]{40,}$/.test(nonce) ||
+      !/^[A-Za-z0-9_-]+$/.test(signature)) return null;
+  const age = Date.now() - Number(issuedAt);
+  if (age < 0 || age > 10 * 60 * 1000) return null;
+  const payload = parts.slice(0, 5).join('.');
+  const expected = crypto.createHmac('sha256', key).update(payload).digest();
+  const received = Buffer.from(signature, 'base64url');
+  if (received.length !== expected.length || !crypto.timingSafeEqual(received, expected)) return null;
+  return { userId, sessionHash };
+}
+
+export async function authForAdsenseUser({userId,query,oauthClient,encryptSecret,decryptSecret}={}) {
+    const found = await query(
+      `SELECT encrypted_access_token,encrypted_refresh_token,token_expires_at
+       FROM adsense_oauth_connections
+       WHERE user_id=$1 AND revoked_at IS NULL LIMIT 1`,
+      [userId]
+    );
+    if (!found.rowCount || !found.rows[0].encrypted_refresh_token) {
+      const error = new Error('adsense_oauth_not_connected');
+      error.code = 'ADSENSE_OAUTH_NOT_CONNECTED';
+      throw error;
+    }
+    const row = found.rows[0];
+    const client = oauthClient();
+    client.setCredentials({
+      access_token: decryptSecret(row.encrypted_access_token),
+      refresh_token: decryptSecret(row.encrypted_refresh_token),
+      expiry_date: row.token_expires_at ? new Date(row.token_expires_at).getTime() : undefined
+    });
+    client.on('tokens', async tokens => {
+      try {
+        await query(
+          `UPDATE adsense_oauth_connections SET
+             encrypted_access_token=COALESCE($1,encrypted_access_token),
+             encrypted_refresh_token=COALESCE($2,encrypted_refresh_token),
+             token_expires_at=COALESCE($3,token_expires_at),
+             last_checked_at=now(),updated_at=now()
+           WHERE user_id=$4 AND revoked_at IS NULL`,
+          [
+            tokens.access_token ? encryptSecret(tokens.access_token) : null,
+            tokens.refresh_token ? encryptSecret(tokens.refresh_token) : null,
+            tokens.expiry_date ? new Date(tokens.expiry_date) : null,
+            userId
+          ]
+        );
+      } catch (error) {
+        console.error('[adsense-token-refresh-persist]', error?.code || 'persist_failed');
+      }
+    });
+    return client;
+}
+
+export function createAdsenseObservatoryRouter({
+  query,
+  pool,
+  currentUser,
+  requireCsrf,
+  oauthClient,
+  encryptSecret,
+  decryptSecret,
+  getTokenEncryptionKey,
+  audit
+} = {}) {
+  if (![query,currentUser,requireCsrf,oauthClient,encryptSecret,decryptSecret,getTokenEncryptionKey,audit]
+    .every(value => typeof value === 'function') || typeof pool?.connect !== 'function') {
+    throw new Error('adsense_observatory_dependencies_required');
+  }
+  const router = express.Router();
+
+
+  const authForUser = userId => authForAdsenseUser({userId,query,oauthClient,encryptSecret,decryptSecret});
+
+
+  router.post('/integrations/google/adsense/authorize', currentUser, requireCsrf, (req,res,next) => {
+    try {
+      const client = oauthClient();
+      const state = createState(req.user.id, req.sessionHash, getTokenEncryptionKey());
+      const authorizationUrl = client.generateAuthUrl({
+        access_type:'offline',
+        include_granted_scopes:false,
+        prompt:'consent',
+        scope:[ADSENSE_READONLY_SCOPE],
+        state
+      });
+      res.setHeader('Cache-Control','no-store');
+      return res.json({ authorizationUrl });
+    } catch(error) {
+      return next(error);
+    }
+  });
+
+  router.get('/oauth/google/callback', async (req,res,next) => {
+    if (typeof req.query.state !== 'string' || !req.query.state.startsWith('adsense.')) return next();
+    try {
+      const state = verifyState(req.query.state,getTokenEncryptionKey());
+      const sid = req.cookies?.sid;
+      if (!state || !sid) return res.status(400).send('A validação da autorização AdSense falhou.');
+      if (sha256(sid) !== state.sessionHash) return res.status(400).send('A sessão não corresponde à autorização AdSense.');
+      const session = await query(
+        `SELECT u.id FROM user_sessions s
+         JOIN app_users u ON u.id=s.user_id
+         WHERE s.id_hash=$1 AND s.user_id=$2 AND s.expires_at>now()`,
+        [state.sessionHash,state.userId]
+      );
+      if (!session.rowCount) return res.status(401).send('Sua sessão expirou. Entre novamente e tente autorizar o AdSense.');
+      if (typeof req.query.error === 'string') return res.redirect('/settings.html?adsense=cancelled');
+      if (typeof req.query.code !== 'string') return res.status(400).send('O Google não retornou o código de autorização AdSense.');
+      const client = oauthClient();
+      const { tokens } = await client.getToken(req.query.code);
+      if (!tokens?.access_token) return res.redirect('/settings.html?adsense=failed');
+      const granted = String(tokens.scope || '').split(/\s+/).filter(Boolean);
+      if (!granted.includes(ADSENSE_READONLY_SCOPE)) return res.redirect('/settings.html?adsense=scope_missing');
+      const prior = await query(
+        'SELECT encrypted_refresh_token FROM adsense_oauth_connections WHERE user_id=$1 LIMIT 1',
+        [state.userId]
+      );
+      let refreshToken = tokens.refresh_token ? encryptSecret(tokens.refresh_token) : null;
+      if (!refreshToken && prior.rowCount && prior.rows[0].encrypted_refresh_token) {
+        decryptSecret(prior.rows[0].encrypted_refresh_token);
+        refreshToken = prior.rows[0].encrypted_refresh_token;
+      }
+      if (!refreshToken) return res.redirect('/settings.html?adsense=refresh_required');
+      await query(
+        `INSERT INTO adsense_oauth_connections
+          (user_id,encrypted_access_token,encrypted_refresh_token,token_expires_at,scopes,
+           consent_version,consented_at,revoked_at,updated_at)
+         VALUES($1,$2,$3,$4,$5,$6,now(),NULL,now())
+         ON CONFLICT(user_id) DO UPDATE SET
+           encrypted_access_token=EXCLUDED.encrypted_access_token,
+           encrypted_refresh_token=EXCLUDED.encrypted_refresh_token,
+           token_expires_at=EXCLUDED.token_expires_at,
+           scopes=EXCLUDED.scopes,
+           consent_version=EXCLUDED.consent_version,
+           consented_at=EXCLUDED.consented_at,
+           revoked_at=NULL,
+           updated_at=now()`,
+        [
+          state.userId,
+          encryptSecret(tokens.access_token),
+          refreshToken,
+          tokens.expiry_date ? new Date(tokens.expiry_date) : null,
+          [ADSENSE_READONLY_SCOPE],
+          'adsense-readonly-v1'
+        ]
+      );
+      await audit(state.userId,'google_adsense_readonly_authorized');
+      return res.redirect('/settings.html?adsense=connected');
+    } catch(error) {
+      console.error('[adsense-oauth-callback]',error?.code||'callback_failed');
+      return res.redirect('/settings.html?adsense=failed');
+    }
+  });
+
+  router.get('/integrations/google/adsense/status',currentUser,async(req,res,next)=>{
+    try {
+      const found=await query(
+        `SELECT consented_at,last_checked_at,revoked_at,encrypted_refresh_token
+         FROM adsense_oauth_connections WHERE user_id=$1 LIMIT 1`,
+        [req.user.id]
+      );
+      const row=found.rows[0];
+      res.setHeader('Cache-Control','no-store, private');
+      return res.json({
+        connected:Boolean(row?.encrypted_refresh_token&&!row.revoked_at),
+        consentedAt:row?.consented_at||null,
+        lastCheckedAt:row?.last_checked_at||null,
+        revoked:Boolean(row?.revoked_at)
+      });
+    } catch(error) { return next(error); }
+  });
+
+  router.post('/integrations/google/adsense/revoke',currentUser,requireCsrf,async(req,res,next)=>{
+    try {
+      const prior=await query('SELECT encrypted_refresh_token FROM adsense_oauth_connections WHERE user_id=$1 AND revoked_at IS NULL LIMIT 1',[req.user.id]);
+      if(prior.rowCount&&prior.rows[0].encrypted_refresh_token) {
+        try { await oauthClient().revokeToken(decryptSecret(prior.rows[0].encrypted_refresh_token)); }
+        catch(error) { console.warn('[adsense-google-revoke]',error?.code||'remote_revoke_failed'); }
+      }
+      await query(
+        `UPDATE adsense_oauth_connections SET
+           encrypted_access_token=NULL,encrypted_refresh_token=NULL,revoked_at=now(),updated_at=now()
+         WHERE user_id=$1`,
+        [req.user.id]
+      );
+      await audit(req.user.id,'google_adsense_readonly_revoked');
+      res.setHeader('Cache-Control','no-store, private');
+      return res.json({revoked:true});
+    } catch(error) { return next(error); }
+  });
+
+  router.get('/integrations/google/adsense/sites',currentUser,async(req,res,next)=>{
+    try {
+      const selected=await query(
+        `SELECT b.id,b.name,b.url
+         FROM editorial_selected_blogs s
+         JOIN blogs b ON b.id=s.blog_id AND b.user_id=s.user_id
+         JOIN editorial_adsense_assistance_consents c
+           ON c.user_id=b.user_id AND c.blog_id=b.id AND c.revoked_at IS NULL
+         WHERE s.user_id=$1 LIMIT 1`,
+        [req.user.id]
+      );
+      if(!selected.rowCount)
+        return res.status(403).json({available:false,reason:'adsense_assistance_consent_required'});
+      const blog=selected.rows[0];
+      let host;
+      try { host=new URL(blog.url).hostname.toLowerCase().replace(/^www\\./,''); }
+      catch { return res.status(422).json({available:false,reason:'blog_url_invalid'}); }
+      const auth=await authForUser(req.user.id);
+      const api=google.adsense({version:'v2',auth});
+      const accounts=[];
+      let accountPageToken;
+      do {
+        const response=await api.accounts.list({pageSize:100,pageToken:accountPageToken});
+        accounts.push(...(response.data.accounts||[]));
+        accountPageToken=response.data.nextPageToken||undefined;
+      } while(accountPageToken&&accounts.length<1000);
+      const sites=[];
+      for(const account of accounts) {
+        let pageToken;
+        do {
+          const response=await api.accounts.sites.list({
+            parent:account.name,
+            pageSize:100,
+            pageToken
+          });
+          for(const site of response.data.sites||[]) {
+            const siteHost=String(site.domain||'').toLowerCase().replace(/^www\\./,'');
+            if(siteHost!==host) continue;
+            sites.push({
+              account_display_name:account.displayName||null,
+              site: {
+                domain:site.domain||null,
+                state:site.state||'UNKNOWN',
+                ads_txt_state:site.adsTxtState||null,
+                auto_ads_enabled:typeof site.autoAdsEnabled==='boolean'?site.autoAdsEnabled:null
+              }
+            });
+          }
+          pageToken=response.data.nextPageToken||undefined;
+        } while(pageToken&&sites.length<100);
+      }
+      await query('UPDATE adsense_oauth_connections SET last_checked_at=now(),updated_at=now() WHERE user_id=$1 AND revoked_at IS NULL',[req.user.id]);
+      res.setHeader('Cache-Control','no-store, private');
+      return res.json({available:true,blog:{name:blog.name,url:blog.url},accounts_count:accounts.length,sites_count:sites.length,sites});
+    } catch(error) {
+      const reason=error?.code==='ADSENSE_OAUTH_NOT_CONNECTED'?'adsense_oauth_not_connected':
+        String(error?.code||'adsense_api_request_failed').slice(0,100);
+      res.setHeader('Cache-Control','no-store, private');
+      return res.status(error?.code==='ADSENSE_OAUTH_NOT_CONNECTED'?409:502).json({available:false,reason});
+    }
+  });
+
+
+  router.get('/integrations/google/adsense/reports',currentUser,async(req,res,next)=>{
+    try {
+      const blogId=String(req.query.blogId||'');
+      if(!/^[1-9]\\d*$/.test(blogId))return res.status(400).json({available:false,reason:'valid_blog_id_required'});
+      const blogResult=await query(
+        'SELECT id,name,url FROM blogs WHERE id=$1 AND user_id=$2 LIMIT 1',
+        [blogId,req.user.id]
+      );
+      if(!blogResult.rowCount)return res.status(404).json({available:false,reason:'selected_blog_not_found'});
+      const blog=blogResult.rows[0];
+      const assistanceConsent=await query(
+        `SELECT 1 FROM editorial_adsense_assistance_consents
+         WHERE user_id=$1 AND blog_id=$2 AND revoked_at IS NULL LIMIT 1`,
+        [req.user.id,blogId]
+      );
+      if(!assistanceConsent.rowCount)
+        return res.status(403).json({available:false,reason:'adsense_assistance_consent_required'});
+      let host;
+      try { host=new URL(blog.url).hostname.toLowerCase().replace(/^www\\./,''); }
+      catch { return res.status(422).json({available:false,reason:'blog_url_invalid'}); }
+      const auth=await authForUser(req.user.id);
+      const api=google.adsense({version:'v2',auth});
+      const accountList=await api.accounts.list({pageSize:100});
+      const accounts=accountList.data.accounts||[];
+      const matches=[];
+      for(const account of accounts) {
+        let pageToken;
+        do {
+          const response=await api.accounts.sites.list({parent:account.name,pageSize:100,pageToken});
+          for(const site of response.data.sites||[]) {
+            const siteHost=String(site.domain||'').toLowerCase().replace(/^www\\./,'');
+            if(siteHost===host)matches.push({account,site});
+          }
+          pageToken=response.data.nextPageToken||undefined;
+        } while(pageToken);
+      }
+      if(!matches.length)return res.status(404).json({available:false,reason:'blog_not_found_in_adsense_sites'});
+      const totals={impressions:0,ad_requests:0,matched_ad_requests:0,clicks:0,estimated_earnings:0};
+      let reportAvailable=false;
+      let currencyCode=null;
+      let reportStartDate=null;
+      let reportEndDate=null;
+      for(const match of matches) {
+        const report=await api.accounts.reports.generate({
+          account:match.account.name,
+          dateRange:'LAST_30_DAYS',
+          dimensions:['OWNED_SITE_DOMAIN_NAME'],
+          metrics:['IMPRESSIONS','AD_REQUESTS','MATCHED_AD_REQUESTS','CLICKS','ESTIMATED_EARNINGS']
+        });
+        reportAvailable=true;
+        currencyCode=report.data.headers?.find(header=>header.name==='ESTIMATED_EARNINGS')?.currencyCode||currencyCode;
+        const start=report.data.startDate;
+        const end=report.data.endDate;
+        const formatDate=value=>{
+          if(!value)return null;
+          if(typeof value==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(value))return value;
+          if(Number.isInteger(value.year)&&Number.isInteger(value.month)&&Number.isInteger(value.day))
+            return String(value.year).padStart(4,'0')+'-'+String(value.month).padStart(2,'0')+'-'+String(value.day).padStart(2,'0');
+          return null;
+        };
+        reportStartDate=reportStartDate||formatDate(start);
+        reportEndDate=reportEndDate||formatDate(end);
+        for(const row of report.data.rows||[]) {
+          const cells=row.cells||[];
+          const rowHost=String(cells[0]?.value||'').toLowerCase().replace(/^www\\./,'');
+          if(rowHost!==host)continue;
+          totals.impressions+=Number(cells[1]?.value||0)||0;
+          totals.ad_requests+=Number(cells[2]?.value||0)||0;
+          totals.matched_ad_requests+=Number(cells[3]?.value||0)||0;
+          totals.clicks+=Number(cells[4]?.value||0)||0;
+          totals.estimated_earnings+=Number(cells[5]?.value||0)||0;
+        }
+      }
+      const selectedSite=matches[0].site;
+      const hasActivity=totals.impressions>0||totals.ad_requests>0||totals.matched_ad_requests>0;
+      let snapshotStored=false;
+      if(reportStartDate&&reportEndDate) {
+        await query(
+          `INSERT INTO adsense_site_snapshots
+            (user_id,blog_id,site_uri,site_state,ads_txt_state,auto_ads_enabled,source,observed_at,evidence)
+           VALUES($1,$2,$3,$4,$5,$6,'adsense_management_api_v2',now(),$7::jsonb)`,
+          [req.user.id,blog.id,blog.url,selectedSite.state||'UNKNOWN',selectedSite.adsTxtState||null,
+           typeof selectedSite.autoAdsEnabled==='boolean'?selectedSite.autoAdsEnabled:null,
+           JSON.stringify({account_count:matches.length,report_date_range:'LAST_30_DAYS'})]
+        );
+        await query(
+          `INSERT INTO adsense_report_snapshots
+            (user_id,blog_id,site_uri,report_start_date,report_end_date,metrics,currency_code,has_activity,observed_at)
+           VALUES($1,$2,$3,$4,$5,$6::jsonb,$7,$8,now())`,
+          [req.user.id,blog.id,blog.url,reportStartDate,reportEndDate,JSON.stringify(totals),
+           report.data.headers?.find(header=>header.name==='ESTIMATED_EARNINGS')?.currencyCode||null,
+           hasActivity]
+        );
+        snapshotStored=true;
+      }
+      await query('UPDATE adsense_oauth_connections SET last_checked_at=now(),updated_at=now() WHERE user_id=$1 AND revoked_at IS NULL',[req.user.id]);
+      res.setHeader('Cache-Control','no-store, private');
+      return res.json({
+        available:reportAvailable,
+        blog:{name:blog.name,url:blog.url},
+        site_state:selectedSite.state||'UNKNOWN',
+        ads_txt_state:selectedSite.adsTxtState||null,
+        auto_ads_enabled:typeof selectedSite.autoAdsEnabled==='boolean'?selectedSite.autoAdsEnabled:null,
+        report_date_range:'LAST_30_DAYS',
+        report_start_date:reportStartDate,
+        report_end_date:reportEndDate,
+        has_activity:hasActivity,
+        metrics:totals,
+        currency_code:currencyCode,
+        snapshot_stored:snapshotStored,
+        note:'API report activity is evidence of AdSense ad requests/impressions. A detected ad tag or READY site status alone is not proof that ads were served.'
+      });
+    } catch(error) {
+      const reason=error?.code==='ADSENSE_OAUTH_NOT_CONNECTED'?'adsense_oauth_not_connected':
+        String(error?.code||'adsense_report_request_failed').slice(0,100);
+      res.setHeader('Cache-Control','no-store, private');
+      return res.status(error?.code==='ADSENSE_OAUTH_NOT_CONNECTED'?409:502).json({available:false,reason});
+    }
+  });
+
+
+  router.get('/integrations/google/adsense/learning-consent',currentUser,async(req,res,next)=>{
+    try {
+      const blogId=String(req.query.blogId||'');
+      if(!/^[1-9]\\d*$/.test(blogId))return res.status(400).json({available:false,reason:'valid_blog_id_required'});
+      const blog=await query('SELECT id FROM blogs WHERE id=$1 AND user_id=$2 LIMIT 1',[blogId,req.user.id]);
+      if(!blog.rowCount)return res.status(404).json({available:false,reason:'selected_blog_not_found'});
+      const consent=await query(
+        `SELECT consent_version,granted_at,revoked_at
+         FROM editorial_monetization_learning_consents
+         WHERE user_id=$1 AND blog_id=$2 LIMIT 1`,
+        [req.user.id,blogId]
+      );
+      const row=consent.rows[0];
+      res.setHeader('Cache-Control','no-store, private');
+      return res.json({available:true,active:Boolean(row&&!row.revoked_at),consent_version:row?.consent_version||null,granted_at:row?.granted_at||null,revoked_at:row?.revoked_at||null});
+    } catch(error) { return next(error); }
+  });
+
+  router.post('/integrations/google/adsense/learning-consent',currentUser,requireCsrf,async(req,res,next)=>{
+    const blogId=String(req.body?.blogId||'');
+    const enabled=req.body?.enabled;
+    if(!/^[1-9]\\d*$/.test(blogId)||typeof enabled!=='boolean')
+      return res.status(400).json({updated:false,reason:'valid_blog_id_and_enabled_required'});
+    let client;
+    try {
+      const blog=await query('SELECT id FROM blogs WHERE id=$1 AND user_id=$2 LIMIT 1',[blogId,req.user.id]);
+      if(!blog.rowCount)return res.status(404).json({updated:false,reason:'selected_blog_not_found'});
+      client=await pool.connect();
+      await client.query('BEGIN');
+      if(enabled) {
+        await client.query(
+          `INSERT INTO editorial_monetization_learning_consents(user_id,blog_id,consent_version,granted_at,revoked_at)
+           VALUES($1,$2,'monetization-learning-v1',now(),NULL)
+           ON CONFLICT(user_id,blog_id) DO UPDATE SET
+             consent_version=EXCLUDED.consent_version,granted_at=now(),revoked_at=NULL`,
+          [req.user.id,blogId]
+        );
+      } else {
+        await client.query(
+          `UPDATE editorial_monetization_learning_consents SET revoked_at=now()
+           WHERE user_id=$1 AND blog_id=$2 AND revoked_at IS NULL`,
+          [req.user.id,blogId]
+        );
+        const revoked=await client.query(
+          `UPDATE editorial_monetization_observations
+           SET share_anonymized=FALSE,status='withdrawn',updated_at=now()
+           WHERE user_id=$1 AND blog_id=$2 AND share_anonymized=TRUE
+           RETURNING id`,
+          [req.user.id,blogId]
+        );
+        if(revoked.rowCount) {
+          const affected=await client.query(
+            `DELETE FROM editorial_monetization_cohort_members
+             WHERE observation_id=ANY($1::uuid[]) RETURNING cohort_id`,
+            [revoked.rows.map(row=>row.id)]
+          );
+          const cohortIds=[...new Set(affected.rows.map(row=>row.cohort_id))];
+          if(cohortIds.length) {
+            await client.query(
+              `UPDATE editorial_monetization_cohorts c
+               SET cohort_size=counts.member_count,
+                   status=CASE WHEN counts.member_count<5 THEN 'retired' ELSE 'review' END,
+                   updated_at=now()
+               FROM (
+                 SELECT ids.id,COUNT(m.observation_id)::integer AS member_count
+                 FROM unnest($1::uuid[]) AS ids(id)
+                 LEFT JOIN editorial_monetization_cohort_members m ON m.cohort_id=ids.id
+                 GROUP BY ids.id
+               ) counts
+               WHERE c.id=counts.id`,
+              [cohortIds]
+            );
+          }
+        }
+      }
+      await client.query('COMMIT');
+      await audit(req.user.id,enabled?'monetization_collective_learning_consent_granted':'monetization_collective_learning_consent_revoked',{blogId});
+      res.setHeader('Cache-Control','no-store, private');
+      return res.json({updated:true,active:enabled,revoked:!enabled,affected_cohorts_requeued:enabled?0:undefined});
+    } catch(error) {
+      if(client)try{await client.query('ROLLBACK');}catch{}
+      if(error?.code==='42P01'||error?.code==='42703')
+        return res.status(503).json({updated:false,reason:'monetization_observatory_schema_pending'});
+      return next(error);
+    } finally {
+      client?.release();
+    }
+  });
+
+  return router;
+}

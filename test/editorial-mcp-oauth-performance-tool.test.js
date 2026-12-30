@@ -6,7 +6,8 @@ test('subscriber OAuth MCP exposes growth metrics only behind its read-only perf
   const server = await readFile(new URL('../src/editorial-mcp-oauth-server.js', import.meta.url), 'utf8');
   const primitives = await readFile(new URL('../src/editorial-mcp-oauth-primitives.js', import.meta.url), 'utf8');
   const start = server.indexOf("server.registerTool('get_selected_blog_search_performance'");
-  const end = server.indexOf('\n  return server;', start);
+  const nextTool = server.indexOf("server.registerTool(", start + 1);
+  const end = nextTool > start ? nextTool : server.indexOf('\\n  return server;', start);
   assert.ok(start >= 0 && end > start, 'growth tool must be registered on the OAuth MCP server');
   const tool = server.slice(start, end);
   assert.match(primitives, /'editorial:performance:read'/);

@@ -32,3 +32,39 @@ test('the intelligence module never authorizes publication or existing-content e
   assert.match(moduleSource, /existing_content_modification_authorized: false/);
   assert.match(moduleSource, /JavaScript insertion is blocked/);
 });
+
+test('monetization observations are owner-scoped, consent-gated and pending independent review', async () => {
+  const server = await readFile(new URL('../src/editorial-mcp-oauth-server.js', import.meta.url), 'utf8');
+  const start = server.indexOf("server.registerTool('submit_monetization_observation'");
+  const end = server.indexOf('\n  return server;', start);
+  assert.ok(start >= 0 && end > start, 'monetization observation tool must be registered');
+  const tool = server.slice(start, end);
+  assert.match(tool, /requireScope\(auth,'editorial:monetization:submit'\)/);
+  assert.match(tool, /refreshSelectedCorpus\(auth\)/);
+  assert.match(tool, /WHERE user_id=\$1 AND blog_id=\$2 AND revoked_at IS NULL/);
+  assert.match(tool, /request_anonymized_review===true&&consent\.rowCount===1/);
+  assert.match(tool, /share\?'pending_review':'private'/);
+  assert.match(tool, /historical_count_recorded/);
+  assert.match(tool, /editorial_monetization_observations/);
+  assert.doesNotMatch(tool, /'approved_for_aggregation'/);
+  assert.doesNotMatch(tool, /inputSchema:\{[^}]*blog_id/);
+});
+
+test('AdSense status MCP checks only the selected tenant blog and separates readiness from report activity', async () => {
+  const server = await readFile(new URL('../src/editorial-mcp-oauth-server.js', import.meta.url), 'utf8');
+  const start = server.indexOf("server.registerTool('get_selected_blog_adsense_status'");
+  const end = server.indexOf("server.registerTool('submit_monetization_observation'", start);
+  assert.ok(start >= 0 && end > start, 'AdSense status tool must be registered');
+  const tool = server.slice(start, end);
+  assert.match(tool, /requireScope\(auth,'editorial:monetization:read'\)/);
+  assert.match(tool, /loadSelectedBlog\(auth\)|refreshSelectedCorpus\(auth\)/);
+  assert.match(tool, /authForAdsenseUser/);
+  assert.match(tool, /accounts\.sites\.list/);
+  assert.match(tool, /accounts\.reports\.generate/);
+  assert.match(tool, /OWNED_SITE_DOMAIN_NAME/);
+  assert.match(tool, /classifyAdsenseApproval/);
+  assert.match(tool, /classifyAdServingEvidence/);
+  assert.match(tool, /historical_article_count_at_actual_approval:null/);
+  assert.match(tool, /approval_transition_observed_at/);
+  assert.doesNotMatch(tool, /inputSchema:\{[^}]*blog_id/);
+});
