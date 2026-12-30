@@ -20,6 +20,8 @@ test('AdSense site and report queries remain bound to the authenticated owner bl
   assert.match(source, /SELECT id,name,url FROM blogs WHERE id=\$1 AND user_id=\$2/);
   assert.match(source, /accounts\.sites\.list/);
   assert.match(source, /accounts\.reports\.generate/);
+  assert.match(source, /const auth=await authForUser\(req\.user\.id\)/);
+  assert.doesNotMatch(source, /authForAdsenseUser\(req\.user\.id\)/);
   assert.match(source, /OWNED_SITE_DOMAIN_NAME/);
   assert.match(source, /IMPRESSIONS/);
   assert.match(source, /AD_REQUESTS/);
