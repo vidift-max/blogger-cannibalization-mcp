@@ -633,8 +633,7 @@ export function createAdsenseObservatoryRouter({
            AND c.revoked_at IS NULL
            AND NOT EXISTS (
              SELECT 1 FROM editorial_monetization_cohort_members m
-             JOIN editorial_monetization_cohorts existing ON existing.id=m.cohort_id
-             WHERE m.observation_id=o.id AND existing.status='approved'
+             WHERE m.observation_id=o.id
            )
          ORDER BY o.niche_confirmed,o.created_at ASC
          LIMIT 5000`
@@ -674,7 +673,7 @@ export function createAdsenseObservatoryRouter({
         );
         await client.query(
           `INSERT INTO editorial_monetization_cohort_members(cohort_id,observation_id)
-           SELECT $1,member_id::uuid FROM unnest($2::text[]) AS member_id
+           SELECT $1,members.member_id::uuid FROM unnest($2::text[]) AS members(member_id)
            ON CONFLICT(observation_id) DO NOTHING`,
           [cohortId,draft.member_observation_ids]
         );
