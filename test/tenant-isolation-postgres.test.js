@@ -187,6 +187,41 @@ test('PostgreSQL isolates Blogger catalog and reusable HTML architecture by user
       [undersizedRetiredCohort]
     );
     assert.deepEqual(retiredCohort.rows[0], { cohort_size: 4, status: 'retired' });
+    const liveCohortId = randomUUID();
+    const observationIds = Array.from({ length: 5 }, () => randomUUID());
+    for (const observationId of observationIds) {
+      await client.query(
+        `INSERT INTO editorial_monetization_observations
+         (id,user_id,blog_id,niche_confirmed,share_anonymized,consent_version,consented_at,status)
+         VALUES($1,71001,81001,'finanças',true,'learning-v1',now(),'approved_for_aggregation')`,
+        [observationId]
+      );
+      await client.query(
+        `INSERT INTO editorial_monetization_cohort_members(cohort_id,observation_id)
+         VALUES($1,$2)`,
+        [liveCohortId,observationId]
+      );
+    }
+    await client.query(
+      `INSERT INTO editorial_monetization_cohorts
+       (id,niche,cohort_size,pattern_summary,causal_claim,status)
+       VALUES($1,'finanças',5,'Coorte válida antes da revogação',false,'approved')`,
+      [liveCohortId]
+    );
+    await client.query(
+      'DELETE FROM editorial_monetization_cohort_members WHERE cohort_id=$1 AND observation_id=$2',
+      [liveCohortId,observationIds[0]]
+    );
+    await client.query(
+      `UPDATE editorial_monetization_cohorts
+       SET cohort_size=4,status='retired',updated_at=now() WHERE id=$1`,
+      [liveCohortId]
+    );
+    const reducedCohort = await client.query(
+      'SELECT cohort_size,status FROM editorial_monetization_cohorts WHERE id=$1',
+      [liveCohortId]
+    );
+    assert.deepEqual(reducedCohort.rows[0], { cohort_size: 4, status: 'retired' });
 
     await client.query(`
       INSERT INTO editorial_selected_blogs(user_id,blog_id) VALUES
