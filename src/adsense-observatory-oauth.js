@@ -4,6 +4,7 @@ import { google } from 'googleapis';
 import { ADSENSE_READONLY_SCOPE } from './adsense-observatory.js';
 import { sha256 } from './security.js';
 import { isEditorialIntelligenceAdmin } from './editorial-intelligence-admin-auth.js';
+import { buildMonetizationCurationDraft } from './adsense-observatory-curation.js';
 
 function createState(userId, sessionHash, key) {
   const issuedAt = Date.now().toString();
@@ -596,6 +597,170 @@ export function createAdsenseObservatoryRouter({
         'INSERT INTO audit_events(user_id,event_type,details) VALUES($1,$2,$3)',
         [req.user.id,decision==='approve'?'monetization_observation_approved':'monetization_observation_rejected',
           JSON.stringify({observationId:id,reason})]
+      );
+      await client.query('COMMIT');
+      res.setHeader('Cache-Control','no-store, private');
+      return res.json({reviewed:true,item:updated.rows[0]});
+    } catch(error) {
+      if(client)await client.query('ROLLBACK').catch(()=>{});
+      if(error?.code==='42P01'||error?.code==='42703')
+        return res.status(503).json({reviewed:false,reason:'monetization_observatory_schema_pending'});
+      return next(error);
+    } finally {
+      client?.release();
+    }
+  });
+
+
+  router.post('/admin/monetization/cohorts/draft',currentUser,requireCsrf,requireEditorialIntelligenceAdmin,async(req,res,next)=>{
+    let client;
+    try {
+      const observations=await query(
+        `SELECT o.id::text AS observation_id,o.user_id::text AS user_id,
+                o.blog_id::text AS blog_id,o.niche_confirmed AS niche,
+                o.status,o.share_anonymized,
+                (c.revoked_at IS NULL) AS consent_active,
+                (o.reviewed_at IS NOT NULL) AS reviewed,
+                o.approval_state,o.ad_serving_state,
+                o.historical_article_count,
+                FALSE AS historical_count_verified
+         FROM editorial_monetization_observations o
+         JOIN editorial_monetization_learning_consents c
+           ON c.user_id=o.user_id AND c.blog_id=o.blog_id
+         WHERE o.status='approved_for_aggregation'
+           AND o.share_anonymized=TRUE
+           AND o.consented_at IS NOT NULL
+           AND c.revoked_at IS NULL
+           AND NOT EXISTS (
+             SELECT 1 FROM editorial_monetization_cohort_members m
+             JOIN editorial_monetization_cohorts existing ON existing.id=m.cohort_id
+             WHERE m.observation_id=o.id AND existing.status='approved'
+           )
+         ORDER BY o.niche_confirmed,o.created_at ASC
+         LIMIT 5000`
+      );
+      const secret=getTokenEncryptionKey();
+      const prepared=observations.rows.map(row=>({
+        ...row,
+        blog_fingerprint:crypto.createHmac('sha256',secret)
+          .update(String(row.user_id)+':'+String(row.blog_id)).digest('hex')
+      }));
+      const drafts=buildMonetizationCurationDraft(prepared);
+      if(!drafts.length) {
+        res.setHeader('Cache-Control','no-store, private');
+        return res.json({available:true,created:0,drafts:[],note:'Nenhuma coorte atingiu o mínimo de cinco blogs distintos com consentimento ativo e revisão aprovada.'});
+      }
+      client=await pool.connect();
+      await client.query('BEGIN');
+      const saved=[];
+      for(const draft of drafts) {
+        const cohort=draft.cohort;
+        const cohortId=crypto.randomUUID();
+        const evidence={
+          approval_state_counts:cohort.approval_state_counts,
+          ad_serving_state_counts:cohort.ad_serving_state_counts,
+          historical_article_count_sample_size:0,
+          median_verified_historical_article_count:null,
+          source:'owner_consented_anonymized_observations',
+          causal_claim:false
+        };
+        const inserted=await client.query(
+          `INSERT INTO editorial_monetization_cohorts
+             (id,niche,cohort_size,pattern_summary,supporting_evidence,confidence,status,created_at,updated_at)
+           VALUES($1,$2,$3,$4,$5::jsonb,$6,'draft',now(),now())
+           RETURNING id,niche,cohort_size,pattern_summary,confidence,status,created_at`,
+          [cohortId,cohort.niche,cohort.cohort_size,cohort.pattern_summary,
+           JSON.stringify(evidence),cohort.confidence]
+        );
+        await client.query(
+          `INSERT INTO editorial_monetization_cohort_members(cohort_id,observation_id)
+           SELECT $1,member_id::uuid FROM unnest($2::text[]) AS member_id
+           ON CONFLICT(observation_id) DO NOTHING`,
+          [cohortId,draft.member_observation_ids]
+        );
+        const count=await client.query(
+          'SELECT COUNT(*)::integer AS size FROM editorial_monetization_cohort_members WHERE cohort_id=$1',
+          [cohortId]
+        );
+        if(count.rows[0].size<5) {
+          await client.query('DELETE FROM editorial_monetization_cohort_members WHERE cohort_id=$1',[cohortId]);
+          await client.query('DELETE FROM editorial_monetization_cohorts WHERE id=$1',[cohortId]);
+          continue;
+        }
+        const final=await client.query(
+          'UPDATE editorial_monetization_cohorts SET cohort_size=$2,updated_at=now() WHERE id=$1 RETURNING id,niche,cohort_size,pattern_summary,confidence,status',
+          [cohortId,count.rows[0].size]
+        );
+        saved.push(final.rows[0]);
+      }
+      await client.query(
+        'INSERT INTO audit_events(user_id,event_type,details) VALUES($1,$2,$3)',
+        [req.user.id,'monetization_cohort_drafts_created',JSON.stringify({count:saved.length,niches:saved.map(item=>item.niche)})]
+      );
+      await client.query('COMMIT');
+      res.setHeader('Cache-Control','no-store, private');
+      return res.json({available:true,created:saved.length,drafts:saved,note:'Rascunhos agregados; nenhuma observação individual nem identidade de assinante foi incluída. A aprovação final exige revisão administrativa separada.'});
+    } catch(error) {
+      if(client)await client.query('ROLLBACK').catch(()=>{});
+      if(error?.code==='42P01'||error?.code==='42703')
+        return res.status(503).json({available:false,reason:'monetization_observatory_schema_pending'});
+      return next(error);
+    } finally {
+      client?.release();
+    }
+  });
+
+  router.get('/admin/monetization/cohorts',currentUser,requireEditorialIntelligenceAdmin,async(req,res,next)=>{
+    try {
+      const cohorts=await query(
+        `SELECT id,niche,subniche,cohort_size,observation_window_start,
+                observation_window_end,pattern_summary,confidence,status,reviewed_at,created_at,updated_at
+         FROM editorial_monetization_cohorts
+         ORDER BY CASE status WHEN 'review' THEN 0 WHEN 'draft' THEN 1 WHEN 'approved' THEN 2 ELSE 3 END,
+                  updated_at DESC
+         LIMIT 200`
+      );
+      res.setHeader('Cache-Control','no-store, private');
+      return res.json({available:true,items:cohorts.rows});
+    } catch(error) {
+      if(error?.code==='42P01'||error?.code==='42703')
+        return res.status(503).json({available:false,reason:'monetization_observatory_schema_pending'});
+      return next(error);
+    }
+  });
+
+  router.post('/admin/monetization/cohorts/:id/review',currentUser,requireCsrf,requireEditorialIntelligenceAdmin,async(req,res,next)=>{
+    const id=String(req.params.id||'');
+    const decision=req.body?.decision;
+    const reason=String(req.body?.reason||'').replace(/[\\u0000-\\u001f\\u007f]/g,'').trim().slice(0,500);
+    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)||
+       !['approve','retire'].includes(decision)||reason.length<8)
+      return res.status(400).json({reviewed:false,reason:'valid_cohort_decision_and_review_reason_required'});
+    let client;
+    try {
+      client=await pool.connect();
+      await client.query('BEGIN');
+      const nextStatus=decision==='approve'?'approved':'retired';
+      const updated=await client.query(
+        `UPDATE editorial_monetization_cohorts c
+         SET status=$2,reviewed_by=$3,reviewed_at=now(),updated_at=now()
+         WHERE c.id=$1 AND c.status IN ('draft','review')
+           AND (c.status<>'draft' OR EXISTS (
+             SELECT 1 FROM editorial_monetization_cohort_members m
+             WHERE m.cohort_id=c.id
+             GROUP BY m.cohort_id HAVING COUNT(*)>=5
+           ))
+         RETURNING c.id,c.niche,c.cohort_size,c.status,c.confidence`,
+        [id,nextStatus,req.user.id]
+      );
+      if(!updated.rowCount) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({reviewed:false,reason:'cohort_not_reviewable_or_below_minimum'});
+      }
+      await client.query(
+        'INSERT INTO audit_events(user_id,event_type,details) VALUES($1,$2,$3)',
+        [req.user.id,decision==='approve'?'monetization_cohort_approved':'monetization_cohort_retired',
+          JSON.stringify({cohortId:id,reason})]
       );
       await client.query('COMMIT');
       res.setHeader('Cache-Control','no-store, private');
