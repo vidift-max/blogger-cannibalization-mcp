@@ -213,6 +213,21 @@ export function createAdsenseObservatoryRouter({
 
   router.get('/integrations/google/adsense/sites',currentUser,async(req,res,next)=>{
     try {
+      const selected=await query(
+        `SELECT b.id,b.name,b.url
+         FROM editorial_selected_blogs s
+         JOIN blogs b ON b.id=s.blog_id AND b.user_id=s.user_id
+         JOIN editorial_adsense_assistance_consents c
+           ON c.user_id=b.user_id AND c.blog_id=b.id AND c.revoked_at IS NULL
+         WHERE s.user_id=$1 LIMIT 1`,
+        [req.user.id]
+      );
+      if(!selected.rowCount)
+        return res.status(403).json({available:false,reason:'adsense_assistance_consent_required'});
+      const blog=selected.rows[0];
+      let host;
+      try { host=new URL(blog.url).hostname.toLowerCase().replace(/^www\\./,''); }
+      catch { return res.status(422).json({available:false,reason:'blog_url_invalid'}); }
       const auth=await authForUser(req.user.id);
       const api=google.adsense({version:'v2',auth});
       const accounts=[];
@@ -232,6 +247,8 @@ export function createAdsenseObservatoryRouter({
             pageToken
           });
           for(const site of response.data.sites||[]) {
+            const siteHost=String(site.domain||'').toLowerCase().replace(/^www\\./,'');
+            if(siteHost!==host) continue;
             sites.push({
               account_display_name:account.displayName||null,
               site: {
@@ -243,11 +260,11 @@ export function createAdsenseObservatoryRouter({
             });
           }
           pageToken=response.data.nextPageToken||undefined;
-        } while(pageToken&&sites.length<5000);
+        } while(pageToken&&sites.length<100);
       }
       await query('UPDATE adsense_oauth_connections SET last_checked_at=now(),updated_at=now() WHERE user_id=$1 AND revoked_at IS NULL',[req.user.id]);
       res.setHeader('Cache-Control','no-store, private');
-      return res.json({available:true,accounts_count:accounts.length,sites_count:sites.length,sites});
+      return res.json({available:true,blog:{name:blog.name,url:blog.url},accounts_count:accounts.length,sites_count:sites.length,sites});
     } catch(error) {
       const reason=error?.code==='ADSENSE_OAUTH_NOT_CONNECTED'?'adsense_oauth_not_connected':
         String(error?.code||'adsense_api_request_failed').slice(0,100);
