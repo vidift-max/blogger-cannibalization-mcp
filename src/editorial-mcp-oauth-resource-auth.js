@@ -2,7 +2,8 @@ import { parseEditorialMcpBearerToken } from './editorial-mcp-oauth-primitives.j
 
 const READ_SCOPES = new Set([
   'editorial:catalog:read',
-  'editorial:sync:read'
+  'editorial:sync:read',
+  'editorial:monetization:submit'
 ]);
 
 export function createEditorialMcpBearerAuth({ validateAccessToken, resourceUrl } = {}) {
