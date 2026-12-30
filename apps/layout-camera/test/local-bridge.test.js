@@ -25,6 +25,7 @@ test('local bridge is loopback-only, origin-bound and payload-bounded', () => {
   assert.match(rust, /chrome-extension:\/\//);
   assert.match(rust, /Access-Control-Allow-Origin/);
   assert.match(rust, /COMPANION_LOCAL_BRIDGE_MAX_BYTES: usize = 96 \* 1024/);
+  assert.match(rust, /server_started\.load\(Ordering::Acquire\)/);
   assert.match(rust, /\/pair/);
   assert.match(rust, /\/observation/);
   assert.match(rust, /COMPANION_OBSERVATION_URL/);
