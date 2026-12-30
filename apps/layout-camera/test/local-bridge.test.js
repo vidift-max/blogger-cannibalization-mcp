@@ -15,7 +15,9 @@ test('Companion requires explicit extension pairing approval', () => {
   assert.match(js, /approve_companion_extension_pairing/);
   assert.match(js, /deny_companion_extension_pairing/);
   assert.match(js, /set_companion_bridge_context/);
-  assert.match(js, /clear_companion_bridge_context/);
+  assert.match(js, /await invoke\('start_companion_local_bridge'\)/);
+  assert.match(js, /await invoke\('clear_companion_bridge_context'\)/);
+  assert.match(js, /Desconectar extensão/);
 });
 
 test('local bridge is loopback-only, origin-bound and payload-bounded', () => {
