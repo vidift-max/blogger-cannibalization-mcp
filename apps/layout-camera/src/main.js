@@ -34,6 +34,7 @@ let captures = [];
 let database = null;
 let closeApproved = false;
 let closeRequestInFlight = false;
+let pendingExtensionId = '';
 
 const $ = (id) => document.getElementById(id);
 const introScreen = $('intro-screen');
@@ -86,11 +87,30 @@ function decodeHandoffPayload(value) {
 async function applyHandoffUrl(rawUrl) {
   let parsedUrl;
   try { parsedUrl = new URL(rawUrl); } catch { return false; }
-  if (parsedUrl.protocol !== 'blogger-layout-camera:' || parsedUrl.hostname !== 'start') return false;
+  if (parsedUrl.protocol !== 'blogger-layout-camera:') return false;
+  if (parsedUrl.hostname === 'pair') {
+    const extensionId = parsedUrl.searchParams.get('extensionId') || '';
+    const nonce = parsedUrl.searchParams.get('nonce') || '';
+    try {
+      await invoke('register_companion_extension_pairing', { extensionId, nonce });
+      pendingExtensionId = extensionId;
+      $('extension-pairing').hidden = false;
+      $('extension-pairing-message').textContent = 'A extensão ' + extensionId + ' solicitou conexão para enviar somente o inventário de leitura do Layout. Autorize apenas se você iniciou essa conexão.';
+      setStatus('Solicitação de conexão recebida. Confira e autorize a extensão nesta janela.');
+      return true;
+    } catch (error) {
+      setStatus('A conexão da extensão foi recusada: ' + (error?.message || 'sessão indisponível'));
+      return false;
+    }
+  }
+  if (parsedUrl.hostname !== 'start') return false;
   // A new handoff attempt invalidates any previous in-memory grant first.
   // If this code is malformed, expired or already consumed, fail closed.
   handoffReady = false;
   uploadToken = '';
+  void invoke('clear_companion_bridge_context').catch(() => {});
+  $('extension-pairing').hidden = true;
+  pendingExtensionId = '';
   updateMissionUI();
   setStatus('Validando o novo código de conexão…');
   try {
@@ -152,6 +172,19 @@ async function applyHandoffUrl(rawUrl) {
     handoffReady = true;
     remoteControlState = 'running';
     lastRemoteControlRevision = -1;
+    try {
+      await invoke('set_companion_bridge_context', {
+        token,
+        blogId: String(payload.blogId),
+        captureRunId: String(payload.serverCaptureRunId),
+        architectureFingerprint: String(payload.architectureFingerprint)
+      });
+      await invoke('start_companion_local_bridge');
+      $('bridge-status').textContent = 'Ponte local disponível. Conecte a extensão pelo botão dela; a autorização será confirmada nesta janela.';
+    } catch (bridgeError) {
+      $('bridge-status').textContent = 'Ponte automática indisponível neste computador. A importação manual do JSON continua disponível.';
+      console.warn('Ponte local não iniciada:', bridgeError?.message || bridgeError);
+    }
     localStorage.setItem(HANDOFF_KEY, JSON.stringify(handoff));
     if (!persistSession()) {
       handoffReady = false;
@@ -203,6 +236,9 @@ async function pollRemoteControl() {
       capturePaused = true;
       handoffReady = false;
       uploadToken = '';
+      void invoke('clear_companion_bridge_context').catch(() => {});
+      $('extension-pairing').hidden = true;
+      pendingExtensionId = '';
       updateMissionUI();
       $('open-camera').disabled = true;
       setStatus('A plataforma enviou PARAR. A autorização remota foi encerrada; as capturas locais foram preservadas.');
@@ -675,6 +711,26 @@ $('next-intro').addEventListener('click', () => {
 });
 $('open-camera').addEventListener('click', startCapture);
 $('import-observation').addEventListener('click', () => $('observation-file').click());
+$('approve-extension').addEventListener('click', async () => {
+  if (!pendingExtensionId) return;
+  $('approve-extension').disabled = true;
+  try {
+    await invoke('approve_companion_extension_pairing', { extensionId: pendingExtensionId });
+    $('extension-pairing-message').textContent = 'Extensão autorizada para esta inspeção. Volte à extensão e toque em “Enviar diagnóstico ao Companion”.';
+    $('deny-extension').disabled = true;
+    setStatus('Conexão local autorizada. O token da plataforma continua somente no Companion.');
+  } catch (error) {
+    $('extension-pairing-message').textContent = 'Não foi possível autorizar: ' + (error?.message || 'solicitação expirada');
+    $('approve-extension').disabled = false;
+  }
+});
+$('deny-extension').addEventListener('click', async () => {
+  if (!pendingExtensionId) return;
+  try { await invoke('deny_companion_extension_pairing', { extensionId: pendingExtensionId }); } catch {}
+  pendingExtensionId = '';
+  $('extension-pairing').hidden = true;
+  setStatus('Solicitação de conexão da extensão recusada.');
+});
 $('observation-file').addEventListener('change', async event => {
   const file = event.target.files?.[0];
   await importLayoutObservation(file);
