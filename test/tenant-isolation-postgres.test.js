@@ -82,7 +82,12 @@ test('PostgreSQL isolates Blogger catalog and reusable HTML architecture by user
       'editorial_drafts_asset_library_owner_fk',
       'editorial_drafts_architecture_owner_fk',
       'blogger_theme_architectures_blog_owner_fk',
-      'editorial_intelligence_delivery_blog_owner_fk'
+      'editorial_intelligence_delivery_blog_owner_fk',
+      'adsense_site_snapshot_blog_owner_fk',
+      'adsense_report_blog_owner_fk',
+      'monetization_observation_blog_owner_fk',
+      'monetization_learning_consent_blog_owner_fk',
+      'adsense_assistance_consent_blog_owner_fk'
     ]) {
       assert.ok(enforcedOwnership.has(constraint),
         'database must enforce tenant ownership through ' + constraint);
@@ -131,6 +136,44 @@ test('PostgreSQL isolates Blogger catalog and reusable HTML architecture by user
          (user_id,blog_id,mode,content_type) VALUES (71001,82001,'standard','page')`
       ),
       /foreign key/i
+    );
+
+    await client.query(
+      `INSERT INTO editorial_adsense_assistance_consents
+       (user_id,blog_id,consent_version) VALUES($1,$2,'adsense-assistance-v1')`,
+      [71001,81001]
+    );
+    await assert.rejects(
+      client.query(
+        `INSERT INTO editorial_adsense_assistance_consents
+         (user_id,blog_id,consent_version) VALUES($1,$2,'adsense-assistance-v1')`,
+        [71001,82001]
+      ),
+      /foreign key/i
+    );
+    await client.query(
+      `INSERT INTO adsense_oauth_connections
+       (user_id,scopes,consent_version,consented_at)
+       VALUES($1,ARRAY['https://www.googleapis.com/auth/adsense.readonly'],'adsense-readonly-v1',now())`,
+      [71001]
+    );
+    await assert.rejects(
+      client.query(
+        `INSERT INTO adsense_oauth_connections
+         (user_id,scopes,consent_version,consented_at)
+         VALUES($1,ARRAY['https://www.googleapis.com/auth/adsense'],'invalid-scope',now())`,
+        [71002]
+      ),
+      /check constraint/i
+    );
+    await assert.rejects(
+      client.query(
+        `INSERT INTO editorial_monetization_cohorts
+         (id,niche,cohort_size,pattern_summary,causal_claim)
+         VALUES($1,'finanças',4,'Amostra de teste',false)`,
+        [randomUUID()]
+      ),
+      /check constraint/i
     );
 
     await client.query(`
