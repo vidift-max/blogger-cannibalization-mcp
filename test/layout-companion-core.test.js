@@ -67,4 +67,6 @@ test('browser diagnostic export is bounded to the server 96 KiB observation cont
   assert.match(source, /snapshot\.nodes\.pop\(\)/);
   assert.match(source, /snapshot\.counts\.included = snapshot\.nodes\.length/);
   assert.match(source, /snapshot\.counts\.truncated = true/);
+  assert.match(source, /JSON\.stringify\(snapshot\)\]/);
+  assert.doesNotMatch(source, /JSON\.stringify\(snapshot, null, 2\)/);
 });
