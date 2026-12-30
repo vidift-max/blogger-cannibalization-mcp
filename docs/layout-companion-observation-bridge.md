@@ -40,3 +40,14 @@ O servidor agora dispõe de um primeiro endpoint de recebimento:
 - devolve somente o identificador e contadores da observação, sem expor conteúdo de outros tenants.
 
 A migration `048_layout_companion_observations.sql` cria a tabela e os índices. Ela **não foi aplicada** a nenhum banco. O endpoint ainda não está ligado à extensão nem ao Companion por transporte local; portanto, não declarar que o inventário já chega automaticamente à plataforma.
+
+## Fluxo de importação assistida disponível no Companion
+
+A versão atual acrescenta um caminho de integração sem copiar tokens:
+1. A extensão examina somente a aba autorizada do Layout e salva o JSON sanitizado no dispositivo.
+2. No Companion, o usuário seleciona **Importar diagnóstico da extensão** e escolhe esse arquivo.
+3. O Companion verifica o formato, tamanho e vínculo com a inspeção ativa.
+4. O aplicativo envia o inventário ao endpoint HTTPS usando o token temporário já mantido em memória pelo próprio Companion.
+5. O servidor repete a sanitização, revalida a execução e guarda a observação privada.
+
+Esse caminho não exige copiar tokens, URLs ou prompts. Ainda exige selecionar o arquivo manualmente: a ponte automática extensão↔aplicativo (Native Messaging ou transporte local autenticado) continua pendente e não deve ser descrita como pronta. O importador não executa comandos no navegador nem modifica o Blogger.
