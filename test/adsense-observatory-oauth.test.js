@@ -53,7 +53,10 @@ test('collective learning consent is per-blog, CSRF-protected and revocation req
   const source = await readFile(new URL('../src/adsense-observatory-oauth.js', import.meta.url), 'utf8');
   assert.match(source, /learning-consent/);
   assert.match(source, /router\.post\('\/integrations\/google\/adsense\/learning-consent',currentUser,requireCsrf/);
-  assert.match(source, /WHERE id=\$1 AND user_id=\$2/);
+  assert.match(source, /selected\\.blog_id=b\\.id/);
+  assert.match(source, /WHERE b\\.id=\\$1 AND selected\\.user_id=\\$2/);
+  assert.match(source, /monetization_collective_learning_consent_revoked/);
+  assert.match(source, /await client\\.query\\('COMMIT'\\)/);
   assert.match(source, /monetization-learning-v1/);
   assert.match(source, /status='withdrawn'/);
   assert.match(source, /editorial_monetization_cohort_members/);
