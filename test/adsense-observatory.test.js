@@ -107,3 +107,12 @@ test('duplicate blog records do not inflate cohort size', () => {
   }));
   assert.deepEqual(buildAnonymizedMonetizationCohort(rows), []);
 });
+
+test('ad requests without impressions are not mislabeled as ads rendered', () => {
+  const result = classifyAdServingEvidence({
+    siteState: 'READY',
+    report: { available: true, impressions: 0, ad_requests: 8, matched_ad_requests: 3 }
+  });
+  assert.equal(result.state, 'ad_requests_only');
+  assert.equal(result.provesRenderedAds, false);
+});
