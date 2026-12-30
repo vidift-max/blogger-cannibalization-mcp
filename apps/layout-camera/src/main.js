@@ -111,7 +111,7 @@ async function applyHandoffUrl(rawUrl) {
   // If this code is malformed, expired or already consumed, fail closed.
   handoffReady = false;
   uploadToken = '';
-  void invoke('clear_companion_bridge_context').catch(() => {});
+  try { await invoke('clear_companion_bridge_context'); } catch {}
   $('extension-pairing').hidden = true;
   pendingExtensionId = '';
   updateMissionUI();
@@ -192,6 +192,7 @@ async function applyHandoffUrl(rawUrl) {
     if (!persistSession()) {
       handoffReady = false;
       uploadToken = '';
+      try { await invoke('clear_companion_bridge_context'); } catch {}
       return false;
     }
     updateMissionUI();
@@ -239,7 +240,7 @@ async function pollRemoteControl() {
       capturePaused = true;
       handoffReady = false;
       uploadToken = '';
-      void invoke('clear_companion_bridge_context').catch(() => {});
+      try { await invoke('clear_companion_bridge_context'); } catch {}
       $('extension-pairing').hidden = true;
       pendingExtensionId = '';
       updateMissionUI();
@@ -682,6 +683,7 @@ async function closeApp({ automatic = false } = {}) {
     : 'Deseja fechar o aplicativo de câmera?';
   if (!automatic && !window.confirm(message)) { closeRequestInFlight = false; return; }
   stopCapture();
+  try { await invoke('clear_companion_bridge_context'); } catch {}
   closeApproved = true;
   try {
     await getCurrentWindow().close();
