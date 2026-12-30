@@ -36,7 +36,6 @@ test('companion manifest keeps permissions minimal and scoped to an explicit act
   assert.deepEqual(manifest.optional_host_permissions, ['http://127.0.0.1/*']);
   assert.equal('host_permissions' in manifest, false);
   assert.equal('content_scripts' in manifest, false);
-  assert.equal('optional_host_permissions' in manifest, false);
 });
 
 test('companion probe revalidates the active document before reading its DOM', async () => {
