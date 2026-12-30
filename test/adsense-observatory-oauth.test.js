@@ -9,7 +9,7 @@ test('AdSense OAuth is separate, revocable and restricted to read-only scope', a
   assert.match(source, /scope:\[ADSENSE_READONLY_SCOPE\]/);
   assert.match(source, /adsense_oauth_connections/);
   assert.match(source, /encrypted_refresh_token/);
-  assert.match(source, /revoked_at=now\(\)/);
+  assert.match(source, /revokeToken\(/);\n  assert.match(source, /revoked_at=now\(\)/);
   assert.match(source, /WHERE user_id=\$1 AND blog_id=\$2/);
   assert.doesNotMatch(source, /https:\/\/www\.googleapis\.com\/auth\/adsense['"]/);
 });
