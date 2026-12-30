@@ -18,6 +18,8 @@ test('OAuth MCP transmits only approved anonymized knowledge for the selected Bl
   assert.match(tool, /editorial_intelligence_delivery_events/);
   assert.match(tool,/FROM editorial_monetization_cohorts/);
   assert.match(tool,/status='approved' AND cohort_size>=5/);
+  assert.match(tool,/COUNT\(DISTINCT observation\.blog_id\)/);
+  assert.match(tool,/consent\.revoked_at IS NULL/);
   assert.match(tool,/visibility:'shared_anonymized'/);
   assert.match(tool,/cohortKnowledge/);
   assert.match(tool,/monetizationCohortsAvailable=false/);
