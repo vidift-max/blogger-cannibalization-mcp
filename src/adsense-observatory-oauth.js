@@ -445,7 +445,12 @@ export function createAdsenseObservatoryRouter({
     try {
       const blogId=String(req.query.blogId||'');
       if(!/^[1-9]\d*$/.test(blogId))return res.status(400).json({available:false,reason:'valid_blog_id_required'});
-      const blog=await query('SELECT id FROM blogs WHERE id=$1 AND user_id=$2 LIMIT 1',[blogId,req.user.id]);
+      const blog=await query(
+        `SELECT b.id FROM editorial_selected_blogs selected
+         JOIN blogs b ON b.id=selected.blog_id AND b.user_id=selected.user_id
+         WHERE b.id=$1 AND selected.user_id=$2 LIMIT 1`,
+        [blogId,req.user.id]
+      );
       if(!blog.rowCount)return res.status(404).json({available:false,reason:'selected_blog_not_found'});
       const consent=await query(
         `SELECT consent_version,granted_at,revoked_at
@@ -466,7 +471,12 @@ export function createAdsenseObservatoryRouter({
       return res.status(400).json({updated:false,reason:'valid_blog_id_and_enabled_required'});
     let client;
     try {
-      const blog=await query('SELECT id FROM blogs WHERE id=$1 AND user_id=$2 LIMIT 1',[blogId,req.user.id]);
+      const blog=await query(
+        `SELECT b.id FROM editorial_selected_blogs selected
+         JOIN blogs b ON b.id=selected.blog_id AND b.user_id=selected.user_id
+         WHERE b.id=$1 AND selected.user_id=$2 LIMIT 1`,
+        [blogId,req.user.id]
+      );
       if(!blog.rowCount)return res.status(404).json({updated:false,reason:'selected_blog_not_found'});
       client=await pool.connect();
       await client.query('BEGIN');
@@ -516,8 +526,12 @@ export function createAdsenseObservatoryRouter({
           }
         }
       }
+      await client.query(
+        'INSERT INTO audit_events(user_id,event_type,details) VALUES($1,$2,$3)',
+        [req.user.id,enabled?'monetization_collective_learning_consent_granted':'monetization_collective_learning_consent_revoked',
+          JSON.stringify({blogId})]
+      );
       await client.query('COMMIT');
-      await audit(req.user.id,enabled?'monetization_collective_learning_consent_granted':'monetization_collective_learning_consent_revoked',{blogId});
       res.setHeader('Cache-Control','no-store, private');
       return res.json({updated:true,active:enabled,revoked:!enabled,affected_cohorts_requeued:enabled?0:undefined});
     } catch(error) {
