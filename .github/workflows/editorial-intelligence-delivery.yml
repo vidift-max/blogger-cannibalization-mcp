@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - feat/editorial-intelligence-delivery-v2
+      - feat/adsense-observatory-collective-learning
     paths:
       - "src/editorial-intelligence.js"
       - "src/editorial-script-inventory.js"
