@@ -554,6 +554,18 @@ function createSelectedBlogServer(auth) {
   }, async () => {
     requireScope(auth,'editorial:monetization:read');
     try {
+      const assistanceConsent=await dbQuery(
+        `SELECT 1 FROM editorial_adsense_assistance_consents
+         WHERE user_id=$1 AND blog_id=$2 AND revoked_at IS NULL LIMIT 1`,
+        [auth.userId,auth.blogId]
+      );
+      if(!assistanceConsent.rowCount) {
+        return result({
+          available:false,
+          reason:'adsense_assistance_consent_required',
+          note:'The owner must enable private AdSense assistance for this selected Blogger before the MCP can read its AdSense status.'
+        });
+      }
       const {blog,corpus,syncComplete,freshness}=await refreshSelectedCorpus(auth);
       const googleAuth=await authForAdsenseUser({
         userId:auth.userId,
