@@ -109,7 +109,7 @@ inspectButton.addEventListener('click', async () => {
 
 downloadButton.addEventListener('click', () => {
   if (!snapshot) return;
-  const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify(snapshot)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
