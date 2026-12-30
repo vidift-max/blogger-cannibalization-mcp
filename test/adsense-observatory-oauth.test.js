@@ -33,3 +33,14 @@ test('AdSense API results distinguish site readiness from actual report activity
   assert.match(source, /has_activity:hasActivity/);
   assert.match(source, /A detected ad tag or READY site status alone is not proof that ads were served/);
 });
+
+test('collective learning consent is per-blog, CSRF-protected and revocation requeues affected cohorts', async () => {
+  const source = await readFile(new URL('../src/adsense-observatory-oauth.js', import.meta.url), 'utf8');
+  assert.match(source, /learning-consent/);
+  assert.match(source, /router\.post\('\/integrations\/google\/adsense\/learning-consent',currentUser,requireCsrf/);
+  assert.match(source, /WHERE id=\$1 AND user_id=\$2/);
+  assert.match(source, /monetization-learning-v1/);
+  assert.match(source, /status='withdrawn'/);
+  assert.match(source, /editorial_monetization_cohort_members/);
+  assert.match(source, /member_count<5 THEN 'retired' ELSE 'review'/);
+});
