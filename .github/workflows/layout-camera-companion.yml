@@ -8,6 +8,7 @@ on:
       - "src/editorial-media-routes.js"
       - "src/layout-companion-observation.js"
       - "test/layout-companion-observation.test.js"
+      - "test/layout-companion-import.test.js"
       - "db/migrations/048_layout_companion_observations.sql"
       - ".github/workflows/layout-camera-companion.yml"
 
