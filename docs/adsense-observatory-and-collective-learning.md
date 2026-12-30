@@ -134,7 +134,7 @@ A camada coletiva recebe somente um derivado anonimizado aprovado, sem chaves de
 
 ## Estado desta branch (ainda draft)
 
-Já existem nesta branch a migration 048, a conexão OAuth AdSense separada e somente leitura, endpoints de status/sites/relatórios, snapshots privados, ferramenta MCP de status do blog selecionado, ferramenta MCP de submissão privada de observações e endpoints de consentimento/revogação para aprendizado coletivo. A curadoria administrativa e a entrega de coortes aprovadas ao conhecimento global ainda não estão implementadas. Não foi feita migration em produção, merge ou deploy.
+Já existem nesta branch a migration 048, a conexão OAuth AdSense separada e somente leitura, endpoints de status/sites/relatórios, snapshots privados, ferramenta MCP de status do blog selecionado, ferramenta MCP de submissão privada de observações, consentimento/revogação por blog e um construtor de rascunhos de coortes anonimizadas por nicho (mínimo de cinco blogs revisados e consentidos). A interface/rota administrativa de revisão, a persistência dos coortes aprovados e a entrega ao conhecimento global ainda não estão implementadas. Não foi feita migration em produção, merge ou deploy.
 
 ## Fases de implementação
 
