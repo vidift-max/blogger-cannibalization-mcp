@@ -71,21 +71,23 @@ test('inspection runtime executes one validated command per step and records ord
   assert.deepEqual(events, ['observe', 'plan', 'execute']);
 });
 
-test('inspection runtime blocks execution when required user, blog, run, permission revision or origin bindings are missing', async () => {
+test('inspection runtime blocks execution when any required session binding is missing', async () => {
   const { createInspectionAgentRuntime } = await import('../src/agent-command-policy.js');
-  let executions = 0;
-  const incomplete = { ...active };
-  delete incomplete.blogId;
-  const runtime = createInspectionAgentRuntime({
-    getContext: async () => incomplete,
-    observe: async () => ({}),
-    plan: async () => ({ type: 'observe' }),
-    execute: async () => { executions += 1; }
-  });
-  const result = await runtime.step();
-  assert.equal(result.state, 'blocked');
-  assert.equal(result.reason, 'session_binding_incomplete');
-  assert.equal(executions, 0);
+  for (const field of ['userId', 'blogId', 'captureRunId', 'permissionRevision', 'origin']) {
+    let executions = 0;
+    const incomplete = { ...active };
+    delete incomplete[field];
+    const runtime = createInspectionAgentRuntime({
+      getContext: async () => incomplete,
+      observe: async () => ({}),
+      plan: async () => ({ type: 'observe' }),
+      execute: async () => { executions += 1; }
+    });
+    const result = await runtime.step();
+    assert.equal(result.state, 'blocked', field);
+    assert.equal(result.reason, 'session_binding_incomplete', field);
+    assert.equal(executions, 0, field);
+  }
 });
 
 test('inspection runtime fails closed on unsafe plans and does not execute them', async () => {
