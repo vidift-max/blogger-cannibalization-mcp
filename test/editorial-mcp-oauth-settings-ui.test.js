@@ -62,7 +62,7 @@ test('collective monetization learning has a separate optional per-blog consent 
   assert.match(script,/adsense\/learning-consent\?blogId=/);
   assert.match(script,/adsense\/learning-consent/);
   assert.match(script,/affected_cohorts_requeued|coortes afetadas foram reavaliadas/);
-  assert.match(routes,/router\.post\('\/integrations\/google\/adsense\/learning-consent',currentUser,requireCsrf/);
+  assert.match(adsenseRoutes,/router\.post\('\/integrations\/google\/adsense\/learning-consent',currentUser,requireCsrf/);
 });
 
 test('monetization admin panel uses restricted review APIs and safe text rendering', () => {
