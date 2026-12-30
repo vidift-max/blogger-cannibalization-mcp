@@ -47,11 +47,19 @@ export function classifyAdsenseApproval(siteState) {
 export function classifyAdServingEvidence({ siteState, adCodeDetected = false, report = null } = {}) {
   const impressions = positiveMetric(report?.impressions);
   const adRequests = positiveMetric(report?.ad_requests);
-  if (impressions > 0 || adRequests > 0) {
+  const matchedAdRequests = positiveMetric(report?.matched_ad_requests);
+  if (impressions > 0) {
     return {
       state: 'observed_impressions',
-      evidence: { impressions, ad_requests: adRequests },
-      provesRenderedAds: impressions > 0
+      evidence: { impressions, ad_requests: adRequests, matched_ad_requests: matchedAdRequests },
+      provesRenderedAds: true
+    };
+  }
+  if (adRequests > 0 || matchedAdRequests > 0) {
+    return {
+      state: 'ad_requests_only',
+      evidence: { impressions: 0, ad_requests: adRequests, matched_ad_requests: matchedAdRequests },
+      provesRenderedAds: false
     };
   }
   if (adCodeDetected === true) {
