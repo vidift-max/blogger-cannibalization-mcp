@@ -48,3 +48,8 @@ test('local bridge revalidates the live pairing and inspection context before fo
   assert.match(rust, /companion_pairing_is_active\(current\)/);
   assert.match(rust, /companion_bridge_session_changed/);
 });
+
+test('local bridge rejects unexpected Host headers before CORS handling', () => {
+  assert.match(rust, /bridge_host_is_loopback/);
+  assert.match(rust, /companion_bridge_host_denied/);
+});
