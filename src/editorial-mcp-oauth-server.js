@@ -552,7 +552,7 @@ function createSelectedBlogServer(auth) {
       approval_state:z.enum(['approved','not_approved','under_review','restricted','unknown']).optional(),
       ad_serving_state:z.enum(['observed_impressions','code_detected_only','ready_no_activity','not_detected','unknown']).optional(),
       historical_article_count:z.number().int().min(0).max(100000).optional(),
-      approval_date:z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/).optional(),
+      approval_date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
       historical_count_evidence:z.string().max(1000).optional(),
       evidence_type:z.enum(['api_observed','owner_reported','public_html_observed','editorial_audit']).optional(),
       evidence:z.object({
@@ -584,10 +584,10 @@ function createSelectedBlogServer(auth) {
         if(parsed.protocol==='https:'&&!parsed.username&&!parsed.password)sourceUrl=parsed.toString();
       } catch {}
       const safeEvidence={
-        source_label:String(evidence.source_label||'').replace(/[\\u0000-\\u001f]/g,'').slice(0,200)||null,
+        source_label:String(evidence.source_label||'').replace(/[\u0000-\u001f]/g,'').slice(0,200)||null,
         source_url:sourceUrl,
         observed_at:String(evidence.observed_at||'').slice(0,40)||null,
-        note:String(evidence.note||'').replace(/[\\u0000-\\u001f]/g,'').slice(0,1000)||null,
+        note:String(evidence.note||'').replace(/[\u0000-\u001f]/g,'').slice(0,1000)||null,
         confidence:['high','medium','low','unverified'].includes(evidence.confidence)?evidence.confidence:'unverified'
       };
       const hasHistoricalProof=Number.isSafeInteger(input.historical_article_count)&&
@@ -603,7 +603,7 @@ function createSelectedBlogServer(auth) {
          VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15,$16,$17,$18)`,
         [
           observationId,auth.userId,auth.blogId,
-          String(input.niche||'').replace(/[\\u0000-\\u001f]/g,'').slice(0,120).toLowerCase()||null,
+          String(input.niche||'').replace(/[\u0000-\u001f]/g,'').slice(0,120).toLowerCase()||null,
           input.niche_confidence||'unknown',
           input.approval_state||'unknown',
           input.ad_serving_state||'unknown',
