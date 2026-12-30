@@ -15,7 +15,7 @@ test('AdSense connection uses the read-only scope only', () => {
 
 test('normalizes site approval state without inventing missing fields', () => {
   assert.deepEqual(normalizeAdsenseSite({
-    name: 'accounts/123/sites/example.com',
+    name: 'accounts/pub-1234567890123456/sites/example.com',
     domain: 'EXAMPLE.COM',
     state: 'READY',
     autoAdsEnabled: true
