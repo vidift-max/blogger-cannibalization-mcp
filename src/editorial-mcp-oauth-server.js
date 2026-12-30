@@ -394,36 +394,43 @@ function createSelectedBlogServer(auth) {
          ORDER BY advanced_only ASC,updated_at DESC LIMIT 500`,
         [niche]
       );
-      const monetizationCohorts=await dbQuery(
-        `SELECT id::text AS id,niche,cohort_size,pattern_summary,supporting_evidence,
-                confidence,observation_window_end,updated_at
-         FROM editorial_monetization_cohorts
-         WHERE status='approved' AND cohort_size>=5
-           AND (niche=$1 OR niche='general')
-         ORDER BY updated_at DESC LIMIT 30`,
-        [niche]
-      );
-      const cohortKnowledge=monetizationCohorts.rows.map(item=>({
-        id:'monetization-cohort-'+item.id,
-        category:'adsense-monetization',
-        kind:'observed_pattern',
-        title:'Padrões observacionais de monetização — '+item.niche,
-        summary:item.pattern_summary,
-        guidance:'Use como evidência agregada e descritiva de uma coorte consentida com pelo menos cinco blogs distintos. Não trate coexistência como causalidade, requisito de aprovação ou política oficial do Google. Compare com o conteúdo e as evidências deste blog antes de recomendar qualquer mudança.',
-        niches:[item.niche],
-        tags:['adsense','monetization','observational-cohort'],
-        evidence:{
-          source_label:'Coorte agregada e aprovada de observações anonimizadas',
-          source_url:null,
-          verified_at:item.observation_window_end||item.updated_at?.toISOString?.()||null,
-          confidence:item.confidence||'medium',
-          note:'Coorte com '+Number(item.cohort_size)+' blogs; somente contagens e estados agregados são entregues.'
-        },
-        asset:null,
-        advanced_only:false,
-        status:'approved',
-        visibility:'shared_anonymized'
-      }));
+      let cohortKnowledge=[];
+      let monetizationCohortsAvailable=false;
+      try {
+        const monetizationCohorts=await dbQuery(
+          `SELECT id::text AS id,niche,cohort_size,pattern_summary,supporting_evidence,
+                  confidence,observation_window_end,updated_at
+           FROM editorial_monetization_cohorts
+           WHERE status='approved' AND cohort_size>=5
+             AND (niche=$1 OR niche='general')
+           ORDER BY updated_at DESC LIMIT 30`,
+          [niche]
+        );
+        cohortKnowledge=monetizationCohorts.rows.map(item=>({
+          id:'monetization-cohort-'+item.id,
+          category:'adsense-monetization',
+          kind:'observed_pattern',
+          title:'Padrões observacionais de monetização — '+item.niche,
+          summary:item.pattern_summary,
+          guidance:'Use como evidência agregada e descritiva de uma coorte consentida com pelo menos cinco blogs distintos. Não trate coexistência como causalidade, requisito de aprovação ou política oficial do Google. Compare com o conteúdo e as evidências deste blog antes de recomendar qualquer mudança.',
+          niches:[item.niche],
+          tags:['adsense','monetization','observational-cohort'],
+          evidence:{
+            source_label:'Coorte agregada e aprovada de observações anonimizadas',
+            source_url:null,
+            verified_at:item.observation_window_end||item.updated_at?.toISOString?.()||null,
+            confidence:item.confidence||'medium',
+            note:'Coorte com '+Number(item.cohort_size)+' blogs; somente contagens e estados agregados são entregues.'
+          },
+          asset:null,
+          advanced_only:false,
+          status:'approved',
+          visibility:'shared_anonymized'
+        }));
+        monetizationCohortsAvailable=true;
+      } catch(error) {
+        if(error?.code!=='42P01'&&error?.code!=='42703')throw error;
+      }
       const themeResult=await dbQuery(
         `SELECT encrypted_xml,created_at FROM blogger_theme_architectures
          WHERE user_id=$1 AND blog_id=$2 ORDER BY created_at DESC,id DESC LIMIT 1`,
@@ -478,7 +485,8 @@ function createSelectedBlogServer(auth) {
           ...scriptInventory,
           inline_script_fingerprints_omitted:true
         },
-        ...delivery
+        ...delivery,
+        monetization_cohorts_available:monetizationCohortsAvailable
       });
     } catch(error) {
       if(error?.code==='42P01'||error?.code==='42703'){
