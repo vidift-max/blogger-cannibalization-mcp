@@ -65,3 +65,8 @@ A importação manual continua disponível como alternativa, mas foi adicionada 
 
 ### Estado e validação pendente
 A implementação foi adicionada ao código e aos testes automatizados. A confirmação de CI nativa ainda é necessária, assim como o teste manual com a extensão instalada, o Companion executando e uma sessão real do Layout do Blogger. Até esses testes passarem, a ponte deve ser considerada **implementada, mas não validada em ambiente real**. A extensão continua somente leitura: não clica, não abre/fecha Gadgets e não altera o Blogger.
+
+
+## Additional loopback request validation
+
+The local bridge now rejects requests unless the HTTP `Host` header is exactly `127.0.0.1:43127`, before evaluating the extension origin or CORS headers. This is an additional DNS-rebinding defense; it does not replace the exact extension-origin check, explicit pairing approval, nonce consumption, short token lifetime, payload limit, or session revalidation. The Rust unit test covers accepted and rejected Host values. This hardening is pending CI and real-browser verification.
