@@ -393,6 +393,10 @@ fn bridge_extension_id_from_origin(origin: &str) -> Option<&str> {
     if valid_extension_id(id) { Some(id) } else { None }
 }
 
+fn bridge_host_is_loopback(host: &str) -> bool {
+    host.eq_ignore_ascii_case(COMPANION_LOCAL_BRIDGE_ADDRESS)
+}
+
 fn bridge_response(request: tiny_http::Request, status: u16, body: String, origin: Option<&str>) {
     let mut response = Response::from_string(body).with_status_code(StatusCode(status));
     if let Some(origin) = origin {
@@ -433,6 +437,14 @@ fn start_companion_bridge_server(state: &CompanionBridgeState) -> Result<(), Str
 }
 
 fn handle_companion_bridge_request(mut request: tiny_http::Request, inner: &Arc<Mutex<CompanionBridgeInner>>) {
+    // Reject DNS-rebinding and unexpected Host headers before considering CORS.
+    let host = request.headers().iter()
+        .find(|header| header.field.equiv("Host"))
+        .map(|header| header.value.as_str().to_string());
+    if !host.as_deref().is_some_and(bridge_host_is_loopback) {
+        bridge_response(request, 403, r#"{"error":"companion_bridge_host_denied"}"#.into(), None);
+        return;
+    }
     let origin = request.headers().iter()
         .find(|header| header.field.equiv("Origin"))
         .map(|header| header.value.as_str().to_string());
@@ -716,6 +728,15 @@ fn main() {
 #[cfg(test)]
 mod companion_bridge_tests {
     use super::*;
+
+    #[test]
+    fn accepts_only_the_exact_loopback_host_header() {
+        assert!(bridge_host_is_loopback("127.0.0.1:43127"));
+        assert!(!bridge_host_is_loopback("localhost:43127"));
+        assert!(!bridge_host_is_loopback("attacker.example"));
+        assert!(!bridge_host_is_loopback("127.0.0.1"));
+        assert!(!bridge_host_is_loopback("127.0.0.1:43128"));
+    }
 
     #[test]
     fn accepts_only_chrome_extension_ids() {
