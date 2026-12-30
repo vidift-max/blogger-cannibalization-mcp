@@ -14,12 +14,14 @@
 </head>
 <body>
   <h1>Diagnóstico do Layout</h1>
-  <p>Ferramenta de leitura local. Só examina a aba ativa quando você toca no botão. Não clica nem altera Gadgets. O diagnóstico é salvo em um arquivo para importação no Companion.</p>
+  <p>Ferramenta de leitura local. Só examina a aba ativa quando você toca no botão. Não clica nem altera Gadgets. Depois, você pode enviar o inventário diretamente ao Companion por uma ponte local autorizada.</p>
   <button id="inspect" type="button">Examinar esta aba</button>
-  <button id="download" type="button" disabled>Salvar diagnóstico para importar no Companion</button>
+  <button id="connect-companion" type="button">Conectar ao Companion</button>
+  <button id="send-companion" type="button" disabled>Enviar diagnóstico ao Companion</button>
+  <button id="download" type="button" disabled>Salvar JSON como alternativa manual</button>
   <p id="status" role="status" aria-live="polite">Abra o Layout do Blogger nesta aba para começar.</p>
   <pre id="output" hidden></pre>
-  <p class="muted">O envio para a plataforma acontece no Companion, após você selecionar este arquivo e confirmar a inspeção ativa.</p>
+  <p class="muted">A conexão exige permissão local e aprovação nesta janela do Companion. O token da plataforma nunca é entregue à extensão. Se a ponte não estiver disponível, use o arquivo JSON.</p>
   <script type="module" src="popup.js"></script>
 </body>
 </html>
