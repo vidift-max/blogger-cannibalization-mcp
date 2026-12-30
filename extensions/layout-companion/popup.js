@@ -48,13 +48,13 @@ function collectLayoutDomInventory() {
       iframeTitle: element.tagName === 'IFRAME' ? safeAttribute(element.getAttribute('title')) : ''
     };
   });
-  return {
+  const snapshot = {
     format: 'blogger-layout-dom-inventory',
     version: 1,
     inspectedAt: new Date().toISOString(),
     page: {
       origin: location.origin,
-      path: location.pathname.replace(/(\/blog\/layout\/)[^/]+/, '$1[blog-id-redacted]'),
+      path: location.pathname.replace(/(\\/blog\\/layout\\/)[^/]+/, '$1[blog-id-redacted]'),
       title: 'Blogger Layout'
     },
     counts: {
@@ -64,6 +64,18 @@ function collectLayoutDomInventory() {
     },
     nodes
   };
+  // Keep the exported file within the server's 96 KiB contract. Remove only
+  // trailing observations; never mutate the Blogger page.
+  const encoder = new TextEncoder();
+  while (encoder.encode(JSON.stringify(snapshot)).byteLength > 96 * 1024 && snapshot.nodes.length) {
+    snapshot.nodes.pop();
+    snapshot.counts.included = snapshot.nodes.length;
+    snapshot.counts.truncated = true;
+  }
+  if (encoder.encode(JSON.stringify(snapshot)).byteLength > 96 * 1024) {
+    throw new Error('O diagnóstico ultrapassou o tamanho seguro mesmo após a redução local.');
+  }
+  return snapshot;
 }
 
 inspectButton.addEventListener('click', async () => {
