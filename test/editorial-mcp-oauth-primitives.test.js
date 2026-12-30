@@ -28,7 +28,7 @@ test('MCP OAuth exposes supported read scopes and a separate Layout companion co
   ), ['editorial:catalog:read', 'offline_access']);
   assert.deepEqual(normalizeEditorialMcpScopes(
     'editorial:sync:read offline_access editorial:catalog:read editorial:performance:read editorial:monetization:read editorial:layout:control editorial:monetization:submit'
-  ), ['editorial:catalog:read', 'editorial:layout:control', 'editorial:monetization:submit', 'editorial:performance:read', 'editorial:sync:read', 'offline_access']);
+  ), ['editorial:catalog:read', 'editorial:layout:control', 'editorial:monetization:read', 'editorial:monetization:submit', 'editorial:performance:read', 'editorial:sync:read', 'offline_access']);
   assert.deepEqual(normalizeEditorialMcpScopes('editorial:layout:control'), ['editorial:layout:control']);
   assert.throws(() => normalizeEditorialMcpScopes('offline_access'));
   assert.throws(() => normalizeEditorialMcpScopes('publish edit'));
