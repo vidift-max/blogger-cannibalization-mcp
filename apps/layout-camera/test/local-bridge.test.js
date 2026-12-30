@@ -39,3 +39,12 @@ test('extension pairing does not expose the platform token to the browser extens
   assert.match(rust, /bearer_auth\(context\.token\)/);
   assert.match(js, /O token da plataforma continua somente no Companion/);
 });
+
+test('local bridge revalidates the live pairing and inspection context before forwarding', () => {
+  assert.match(rust, /let context_is_current = inner\.lock\(\)/);
+  assert.match(rust, /current\.blog_id == context\.blog_id/);
+  assert.match(rust, /current\.capture_run_id == context\.capture_run_id/);
+  assert.match(rust, /current\.architecture_fingerprint == context\.architecture_fingerprint/);
+  assert.match(rust, /companion_pairing_is_active\(current\)/);
+  assert.match(rust, /companion_bridge_session_changed/);
+});
