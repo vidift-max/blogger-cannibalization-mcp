@@ -4,7 +4,7 @@
 Receber um inventário estrutural mínimo da extensão Chromium e vinculá-lo a uma sessão de inspeção já autorizada pelo proprietário. A primeira versão é estritamente de leitura: não envia comandos ao DOM, não clica, não digita e não altera o Blogger.
 
 ## Limite desta etapa
-O módulo `src/layout-companion-observation.js` define e testa a sanitização do payload no servidor. Ele **não cria ainda um canal de transporte**, não autentica a extensão e não grava observações no banco. A extensão permanece no estado de exportação local até a próxima etapa de integração.
+O servidor já sanitiza e armazena observações autenticadas, e o código da ponte local entre extensão e Companion foi adicionado. A implementação ainda precisa concluir CI nativa e testes reais de navegador; até lá, não deve ser considerada operacional. O fluxo continua estritamente read-only.
 
 ## Contrato permitido
 - Origem fixa: `https://www.blogger.com`.
@@ -15,17 +15,18 @@ O módulo `src/layout-companion-observation.js` define e testa a sanitização d
 - Endereços de e-mail são removidos antes de persistir o resultado.
 - Propriedades extras são descartadas; tags e índices são validados.
 
-## Autorização que a integração deverá exigir
-1. O usuário entra na plataforma e escolhe explicitamente o blog.
-2. A plataforma cria um código de pareamento de uso único, curto e com expiração.
-3. A extensão troca o código por um token separado, armazenado somente em memória; nunca reutiliza cookie, token Google ou token MCP.
-4. O token fica vinculado a usuário, blog, execução de captura e expiração.
-5. Cada envio revalida execução ativa, revisão de permissão e estado PAUSADO/PARADO.
-6. Replay, sessão expirada, origem inesperada, payload inválido ou vínculo alterado resultam em bloqueio.
-7. Revogação encerra a ponte. O transporte será HTTPS e exigirá configuração explícita do host permitido na extensão.
+## Modelo de autorização implementado
+1. A plataforma prepara uma inspeção e o Companion troca o código de uso único por um token central temporário, vinculado ao usuário, blog, execução e fingerprint.
+2. O token central permanece somente no processo Companion; ele não é entregue à extensão.
+3. A extensão solicita permissão opcional para `http://127.0.0.1/*` somente após clique explícito.
+4. O pareamento local usa um nonce aleatório enviado por deep link. O Companion mostra o ID exato da extensão e exige aprovação do usuário.
+5. Depois da aprovação, a extensão recebe um token local distinto, armazenado em `chrome.storage.session`.
+6. O listener aceita somente as rotas locais de pareamento e observação, valida a origem exata da extensão e limita cada observação a 96 KiB.
+7. O Companion encaminha o inventário ao endpoint HTTPS; o servidor central revalida token, usuário, blog, execução, fingerprint e estado PAUSADO/PARADO.
+8. Negação, revogação, encerramento da sessão ou parada remota invalidam o acesso local.
 
-## Próxima implementação
-Adicionar pareamento, autenticação de dispositivo, armazenamento limitado e endpoints de observação; testar isolamento entre usuários, replay, expiração, revogação, pausa/parada e payload. Só depois conectar a extensão. Nenhuma execução DOM será incluída nessa fase.
+## Próximas etapas
+Concluir CI nativa em Linux/macOS/Windows e executar teste manual com extensão instalada, Companion aberto e uma sessão real do Blogger. Só depois do inventário real e da revisão dos seletores será possível avaliar automação de abrir/fechar Gadgets. Nenhuma execução DOM automatizada está incluída nesta etapa.
 
 ## Etapa implementada nesta branch
 
@@ -39,7 +40,7 @@ O servidor agora dispõe de um primeiro endpoint de recebimento:
 - inclui a nova tabela no backup individual, com consulta paginada e escopo do proprietário;
 - devolve somente o identificador e contadores da observação, sem expor conteúdo de outros tenants.
 
-A migration `048_layout_companion_observations.sql` cria a tabela e os índices. Ela **não foi aplicada** a nenhum banco. O endpoint ainda não está ligado à extensão nem ao Companion por transporte local; portanto, não declarar que o inventário já chega automaticamente à plataforma.
+A migration `048_layout_companion_observations.sql` cria a tabela e os índices. Ela **não foi aplicada** a nenhum banco. O endpoint está conectado ao Companion por código através da ponte local descrita abaixo; a operação ponta a ponta ainda depende de validação real.
 
 ## Ponte local autenticada entre a extensão e o Companion
 
