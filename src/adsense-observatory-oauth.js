@@ -75,6 +75,7 @@ export async function authForAdsenseUser({userId,query,oauthClient,encryptSecret
 
 export function createAdsenseObservatoryRouter({
   query,
+  pool,
   currentUser,
   requireCsrf,
   oauthClient,
@@ -83,7 +84,7 @@ export function createAdsenseObservatoryRouter({
   getTokenEncryptionKey,
   audit
 } = {}) {
-  if (![query,currentUser,requireCsrf,oauthClient,encryptSecret,decryptSecret,getTokenEncryptionKey,audit]
+  if (![query,pool,currentUser,requireCsrf,oauthClient,encryptSecret,decryptSecret,getTokenEncryptionKey,audit]
     .every(value => typeof value === 'function')) {
     throw new Error('adsense_observatory_dependencies_required');
   }
@@ -358,6 +359,96 @@ export function createAdsenseObservatoryRouter({
         String(error?.code||'adsense_report_request_failed').slice(0,100);
       res.setHeader('Cache-Control','no-store, private');
       return res.status(error?.code==='ADSENSE_OAUTH_NOT_CONNECTED'?409:502).json({available:false,reason});
+    }
+  });
+
+
+  router.get('/integrations/google/adsense/learning-consent',currentUser,async(req,res,next)=>{
+    try {
+      const blogId=String(req.query.blogId||'');
+      if(!/^[1-9]\\d*$/.test(blogId))return res.status(400).json({available:false,reason:'valid_blog_id_required'});
+      const blog=await query('SELECT id FROM blogs WHERE id=$1 AND user_id=$2 LIMIT 1',[blogId,req.user.id]);
+      if(!blog.rowCount)return res.status(404).json({available:false,reason:'selected_blog_not_found'});
+      const consent=await query(
+        `SELECT consent_version,granted_at,revoked_at
+         FROM editorial_monetization_learning_consents
+         WHERE user_id=$1 AND blog_id=$2 LIMIT 1`,
+        [req.user.id,blogId]
+      );
+      const row=consent.rows[0];
+      res.setHeader('Cache-Control','no-store, private');
+      return res.json({available:true,active:Boolean(row&&!row.revoked_at),consent_version:row?.consent_version||null,granted_at:row?.granted_at||null,revoked_at:row?.revoked_at||null});
+    } catch(error) { return next(error); }
+  });
+
+  router.post('/integrations/google/adsense/learning-consent',currentUser,requireCsrf,async(req,res,next)=>{
+    const blogId=String(req.body?.blogId||'');
+    const enabled=req.body?.enabled;
+    if(!/^[1-9]\\d*$/.test(blogId)||typeof enabled!=='boolean')
+      return res.status(400).json({updated:false,reason:'valid_blog_id_and_enabled_required'});
+    let client;
+    try {
+      const blog=await query('SELECT id FROM blogs WHERE id=$1 AND user_id=$2 LIMIT 1',[blogId,req.user.id]);
+      if(!blog.rowCount)return res.status(404).json({updated:false,reason:'selected_blog_not_found'});
+      client=await pool.connect();
+      await client.query('BEGIN');
+      if(enabled) {
+        await client.query(
+          `INSERT INTO editorial_monetization_learning_consents(user_id,blog_id,consent_version,granted_at,revoked_at)
+           VALUES($1,$2,'monetization-learning-v1',now(),NULL)
+           ON CONFLICT(user_id,blog_id) DO UPDATE SET
+             consent_version=EXCLUDED.consent_version,granted_at=now(),revoked_at=NULL`,
+          [req.user.id,blogId]
+        );
+      } else {
+        await client.query(
+          `UPDATE editorial_monetization_learning_consents SET revoked_at=now()
+           WHERE user_id=$1 AND blog_id=$2 AND revoked_at IS NULL`,
+          [req.user.id,blogId]
+        );
+        const revoked=await client.query(
+          `UPDATE editorial_monetization_observations
+           SET share_anonymized=FALSE,status='withdrawn',updated_at=now()
+           WHERE user_id=$1 AND blog_id=$2 AND share_anonymized=TRUE
+           RETURNING id`,
+          [req.user.id,blogId]
+        );
+        if(revoked.rowCount) {
+          const affected=await client.query(
+            `DELETE FROM editorial_monetization_cohort_members
+             WHERE observation_id=ANY($1::uuid[]) RETURNING cohort_id`,
+            [revoked.rows.map(row=>row.id)]
+          );
+          const cohortIds=[...new Set(affected.rows.map(row=>row.cohort_id))];
+          if(cohortIds.length) {
+            await client.query(
+              `UPDATE editorial_monetization_cohorts c
+               SET cohort_size=counts.member_count,
+                   status=CASE WHEN counts.member_count<5 THEN 'retired' ELSE 'review' END,
+                   updated_at=now()
+               FROM (
+                 SELECT ids.id,COUNT(m.observation_id)::integer AS member_count
+                 FROM unnest($1::uuid[]) AS ids(id)
+                 LEFT JOIN editorial_monetization_cohort_members m ON m.cohort_id=ids.id
+                 GROUP BY ids.id
+               ) counts
+               WHERE c.id=counts.id`,
+              [cohortIds]
+            );
+          }
+        }
+      }
+      await client.query('COMMIT');
+      await audit(req.user.id,enabled?'monetization_collective_learning_consent_granted':'monetization_collective_learning_consent_revoked',{blogId});
+      res.setHeader('Cache-Control','no-store, private');
+      return res.json({updated:true,active:enabled,revoked:!enabled,affected_cohorts_requeued:enabled?0:undefined});
+    } catch(error) {
+      if(client)try{await client.query('ROLLBACK');}catch{}
+      if(error?.code==='42P01'||error?.code==='42703')
+        return res.status(503).json({updated:false,reason:'monetization_observatory_schema_pending'});
+      return next(error);
+    } finally {
+      client?.release();
     }
   });
 
