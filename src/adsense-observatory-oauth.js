@@ -270,7 +270,7 @@ export function createAdsenseObservatoryRouter({
       let host;
       try { host=new URL(blog.url).hostname.toLowerCase().replace(/^www\\./,''); }
       catch { return res.status(422).json({available:false,reason:'blog_url_invalid'}); }
-      const auth=await authForAdsenseUser(req.user.id);
+      const auth=await authForUser(req.user.id);
       const api=google.adsense({version:'v2',auth});
       const accountList=await api.accounts.list({pageSize:100});
       const accounts=accountList.data.accounts||[];
