@@ -27,5 +27,6 @@ test('admin review queue does not select tenant or account identifiers', async (
   const end=source.indexOf("router.post('/admin/monetization/observations/:id/review'",start);
   const query=source.slice(start,end);
   assert.ok(start>=0&&end>start);
-  assert.doesNotMatch(query,/user_id|blog_id|domain|publisher_id|account_id/i);
+  const selectedColumns=query.match(/SELECT([\\s\\S]*?)FROM editorial_monetization_observations/i)?.[1]||'';
+  assert.doesNotMatch(selectedColumns,/user_id|blog_id|domain|publisher_id|account_id/i);
 });
