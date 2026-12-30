@@ -6,7 +6,7 @@ use serde_json::Value;
 use std::io::Read;
 use std::sync::{Arc, Mutex, atomic::{AtomicBool, Ordering}};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tiny_http::{Header, Method, Response, Server, StatusCode};
 use uuid::Uuid;
 
@@ -350,6 +350,8 @@ struct CompanionExtensionPairing {
     nonce: String,
     local_token: Option<String>,
     approved: bool,
+    created_at: Instant,
+    approved_at: Option<Instant>,
 }
 
 #[derive(Default)]
@@ -375,6 +377,14 @@ fn valid_pairing_nonce(value: &str) -> bool {
 fn valid_companion_token(value: &str) -> bool {
     (40..=64).contains(&value.len())
         && value.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
+}
+
+fn companion_pairing_is_active(pairing: &CompanionExtensionPairing) -> bool {
+    if pairing.approved {
+        pairing.approved_at.is_some_and(|approved_at| approved_at.elapsed() <= Duration::from_secs(15 * 60))
+    } else {
+        pairing.created_at.elapsed() <= Duration::from_secs(2 * 60)
+    }
 }
 
 fn bridge_extension_id_from_origin(origin: &str) -> Option<&str> {
@@ -437,7 +447,7 @@ fn handle_companion_bridge_request(mut request: tiny_http::Request, inner: &Arc<
         bridge_response(request, 403, r#"{"error":"companion_bridge_origin_denied"}"#.into(), None);
         return;
     };
-    let Some(pairing) = pairing.filter(|pairing| pairing.extension_id == extension_id) else {
+    let Some(pairing) = pairing.filter(|pairing| pairing.extension_id == extension_id && companion_pairing_is_active(pairing)) else {
         bridge_response(request, 403, r#"{"error":"companion_bridge_pairing_required"}"#.into(), None);
         return;
     };
@@ -598,6 +608,8 @@ fn register_companion_extension_pairing(
         nonce,
         local_token: None,
         approved: false,
+        created_at: Instant::now(),
+        approved_at: None,
     });
     Ok(())
 }
@@ -614,8 +626,12 @@ fn approve_companion_extension_pairing(
     let Some(pairing) = inner.pairing.as_mut().filter(|pairing| pairing.extension_id == extension_id) else {
         return Err("A solicitação de conexão não está mais ativa.".into());
     };
+    if !companion_pairing_is_active(pairing) {
+        return Err("A solicitação de conexão expirou. Inicie um novo pareamento.".into());
+    }
     pairing.local_token = Some(Uuid::new_v4().to_string());
     pairing.approved = true;
+    pairing.approved_at = Some(Instant::now());
     Ok(())
 }
 
@@ -678,6 +694,24 @@ mod companion_bridge_tests {
         assert!(!valid_pairing_nonce("A".repeat(44).as_str()));
         let padded = "A".repeat(42) + "=";
         assert!(!valid_pairing_nonce(&padded));
+    }
+
+    #[test]
+    fn pending_pairing_expires_after_two_minutes() {
+        let pairing = CompanionExtensionPairing {
+            extension_id: "a".repeat(32), nonce: "A".repeat(43), local_token: None,
+            approved: false, created_at: Instant::now() - Duration::from_secs(121), approved_at: None,
+        };
+        assert!(!companion_pairing_is_active(&pairing));
+    }
+
+    #[test]
+    fn approved_pairing_expires_after_fifteen_minutes() {
+        let pairing = CompanionExtensionPairing {
+            extension_id: "a".repeat(32), nonce: "A".repeat(43), local_token: Some("B".repeat(40)),
+            approved: true, created_at: Instant::now(), approved_at: Some(Instant::now() - Duration::from_secs(901)),
+        };
+        assert!(!companion_pairing_is_active(&pairing));
     }
 
     #[test]
