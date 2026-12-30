@@ -44,3 +44,32 @@ test('admin review queue excludes raw user-supplied evidence text and source URL
   assert.match(query,/evidence_observed_at/);
   assert.doesNotMatch(query,/o\.evidence\s*,|historical_count_evidence|source_url|->>'note'/);
 });
+
+test('cohort curation is admin-only, consent-gated, anonymized and requires five distinct blogs', async () => {
+  const source=await readFile(new URL('../src/adsense-observatory-oauth.js',import.meta.url),'utf8');
+  const start=source.indexOf("router.post('/admin/monetization/cohorts/draft'");
+  const end=source.indexOf("router.get('/admin/monetization/cohorts'",start);
+  assert.ok(start>=0&&end>start);
+  const route=source.slice(start,end);
+  assert.match(route,/requireCsrf,requireEditorialIntelligenceAdmin/);
+  assert.match(route,/approved_for_aggregation/);
+  assert.match(route,/c\.revoked_at IS NULL/);
+  assert.match(route,/createHmac\('sha256'/);
+  assert.match(route,/buildMonetizationCurationDraft/);
+  assert.match(route,/editorial_monetization_cohort_members/);
+  assert.match(route,/monetization_cohort_drafts_created/);
+  assert.doesNotMatch(route,/source_url|historical_count_evidence/);
+});
+
+test('cohort approval is separately reviewed and records reviewer and audit event', async () => {
+  const source=await readFile(new URL('../src/adsense-observatory-oauth.js',import.meta.url),'utf8');
+  const start=source.indexOf("router.post('/admin/monetization/cohorts/:id/review'");
+  const end=source.indexOf("  return router;",start);
+  assert.ok(start>=0&&end>start);
+  const route=source.slice(start,end);
+  assert.match(route,/requireCsrf,requireEditorialIntelligenceAdmin/);
+  assert.match(route,/COUNT\(\*\)>=5/);
+  assert.match(route,/reviewed_by=\$3/);
+  assert.match(route,/monetization_cohort_approved/);
+  assert.match(route,/await client\.query\('COMMIT'\)/);
+});
