@@ -31,23 +31,7 @@ function verifyState(value, key) {
   return { userId, sessionHash };
 }
 
-export function createAdsenseObservatoryRouter({
-  query,
-  currentUser,
-  requireCsrf,
-  oauthClient,
-  encryptSecret,
-  decryptSecret,
-  getTokenEncryptionKey,
-  audit
-} = {}) {
-  if (![query,currentUser,requireCsrf,oauthClient,encryptSecret,decryptSecret,getTokenEncryptionKey,audit]
-    .every(value => typeof value === 'function')) {
-    throw new Error('adsense_observatory_dependencies_required');
-  }
-  const router = express.Router();
-
-  async function authForAdsenseUser(userId) {
+export async function authForAdsenseUser({userId,query,oauthClient,encryptSecret,decryptSecret}={}) {
     const found = await query(
       `SELECT encrypted_access_token,encrypted_refresh_token,token_expires_at
        FROM adsense_oauth_connections
@@ -87,7 +71,27 @@ export function createAdsenseObservatoryRouter({
       }
     });
     return client;
+}
+
+export function createAdsenseObservatoryRouter({
+  query,
+  currentUser,
+  requireCsrf,
+  oauthClient,
+  encryptSecret,
+  decryptSecret,
+  getTokenEncryptionKey,
+  audit
+} = {}) {
+  if (![query,currentUser,requireCsrf,oauthClient,encryptSecret,decryptSecret,getTokenEncryptionKey,audit]
+    .every(value => typeof value === 'function')) {
+    throw new Error('adsense_observatory_dependencies_required');
   }
+  const router = express.Router();
+
+
+  const authForUser = userId => authForAdsenseUser({userId,query,oauthClient,encryptSecret,decryptSecret});
+
 
   router.post('/integrations/google/adsense/authorize', currentUser, requireCsrf, (req,res,next) => {
     try {
@@ -203,7 +207,7 @@ export function createAdsenseObservatoryRouter({
 
   router.get('/integrations/google/adsense/sites',currentUser,async(req,res,next)=>{
     try {
-      const auth=await authForAdsenseUser(req.user.id);
+      const auth=await authForUser(req.user.id);
       const api=google.adsense({version:'v2',auth});
       const accounts=[];
       let accountPageToken;
