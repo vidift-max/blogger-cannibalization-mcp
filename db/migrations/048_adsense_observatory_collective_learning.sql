@@ -13,7 +13,8 @@ CREATE TABLE IF NOT EXISTS adsense_oauth_connections (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   CONSTRAINT adsense_oauth_readonly_scope_check CHECK (
-    scopes <@ ARRAY['https://www.googleapis.com/auth/adsense.readonly']::TEXT[]
+    cardinality(scopes) = 1 AND
+    scopes = ARRAY['https://www.googleapis.com/auth/adsense.readonly']::TEXT[]
   )
 );
 
