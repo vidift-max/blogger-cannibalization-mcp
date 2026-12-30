@@ -296,6 +296,7 @@ export function createAdsenseObservatoryRouter({
       if(!matches.length)return res.status(404).json({available:false,reason:'blog_not_found_in_adsense_sites'});
       const totals={impressions:0,ad_requests:0,matched_ad_requests:0,clicks:0,estimated_earnings:0};
       let reportAvailable=false;
+      let currencyCode=null;
       let reportStartDate=null;
       let reportEndDate=null;
       for(const match of matches) {
@@ -306,6 +307,7 @@ export function createAdsenseObservatoryRouter({
           metrics:['IMPRESSIONS','AD_REQUESTS','MATCHED_AD_REQUESTS','CLICKS','ESTIMATED_EARNINGS']
         });
         reportAvailable=true;
+        currencyCode=report.data.headers?.find(header=>header.name==='ESTIMATED_EARNINGS')?.currencyCode||currencyCode;
         const start=report.data.startDate;
         const end=report.data.endDate;
         const formatDate=value=>{
@@ -363,6 +365,7 @@ export function createAdsenseObservatoryRouter({
         report_end_date:reportEndDate,
         has_activity:hasActivity,
         metrics:totals,
+        currency_code:currencyCode,
         snapshot_stored:snapshotStored,
         note:'API report activity is evidence of AdSense ad requests/impressions. A detected ad tag or READY site status alone is not proof that ads were served.'
       });
