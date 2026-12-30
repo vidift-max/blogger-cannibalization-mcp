@@ -267,6 +267,13 @@ export function createAdsenseObservatoryRouter({
       );
       if(!blogResult.rowCount)return res.status(404).json({available:false,reason:'selected_blog_not_found'});
       const blog=blogResult.rows[0];
+      const assistanceConsent=await query(
+        `SELECT 1 FROM editorial_adsense_assistance_consents
+         WHERE user_id=$1 AND blog_id=$2 AND revoked_at IS NULL LIMIT 1`,
+        [req.user.id,blogId]
+      );
+      if(!assistanceConsent.rowCount)
+        return res.status(403).json({available:false,reason:'adsense_assistance_consent_required'});
       let host;
       try { host=new URL(blog.url).hostname.toLowerCase().replace(/^www\\./,''); }
       catch { return res.status(422).json({available:false,reason:'blog_url_invalid'}); }
