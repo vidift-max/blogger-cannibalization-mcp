@@ -41,6 +41,13 @@ test('AdSense assistance consent is explicit, per selected blog and separate fro
   assert.match(settings, /conformidade com as políticas do Google AdSense/);
   assert.match(settings, /não garante aprovação, monetização, receita ou permanência/);
   assert.match(settings, /compartilhamento de aprendizados anonimizados.*autorização separada e opcional/);
+  assert.match(settings, /id="connectAdsenseAccount"/);
+  assert.match(settings, /id="loadAdsenseReport"/);
+  assert.match(settings, /id="revokeAdsenseConnection"/);
+  assert.match(script, /integrations\/google\/adsense\/authorize/);
+  assert.match(script, /integrations\/google\/adsense\/reports/);
+  assert.match(script, /integrations\/google\/adsense\/revoke/);
+  assert.match(script, /selectedAdsenseBlogId/);
   assert.match(script, /adsense\/assistance-consent/);
   assert.match(routes, /router\.post\('\/adsense\/assistance-consent', authenticateUser, requireCsrf/);
   assert.match(routes, /JOIN blogs b ON b\.id=s\.blog_id AND b\.user_id=s\.user_id/);
