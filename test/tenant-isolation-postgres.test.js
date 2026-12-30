@@ -189,6 +189,12 @@ test('PostgreSQL isolates Blogger catalog and reusable HTML architecture by user
     assert.deepEqual(retiredCohort.rows[0], { cohort_size: 4, status: 'retired' });
     const liveCohortId = randomUUID();
     const observationIds = Array.from({ length: 5 }, () => randomUUID());
+    await client.query(
+      `INSERT INTO editorial_monetization_cohorts
+       (id,niche,cohort_size,pattern_summary,causal_claim,status)
+       VALUES($1,'finanças',5,'Coorte válida antes da revogação',false,'approved')`,
+      [liveCohortId]
+    );
     for (const observationId of observationIds) {
       await client.query(
         `INSERT INTO editorial_monetization_observations
@@ -202,12 +208,6 @@ test('PostgreSQL isolates Blogger catalog and reusable HTML architecture by user
         [liveCohortId,observationId]
       );
     }
-    await client.query(
-      `INSERT INTO editorial_monetization_cohorts
-       (id,niche,cohort_size,pattern_summary,causal_claim,status)
-       VALUES($1,'finanças',5,'Coorte válida antes da revogação',false,'approved')`,
-      [liveCohortId]
-    );
     await client.query(
       'DELETE FROM editorial_monetization_cohort_members WHERE cohort_id=$1 AND observation_id=$2',
       [liveCohortId,observationIds[0]]
