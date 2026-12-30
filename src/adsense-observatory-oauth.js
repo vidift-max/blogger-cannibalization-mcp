@@ -544,8 +544,9 @@ export function createAdsenseObservatoryRouter({
       const pending=await query(
         `SELECT o.id,o.niche_confirmed,o.niche_confidence,o.approval_state,
                 o.ad_serving_state,o.current_article_count,o.current_page_count,
-                o.historical_article_count,o.approval_date,o.historical_count_evidence,
-                o.evidence_type,o.evidence,o.created_at
+                o.historical_article_count,o.approval_date,
+                o.evidence_type,o.evidence->>'confidence' AS evidence_confidence,
+                o.evidence->>'observed_at' AS evidence_observed_at,o.created_at
          FROM editorial_monetization_observations o
          JOIN editorial_monetization_learning_consents c
            ON c.user_id=o.user_id AND c.blog_id=o.blog_id AND c.revoked_at IS NULL
