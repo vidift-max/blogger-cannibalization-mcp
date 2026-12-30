@@ -46,7 +46,13 @@ test('companion probe revalidates the active document before reading its DOM', a
   assert.ok(source.includes("location.pathname.startsWith('/blog/layout/')"));
   assert.match(source, /Inspeção cancelada/);
   assert.match(source, /document\.querySelectorAll\(selector\)/);
-  assert.doesNotMatch(source, /document\.cookie|localStorage|sessionStorage|fetch\(|XMLHttpRequest/);
+  assert.doesNotMatch(source, /document\.cookie|localStorage|sessionStorage|XMLHttpRequest/);
+  assert.match(source, /chrome\.permissions\.request/);
+  assert.match(source, /chrome\.runtime\.id/);
+  assert.match(source, /blogger-layout-camera:\/\/pair/);
+  assert.match(source, /http:\/\/127\.0\.0\.1:43127\/pair/);
+  assert.match(source, /http:\/\/127\.0\.0\.1:43127\/observation/);
+  assert.doesNotMatch(source, /fetch\(['"]https?:\/\/(?!127\.0\.0\.1)/);
   assert.match(source, /isSensitiveAccountControl/);
   assert.match(source, /safeAttribute/);
   assert.match(source, /structuralClasses = new Set/);
