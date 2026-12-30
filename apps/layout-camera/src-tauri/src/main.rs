@@ -586,6 +586,9 @@ fn register_companion_extension_pairing(
     if !valid_extension_id(&extension_id) || !valid_pairing_nonce(&nonce) {
         return Err("A identificação da extensão não passou pela validação.".into());
     }
+    if !state.server_started.load(Ordering::Acquire) {
+        return Err("A ponte local não está ativa neste momento.".into());
+    }
     let mut inner = state.inner.lock().map_err(|_| "A ponte local está indisponível.".to_string())?;
     if inner.context.is_none() {
         return Err("Abra primeiro uma inspeção ativa no Companion.".into());
