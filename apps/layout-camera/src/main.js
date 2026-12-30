@@ -93,6 +93,8 @@ async function applyHandoffUrl(rawUrl) {
     const nonce = parsedUrl.searchParams.get('nonce') || '';
     try {
       await invoke('register_companion_extension_pairing', { extensionId, nonce });
+      introScreen.hidden = true;
+      cameraScreen.hidden = false;
       pendingExtensionId = extensionId;
       $('approve-extension').disabled = false;
       $('deny-extension').disabled = false;
