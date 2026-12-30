@@ -57,3 +57,14 @@ test('companion probe revalidates the active document before reading its DOM', a
   assert.match(source, /account\|conta\|profile\|perfil/);
   assert.match(source, /header,nav,\[role="banner"\],\[role="navigation"\]/);
 });
+
+
+test('browser diagnostic export is bounded to the server 96 KiB observation contract', async () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const source = await readFile(resolve(here, '../extensions/layout-companion/popup.js'), 'utf8');
+  assert.match(source, /TextEncoder/);
+  assert.match(source, /96 \* 1024/);
+  assert.match(source, /snapshot\.nodes\.pop\(\)/);
+  assert.match(source, /snapshot\.counts\.included = snapshot\.nodes\.length/);
+  assert.match(source, /snapshot\.counts\.truncated = true/);
+});
