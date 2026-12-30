@@ -169,12 +169,24 @@ test('PostgreSQL isolates Blogger catalog and reusable HTML architecture by user
     await assert.rejects(
       client.query(
         `INSERT INTO editorial_monetization_cohorts
-         (id,niche,cohort_size,pattern_summary,causal_claim)
-         VALUES($1,'finanças',4,'Amostra de teste',false)`,
+         (id,niche,cohort_size,pattern_summary,causal_claim,status)
+         VALUES($1,'finanças',4,'Amostra abaixo do mínimo',false,'approved')`,
         [randomUUID()]
       ),
       /check constraint/i
     );
+    const undersizedRetiredCohort = randomUUID();
+    await client.query(
+      `INSERT INTO editorial_monetization_cohorts
+       (id,niche,cohort_size,pattern_summary,causal_claim,status)
+       VALUES($1,'finanças',4,'Coorte reduzida após revogação',false,'retired')`,
+      [undersizedRetiredCohort]
+    );
+    const retiredCohort = await client.query(
+      'SELECT cohort_size,status FROM editorial_monetization_cohorts WHERE id=$1',
+      [undersizedRetiredCohort]
+    );
+    assert.deepEqual(retiredCohort.rows[0], { cohort_size: 4, status: 'retired' });
 
     await client.query(`
       INSERT INTO editorial_selected_blogs(user_id,blog_id) VALUES
