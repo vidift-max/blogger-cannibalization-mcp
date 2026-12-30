@@ -20,7 +20,7 @@ test('normalizes site approval state without inventing missing fields', () => {
     state: 'READY',
     autoAdsEnabled: true
   }), {
-    resource_name: 'accounts/123/sites/example.com',
+    resource_name: 'accounts/pub-1234567890123456/sites/example.com',
     domain: 'example.com',
     state: 'READY',
     ads_txt_state: null,
