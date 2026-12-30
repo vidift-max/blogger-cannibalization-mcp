@@ -32,7 +32,8 @@ test('companion manifest keeps permissions minimal and scoped to an explicit act
   const manifestPath = resolve(here, '../extensions/layout-companion/manifest.json');
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
   assert.equal(manifest.manifest_version, 3);
-  assert.deepEqual([...manifest.permissions].sort(), ['activeTab', 'scripting']);
+  assert.deepEqual([...manifest.permissions].sort(), ['activeTab', 'scripting', 'storage']);
+  assert.deepEqual(manifest.optional_host_permissions, ['http://127.0.0.1/*']);
   assert.equal('host_permissions' in manifest, false);
   assert.equal('content_scripts' in manifest, false);
   assert.equal('optional_host_permissions' in manifest, false);
