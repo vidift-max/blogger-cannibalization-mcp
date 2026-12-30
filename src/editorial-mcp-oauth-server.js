@@ -3,7 +3,10 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
 import { query as dbQuery } from './db.js';
-import { decryptSecret } from './security.js';
+import { decryptSecret, encryptSecret } from './security.js';
+import { oauthClient } from './blogger.js';
+import { authForAdsenseUser } from './adsense-observatory-oauth.js';
+import { classifyAdsenseApproval, classifyAdServingEvidence } from './adsense-observatory.js';
 import { buildEditorialIntelligenceDelivery } from './editorial-intelligence.js';
 import { buildExistingResourceInventory } from './editorial-script-inventory.js';
 import { buildEditorialBrief } from './editorial-brief.js';
@@ -185,7 +188,7 @@ function createSelectedBlogServer(auth) {
     { name:'blogger-editorial-central', version:'2.3.0' },
     {
       capabilities:{ tools:{} },
-      instructions:'This connection is permanently scoped to exactly one Blogger selected and approved by its owner during OAuth consent. Never ask for or accept a blog_id. All content and metrics tools read only this authorized Blogger. For article/page creation or review, call get_selected_blog_intelligence with the selected mode and content type; the platform returns reviewed, anonymized knowledge and the inventory gates for this Blogger. Use JavaScript only when advanced mode is requested and the complete article/page catalog, theme and existing-script inventories are verified. Do not treat shared observations as official Google policy or as proof of AdSense causality. When asked about Layout Camera inspection status, call get_selected_blog_layout_inspection_status. If and only if the separate editorial:layout:control scope was granted, you may use the dedicated pause/resume/stop tools to control that capture session; these controls never click, type, publish, edit, delete, or change Blogger settings. Do not access other blogs. Before external topic research, call get_selected_blog_editorial_brief and proceed only when editorial_decision_safe is true. When editorial:performance:read is granted, call get_selected_blog_search_performance before growth or article-selection advice; distinguish Search clicks from GA4 page views, use available ChatGPT web search to research Google-indexed niche sites and current news (if web search is unavailable, disclose that limitation), never invent competitor traffic, and balance proven topics with emerging niche opportunities while avoiding topic saturation and cannibalization.'
+      instructions:'This connection is permanently scoped to exactly one Blogger selected and approved by its owner during OAuth consent. Never ask for or accept a blog_id. All content and metrics tools read only this authorized Blogger. For article/page creation or review, call get_selected_blog_intelligence with the selected mode and content type; the platform returns reviewed, anonymized knowledge and the inventory gates for this Blogger. Use JavaScript only when advanced mode is requested and the complete article/page catalog, theme and existing-script inventories are verified. Do not treat shared observations as official Google policy or as proof of AdSense causality. When asked about Layout Camera inspection status, call get_selected_blog_layout_inspection_status. If and only if the separate editorial:layout:control scope was granted, you may use the dedicated pause/resume/stop tools to control that capture session; these controls never click, type, publish, edit, delete, or change Blogger settings. Do not access other blogs. Before external topic research, call get_selected_blog_editorial_brief and proceed only when editorial_decision_safe is true. When editorial:performance:read is granted, call get_selected_blog_search_performance before growth or article-selection advice; distinguish Search clicks from GA4 page views, use available ChatGPT web search to research Google-indexed niche sites and current news (if web search is unavailable, disclose that limitation), never invent competitor traffic, and balance proven topics with emerging niche opportunities while avoiding topic saturation and cannibalization. When editorial:monetization:read is granted, call get_selected_blog_adsense_status before monetization advice; distinguish site readiness, ad code, ad requests, impressions and earnings.'
     }
   );
 
@@ -542,6 +545,162 @@ function createSelectedBlogServer(auth) {
     });
   });
 
+
+
+  server.registerTool('get_selected_blog_adsense_status', {
+    title:'Check AdSense status for this Blogger',
+    description:'Uses the owner-authorized, separate AdSense read-only connection to check this Blogger site status and recent report activity. Counts current articles/pages only when the synchronized catalog is complete. Never infers historical approval date or article count.',
+    inputSchema:{}
+  }, async () => {
+    requireScope(auth,'editorial:monetization:read');
+    try {
+      const {blog,corpus,syncComplete,freshness}=await refreshSelectedCorpus(auth);
+      const googleAuth=await authForAdsenseUser({
+        userId:auth.userId,
+        query:dbQuery,
+        oauthClient,
+        encryptSecret,
+        decryptSecret
+      });
+      const api=google.adsense({version:'v2',auth:googleAuth});
+      const host=new URL(blog.url).hostname.toLowerCase().replace(/^www\\./,'');
+      const accounts=[];
+      let accountPageToken;
+      do {
+        const response=await api.accounts.list({pageSize:100,pageToken:accountPageToken});
+        accounts.push(...(response.data.accounts||[]));
+        accountPageToken=response.data.nextPageToken||undefined;
+      } while(accountPageToken&&accounts.length<1000);
+      const matches=[];
+      for(const account of accounts) {
+        let pageToken;
+        do {
+          const response=await api.accounts.sites.list({parent:account.name,pageSize:100,pageToken});
+          for(const site of response.data.sites||[]) {
+            const siteHost=String(site.domain||'').toLowerCase().replace(/^www\\./,'');
+            if(siteHost===host)matches.push({account,site});
+          }
+          pageToken=response.data.nextPageToken||undefined;
+        } while(pageToken);
+      }
+      if(!matches.length) {
+        return result({
+          available:true,
+          blog:{name:blog.name,url:blog.url},
+          adsense_connected:true,
+          site_registered:false,
+          approval_state:'unknown',
+          ad_serving_state:'unknown',
+          current_article_count:syncComplete&&freshness.status==='fresh'?corpus.filter(item=>item.document_type==='article').length:null,
+          current_page_count:syncComplete&&freshness.status==='fresh'?corpus.filter(item=>item.document_type==='page').length:null,
+          historical_article_count:null,
+          approval_date:null,
+          note:'The authorized AdSense account did not return this Blogger domain in its Sites list. No approval or ad-serving state was inferred.'
+        });
+      }
+      const totals={impressions:0,ad_requests:0,matched_ad_requests:0,clicks:0,estimated_earnings:0};
+      let reportAvailable=false;
+      let reportStartDate=null;
+      let reportEndDate=null;
+      let currencyCode=null;
+      for(const match of matches) {
+        const report=await api.accounts.reports.generate({
+          account:match.account.name,
+          dateRange:'LAST_30_DAYS',
+          dimensions:['OWNED_SITE_DOMAIN_NAME'],
+          metrics:['IMPRESSIONS','AD_REQUESTS','MATCHED_AD_REQUESTS','CLICKS','ESTIMATED_EARNINGS']
+        });
+        reportAvailable=true;
+        const dateValue=value=>{
+          if(!value)return null;
+          if(typeof value==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(value))return value;
+          if(Number.isInteger(value.year)&&Number.isInteger(value.month)&&Number.isInteger(value.day))
+            return String(value.year).padStart(4,'0')+'-'+String(value.month).padStart(2,'0')+'-'+String(value.day).padStart(2,'0');
+          return null;
+        };
+        reportStartDate=reportStartDate||dateValue(report.data.startDate);
+        reportEndDate=reportEndDate||dateValue(report.data.endDate);
+        currencyCode=currencyCode||report.data.headers?.find(header=>header.name==='ESTIMATED_EARNINGS')?.currencyCode||null;
+        for(const row of report.data.rows||[]) {
+          const cells=row.cells||[];
+          if(String(cells[0]?.value||'').toLowerCase().replace(/^www\\./,'')!==host)continue;
+          totals.impressions+=Number(cells[1]?.value||0)||0;
+          totals.ad_requests+=Number(cells[2]?.value||0)||0;
+          totals.matched_ad_requests+=Number(cells[3]?.value||0)||0;
+          totals.clicks+=Number(cells[4]?.value||0)||0;
+          totals.estimated_earnings+=Number(cells[5]?.value||0)||0;
+        }
+      }
+      const selected=matches[0].site;
+      const catalogComplete=syncComplete===true&&freshness.status==='fresh';
+      const articleCount=catalogComplete?corpus.filter(item=>item.document_type==='article').length:null;
+      const pageCount=catalogComplete?corpus.filter(item=>item.document_type==='page').length:null;
+      const prior=await dbQuery(
+        `SELECT site_state,article_count FROM adsense_site_snapshots
+         WHERE user_id=$1 AND blog_id=$2 AND site_uri=$3
+         ORDER BY observed_at DESC LIMIT 1`,
+        [auth.userId,auth.blogId,blog.url]
+      );
+      const transitionObserved=selected.state==='READY'&&prior.rowCount===1&&prior.rows[0].site_state!=='READY';
+      const observedAt=new Date().toISOString();
+      await dbQuery(
+        `INSERT INTO adsense_site_snapshots
+          (user_id,blog_id,site_uri,site_state,ads_txt_state,auto_ads_enabled,article_count,page_count,
+           catalog_complete,approval_transition_observed_at,source,observed_at,evidence)
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'adsense_management_api_v2',$11,$12::jsonb)`,
+        [auth.userId,auth.blogId,blog.url,selected.state||'UNKNOWN',selected.adsTxtState||null,
+         typeof selected.autoAdsEnabled==='boolean'?selected.autoAdsEnabled:null,
+         articleCount,pageCount,catalogComplete,transitionObserved?observedAt:null,observedAt,
+         JSON.stringify({matched_accounts:matches.length,report_date_range:'LAST_30_DAYS'})]
+      );
+      if(reportAvailable&&reportStartDate&&reportEndDate) {
+        await dbQuery(
+          `INSERT INTO adsense_report_snapshots
+            (user_id,blog_id,site_uri,report_start_date,report_end_date,metrics,currency_code,has_activity,observed_at)
+           VALUES($1,$2,$3,$4,$5,$6::jsonb,$7,$8,$9)`,
+          [auth.userId,auth.blogId,blog.url,reportStartDate,reportEndDate,JSON.stringify(totals),currencyCode,
+           totals.impressions>0||totals.ad_requests>0||totals.matched_ad_requests>0,observedAt]
+        );
+      }
+      await dbQuery('UPDATE adsense_oauth_connections SET last_checked_at=now(),updated_at=now() WHERE user_id=$1 AND revoked_at IS NULL',[auth.userId]);
+      const serving=classifyAdServingEvidence({
+        siteState:selected.state,
+        report:{available:reportAvailable,impressions:totals.impressions,ad_requests:totals.ad_requests}
+      });
+      return result({
+        available:true,
+        blog:{name:blog.name,url:blog.url},
+        adsense_connected:true,
+        site_registered:true,
+        site_state:selected.state||'UNKNOWN',
+        approval_state:classifyAdsenseApproval(selected.state),
+        ads_txt_state:selected.adsTxtState||null,
+        auto_ads_enabled:typeof selected.autoAdsEnabled==='boolean'?selected.autoAdsEnabled:null,
+        ad_serving_state:serving.state,
+        report_available:reportAvailable,
+        report_date_range:'LAST_30_DAYS',
+        report_start_date:reportStartDate,
+        report_end_date:reportEndDate,
+        metrics:reportAvailable?totals:null,
+        current_article_count:articleCount,
+        current_page_count:pageCount,
+        catalog_complete:catalogComplete,
+        approval_transition_observed_at:transitionObserved?observedAt:null,
+        article_count_at_observed_ready_transition:transitionObserved?articleCount:null,
+        historical_article_count_at_actual_approval:null,
+        actual_approval_date:null,
+        note:'A READY site is allowed to show ads, but does not prove ads were served. Positive AdSense report impressions are evidence of ad serving. Historical approval date and article count are unknown unless an actual transition or owner-supplied evidence is recorded.'
+      });
+    } catch(error) {
+      if(error?.code==='ADSENSE_OAUTH_NOT_CONNECTED') {
+        return result({available:false,reason:'adsense_oauth_not_connected',note:'The owner must separately authorize the AdSense read-only connection.'});
+      }
+      if(error?.code==='42P01'||error?.code==='42703') {
+        return result({available:false,reason:'adsense_observatory_schema_pending'});
+      }
+      throw error;
+    }
+  });
 
   server.registerTool('submit_monetization_observation', {
     title:'Submit a private monetization observation',
