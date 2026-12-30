@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const routes = readFileSync(new URL('../src/editorial-mcp-oauth-routes.js', import.meta.url), 'utf8');
+const adsenseRoutes = readFileSync(new URL('../src/adsense-observatory-oauth.js', import.meta.url), 'utf8');
 const settings = readFileSync(new URL('../public/settings.html', import.meta.url), 'utf8');
 const script = readFileSync(new URL('../public/settings.js', import.meta.url), 'utf8');
 
