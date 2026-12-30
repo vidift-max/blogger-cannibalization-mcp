@@ -167,6 +167,27 @@ test('inspection runtime does not run concurrent steps', async () => {
 });
 
 
+test('inspection runtime rechecks the exact capability grant immediately before execution', async () => {
+  const { createInspectionAgentRuntime } = await import('../src/agent-command-policy.js');
+  let contextReads = 0;
+  let executions = 0;
+  const runtime = createInspectionAgentRuntime({
+    getContext: async () => {
+      contextReads += 1;
+      return contextReads === 1
+        ? active
+        : { ...active, permissions: { ...active.permissions, scroll: false } };
+    },
+    observe: async () => ({ page: 'layout' }),
+    plan: async () => ({ type: 'scroll', deltaY: 200 }),
+    execute: async () => { executions += 1; }
+  });
+  const result = await runtime.step();
+  assert.equal(result.state, 'blocked');
+  assert.equal(result.reason, 'permission_not_granted');
+  assert.equal(executions, 0);
+});
+
 test('inspection runtime rechecks remote pause immediately before executing a planned action', async () => {
   const { createInspectionAgentRuntime } = await import('../src/agent-command-policy.js');
   let contextReads = 0;
