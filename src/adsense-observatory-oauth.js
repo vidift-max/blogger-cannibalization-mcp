@@ -756,13 +756,26 @@ export function createAdsenseObservatoryRouter({
       const nextStatus=decision==='approve'?'approved':'retired';
       const updated=await client.query(
         `UPDATE editorial_monetization_cohorts c
-         SET status=$2,reviewed_by=$3,reviewed_at=now(),updated_at=now()
+         SET cohort_size=(
+               SELECT COUNT(DISTINCT o.blog_id)::integer
+               FROM editorial_monetization_cohort_members m
+               JOIN editorial_monetization_observations o ON o.id=m.observation_id
+               JOIN editorial_monetization_learning_consents consent
+                 ON consent.user_id=o.user_id AND consent.blog_id=o.blog_id AND consent.revoked_at IS NULL
+               WHERE m.cohort_id=c.id AND o.status='approved_for_aggregation'
+                 AND o.share_anonymized=TRUE AND o.consented_at IS NOT NULL
+             ),
+             status=$2,reviewed_by=$3,reviewed_at=now(),updated_at=now()
          WHERE c.id=$1 AND c.status IN ('draft','review')
-           AND (c.status<>'draft' OR EXISTS (
-             SELECT 1 FROM editorial_monetization_cohort_members m
-             WHERE m.cohort_id=c.id
-             GROUP BY m.cohort_id HAVING COUNT(*)>=5
-           ))
+           AND ($2='retired' OR (
+             SELECT COUNT(DISTINCT o.blog_id)
+             FROM editorial_monetization_cohort_members m
+             JOIN editorial_monetization_observations o ON o.id=m.observation_id
+             JOIN editorial_monetization_learning_consents consent
+               ON consent.user_id=o.user_id AND consent.blog_id=o.blog_id AND consent.revoked_at IS NULL
+             WHERE m.cohort_id=c.id AND o.status='approved_for_aggregation'
+               AND o.share_anonymized=TRUE AND o.consented_at IS NOT NULL
+           )>=5)
          RETURNING c.id,c.niche,c.cohort_size,c.status,c.confidence`,
         [id,nextStatus,req.user.id]
       );
