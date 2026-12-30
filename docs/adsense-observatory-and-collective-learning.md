@@ -145,7 +145,7 @@ Implementados nesta branch:
 - Revogação retira observações compartilháveis e vínculos de coortes; coortes aposentadas não são reativadas automaticamente.
 - A tela Configurações contém o consentimento coletivo separado e a interface administrativa, que permanece oculta para usuários fora da allowlist.
 - O MCP Editorial entrega somente coortes aprovadas e agregadas, filtradas pelo nicho do blog autorizado. Se a migration ainda não estiver aplicada, o conhecimento editorial padrão continua disponível sem as coortes opcionais.
-- Testes unitários, HTTP com dependências simuladas, sintaxe e integração PostgreSQL passaram no CI run 52825202734 (run 82), no HEAD validado antes dos ajustes finais de revalidação de coorte; o CI do HEAD atual deve ser conferido no histórico da PR.
+- Testes unitários, HTTP com dependências simuladas, sintaxe e integração PostgreSQL passaram no CI run 52825510600 (run 86), para o código no commit f32f1f0a437f609a1e8509498a7a1fe4bcef5413. O HEAD atual acrescenta apenas atualizações documentais posteriores.
 
 Limites ainda importantes:
 - Contagens históricas declaradas pelo proprietário são marcadas como não verificadas; não entram na mediana de contagens verificadas.
