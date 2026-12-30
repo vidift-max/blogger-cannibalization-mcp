@@ -30,6 +30,7 @@ test('AdSense site and report queries remain bound to the authenticated owner bl
   assert.match(source, /ESTIMATED_EARNINGS/);
   assert.match(source, /adsense_site_snapshots/);
   assert.match(source, /adsense_report_snapshots/);
+  assert.match(source, /currency_code:currencyCode/);
 });
 
 test('AdSense API results distinguish site readiness from actual report activity', async () => {
