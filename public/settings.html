@@ -77,6 +77,15 @@
 <button id="saveAdsenseAssistance" type="button">Salvar autorização de análise AdSense</button>
 <p id="adsenseAssistanceStatus" class="muted" role="status" aria-live="polite">Carregando autorização do blog selecionado…</p>
 <p class="muted">Esta autorização é privada e vale somente para o blog selecionado. O compartilhamento de aprendizados anonimizados com a inteligência coletiva exige uma autorização separada e opcional.</p>
+<div class="integration-actions" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
+<button id="connectAdsenseAccount" type="button" disabled>Conectar conta AdSense (somente leitura)</button>
+<button id="refreshAdsenseStatus" type="button">Verificar conexão AdSense</button>
+<button id="loadAdsenseReport" type="button" disabled>Consultar relatório dos últimos 30 dias</button>
+<button id="revokeAdsenseConnection" type="button" disabled>Revogar conexão AdSense</button>
+</div>
+<p id="adsenseConnectionStatus" class="muted" role="status" aria-live="polite">A conexão AdSense ainda não foi verificada.</p>
+<div id="adsenseReportResults" class="muted" aria-live="polite"></div>
+<p class="muted">A conexão Google é autorizada separadamente por você. Os relatórios são consultados somente após o consentimento privado deste blog e não são compartilhados com outros assinantes.</p>
 </section>
 
 <section class="card"><h2>Conectar plataformas de IA (MCP editorial)</h2>
