@@ -48,6 +48,8 @@ test('companion probe revalidates the active document before reading its DOM', a
   assert.doesNotMatch(source, /document\.cookie|localStorage|sessionStorage|XMLHttpRequest/);
   assert.match(source, /chrome\.permissions\.request/);
   assert.match(source, /chrome\.runtime\.id/);
+  assert.match(source, /chrome\.storage\.session\.set/);
+  assert.match(source, /chrome\.storage\.session\.get/);
   assert.match(source, /blogger-layout-camera:\/\/pair/);
   assert.match(source, /chrome\.tabs\.create\(\{ url: deepLink, active: true \}\)/);
   assert.match(source, /http:\/\/127\.0\.0\.1:43127\/pair/);
