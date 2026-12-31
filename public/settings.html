@@ -87,6 +87,47 @@ Permitir conexão de plataformas de IA
 <p class="muted">Como usar agora: em Artigos ou Páginas, execute a auditoria técnica. Em cada documento, escolha ChatGPT ou Claude, prepare a auditoria aprofundada, copie o prompt e cole o relatório recebido para salvá-lo. Depois prepare a correção usando esse relatório, cole o HTML corrigido e salve uma proposta com backup. O envio ao assistente é manual, pela sua própria conta; a plataforma não chama uma API de IA nem consome créditos em seu nome. Revise a proposta na Central de correções antes de qualquer aprovação no Blogger.</p>
 <p class="muted">A integração MCP de Claude continua somente leitura. A autorização do MCP permite consultar o catálogo ativo, não publicar nem corrigir diretamente o Blogger.</p>
 </section>
+
+<section class="card" id="adsenseAssistance">
+<h2>Google AdSense — inteligência de monetização</h2>
+<p class="muted">Autorize a plataforma a acompanhar, para o blog selecionado, as informações de monetização que você conectar e disponibilizar, e a cruzá-las com o catálogo, os artigos, as páginas e os diagnósticos técnicos do site. O ChatGPT poderá usar essas evidências para identificar riscos relacionados às políticas do Google AdSense e orientar melhorias editoriais e técnicas, ajudando você a preparar e manter um site em conformidade.</p>
+<p class="muted">A análise poderá considerar a qualidade e originalidade do conteúdo, páginas importantes, navegação, experiência do leitor, indexação, HTML e scripts dos artigos, além do estado de aprovação e dos sinais de exibição de anúncios quando esses dados estiverem disponíveis. A presença de código de anúncio, por si só, não será tratada como prova de que anúncios estão sendo exibidos.</p>
+<p class="muted"><strong>Importante:</strong> este consentimento não garante aprovação, monetização, receita ou permanência no AdSense. A aprovação e a aplicação das políticas cabem ao Google. A conexão da conta AdSense e a consulta de dados só ocorrerão depois de uma autorização Google separada, específica e somente de leitura. Nenhum artigo, página, anúncio ou configuração da conta será alterado ou publicado automaticamente.</p>
+<label style="display:flex;align-items:flex-start;gap:12px;margin:18px 0;font-weight:600">
+<input id="adsenseAssistanceEnabled" type="checkbox" style="width:22px;height:22px;flex:0 0 auto;margin-top:2px">
+<span>Autorizo a plataforma a analisar e acompanhar os dados de monetização do blog selecionado, quando eu conectar minha conta AdSense, e a utilizar essas informações junto aos diagnósticos editoriais e técnicos para orientar melhorias e verificar a conformidade com as políticas do Google AdSense. Sei que posso revogar esta autorização a qualquer momento.</span>
+</label>
+<button id="saveAdsenseAssistance" type="button">Salvar autorização de análise AdSense</button>
+<p id="adsenseAssistanceStatus" class="muted" role="status" aria-live="polite">Carregando autorização do blog selecionado…</p>
+<p class="muted">Esta autorização é privada e vale somente para o blog selecionado. O compartilhamento de aprendizados anonimizados com a inteligência coletiva exige uma autorização separada e opcional.</p>
+<label style="display:flex;align-items:flex-start;gap:12px;margin:18px 0;font-weight:600">
+<input id="adsenseCollectiveLearningEnabled" type="checkbox" style="width:22px;height:22px;flex:0 0 auto;margin-top:2px">
+<span>Autorizo separadamente que observações deste blog sejam consideradas para aprendizado coletivo somente após anonimização, revisão independente e aprovação. Entendo que a plataforma exige uma coorte de pelo menos cinco blogs distintos do mesmo nicho e que posso revogar esta autorização.</span>
+</label>
+<button id="saveAdsenseCollectiveLearning" type="button" disabled>Salvar autorização de aprendizado coletivo</button>
+<p id="adsenseCollectiveLearningStatus" class="muted" role="status" aria-live="polite">A autorização coletiva ainda não foi consultada.</p>
+<div class="integration-actions" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
+<button id="connectAdsenseAccount" type="button" disabled>Conectar conta AdSense (somente leitura)</button>
+<button id="refreshAdsenseStatus" type="button">Verificar conexão AdSense</button>
+<button id="loadAdsenseReport" type="button" disabled>Consultar relatório dos últimos 30 dias</button>
+<button id="revokeAdsenseConnection" type="button" disabled>Revogar conexão AdSense</button>
+</div>
+<p id="adsenseConnectionStatus" class="muted" role="status" aria-live="polite">A conexão AdSense ainda não foi verificada.</p>
+<div id="adsenseReportResults" class="muted" aria-live="polite"></div>
+<p class="muted">A conexão Google é autorizada separadamente por você. Os relatórios são consultados somente após o consentimento privado deste blog e não são compartilhados com outros assinantes.</p>
+</section>
+
+<section class="card" id="monetizationAdminPanel" hidden>
+<h2>Administração — observatório de monetização</h2>
+<p class="muted">Área restrita à lista administrativa configurada no servidor. As observações individuais ficam em revisão; somente coortes agregadas e aprovadas são entregues ao MCP Editorial.</p>
+<div style="display:flex;gap:10px;flex-wrap:wrap">
+<button id="refreshMonetizationAdmin" type="button">Atualizar fila e coortes</button>
+<button id="curateMonetizationCohorts" type="button">Gerar rascunhos de coortes</button>
+</div>
+<p id="monetizationAdminStatus" class="muted" role="status" aria-live="polite"></p>
+<h3>Observações pendentes</h3><div id="monetizationAdminObservations" aria-live="polite"></div>
+<h3>Coortes agregadas</h3><div id="monetizationAdminCohorts" aria-live="polite"></div>
+</section>
 <section class="card"><h2>Sincronização automática</h2>
 <p class="muted">O Worker Cloudflare está configurado para verificar a fila de tarefas autorizadas a cada minuto e sincronizar o catálogo do Blogger diariamente às 08:17 UTC. O agendamento está publicado; a conclusão de cada sincronização deve ser confirmada pelo estado do catálogo do blog ativo.</p>
 <div id="scheduleStatus" class="muted">Agendamento Cloudflare configurado; consulte o estado de sincronização do blog ativo para confirmar cada execução.</div>
