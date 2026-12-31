@@ -120,6 +120,7 @@ test('cohort curation stores only aggregate drafts and never returns member iden
     query:async(sql)=>{
       statements.push(sql);
       const text=String(sql);
+      if(text.includes('FROM editorial_monetization_observations o'))return {rowCount:5,rows:observations};
       if(text.includes('INSERT INTO editorial_monetization_cohorts'))return {rowCount:1,rows:[{id:'11111111-1111-4111-8111-111111111111',niche:'finanças',cohort_size:5,status:'draft'}]};
       if(text.includes('SELECT COUNT(*)::integer AS size'))return {rowCount:1,rows:[{size:5}]};
       if(text.includes('UPDATE editorial_monetization_cohorts SET cohort_size'))return {rowCount:1,rows:[{id:'11111111-1111-4111-8111-111111111111',niche:'finanças',cohort_size:5,status:'draft',confidence:'medium'}]};
@@ -143,6 +144,8 @@ test('cohort curation stores only aggregate drafts and never returns member iden
     for(const id of ids)assert.equal(serialized.includes(id),false);
     assert.doesNotMatch(serialized,/100|101|102|103|104|200|201|202|203|204/);
     assert.ok(statements.some(sql=>String(sql).includes('INSERT INTO editorial_monetization_cohort_members')));
+    assert.ok(statements.some(sql=>String(sql).includes('FOR UPDATE OF o,c')));
+    assert.ok(statements.indexOf('BEGIN') < statements.findIndex(sql=>String(sql).includes('FOR UPDATE OF o,c')));
     assert.ok(statements.includes('COMMIT'));
   });
 });
