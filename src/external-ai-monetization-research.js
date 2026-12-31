@@ -40,7 +40,7 @@ export function normalizeExternalMonetizationCase(input = {}) {
     }
     let source;
     try { source = new URL(input.source_url); } catch { throw new Error('invalid_source_url'); }
-    const hostname = source.hostname.toLowerCase().replace(/\\.$/, '');
+    const hostname = source.hostname.toLowerCase().replace(/\.$/, '');
     const localHostname = hostname === 'localhost' ||
       hostname.endsWith('.localhost') ||
       hostname.endsWith('.local') ||
