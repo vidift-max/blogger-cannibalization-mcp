@@ -10,6 +10,7 @@ test('AdSense assistance and collective-learning consent are separate controls',
   assert.match(html,/id="connectAdsenseAccount"/);
   assert.match(html,/id="revokeAdsenseConnection"/);
   assert.match(js,/\/adsense\/assistance-consent/);
+  assert.match(js,/mcpRequest\('\/api\/adsense\/assistance-consent/);
   assert.match(js,/\/integrations\/google\/adsense\/authorize/);
   assert.match(js,/\/integrations\/google\/adsense\/revoke/);
   assert.match(js,/\/integrations\/google\/adsense\/learning-consent/);
