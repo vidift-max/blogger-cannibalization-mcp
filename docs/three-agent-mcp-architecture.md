@@ -197,6 +197,9 @@ Os itens marcados como planejados não estão implementados; a seção “Primei
 A primeira fatia funcional foi adicionada à branch de arquitetura:
 
 - Migration `049_external_ai_monetization_research.sql`: armazena perguntas de pesquisa e casos externos; os casos começam em `pending_review`. A view `external_ai_monetization_approved_findings` entrega somente casos aprovados e não inclui identidade de quem submeteu.
+- Ferramentas MCP expostas nesta primeira entrega: `create_external_ai_research_question`, `submit_external_ai_monetization_case`, `get_approved_external_ai_monetization_findings`, `list_external_ai_monetization_cases_for_review` e `review_external_ai_monetization_case`.
+- Para usar com ChatGPT e Claude, cada cliente solicita os escopos `platform:external-ai-research:read` e/ou `platform:external-ai-research:submit`; a revisão exige também `platform:external-ai-research:admin` e a allowlist de administradores. A autorização OAuth é concedida pelo dono do Blogger selecionado, pois o servidor MCP atual mantém esse vínculo.
+- A pesquisa de fontes acontece no cliente de IA (ChatGPT ou Claude) usando as ferramentas de pesquisa disponíveis naquele ambiente; o MCP recebe e persiste o resultado estruturado. Não há ainda um mecanismo de busca/crawling próprio no servidor nem integração de API server-to-server da OpenAI/Anthropic.
 - Ferramentas MCP implementadas:
   - `create_external_ai_research_question` — cria pergunta de pesquisa associada ao tenant/blog autenticado.
   - `submit_external_ai_monetization_case` — registra URL pública ou contribuição voluntária, provedor (incluindo OpenAI/ChatGPT e Anthropic/Claude), nicho, resultado relatado, quantidade de artigos/páginas, base de evidência, fatores editoriais e mudanças anteriores ao resultado.
