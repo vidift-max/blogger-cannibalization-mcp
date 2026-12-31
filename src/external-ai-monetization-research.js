@@ -33,15 +33,16 @@ export function normalizeExternalMonetizationCase(input = {}) {
   let source;
   try { source = new URL(String(input.source_url || '')); } catch { throw new Error('invalid_source_url'); }
   if (source.protocol !== 'https:' || source.username || source.password ||
-      source.port && source.port !== '443' || source.hash ||
+      source.port && source.port !== '443' ||
       /(^|\.)localhost$/i.test(source.hostname) ||
       /^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2[0-9]|3[0-1])\.)/.test(source.hostname) ||
       source.hostname.startsWith('[')) throw new Error('invalid_source_url');
   source.search = '';
+  source.hash = '';
   const sourceType = input.source_type || 'public_case';
   const provider = input.ai_provider || 'unknown';
   const reportedResult = input.reported_result || 'unknown';
-  const evidenceLevel = input.evidence_level || 'unverified';
+  const evidenceLevel = input.evidence_level || 'voluntary_unverified';
   if (!SOURCE_TYPES.has(sourceType)) throw new Error('invalid_source_type');
   if (!PROVIDERS.has(provider)) throw new Error('invalid_ai_provider');
   if (!RESULTS.has(reportedResult)) throw new Error('invalid_reported_result');
