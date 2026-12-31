@@ -11,6 +11,7 @@ const companionTokenMigration = await readFile(new URL('../db/migrations/043_lay
 const uncappedMissionMigration = await readFile(new URL('../db/migrations/044_remove_layout_mission_count_ceiling.sql', import.meta.url), 'utf8');
 const visionValidationMigration = await readFile(new URL('../db/migrations/045_layout_camera_vision_validations.sql', import.meta.url), 'utf8');
 const companionControlMigration = await readFile(new URL('../db/migrations/046_layout_camera_companion_controls.sql', import.meta.url), 'utf8');
+const companionObservationMigration = await readFile(new URL('../db/migrations/050_layout_companion_observations.sql', import.meta.url), 'utf8');
 
 test('migrations 041-046 isolate capture runs, remove ceilings, create scoped grants, store validation and remote controls', {
   skip: !databaseUrl && 'LEGACY_RESTORE_TEST_DATABASE_URL is not configured'
@@ -65,6 +66,7 @@ test('migrations 041-046 isolate capture runs, remove ceilings, create scoped gr
     await client.query(uncappedMissionMigration);
     await client.query(visionValidationMigration);
     await client.query(companionControlMigration);
+    await client.query(companionObservationMigration);
 
     const legacy = await client.query('SELECT count(*)::int AS n FROM guided_layout_captures WHERE capture_run_id IS NULL');
     assert.equal(legacy.rows[0].n, 1);
@@ -92,6 +94,30 @@ test('migrations 041-046 isolate capture runs, remove ceilings, create scoped gr
        VALUES ($1,7,12,$2,$3),($4,7,12,$5,$6),($7,8,22,$2,$8)`,
       [runA, fingerprintA, sourceRunA, runB, fingerprintB, sourceRunB, otherRun, randomUUID()]
     );
+    await client.query(
+      `INSERT INTO guided_layout_capture_observations
+       (user_id,blog_id,capture_run_id,architecture_fingerprint,observation)
+       VALUES (7,12,$1,$2,$3::jsonb)`,
+      [runA, fingerprintA, JSON.stringify({ format: 'blogger-layout-dom-observation', version: 1, nodes: [] })]
+    );
+    const storedObservation = await client.query(
+      'SELECT user_id,blog_id,capture_run_id,observation FROM guided_layout_capture_observations WHERE capture_run_id=$1',
+      [runA]
+    );
+    assert.equal(storedObservation.rowCount, 1);
+    assert.equal(Number(storedObservation.rows[0].user_id), 7);
+    assert.equal(Number(storedObservation.rows[0].blog_id), 12);
+    assert.deepEqual(storedObservation.rows[0].observation, { format: 'blogger-layout-dom-observation', version: 1, nodes: [] });
+    await assert.rejects(
+      client.query(
+        `INSERT INTO guided_layout_capture_observations
+         (user_id,blog_id,capture_run_id,architecture_fingerprint,observation)
+         VALUES (8,22,$1,$2,$3::jsonb)`,
+        [runA, fingerprintA, JSON.stringify({ format: 'blogger-layout-dom-observation', version: 1, nodes: [] })]
+      ),
+      error => error.code === '23503'
+    );
+
     const seventhCapture = await client.query(
       `INSERT INTO guided_layout_captures
        (id,user_id,blog_id,mission_id,capture_order,sha256,architecture_fingerprint,capture_run_id)
