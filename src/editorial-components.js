@@ -55,7 +55,7 @@ export function validateEditorialComponents(input) {
         const date = clean(event?.date, 20);
         const sourceUrl = event?.source_url ? safeHref(event.source_url) : '';
         if (event?.source_url && !sourceUrl) errors.push('invalid_timeline_source_' + index);
-        if (!/^(?:\\d{4}|\\d{4}-\\d{2}|\\d{4}-\\d{2}-\\d{2})$/.test(date)) errors.push('invalid_timeline_date_' + index);
+        if (!/^(?:\d{4}|\d{4}-\d{2}|\d{4}-\d{2}-\d{2})$/.test(date)) errors.push('invalid_timeline_date_' + index);
         return { date, title: clean(event?.title, 180), detail: clean(event?.detail, 1800), source_url: sourceUrl };
       });
       if (component.items.length < 2 || component.items.some(event => !event.date || !event.title || !event.detail)) errors.push('incomplete_timeline_' + index);
@@ -77,7 +77,7 @@ export function validateEditorialComponents(input) {
         const date = clean(point?.date, 20);
         const sourceUrl = point?.source_url ? safeHref(point.source_url) : '';
         if (point?.source_url && !sourceUrl) errors.push('invalid_trend_source_' + index);
-        if (!/^(?:\\d{4}|\\d{4}-\\d{2}|\\d{4}-\\d{2}-\\d{2})$/.test(date)) errors.push('invalid_trend_date_' + index);
+        if (!/^(?:\d{4}|\d{4}-\d{2}|\d{4}-\d{2}-\d{2})$/.test(date)) errors.push('invalid_trend_date_' + index);
         if (!Number.isFinite(point?.value) || Math.abs(point.value) > 1e15) errors.push('invalid_trend_value_' + index);
         return { date, label: clean(point?.label, 120), value: Number.isFinite(point?.value) ? point.value : null, detail: clean(point?.detail, 1800), source_url: sourceUrl };
       });
