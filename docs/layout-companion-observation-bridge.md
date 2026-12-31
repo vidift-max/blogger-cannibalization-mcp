@@ -40,7 +40,7 @@ O servidor agora dispõe de um primeiro endpoint de recebimento:
 - inclui a nova tabela no backup individual, com consulta paginada e escopo do proprietário;
 - devolve somente o identificador e contadores da observação, sem expor conteúdo de outros tenants.
 
-A migration `048_layout_companion_observations.sql` cria a tabela e os índices. Ela **não foi aplicada** a nenhum banco. O endpoint está conectado ao Companion por código através da ponte local descrita abaixo; a operação ponta a ponta ainda depende de validação real.
+A migration `050_layout_companion_observations.sql` cria a tabela e os índices. Ela **não foi aplicada** a nenhum banco. O endpoint está conectado ao Companion por código através da ponte local descrita abaixo; a operação ponta a ponta ainda depende de validação real.
 
 ## Ponte local autenticada entre a extensão e o Companion
 
