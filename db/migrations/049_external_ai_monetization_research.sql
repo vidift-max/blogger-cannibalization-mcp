@@ -58,6 +58,9 @@ CREATE TABLE IF NOT EXISTS external_ai_monetization_cases (
   CONSTRAINT external_ai_case_blog_owner_fk
     FOREIGN KEY (submitted_for_blog_id,submitted_by_user_id)
     REFERENCES blogs(id,user_id) ON DELETE CASCADE,
+  CONSTRAINT external_ai_case_article_count_basis CHECK (
+    article_count IS NULL OR (article_count_basis IS NOT NULL AND length(trim(article_count_basis)) > 0)
+  ),
   CONSTRAINT external_ai_case_approval_requires_review CHECK (
     review_status <> 'approved' OR (reviewer_user_id IS NOT NULL AND reviewed_at IS NOT NULL)
   )
