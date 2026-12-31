@@ -14,6 +14,7 @@ import { buildExistingResourceInventory } from './editorial-script-inventory.js'
 import { buildEditorialBrief } from './editorial-brief.js';
 import { selectEditorialContext } from './editorial-context.js';
 import { normalizeExternalResearchQuestion, normalizeExternalMonetizationCase } from './external-ai-monetization-research.js';
+import { isEditorialIntelligenceAdmin } from './editorial-intelligence-admin-auth.js';
 import { refreshBloggerCatalog } from './routes.js';
 import { syncFreshness, editorialUseWarning } from './editorial-mcp-auth.js';
 import { isEditorialMcpOriginAllowed, isEditorialMcpMethodAllowed } from './editorial-mcp-auth.js';
@@ -219,6 +220,49 @@ function createSelectedBlogServer(auth) {
     );
     return result({count:found.rowCount,findings:found.rows,
       note:'Only reviewed and approved cases are returned. Article counts are descriptive observations, never universal AdSense thresholds or guarantees.'});
+  });
+
+  server.registerTool('list_external_ai_monetization_cases_for_review', {
+    title:'List external AI monetization cases for platform review',
+    description:'Platform-admin-only queue of public-source or voluntary external AI monetization case submissions. Does not expose submitter identity or private account data.',
+    inputSchema:{limit:z.number().int().min(1).max(50).optional()}
+  }, async ({limit}) => {
+    requireScope(auth,'platform:external-ai-research:admin');
+    if(!isEditorialIntelligenceAdmin(auth.userId,process.env.EDITORIAL_INTELLIGENCE_ADMIN_USER_IDS)) {
+      return result({available:false,error:'platform_admin_required'});
+    }
+    const pending=await dbQuery(
+      `SELECT id,source_url,source_title,source_type,ai_provider,creation_platform,niche,site_type,
+              reported_result,article_count,page_count,article_count_basis,content_factors,
+              rejection_reasons,changes_before_result,evidence_summary,event_date,evidence_level,created_at
+       FROM external_ai_monetization_cases
+       WHERE review_status='pending_review'
+       ORDER BY created_at ASC LIMIT $1`,
+      [limit||20]
+    );
+    return result({count:pending.rowCount,cases:pending.rows,
+      note:'Review the public source and evidence summary. Do not approve unsupported claims or treat article count as an AdSense threshold.'});
+  });
+
+  server.registerTool('review_external_ai_monetization_case', {
+    title:'Approve or reject an external AI monetization case',
+    description:'Platform-admin-only review action. Approval makes only the reviewed, non-identifying case summary available through the approved-findings tool.',
+    inputSchema:{case_id:z.string().uuid(),decision:z.enum(['approved','rejected'])}
+  }, async ({case_id,decision}) => {
+    requireScope(auth,'platform:external-ai-research:admin');
+    if(!isEditorialIntelligenceAdmin(auth.userId,process.env.EDITORIAL_INTELLIGENCE_ADMIN_USER_IDS)) {
+      return result({reviewed:false,error:'platform_admin_required'});
+    }
+    const reviewed=await dbQuery(
+      `UPDATE external_ai_monetization_cases
+       SET review_status=$2,reviewer_user_id=$3,reviewed_at=now(),updated_at=now()
+       WHERE id=$1 AND review_status='pending_review'
+       RETURNING id,review_status,reviewed_at`,
+      [case_id,decision,auth.userId]
+    );
+    if(!reviewed.rowCount)return result({reviewed:false,error:'pending_case_not_found'});
+    return result({reviewed:true,...reviewed.rows[0],
+      note:decision==='approved'?'The reviewed case is now available without submitter identity.':'The case is excluded from approved research findings.'});
   });
 
   server.registerTool('get_selected_blog_layout_inspection_status', {
