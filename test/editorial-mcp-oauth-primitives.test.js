@@ -14,19 +14,19 @@ import {
   parseEditorialMcpBearerToken
 } from '../src/editorial-mcp-oauth-primitives.js';
 
-test('MCP OAuth exposes only the two read-only editorial scopes', () => {
+test('MCP OAuth exposes editorial and separately consented monetization scopes', () => {
   assert.deepEqual(EDITORIAL_MCP_SCOPES, [
-    'editorial:catalog:read', 'editorial:sync:read'
+    'editorial:catalog:read', 'editorial:sync:read', 'editorial:monetization:read', 'editorial:monetization:submit'
   ]);
   assert.deepEqual(normalizeEditorialMcpScopes(
-    'editorial:sync:read editorial:catalog:read editorial:catalog:read'
-  ), ['editorial:catalog:read', 'editorial:sync:read']);
+    'editorial:sync:read editorial:catalog:read editorial:monetization:read editorial:monetization:submit editorial:catalog:read'
+  ), ['editorial:catalog:read', 'editorial:monetization:read', 'editorial:monetization:submit', 'editorial:sync:read']);
   assert.deepEqual(normalizeEditorialMcpScopes(
     'offline_access editorial:catalog:read'
   ), ['editorial:catalog:read', 'offline_access']);
   assert.deepEqual(normalizeEditorialMcpScopes(
-    'editorial:sync:read offline_access editorial:catalog:read'
-  ), ['editorial:catalog:read', 'editorial:sync:read', 'offline_access']);
+    'editorial:sync:read offline_access editorial:catalog:read editorial:monetization:read editorial:monetization:submit'
+  ), ['editorial:catalog:read', 'editorial:monetization:read', 'editorial:monetization:submit', 'editorial:sync:read', 'offline_access']);
   assert.throws(() => normalizeEditorialMcpScopes('offline_access'));
   assert.throws(() => normalizeEditorialMcpScopes('publish edit'));
   assert.throws(() => normalizeEditorialMcpScopes(''));
