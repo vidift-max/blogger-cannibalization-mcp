@@ -5,7 +5,8 @@ const READ_SCOPES = new Set([
   'editorial:sync:read',
   'editorial:monetization:read',
   'platform:external-ai-research:read',
-  'platform:external-ai-research:submit'
+  'platform:external-ai-research:submit',
+  'platform:external-ai-research:admin'
 ]);
 
 export function createEditorialMcpBearerAuth({ validateAccessToken, resourceUrl } = {}) {
