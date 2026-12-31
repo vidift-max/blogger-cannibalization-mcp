@@ -55,7 +55,8 @@ export function normalizeExternalMonetizationCase(input = {}) {
   let eventDate = null;
   if (input.event_date != null && input.event_date !== '') {
     if (typeof input.event_date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(input.event_date) ||
-        Number.isNaN(Date.parse(input.event_date + 'T00:00:00Z'))) throw new Error('invalid_event_date');
+        Number.isNaN(Date.parse(input.event_date + 'T00:00:00Z')) ||
+        new Date(input.event_date + 'T00:00:00Z').toISOString().slice(0,10) !== input.event_date) throw new Error('invalid_event_date');
     eventDate = input.event_date;
   }
   return {
