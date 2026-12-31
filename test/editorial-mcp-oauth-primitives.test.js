@@ -16,7 +16,7 @@ import {
 
 test('MCP OAuth exposes editorial and separately consented monetization scopes', () => {
   assert.deepEqual(EDITORIAL_MCP_SCOPES, [
-    'editorial:catalog:read', 'editorial:sync:read', 'editorial:monetization:read', 'editorial:monetization:submit', 'platform:external-ai-research:read', 'platform:external-ai-research:submit'
+    'editorial:catalog:read', 'editorial:sync:read', 'editorial:monetization:read', 'editorial:monetization:submit', 'platform:external-ai-research:read', 'platform:external-ai-research:submit', 'platform:external-ai-research:admin'
   ]);
   assert.deepEqual(normalizeEditorialMcpScopes(
     'editorial:sync:read editorial:catalog:read editorial:monetization:read editorial:monetization:submit editorial:catalog:read'
@@ -27,7 +27,7 @@ test('MCP OAuth exposes editorial and separately consented monetization scopes',
   assert.deepEqual(normalizeEditorialMcpScopes(
     'editorial:sync:read offline_access editorial:catalog:read editorial:monetization:read editorial:monetization:submit'
   ), ['editorial:catalog:read', 'editorial:monetization:read', 'editorial:monetization:submit', 'editorial:sync:read', 'offline_access']);
-  assert.deepEqual(normalizeEditorialMcpScopes('platform:external-ai-research:read platform:external-ai-research:submit editorial:catalog:read'), ['editorial:catalog:read','platform:external-ai-research:read','platform:external-ai-research:submit']);
+  assert.deepEqual(normalizeEditorialMcpScopes('platform:external-ai-research:read platform:external-ai-research:submit platform:external-ai-research:admin editorial:catalog:read'), ['editorial:catalog:read','platform:external-ai-research:read','platform:external-ai-research:submit','platform:external-ai-research:admin']);
   assert.throws(() => normalizeEditorialMcpScopes('offline_access'));
   assert.throws(() => normalizeEditorialMcpScopes('publish edit'));
   assert.throws(() => normalizeEditorialMcpScopes(''));
