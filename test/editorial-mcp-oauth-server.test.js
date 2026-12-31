@@ -55,3 +55,11 @@ test('OAuth MCP handler fails closed without request-scoped authorization', asyn
   assert.ok(source.includes("return res.status(401).json({error:'invalid_token'})"));
   assert.ok(source.includes("res.setHeader('WWW-Authenticate','Bearer')"));
 });
+
+
+test('OAuth consent explains external research read and submit scopes independently', async () => {
+  const source = await read('../src/editorial-mcp-oauth-routes.js');
+  assert.ok(source.includes('consultar achados externos aprovados'));
+  assert.ok(source.includes('criar perguntas de pesquisa e registrar relatos públicos'));
+  assert.ok(source.includes('não permite acessar conversas privadas de terceiros'));
+});
