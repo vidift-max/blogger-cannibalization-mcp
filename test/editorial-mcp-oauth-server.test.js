@@ -12,7 +12,10 @@ test('OAuth MCP server exposes only read-only tools for the authorized single Bl
     'get_selected_blog_catalog_summary',
     'search_selected_blog_catalog',
     'get_selected_document',
-    'get_selected_blog_editorial_brief'
+    'get_selected_blog_editorial_brief',
+    'create_external_ai_research_question',
+    'submit_external_ai_monetization_case',
+    'get_approved_external_ai_monetization_findings'
   ]) assert.ok(source.includes(tool), 'missing selected-blog tool: ' + tool);
   for (const forbidden of [
     "registerTool('list_blogs'",
