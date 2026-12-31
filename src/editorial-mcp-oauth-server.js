@@ -2,6 +2,9 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
 import { query as dbQuery } from './db.js';
+import { decryptSecret } from './security.js';
+import { buildEditorialIntelligenceDelivery } from './editorial-intelligence.js';
+import { buildExistingResourceInventory } from './editorial-script-inventory.js';
 import { buildEditorialBrief } from './editorial-brief.js';
 import { selectEditorialContext } from './editorial-context.js';
 import { refreshBloggerCatalog } from './routes.js';
@@ -64,13 +67,13 @@ async function refreshSelectedCorpus(auth) {
   const [posts,pages] = await Promise.all([
     dbQuery(
       `SELECT id,blog_id,blogger_post_id AS blogger_document_id,title,url,
-              content_text,labels,updated_at,published_at
+              content_html,content_text,labels,updated_at,published_at
        FROM posts WHERE user_id=$1 AND blog_id=$2${postFilter}`,
       [auth.userId, auth.blogId]
     ),
     pageTable.rowCount ? dbQuery(
       `SELECT id,blog_id,blogger_page_id AS blogger_document_id,title,url,
-              content_text,updated_at
+              content_html,content_text,updated_at
        FROM pages WHERE user_id=$1 AND blog_id=$2${pageFilter}`,
       [auth.userId, auth.blogId]
     ) : Promise.resolve({ rows: [] })
@@ -85,7 +88,7 @@ async function refreshSelectedCorpus(auth) {
     Array.isArray(sync?.results) && sync.results.length === 1 &&
     sync.results[0].status === 'success';
   const freshness = syncFreshness(blog.synced_at);
-  return { blog, corpus, sync, syncComplete, freshness, refreshedAt:new Date().toISOString() };
+  return { blog, corpus, sync, syncComplete, freshness, catalogSchemaComplete:pageTable.rowCount===1, refreshedAt:new Date().toISOString() };
 }
 
 function createSelectedBlogServer(auth) {
@@ -93,7 +96,7 @@ function createSelectedBlogServer(auth) {
     { name:'blogger-editorial-central', version:'2.2.0' },
     {
       capabilities:{ tools:{} },
-      instructions:'This connection is permanently scoped to exactly one Blogger selected and approved by its owner during OAuth consent. Never ask for or accept a blog_id. All tools read only this authorized Blogger. Do not publish, edit, delete, change settings, or access other blogs. Before external topic research, call get_selected_blog_editorial_brief and proceed only when editorial_decision_safe is true.'
+      instructions:'This connection is permanently scoped to exactly one Blogger selected and approved by its owner during OAuth consent. Never ask for or accept a blog_id. All tools read only this authorized Blogger. For article/page creation or review, call get_selected_blog_intelligence with the selected mode and content type. Keep official rules, good practices, observed patterns and hypotheses separate. JavaScript recommendations require complete catalog, theme and existing-script inventories. Do not publish, edit, delete, change settings, or access other blogs. Before external topic research, call get_selected_blog_editorial_brief and proceed only when editorial_decision_safe is true.'
     }
   );
 
@@ -167,6 +170,77 @@ function createSelectedBlogServer(auth) {
     const safe=freshness.status==='fresh'&&syncComplete;
     return result({blog:{name:blog.name,url:blog.url},refreshed_at:refreshedAt,total_documents:corpus.length,sync_complete:syncComplete,freshness,editorial_decision_safe:safe,must_check_before_external_research:true,warning:safe?null:'The authorized Blogger catalog could not be fully refreshed or its freshness is unknown. Do not start external research.',brief});
   });
+
+
+  server.registerTool('get_selected_blog_intelligence', {
+    title:'Get reviewed editorial intelligence for this Blogger',
+    description:'Delivers approved anonymized platform knowledge for the one OAuth-authorized Blogger, including AdSense evidence classifications and advanced resource guidance. JavaScript recommendations are blocked unless the full article/page catalog, saved theme XML and existing script inventory are complete. Read-only; never edits or publishes Blogger content.',
+    inputSchema:{ mode:z.enum(['standard','advanced']), content_type:z.enum(['article','page']) }
+  }, async ({mode,content_type}) => {
+    requireScope(auth,'editorial:catalog:read');
+    try {
+      const {blog,corpus,syncComplete,freshness,catalogSchemaComplete}=await refreshSelectedCorpus(auth);
+      const catalogComplete=syncComplete===true&&freshness.status==='fresh'&&catalogSchemaComplete===true;
+      const profileResult=await dbQuery(
+        'SELECT confirmed_profile,detected_profile,scan_status FROM editorial_blog_profiles WHERE user_id=$1 AND blog_id=$2 LIMIT 1',
+        [auth.userId,auth.blogId]
+      );
+      const profileRow=profileResult.rows[0]||{};
+      const profile=profileRow.confirmed_profile?.niche?profileRow.confirmed_profile:(profileRow.detected_profile||{});
+      const niche=String(profile?.niche||'general').slice(0,80).toLowerCase();
+      const knowledgeResult=await dbQuery(
+        `SELECT id,category,kind,title,summary,guidance,niches,tags,evidence,asset,advanced_only,status,visibility
+         FROM editorial_intelligence_knowledge
+         WHERE status='approved' AND visibility='shared_anonymized'
+           AND (cardinality(niches)=0 OR $1=ANY(niches) OR 'general'=ANY(niches))
+         ORDER BY advanced_only ASC,updated_at DESC LIMIT 500`,
+        [niche]
+      );
+      const themeResult=await dbQuery(
+        `SELECT encrypted_xml,created_at FROM blogger_theme_architectures
+         WHERE user_id=$1 AND blog_id=$2 ORDER BY created_at DESC,id DESC LIMIT 1`,
+        [auth.userId,auth.blogId]
+      );
+      let themeXml=null;
+      if(themeResult.rowCount){
+        try { themeXml=decryptSecret(themeResult.rows[0].encrypted_xml); }
+        catch { themeXml=null; }
+      }
+      const scriptInventory=buildExistingResourceInventory({
+        documents:corpus, themeXml,
+        themeAvailable:typeof themeXml==='string'&&themeXml.length>0,
+        catalogComplete
+      });
+      const delivery=buildEditorialIntelligenceDelivery({
+        mode, contentType:content_type, niche,
+        blog:{name:blog.name,url:blog.url},
+        catalog:{complete:catalogComplete,fresh:freshness.status==='fresh',
+          expected_documents:corpus.length,scanned_documents:corpus.length},
+        theme:{available:scriptInventory.theme_scanned,complete:scriptInventory.theme_scanned},
+        scripts:scriptInventory,knowledge:knowledgeResult.rows,
+        adsense:{account_status_available:false,reason:'adsense_account_api_not_connected',
+          note:'No approval status, ad serving status, impressions or revenue is inferred from the content catalog.'}
+      });
+      await dbQuery(
+        `INSERT INTO editorial_intelligence_delivery_events
+         (user_id,blog_id,mode,content_type,knowledge_count,catalog_complete,javascript_ready)
+         VALUES($1,$2,$3,$4,$5,$6,$7)`,
+        [auth.userId,auth.blogId,mode,content_type,delivery.knowledge_count,
+          delivery.inventory.catalog_complete,delivery.javascript_recommendations_allowed]
+      );
+      return result({available:true,blog:{name:blog.name,url:blog.url,niche},
+        refreshed_at:new Date().toISOString(),catalog_freshness:freshness,
+        sync_complete:syncComplete,catalog_schema_complete:catalogSchemaComplete,
+        resource_inventory:{...scriptInventory,inline_script_fingerprints_omitted:true},...delivery});
+    } catch(error) {
+      if(error?.code==='42P01'||error?.code==='42703') return result({
+        available:false,reason:'editorial_intelligence_schema_pending',
+        note:'Required intelligence or blog-profile schema is pending. No fallback or cross-tenant lookup is used.'
+      });
+      throw error;
+    }
+  });
+
 
   return server;
 }
