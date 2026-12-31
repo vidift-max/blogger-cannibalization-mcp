@@ -320,7 +320,7 @@
         const targetSlot = imageSlots.find(item => item.role === (isHero ? 'hero' : 'inline'));
         const declaredSlotWidth = Number(targetSlot?.width);
         const targetWidth = Number.isFinite(declaredSlotWidth) && declaredSlotWidth > 0
-          ? Math.ceil(declaredSlotWidth * Math.max(1, window.devicePixelRatio || 1)) : 1200;
+          ? Math.ceil(declaredSlotWidth * Math.max(1, Math.min(2, window.devicePixelRatio || 1))) : 1200;
         if (width < targetWidth) notes.push('A imagem tem ' + width + ' px de largura; o espaço detectado sugere aproximadamente ' + targetWidth + ' px para manter nitidez na exibição. Confira se o modelo informa a largura real e não reduza a imagem.');
         else notes.push('A largura atende à referência calculada para o espaço do modelo (' + targetWidth + ' px); confirme a nitidez visual na prévia.');
         if (file.size > 1024 * 1024) notes.push('Arquivo acima de 1 MB: avalie compressão WebP sem reduzir excessivamente a dimensão.');
