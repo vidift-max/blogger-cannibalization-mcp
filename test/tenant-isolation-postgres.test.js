@@ -175,6 +175,98 @@ test('PostgreSQL isolates Blogger catalog and reusable HTML architecture by user
       /foreign key/i
     );
 
+      'editorial_intelligence_delivery_blog_owner_fk',
+      'adsense_site_snapshot_blog_owner_fk',
+      'adsense_report_blog_owner_fk',
+      'monetization_observation_blog_owner_fk',
+      'monetization_learning_consent_blog_owner_fk',
+      'adsense_assistance_consent_blog_owner_fk'
+    await client.query(
+      `INSERT INTO editorial_adsense_assistance_consents
+       (user_id,blog_id,consent_version) VALUES($1,$2,'adsense-assistance-v1')`,
+      [71001,81001]
+    );
+    await assert.rejects(
+      client.query(
+        `INSERT INTO editorial_adsense_assistance_consents
+         (user_id,blog_id,consent_version) VALUES($1,$2,'adsense-assistance-v1')`,
+        [71001,82001]
+      ),
+      /foreign key/i
+    );
+    await client.query(
+      `INSERT INTO adsense_oauth_connections
+       (user_id,scopes,consent_version,consented_at)
+       VALUES($1,ARRAY['https://www.googleapis.com/auth/adsense.readonly'],'adsense-readonly-v1',now())`,
+      [71001]
+    );
+    await assert.rejects(
+      client.query(
+        `INSERT INTO adsense_oauth_connections
+         (user_id,scopes,consent_version,consented_at)
+         VALUES($1,ARRAY['https://www.googleapis.com/auth/adsense'],'invalid-scope',now())`,
+        [71002]
+      ),
+      /check constraint/i
+    );
+    await assert.rejects(
+      client.query(
+        `INSERT INTO editorial_monetization_cohorts
+         (id,niche,cohort_size,pattern_summary,causal_claim,status)
+         VALUES($1,'finanças',4,'Amostra abaixo do mínimo',false,'approved')`,
+        [randomUUID()]
+      ),
+      /check constraint/i
+    );
+    const undersizedRetiredCohort = randomUUID();
+    await client.query(
+      `INSERT INTO editorial_monetization_cohorts
+       (id,niche,cohort_size,pattern_summary,causal_claim,status)
+       VALUES($1,'finanças',4,'Coorte reduzida após revogação',false,'retired')`,
+      [undersizedRetiredCohort]
+    );
+    const retiredCohort = await client.query(
+      'SELECT cohort_size,status FROM editorial_monetization_cohorts WHERE id=$1',
+      [undersizedRetiredCohort]
+    );
+    assert.deepEqual(retiredCohort.rows[0], { cohort_size: 4, status: 'retired' });
+    const liveCohortId = randomUUID();
+    const observationIds = Array.from({ length: 5 }, () => randomUUID());
+    await client.query(
+      `INSERT INTO editorial_monetization_cohorts
+       (id,niche,cohort_size,pattern_summary,causal_claim,status)
+       VALUES($1,'finanças',5,'Coorte válida antes da revogação',false,'approved')`,
+      [liveCohortId]
+    );
+    for (const observationId of observationIds) {
+      await client.query(
+        `INSERT INTO editorial_monetization_observations
+         (id,user_id,blog_id,niche_confirmed,share_anonymized,consent_version,consented_at,status)
+         VALUES($1,71001,81001,'finanças',true,'learning-v1',now(),'approved_for_aggregation')`,
+        [observationId]
+      );
+      await client.query(
+        `INSERT INTO editorial_monetization_cohort_members(cohort_id,observation_id)
+         VALUES($1,$2)`,
+        [liveCohortId,observationId]
+      );
+    }
+    await client.query(
+      'DELETE FROM editorial_monetization_cohort_members WHERE cohort_id=$1 AND observation_id=$2',
+      [liveCohortId,observationIds[0]]
+    );
+    await client.query(
+      `UPDATE editorial_monetization_cohorts
+       SET cohort_size=4,status='retired',updated_at=now() WHERE id=$1`,
+      [liveCohortId]
+    );
+    const reducedCohort = await client.query(
+      'SELECT cohort_size,status FROM editorial_monetization_cohorts WHERE id=$1',
+      [liveCohortId]
+    );
+    assert.deepEqual(reducedCohort.rows[0], { cohort_size: 4, status: 'retired' });
+
+
 
     await assert.rejects(
       client.query(`INSERT INTO ga4_pageview_cache(user_id,blog_id,content_type,page_path,
