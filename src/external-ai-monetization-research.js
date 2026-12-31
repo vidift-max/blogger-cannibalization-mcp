@@ -51,7 +51,7 @@ export function normalizeExternalMonetizationCase(input = {}) {
     // Reject IP literals, including URL-canonicalized integer/hex/octal IPv4 forms.
     if (source.protocol !== 'https:' || source.username || source.password ||
         source.port && source.port !== '443' ||
-        localHostname || isIP(hostname) !== 0) {
+        localHostname || hostname.startsWith('[') || isIP(hostname) !== 0) {
       throw new Error('invalid_source_url');
     }
     source.search = '';
