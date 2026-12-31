@@ -17,7 +17,10 @@ export function validateEditorialComponents(input) {
   input.slice(0, 30).forEach((item, index) => {
     if (!item || typeof item !== 'object' || Array.isArray(item) || !TYPES.has(item.type)) { errors.push('invalid_component_' + index); return; }
     const title = clean(item.title || item.question || item.summary, 300);
-    const component = { type: item.type, title };
+    const sectionId = item.section_id == null ? null : clean(item.section_id, 100);
+    const position = ['before_content','after_content'].includes(item.position) ? item.position : 'after_content';
+    if (item.section_id != null && (!sectionId || !/^[a-zA-Z0-9_-]{1,100}$/.test(sectionId))) errors.push('invalid_component_section_' + index);
+    const component = { type: item.type, title, section_id: sectionId, position };
     if (!title) errors.push('component_title_required_' + index);
     if (item.type === 'carousel') {
       if (!Array.isArray(item.items) || item.items.length < 2 || item.items.length > 12) errors.push('invalid_carousel_items_' + index);
