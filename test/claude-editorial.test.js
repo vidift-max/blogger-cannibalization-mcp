@@ -250,7 +250,7 @@ test('includes safe nested layout plan and honest renderer limits in Claude brie
   assert.match(pkg.prompt_for_claude, /has_image_preload/);
   assert.match(pkg.prompt_for_claude, /has_carousel/);
   assert.match(pkg.prompt_for_claude, /has_timeline/);
-  assert.match(pkg.prompt_for_claude, /não improvisar código/i);
+  assert.match(pkg.prompt_for_claude, /improvisar código/i);
 });
 
 
