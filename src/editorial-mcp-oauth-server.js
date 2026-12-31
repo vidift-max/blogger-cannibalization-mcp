@@ -196,6 +196,45 @@ function createSelectedBlogServer(auth) {
       note:'Submission is not approved knowledge. Review and source verification are required before delivery to any editorial agent. No private conversation or personal account data should be submitted.'});
   });
 
+  server.registerTool('list_my_external_ai_research_questions', {
+    title:'List my external AI research questions',
+    description:'Lists research questions created by the owner for this one OAuth-authorized Blogger, including the number of submitted cases. Does not expose other users or blogs.',
+    inputSchema:{limit:z.number().int().min(1).max(50).optional()}
+  }, async ({limit}) => {
+    requireScope(auth,'platform:external-ai-research:read');
+    await loadSelectedBlog(auth);
+    const jobs=await dbQuery(
+      `SELECT j.id,j.question,j.niche,j.provider_focus,j.status,j.created_at,j.updated_at,
+              (SELECT count(*)::int FROM external_ai_monetization_cases c
+               WHERE c.research_job_id=j.id AND c.submitted_by_user_id=j.user_id
+                 AND c.submitted_for_blog_id=j.blog_id) AS submitted_case_count
+       FROM external_ai_monetization_research_jobs j
+       WHERE j.user_id=$1 AND j.blog_id=$2
+       ORDER BY j.created_at DESC LIMIT $3`,
+      [auth.userId,auth.blogId,limit||20]
+    );
+    return result({count:jobs.rowCount,research_questions:jobs.rows});
+  });
+
+  server.registerTool('list_my_external_ai_monetization_submissions', {
+    title:'List my external AI monetization submissions',
+    description:'Lists only this owner’s submitted cases for the one OAuth-authorized Blogger, including pending, approved, rejected or withdrawn review status.',
+    inputSchema:{limit:z.number().int().min(1).max(50).optional()}
+  }, async ({limit}) => {
+    requireScope(auth,'platform:external-ai-research:read');
+    await loadSelectedBlog(auth);
+    const cases=await dbQuery(
+      `SELECT id,research_job_id,source_url,source_title,source_type,ai_provider,niche,site_type,
+              reported_result,article_count,page_count,article_count_basis,evidence_summary,
+              event_date,evidence_level,review_status,reviewed_at,created_at,updated_at
+       FROM external_ai_monetization_cases
+       WHERE submitted_by_user_id=$1 AND submitted_for_blog_id=$2
+       ORDER BY created_at DESC LIMIT $3`,
+      [auth.userId,auth.blogId,limit||20]
+    );
+    return result({count:cases.rowCount,submissions:cases.rows});
+  });
+
   server.registerTool('get_approved_external_ai_monetization_findings', {
     title:'Get approved external AI monetization findings',
     description:'Returns only independently reviewed findings from public or voluntarily shared sources. Excludes pending/rejected submissions and never exposes submitter identity.',
