@@ -63,6 +63,7 @@
       <label>Tipo de conteúdo<select id="researchContentType"><option value="news">Notícia</option><option value="analysis">Análise</option><option value="report">Reportagem</option><option value="guide">Guia</option><option value="explainer">Explicação</option><option value="review">Avaliação</option></select></label>
       <label>País ou mercado<input id="researchMarket" maxlength="100" value="United States" placeholder="Estados Unidos, Brasil…"></label>
       <label class="topic-field">Instruções adicionais (opcional)<input id="researchExtra" maxlength="1200" placeholder="Ex.: priorizar fontes oficiais e impacto para consumidores"></label>
+      <label>Imagens a gerar no ChatGPT<select id="imagePlan"><option value="hero">Uma imagem Hero no topo</option><option value="hero-inline">Hero no topo e uma imagem intermediária</option></select><small class="muted">A segunda imagem só será solicitada se a arquitetura do blog tiver um espaço intermediário adequado.</small></label>
     </div>
     <label for="researchSources">Fontes externas verificadas (opcional)</label>
     <textarea id="researchSources" rows="6" placeholder="https://www.gov.br/fonte-oficial&#10;https://www.banco-central.gov.br/relatorio"></textarea>
@@ -107,9 +108,7 @@
   <section class="card editorial-card" id="editorialMediaPanel">
     <h2>Imagens do artigo ou página</h2>
     <p class="muted">O ChatGPT prepara a imagem original junto com a pesquisa. Baixe o arquivo gerado e selecione-o aqui. O Hero é obrigatório; a imagem intermediária é opcional e depende da arquitetura deste blog. Nenhuma imagem será publicada automaticamente.</p>
-    <label for="imagePlan">Quantidade de imagens neste artigo ou página</label>
-    <select id="imagePlan"><option value="hero">Somente imagem Hero no topo</option><option value="hero-inline">Hero no topo e imagem intermediária</option></select>
-    <p class="muted">A escolha respeita o modelo do blog. Não adicionaremos uma segunda imagem se a arquitetura não tiver um espaço intermediário adequado.</p>
+    <p class="muted">A quantidade de imagens foi definida na etapa do ChatGPT. Esta tela recebe os arquivos e confere qualidade, dimensões e posições.</p>
     <p class="muted">Você pode selecionar e inspecionar as imagens nesta etapa. A associação ao armazenamento durável acontece depois que o rascunho recebe seu identificador, e a criação só é concluída após essa associação. Se o serviço de mídia não estiver pronto, os arquivos não serão enviados e a etapa ficará pendente.</p>
     <div class="media-upload-grid">
       <section class="media-upload-slot" aria-labelledby="heroUploadHeading">
