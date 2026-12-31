@@ -62,7 +62,9 @@ A base inicial contém orientações oficiais verificadas do Google sobre:
 
 A base diferencia políticas de boas práticas e não promete aprovação, tráfego ou receita. A contagem de artigos não é convertida em um requisito universal.
 
-**Ainda não há integração com a AdSense Management API nesta etapa.** O MCP informa explicitamente que o status da conta, o estado de veiculação, impressões e receita não estão disponíveis; nenhum desses dados é inferido do catálogo. Uma integração de leitura do AdSense será uma etapa separada, com consentimento OAuth e escopo mínimo.
+**A integração de leitura com a AdSense Management API v2 está implementada nesta branch, mas ainda não foi ativada em produção.** A autorização Google usa exclusivamente o escopo `https://www.googleapis.com/auth/adsense.readonly`, separado da autorização Blogger. A consulta de sites é limitada ao domínio do Blogger selecionado e exige consentimento privado de assistência AdSense para esse blog. Relatórios de até 30 dias podem registrar estado do site, solicitações, impressões, cliques e ganhos estimados como observações privadas do próprio usuário. Código de anúncio detectado, estado READY, solicitações e impressões são sinais distintos; nenhum deles deve ser confundido com outro nem usado para inferir aprovação histórica.
+
+O compartilhamento para aprendizagem coletiva exige um segundo consentimento independente, revisão administrativa por allowlist explícita, anonimização e pelo menos cinco blogs distintos. Observações individuais não são entregues ao MCP editorial. A revogação remove a observação da coorte e provoca reavaliação do agregado. A aprovação final de uma coorte é uma etapa administrativa separada; os dados agregados são observacionais e não demonstram causalidade nem um número universal de artigos para aprovação.
 
 ## Privacidade e isolamento
 
