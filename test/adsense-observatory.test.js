@@ -72,12 +72,14 @@ test('incomplete catalog never produces a current article count', () => {
   assert.equal(result.current_page_count, null);
 });
 
-test('collective patterns require five distinct consenting blogs in the same niche', () => {
+test('collective patterns require five distinct consented and reviewed blogs in the same niche', () => {
   const observations = Array.from({ length: 4 }, (_, i) => ({
     blog_fingerprint: 'blog-' + i,
     niche: 'finanças',
     status: 'approved_for_aggregation',
     share_anonymized: true,
+    consent_active: true,
+    reviewed: true,
     approval_state: 'approved',
     historical_article_count: 20 + i
   }));
@@ -96,6 +98,14 @@ test('collective patterns require five distinct consenting blogs in the same nic
   assert.equal(cohort.causal_claim, false);
   assert.equal('blog_fingerprint' in cohort, false);
   assert.equal('revenue' in cohort, false);
+  assert.deepEqual(buildAnonymizedMonetizationCohort([
+    ...observations.slice(0,4),
+    {...observations[4], consent_active:false}
+  ]), []);
+  assert.deepEqual(buildAnonymizedMonetizationCohort([
+    ...observations.slice(0,4),
+    {...observations[4], reviewed:false}
+  ]), []);
 });
 
 test('duplicate blog records do not inflate cohort size', () => {
