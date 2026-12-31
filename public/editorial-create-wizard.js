@@ -22,6 +22,9 @@
   let pages = [];
   let progressItems = [];
   let statusNode;
+  const setStatus = message => {
+    if (statusNode && statusNode.textContent !== message) statusNode.textContent = message;
+  };
   let backButton;
   let nextButton;
   const objectUrls = new Map();
@@ -46,9 +49,9 @@
   function persistState() {
     try {
       sessionStorage.setItem(STORAGE_KEY, JSON.stringify(collectState()));
-      if (statusNode) statusNode.textContent = 'Progresso textual salvo temporariamente nesta sessão do navegador. Arquivos de imagem precisam ser selecionados novamente se a página for recarregada.';
+      setStatus('Progresso textual salvo temporariamente nesta sessão do navegador. Arquivos de imagem precisam ser selecionados novamente se a página for recarregada.');
     } catch {
-      if (statusNode) statusNode.textContent = 'O navegador não permitiu salvar o progresso temporário. Mantenha esta página aberta para não perder os dados.';
+      setStatus('O navegador não permitiu salvar o progresso temporário. Mantenha esta página aberta para não perder os dados.');
     }
   }
 
@@ -229,8 +232,8 @@
     nextButton.disabled = currentStep < 6 && !canAdvance(currentStep) && currentStep !== 4 && currentStep !== 5;
     if (currentStep === 4) nextButton.disabled = !$('claudeResponse')?.value.trim();
     if (currentStep === 5) nextButton.disabled = !hasValidatedPreview();
-    if (currentStep === 6) statusNode.textContent = 'Criação concluída. O conteúdo permanece privado até uma ação posterior autorizada.';
-    else statusNode.textContent = canAdvance(currentStep) ? 'Etapa pronta. Você pode avançar quando desejar.' : blockerMessage(currentStep);
+    if (currentStep === 6) setStatus('Criação concluída. O conteúdo permanece privado até uma ação posterior autorizada.');
+    else setStatus(canAdvance(currentStep) ? 'Etapa pronta. Você pode avançar quando desejar.' : blockerMessage(currentStep));
   }
 
   function setStep(step, { persist = true, force = false } = {}) {
@@ -375,11 +378,11 @@
     });
     document.addEventListener('editorial:draft-saved', () => {
       setStep(3);
-      if (statusNode) statusNode.textContent = 'Rascunho privado criado. Agora envie a imagem Hero e, se escolhida, a imagem intermediária para o armazenamento vinculado ao rascunho.';
+      setStatus('Rascunho privado criado. Agora envie a imagem Hero e, se escolhida, a imagem intermediária para o armazenamento vinculado ao rascunho.');
     });
     document.addEventListener('editorial:media-uploaded', () => {
       refreshControls();
-      if (statusNode) statusNode.textContent = 'Imagem vinculada ao rascunho. Envie também a imagem intermediária, se ela estiver habilitada.';
+      setStatus('Imagem vinculada ao rascunho. Envie também a imagem intermediária, se ela estiver habilitada.');
     });
     window.addEventListener('pagehide', persistState);
     setStep(restoredStep, { persist: false, force: true });
