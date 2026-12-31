@@ -583,9 +583,19 @@ export function createAdsenseObservatoryRouter({
                    status=CASE WHEN c.status='retired' OR counts.member_count<5 THEN 'retired' ELSE 'review' END,
                    updated_at=now()
                FROM (
-                 SELECT ids.id,COUNT(m.observation_id)::integer AS member_count
+                 SELECT ids.id,
+                        COUNT(DISTINCT CASE
+                          WHEN o.status='approved_for_aggregation'
+                           AND o.share_anonymized=TRUE
+                           AND o.consented_at IS NOT NULL
+                           AND consent.user_id IS NOT NULL
+                          THEN o.blog_id
+                        END)::integer AS member_count
                  FROM unnest($1::uuid[]) AS ids(id)
                  LEFT JOIN editorial_monetization_cohort_members m ON m.cohort_id=ids.id
+                 LEFT JOIN editorial_monetization_observations o ON o.id=m.observation_id
+                 LEFT JOIN editorial_monetization_learning_consents consent
+                   ON consent.user_id=o.user_id AND consent.blog_id=o.blog_id AND consent.revoked_at IS NULL
                  GROUP BY ids.id
                ) counts
                WHERE c.id=counts.id`,
