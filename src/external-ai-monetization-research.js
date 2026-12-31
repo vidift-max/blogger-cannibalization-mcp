@@ -30,15 +30,22 @@ export function normalizeExternalResearchQuestion(input = {}) {
 export function normalizeExternalMonetizationCase(input = {}) {
   const sourceTitle = cleanText(input.source_title, 300, 'invalid_source_title', 3);
   const evidenceSummary = cleanText(input.evidence_summary, 3000, 'invalid_evidence_summary', 20);
-  let source;
-  try { source = new URL(String(input.source_url || '')); } catch { throw new Error('invalid_source_url'); }
-  if (source.protocol !== 'https:' || source.username || source.password ||
-      source.port && source.port !== '443' ||
-      /(^|\.)localhost$/i.test(source.hostname) ||
-      /^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2[0-9]|3[0-1])\.)/.test(source.hostname) ||
-      source.hostname.startsWith('[')) throw new Error('invalid_source_url');
-  source.search = '';
-  source.hash = '';
+  const sourceType = input.source_type || 'public_case';
+  let sourceUrl = null;
+  if (input.source_url) {
+    let source;
+    try { source = new URL(String(input.source_url)); } catch { throw new Error('invalid_source_url'); }
+    if (source.protocol !== 'https:' || source.username || source.password ||
+        source.port && source.port !== '443' ||
+        /(^|\.)localhost$/i.test(source.hostname) ||
+        /^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2[0-9]|3[0-1])\.)/.test(source.hostname) ||
+        source.hostname.startsWith('[')) throw new Error('invalid_source_url');
+    source.search = '';
+    source.hash = '';
+    sourceUrl = source.toString();
+  } else if (sourceType !== 'voluntary_submission') {
+    throw new Error('invalid_source_url');
+  }
   const provider = input.ai_provider || 'unknown';
   const reportedResult = input.reported_result || 'unknown';
   const evidenceLevel = input.evidence_level || 'voluntary_unverified';
