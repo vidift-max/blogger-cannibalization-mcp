@@ -43,10 +43,18 @@ test('accepts a public documented case with descriptive article count and proven
 
 test('rejects unsafe source URLs and invalid or unsupported case claims', () => {
   const base={source_title:'Caso público',evidence_summary:'Resumo suficientemente longo para documentar o caso.'};
-  for(const source_url of ['http://example.org/case','https://localhost/case','https://127.0.0.1/case','https://172.16.0.1/case','https://[::1]/case','https://user:pass@example.org/case','javascript:alert(1)']) {
+  for(const source_url of [
+    'http://example.org/case','https://localhost/case','https://localhost./case',
+    'https://sub.localhost/case','https://127.0.0.1/case','https://172.16.0.1/case',
+    'https://[::1]/case','https://2130706433/case','https://0x7f000001/case',
+    'https://0177.0.0.1/case','https://printer.local/case','https://service.internal/case',
+    'https://user:pass@example.org/case','javascript:alert(1)'
+  ]) {
     assert.throws(()=>normalizeExternalMonetizationCase({...base,source_url}));
   }
   assert.throws(()=>normalizeExternalMonetizationCase({...base,source_url:'https://example.org',article_count:-1}));
+  assert.throws(()=>normalizeExternalMonetizationCase({...base,source_url:{toString:()=> 'https://example.org'}}), /invalid_source_url/);
+  assert.throws(()=>normalizeExternalMonetizationCase({...base,source_url:'https://example.org/'.repeat(130)}), /invalid_source_url/);
   assert.throws(()=>normalizeExternalMonetizationCase({...base,source_url:'https://example.org',article_count:12}), /article_count_basis_required/);
   assert.throws(()=>normalizeExternalMonetizationCase({...base,source_url:'https://example.org',reported_result:'guaranteed'}));
   assert.throws(()=>normalizeExternalMonetizationCase({...base,source_url:'https://example.org',event_date:'2026-02-31'}));
