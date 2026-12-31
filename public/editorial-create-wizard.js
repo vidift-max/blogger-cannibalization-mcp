@@ -174,7 +174,8 @@
   function hasSelectedImage(slot) {
     const file = $(slot === 'hero' ? 'heroImageFile' : 'inlineImageFile')?.files?.[0];
     const status = $(slot === 'hero' ? 'heroImageFileStatus' : 'inlineImageFileStatus')?.textContent || '';
-    return Boolean(file || /Imagem armazenada/i.test(status));
+    const draftAlreadyExists = /Rascunho #\\d+ salvo/i.test($('draftSaveStatus')?.textContent || '');
+    return draftAlreadyExists ? /Imagem armazenada/i.test(status) : Boolean(file || /Imagem armazenada/i.test(status));
   }
 
   function hasRequiredImages() {
@@ -203,9 +204,12 @@
   function blockerMessage(step) {
     if (step === 1) return 'Analise e salve uma arquitetura HTML para este blog antes de avançar.';
     if (step === 2) return 'Prepare o prompt, conclua a pesquisa no ChatGPT, cole a resposta e atualize o pacote para Claude.';
-    if (step === 3) return $('imagePlan')?.value === 'hero-inline' && !hasSelectedImage('inline')
-      ? 'Selecione também a imagem intermediária ou escolha somente a imagem Hero.'
-      : 'Selecione a imagem Hero gerada para este artigo e confira suas dimensões.';
+    if (step === 3) {
+      if (/Rascunho #\\d+ salvo/i.test($('draftSaveStatus')?.textContent || '')) return 'Envie as imagens selecionadas para o armazenamento do rascunho antes de concluir.';
+      return $('imagePlan')?.value === 'hero-inline' && !hasSelectedImage('inline')
+        ? 'Selecione também a imagem intermediária ou escolha somente a imagem Hero.'
+        : 'Selecione a imagem Hero gerada para este artigo e confira suas dimensões.';
+    }
     if (step === 4) return 'Cole a resposta do Claude e valide o conteúdo. A etapa de revisão abrirá após a validação.';
     if (step === 5) return 'Salve o conteúdo como rascunho privado antes de concluir.';
     return 'Etapa concluída.';
@@ -365,7 +369,12 @@
       setStep(5);
     });
     document.addEventListener('editorial:draft-saved', () => {
-      setStep(6);
+      setStep(3);
+      if (statusNode) statusNode.textContent = 'Rascunho privado criado. Agora envie a imagem Hero e, se escolhida, a imagem intermediária para o armazenamento vinculado ao rascunho.';
+    });
+    document.addEventListener('editorial:media-uploaded', () => {
+      refreshControls();
+      if (statusNode) statusNode.textContent = 'Imagem vinculada ao rascunho. Envie também a imagem intermediária, se ela estiver habilitada.';
     });
     window.addEventListener('pagehide', persistState);
     setStep(restoredStep, { persist: false, force: true });
