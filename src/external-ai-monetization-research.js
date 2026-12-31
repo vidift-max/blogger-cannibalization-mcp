@@ -1,3 +1,5 @@
+import { isIP } from 'node:net';
+
 const CONTROL = /[\u0000-\u001f\u007f]/g;
 const PROVIDERS = new Set(['openai_chatgpt','anthropic_claude','other_ai','multi_provider','unknown']);
 const SOURCE_TYPES = new Set(['public_case','voluntary_submission','official_document']);
@@ -33,13 +35,25 @@ export function normalizeExternalMonetizationCase(input = {}) {
   const sourceType = input.source_type || 'public_case';
   let sourceUrl = null;
   if (input.source_url) {
+    if (typeof input.source_url !== 'string' || input.source_url.length > 1000) {
+      throw new Error('invalid_source_url');
+    }
     let source;
-    try { source = new URL(String(input.source_url)); } catch { throw new Error('invalid_source_url'); }
+    try { source = new URL(input.source_url); } catch { throw new Error('invalid_source_url'); }
+    const hostname = source.hostname.toLowerCase().replace(/\\.$/, '');
+    const localHostname = hostname === 'localhost' ||
+      hostname.endsWith('.localhost') ||
+      hostname.endsWith('.local') ||
+      hostname.endsWith('.internal') ||
+      hostname.endsWith('.lan') ||
+      hostname === 'home.arpa';
+    // Source URLs are stored as provenance only; this module never fetches them.
+    // Reject IP literals, including URL-canonicalized integer/hex/octal IPv4 forms.
     if (source.protocol !== 'https:' || source.username || source.password ||
         source.port && source.port !== '443' ||
-        /(^|\.)localhost$/i.test(source.hostname) ||
-        /^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2[0-9]|3[0-1])\.)/.test(source.hostname) ||
-        source.hostname.startsWith('[')) throw new Error('invalid_source_url');
+        localHostname || isIP(hostname) !== 0) {
+      throw new Error('invalid_source_url');
+    }
     source.search = '';
     source.hash = '';
     sourceUrl = source.toString();
