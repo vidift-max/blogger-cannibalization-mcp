@@ -157,6 +157,8 @@ export function buildAnonymizedMonetizationCohort(observations = []) {
     item &&
     item.status === 'approved_for_aggregation' &&
     item.share_anonymized === true &&
+    item.consent_active === true &&
+    item.reviewed === true &&
     safeText(item.niche, 120) &&
     safeText(item.blog_fingerprint, 160)
   );
