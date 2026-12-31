@@ -356,7 +356,7 @@
     for (const id of fields) {
       const node = $(id);
       if (!node) continue;
-      node.addEventListener('input', persistState);
+      node.addEventListener('input', () => { persistState(); refreshControls(); });
       node.addEventListener('change', () => { persistState(); refreshControls(); });
     }
     $('intelligenceModeOptions')?.addEventListener('change', () => { persistState(); refreshControls(); });
