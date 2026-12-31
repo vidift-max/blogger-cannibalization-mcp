@@ -478,7 +478,8 @@
         market: $('researchMarket').value,
         extraInstructions: $('researchExtra').value,
         intelligenceMode: document.querySelector('input[name="intelligenceMode"]:checked')?.value || 'standard',
-        editorialContentType: $('contentType').value
+        editorialContentType: $('contentType').value,
+        imagePlan: $('imagePlan')?.value || 'hero'
       });
       $('chatgptPrompt').value = data.prompt_for_chatgpt;
       updateCombinedPromptCopyState();
