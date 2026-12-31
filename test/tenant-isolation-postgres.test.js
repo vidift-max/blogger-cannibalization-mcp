@@ -175,12 +175,6 @@ test('PostgreSQL isolates Blogger catalog and reusable HTML architecture by user
       /foreign key/i
     );
 
-      'editorial_intelligence_delivery_blog_owner_fk',
-      'adsense_site_snapshot_blog_owner_fk',
-      'adsense_report_blog_owner_fk',
-      'monetization_observation_blog_owner_fk',
-      'monetization_learning_consent_blog_owner_fk',
-      'adsense_assistance_consent_blog_owner_fk'
     await client.query(
       `INSERT INTO editorial_adsense_assistance_consents
        (user_id,blog_id,consent_version) VALUES($1,$2,'adsense-assistance-v1')`,
