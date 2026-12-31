@@ -1,6 +1,8 @@
 -- External, cross-ecosystem AI monetization research.
 -- Only public-source metadata and voluntarily supplied case summaries are stored.
 -- Every submission is tenant-attributed for audit, remains pending review, and is never auto-published.
+-- PostgreSQL needs an exact unique key for the composite owner foreign keys below.
+CREATE UNIQUE INDEX IF NOT EXISTS blogs_id_user_id_uidx ON blogs(id,user_id);
 CREATE TABLE IF NOT EXISTS external_ai_monetization_research_jobs (
   id UUID PRIMARY KEY,
   user_id BIGINT NOT NULL REFERENCES app_users(id) ON DELETE CASCADE,
