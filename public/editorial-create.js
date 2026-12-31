@@ -21,6 +21,8 @@
   if (['article', 'page'].includes(requestedCreateType) && $('contentType')) {
     $('contentType').value = requestedCreateType;
   }
+  if ($('contentTypeLabel')) $('contentTypeLabel').textContent = $('contentType')?.value === 'page'
+    ? 'Tipo definido pela origem: Página' : 'Tipo definido pela origem: Artigo';
   if ($('htmlArchitectureType')) $('htmlArchitectureType').value = $('contentType')?.value === 'page' ? 'page' : 'article';
   $('contentType')?.addEventListener('change', () => {
     if ($('htmlArchitectureType')) $('htmlArchitectureType').value = $('contentType').value === 'page' ? 'page' : 'article';
