@@ -6,6 +6,7 @@
   <title>Criação editorial — Blogger SEO Intelligence</title>
   <link rel="stylesheet" href="/blogger-shell.css">
   <link rel="stylesheet" href="/editorial-create.css">
+  <link rel="stylesheet" href="/editorial-create-wizard.css">
 </head>
 <body>
 <main class="wrap editorial-workspace">
@@ -31,7 +32,7 @@
     </div>
     <div id="htmlArchitectureHistory" class="draft-list" aria-live="polite"></div>
   </section>
-  <section class="card editorial-card">
+  <section class="card editorial-card" id="researchSetupPanel">
     <h2>1. Definir a pauta</h2>
     <div class="editorial-form">
       <label>Tipo de conteúdo<select id="contentType"><option value="article">Artigo</option><option value="page">Página</option></select></label>
@@ -105,7 +106,10 @@
   </section>
   <section class="card editorial-card" id="editorialMediaPanel">
     <h2>Imagens do artigo ou página</h2>
-    <p class="muted">Envie imagens separadamente para cada posição. O Hero e a imagem intermediária têm arquivos, textos ALT e estados independentes. Nenhuma imagem será publicada automaticamente.</p>
+    <p class="muted">O ChatGPT prepara a imagem original junto com a pesquisa. Baixe o arquivo gerado e selecione-o aqui. O Hero é obrigatório; a imagem intermediária é opcional e depende da arquitetura deste blog. Nenhuma imagem será publicada automaticamente.</p>
+    <label for="imagePlan">Quantidade de imagens neste artigo ou página</label>
+    <select id="imagePlan"><option value="hero">Somente imagem Hero no topo</option><option value="hero-inline">Hero no topo e imagem intermediária</option></select>
+    <p class="muted">A escolha respeita o modelo do blog. Não adicionaremos uma segunda imagem se a arquitetura não tiver um espaço intermediário adequado.</p>
     <div class="media-upload-grid">
       <section class="media-upload-slot" aria-labelledby="heroUploadHeading">
         <h3 id="heroUploadHeading">1. Imagem Hero</h3>
@@ -133,7 +137,7 @@
       <button id="refreshMediaReadiness" type="button" class="secondary-button">Verificar novamente</button>
     </div>
   </section>
-  <section class="card editorial-card">
+  <section class="card editorial-card" id="claudeProductionPanel">
     <h2>4. Receber a resposta do Claude</h2>
     <p class="muted">Depois que Claude devolver o JSON, cole a resposta completa aqui. A validação não publica nem salva no Blogger.</p>
     <label for="claudeResponse">Resposta completa do Claude</label>
@@ -190,8 +194,8 @@
       </section>
     </div>
   </section>
-  <section class="card editorial-card">
-    <h2>5. Biblioteca de rascunhos privados</h2>
+  <section class="card editorial-card" id="draftLibraryPanel">
+    <h2>Biblioteca de rascunhos privados</h2>
     <p class="muted">Os rascunhos ficam salvos no banco do Blogger SEO Intelligence. Ainda não são enviados ao Blogger.</p>
     <button id="refreshEditorialDrafts" type="button" class="secondary-button">Atualizar rascunhos</button>
     <div id="editorialDraftList" class="draft-list" aria-live="polite"></div>
@@ -199,6 +203,7 @@
   </section>
 </main>
 <script src="/editorial-create.js" defer></script>
+<script src="/editorial-create-wizard.js" defer></script>
 <script src="/blogger-shell.js" defer></script>
 </body>
 </html>
