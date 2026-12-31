@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 test('OAuth MCP transmits only approved anonymized knowledge for the selected Blogger', async () => {
   const server = await readFile(new URL('../src/editorial-mcp-oauth-server.js', import.meta.url), 'utf8');
   const start = server.indexOf("server.registerTool('get_selected_blog_intelligence'");
-  const end = server.indexOf("server.registerTool('get_selected_blog_search_performance'", start);
+  const end = server.indexOf("server.registerTool('get_selected_blog_adsense_status'", start);
   assert.ok(start >= 0 && end > start, 'intelligence delivery tool must be registered');
   const tool = server.slice(start, end);
   assert.match(tool, /requireScope\(auth,'editorial:catalog:read'\)/);
