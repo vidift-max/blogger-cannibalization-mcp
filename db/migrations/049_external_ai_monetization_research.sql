@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS external_ai_monetization_research_jobs (
     CHECK (status IN ('open','completed','cancelled')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT external_ai_research_job_identity_unique UNIQUE(id,user_id,blog_id),
   CONSTRAINT external_ai_research_job_blog_owner_fk
     FOREIGN KEY (blog_id,user_id) REFERENCES blogs(id,user_id) ON DELETE CASCADE
 );
@@ -21,7 +22,7 @@ CREATE INDEX IF NOT EXISTS external_ai_research_jobs_tenant_idx
 
 CREATE TABLE IF NOT EXISTS external_ai_monetization_cases (
   id UUID PRIMARY KEY,
-  research_job_id UUID REFERENCES external_ai_monetization_research_jobs(id) ON DELETE SET NULL,
+  research_job_id UUID,
   submitted_by_user_id BIGINT NOT NULL REFERENCES app_users(id) ON DELETE CASCADE,
   submitted_for_blog_id BIGINT NOT NULL,
   source_url TEXT NOT NULL CHECK (source_url ~ '^https://'),
@@ -51,6 +52,9 @@ CREATE TABLE IF NOT EXISTS external_ai_monetization_cases (
   reviewed_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT external_ai_case_research_job_owner_fk
+    FOREIGN KEY (research_job_id,submitted_by_user_id,submitted_for_blog_id)
+    REFERENCES external_ai_monetization_research_jobs(id,user_id,blog_id) ON DELETE SET NULL,
   CONSTRAINT external_ai_case_blog_owner_fk
     FOREIGN KEY (submitted_for_blog_id,submitted_by_user_id)
     REFERENCES blogs(id,user_id) ON DELETE CASCADE,
