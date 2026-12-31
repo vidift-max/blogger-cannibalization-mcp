@@ -15,6 +15,8 @@ test('OAuth MCP server exposes only read-only tools for the authorized single Bl
     'get_selected_blog_editorial_brief',
     'create_external_ai_research_question',
     'submit_external_ai_monetization_case',
+    'list_my_external_ai_research_questions',
+    'list_my_external_ai_monetization_submissions',
     'get_approved_external_ai_monetization_findings',
     'list_external_ai_monetization_cases_for_review',
     'review_external_ai_monetization_case'
@@ -34,6 +36,8 @@ test('OAuth MCP server exposes only read-only tools for the authorized single Bl
   assert.ok(source.includes('isEditorialIntelligenceAdmin(auth.userId,process.env.EDITORIAL_INTELLIGENCE_ADMIN_USER_IDS)'));
   assert.ok(source.includes("WHERE review_status='pending_review'"));
   assert.ok(source.includes("WHERE id=$1 AND review_status='pending_review'"));
+  assert.ok(source.includes('WHERE j.user_id=$1 AND j.blog_id=$2'));
+  assert.ok(source.includes('WHERE submitted_by_user_id=$1 AND submitted_for_blog_id=$2'));
   assert.ok(source.includes("event_date:z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/).optional()"));
 });
 
