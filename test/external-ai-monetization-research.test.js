@@ -53,6 +53,23 @@ test('rejects unsafe source URLs and invalid or unsupported case claims', () => 
   assert.throws(()=>normalizeExternalMonetizationCase({...base,source_url:'https://example.org',ai_provider:'private_chatgpt'}));
 });
 
+test('accepts voluntary contributions without a public URL but requires a URL for public cases', () => {
+  const voluntary=normalizeExternalMonetizationCase({
+    source_type:'voluntary_submission',
+    source_title:'Relato voluntário de monetização',
+    ai_provider:'openai_chatgpt',
+    reported_result:'under_review',
+    evidence_summary:'O participante compartilhou voluntariamente um resumo do processo de criação e monetização.'
+  });
+  assert.equal(voluntary.sourceUrl,null);
+  assert.equal(voluntary.sourceType,'voluntary_submission');
+  assert.throws(()=>normalizeExternalMonetizationCase({
+    source_type:'public_case',
+    source_title:'Relato público',
+    evidence_summary:'Resumo de fonte pública com detalhes suficientes.'
+  }),/invalid_source_url/);
+});
+
 test('never accepts arbitrary nested conversation or personal data fields', () => {
   const item=normalizeExternalMonetizationCase({
     source_url:'https://example.org/case',
