@@ -68,6 +68,9 @@ test('collective learning consent is per-blog, CSRF-protected and revocation req
   assert.match(source, /member_count<5 THEN 'retired' ELSE 'review'/);
   assert.match(source, /FOR UPDATE OF o,c/);
   assert.match(source, /client=await pool\.connect\(\);\s*await client\.query\('BEGIN'\);\s*const observations=await client\.query/);
+  assert.match(source, /COUNT\(DISTINCT CASE[\s\S]*?THEN o\.blog_id[\s\S]*?END\)::integer AS member_count/);
+  assert.match(source, /LEFT JOIN editorial_monetization_observations o ON o\.id=m\.observation_id/);
+  assert.match(source, /LEFT JOIN editorial_monetization_learning_consents consent[\s\S]*?consent\.revoked_at IS NULL/);
   assert.match(source, /c\.status='retired' OR counts\.member_count<5/);
 });
 
