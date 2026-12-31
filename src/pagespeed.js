@@ -97,6 +97,20 @@ export function normalizePageSpeedReport(payload, strategy = 'mobile', { request
   const diagnostics = entries
     .filter(([, item]) => item && item.score !== null && item.score < 0.9 && item.details?.type !== 'opportunity')
     .map(([id, item]) => auditValue({ ...item, id: item.id || id })).filter(Boolean).slice(0, 30);
+  const imageAuditIds = new Set([
+    'uses-optimized-images','modern-image-formats','uses-responsive-images',
+    'efficient-animated-content','unsized-images','image-delivery-insight',
+    'lcp-discovery-insight','preload-lcp-image','largest-contentful-paint-element'
+  ]);
+  const imageDiagnostics = entries
+    .filter(([id, item]) => imageAuditIds.has(id) && item && item.score !== null)
+    .map(([id, item]) => ({
+      id,
+      title: String(item.title || id),
+      score: score(item.score),
+      displayValue: String(item.displayValue || item.description || '').slice(0, 240),
+      evidence: auditEvidence(item.details)
+    }));
   return {
     requestedAt: new Date().toISOString(),
     requestedUrl: normalizePageSpeedUrl(requestedUrl) || null,
@@ -115,6 +129,7 @@ export function normalizePageSpeedReport(payload, strategy = 'mobile', { request
     originFieldData: fieldMetrics(payload.originLoadingExperience),
     opportunities,
     diagnostics,
+    imageDiagnostics,
     source: 'Google PageSpeed Insights API / Lighthouse',
     dataCaveat: 'Lighthouse é uma medição laboratorial. Dados de campo do CrUX só aparecem quando disponíveis para a URL ou origem.'
   };
