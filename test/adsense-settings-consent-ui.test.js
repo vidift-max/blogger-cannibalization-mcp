@@ -13,7 +13,7 @@ test('AdSense assistance and collective-learning consent are separate controls',
   assert.match(js,/\/integrations\/google\/adsense\/authorize/);
   assert.match(js,/\/integrations\/google\/adsense\/revoke/);
   assert.match(js,/\/integrations\/google\/adsense\/learning-consent/);
-  assert.match(js,/Aprovação, ad code/);
+  assert.match(js,/Código de anúncio ou status READY/);
 });
 
 test('AdSense account connection is disabled until private consent is active', async () => {
