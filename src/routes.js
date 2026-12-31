@@ -1834,6 +1834,8 @@ router.post('/editorial/chatgpt-prompt', currentUser, requireCsrf, async (req, r
       market: req.body?.market,
       topic: req.body?.topic,
       extraInstructions: req.body?.extraInstructions,
+      intelligenceMode: req.body?.intelligenceMode,
+      editorialContentType: req.body?.editorialContentType,
       blogId: String(blog.id),
       blogName: blog.name,
       blogUrl: blog.url
@@ -1978,7 +1980,7 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
       );
       architecture = activeArchitecture.rows[0] || null;
     }
-    const pkg = buildClaudeEditorialPackage({ topic, contentType, targetBlog, blogs: [targetBlog], brief, sources, architecture, researchContext: req.body?.researchContext });
+    const pkg = buildClaudeEditorialPackage({ topic, contentType, targetBlog, blogs: [targetBlog], brief, sources, architecture, researchContext: req.body?.researchContext, intelligenceMode: req.body?.intelligenceMode });
     res.setHeader('Cache-Control', 'no-store');
     return res.json({
       package: pkg,
