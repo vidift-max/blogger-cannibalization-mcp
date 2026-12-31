@@ -514,6 +514,316 @@
   }
 
   if (status) loadMcpStatus();
+  loadAdsenseAssistanceConsent();
+
+  let selectedAdsenseBlogId = null;
+  let adsenseAssistanceGranted = false;
+
+  async function loadAdsenseAssistanceConsent() {
+    const toggle = document.getElementById('adsenseAssistanceEnabled');
+    const status = document.getElementById('adsenseAssistanceStatus');
+    const connect = document.getElementById('connectAdsenseAccount');
+    if (!toggle || !status) return;
+    try {
+      const data = await mcpRequest('/api/adsense/assistance-consent');
+      selectedAdsenseBlogId = data.blog?.id || null;
+      adsenseAssistanceGranted = data.enabled === true;
+      toggle.checked = adsenseAssistanceGranted;
+      toggle.disabled = !data.blog;
+      if (connect) connect.disabled = !selectedAdsenseBlogId || !adsenseAssistanceGranted;
+      status.textContent = data.blog
+        ? 'Blog selecionado: ' + (data.blog.name || data.blog.url || 'blog ativo') + '. ' + (data.enabled ? 'Autorização privada ativa.' : 'Autorização ainda não concedida.')
+        : 'Selecione um blog na plataforma antes de conceder esta autorização.';
+      await loadAdsenseConnectionStatus();
+      await loadAdsenseLearningConsent();
+    } catch (error) {
+      toggle.disabled = true;
+      if (connect) connect.disabled = true;
+      status.textContent = error.message === 'not_authenticated'
+        ? 'Entre na plataforma para configurar esta autorização.'
+        : 'Não foi possível consultar a autorização. Atualize a página e tente novamente.';
+    }
+  }
+  document.getElementById('saveAdsenseAssistance')?.addEventListener('click', async event => {
+    const button = event.currentTarget;
+    const toggle = document.getElementById('adsenseAssistanceEnabled');
+    const status = document.getElementById('adsenseAssistanceStatus');
+    button.disabled = true;
+    try {
+      const data = await mcpRequest('/api/adsense/assistance-consent', {
+        method: 'POST',
+        body: JSON.stringify({ enabled: toggle.checked })
+      });
+      adsenseAssistanceGranted = data.enabled === true;
+      const connect = document.getElementById('connectAdsenseAccount');
+      if (connect) connect.disabled = !selectedAdsenseBlogId || !adsenseAssistanceGranted;
+      status.textContent = data.enabled
+        ? 'Autorização privada salva para ' + data.blog_name + '. Agora você pode conectar a conta Google AdSense separadamente.'
+        : 'Autorização revogada para ' + data.blog_name + '.';
+      status.style.color = '#027a48';
+      await loadAdsenseConnectionStatus();
+    } catch (error) {
+      status.textContent = 'Não foi possível salvar: ' + error.message;
+      status.style.color = '#b42318';
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  async function loadAdsenseConnectionStatus() {
+    const status = document.getElementById('adsenseConnectionStatus');
+    const connect = document.getElementById('connectAdsenseAccount');
+    const report = document.getElementById('loadAdsenseReport');
+    const revoke = document.getElementById('revokeAdsenseConnection');
+    if (!status) return;
+    try {
+      const data = await mcpRequest('/api/integrations/google/adsense/status');
+      status.textContent = data.connected
+        ? 'Conta Google AdSense conectada em modo somente leitura.'
+        : data.oauth_authorized && !data.assistance_active
+          ? 'Conexão Google ainda autorizada, mas o acesso privado ao blog está desativado. Você pode revogar a conexão Google abaixo ou reativar o consentimento privado.'
+          : 'Conta Google AdSense ainda não conectada.';
+      status.style.color = data.connected ? '#027a48' : '#667085';
+      if (connect) connect.disabled = !selectedAdsenseBlogId || !adsenseAssistanceGranted || data.oauth_authorized;
+      if (report) report.disabled = !selectedAdsenseBlogId || !adsenseAssistanceGranted || !data.connected;
+      if (revoke) revoke.disabled = !data.oauth_authorized;
+    } catch (error) {
+      status.textContent = 'Não foi possível verificar a conexão AdSense: ' + error.message;
+      if (connect) connect.disabled = !selectedAdsenseBlogId || !adsenseAssistanceGranted;
+      if (report) report.disabled = true;
+      if (revoke) revoke.disabled = true;
+    }
+  }
+
+  document.getElementById('connectAdsenseAccount')?.addEventListener('click', async event => {
+    const button = event.currentTarget;
+    const status = document.getElementById('adsenseConnectionStatus');
+    if (!selectedAdsenseBlogId || !adsenseAssistanceGranted) {
+      if (status) status.textContent = 'Conceda e salve primeiro a autorização privada deste blog.';
+      return;
+    }
+    button.disabled = true;
+    try {
+      const data = await mcpRequest('/api/integrations/google/adsense/authorize', {
+        method: 'POST',
+        body: JSON.stringify({})
+      });
+      if (!data.authorizationUrl) throw new Error('authorization_url_missing');
+      window.location.assign(data.authorizationUrl);
+    } catch (error) {
+      if (status) status.textContent = 'Não foi possível iniciar a conexão Google: ' + error.message;
+      button.disabled = false;
+    }
+  });
+
+  document.getElementById('refreshAdsenseStatus')?.addEventListener('click', loadAdsenseConnectionStatus);
+
+  document.getElementById('loadAdsenseReport')?.addEventListener('click', async event => {
+    const button = event.currentTarget;
+    const status = document.getElementById('adsenseConnectionStatus');
+    const results = document.getElementById('adsenseReportResults');
+    if (!selectedAdsenseBlogId || !adsenseAssistanceGranted) {
+      if (status) status.textContent = 'A autorização privada deste blog é necessária para consultar relatórios.';
+      return;
+    }
+    button.disabled = true;
+    if (results) results.textContent = 'Consultando relatório AdSense dos últimos 30 dias…';
+    try {
+      const data = await mcpRequest('/api/integrations/google/adsense/reports?blogId=' + encodeURIComponent(selectedAdsenseBlogId));
+      if (!results) return;
+      results.replaceChildren();
+      const heading = document.createElement('p');
+      heading.textContent = 'Relatório de ' + (data.blog?.name || 'blog selecionado') + ' (' + (data.report_start_date || 'período indisponível') + ' a ' + (data.report_end_date || 'período indisponível') + ')';
+      results.append(heading);
+      const metrics = data.metrics || {};
+      const currency = data.currency_code;
+      const format = value => Number(value || 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+      const lines = [
+        'Impressões: ' + format(metrics.impressions),
+        'Solicitações de anúncio: ' + format(metrics.ad_requests),
+        'Solicitações correspondidas: ' + format(metrics.matched_ad_requests),
+        'Cliques: ' + format(metrics.clicks),
+        'Ganhos estimados: ' + (currency ? currency + ' ' : '') + format(metrics.estimated_earnings)
+      ];
+      const list = document.createElement('ul');
+      for (const line of lines) {
+        const item = document.createElement('li');
+        item.textContent = line;
+        list.append(item);
+      }
+      results.append(list);
+      const note = document.createElement('p');
+      note.textContent = data.has_activity
+        ? 'A API retornou atividade de anúncios no período. Isso não representa garantia de receita futura.'
+        : 'Nenhuma atividade de anúncios foi registrada no período consultado. Código de anúncio ou status READY, isoladamente, não provam exibição.';
+      results.append(note);
+    } catch (error) {
+      if (results) results.textContent = 'Não foi possível consultar o relatório: ' + error.message;
+    } finally {
+      await loadAdsenseConnectionStatus();
+    }
+  });
+
+  document.getElementById('revokeAdsenseConnection')?.addEventListener('click', async event => {
+    const button = event.currentTarget;
+    const status = document.getElementById('adsenseConnectionStatus');
+    button.disabled = true;
+    try {
+      await mcpRequest('/api/integrations/google/adsense/revoke', {
+        method: 'POST',
+        body: JSON.stringify({})
+      });
+      if (status) status.textContent = 'Conexão Google AdSense revogada.';
+      const results = document.getElementById('adsenseReportResults');
+      if (results) results.textContent = '';
+      await loadAdsenseConnectionStatus();
+    } catch (error) {
+      if (status) status.textContent = 'Não foi possível revogar a conexão: ' + error.message;
+      button.disabled = false;
+    }
+  });
+
+  async function loadAdsenseLearningConsent() {
+    const toggle=document.getElementById('adsenseCollectiveLearningEnabled');
+    const status=document.getElementById('adsenseCollectiveLearningStatus');
+    const save=document.getElementById('saveAdsenseCollectiveLearning');
+    if(!toggle||!status)return;
+    if(!selectedAdsenseBlogId) {
+      toggle.checked=false;toggle.disabled=true;if(save)save.disabled=true;
+      status.textContent='Selecione um blog antes de configurar o aprendizado coletivo.';
+      return;
+    }
+    try {
+      const data=await mcpRequest('/api/integrations/google/adsense/learning-consent?blogId='+encodeURIComponent(selectedAdsenseBlogId));
+      toggle.checked=data.active===true;toggle.disabled=false;if(save)save.disabled=false;
+      status.textContent=data.active
+        ? 'Aprendizado coletivo autorizado para este blog. As observações ainda exigem revisão e aprovação.'
+        : 'Aprendizado coletivo desativado para este blog.';
+    } catch(error) {
+      toggle.disabled=true;if(save)save.disabled=true;
+      status.textContent='Não foi possível consultar o consentimento coletivo: '+error.message;
+    }
+  }
+  document.getElementById('saveAdsenseCollectiveLearning')?.addEventListener('click',async event=>{
+    const button=event.currentTarget;
+    const toggle=document.getElementById('adsenseCollectiveLearningEnabled');
+    const status=document.getElementById('adsenseCollectiveLearningStatus');
+    if(!selectedAdsenseBlogId||!toggle)return;
+    button.disabled=true;
+    try {
+      const data=await mcpRequest('/api/integrations/google/adsense/learning-consent',{
+        method:'POST',body:JSON.stringify({blogId:selectedAdsenseBlogId,enabled:toggle.checked})
+      });
+      status.textContent=data.active
+        ? 'Consentimento coletivo salvo. Novas observações elegíveis poderão entrar na fila de revisão.'
+        : 'Consentimento revogado. Observações compartilháveis foram retiradas de coortes e as coortes afetadas foram reavaliadas.';
+      status.style.color='#027a48';
+    } catch(error) {
+      status.textContent='Não foi possível salvar o consentimento: '+error.message;
+      status.style.color='#b42318';
+    } finally {button.disabled=false;}
+  });
+
+  async function adminRequest(path,options={}) {
+    const headers={...(options.headers||{})};
+    if(options.method&&options.method!=='GET')headers['x-csrf-token']=mcpCsrf();
+    if(options.body)headers['content-type']='application/json';
+    const response=await fetch(path,{credentials:'same-origin',cache:'no-store',...options,headers});
+    const data=await response.json().catch(()=>({}));
+    return {response,data};
+  }
+  function appendAdminText(parent,textValue,tag='p') {
+    const node=document.createElement(tag);node.textContent=String(textValue??'');parent.appendChild(node);return node;
+  }
+  async function refreshMonetizationAdmin() {
+    const panel=document.getElementById('monetizationAdminPanel');
+    const status=document.getElementById('monetizationAdminStatus');
+    const observationsRoot=document.getElementById('monetizationAdminObservations');
+    const cohortsRoot=document.getElementById('monetizationAdminCohorts');
+    if(!panel||!status||!observationsRoot||!cohortsRoot)return;
+    status.textContent='Consultando fila administrativa…';
+    try {
+      const queue=await adminRequest('/api/admin/monetization/observations');
+      if(queue.response.status===403){panel.hidden=true;return;}
+      if(!queue.response.ok)throw new Error(queue.data.reason||'admin_queue_unavailable');
+      panel.hidden=false;observationsRoot.replaceChildren();cohortsRoot.replaceChildren();
+      if(!queue.data.items?.length)appendAdminText(observationsRoot,'Nenhuma observação pendente.');
+      for(const item of queue.data.items||[]) {
+        const card=document.createElement('article');card.className='tile';
+        appendAdminText(card,item.niche_confirmed||'Nicho não confirmado','strong');
+        appendAdminText(card,'Confiança do nicho: '+(item.niche_confidence||'unknown')+' · Aprovação declarada/observada: '+(item.approval_state||'unknown'));
+        appendAdminText(card,'Exibição: '+(item.ad_serving_state||'unknown')+' · Artigos atuais: '+(item.current_article_count??'indisponível')+' · Páginas: '+(item.current_page_count??'indisponível'));
+        appendAdminText(card,'Contagem histórica declarada (não verificada): '+(item.historical_article_count??'não informada')+' · Data informada: '+(item.approval_date||'não informada'));
+        appendAdminText(card,'Evidência: '+(item.evidence_type||'não informada')+' · Confiança: '+(item.evidence_confidence||'unverified'));
+        const actions=document.createElement('div');actions.style.cssText='display:flex;gap:8px;flex-wrap:wrap';
+        for(const decision of ['approve','reject']) {
+          const button=document.createElement('button');button.type='button';button.textContent=decision==='approve'?'Aprovar observação':'Rejeitar observação';
+          button.addEventListener('click',async()=>{
+            const reason=window.prompt('Informe a justificativa da revisão (mínimo de 8 caracteres):');
+            if(!reason||reason.trim().length<8)return;
+            button.disabled=true;
+            try {
+              const result=await adminRequest('/api/admin/monetization/observations/'+encodeURIComponent(item.id)+'/review',{
+                method:'POST',body:JSON.stringify({decision,reason})
+              });
+              if(!result.response.ok)throw new Error(result.data.reason||'review_failed');
+              await refreshMonetizationAdmin();
+            } catch(error){status.textContent='Falha na revisão: '+error.message;button.disabled=false;}
+          });
+          actions.appendChild(button);
+        }
+        card.appendChild(actions);observationsRoot.appendChild(card);
+      }
+      const cohorts=await adminRequest('/api/admin/monetization/cohorts');
+      if(!cohorts.response.ok)throw new Error(cohorts.data.reason||'cohort_list_unavailable');
+      if(!cohorts.data.items?.length)appendAdminText(cohortsRoot,'Nenhuma coorte registrada.');
+      for(const cohort of cohorts.data.items||[]) {
+        const card=document.createElement('article');card.className='tile';
+        appendAdminText(card,cohort.niche+' · '+cohort.cohort_size+' blogs · '+cohort.status,'strong');
+        appendAdminText(card,cohort.pattern_summary);
+        appendAdminText(card,'Confiança: '+cohort.confidence+' · Atualizada: '+(cohort.updated_at||''));
+        if(['draft','review'].includes(cohort.status)) {
+          const actions=document.createElement('div');actions.style.cssText='display:flex;gap:8px;flex-wrap:wrap';
+          for(const decision of ['approve','retire']) {
+            const button=document.createElement('button');button.type='button';button.textContent=decision==='approve'?'Aprovar e liberar ao MCP':'Retirar coorte';
+            button.addEventListener('click',async()=>{
+              const reason=window.prompt('Justificativa da decisão (mínimo de 8 caracteres):');
+              if(!reason||reason.trim().length<8)return;
+              button.disabled=true;
+              try {
+                const result=await adminRequest('/api/admin/monetization/cohorts/'+encodeURIComponent(cohort.id)+'/review',{
+                  method:'POST',body:JSON.stringify({decision,reason})
+                });
+                if(!result.response.ok)throw new Error(result.data.reason||'cohort_review_failed');
+                await refreshMonetizationAdmin();
+              } catch(error){status.textContent='Falha na revisão da coorte: '+error.message;button.disabled=false;}
+            });
+            actions.appendChild(button);
+          }
+          card.appendChild(actions);
+        }
+        cohortsRoot.appendChild(card);
+      }
+      status.textContent='Fila e coortes atualizadas. Somente coortes aprovadas são disponibilizadas ao MCP Editorial.';
+    } catch(error) {
+      status.textContent='Área administrativa indisponível: '+error.message;
+      if(!panel.hidden)appendAdminText(observationsRoot,error.message);
+    }
+  }
+  document.getElementById('refreshMonetizationAdmin')?.addEventListener('click',refreshMonetizationAdmin);
+  document.getElementById('curateMonetizationCohorts')?.addEventListener('click',async event=>{
+    const button=event.currentTarget;const status=document.getElementById('monetizationAdminStatus');
+    button.disabled=true;status.textContent='Agrupando somente observações aprovadas, consentidas e ainda não vinculadas a uma coorte…';
+    try {
+      const result=await adminRequest('/api/admin/monetization/cohorts/draft',{method:'POST',body:JSON.stringify({})});
+      if(!result.response.ok)throw new Error(result.data.reason||'cohort_curation_failed');
+      status.textContent='Rascunhos criados: '+String(result.data.created||0)+'. '+(result.data.note||'');
+      await refreshMonetizationAdmin();
+    } catch(error){status.textContent='Não foi possível gerar coortes: '+error.message;}
+    finally{button.disabled=false;}
+  });
+  refreshMonetizationAdmin();
+
   loadMcpSettings();
   loadMcpConnections();
   document.getElementById('saveMcpExternalEnabled')?.addEventListener('click', async event => {

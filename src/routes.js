@@ -44,6 +44,7 @@ import { SEARCH_CONSOLE_SCOPE, createSearchConsoleRouter } from './search-consol
 import { createIndexingRecoveryRouter } from './indexing-recovery.js';
 import { createPageSpeedRouter } from './pagespeed-routes.js';
 import { createPageProposalsRouter } from './page-proposals.js';
+import { createAdsenseObservatoryRouter } from './adsense-observatory-oauth.js';
 import { buildPageSpeedHtmlPreview } from './pagespeed-html-preview.js';
 import { normalizePageSpeedUrl } from './pagespeed.js';
 import { buildClaudeEditorialPackage, buildEditorialDraft, normalizeEditorialSources, validateClaudeEditorialResponse } from './claude-editorial.js';
@@ -57,6 +58,7 @@ import { createBloggerWriteOAuthState, verifyBloggerWriteOAuthState } from './bl
 
 export const router = express.Router();
 router.use('/auto-apply', createAutoApplyQueueRouter({ query, pool, currentUser, requireCsrf }));
+router.use(createAdsenseObservatoryRouter({ query, pool, currentUser, requireCsrf, oauthClient, encryptSecret, decryptSecret, getTokenEncryptionKey, audit }));
 
 const SESSION_MS = 14 * 24 * 60 * 60 * 1000;
 
@@ -1834,6 +1836,8 @@ router.post('/editorial/chatgpt-prompt', currentUser, requireCsrf, async (req, r
       market: req.body?.market,
       topic: req.body?.topic,
       extraInstructions: req.body?.extraInstructions,
+      intelligenceMode: req.body?.intelligenceMode,
+      editorialContentType: req.body?.editorialContentType,
       blogId: String(blog.id),
       blogName: blog.name,
       blogUrl: blog.url
@@ -1978,7 +1982,7 @@ router.post('/editorial/claude-package', currentUser, requireCsrf, async (req, r
       );
       architecture = activeArchitecture.rows[0] || null;
     }
-    const pkg = buildClaudeEditorialPackage({ topic, contentType, targetBlog, blogs: [targetBlog], brief, sources, architecture, researchContext: req.body?.researchContext });
+    const pkg = buildClaudeEditorialPackage({ topic, contentType, targetBlog, blogs: [targetBlog], brief, sources, architecture, researchContext: req.body?.researchContext, intelligenceMode: req.body?.intelligenceMode });
     res.setHeader('Cache-Control', 'no-store');
     return res.json({
       package: pkg,

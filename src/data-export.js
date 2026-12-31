@@ -42,15 +42,17 @@ const MAX_ARCHIVE_BYTES = 128 * 1024 * 1024;
 
 // Every query is explicitly scoped to the authenticated owner.
 const EXCLUDED_EXPORT_TABLES = new Set([
-  'oauth_tokens', 'user_sessions', 'schema_migrations',
+  'oauth_tokens', 'user_sessions', 'schema_migrations', 'adsense_oauth_connections',
   'editorial_mcp_access_tokens', 'editorial_mcp_refresh_tokens',
   'editorial_mcp_authorization_codes', 'editorial_mcp_authorization_requests',
-  'editorial_mcp_clients', 'oauth_pending_states'
+  'editorial_mcp_clients', 'oauth_pending_states',
+  // Global anonymized platform knowledge is never included in tenant exports.
+  'editorial_intelligence_knowledge', 'editorial_monetization_cohorts', 'editorial_monetization_cohort_members'
 ]);
 
 const KEYLESS_EXPORT_TABLES = new Set([
   'editorial_blog_profiles', 'editorial_mcp_user_settings',
-  'editorial_selected_blogs', 'indexing_recovery_settings'
+  'editorial_selected_blogs', 'indexing_recovery_settings', 'editorial_adsense_assistance_consents', 'editorial_monetization_learning_consents', 'editorial_monetization_observations'
 ]);
 
 const EXPORT_QUERIES = {
@@ -60,6 +62,8 @@ const EXPORT_QUERIES = {
   pages: 'SELECT * FROM pages WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
   post_backups: 'SELECT * FROM post_backups WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
   analysis_runs: 'SELECT * FROM analysis_runs WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
+  adsense_site_snapshots: 'SELECT * FROM adsense_site_snapshots WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
+  adsense_report_snapshots: 'SELECT * FROM adsense_report_snapshots WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
   sync_runs: 'SELECT * FROM sync_runs WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
   audit_events: 'SELECT * FROM audit_events WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
   correction_batches: 'SELECT * FROM correction_batches WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
@@ -71,6 +75,12 @@ const EXPORT_QUERIES = {
   editorial_draft_versions: 'SELECT * FROM editorial_draft_versions WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
   editorial_drafts: 'SELECT * FROM editorial_drafts WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
   editorial_html_architecture_versions: 'SELECT * FROM editorial_html_architecture_versions WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
+  editorial_intelligence_delivery_events: 'SELECT * FROM editorial_intelligence_delivery_events WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
+  editorial_monetization_observations: 'SELECT * FROM editorial_monetization_observations WHERE user_id=$1 ORDER BY created_at,id LIMIT $2 OFFSET $3',
+  external_ai_monetization_research_jobs: 'SELECT * FROM external_ai_monetization_research_jobs WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
+  external_ai_monetization_cases: 'SELECT * FROM external_ai_monetization_cases WHERE submitted_by_user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
+  editorial_monetization_learning_consents: 'SELECT * FROM editorial_monetization_learning_consents WHERE user_id=$1 ORDER BY blog_id LIMIT $2 OFFSET $3',
+  editorial_adsense_assistance_consents: 'SELECT * FROM editorial_adsense_assistance_consents WHERE user_id=$1 ORDER BY blog_id LIMIT $2 OFFSET $3',
   editorial_issue_states: 'SELECT * FROM editorial_issue_states WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
   editorial_mcp_user_settings: 'SELECT * FROM editorial_mcp_user_settings WHERE user_id=$1 ORDER BY user_id LIMIT $2 OFFSET $3',
   editorial_media_assets: 'SELECT * FROM editorial_media_assets WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
