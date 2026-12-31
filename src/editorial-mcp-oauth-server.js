@@ -146,7 +146,7 @@ function createSelectedBlogServer(auth) {
     description:'Stores a structured summary from a public source or voluntary contribution about a site/article created with ChatGPT, Claude or another AI. It records article/page counts only when the source states them. All submissions remain pending review and are not automatically shared as approved knowledge.',
     inputSchema:{
       research_job_id:z.string().uuid().optional(),
-      source_url:z.string().url().max(1000),
+      source_url:z.string().url().max(1000).optional(),
       source_title:z.string().min(3).max(300),
       source_type:z.enum(['public_case','voluntary_submission','official_document']).optional(),
       ai_provider:z.enum(['openai_chatgpt','anthropic_claude','other_ai','multi_provider','unknown']).optional(),
