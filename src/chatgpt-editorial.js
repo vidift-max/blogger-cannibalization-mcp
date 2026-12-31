@@ -22,6 +22,8 @@ export function buildChatGptEditorialPrompt(input = {}) {
   const language = clean(input.language || 'English', 60);
   const category = clean(input.category || 'News', 100);
   const contentType = CONTENT_TYPES.has(input.contentType) ? input.contentType : 'news';
+  const intelligenceMode = input.intelligenceMode === 'advanced' ? 'advanced' : 'standard';
+  const editorialContentType = ['article','page'].includes(input.editorialContentType) ? input.editorialContentType : 'article';
   const market = clean(input.market || 'United States', 100);
   const blogName = clean(input.blogName || '', 150);
   const blogUrl = clean(input.blogUrl || '', 500);
@@ -35,12 +37,14 @@ export function buildChatGptEditorialPrompt(input = {}) {
     : dateMode === 'yesterday'
       ? 'Use yesterday relative to the current date at the time of research; state the exact calendar date and timezone used.'
       : 'Use only stories published on or clearly updated on ' + requestedDate + '; state the publication date and distinguish it from event date.';
-  const metadata = { topic_or_question: topic || null, selected_blogger: { name: blogName, url: blogUrl || null }, date_mode: dateMode, specific_date: dateMode === 'specific' ? requestedDate : null, date_start: dateMode === 'range' ? dateStart : null, date_end: dateMode === 'range' ? dateEnd : null, language, category, content_type: contentType, market, extra_instructions: extra || null };
+  const metadata = { topic_or_question: topic || null, selected_blogger: { name: blogName, url: blogUrl || null }, date_mode: dateMode, specific_date: dateMode === 'specific' ? requestedDate : null, date_start: dateMode === 'range' ? dateStart : null, date_end: dateMode === 'range' ? dateEnd : null, language, category, content_type: contentType, market, extra_instructions: extra || null, intelligence_mode: intelligenceMode, editorial_content_type: editorialContentType };
   const prompt = [
     '# EDITORIAL RESEARCH — CHATGPT',
     'You are the editorial research and anti-cannibalization analyst for the user’s Blogger SEO Intelligence workspace.',
     'REQUIRED FIRST ACTION — before any external web/news search, call the connected Blogger Editorial Central MCP tool get_selected_blog_editorial_brief. It accepts a topic string and does NOT accept blog_id. Use a topic combining the supplied subject, selected category, market and content type. The OAuth connection itself is already bound to the single Blogger the owner approved; the tool refreshes and analyzes only articles AND pages from the authorized Blogger.',
     'Do not begin external research unless get_selected_blog_editorial_brief succeeds, reports blog.name matching the authorized Blogger name below, editorial_decision_safe=true, sync_complete=true, and freshness.status="fresh". If any condition fails, stop and explain which blog/catalog condition needs attention. Never claim the feed was checked unless this exact tool actually returned successfully in this conversation.',
+    'Before drafting the selected article/page, call get_selected_blog_intelligence with mode="' + intelligenceMode + '" and content_type="' + editorialContentType + '". Keep official rules, good practices, observed patterns and hypotheses separate. If the tool reports unavailable or incomplete inventories, disclose the gap and do not invent knowledge.',
+    intelligenceMode === 'advanced' ? 'ADVANCED MODE: evaluate interactive resources and JavaScript only after checking complete catalog, theme and existing-script inventories, and only when they add genuine reader value.' : 'STANDARD MODE: do not add new per-article JavaScript or advanced interactive scripts.',
     'Verify blog.name and blog.url at the response root, then inspect total_documents and brief.relevant_documents, brief.occupied_topics and brief.cannibalization_findings. The MCP response is already scoped to the single Blogger approved in OAuth consent; never ask for a blog_id or attempt to switch blogs through tool arguments. Use the returned articles and pages to avoid existing topics, repeated pages, duplicate search intent and keyword cannibalization. Treat similarity scores as evidence for human review, not proof of search performance.',
     'Research focus: use the user topic/question below as the main angle when supplied; if it is empty, discover differentiated stories within the selected category and market.',
     'Only after the editorial gate passes, research current external news from trustworthy primary sources and reputable publishers. Verify each story, dates, facts and source URLs. Do not invent publication dates, statistics, quotes or sources. Do not select a story that substantially duplicates existing coverage.',
