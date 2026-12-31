@@ -229,9 +229,9 @@
     else statusNode.textContent = canAdvance(currentStep) ? 'Etapa pronta. Você pode avançar quando desejar.' : blockerMessage(currentStep);
   }
 
-  function setStep(step, { persist = true } = {}) {
+  function setStep(step, { persist = true, force = false } = {}) {
     if (!Number.isInteger(step) || step < 1 || step > labels.length) return;
-    if (step > currentStep && !canAdvance(currentStep) && currentStep !== 4 && currentStep !== 5) {
+    if (!force && step > currentStep && !canAdvance(currentStep) && currentStep !== 4 && currentStep !== 5) {
       refreshControls();
       return;
     }
@@ -368,7 +368,7 @@
       setStep(6);
     });
     window.addEventListener('pagehide', persistState);
-    setStep(restoredStep, { persist: false });
+    setStep(restoredStep, { persist: false, force: true });
     refreshControls();
   }
 
