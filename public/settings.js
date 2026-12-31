@@ -525,7 +525,7 @@
     const connect = document.getElementById('connectAdsenseAccount');
     if (!toggle || !status) return;
     try {
-      const data = await mcpRequest('/adsense/assistance-consent');
+      const data = await mcpRequest('/api/adsense/assistance-consent');
       selectedAdsenseBlogId = data.blog?.id || null;
       adsenseAssistanceGranted = data.enabled === true;
       toggle.checked = adsenseAssistanceGranted;
@@ -550,7 +550,7 @@
     const status = document.getElementById('adsenseAssistanceStatus');
     button.disabled = true;
     try {
-      const data = await mcpRequest('/adsense/assistance-consent', {
+      const data = await mcpRequest('/api/adsense/assistance-consent', {
         method: 'POST',
         body: JSON.stringify({ enabled: toggle.checked })
       });
