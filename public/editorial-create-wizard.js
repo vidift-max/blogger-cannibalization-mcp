@@ -315,9 +315,14 @@
         const kb = Math.ceil(file.size / 1024);
         const ratio = (width / height).toFixed(2);
         const notes = [];
-        if (width < 800) notes.push('A largura pode ficar limitada em um Hero de página inteira; confira a nitidez na prévia.');
-        else if (width < 1200) notes.push('Dimensão intermediária: pode atender a layouts menores, mas confira a exibição em telas grandes.');
-        else notes.push('Largura inicial adequada para muitos espaços Hero; a nitidez ainda precisa de inspeção visual.');
+        const activeArchitecture = window.editorialActiveArchitecture || {};
+        const imageSlots = activeArchitecture.inventory?.image_slots || [];
+        const targetSlot = imageSlots.find(item => item.role === (isHero ? 'hero' : 'inline'));
+        const declaredSlotWidth = Number(targetSlot?.width);
+        const targetWidth = Number.isFinite(declaredSlotWidth) && declaredSlotWidth > 0
+          ? Math.ceil(declaredSlotWidth * Math.max(1, window.devicePixelRatio || 1)) : 1200;
+        if (width < targetWidth) notes.push('A imagem tem ' + width + ' px de largura; o espaço detectado sugere aproximadamente ' + targetWidth + ' px para manter nitidez na exibição. Confira se o modelo informa a largura real e não reduza a imagem.');
+        else notes.push('A largura atende à referência calculada para o espaço do modelo (' + targetWidth + ' px); confirme a nitidez visual na prévia.');
         if (file.size > 1024 * 1024) notes.push('Arquivo acima de 1 MB: avalie compressão WebP sem reduzir excessivamente a dimensão.');
         else if (file.size > 450 * 1024) notes.push('Peso acima da referência aproximada de 400 KB; tente otimizar somente se a qualidade permanecer intacta.');
         else notes.push('Peso dentro da referência leve de aproximadamente 400 KB; isso não substitui a inspeção visual.');
