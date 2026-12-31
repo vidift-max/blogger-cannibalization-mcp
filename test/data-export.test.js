@@ -64,14 +64,14 @@ test('export query map covers every user-owned application table from all migrat
     'oauth_tokens', 'user_sessions', 'schema_migrations',
     'editorial_mcp_access_tokens', 'editorial_mcp_refresh_tokens',
     'editorial_mcp_authorization_codes', 'editorial_mcp_authorization_requests',
-    'editorial_mcp_clients', 'oauth_pending_states', 'guided_layout_capture_reservations'
+    'editorial_mcp_clients', 'oauth_pending_states', 'guided_layout_capture_reservations', 'guided_layout_capture_companion_tokens', 'guided_layout_capture_companion_controls'
   ];
   const expected = [...new Set(declared)].filter(table => !excluded.includes(table)).sort();
   const queryKeys = [...source.matchAll(/^  ([a-z][a-z0-9_]*):/gm)].map(match => match[1]).sort();
   assert.deepEqual(queryKeys, expected);
   assert.ok(source.includes('export_unmapped_application_tables'));
   for (const table of expected) {
-    if (['editorial_blog_profiles', 'editorial_mcp_user_settings', 'editorial_selected_blogs', 'indexing_recovery_settings', 'guided_layout_captures', 'guided_layout_mission_progress', 'guided_layout_capture_runs', 'guided_layout_capture_run_progress'].includes(table)) {
+    if (['editorial_blog_profiles', 'editorial_mcp_user_settings', 'editorial_selected_blogs', 'indexing_recovery_settings', 'guided_layout_captures', 'guided_layout_mission_progress', 'guided_layout_capture_runs', 'guided_layout_capture_run_progress', 'guided_layout_capture_mission_validations', 'guided_layout_capture_observations'].includes(table)) {
       assert.ok(source.includes(table + ": 'SELECT * FROM " + table + ' WHERE user_id=$1 ORDER BY'), table + ' must be owner-scoped and offset-paginated');
     } else if (table === 'app_users') {
       assert.ok(source.includes("app_users: 'SELECT * FROM app_users WHERE id=$1 AND id>$2 ORDER BY id LIMIT $3'"));

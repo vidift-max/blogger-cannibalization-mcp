@@ -7,6 +7,7 @@ import { buildEvidenceZip } from '../public/layout-evidence-export.js';
 
 const html = await readFile(new URL('../public/theme.html', import.meta.url), 'utf8');
 const capture = await readFile(new URL('../public/theme-guided-capture.js', import.meta.url), 'utf8');
+const companion = await readFile(new URL('../apps/layout-camera/src/main.js', import.meta.url), 'utf8');
 
 test('XML window requires a deliberate Examinar meu tema action after selecting or restoring the XML', () => {
   assert.match(html, /id="examineTheme" class="button" type="button" disabled>Examinar meu tema/);
@@ -29,10 +30,11 @@ test('capture missions allow complementary images without a fixed per-mission co
   assert.match(html, /data-confirm-mission disabled/);
   assert.match(capture, /const ready = Boolean\(confirmBox\.checked && pending\.length && reviewed\)/);
   assert.match(capture, /confirmBox\.addEventListener\('change', updateConfirmAvailability\)/);
-  assert.match(capture, /if \(!confirmBox\.checked\) return/);
+  assert.match(companion, /confirmLayoutMissionCaptures/);
+  assert.match(companion, /Capturas confirmadas/);
 });
 
-test('guided capture is a dedicated camera window with a live screen preview and two declared modes', () => {
+test('legacy embedded camera controls remain inert while the independent app owns the capture experience', () => {
   assert.match(html, /class="camera-window" id="guidedLayoutCapture" hidden role="dialog" aria-modal="true"/);
   assert.match(html, /data-screen-preview/);
   assert.match(html, /data-camera-empty/);
@@ -48,7 +50,8 @@ test('guided capture is a dedicated camera window with a live screen preview and
   assert.match(html, /id="exportLayoutEvidence"[^>]*hidden>Baixar ZIP das capturas desta inspeção/);
   assert.match(capture, /guided-capture:export-current-run/);
   assert.match(capture, /exportReportButton\.hidden = reportCaptures\.length === 0/);
-  assert.match(capture, /document\.body\.style\.overflow = 'hidden'/);
+  assert.match(capture, /document\.body\.style\.overflow = ''/);
+  assert.ok(html.includes('#guidedCaptureFrame,#guidedLayoutCapture{display:none!important}'));
 });
 
 test('guided capture offers direct screen sharing and gallery upload fallback', () => {
@@ -113,13 +116,12 @@ test('screen indicator is a thin orange frame without shadow or dark overlay', (
   assert.doesNotMatch(html, /#guidedCaptureFrame\{[^}]*box-shadow:/s);
 });
 
-test('approved mission progress and image fingerprints can be restored after reopening the page', () => {
-  assert.match(capture, /readCaptureProgress\(blogId, captureRunId\)/);
+test('approved images can be restored after reopening but legacy manual progress cannot skip AI validation', () => {
   assert.match(capture, /readApprovedCaptures\(blogId, captureRunId\)/);
   assert.match(capture, /architectureFingerprint\(architecture\)/);
-  assert.match(capture, /savedProgress\?\.architectureKey === architectureKey/);
-  assert.match(capture, /nextIndex: missionIndex \+ 1/);
-  assert.match(capture, /progress:' \+ blogId \+ ':' \+ captureRunId/);
+  assert.match(capture, /Ignore legacy manual progress/);
+  assert.doesNotMatch(capture, /savedProgress\?\.architectureKey/);
+  assert.doesNotMatch(capture, /nextIndex: missionIndex \+ 1/);
 });
 
 
@@ -131,8 +133,6 @@ test('new Layout inspections isolate captures and progress by a unique run ID', 
   assert.match(capture, /dbActiveRun.status === 'active'/);
   assert.match(capture, /dbActiveRun\?\.architectureKey === architectureKey/);
   assert.match(capture, /item\.captureRunId === captureRunId/);
-  assert.match(capture, /id: 'progress:' \+ blogId \+ ':' \+ captureRunId/);
-  assert.match(capture, /status: 'completed'/);
   assert.match(capture, /readApprovedCaptures\(blogId, captureRunId\)/);
 });
 
@@ -141,29 +141,26 @@ test('legacy Layout captures without a run ID cannot enter a new inspection repo
   assert.match(capture, /item\.captureRunId === captureRunId && item\.architectureFingerprint === architectureKey/);
 });
 
-test('reopened sessions do not count progress from a different XML structure', () => {
-  assert.match(capture, /savedProgress\?\.architectureKey === architectureKey/);
-  assert.match(capture, /missionIndex = Math\.max\(0, Math\.min\(missions\.length/);
+test('reopened Layout sessions always restart mission approval at the first unvalidated area', () => {
+  assert.match(capture, /missionIndex = 0/);
+  assert.match(capture, /Ignore legacy manual progress/);
   assert.match(capture, /for \(const item of savedCaptures\) if \(item\.digest\) seenDigests\.add/);
+  assert.doesNotMatch(capture, /missionIndex = Math\.max\(0, Math\.min\(missions\.length/);
 });
 
-test('guided capture requires a user visual comparison for every XML section or widget', () => {
-  assert.match(html, /data-visual-evidence/);
-  assert.match(capture, /renderVisualEvidence\(mission\)/);
-  assert.match(capture, /Aparece na captura/);
-  assert.match(capture, /Não aparece na captura/);
-  assert.match(capture, /Não consegui confirmar/);
-  assert.match(capture, /reviewComplete/);
-  assert.match(capture, /Antes de confirmar, marque o resultado visual/);
+test('the companion does not advance a mission until a real local visual validator is integrated', () => {
+  assert.match(companion, /session = confirmLayoutMissionCaptures/);
+  assert.doesNotMatch(companion, /invoke\('validate_companion_mission'/);
+  assert.match(companion, /validação visual local e gratuita ainda não está integrada/);
+  assert.match(companion, /reopenLayoutMissionAfterValidationError/);
+  assert.doesNotMatch(companion, /currentMissionIndex\s*\+\+/);
 });
 
-test('visual evidence is persisted with mission progress and included in the written guide', () => {
-  assert.match(capture, /evidenceByMission/);
-  assert.match(capture, /evidenceByMission,\s*nextIndex/);
-  assert.match(capture, /buildWrittenGuide\(architecture, \[mission\], category, summary, evidenceByMission\)/);
-  assert.match(capture, /conferência visual=/);
-  assert.match(capture, /não localizada na captura/);
-  assert.match(capture, /não altere o arquivo do tema por tentativa/);
+test('companion images are stored locally and uploaded only after the user confirms the area', () => {
+  assert.match(companion, /persistImage\(captureId, blob, metadata\)/);
+  assert.match(companion, /confirmLayoutMissionCaptures/);
+  assert.match(companion, /uploadMissionCaptures\(mission\)/);
+  assert.match(companion, /As cópias locais foram preservadas/);
 });
 
 test('visual checklist is explicitly user-reviewed and not represented as automated AI image recognition', () => {
@@ -362,4 +359,91 @@ test('customer-facing Layout guidance uses friendly theme-file wording instead o
   );
   assert.doesNotMatch(customerLines.join('\n'), /\bXML\b/i);
   assert.match(capture, /arquivo do tema/i);
+});
+
+
+test('the independent camera app receives XML-derived missions through its own URI scheme', () => {
+  assert.match(html, /data-open-companion/);
+  assert.match(capture, /blogger-layout-camera:\/\/start\?payload=/);
+  assert.match(capture, /architectureFingerprint: architectureKey/);
+  assert.match(capture, /missions: missionPayload/);
+  assert.match(capture, /textInstructions\(mission/);
+  assert.match(capture, /missions: missionPayload/);
+  assert.doesNotMatch(capture.slice(capture.indexOf('const payload = {'), capture.indexOf('const bytes =')), /missions:/);
+});
+
+
+test('platform launcher requests a short-lived scoped token before opening the independent camera', () => {
+  assert.match(capture, /guided-captures\/runs/);
+  assert.match(capture, /sourceCaptureRunId: captureRunId/);
+  assert.match(capture, /captureRunId: serverCaptureRunId/);
+  assert.match(capture, /guided-captures\/companion-code/);
+  assert.match(capture, /x-csrf-token/);
+  assert.match(capture, /handoffCode: codeResult\.handoffCode/);
+  assert.match(capture, /blogger-layout-camera:\/\/start\?payload=/);
+});
+
+
+test('captures uploaded by the independent companion are restored into the current platform mission for visual review', () => {
+  assert.match(capture, /const recovered = await readApprovedCaptures\(blogId, captureRunId\)/);
+  assert.match(capture, /item\.missionId === currentMissionId/);
+  assert.match(capture, /item\.architectureFingerprint === architectureKey/);
+  assert.match(capture, /url: URL\.createObjectURL\(item\.blob\)/);
+  assert.match(capture, /captura\(s\) recuperada\(s\) desta missão/);
+});
+
+
+test('Layout mission generation and companion handoff do not truncate at thirty missions', () => {
+  assert.doesNotMatch(capture, /missions\.slice\(0, 30\)/);
+  assert.doesNotMatch(capture, /payload\.missions\.length > 30/);
+  assert.match(capture, /return missions;/);
+});
+
+
+test('the XML step launches only the independent camera app and never opens the legacy in-page camera', () => {
+  assert.ok(html.includes('id="layoutCompanionLauncher" class="step" hidden'));
+  assert.ok(html.includes('id="layoutCompanionLaunch" class="button" type="button" data-open-companion disabled'));
+  assert.ok(html.includes('#guidedCaptureFrame,#guidedLayoutCapture{display:none!important}'));
+  assert.ok(html.includes('#layoutCompanionLauncher[hidden]{display:none!important}'));
+  assert.ok(capture.includes("document.querySelector('[data-open-companion]')"));
+  assert.ok(capture.includes('companionLauncher.hidden = false'));
+  assert.ok(capture.includes('root.hidden = true'));
+  assert.ok(!capture.includes('root.hidden = false'));
+});
+
+
+
+test('the retired in-page confirmation cannot persist progress or advance a mission', () => {
+  const start = capture.indexOf('const confirmMission = async () => {');
+  const end = capture.indexOf('const finishMissions = async () => {', start);
+  const retiredHandler = capture.slice(start, end);
+  assert.match(retiredHandler, /captura nesta página foi desativada/);
+  assert.doesNotMatch(retiredHandler, /persistCapture|nextIndex|missionIndex\+\+|finishMissions\(/);
+});
+
+
+test('the platform polls AI validation, imports private captures, and builds the third-window attention summary', () => {
+  assert.match(capture, /validation-status\?blogId=/);
+  assert.match(capture, /startValidationPolling/);
+  assert.match(capture, /finishValidatedMissions/);
+  assert.match(capture, /importLatestCentralCaptures/);
+  assert.match(capture, /finding\.evidenceIndices/);
+  assert.match(capture, /Ação sugerida:/);
+  assert.match(capture, /O que fazer:/);
+  assert.match(capture, /Por quê:/);
+  assert.match(capture, /O resumo mostra somente os pontos que merecem atenção/);
+});
+
+
+test('independent companion exposes minimize, maximize/restore and close controls', async () => {
+  const app = await readFile(new URL('../apps/layout-camera/src/main.js', import.meta.url), 'utf8');
+  const html = await readFile(new URL('../apps/layout-camera/index.html', import.meta.url), 'utf8');
+  assert.match(html, /id="minimize-app"/);
+  assert.match(html, /id="maximize-app"/);
+  assert.match(html, /id="close-app"/);
+  assert.match(app, /getCurrentWindow\(\)\.minimize\(\)/);
+  assert.match(app, /appWindow\.isMaximized\(\)/);
+  assert.match(app, /appWindow\.unmaximize\(\)/);
+  assert.match(app, /appWindow\.maximize\(\)/);
+  assert.match(app, /\$\('close-app'\)\.addEventListener\('click', closeApp\)/);
 });

@@ -1,0 +1,90 @@
+name: Validate Editorial Intelligence Delivery
+# Runs on the dedicated intelligence PR and its feature-branch pushes.
+
+on:
+  push:
+    branches:
+      - feat/editorial-intelligence-delivery-v2
+    paths:
+      - "src/editorial-intelligence.js"
+      - "src/editorial-script-inventory.js"
+      - "src/editorial-mcp-oauth-*.js"
+      - "src/chatgpt-editorial.js"
+      - "src/claude-editorial.js"
+      - "src/routes.js"
+      - "src/data-export.js"
+      - "test/data-export.test.js"
+      - "public/editorial-create.*"
+      - "db/migrations/047_editorial_intelligence_knowledge.sql"
+      - "test/editorial-intelligence*.test.js"
+      - "test/editorial-center-scope.test.js"
+      - "test/editorial-create-chatgpt-ui.test.js"
+      - "test/tenant-isolation-postgres.test.js"
+      - "test/editorial-script-inventory.test.js"
+      - "test/editorial-mcp-oauth-*.test.js"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/editorial-intelligence-delivery.yml"
+  pull_request:
+    branches:
+      - feat/layout-camera-companion-app
+    paths:
+      - "src/editorial-intelligence.js"
+      - "src/editorial-script-inventory.js"
+      - "src/editorial-mcp-oauth-*.js"
+      - "src/chatgpt-editorial.js"
+      - "src/claude-editorial.js"
+      - "src/routes.js"
+      - "public/editorial-create.*"
+      - "db/migrations/047_editorial_intelligence_knowledge.sql"
+      - "test/editorial-intelligence*.test.js"
+      - "test/editorial-script-inventory.test.js"
+      - "test/editorial-mcp-oauth-*.test.js"
+      - "package.json"
+      - "package-lock.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+
+  tenant-postgres-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: tenant_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d tenant_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      TENANT_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/tenant_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: node --test test/tenant-isolation-postgres.test.js
+
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run check
+      - run: npm test

@@ -4,6 +4,9 @@ import { readFile } from 'node:fs/promises';
 
 const routes = await readFile(new URL('../src/editorial-media-routes.js', import.meta.url), 'utf8');
 const migration = await readFile(new URL('../db/migrations/039_guided_layout_capture_reservations.sql', import.meta.url), 'utf8');
+const uncappedMigration = await readFile(new URL('../db/migrations/042_remove_per_mission_capture_ceiling.sql', import.meta.url), 'utf8');
+const companionMigration = await readFile(new URL('../db/migrations/043_layout_camera_companion_upload_tokens.sql', import.meta.url), 'utf8');
+const uncappedMissionMigration = await readFile(new URL('../db/migrations/044_remove_layout_mission_count_ceiling.sql', import.meta.url), 'utf8');
 const theme = await readFile(new URL('../public/theme.html', import.meta.url), 'utf8');
 const captureUi = await readFile(new URL('../public/theme-guided-capture.js', import.meta.url), 'utf8');
 
@@ -20,7 +23,8 @@ test('quota checks include active reservations under a cross-instance transactio
   assert.match(routes, /pg_advisory_xact_lock\(hashtextextended\(\$1::text, 7319052026\)\)/);
   assert.match(routes, /guided_layout_capture_reservations WHERE user_id=\$1/);
   assert.match(routes, /guided_layout_capture_reservations WHERE user_id=\$1 AND blog_id=\$2/);
-  assert.match(routes, /guided_layout_capture_reservations WHERE user_id=\$1 AND blog_id=\$2 AND capture_run_id=\$4 AND mission_id=\$3/);
+  assert.match(routes, /guided_layout_capture_reservations WHERE user_id=\$1 AND blog_id=\$2\)/);
+  assert.doesNotMatch(routes, /AS mission_count,/);
   assert.match(routes, /FOR UPDATE OF s,b/);
 });
 
@@ -52,6 +56,8 @@ test('central readiness fails closed until reservation migration is present', ()
   assert.match(routes, /captureRunColumns: schema\.rows\[0\]\?\.capture_run_columns_ready === true/);
   assert.match(routes, /sourceRunColumn: schema\.rows\[0\]\?\.source_run_column_ready === true/);
   assert.match(routes, /migration_041_not_applied/);
+  assert.match(routes, /migration_042_not_applied/);
+  assert.match(routes, /captureOrderUncapped/);
   assert.match(routes, /guided-captures\/reconcile/);
 });
 
@@ -70,4 +76,36 @@ test('quota accounting includes captures while their private objects are being d
   const quotaSql = routes.slice(start, end);
   assert.match(quotaSql, /FROM guided_layout_captures WHERE user_id=\$1\)/);
   assert.doesNotMatch(quotaSql, /guided_layout_captures[^\n]*status='ready'/);
+});
+
+
+test('database migration removes six-image order checks while preserving positive order values', () => {
+  assert.match(uncappedMigration, /DROP CONSTRAINT IF EXISTS guided_layout_captures_capture_order_check/);
+  assert.match(uncappedMigration, /DROP CONSTRAINT IF EXISTS guided_layout_capture_reservations_capture_order_check/);
+  assert.equal((uncappedMigration.match(/CHECK \(capture_order > 0\)/g) || []).length, 2);
+});
+
+
+test('native companion upload grants are short-lived, hashed, tenant-scoped and limited to one active run', () => {
+  assert.match(companionMigration, /token_hash CHAR\(64\) UNIQUE/);
+  assert.match(companionMigration, /FOREIGN KEY \(blog_id,user_id\) REFERENCES blogs\(id,user_id\)/);
+  assert.match(companionMigration, /mission_payload JSONB NOT NULL/);
+  assert.match(routes, /guided-captures\/companion-code', currentUser, requireCsrf/);
+  assert.match(routes, /randomBytes\(32\)\.toString\('base64url'\)/);
+  assert.match(routes, /hashSession\(handoffCode\)/);
+  assert.match(routes, /DELETE FROM guided_layout_capture_companion_tokens/);
+  assert.match(routes, /interval '15 minutes'/);
+  assert.match(routes, /capture_run\.status='active'/);
+  assert.match(routes, /authenticateGuidedCaptureUpload/);
+  assert.match(routes, /guided_capture_companion_scope_mismatch/);
+  assert.match(companionMigration, /mission_payload JSONB/);
+  assert.match(routes, /guided-captures\/companion-missions', authenticateGuidedCaptureToken/);
+  assert.match(routes, /SELECT grant_row\.user_id,grant_row\.blog_id,grant_row\.capture_run_id,[\s\S]*grant_row\.mission_payload/);
+  assert.match(routes, /Buffer\.byteLength\(missionPayload, 'utf8'\)/);
+  assert.match(routes, /guided_capture_companion_mission_invalid/);
+  assert.match(routes, /migration_043_not_applied/);
+  assert.match(routes, /migration_044_not_applied/);
+  assert.match(routes, /missionCountUncapped/);
+  assert.doesNotMatch(routes, /nextIndex > 30/);
+  assert.match(uncappedMissionMigration, /CHECK \(next_index >= 0\)/);
 });

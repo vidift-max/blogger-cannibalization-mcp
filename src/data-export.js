@@ -46,15 +46,16 @@ const EXCLUDED_EXPORT_TABLES = new Set([
   'editorial_mcp_access_tokens', 'editorial_mcp_refresh_tokens',
   'editorial_mcp_authorization_codes', 'editorial_mcp_authorization_requests',
   'editorial_mcp_clients', 'oauth_pending_states',
-  // In-flight capture reservations are transient upload state, not restorable user content.
-  'guided_layout_capture_reservations'
+  // Capture reservations and remote control state are transient operational records, not restorable user content.
+  'guided_layout_capture_reservations', 'guided_layout_capture_companion_controls'
 ]);
 
 const KEYLESS_EXPORT_TABLES = new Set([
   'editorial_blog_profiles', 'editorial_mcp_user_settings',
   'editorial_selected_blogs', 'indexing_recovery_settings',
   'guided_layout_captures', 'guided_layout_mission_progress',
-  'guided_layout_capture_runs', 'guided_layout_capture_run_progress'
+  'guided_layout_capture_runs', 'guided_layout_capture_run_progress',
+  'guided_layout_capture_mission_validations', 'guided_layout_capture_observations'
 ]);
 
 const EXPORT_QUERIES = {
@@ -85,6 +86,8 @@ const EXPORT_QUERIES = {
   guided_layout_mission_progress: 'SELECT * FROM guided_layout_mission_progress WHERE user_id=$1 ORDER BY blog_id,mission_id LIMIT $2 OFFSET $3',
   guided_layout_capture_runs: 'SELECT * FROM guided_layout_capture_runs WHERE user_id=$1 ORDER BY created_at,id LIMIT $2 OFFSET $3',
   guided_layout_capture_run_progress: 'SELECT * FROM guided_layout_capture_run_progress WHERE user_id=$1 ORDER BY blog_id,capture_run_id,mission_id LIMIT $2 OFFSET $3',
+  guided_layout_capture_mission_validations: 'SELECT * FROM guided_layout_capture_mission_validations WHERE user_id=$1 ORDER BY blog_id,capture_run_id,mission_id LIMIT $2 OFFSET $3',
+  guided_layout_capture_observations: 'SELECT * FROM guided_layout_capture_observations WHERE user_id=$1 ORDER BY blog_id,capture_run_id,created_at,id LIMIT $2 OFFSET $3',
   indexing_recovery_runs: 'SELECT * FROM indexing_recovery_runs WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
   indexing_recovery_settings: 'SELECT * FROM indexing_recovery_settings WHERE user_id=$1 ORDER BY blog_id LIMIT $2 OFFSET $3',
   indexing_remediation_actions: 'SELECT * FROM indexing_remediation_actions WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',

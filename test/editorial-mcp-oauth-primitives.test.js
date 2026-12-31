@@ -14,19 +14,20 @@ import {
   parseEditorialMcpBearerToken
 } from '../src/editorial-mcp-oauth-primitives.js';
 
-test('MCP OAuth exposes only the two read-only editorial scopes', () => {
+test('MCP OAuth exposes supported read scopes and a separate Layout companion control scope', () => {
   assert.deepEqual(EDITORIAL_MCP_SCOPES, [
-    'editorial:catalog:read', 'editorial:sync:read'
+    'editorial:catalog:read', 'editorial:sync:read', 'editorial:performance:read', 'editorial:layout:control'
   ]);
   assert.deepEqual(normalizeEditorialMcpScopes(
-    'editorial:sync:read editorial:catalog:read editorial:catalog:read'
-  ), ['editorial:catalog:read', 'editorial:sync:read']);
+    'editorial:sync:read editorial:catalog:read editorial:performance:read editorial:layout:control editorial:catalog:read'
+  ), ['editorial:catalog:read', 'editorial:layout:control', 'editorial:performance:read', 'editorial:sync:read']);
   assert.deepEqual(normalizeEditorialMcpScopes(
     'offline_access editorial:catalog:read'
   ), ['editorial:catalog:read', 'offline_access']);
   assert.deepEqual(normalizeEditorialMcpScopes(
-    'editorial:sync:read offline_access editorial:catalog:read'
-  ), ['editorial:catalog:read', 'editorial:sync:read', 'offline_access']);
+    'editorial:sync:read offline_access editorial:catalog:read editorial:performance:read editorial:layout:control'
+  ), ['editorial:catalog:read', 'editorial:layout:control', 'editorial:performance:read', 'editorial:sync:read', 'offline_access']);
+  assert.deepEqual(normalizeEditorialMcpScopes('editorial:layout:control'), ['editorial:layout:control']);
   assert.throws(() => normalizeEditorialMcpScopes('offline_access'));
   assert.throws(() => normalizeEditorialMcpScopes('publish edit'));
   assert.throws(() => normalizeEditorialMcpScopes(''));

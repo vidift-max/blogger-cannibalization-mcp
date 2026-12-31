@@ -1621,7 +1621,7 @@ async function loadGa4PageviewsForPeriod(userId, blogId, type, {
 }
 
 
-async function loadGa4Pageviews(userId, blogId, type, { force = false } = {}) {
+export async function loadGa4Pageviews(userId, blogId, type, { force = false } = {}) {
   const [recent, allTime] = await Promise.all([
     loadGa4PageviewsForPeriod(userId, blogId, type, {
       force, periodKey: 'last_28_days', startDate: '28daysAgo',

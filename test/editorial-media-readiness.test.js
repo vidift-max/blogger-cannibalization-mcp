@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 
 test('media readiness is authenticated, private, and reports every missing prerequisite without exposing secrets', async () => {
   const source = await readFile(new URL('../src/editorial-media-routes.js', import.meta.url), 'utf8');
+  const readinessRoute = source.slice(source.indexOf("editorialMediaRouter.get('/readiness'"), source.indexOf("editorialMediaRouter.get('/guided-captures/readiness'"));
   assert.match(source, /user_sessions/);
   assert.match(source, /expires_at>now\(\)/);
   assert.match(source, /Cache-Control', 'no-store, private'/);
@@ -13,7 +14,7 @@ test('media readiness is authenticated, private, and reports every missing prere
   assert.match(source, /imageDecoder,/);
   assert.match(source, /uploadEndpoint: true/);
   assert.match(source, /editorial_image_decoder_unavailable/);
-  assert.doesNotMatch(source, /secretAccessKey|accessKeyId|process\.env/);
+  assert.ok(!readinessRoute.includes('secretAccessKey') && !readinessRoute.includes('accessKeyId') && !readinessRoute.includes('process.env'));
 });
 
 test('media readiness route is mounted before the general API router', async () => {

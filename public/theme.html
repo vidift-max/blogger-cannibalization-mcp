@@ -34,6 +34,9 @@
 @media(max-width:640px){.theme-layout-map-grid{grid-template-columns:1fr}.theme-layout-zone[data-role]{grid-column:1/-1}}
 @media(max-width:640px){.wrap{padding:10px}.card{padding:15px}}
 #guidedCaptureFrame{position:fixed;inset:0;border:3px solid #f59e0b;box-sizing:border-box;z-index:10000;pointer-events:none}
+/* A câmera é um aplicativo nativo separado; nunca abrir o visor antigo dentro desta página. */
+#guidedCaptureFrame,#guidedLayoutCapture{display:none!important}
+#layoutCompanionLauncher[hidden]{display:none!important}
 #guidedLayoutCapture{position:fixed;left:14px;bottom:14px;z-index:10001;width:min(440px,calc(100vw - 28px));max-height:52vh;overflow:auto;background:transparent;border:0;border-radius:0;padding:0;margin:0;box-shadow:none;color:#202938}
 #guidedLayoutCapture h2,#guidedLayoutCapture h3,#guidedLayoutCapture p{margin:4px 0}
 #guidedLayoutCapture .guide-capture-progress{margin:4px 0}
@@ -66,6 +69,8 @@
 .layout-report-capture img{display:block;width:100%;height:auto;max-height:560px;object-fit:contain;border:1px solid #d0d5dd;border-radius:9px;background:#f8fafc}
 .layout-report-capture figcaption{font-size:12px;line-height:1.5;color:#667085;margin-top:6px}
 .layout-report-instructions{margin:14px 0 0;padding:14px;border-radius:9px;background:#f8fafc;font:inherit;line-height:1.65}
+.layout-report-recommendation{margin:8px 0;font-weight:600;line-height:1.6}
+.layout-report-reason{margin:8px 0;color:#475467;line-height:1.6}
 .layout-report-evidence-missing{padding:12px;border-left:4px solid #d97706;background:#fffaeb;color:#7a2e0e;line-height:1.5}
 .saved-capture-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:14px 0}
 .saved-capture-item{display:grid;grid-template-columns:112px minmax(0,1fr);gap:10px;align-items:start;border:1px solid #d0d5dd;border-radius:10px;padding:10px;min-width:0}
@@ -176,6 +181,24 @@
 <p id="themeFileStatus" class="status" role="status" aria-live="polite">Nenhum arquivo selecionado.</p>
 <div id="themeXmlVersionHistory" class="muted" aria-live="polite"></div>
 <p class="muted">A análise acontece em segundo plano. Você verá recomendações práticas, sem precisar abrir ou interpretar arquivos técnicos. Sua cópia original não será alterada.</p>
+<div id="layoutCompanionLauncher" class="step" hidden>
+  <div><strong>Etapa 2 — Aplicativo independente de câmera</strong>
+    <p class="muted">O XML mostra a estrutura técnica do tema, mas não revela toda a organização visual nem o conteúdo aberto dos Gadgets. O aplicativo independente permite navegar no Blogger enquanto captura cada área. Gadgets grandes podem exigir várias imagens. A próxima área só será liberada depois de uma validação visual real.</p>
+    <details class="installation-help">
+      <summary><strong>Como instalar com segurança no Android</strong></summary>
+      <ol>
+        <li>Baixe o instalador somente pelo botão oficial disponibilizado nesta plataforma quando a versão estiver publicada.</li>
+        <li>Se o Android avisar que o arquivo veio de fora da Google Play, confira se o download começou nesta plataforma e se o aplicativo está identificado como “Blogger SEO Inteligência — Câmera do Layout”.</li>
+        <li>Se o Android pedir autorização para instalar apps desconhecidos, permita somente para o navegador usado no download. Não desative o Play Protect nem a proteção geral do aparelho.</li>
+        <li>Se o nome do aplicativo, a origem ou a assinatura não corresponderem ao esperado, cancele a instalação.</li>
+        <li>Depois de instalar, volte aqui e toque em “Abrir aplicativo independente de câmera”.</li>
+      </ol>
+      <p class="muted">A assinatura digital ajuda a confirmar a integridade e a continuidade das atualizações; ela não elimina o aviso de instalação externa. A plataforma só deve oferecer o instalador depois de gerar e verificar o pacote oficial.</p>
+    </details>
+    <button id="layoutCompanionLaunch" class="button" type="button" data-open-companion disabled>Abrir aplicativo independente de câmera</button>
+    <p id="layoutCompanionStatus" class="status" role="status" aria-live="polite">Aguardando a análise do XML.</p>
+  </div>
+</div>
 </section>
 <div id="guidedCaptureFrame" hidden aria-hidden="true"></div>
 <section class="camera-window" id="guidedLayoutCapture" hidden role="dialog" aria-modal="true" aria-labelledby="guidedCaptureHeading">
@@ -206,6 +229,7 @@
       <label class="camera-mode-pending"><input type="radio" name="layout-capture-mode" value="automatic" disabled> Automático — abrir gadgets e capturar sem intervenção (aguardando extensão autorizada)</label>
     </fieldset>
     <div class="guide-capture-actions">
+      <span class="muted">A captura nesta janela foi desativada. Use o aplicativo independente na etapa do XML.</span>
       <button class="button secondary" type="button" data-capture-screen>Conectar captura da aba do Blogger</button>
       <button class="button secondary" type="button" data-upload-button>Enviar captura de tela</button>
       <input type="file" accept="image/png,image/jpeg,image/webp" data-upload-capture hidden>

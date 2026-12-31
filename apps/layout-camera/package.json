@@ -1,0 +1,19 @@
+{
+  "name": "blogger-layout-camera-companion",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.9.1",
+    "@tauri-apps/plugin-opener": "^2.7.3",
+    "@tauri-apps/plugin-deep-link": "^2.4.5"
+  },
+  "devDependencies": {
+    "vite": "^7.2.2"
+  }
+}

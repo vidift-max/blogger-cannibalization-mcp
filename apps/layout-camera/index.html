@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#10141c" />
+    <title>Blogger SEO Inteligência — Câmera do Layout</title>
+  </head>
+  <body>
+    <main id="app" class="app-shell">
+      <header class="topbar">
+        <div class="brand" data-tauri-drag-region><span class="brand-mark" data-tauri-drag-region>●</span><span data-tauri-drag-region>Câmera do Layout</span></div>
+        <nav class="window-controls" aria-label="Controles da janela">
+          <button id="minimize-app" class="icon-button" aria-label="Minimizar aplicativo" title="Minimizar">−</button>
+          <button id="maximize-app" class="icon-button" aria-label="Ampliar ou restaurar janela" title="Ampliar ou restaurar">□</button>
+          <button id="close-app" class="icon-button close-button" aria-label="Fechar aplicativo" title="Fechar">×</button>
+        </nav>
+      </header>
+
+      <section id="intro-screen" class="screen intro-screen">
+        <div class="intro-copy">
+          <p class="eyebrow">ETAPA 2 DE 3</p>
+          <h1>Vamos examinar o Layout visualmente</h1>
+          <p>O XML do tema mostra a estrutura técnica, mas não revela toda a organização visual nem o conteúdo aberto de cada Gadget. As capturas mostram essas áreas reais para preparar o resumo.</p>
+          <p>Você navegará no Blogger e abrirá cada área. Faça uma captura por vez; Gadgets grandes podem precisar de várias imagens. A próxima missão só será liberada depois de uma validação real.</p>
+          <p class="privacy-note">A análise visual automática local e gratuita ainda está sendo preparada. A análise paga por serviço externo permanece desligada. Depois da sua confirmação, as capturas podem ser enviadas à área privada da plataforma; sem um validador local disponível, nenhuma missão será aprovada automaticamente nem a próxima etapa será liberada.</p>
+          <button id="next-intro" class="primary-button">Próximo</button>
+        </div>
+      </section>
+
+      <section id="camera-screen" class="screen camera-screen" hidden>
+        <div class="permission-state" id="permission-state">
+          <h2>Autorize a captura da tela</h2>
+          <p>Escolha a janela do navegador que contém o Blogger, e não o monitor inteiro. Assim evitamos capturar a própria janela da câmera. A captura começa somente depois da sua autorização no sistema.</p>
+          <p id="camera-state-message" role="status" aria-live="polite">A sessão fica preservada quando você pausa ou fecha o aplicativo.</p>
+          <button id="open-camera" class="primary-button">Abrir câmera</button>
+          <button id="import-observation" class="secondary-button" type="button">Importar diagnóstico da extensão</button>
+          <input id="observation-file" type="file" accept="application/json,.json" hidden />
+          <p id="bridge-status" class="muted">A ponte local autenticada será iniciada quando a inspeção estiver ativa. O envio manual por arquivo permanece como alternativa.</p>
+          <section id="extension-pairing" class="extension-pairing" hidden aria-live="polite">
+            <p id="extension-pairing-message">Uma extensão solicitou conexão.</p>
+            <div class="pairing-actions">
+              <button id="approve-extension" class="primary-button" type="button">Autorizar esta extensão</button>
+              <button id="deny-extension" class="secondary-button" type="button">Recusar</button>
+            </div>
+          </section>
+          <p class="muted">Se a ponte local não estiver disponível, a extensão ainda pode salvar um JSON para importação manual.</p>
+        </div>
+        <div id="viewfinder" class="viewfinder" hidden>
+          <video id="screen-video" autoplay muted playsinline></video>
+          <div class="viewfinder-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          <div class="mission-prompt" id="mission-prompt">Etapa 1 — Capture o Layout inteiro, incluindo a parte superior e inferior.</div>
+          <div class="camera-toolbar">
+            <button id="zoom-out" class="tool-button" aria-label="Diminuir zoom">−</button>
+            <span id="zoom-level">100%</span>
+            <button id="zoom-in" class="tool-button" aria-label="Aumentar zoom">+</button>
+            <span class="toolbar-spacer"></span>
+            <span id="capture-count" class="capture-count">0 capturas</span>
+          </div>
+          <button id="shutter" class="shutter" aria-label="Fazer captura"></button>
+        </div>
+        <aside class="mission-footer" id="mission-footer" hidden>
+          <div class="mission-status" id="mission-status">Modo manual ativo. Faça as capturas necessárias.</div>
+          <div class="mission-actions">
+            <button id="open-blogger" class="secondary-button">Abrir Blogger</button>
+            <button id="pause-camera" class="secondary-button">Pausar captura</button>
+            <button id="confirm-area" class="secondary-button">Terminei as capturas desta área</button>
+            <button id="automatic-mode" class="secondary-button" disabled title="Disponível após testes reais de compatibilidade e automação">Automático (indisponível)</button>
+          </div>
+        </aside>
+      </section>
+      <canvas id="capture-canvas" hidden></canvas>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

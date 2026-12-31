@@ -60,7 +60,7 @@ function makeMissions(architecture) {
     const sections = groups.get(role) || [];
     if (sections.length) missions.push({ id: role, role, title: roleLabels[role], sections });
   }
-  return missions.slice(0, 30);
+  return missions;
 }
 
 function openDb() {
@@ -195,7 +195,7 @@ function textInstructions(mission, category, architecture) {
     lines.push('O arquivo do tema não lista Gadgets nesta área. Isso não prova que a área esteja vazia na tela publicada.');
   }
   if (mission.role === 'overview') {
-    lines.push('Capture a visão geral do Layout, incluindo o início e o final da página. Se a tela for longa, use até seis capturas complementares sem repetir o mesmo trecho.');
+    lines.push('Capture a visão geral do Layout, incluindo o início e o final da página. Se a tela for longa, use quantas capturas complementares forem necessárias, sem repetir o mesmo trecho; somente as cotas gerais de armazenamento da conta se aplicam.');
     lines.push('Depois da captura, abra cada área identificada nas missões seguintes e registre seus Gadgets.');
   } else {
     lines.push('No Blogger, abra Layout e localize a seção pelo nome/ID indicado. Capture a área inteira e os detalhes necessários para que os nomes dos Gadgets e suas opções fiquem legíveis.');
@@ -283,6 +283,9 @@ function init() {
   const missionInstruction = root.querySelector('[data-mission-instruction]');
   const count = root.querySelector('[data-capture-count]');
   const captureButton = root.querySelector('[data-capture-screen]');
+  const companionButton = document.querySelector('[data-open-companion]');
+  const companionLauncher = document.getElementById('layoutCompanionLauncher');
+  const companionStatus = document.getElementById('layoutCompanionStatus');
   const uploadInput = root.querySelector('[data-upload-capture]');
   const uploadButton = root.querySelector('[data-upload-button]');
   const confirmBox = root.querySelector('[data-mission-confirm]');
@@ -322,7 +325,10 @@ function init() {
     for (const url of reportImageUrls.splice(0)) URL.revokeObjectURL(url);
   };
 
-  const setStatus = message => { status.textContent = message; };
+  const setStatus = message => {
+    if (status) status.textContent = message;
+    if (companionStatus) companionStatus.textContent = message;
+  };
   const stopStream = () => {
     if (stream) stream.getTracks().forEach(track => track.stop());
     stream = null;
@@ -459,9 +465,13 @@ function init() {
     confirmButton.disabled = true;
     confirmButton.classList.remove('is-ready');
     renderPendingGallery(mission);
-    setStatus('Pronto para capturar. Revise também a lista visual do arquivo do tema antes de confirmar a missão.');
+    setStatus(pending.length
+      ? pending.length + ' captura(s) recuperada(s) desta missão. Confira as imagens e complete a conferência visual antes de confirmar.'
+      : 'Pronto para capturar. Revise também a lista visual do arquivo do tema antes de confirmar a missão.');
   };
   const loadArchitecture = async (xml, selectedBlogId) => {
+    if (companionLauncher) companionLauncher.hidden = true;
+    if (companionButton) companionButton.disabled = true;
     try {
       architecture = extractBloggerLayoutArchitecture(xml);
       if (!architecture.sections.length) throw new Error('O XML não contém seções Blogger reconhecíveis.');
@@ -475,7 +485,6 @@ function init() {
       pending = [];
       evidenceByMission = {};
       seenDigests = new Set();
-      let recoveredLocalProgress = false;
       const dbActiveRun = await (async () => {
         const db = await openDb();
         try {
@@ -497,18 +506,10 @@ function init() {
           status: 'active', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
         });
       }
-      let recoveredCentralProgress = false;
       try {
-        const [savedProgress, savedCaptures] = await Promise.all([
-          readCaptureProgress(blogId, captureRunId),
-          readApprovedCaptures(blogId, captureRunId)
-        ]);
+        // Ignore legacy manual progress: only the independent app's visual validator may approve a mission.
+        const savedCaptures = await readApprovedCaptures(blogId, captureRunId);
         for (const item of savedCaptures) if (item.digest) seenDigests.add(item.digest);
-        if (savedProgress?.architectureKey === architectureKey) {
-          missionIndex = Math.max(0, Math.min(missions.length, Number(savedProgress.nextIndex) || 0));
-          evidenceByMission = savedProgress.evidenceByMission && typeof savedProgress.evidenceByMission === 'object' ? savedProgress.evidenceByMission : {};
-          recoveredLocalProgress = missionIndex > 0;
-        }
         try {
           const readiness = await fetch('/api/editorial/media/guided-captures/readiness', { credentials: 'same-origin', cache: 'no-store' }).then(response => response.ok ? response.json() : null);
           if (readiness?.ready) {
@@ -526,8 +527,6 @@ function init() {
                 '&captureRunId=' + encodeURIComponent(serverCaptureRunId), { credentials: 'same-origin', cache: 'no-store' })
                 .then(response => response.ok ? response.json() : null);
               if (remote?.mode === 'central_private') {
-                const matching = (remote.progress || []).filter(item => item.architecture_fingerprint === architectureKey);
-                const progressByMission = new Map(matching.map(item => [item.mission_id, item]));
                 const knownRemoteIds = new Set(savedCaptures.map(item => item.remoteCaptureId).filter(Boolean));
                 const knownDigests = new Set(savedCaptures.map(item => item.digest).filter(Boolean));
                 for (const capture of remote.captures || []) {
@@ -539,7 +538,6 @@ function init() {
                       '/content?captureRunId=' + encodeURIComponent(serverCaptureRunId), { credentials: 'same-origin', cache: 'no-store' });
                     if (!imageResponse.ok) throw new Error('central_capture_content_unavailable');
                     const blob = await imageResponse.blob();
-                    const missionProgress = progressByMission.get(capture.mission_id);
                     await persistCapture({
                       id: 'central-import:' + capture.id,
                       remoteCaptureId: capture.id,
@@ -558,8 +556,8 @@ function init() {
                       capturedAt: capture.created_at,
                       blob,
                       architectureFingerprint: architectureKey,
-                      evidence: missionProgress?.evidence || {},
-                      missionNextIndex: Number(missionProgress?.next_index) || 0,
+                      evidence: {},
+                      missionNextIndex: 0,
                       centralImported: true
                     });
                     knownRemoteIds.add(capture.id);
@@ -567,11 +565,6 @@ function init() {
                   } catch {
                     centralImagesUnavailable = true;
                   }
-                }
-                if (matching.length) {
-                  missionIndex = Math.max(missionIndex, ...matching.map(item => Number(item.next_index) || 0));
-                  for (const item of matching) evidenceByMission[item.mission_id] = item.evidence || {};
-                  recoveredCentralProgress = matching.some(item => Number(item.next_index) > 0);
                 }
               }
             }
@@ -582,37 +575,48 @@ function init() {
       } catch {
         reportStatus.textContent = 'Não foi possível recuperar o progresso local. As missões começarão do início; as capturas aprovadas continuam na galeria.';
       }
+      if (missionIndex < missions.length) {
+        try {
+          const currentMissionId = missions[missionIndex].id;
+          const recovered = await readApprovedCaptures(blogId, captureRunId);
+          pending = recovered
+            .filter(item => item.missionId === currentMissionId &&
+              item.architectureFingerprint === architectureKey && item.blob instanceof Blob)
+            .sort((a, b) => Number(a.order) - Number(b.order))
+            .map(item => ({ ...item, order: Number(item.order) || 1, url: URL.createObjectURL(item.blob) }));
+          count.textContent = String(pending.length);
+        } catch {
+          pending = [];
+          centralImagesUnavailable = true;
+        }
+      }
       reportBuilt = false;
       clearReportImageUrls();
       report.hidden = true;
       if (exportReportButton) exportReportButton.hidden = true;
       writtenReport.replaceChildren();
       reportStatus.textContent = '';
-      if (xmlWindow) xmlWindow.hidden = true;
-      root.hidden = false;
-      frame.hidden = false;
+      // A plataforma prepara as missões, mas a captura acontece somente no app independente.
+      // Não mostrar o modal antigo, não iniciar captura embutida e não fabricar um Resumo.
+      root.hidden = true;
+      frame.hidden = true;
+      if (xmlWindow) xmlWindow.hidden = false;
       if (report) report.hidden = true;
-      document.body.style.overflow = 'hidden';
-      if (missionIndex < missions.length) {
-        renderMission();
-      } else {
-        finishMissions();
-      }
-      if (missionIndex < missions.length) {
-        const recoveryNote = missionIndex > 0
-          ? recoveredCentralProgress
-            ? ' Progresso recuperado da galeria central privada' + (recoveredLocalProgress ? ' e deste navegador' : '') + ': ' + missionIndex + ' de ' + missions.length + ' missões já confirmadas.'
-            : ' Progresso recuperado deste navegador: ' + missionIndex + ' de ' + missions.length + ' missões já confirmadas.'
-          : '';
-        reportStatus.textContent = 'Arquivo do tema analisado: ' + architecture.totalSections + ' seções e ' + architecture.totalWidgets + ' Gadgets. Missões preparadas.' + recoveryNote;
-      }
+      document.body.style.overflow = '';
+      if (companionLauncher) companionLauncher.hidden = false;
+      if (companionButton) companionButton.disabled = false;
+      setStatus('Arquivo do tema analisado: ' + architecture.totalSections + ' seções e ' + architecture.totalWidgets + ' Gadgets. Abra o aplicativo independente para iniciar as capturas.');
+      reportStatus.textContent = 'Arquivo do tema analisado: ' + architecture.totalSections + ' seções e ' + architecture.totalWidgets + ' Gadgets. As missões aguardam validação visual do aplicativo independente.';
       document.getElementById('detectEditorialCategory')?.click();
     } catch (error) {
       root.hidden = true;
       frame.hidden = true;
       if (xmlWindow) xmlWindow.hidden = false;
       document.body.style.overflow = '';
-      reportStatus.textContent = 'A captura guiada não foi liberada: ' + error.message;
+      if (companionLauncher) companionLauncher.hidden = true;
+      if (companionButton) companionButton.disabled = true;
+      setStatus('A análise do XML não liberou o aplicativo: ' + error.message);
+      reportStatus.textContent = 'A análise do arquivo do tema não liberou o aplicativo: ' + error.message;
     }
   };
   const addImage = async rawBlob => {
@@ -694,56 +698,9 @@ function init() {
     await addImage(blob);
   };
   const confirmMission = async () => {
-    if (!confirmBox.checked) return;
-    const missionForReview = missions[missionIndex];
-    const expectedForReview = visualEvidenceItemsForMission(missionForReview);
-    const reviewComplete = expectedForReview.length
-      ? isVisualEvidenceComplete(missionForReview, evidenceByMission[missionForReview.id] || {})
-      : Boolean(visualEvidence?.querySelector('[data-empty-area-review]')?.checked);
-    if (!reviewComplete) { setStatus('Antes de confirmar, marque o resultado visual de cada seção ou Gadget listado.'); return; }
-    if (!pending.length) { setStatus('Faça pelo menos uma captura antes de confirmar esta missão.'); return; }
-    confirmButton.disabled = true;
-    confirmButton.textContent = 'Verificando capturas…';
-    try {
-      const mission = missions[missionIndex];
-      const missionEvidence = evidenceByMission[mission.id] || {};
-      for (const item of pending) {
-        await persistCapture({
-          ...item,
-          url: undefined,
-          architectureFingerprint: architectureKey,
-          captureRunId,
-          evidence: missionEvidence,
-          missionNextIndex: missionIndex + 1
-        });
-        seenDigests.add(item.digest);
-      }
-      const completedMissionIds = missions.slice(0, missionIndex + 1).map(item => item.id);
-      await persistCapture({
-        id: 'progress:' + blogId + ':' + captureRunId,
-        kind: 'progress',
-        blogId,
-        captureRunId,
-        architectureKey,
-        completedMissionIds,
-        evidenceByMission,
-        nextIndex: missionIndex + 1,
-        updatedAt: new Date().toISOString()
-      });
-      missionSuccess.hidden = false;
-      missionSuccess.textContent = '✓ Missão cumprida: ' + mission.title + '.';
-      setStatus('Capturas registradas. Resolução, formato, tamanho e duplicatas foram verificados. A cobertura visual completa ainda depende da conferência do conteúdo da imagem.');
-      pending.forEach(item => URL.revokeObjectURL(item.url));
-      pending = [];
-      missionIndex++;
-      confirmButton.textContent = 'Confirmar missão';
-      if (missionIndex < missions.length) renderMission();
-      else finishMissions();
-    } catch (error) {
-      confirmButton.disabled = false;
-      confirmButton.textContent = 'Confirmar missão';
-      setStatus('Não foi possível guardar as capturas: ' + error.message + '. Elas continuam nesta etapa; tente confirmar novamente.');
-    }
+    // The in-page camera is intentionally retired. A user confirmation here must never
+    // approve a mission, save progress as complete, or release another mission.
+    setStatus('A captura nesta página foi desativada. Use o aplicativo independente de câmera na etapa do tema.');
   };
   const finishMissions = async () => {
     stopStream();
@@ -899,6 +856,363 @@ function init() {
     report.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  const importLatestCentralCaptures = async () => {
+    if (!serverCaptureRunId) throw new Error('A rodada privada ainda não foi criada.');
+    const remoteResponse = await fetch('/api/editorial/media/guided-captures?blogId=' +
+      encodeURIComponent(blogId) + '&captureRunId=' + encodeURIComponent(serverCaptureRunId), {
+      credentials: 'same-origin', cache: 'no-store'
+    });
+    if (!remoteResponse.ok) throw new Error('Não foi possível consultar a galeria privada.');
+    const remote = await remoteResponse.json();
+    if (remote?.mode !== 'central_private') throw new Error('A galeria privada não devolveu as capturas desta inspeção.');
+    const local = await readApprovedCaptures(blogId, captureRunId);
+    const knownIds = new Set(local.map(item => item.remoteCaptureId).filter(Boolean));
+    const knownDigests = new Set(local.map(item => item.digest).filter(Boolean));
+    for (const capture of remote.captures || []) {
+      if (capture.capture_run_id !== serverCaptureRunId ||
+          capture.architecture_fingerprint !== architectureKey ||
+          knownIds.has(capture.id) || knownDigests.has(capture.sha256)) continue;
+      const imageResponse = await fetch('/api/editorial/media/guided-captures/' +
+        encodeURIComponent(capture.id) + '/content?captureRunId=' + encodeURIComponent(serverCaptureRunId), {
+        credentials: 'same-origin', cache: 'no-store'
+      });
+      if (!imageResponse.ok) throw new Error('Uma captura aprovada não pôde ser recuperada da galeria privada.');
+      const blob = await imageResponse.blob();
+      await persistCapture({
+        id: 'central-import:' + capture.id,
+        remoteCaptureId: capture.id,
+        kind: 'capture',
+        blogId,
+        captureRunId,
+        serverCaptureRunId,
+        missionId: capture.mission_id,
+        missionTitle: capture.mission_title,
+        order: Number(capture.capture_order),
+        digest: capture.sha256,
+        width: capture.width,
+        height: capture.height,
+        mimeType: capture.mime_type,
+        size: capture.byte_size,
+        capturedAt: capture.created_at,
+        blob,
+        architectureFingerprint: architectureKey,
+        evidence: {},
+        missionNextIndex: 0,
+        centralImported: true
+      });
+      knownIds.add(capture.id);
+      knownDigests.add(capture.sha256);
+    }
+    return readApprovedCaptures(blogId, captureRunId);
+  };
+
+  const finishValidatedMissions = async validations => {
+    stopStream();
+    root.hidden = true;
+    frame.hidden = true;
+    document.body.style.overflow = '';
+    if (xmlWindow) xmlWindow.hidden = true;
+    if (report) report.hidden = false;
+    reportHeading.textContent = 'Resumo do Layout — ' + (categorySelect?.value || 'categoria a confirmar');
+    writtenReport.replaceChildren();
+    clearReportImageUrls();
+    const notice = document.createElement('p');
+    notice.className = 'notice';
+    notice.textContent = 'Todas as áreas passaram pela validação visual. O resumo mostra somente os pontos que merecem atenção. Nenhuma alteração foi feita no Blogger; cada recomendação depende da sua decisão.';
+    writtenReport.append(notice);
+    const approvedCaptures = await readApprovedCaptures(blogId, captureRunId);
+    const reportCaptures = approvedCaptures
+      .filter(item => item.captureRunId === captureRunId &&
+        item.architectureFingerprint === architectureKey && item.missionId && item.blob instanceof Blob)
+      .sort((a, b) => String(a.missionId).localeCompare(String(b.missionId)) || Number(a.order) - Number(b.order));
+    if (exportReportButton) exportReportButton.hidden = reportCaptures.length === 0;
+    const validationByMission = new Map(validations.map(item => [item.mission_id, item.result || {}]));
+    const actionLabels = {
+      keep: 'Manter',
+      enable: 'Ativar',
+      disable: 'Desativar',
+      install: 'Instalar',
+      uninstall: 'Desinstalar',
+      move: 'Mover',
+      reorder: 'Reorganizar',
+      inspect: 'Inspecionar antes de decidir',
+      none: 'Nenhuma alteração'
+    };
+    const severityLabels = { high: 'Prioridade alta', medium: 'Prioridade média', low: 'Prioridade baixa' };
+    let displayedFindings = 0;
+    let displayedImages = 0;
+    for (const mission of missions) {
+      const validation = validationByMission.get(mission.id);
+      const findings = Array.isArray(validation?.findings) ? validation.findings : [];
+      if (!findings.length) continue;
+      const card = document.createElement('article');
+      card.className = 'layout-report-mission';
+      const heading = document.createElement('h4');
+      heading.textContent = mission.title;
+      card.append(heading);
+      const captures = reportCaptures.filter(item => item.missionId === mission.id);
+      for (const finding of findings) {
+        displayedFindings++;
+        const focus = document.createElement('section');
+        focus.className = 'layout-report-focus';
+        const title = document.createElement('h5');
+        title.textContent = finding.title || 'Ponto para revisar';
+        focus.append(title);
+        const severity = document.createElement('p');
+        severity.className = 'muted';
+        severity.textContent = severityLabels[finding.severity] || 'Revisar';
+        focus.append(severity);
+        const evidenceIndices = Array.isArray(finding.evidenceIndices) ? finding.evidenceIndices : [];
+        for (const index of evidenceIndices) {
+          const item = captures.find(capture => Number(capture.order) === Number(index));
+          if (!item) continue;
+          const figure = document.createElement('figure');
+          figure.className = 'layout-report-capture';
+          const image = document.createElement('img');
+          const url = URL.createObjectURL(item.blob);
+          reportImageUrls.push(url);
+          image.src = url;
+          image.alt = 'Evidência visual ' + index + ' da missão ' + mission.title;
+          image.loading = 'lazy';
+          image.decoding = 'async';
+          const caption = document.createElement('figcaption');
+          caption.textContent = 'Evidência ' + index + ' · ' + (item.width || '?') + ' × ' + (item.height || '?');
+          figure.append(image, caption);
+          focus.append(figure);
+          displayedImages++;
+        }
+        const action = document.createElement('p');
+        action.className = 'layout-report-recommendation';
+        action.textContent = 'Ação sugerida: ' + (actionLabels[finding.action] || 'Inspecionar antes de decidir');
+        const recommendation = document.createElement('p');
+        recommendation.className = 'layout-report-recommendation';
+        recommendation.textContent = 'O que fazer: ' + String(finding.recommendation || '');
+        const reason = document.createElement('p');
+        reason.className = 'layout-report-reason';
+        reason.textContent = 'Por quê: ' + String(finding.reason || '');
+        focus.append(action, recommendation, reason);
+        card.append(focus);
+      }
+      writtenReport.append(card);
+    }
+    if (!displayedFindings) {
+      const clear = document.createElement('p');
+      clear.className = 'notice';
+      clear.textContent = 'A validação não identificou problemas visuais comprovados que exijam intervenção nas áreas capturadas.';
+      writtenReport.append(clear);
+    }
+    report.hidden = false;
+    reportBuilt = true;
+    reportStatus.textContent = displayedFindings
+      ? displayedFindings + ' ponto(s) para atenção, com ' + displayedImages + ' imagem(ns) de evidência.'
+      : 'Nenhum ponto de atenção comprovado nas capturas. ' + displayedImages + ' imagem(ns) foram preservadas na galeria.';
+    try {
+      const reportText = [
+        reportHeading.textContent || 'Resumo do Layout',
+        reportStatus.textContent || '',
+        writtenReport.innerText || writtenReport.textContent || ''
+      ].filter(Boolean).join('\n\n');
+      await persistCapture({
+        id: 'report:' + blogId + ':' + captureRunId,
+        kind: 'report',
+        blogId,
+        captureRunId,
+        architectureFingerprint: architectureKey,
+        reportTitle: reportHeading.textContent || 'Resumo do Layout',
+        reportText,
+        updatedAt: new Date().toISOString()
+      });
+      await persistCapture({
+        id: 'active-run:' + blogId, kind: 'active-run', blogId, captureRunId,
+        architectureKey, status: 'completed', updatedAt: new Date().toISOString()
+      });
+    } catch {
+      reportStatus.textContent += ' O resumo não pôde ser salvo localmente; baixe o pacote antes de fechar a página.';
+    }
+    report.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  let validationPollTimer = null;
+  let validationPollBusy = false;
+  const startValidationPolling = () => {
+    if (validationPollTimer) clearInterval(validationPollTimer);
+    validationPollTimer = setInterval(async () => {
+      if (validationPollBusy || reportBuilt || !serverCaptureRunId) return;
+      validationPollBusy = true;
+      try {
+        const response = await fetch('/api/editorial/media/guided-captures/validation-status?blogId=' +
+          encodeURIComponent(blogId) + '&captureRunId=' + encodeURIComponent(serverCaptureRunId), {
+          credentials: 'same-origin', cache: 'no-store'
+        });
+        if (!response.ok) return;
+        const status = await response.json();
+        if (status.status !== 'completed' || status.completed !== true) return;
+        const byMission = new Map((status.validations || []).map(item => [item.mission_id, item.result || {}]));
+        const allApproved = missions.every(mission => {
+          const result = byMission.get(mission.id);
+          return result?.passed === true && result.coverageComplete === true && result.readable === true;
+        });
+        if (!allApproved) return;
+        const allCaptures = await importLatestCentralCaptures();
+        const allMissionImagesPresent = missions.every(mission =>
+          allCaptures.some(item => item.missionId === mission.id && item.blob instanceof Blob));
+        if (!allMissionImagesPresent) {
+          setStatus('A validação terminou, mas uma ou mais imagens ainda não puderam ser recuperadas. A plataforma tentará novamente.');
+          return;
+        }
+        await finishValidatedMissions(status.validations || []);
+        if (validationPollTimer) clearInterval(validationPollTimer);
+        validationPollTimer = null;
+      } catch (error) {
+        setStatus('A câmera terminou, mas a plataforma ainda está recuperando o resumo: ' + (error?.message || 'aguarde um instante') + '.');
+      } finally {
+        validationPollBusy = false;
+      }
+    }, 2500);
+  };
+
+  let remoteControlPanel = null;
+  let remoteControlState = 'running';
+  const showRemoteControlPanel = () => {
+    if (remoteControlPanel || !serverCaptureRunId) return;
+    const host = companionLauncher || companionStatus?.parentElement || companionButton?.parentElement;
+    if (!host) return;
+    remoteControlPanel = document.createElement('div');
+    remoteControlPanel.className = 'layout-companion-remote-controls';
+    remoteControlPanel.setAttribute('role', 'group');
+    remoteControlPanel.setAttribute('aria-label', 'Controle remoto do aplicativo de captura');
+    remoteControlPanel.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;';
+    const actions = [
+      ['pause', 'Pausar agente'],
+      ['resume', 'Retomar agente'],
+      ['stop', 'Parar agente']
+    ];
+    for (const [action, label] of actions) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = label;
+      button.dataset.remoteAction = action;
+      button.addEventListener('click', async () => {
+        const csrfCookie = document.cookie.split('; ').find(value => value.startsWith('csrf='));
+        const csrf = csrfCookie ? decodeURIComponent(csrfCookie.slice(5)) : '';
+        if (!csrf) { setStatus('Sessão segura indisponível. Atualize a página e entre novamente.'); return; }
+        for (const item of remoteControlPanel.querySelectorAll('button')) item.disabled = true;
+        try {
+          const response = await fetch('/api/editorial/media/guided-captures/companion-control', {
+            method: 'POST',
+            credentials: 'same-origin',
+            cache: 'no-store',
+            headers: { 'content-type': 'application/json', 'x-csrf-token': csrf },
+            body: JSON.stringify({ blogId, captureRunId: serverCaptureRunId, action })
+          });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok || !result.ok) throw new Error(result.error || 'controle_remoto_recusado');
+          remoteControlState = result.state;
+          const stopped = remoteControlState === 'stopped';
+          remoteControlPanel.querySelector('[data-remote-action="pause"]').disabled = stopped || remoteControlState === 'paused';
+          remoteControlPanel.querySelector('[data-remote-action="resume"]').disabled = stopped || remoteControlState === 'running';
+          remoteControlPanel.querySelector('[data-remote-action="stop"]').disabled = stopped;
+          setStatus(action === 'pause'
+            ? 'PAUSAR enviado e confirmado pelo servidor. O aplicativo interromperá a captura na próxima consulta.'
+            : action === 'resume'
+              ? 'RETOMAR confirmado. O aplicativo pedirá nova autorização para voltar a capturar.'
+              : 'PARAR confirmado. A autorização de captura será bloqueada; a sessão local será preservada.');
+        } catch (error) {
+          setStatus('Não foi possível aplicar o controle remoto: ' + (error?.message || 'erro desconhecido'));
+          for (const item of remoteControlPanel.querySelectorAll('button')) item.disabled = false;
+        }
+      });
+      remoteControlPanel.append(button);
+    }
+    host.append(remoteControlPanel);
+    remoteControlPanel.querySelector('[data-remote-action="pause"]').disabled = remoteControlState === 'paused';
+    remoteControlPanel.querySelector('[data-remote-action="resume"]').disabled = remoteControlState === 'running';
+  };
+
+  companionButton?.addEventListener('click', async () => {
+    if (!blogId || !architectureKey || !captureRunId || !missions.length) {
+      setStatus('Primeiro carregue e valide o XML do tema para preparar as missões reais.');
+      return;
+    }
+    companionButton.disabled = true;
+    try {
+      const csrfCookie = document.cookie.split('; ').find(value => value.startsWith('csrf='));
+      const csrf = csrfCookie ? decodeURIComponent(csrfCookie.slice(5)) : '';
+      if (!csrf) throw new Error('A sessão segura da plataforma não foi encontrada. Atualize a página e entre novamente.');
+      const readinessResponse = await fetch('/api/editorial/media/guided-captures/readiness', {
+        credentials: 'same-origin',
+        cache: 'no-store'
+      });
+      const readiness = await readinessResponse.json().catch(() => ({}));
+      if (!readinessResponse.ok || !readiness.ready) {
+        throw new Error('A galeria privada ainda não está pronta. Pendências: ' + (readiness.blockers || ['verificação de prontidão indisponível']).join(', ') + '. As capturas locais continuam disponíveis.');
+      }
+      if (!serverCaptureRunId) {
+        const startResponse = await fetch('/api/editorial/media/guided-captures/runs', {
+          method: 'POST',
+          credentials: 'same-origin',
+          cache: 'no-store',
+          headers: { 'content-type': 'application/json', 'x-csrf-token': csrf },
+          body: JSON.stringify({ blogId, architectureFingerprint: architectureKey, sourceCaptureRunId: captureRunId })
+        });
+        const startResult = await startResponse.json().catch(() => ({}));
+        if (!startResponse.ok || !startResult.run?.id || startResult.run.status !== 'active') {
+          throw new Error('Não foi possível preparar a rodada privada no servidor (' + (startResult.error || startResponse.status) + ').');
+        }
+        serverCaptureRunId = startResult.run.id;
+      }
+      const missionPayload = missions.map(mission => ({
+        id: mission.id,
+        title: mission.title,
+        instruction: textInstructions(mission, categorySelect?.value || '', architecture).join(' ')
+      }));
+      const codeResponse = await fetch('/api/editorial/media/guided-captures/companion-code', {
+        method: 'POST',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { 'content-type': 'application/json', 'x-csrf-token': csrf },
+        body: JSON.stringify({ blogId, captureRunId: serverCaptureRunId, architectureFingerprint: architectureKey, missions: missionPayload })
+      });
+      const codeResult = await codeResponse.json().catch(() => ({}));
+      if (!codeResponse.ok || !codeResult.handoffCode) {
+        const reason = codeResult.error === 'guided_capture_companion_migration_pending'
+          ? 'A migração segura 043 ainda precisa ser aplicada pelo administrador.'
+          : 'Não foi possível emitir o código descartável (' + (codeResult.error || codeResponse.status) + ').';
+        throw new Error(reason);
+      }
+      const payload = {
+        version: 2,
+        sessionId: captureRunId,
+        serverCaptureRunId,
+        blogId,
+        architectureFingerprint: architectureKey,
+        handoffCode: codeResult.handoffCode
+      };
+    const bytes = new TextEncoder().encode(JSON.stringify(payload));
+    let binary = '';
+    for (const byte of bytes) binary += String.fromCharCode(byte);
+    const encoded = btoa(binary).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
+    if (encoded.length > 16000) {
+      setStatus('O pacote de missões ficou maior que o limite seguro do link. Reduza os detalhes do XML e tente novamente.');
+      return;
+    }
+      const deepLink = 'blogger-layout-camera://start?payload=' + encoded;
+      const link = document.createElement('a');
+      link.href = deepLink;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      document.body.append(link);
+      link.click();
+      link.remove();
+      startValidationPolling();
+      showRemoteControlPanel();
+      setStatus('Código de conexão enviado ao aplicativo. Ele expira em 2 minutos e só pode ser usado uma vez; a autorização fica protegida dentro do aplicativo.');
+    } catch (error) {
+      setStatus(error?.message || 'Não foi possível abrir o aplicativo independente.');
+    } finally {
+      companionButton.disabled = false;
+    }
+  });
   exportReportButton?.addEventListener('click', () => {
     window.dispatchEvent(new CustomEvent('guided-capture:export-current-run', {
       detail: { blogId, captureRunId, button: exportReportButton, status: reportStatus }
