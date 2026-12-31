@@ -110,6 +110,72 @@ export function createAdsenseObservatoryRouter({
   const authForUser = userId => authForAdsenseUser({userId,query,oauthClient,encryptSecret,decryptSecret});
 
 
+  router.get('/adsense/assistance-consent',currentUser,async(req,res,next)=>{
+    try {
+      const selected=await query(
+        `SELECT b.id::text AS id,b.name,b.url
+         FROM editorial_selected_blogs selected
+         JOIN blogs b ON b.id=selected.blog_id AND b.user_id=selected.user_id
+         WHERE selected.user_id=$1 LIMIT 1`,
+        [req.user.id]
+      );
+      if(!selected.rowCount)return res.json({blog:null,enabled:false});
+      const blog=selected.rows[0];
+      const consent=await query(
+        `SELECT 1 FROM editorial_adsense_assistance_consents
+         WHERE user_id=$1 AND blog_id=$2 AND revoked_at IS NULL LIMIT 1`,
+        [req.user.id,blog.id]
+      );
+      res.setHeader('Cache-Control','no-store, private');
+      return res.json({blog,enabled:consent.rowCount===1});
+    } catch(error) {
+      if(error?.code==='42P01'||error?.code==='42703')
+        return res.status(503).json({available:false,reason:'adsense_observatory_schema_pending'});
+      return next(error);
+    }
+  });
+
+  router.post('/adsense/assistance-consent',currentUser,requireCsrf,async(req,res,next)=>{
+    if(typeof req.body?.enabled!=='boolean')
+      return res.status(400).json({saved:false,reason:'boolean_enabled_required'});
+    try {
+      const selected=await query(
+        `SELECT b.id::text AS id,b.name,b.url
+         FROM editorial_selected_blogs selected
+         JOIN blogs b ON b.id=selected.blog_id AND b.user_id=selected.user_id
+         WHERE selected.user_id=$1 LIMIT 1`,
+        [req.user.id]
+      );
+      if(!selected.rowCount)
+        return res.status(409).json({saved:false,reason:'selected_blog_required'});
+      const blog=selected.rows[0];
+      if(req.body.enabled) {
+        await query(
+          `INSERT INTO editorial_adsense_assistance_consents
+           (user_id,blog_id,consent_version,granted_at,revoked_at,updated_at)
+           VALUES($1,$2,'adsense-assistance-v1',now(),NULL,now())
+           ON CONFLICT(user_id,blog_id) DO UPDATE SET
+             consent_version=EXCLUDED.consent_version,granted_at=now(),
+             revoked_at=NULL,updated_at=now()`,
+          [req.user.id,blog.id]
+        );
+      } else {
+        await query(
+          `UPDATE editorial_adsense_assistance_consents
+           SET revoked_at=COALESCE(revoked_at,now()),updated_at=now()
+           WHERE user_id=$1 AND blog_id=$2`,
+          [req.user.id,blog.id]
+        );
+      }
+      res.setHeader('Cache-Control','no-store, private');
+      return res.json({saved:true,enabled:req.body.enabled,blog_name:blog.name,blog_id:blog.id});
+    } catch(error) {
+      if(error?.code==='42P01'||error?.code==='42703')
+        return res.status(503).json({saved:false,reason:'adsense_observatory_schema_pending'});
+      return next(error);
+    }
+  });
+
   router.post('/integrations/google/adsense/authorize', currentUser, requireCsrf, async (req,res,next) => {
     try {
       const consent = await query(
