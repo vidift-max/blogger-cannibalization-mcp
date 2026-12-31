@@ -8,6 +8,7 @@ import {
   validateEditorialMcpPkceChallenge,
   verifyEditorialMcpPkce,
   isExactRegisteredRedirectUri,
+  isAllowedEditorialMcpRedirectUri,
   isExpectedEditorialMcpResource,
   createEditorialMcpOpaqueToken,
   hashEditorialMcpToken,
@@ -73,4 +74,16 @@ test('opaque tokens have high entropy and only their hash is suitable for storag
 test('authorization code and access token TTLs stay deliberately short', () => {
   assert.equal(EDITORIAL_MCP_AUTHORIZATION_CODE_TTL_SECONDS, 300);
   assert.equal(EDITORIAL_MCP_ACCESS_TOKEN_TTL_SECONDS, 600);
+});
+
+
+test('OAuth callback allowlist accepts only exact ChatGPT and Claude MCP callback routes', () => {
+  assert.equal(isAllowedEditorialMcpRedirectUri('https://chatgpt.com/connector_platform_oauth_redirect'), true);
+  assert.equal(isAllowedEditorialMcpRedirectUri('https://chatgpt.com/connector/oauth/abc_123'), true);
+  assert.equal(isAllowedEditorialMcpRedirectUri('https://claude.ai/api/mcp/auth_callback'), true);
+  assert.equal(isAllowedEditorialMcpRedirectUri('https://claude.ai/api/mcp/auth_callback/extra'), false);
+  assert.equal(isAllowedEditorialMcpRedirectUri('https://evil.example/api/mcp/auth_callback'), false);
+  assert.equal(isAllowedEditorialMcpRedirectUri('https://claude.ai.evil.example/api/mcp/auth_callback'), false);
+  assert.equal(isAllowedEditorialMcpRedirectUri('https://claude.ai/api/mcp/auth_callback?next=https://evil.example'), false);
+  assert.equal(isAllowedEditorialMcpRedirectUri('http://claude.ai/api/mcp/auth_callback'), false);
 });
