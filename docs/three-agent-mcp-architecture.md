@@ -249,3 +249,14 @@ Critérios de aceite antes de anunciar a capacidade como funcional:
 - A inteligência editorial só recebe descobertas aprovadas e rotuladas; nenhuma métrica isolada, inclusive contagem de artigos, é apresentada como garantia de aprovação AdSense.
 
 Esta frente amplia o Agente da Plataforma e alimenta o Agente de Criação. **Não cria um quarto agente nem um MCP separado.** O MCP principal expõe o domínio de pesquisa externa com permissões específicas.
+
+
+## Atualização incremental — acompanhamento de pesquisas externas
+
+- O MCP passou a expor `list_my_external_ai_research_questions` e `list_my_external_ai_monetization_submissions` com escopo `platform:external-ai-research:read`.
+- As consultas usam simultaneamente o usuário e o blog derivados do grant OAuth; o cliente não envia IDs de usuário/blog para selecionar dados.
+- O usuário pode acompanhar o status de suas perguntas e envios, inclusive `pending_review`, `approved`, `rejected` e `withdrawn`, sem consultar dados de outros tenants.
+- A tela de consentimento agora descreve separadamente o que a permissão de leitura permite e o que a permissão de envio permite.
+- A validação do campo `event_date` no schema MCP foi corrigida para aceitar datas ISO válidas e rejeitar formatos incorretos; teste estático impede regressão.
+- Exportação tenant-scoped cobre tanto perguntas quanto casos submetidos pelo próprio usuário.
+- A validação de URLs continua apenas como proveniência: não há resolução DNS, fetch, crawling ou acesso automático às páginas. Antes de qualquer coletor futuro, será necessária proteção de DNS, endereços de destino e redirecionamentos.
