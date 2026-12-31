@@ -243,12 +243,14 @@ test('includes safe nested layout plan and honest renderer limits in Claude brie
     brief: { relevant_documents: [], cannibalization_findings: [], occupied_topics: [] }
   });
   assert.equal(pkg.architecture_reference.layout_plan.length, 3);
-  assert.ok(pkg.architecture_reference.renderer_limits.includes('does_not_recreate_non_container_template_elements_or_interactions'));
+  assert.ok(pkg.architecture_reference.renderer_limits.includes('does_not_execute_untrusted_template_scripts'));
+  assert.ok(pkg.architecture_reference.renderer_limits.includes('only_supports_allowlisted_reusable_component_engines'));
   assert.match(pkg.prompt_for_claude, /layout_plan/);
-  assert.match(pkg.prompt_for_claude, /reconstrói contêineres aninhados div\/main\/section\/aside/i);
+  assert.match(pkg.prompt_for_claude, /section_id e position/);
   assert.match(pkg.prompt_for_claude, /has_image_preload/);
   assert.match(pkg.prompt_for_claude, /has_carousel/);
-  assert.match(pkg.prompt_for_claude, /não invente esse componente/i);
+  assert.match(pkg.prompt_for_claude, /has_timeline/);
+  assert.match(pkg.prompt_for_claude, /não improvisar código/i);
 });
 
 
