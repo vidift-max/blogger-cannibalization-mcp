@@ -6,6 +6,8 @@ test('editorial creation uses one visible page at a time with ordered stages', a
   const html = await readFile(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
   const wizard = await readFile(new URL('../public/editorial-create-wizard.js', import.meta.url), 'utf8');
   assert.match(html, /editorial-create-wizard\.js/);
+  assert.match(html, /id="contentType" type="hidden"/);
+  assert.doesNotMatch(html, /<select id="contentType"/);
   for (const id of ['htmlArchitectureLibrary','researchSetupPanel','chatgptPromptPanel','editorialMediaPanel','briefPanel','claudeProductionPanel','previewPanel','draftLibraryPanel']) {
     assert.match(html, new RegExp('id="' + id + '"'));
   }
