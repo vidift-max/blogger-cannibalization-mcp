@@ -7,7 +7,8 @@ export const EDITORIAL_MCP_SCOPES = Object.freeze([
   'editorial:monetization:read',
   'editorial:monetization:submit',
   'platform:external-ai-research:read',
-  'platform:external-ai-research:submit'
+  'platform:external-ai-research:submit',
+  'platform:external-ai-research:admin'
 ]);
 export const EDITORIAL_MCP_REFRESH_SCOPE = 'offline_access';
 
