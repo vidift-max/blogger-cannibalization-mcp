@@ -673,6 +673,7 @@
       $('editorialPreview').srcdoc = previewCss;
       $('htmlDocument').value = preview.renderedHtml;
       $('previewPanel').hidden = false;
+      document.dispatchEvent(new CustomEvent('editorial:validated'));
       $('draftSaveStatus').textContent = 'Selecione o blog de destino e salve quando estiver satisfeito com a prévia.';
     } catch (error) {
       $('validationStatus').textContent = 'Resposta inválida ou insegura: ' + error.message;
@@ -821,6 +822,7 @@
       $('draftSaveStatus').textContent = 'Rascunho #' + data.draft.id + ' salvo. Versão ' + (data.version || 1) + ' preservada. Os componentes padrão usam a biblioteca global compartilhada; nada foi enviado ao Blogger.';
       await loadEditorialDrafts();
       await loadEditorialDraftVersions(currentDraftId);
+      document.dispatchEvent(new CustomEvent('editorial:draft-saved'));
     } catch (error) { $('draftSaveStatus').textContent = error.message; }
     finally { $('saveEditorialDraft').disabled = false; }
   });
