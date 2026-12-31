@@ -1,0 +1,20 @@
+/* Step-by-step editorial creation: one page is visible at a time. */
+.editorial-wizard-shell{display:grid;gap:14px;margin:16px 0 22px}
+.editorial-wizard-progress{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}
+.editorial-wizard-progress-item{min-width:0;padding:9px 6px;border:1px solid var(--border,#d0d5dd);border-radius:9px;background:var(--surface,#fff);color:var(--muted,#667085);text-align:center;font-size:12px;line-height:1.35}
+.editorial-wizard-progress-item[aria-current="step"]{border-color:#f97316;background:#fff7ed;color:#9a3412;font-weight:750}
+.editorial-wizard-progress-item[data-complete="true"]{border-color:#12b76a;color:#027a48}
+.editorial-wizard-page{display:grid;gap:14px;min-width:0}
+.editorial-wizard-page[hidden]{display:none!important}
+.editorial-wizard-controls{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid var(--border,#d0d5dd);border-radius:12px;background:var(--surface,#fff)}
+.editorial-wizard-controls button{min-height:44px}
+.editorial-wizard-controls .primary-button,.editorial-wizard-next{background:#f97316;color:#fff;border:1px solid #ea580c;border-radius:9px;padding:11px 18px;font-weight:750}
+.editorial-wizard-next:disabled{opacity:.45;cursor:not-allowed}
+.editorial-wizard-status{margin:0;color:var(--muted,#667085);font-size:13px;line-height:1.45}
+.editorial-image-quality{display:grid;gap:8px;margin:12px 0;padding:12px;border:1px solid var(--border,#d0d5dd);border-radius:10px;background:var(--surface,#fff)}
+.editorial-image-quality img{display:block;max-width:100%;max-height:260px;width:auto;height:auto;object-fit:contain;border-radius:8px}
+.editorial-image-quality p{margin:0;font-size:13px;line-height:1.5}
+.editorial-image-quality strong{color:var(--text,#101828)}
+.editorial-image-guidance{padding:12px;border:1px solid #fedf89;border-radius:9px;background:#fffaeb;color:#93370d;font-size:13px;line-height:1.5}
+@media(max-width:680px){.editorial-wizard-progress{grid-template-columns:repeat(3,minmax(0,1fr))}.editorial-wizard-controls{position:sticky;bottom:env(safe-area-inset-bottom,0px);z-index:20;box-shadow:0 -3px 14px rgba(16,24,40,.08)}.editorial-wizard-controls button{flex:1;min-width:0}.editorial-wizard-controls .editorial-wizard-back{max-width:38%}}
+@media(prefers-reduced-motion:reduce){.editorial-wizard-page{scroll-behavior:auto}}
