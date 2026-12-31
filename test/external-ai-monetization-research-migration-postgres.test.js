@@ -25,7 +25,6 @@ test('runs migration 049 on isolated PostgreSQL schema and enforces tenant, revi
         id BIGINT PRIMARY KEY,
         user_id BIGINT NOT NULL REFERENCES app_users(id) ON DELETE CASCADE,
         blogger_blog_id TEXT NOT NULL,
-        UNIQUE(id,user_id),
         UNIQUE(user_id,blogger_blog_id)
       );
       INSERT INTO app_users(id,google_sub) VALUES (11,'owner-a'),(22,'owner-b');
