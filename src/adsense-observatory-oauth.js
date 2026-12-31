@@ -293,6 +293,8 @@ export function createAdsenseObservatoryRouter({
       const row=found.rows[0];
       res.setHeader('Cache-Control','no-store, private');
       return res.json({
+        oauth_authorized:Boolean(row?.encrypted_refresh_token&&!row.revoked_at),
+        assistance_active:Boolean(row?.assistance_active),
         connected:Boolean(row?.encrypted_refresh_token&&!row.revoked_at&&row.assistance_active),
         consentedAt:row?.consented_at||null,
         lastCheckedAt:row?.last_checked_at||null,
