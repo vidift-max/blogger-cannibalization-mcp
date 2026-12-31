@@ -4,7 +4,7 @@
     const button = $('copyBothPrompts');
     const research = $('chatgptResearchResult')?.value.trim() || '';
     const researchIsInClaudeBrief = !research || research === claudeBriefResearchSnapshot;
-    if (button) button.disabled = !($('claudePrompt')?.value.trim() && $('chatgptPrompt')?.value.trim() && researchIsInClaudeBrief);
+    if (button) button.disabled = !($('claudePrompt')?.value.trim() && researchIsInClaudeBrief);
   }
   let validatedContent = null;
   let currentDraftId = null;
@@ -627,25 +627,18 @@
   });
   $('copyBothPrompts').addEventListener('click', async () => {
     const claude = $('claudePrompt').value.trim();
-    const chatgpt = $('chatgptPrompt').value.trim();
     const status = $('copyBothPromptsStatus');
-    if (!claude || !chatgpt) {
-      status.textContent = 'Gere os prompts do Claude e do ChatGPT antes de copiar os dois.';
+    if (!claude || $('copyBothPrompts').disabled) {
+      status.textContent = 'Atualize o briefing com o resultado mais recente do ChatGPT antes de copiar o pacote.';
       updateCombinedPromptCopyState();
       return;
     }
-    const combined = [
-      '========== PROMPT 1 — CLAUDE ==========',
-      claude,
-      '========== PROMPT 2 — CHATGPT ==========',
-      chatgpt
-    ].join(String.fromCharCode(10, 10));
     try {
-      await navigator.clipboard.writeText(combined);
-      status.textContent = 'Os dois prompts foram copiados em blocos separados: Claude primeiro e ChatGPT depois.';
+      await navigator.clipboard.writeText(claude);
+      status.textContent = 'Pacote único copiado. Ele já reúne a pesquisa do ChatGPT, a arquitetura, as interações e as instruções de produção para o Claude.';
     } catch {
       const fallback = document.createElement('textarea');
-      fallback.value = combined;
+      fallback.value = claude;
       fallback.setAttribute('readonly', '');
       fallback.style.position = 'fixed';
       fallback.style.opacity = '0';
@@ -654,8 +647,8 @@
       const copied = document.execCommand('copy');
       fallback.remove();
       status.textContent = copied
-        ? 'Os dois prompts foram copiados em blocos separados.'
-        : 'A cópia automática não foi permitida. Copie os prompts individualmente pelas caixas acima.';
+        ? 'Pacote único copiado para o Claude.'
+        : 'A cópia automática não foi permitida. Copie o conteúdo da caixa do briefing para Claude.';
     }
   });
   $('validateResponse').addEventListener('click', async () => {
