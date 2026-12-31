@@ -43,12 +43,13 @@ test('accepts a public documented case with descriptive article count and proven
 
 test('rejects unsafe source URLs and invalid or unsupported case claims', () => {
   const base={source_title:'Caso público',evidence_summary:'Resumo suficientemente longo para documentar o caso.'};
-  for(const source_url of ['http://example.org/case','https://localhost/case','https://127.0.0.1/case','https://user:pass@example.org/case','javascript:alert(1)']) {
+  for(const source_url of ['http://example.org/case','https://localhost/case','https://127.0.0.1/case','https://172.16.0.1/case','https://[::1]/case','https://user:pass@example.org/case','javascript:alert(1)']) {
     assert.throws(()=>normalizeExternalMonetizationCase({...base,source_url}));
   }
   assert.throws(()=>normalizeExternalMonetizationCase({...base,source_url:'https://example.org',article_count:-1}));
   assert.throws(()=>normalizeExternalMonetizationCase({...base,source_url:'https://example.org',article_count:12}), /article_count_basis_required/);
   assert.throws(()=>normalizeExternalMonetizationCase({...base,source_url:'https://example.org',reported_result:'guaranteed'}));
+  assert.throws(()=>normalizeExternalMonetizationCase({...base,source_url:'https://example.org',event_date:'2026-02-31'}));
   assert.throws(()=>normalizeExternalMonetizationCase({...base,source_url:'https://example.org',ai_provider:'private_chatgpt'}));
 });
 
