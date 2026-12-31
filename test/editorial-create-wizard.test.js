@@ -32,3 +32,15 @@ test('image preparation is selectable before Claude and uses the saved architect
   assert.match(wizard, /createImageBitmap/);
   assert.match(wizard, /file\.size > 1024 \* 1024/);
 });
+
+test('Claude receives one consolidated package that already contains the ChatGPT research result', async () => {
+  const app = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
+  const start = app.indexOf("$('copyBothPrompts').addEventListener");
+  const end = app.indexOf("$('validateResponse').addEventListener", start);
+  const handler = app.slice(start, end);
+  assert.match(handler, /writeText\(claude\)/);
+  assert.match(handler, /Pacote único copiado/);
+  assert.doesNotMatch(handler, /PROMPT 1|PROMPT 2|const chatgpt/);
+  assert.match(app, /researchIsInClaudeBrief/);
+  assert.match(app, /button\.disabled = !\(\$\('claudePrompt'\)\?\.value\.trim\(\) && researchIsInClaudeBrief\)/);
+});
