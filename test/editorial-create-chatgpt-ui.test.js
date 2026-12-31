@@ -231,18 +231,17 @@ test('sends the pasted ChatGPT result into the Claude package refresh action', a
 });
 
 
-test('offers one action to copy both generated prompts in clearly separated blocks', async () => {
+test('offers one action to copy the consolidated Claude package with ChatGPT research already included', async () => {
   const html = await readFile(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
   const script = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
   assert.match(html, /id="copyBothPrompts"[^>]*disabled/);
-  assert.ok(html.includes('Copiar os dois prompts (Claude + ChatGPT)'));
+  assert.ok(html.includes('Copiar pacote único para Claude'));
   assert.match(script, /function updateCombinedPromptCopyState/);
-  assert.match(script, /PROMPT 1 — CLAUDE/);
-  assert.match(script, /PROMPT 2 — CHATGPT/);
-  assert.ok(script.includes('navigator.clipboard.writeText(combined)'));
-  assert.ok(script.includes('updateCombinedPromptCopyState()'));
+  assert.match(script, /researchIsInClaudeBrief/);
+  assert.ok(script.includes('navigator.clipboard.writeText(claude)'));
+  assert.ok(script.includes('Pacote único copiado'));
+  assert.doesNotMatch(script, /PROMPT 1 — CLAUDE|PROMPT 2 — CHATGPT/);
 });
-
 
 test('ChatGPT research prompts and pasted results are persisted in private per-Blogger sessions', async () => {
   const html = await readFile(new URL('../public/editorial-create.html', import.meta.url), 'utf8');
