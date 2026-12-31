@@ -39,7 +39,6 @@ export function normalizeExternalMonetizationCase(input = {}) {
       source.hostname.startsWith('[')) throw new Error('invalid_source_url');
   source.search = '';
   source.hash = '';
-  const sourceType = input.source_type || 'public_case';
   const provider = input.ai_provider || 'unknown';
   const reportedResult = input.reported_result || 'unknown';
   const evidenceLevel = input.evidence_level || 'voluntary_unverified';
@@ -61,7 +60,7 @@ export function normalizeExternalMonetizationCase(input = {}) {
     eventDate = input.event_date;
   }
   return {
-    sourceUrl: source.toString(),
+    sourceUrl,
     sourceTitle,
     sourceType,
     aiProvider: provider,
