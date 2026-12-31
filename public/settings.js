@@ -580,11 +580,13 @@
       const data = await mcpRequest('/api/integrations/google/adsense/status');
       status.textContent = data.connected
         ? 'Conta Google AdSense conectada em modo somente leitura.'
-        : 'Conta Google AdSense ainda não conectada.';
+        : data.oauth_authorized && !data.assistance_active
+          ? 'Conexão Google ainda autorizada, mas o acesso privado ao blog está desativado. Você pode revogar a conexão Google abaixo ou reativar o consentimento privado.'
+          : 'Conta Google AdSense ainda não conectada.';
       status.style.color = data.connected ? '#027a48' : '#667085';
-      if (connect) connect.disabled = !selectedAdsenseBlogId || !adsenseAssistanceGranted || data.connected;
+      if (connect) connect.disabled = !selectedAdsenseBlogId || !adsenseAssistanceGranted || data.oauth_authorized;
       if (report) report.disabled = !selectedAdsenseBlogId || !adsenseAssistanceGranted || !data.connected;
-      if (revoke) revoke.disabled = !data.connected;
+      if (revoke) revoke.disabled = !data.oauth_authorized;
     } catch (error) {
       status.textContent = 'Não foi possível verificar a conexão AdSense: ' + error.message;
       if (connect) connect.disabled = !selectedAdsenseBlogId || !adsenseAssistanceGranted;
