@@ -44,6 +44,7 @@ import { SEARCH_CONSOLE_SCOPE, createSearchConsoleRouter } from './search-consol
 import { createIndexingRecoveryRouter } from './indexing-recovery.js';
 import { createPageSpeedRouter } from './pagespeed-routes.js';
 import { createPageProposalsRouter } from './page-proposals.js';
+import { createAdsenseObservatoryRouter } from './adsense-observatory-oauth.js';
 import { buildPageSpeedHtmlPreview } from './pagespeed-html-preview.js';
 import { normalizePageSpeedUrl } from './pagespeed.js';
 import { buildClaudeEditorialPackage, buildEditorialDraft, normalizeEditorialSources, validateClaudeEditorialResponse } from './claude-editorial.js';
@@ -57,6 +58,7 @@ import { createBloggerWriteOAuthState, verifyBloggerWriteOAuthState } from './bl
 
 export const router = express.Router();
 router.use('/auto-apply', createAutoApplyQueueRouter({ query, pool, currentUser, requireCsrf }));
+router.use(createAdsenseObservatoryRouter({ query, pool, currentUser, requireCsrf, oauthClient, encryptSecret, decryptSecret, getTokenEncryptionKey, audit }));
 
 const SESSION_MS = 14 * 24 * 60 * 60 * 1000;
 
