@@ -990,6 +990,9 @@
       if (!response.ok) throw new Error(data.message || data.error || 'Não foi possível carregar a arquitetura salva.');
       history.replaceChildren();
       const activeArchitectures = Object.values(data.active_by_scope || (data.active ? { [data.active.content_type]: data.active } : {}));
+      const requestedScope = $('contentType')?.value === 'page' ? 'page' : 'article';
+      window.editorialActiveArchitecture = activeArchitectures.find(item => item.content_type === requestedScope)
+        || activeArchitectures.find(item => item.content_type === 'both') || data.active || null;
       if (activeArchitectures.length) {
         for (const item of activeArchitectures) {
           const active = document.createElement('p');
