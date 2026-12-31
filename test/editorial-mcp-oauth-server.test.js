@@ -31,6 +31,9 @@ test('OAuth MCP server exposes only read-only tools for the authorized single Bl
   assert.ok(source.includes('WHERE id=$1 AND user_id=$2'));
   assert.ok(source.includes('WHERE user_id=$1 AND blog_id=$2'));
   assert.ok(source.includes('const auth=req.editorialMcpAuth'));
+  assert.ok(source.includes('isEditorialIntelligenceAdmin(auth.userId,process.env.EDITORIAL_INTELLIGENCE_ADMIN_USER_IDS)'));
+  assert.ok(source.includes("WHERE review_status='pending_review'"));
+  assert.ok(source.includes("WHERE id=$1 AND review_status='pending_review'"));
 });
 
 test('Express mounts the OAuth bearer gate before the selected-blog MCP handler', async () => {
