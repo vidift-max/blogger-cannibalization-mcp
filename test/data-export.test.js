@@ -20,6 +20,11 @@ test('database export scopes every table to the authenticated owner', () => {
   assert.ok(source.includes("correction_batch_items: 'SELECT * FROM correction_batch_items WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3'"));
 });
 
+test('external AI research questions and cases are included in owner-scoped exports', () => {
+  assert.ok(source.includes("external_ai_monetization_research_jobs: 'SELECT * FROM external_ai_monetization_research_jobs WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3'"));
+  assert.ok(source.includes("external_ai_monetization_cases: 'SELECT * FROM external_ai_monetization_cases WHERE submitted_by_user_id=$1 AND id>$2 ORDER BY id LIMIT $3'"));
+});
+
 test('export manifest explicitly identifies the tenant-scoped data-only backup scope', () => {
   assert.ok(source.includes("export_scope: 'authorized_user_application_data_only'"));
 });
