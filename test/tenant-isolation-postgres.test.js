@@ -81,7 +81,13 @@ test('PostgreSQL isolates Blogger catalog and reusable HTML architecture by user
       'editorial_draft_versions_draft_owner_fk',
       'editorial_drafts_asset_library_owner_fk',
       'editorial_drafts_architecture_owner_fk',
-      'blogger_theme_architectures_blog_owner_fk'
+      'blogger_theme_architectures_blog_owner_fk',
+      'editorial_intelligence_delivery_blog_owner_fk',
+      'adsense_site_snapshot_blog_owner_fk',
+      'adsense_report_blog_owner_fk',
+      'monetization_observation_blog_owner_fk',
+      'monetization_learning_consent_blog_owner_fk',
+      'adsense_assistance_consent_blog_owner_fk'
     ]) {
       assert.ok(enforcedOwnership.has(constraint),
         'database must enforce tenant ownership through ' + constraint);
@@ -168,6 +174,8 @@ test('PostgreSQL isolates Blogger catalog and reusable HTML architecture by user
         VALUES(71001,82001,'{}'::jsonb)`),
       /foreign key/i
     );
+
+
     await assert.rejects(
       client.query(`INSERT INTO ga4_pageview_cache(user_id,blog_id,content_type,page_path,
         page_views,period_start,period_end)
