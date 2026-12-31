@@ -817,6 +817,7 @@
         ? await api('/editorial/drafts/' + encodeURIComponent(currentDraftId), payload, 'PUT')
         : await api('/editorial/drafts', payload);
       currentDraftId = String(data.draft.id);
+      updateMediaUploadButtons();
       $('exportEditorialDraft').disabled = false;
       $('editorialExportPanel').hidden = true;
       $('draftSaveStatus').textContent = 'Rascunho #' + data.draft.id + ' salvo. Versão ' + (data.version || 1) + ' preservada. Os componentes padrão usam a biblioteca global compartilhada; nada foi enviado ao Blogger.';
@@ -1082,6 +1083,7 @@
       remove.addEventListener('click', () => removeEditorialMedia(asset.id, slot));
       status.append(summary, link, remove);
       fileInput.value = '';
+      document.dispatchEvent(new CustomEvent('editorial:media-uploaded', { detail: { slot } }));
     } catch (error) {
       status.textContent = error.message;
     } finally {
