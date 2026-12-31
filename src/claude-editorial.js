@@ -94,6 +94,7 @@ export function buildClaudeEditorialPackage({ topic, contentType = 'article', ta
     '# Briefing editorial — escrever conteúdo para Blogger',
     'Você é responsável exclusivamente pela redação e preparação de um rascunho. Não publique nem altere conteúdo no Blogger.',
     'MODO DE INTELIGÊNCIA: ' + normalizedIntelligenceMode + '. Antes de redigir, consulte get_selected_blog_intelligence no MCP autorizado para este Blogger, usando mode="' + normalizedIntelligenceMode + '" e content_type="' + contentType + '". Se Claude não tiver acesso direto ao MCP, solicite ao ChatGPT o pacote retornado pela ferramenta; nunca invente dados nem finja que consultou a plataforma.',
+    'Se a conexão MCP conceder editorial:monetization:read e o proprietário tiver habilitado o consentimento privado AdSense para este Blogger, consulte get_selected_blog_adsense_status antes de orientar monetização. Sem escopo ou consentimento, informe a limitação e nunca infira aprovação, exibição ou ganhos apenas pela presença de código ou pelo estado READY.',
     normalizedIntelligenceMode === 'advanced'
       ? 'INTELIGÊNCIA SUPERIOR: avalie JavaScript e recursos interativos somente quando houver benefício real. Confirme catálogo completo, tema e scripts existentes; evite duplicidade, canibalização, riscos de segurança/licença e peso excessivo. Se faltar inventário, não inclua script.'
       : 'INTELIGÊNCIA NORMAL: mantenha criação editorial e SEO com conformidade básica. Não acrescente scripts JavaScript especiais por iniciativa própria.',
