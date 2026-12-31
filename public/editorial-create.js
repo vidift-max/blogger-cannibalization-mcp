@@ -1077,7 +1077,7 @@
       status.replaceChildren();
       const summary = document.createElement('span');
       summary.textContent = 'Imagem armazenada e vinculada ao rascunho. ' +
-        asset.width + ' × ' + asset.height + ' px · ' + Math.ceil(asset.byte_size / 1024) + ' KB. ';
+        asset.width + ' × ' + asset.height + ' px · WebP · ' + Math.ceil(asset.byte_size / 1024) + ' KB. ';
       const link = document.createElement('a');
       link.href = asset.public_url;
       link.target = '_blank';
