@@ -172,6 +172,8 @@
     $('researchContentType').value = selections.researchContentType || selections.content_type || 'news';
     $('researchMarket').value = selections.market || 'United States';
     $('researchExtra').value = selections.extraInstructions || selections.extra_instructions || '';
+    $('imagePlan').value = selections.imagePlan || selections.image_plan || 'hero';
+    $('imagePlan').dispatchEvent(new Event('change'));
     $('chatgptPrompt').value = session.chatgpt_prompt || '';
     $('chatgptResearchResult').value = session.chatgpt_result || '';
     $('claudePrompt').value = session.claude_prompt || '';
@@ -498,7 +500,8 @@
           category: $('researchCategory').value,
           researchContentType: $('researchContentType').value,
           market: $('researchMarket').value,
-          extraInstructions: $('researchExtra').value
+          extraInstructions: $('researchExtra').value,
+          imagePlan: $('imagePlan')?.value || 'hero'
         }
       });
       currentResearchSessionId = savedSession.session?.id || null;
