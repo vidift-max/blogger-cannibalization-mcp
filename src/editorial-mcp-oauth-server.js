@@ -241,7 +241,11 @@ function createSelectedBlogServer(auth) {
             source_url:null,
             verified_at:item.observation_window_end||item.updated_at?.toISOString?.()||null,
             confidence:item.confidence||'medium',
-            note:'Coorte com '+Number(item.cohort_size)+' blogs; somente contagens e estados agregados são entregues.'
+            note:'Coorte com '+Number(item.cohort_size)+' blogs; somente contagens e estados agregados são entregues.',
+            approval_state_counts:item.supporting_evidence?.approval_state_counts||{},
+            ad_serving_state_counts:item.supporting_evidence?.ad_serving_state_counts||{},
+            historical_article_count_sample_size:Number(item.supporting_evidence?.historical_article_count_sample_size||0),
+            median_verified_historical_article_count:item.supporting_evidence?.median_verified_historical_article_count??null
           },
           asset:null,advanced_only:false,status:'approved',visibility:'shared_anonymized'
         }));
