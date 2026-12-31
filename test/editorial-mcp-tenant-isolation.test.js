@@ -31,7 +31,7 @@ test('MCP bearer middleware derives tenant and Blogger identity only from the va
   });
   const req = {
     method: 'POST',
-    headers: { authorization: 'Bearer opaque-access-token' },
+    headers: { authorization: 'Bearer AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' },
     query: { user_id: '999', blog_id: '999', client_id: 'attacker-client' },
     get(name) { return this.headers[name.toLowerCase()]; }
   };
@@ -40,7 +40,7 @@ test('MCP bearer middleware derives tenant and Blogger identity only from the va
 
   assert.equal(nextCalled, true);
   assert.deepEqual(validated, {
-    token: 'opaque-access-token',
+    token: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
     resource: 'https://platform.example/mcp',
     requiredScopes: []
   });
@@ -70,7 +70,7 @@ test('MCP bearer middleware rejects grants without an allowed read scope', async
     })
   });
   const req = {
-    headers: { authorization: 'Bearer opaque-access-token' },
+    headers: { authorization: 'Bearer AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' },
     get(name) { return this.headers[name.toLowerCase()]; }
   };
   const res = response();
@@ -95,7 +95,7 @@ test('MCP bearer middleware fails closed when token validation returns no owned 
     })
   });
   const req = {
-    headers: { authorization: 'Bearer opaque-access-token' },
+    headers: { authorization: 'Bearer AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' },
     get(name) { return this.headers[name.toLowerCase()]; }
   };
   const res = response();
