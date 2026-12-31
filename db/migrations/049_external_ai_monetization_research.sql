@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS external_ai_monetization_cases (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   CONSTRAINT external_ai_case_research_job_owner_fk
     FOREIGN KEY (research_job_id,submitted_by_user_id,submitted_for_blog_id)
-    REFERENCES external_ai_monetization_research_jobs(id,user_id,blog_id) ON DELETE SET NULL,
+    REFERENCES external_ai_monetization_research_jobs(id,user_id,blog_id) ON DELETE RESTRICT,
   CONSTRAINT external_ai_case_blog_owner_fk
     FOREIGN KEY (submitted_for_blog_id,submitted_by_user_id)
     REFERENCES blogs(id,user_id) ON DELETE CASCADE,
