@@ -71,9 +71,9 @@ test('runs migration 049 on isolated PostgreSQL schema and enforces tenant, revi
       admin.query(
         `INSERT INTO external_ai_monetization_cases
          (id,submitted_by_user_id,submitted_for_blog_id,source_url,source_title,
-          source_type,ai_provider,reported_result,evidence_summary)
+          source_type,ai_provider,reported_result,evidence_summary,review_status)
          VALUES ($1,11,101,'https://example.org/case','Caso sem revisão',
-          'public_case','openai_chatgpt','approved','Resumo válido, mas sem aprovação administrativa.')`,
+          'public_case','openai_chatgpt','approved','Resumo válido, mas sem aprovação administrativa.','approved')`,
         [randomUUID()]
       ),
       error => error.code === '23514'
