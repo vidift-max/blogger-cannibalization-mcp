@@ -111,6 +111,29 @@ export function normalizePageSpeedReport(payload, strategy = 'mobile', { request
       displayValue: String(item.displayValue || item.description || '').slice(0, 240),
       evidence: auditEvidence(item.details)
     }));
+  const networkRequests = lighthouse.audits['network-requests']?.details?.items || [];
+  const imageResources = networkRequests
+    .filter(item => item && (
+      String(item.resourceType || '').toLowerCase() === 'image' ||
+      String(item.mimeType || '').toLowerCase().startsWith('image/')
+    ))
+    .slice(0, 100)
+    .map(item => {
+      let url = null;
+      try {
+        const parsed = new URL(typeof item.url === 'string' ? item.url : '');
+        if (parsed.protocol === 'https:') url = parsed.toString().slice(0, 500);
+      } catch {}
+      return {
+        url,
+        mimeType: String(item.mimeType || '').slice(0, 100),
+        transferSize: Number.isFinite(item.transferSize) ? Math.round(item.transferSize) : null,
+        resourceSize: Number.isFinite(item.resourceSize) ? Math.round(item.resourceSize) : null,
+        duration: Number.isFinite(item.networkEndTime) && Number.isFinite(item.networkRequestTime)
+          ? Math.max(0, Math.round((item.networkEndTime - item.networkRequestTime) * 1000)) : null,
+        priority: String(item.priority || '').slice(0, 30)
+      };
+    }).filter(item => item.url);
   return {
     requestedAt: new Date().toISOString(),
     requestedUrl: normalizePageSpeedUrl(requestedUrl) || null,
@@ -130,6 +153,7 @@ export function normalizePageSpeedReport(payload, strategy = 'mobile', { request
     opportunities,
     diagnostics,
     imageDiagnostics,
+    imageResources,
     source: 'Google PageSpeed Insights API / Lighthouse',
     dataCaveat: 'Lighthouse é uma medição laboratorial. Dados de campo do CrUX só aparecem quando disponíveis para a URL ou origem.'
   };
