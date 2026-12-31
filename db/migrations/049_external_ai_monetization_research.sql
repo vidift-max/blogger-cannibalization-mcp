@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS external_ai_monetization_cases (
   research_job_id UUID,
   submitted_by_user_id BIGINT NOT NULL REFERENCES app_users(id) ON DELETE CASCADE,
   submitted_for_blog_id BIGINT NOT NULL,
-  source_url TEXT NOT NULL CHECK (source_url ~ '^https://'),
+  source_url TEXT,
   source_title TEXT NOT NULL CHECK (length(source_title) BETWEEN 3 AND 300),
   source_type TEXT NOT NULL
     CHECK (source_type IN ('public_case','voluntary_submission','official_document')),
@@ -55,6 +55,10 @@ CREATE TABLE IF NOT EXISTS external_ai_monetization_cases (
   CONSTRAINT external_ai_case_research_job_owner_fk
     FOREIGN KEY (research_job_id,submitted_by_user_id,submitted_for_blog_id)
     REFERENCES external_ai_monetization_research_jobs(id,user_id,blog_id) ON DELETE RESTRICT,
+  CONSTRAINT external_ai_case_source_provenance CHECK (
+    (source_type='voluntary_submission' AND (source_url IS NULL OR source_url ~ '^https://')) OR
+    (source_type IN ('public_case','official_document') AND source_url ~ '^https://')
+  ),
   CONSTRAINT external_ai_case_blog_owner_fk
     FOREIGN KEY (submitted_for_blog_id,submitted_by_user_id)
     REFERENCES blogs(id,user_id) ON DELETE CASCADE,
