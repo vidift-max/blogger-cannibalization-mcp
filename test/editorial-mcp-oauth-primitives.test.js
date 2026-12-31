@@ -16,11 +16,11 @@ import {
 
 test('MCP OAuth exposes editorial and separately consented monetization scopes', () => {
   assert.deepEqual(EDITORIAL_MCP_SCOPES, [
-    'editorial:catalog:read', 'editorial:sync:read', 'editorial:monetization:read', 'editorial:monetization:submit'
+    'editorial:catalog:read', 'editorial:sync:read', 'editorial:monetization:read', 'editorial:monetization:submit', 'platform:external-ai-research:read', 'platform:external-ai-research:submit'
   ]);
   assert.deepEqual(normalizeEditorialMcpScopes(
     'editorial:sync:read editorial:catalog:read editorial:monetization:read editorial:monetization:submit editorial:catalog:read'
-  ), ['editorial:catalog:read', 'editorial:monetization:read', 'editorial:monetization:submit', 'editorial:sync:read']);
+  ), ['editorial:catalog:read', 'editorial:monetization:read', 'editorial:monetization:submit', 'editorial:sync:read', 'platform:external-ai-research:read', 'platform:external-ai-research:submit']);
   assert.deepEqual(normalizeEditorialMcpScopes(
     'offline_access editorial:catalog:read'
   ), ['editorial:catalog:read', 'offline_access']);
