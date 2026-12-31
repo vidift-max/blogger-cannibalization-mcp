@@ -180,16 +180,35 @@ Perguntas de pesquisa incluem: nicho e tipo de site; quantidade aproximada de ar
 
 ### Ferramentas MCP propostas
 
-- `external_ai_research.create_research_job`: cria uma pergunta de pesquisa com escopo, nicho, período e critérios de evidência.
-- `external_ai_research.search_public_sources`: pesquisa fontes públicas por provedores/fontes autorizados e devolve URLs, datas e trechos necessários.
-- `external_ai_research.submit_experience`: registra uma experiência voluntariamente fornecida ou encontrada em fonte pública, com proveniência.
-- `external_ai_research.extract_monetization_facts`: extrai fatos estruturados, incluindo contagem de artigos quando declarada, tipo de site, conteúdo, alterações e resultado relatado.
-- `external_ai_research.compare_cases`: compara casos por nicho, maturidade do site e qualidade da evidência, sem transformar correlação em causalidade.
-- `external_ai_research.verify_claim`: verifica afirmações contra fontes primárias, especialmente políticas e documentação oficial do Google.
-- `external_ai_research.publish_knowledge_candidate`: encaminha candidato para revisão; não o publica automaticamente na base de conhecimento aprovada.
-- `external_ai_research.get_approved_findings`: entrega somente descobertas aprovadas e pertinentes ao pedido.
+- (Planejado; não implementado nesta primeira fatia) `external_ai_research.create_research_job`: cria uma pergunta de pesquisa com escopo, nicho, período e critérios de evidência.
+- (Planejado; não implementado nesta primeira fatia) `external_ai_research.search_public_sources`: pesquisa fontes públicas por provedores/fontes autorizados e devolve URLs, datas e trechos necessários.
+- (Planejado; não implementado nesta primeira fatia) `external_ai_research.submit_experience`: registra uma experiência voluntariamente fornecida ou encontrada em fonte pública, com proveniência.
+- (Planejado; não implementado nesta primeira fatia) `external_ai_research.extract_monetization_facts`: extrai fatos estruturados, incluindo contagem de artigos quando declarada, tipo de site, conteúdo, alterações e resultado relatado.
+- (Planejado; não implementado nesta primeira fatia) `external_ai_research.compare_cases`: compara casos por nicho, maturidade do site e qualidade da evidência, sem transformar correlação em causalidade.
+- (Planejado; não implementado nesta primeira fatia) `external_ai_research.verify_claim`: verifica afirmações contra fontes primárias, especialmente políticas e documentação oficial do Google.
+- (Planejado; não implementado nesta primeira fatia) `external_ai_research.publish_knowledge_candidate`: encaminha candidato para revisão; não o publica automaticamente na base de conhecimento aprovada.
+- (Planejado; não implementado nesta primeira fatia) `external_ai_research.get_approved_findings`: entrega somente descobertas aprovadas e pertinentes ao pedido.
 
-Os nomes são um contrato proposto; não afirmam que essas ferramentas já estejam implementadas.
+Os itens marcados como planejados não estão implementados; a seção “Primeira implementação no MCP” identifica os nomes reais das ferramentas já adicionadas.
+
+
+### Primeira implementação no MCP (branch de arquitetura)
+
+A primeira fatia funcional foi adicionada à branch de arquitetura:
+
+- Migration `049_external_ai_monetization_research.sql`: armazena perguntas de pesquisa e casos externos; os casos começam em `pending_review`. A view `external_ai_monetization_approved_findings` entrega somente casos aprovados e não inclui identidade de quem submeteu.
+- Ferramentas MCP implementadas:
+  - `create_external_ai_research_question` — cria pergunta de pesquisa associada ao tenant/blog autenticado.
+  - `submit_external_ai_monetization_case` — registra URL pública ou contribuição voluntária, provedor (incluindo OpenAI/ChatGPT e Anthropic/Claude), nicho, resultado relatado, quantidade de artigos/páginas, base de evidência, fatores editoriais e mudanças anteriores ao resultado.
+  - `get_approved_external_ai_monetization_findings` — entrega apenas casos revisados e aprovados, sem identidade do remetente.
+  - `list_external_ai_monetization_cases_for_review` e `review_external_ai_monetization_case` — revisão exclusiva de administrador, protegida por `platform:external-ai-research:admin` e pela allowlist `EDITORIAL_INTELLIGENCE_ADMIN_USER_IDS`.
+- Escopos OAuth separados: `platform:external-ai-research:read`, `platform:external-ai-research:submit` e `platform:external-ai-research:admin`. A tela de consentimento explica a finalidade e a permissão administrativa.
+- O vínculo de pesquisa/caso valida tenant e blog; a autorização usa a identidade do grant OAuth, nunca IDs enviados pelo cliente.
+- A contagem de artigos exige uma descrição de como foi obtida. Ela é um dado contextual, não um limiar de aprovação.
+- A submissão aceita somente URL HTTPS e campos estruturados limitados; não há campo para transcrição de conversa, prompt privado, e-mail ou credenciais. Nenhum texto enviado é publicado automaticamente.
+- **Limite operacional:** esta primeira entrega não faz crawling nem chama OpenAI API/Anthropic API automaticamente. ChatGPT ou Claude, quando conectados e autorizados, pesquisam com seus recursos disponíveis e enviam ao MCP os achados estruturados e a fonte. Integrações server-to-server com APIs dos provedores continuam separadas e exigem credenciais, orçamento e implementação próprios.
+
+As ferramentas MCP implementadas acima são a primeira versão funcional de coleta e revisão. Os demais itens da lista de capacidades anteriores (busca automatizada de fontes, extração avançada, comparação estatística e validação automatizada) continuam como evolução planejada; não devem ser apresentados como concluídos.
 
 ### Registro mínimo e qualidade da evidência
 
