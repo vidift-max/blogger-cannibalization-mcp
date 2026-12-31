@@ -1096,11 +1096,10 @@
     if (!status) return;
     mediaServiceReady = false;
     status.textContent = 'Verificando autenticação, banco, armazenamento e decodificador…';
-    const controls = [
-      'heroImageFile', 'heroImageAlt', 'uploadHeroImage',
-      'inlineImageFile', 'inlineImageAlt', 'uploadInlineImage'
-    ];
-    controls.forEach(id => { if ($(id)) $(id).disabled = true; });
+    const uploadControls = ['uploadHeroImage', 'uploadInlineImage'];
+    // Local file selection and ALT editing stay available even while durable storage is unavailable.
+    // This lets the user prepare and inspect generated images before a draft exists.
+    uploadControls.forEach(id => { if ($(id)) $(id).disabled = true; });
     try {
       const response = await fetch('/api/editorial/media/readiness', {
         credentials: 'same-origin', cache: 'no-store'
@@ -1129,7 +1128,7 @@
       status.textContent = ready
         ? 'Serviço de imagens pronto. Cada posição continuará com upload e metadados independentes.'
         : 'Uploads continuam bloqueados com segurança. Pendências: ' + (blockers.join('; ') || 'verificação incompleta') + '.';
-      controls.forEach(id => { if ($(id)) $(id).disabled = !ready; });
+      uploadControls.forEach(id => { if ($(id)) $(id).disabled = !ready; });
       for (const [fileId, statusId, buttonId] of [
         ['heroImageFile', 'heroImageFileStatus', 'uploadHeroImage'],
         ['inlineImageFile', 'inlineImageFileStatus', 'uploadInlineImage']
