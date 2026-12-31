@@ -35,7 +35,7 @@ export function normalizeExternalMonetizationCase(input = {}) {
   if (source.protocol !== 'https:' || source.username || source.password ||
       source.port && source.port !== '443' || source.hash ||
       /(^|\.)localhost$/i.test(source.hostname) ||
-      /^(127\\.|10\\.|192\\.168\\.|169\\.254\\.|172\\.(1[6-9]|2[0-9]|3[0-1])\\.)/.test(source.hostname) ||
+      /^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2[0-9]|3[0-1])\.)/.test(source.hostname) ||
       source.hostname.startsWith('[')) throw new Error('invalid_source_url');
   source.search = '';
   const sourceType = input.source_type || 'public_case';
@@ -56,6 +56,7 @@ export function normalizeExternalMonetizationCase(input = {}) {
   if (input.event_date != null && input.event_date !== '') {
     if (typeof input.event_date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(input.event_date) ||
         Number.isNaN(Date.parse(input.event_date + 'T00:00:00Z')) ||
+        new Date(input.event_date + 'T00:00:00Z').toISOString().slice(0,10) !== input.event_date) throw new Error('invalid_event_date');
         new Date(input.event_date + 'T00:00:00Z').toISOString().slice(0,10) !== input.event_date) throw new Error('invalid_event_date');
     eventDate = input.event_date;
   }
