@@ -404,7 +404,7 @@ export function buildEditorialDraft(content, { architecture = null, mediaAssets 
     renderedHtml,
     architectureVersion: architecture?.version_no ?? null,
     architectureLayoutPlan: architecture ? (architecture.inventory?.layout_plan || deriveEditorialLayoutPlan(architecture.structure || [])) : [],
-    architectureRendererCapabilities: architecture ? ['nested_layout_wrappers', 'safe_classes_and_attributes', 'editorial_blocks_distributed_across_layout_slots', 'confirmed_managed_image_slots'] : [],
+    architectureRendererCapabilities: architecture ? ['nested_layout_wrappers', 'safe_classes_and_attributes', 'editorial_blocks_distributed_across_layout_slots', 'confirmed_managed_image_slots', 'section_scoped_component_placement', 'timeline_comparison_trend_and_explorer_components'] : [],
     mediaWarnings,
     sources,
     internalLinkSuggestions: Array.isArray(value.internal_link_suggestions) ? value.internal_link_suggestions.slice(0, 100) : [],
