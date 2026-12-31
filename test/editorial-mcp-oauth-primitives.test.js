@@ -86,4 +86,6 @@ test('OAuth callback allowlist accepts only exact ChatGPT and Claude MCP callbac
   assert.equal(isAllowedEditorialMcpRedirectUri('https://claude.ai.evil.example/api/mcp/auth_callback'), false);
   assert.equal(isAllowedEditorialMcpRedirectUri('https://claude.ai/api/mcp/auth_callback?next=https://evil.example'), false);
   assert.equal(isAllowedEditorialMcpRedirectUri('http://claude.ai/api/mcp/auth_callback'), false);
+  assert.equal(isAllowedEditorialMcpRedirectUri('https://claude.ai:444/api/mcp/auth_callback'), false);
+  assert.equal(isAllowedEditorialMcpRedirectUri('https://chatgpt.com:444/connector_platform_oauth_redirect'), false);
 });
