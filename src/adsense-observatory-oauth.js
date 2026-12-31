@@ -697,7 +697,12 @@ export function createAdsenseObservatoryRouter({
   router.post('/admin/monetization/cohorts/draft',currentUser,requireCsrf,requireEditorialIntelligenceAdmin,async(req,res,next)=>{
     let client;
     try {
-      const observations=await query(
+      // Lock eligible observations and consent rows while constructing the draft.
+      // A concurrent consent withdrawal then runs after this commit and removes/re-evaluates
+      // the newly linked cohort members, rather than racing with a stale pre-transaction read.
+      client=await pool.connect();
+      await client.query('BEGIN');
+      const observations=await client.query(
         `SELECT o.id::text AS observation_id,o.user_id::text AS user_id,
                 o.blog_id::text AS blog_id,o.niche_confirmed AS niche,
                 o.status,o.share_anonymized,
@@ -718,7 +723,8 @@ export function createAdsenseObservatoryRouter({
              WHERE m.observation_id=o.id
            )
          ORDER BY o.niche_confirmed,o.created_at ASC
-         LIMIT 5000`
+         LIMIT 5000
+         FOR UPDATE OF o,c`
       );
       const secret=getTokenEncryptionKey();
       const prepared=observations.rows.map(row=>({
@@ -728,11 +734,10 @@ export function createAdsenseObservatoryRouter({
       }));
       const drafts=buildMonetizationCurationDraft(prepared);
       if(!drafts.length) {
+        await client.query('COMMIT');
         res.setHeader('Cache-Control','no-store, private');
         return res.json({available:true,created:0,drafts:[],note:'Nenhuma coorte atingiu o mínimo de cinco blogs distintos com consentimento ativo e revisão aprovada.'});
       }
-      client=await pool.connect();
-      await client.query('BEGIN');
       const saved=[];
       for(const draft of drafts) {
         const cohort=draft.cohort;
