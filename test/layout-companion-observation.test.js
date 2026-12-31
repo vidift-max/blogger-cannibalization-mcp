@@ -94,7 +94,7 @@ test('authenticated observation endpoint revalidates run scope and bounds per-ru
 });
 
 test('observation migration ties stored evidence to the owning blog and capture run', () => {
-  const migration = readFileSync(new URL('../db/migrations/048_layout_companion_observations.sql', import.meta.url), 'utf8');
+  const migration = readFileSync(new URL('../db/migrations/050_layout_companion_observations.sql', import.meta.url), 'utf8');
   assert.match(migration, /FOREIGN KEY \(blog_id,user_id\) REFERENCES blogs\(id,user_id\)/);
   assert.match(migration, /FOREIGN KEY \(capture_run_id,user_id,blog_id\)/);
   assert.match(migration, /jsonb_typeof\(observation\) = 'object'/);
