@@ -132,3 +132,30 @@ Esta seção registra o estado encontrado nas branches/PRs consultadas; não dec
 3. Não anunciar Claude como conectado só porque o callback OAuth está na allowlist; exigir teste real de conexão, consentimento, ferramenta e isolamento do blog.
 4. Não chamar propostas determinísticas de correção de “correção automática publicada”; a aplicação continua condicionada a aprovação e verificação pós-escrita.
 5. Antes de qualquer migração, reconciliar a numeração/ordem das migrations da linha editorial limpa e da linha de captura. Nenhuma migration foi executada nesta rodada.
+
+
+## Atualização da reconciliação MCP em 2026-12-31
+
+### Diferenças concretas entre as linhas de implementação
+
+- A base limpa da PR #268 contém o observatório AdSense/monetização e as ferramentas MCP de inteligência editorial; sua sequência inclui as migrations 047_editorial_intelligence_knowledge.sql e 048_adsense_observatory_collective_learning.sql.
+- A PR #264 acrescenta no servidor MCP OAuth ferramentas de status da inspeção Layout e comandos remotos pause/resume/stop, além do escopo editorial:layout:control e da migration 046_layout_camera_companion_controls.sql. Essa branch também contém migrations 042–046 e 048, portanto não deve ser copiada ou mesclada integralmente sem resolver a colisão de numeração e dependências.
+- A PR #266 diverge da linha de captura e também altera servidor OAuth, primitives, rotas, prompts e adiciona a migration 047_editorial_intelligence_knowledge.sql. A PR #268 já incorpora uma versão dessa inteligência e a migration 047; não se deve importar a PR #266 integralmente sobre a PR #268.
+- As três linhas não são intercambiáveis: #264 tem captura/controle, #266 tem uma entrega anterior de inteligência e #268 é a base limpa que já reúne inteligência editorial e observatório AdSense. A estratégia segura é portar capacidades específicas para a base #268, preservando as versões atuais de OAuth, monetização e isolamento.
+
+### Ajuste de autorização detectado
+
+- A camada de autenticação do recurso MCP deve aceitar o escopo editorial:monetization:read como escopo de leitura válido, além de catálogo e sincronização. Sem isso, uma concessão somente de leitura AdSense poderia ser recusada antes de alcançar a ferramenta, apesar de o escopo ser reconhecido pelo servidor OAuth.
+- O escopo editorial:monetization:submit não é escopo de leitura e, sozinho, não deve liberar a entrada no MCP. A ferramenta de envio continua exigindo seu próprio escopo no nível da ferramenta.
+- Um teste específico foi adicionado para garantir a aceitação do escopo de leitura de monetização, mantendo a rejeição de concessões apenas de envio.
+
+### Plano de portabilidade para a captura
+
+1. Manter integration/editorial-adsense-clean como base de referência para a inteligência editorial e AdSense.
+2. Portar primeiro apenas a leitura de estado da inspeção, com fallback explícito quando a tabela ainda não existir.
+3. Portar pause/resume/stop em etapa separada, depois de reconciliar o escopo editorial:layout:control, a tela de consentimento OAuth e a migration de controles.
+4. Reconciliar migrations 042–048 por conteúdo e dependências, não apenas renumerando arquivos. A migration 048 de observações da captura conflita nominalmente com a 048 do observatório AdSense.
+5. Testar isolamento por usuário/blog, revisão monotônica, parada terminal e rejeição de comandos sem escopo.
+6. Somente depois integrar o companion ao transporte autenticado; a presença das ferramentas MCP não prova que o runtime Tauri/browser já esteja conectado.
+
+Nenhuma dessas etapas aplica migrations, faz deploy ou altera o Blogger. A reconciliação de código permanece isolada nesta branch até revisão e testes.
