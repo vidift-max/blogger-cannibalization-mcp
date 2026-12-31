@@ -105,3 +105,26 @@ test('MCP bearer middleware fails closed when token validation returns no owned 
   assert.equal(res.statusCode, 401);
   assert.deepEqual(res.body, { error: 'invalid_token' });
 });
+
+test('MCP bearer middleware accepts the dedicated read-only monetization scope', async () => {
+  let nextCalled = false;
+  const middleware = createEditorialMcpBearerAuth({
+    resourceUrl: 'https://platform.example/mcp',
+    validateAccessToken: async () => ({
+      userId: '17',
+      blogId: '203',
+      clientId: 'claude-client',
+      resource: 'https://platform.example/mcp',
+      scopes: ['editorial:monetization:read']
+    })
+  });
+  const req = {
+    headers: { authorization: 'Bearer AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' },
+    get(name) { return this.headers[name.toLowerCase()]; }
+  };
+  const res = response();
+  await middleware(req, res, () => { nextCalled = true; });
+
+  assert.equal(nextCalled, true);
+  assert.deepEqual(req.editorialMcpAuth.scopes, ['editorial:monetization:read']);
+});
