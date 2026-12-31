@@ -5,7 +5,10 @@ export const EDITORIAL_MCP_SCOPES = Object.freeze([
   'editorial:catalog:read',
   'editorial:sync:read',
   'editorial:monetization:read',
-  'editorial:monetization:submit'
+  'editorial:monetization:submit',
+  'platform:external-ai-research:read',
+  'platform:external-ai-research:submit',
+  'platform:external-ai-research:admin'
 ]);
 export const EDITORIAL_MCP_REFRESH_SCOPE = 'offline_access';
 
@@ -15,7 +18,7 @@ export function isAllowedEditorialMcpRedirectUri(redirectUri) {
   if (typeof redirectUri !== 'string') return false;
   try {
     const parsed = new URL(redirectUri);
-    if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.hash || parsed.search) return false;
+    if (parsed.protocol !== 'https:' || parsed.port || parsed.username || parsed.password || parsed.hash || parsed.search) return false;
     const host = parsed.hostname.toLowerCase();
     if (host === 'chatgpt.com') return parsed.pathname === '/connector_platform_oauth_redirect' || (parsed.pathname.startsWith('/connector/oauth/') && /^[A-Za-z0-9_-]{1,160}$/.test(parsed.pathname.slice('/connector/oauth/'.length)));
     if (host === 'claude.ai') return parsed.pathname === '/api/mcp/auth_callback';

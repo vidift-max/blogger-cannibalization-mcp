@@ -13,6 +13,8 @@ import { buildEditorialIntelligenceDelivery } from './editorial-intelligence.js'
 import { buildExistingResourceInventory } from './editorial-script-inventory.js';
 import { buildEditorialBrief } from './editorial-brief.js';
 import { selectEditorialContext } from './editorial-context.js';
+import { normalizeExternalResearchQuestion, normalizeExternalMonetizationCase } from './external-ai-monetization-research.js';
+import { isEditorialIntelligenceAdmin } from './editorial-intelligence-admin-auth.js';
 import { refreshBloggerCatalog } from './routes.js';
 import { syncFreshness, editorialUseWarning } from './editorial-mcp-auth.js';
 import { isEditorialMcpOriginAllowed, isEditorialMcpMethodAllowed } from './editorial-mcp-auth.js';
@@ -102,7 +104,7 @@ function createSelectedBlogServer(auth) {
     { name:'blogger-editorial-central', version:'2.2.0' },
     {
       capabilities:{ tools:{} },
-      instructions:'This connection is permanently scoped to exactly one Blogger selected and approved by its owner during OAuth consent. Never ask for or accept a blog_id. All tools read only this authorized Blogger. For article/page creation or review, call get_selected_blog_intelligence with the selected mode and content type. Keep official rules, good practices, observed patterns and hypotheses separate. JavaScript recommendations require complete catalog, theme and existing-script inventories. Do not publish, edit, delete, change settings, or access other blogs. Before external topic research, call get_selected_blog_editorial_brief and proceed only when editorial_decision_safe is true. When editorial:monetization:read is granted, call get_selected_blog_adsense_status before monetization advice only if the owner also enabled private AdSense assistance for this Blogger; if that consent is absent, explain that the owner must enable it first. Distinguish site readiness, ad code, ad requests, impressions and earnings. When editorial:monetization:submit is granted and the owner explicitly asks to record an observation, use submit_monetization_observation. Keep it private unless the owner separately enabled collective-learning consent and explicitly requested anonymized review; never publish or share an individual observation automatically.'
+      instructions:'This connection is permanently scoped to exactly one Blogger selected and approved by its owner during OAuth consent. Never ask for or accept a blog_id. All tools read only this authorized Blogger. For article/page creation or review, call get_selected_blog_intelligence with the selected mode and content type. Keep official rules, good practices, observed patterns and hypotheses separate. JavaScript recommendations require complete catalog, theme and existing-script inventories. Do not publish, edit, delete, change settings, or access other blogs. Before external topic research, call get_selected_blog_editorial_brief and proceed only when editorial_decision_safe is true. When editorial:monetization:read is granted, call get_selected_blog_adsense_status before monetization advice only if the owner also enabled private AdSense assistance for this Blogger; if that consent is absent, explain that the owner must enable it first. Distinguish site readiness, ad code, ad requests, impressions and earnings. When editorial:monetization:submit is granted and the owner explicitly asks to record an observation, use submit_monetization_observation. Keep it private unless the owner separately enabled collective-learning consent and explicitly requested anonymized review; never publish or share an individual observation automatically. For external AI monetization research, use available public web research features or explicit voluntary material; never claim access to private ChatGPT/GPT/Claude conversations or all third-party AI sessions. When platform:external-ai-research:submit is granted, register sourced structured findings with submit_external_ai_monetization_case; preserve unknown counts as unknown and require a basis for any article count. Only use get_approved_external_ai_monetization_findings for reusable findings. Admin review requires the explicit platform admin allowlist and admin scope.'
     }
   );
 
@@ -114,6 +116,238 @@ function createSelectedBlogServer(auth) {
     requireScope(auth,'editorial:catalog:read');
     const blog=await loadSelectedBlog(auth);
     return result({ blog:{id:String(blog.id),name:blog.name,url:blog.url},sync_status:blog.sync_status,last_synced_at:blog.synced_at,last_successful_sync_at:blog.last_successful_sync_at,last_sync_error:blog.last_sync_error });
+  });
+
+  server.registerTool('create_external_ai_research_question', {
+    title:'Create an external AI monetization research question',
+    description:'Creates a tenant-audited research question about public or voluntarily shared experiences using ChatGPT, Claude or other AI site/article builders. It does not query private conversations or other users.',
+    inputSchema:{
+      question:z.string().min(10).max(1200),
+      niche:z.string().max(120).optional(),
+      provider_focus:z.enum(['any','openai_chatgpt','anthropic_claude','other_ai','multi_provider']).optional()
+    }
+  }, async (input) => {
+    requireScope(auth,'platform:external-ai-research:submit');
+    const safe=normalizeExternalResearchQuestion(input);
+    await loadSelectedBlog(auth);
+    const id=randomUUID();
+    await dbQuery(
+      `INSERT INTO external_ai_monetization_research_jobs
+        (id,user_id,blog_id,question,niche,provider_focus)
+       VALUES($1,$2,$3,$4,$5,$6)`,
+      [id,auth.userId,auth.blogId,safe.question,safe.niche,safe.providerFocus]
+    );
+    return result({created:true,research_job_id:id,status:'open',
+      note:'Research must use public sources or voluntary contributions. The MCP cannot access private conversations or query every third-party GPT/Claude session.'});
+  });
+
+  server.registerTool('submit_external_ai_monetization_case', {
+    title:'Submit an external AI monetization case for review',
+    description:'Stores a structured summary from a public source or voluntary contribution about a site/article created with ChatGPT, Claude or another AI. It records article/page counts only when the source states them. All submissions remain pending review and are not automatically shared as approved knowledge.',
+    inputSchema:{
+      research_job_id:z.string().uuid().optional(),
+      source_url:z.string().url().max(1000).optional(),
+      source_title:z.string().min(3).max(300),
+      source_type:z.enum(['public_case','voluntary_submission','official_document']).optional(),
+      ai_provider:z.enum(['openai_chatgpt','anthropic_claude','other_ai','multi_provider','unknown']).optional(),
+      creation_platform:z.string().max(160).optional(),
+      niche:z.string().max(120).optional(),
+      site_type:z.string().max(120).optional(),
+      reported_result:z.enum(['approved','rejected','under_review','unknown']).optional(),
+      article_count:z.number().int().min(0).max(100000).optional(),
+      page_count:z.number().int().min(0).max(100000).optional(),
+      article_count_basis:z.string().max(500).optional(),
+      content_factors:z.array(z.string().min(1).max(180)).max(12).optional(),
+      rejection_reasons:z.array(z.string().min(1).max(180)).max(12).optional(),
+      changes_before_result:z.array(z.string().min(1).max(180)).max(12).optional(),
+      evidence_summary:z.string().min(20).max(3000),
+      event_date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      evidence_level:z.enum(['official_verified','public_documented','voluntary_unverified','model_hypothesis']).optional()
+    }
+  }, async (input) => {
+    requireScope(auth,'platform:external-ai-research:submit');
+    const safe=normalizeExternalMonetizationCase(input);
+    await loadSelectedBlog(auth);
+    if(input.research_job_id) {
+      const job=await dbQuery(
+        `SELECT id FROM external_ai_monetization_research_jobs
+         WHERE id=$1 AND user_id=$2 AND blog_id=$3 AND status='open' LIMIT 1`,
+        [input.research_job_id,auth.userId,auth.blogId]
+      );
+      if(!job.rowCount)return result({saved:false,error:'research_job_not_found'});
+    }
+    const id=randomUUID();
+    await dbQuery(
+      `INSERT INTO external_ai_monetization_cases
+        (id,research_job_id,submitted_by_user_id,submitted_for_blog_id,source_url,source_title,
+         source_type,ai_provider,creation_platform,niche,site_type,reported_result,article_count,
+         page_count,article_count_basis,content_factors,rejection_reasons,changes_before_result,
+         evidence_summary,event_date,evidence_level,review_status)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16::jsonb,$17::jsonb,
+         $18::jsonb,$19,$20,$21,'pending_review')`,
+      [id,input.research_job_id||null,auth.userId,auth.blogId,safe.sourceUrl,safe.sourceTitle,
+       safe.sourceType,safe.aiProvider,safe.creationPlatform,safe.niche,safe.siteType,
+       safe.reportedResult,safe.articleCount,safe.pageCount,safe.articleCountBasis,
+       JSON.stringify(safe.contentFactors),JSON.stringify(safe.rejectionReasons),
+       JSON.stringify(safe.changesBeforeResult),safe.evidenceSummary,safe.eventDate,safe.evidenceLevel]
+    );
+    return result({saved:true,case_id:id,review_status:'pending_review',
+      article_count_recorded:safe.articleCount!==null,
+      note:'Submission is not approved knowledge. Review and source verification are required before delivery to any editorial agent. No private conversation or personal account data should be submitted.'});
+  });
+
+  server.registerTool('list_my_external_ai_research_questions', {
+    title:'List my external AI research questions',
+    description:'Lists research questions created by the owner for this one OAuth-authorized Blogger, including the number of submitted cases. Does not expose other users or blogs.',
+    inputSchema:{limit:z.number().int().min(1).max(50).optional()}
+  }, async ({limit}) => {
+    requireScope(auth,'platform:external-ai-research:read');
+    await loadSelectedBlog(auth);
+    const jobs=await dbQuery(
+      `SELECT j.id,j.question,j.niche,j.provider_focus,j.status,j.created_at,j.updated_at,
+              (SELECT count(*)::int FROM external_ai_monetization_cases c
+               WHERE c.research_job_id=j.id AND c.submitted_by_user_id=j.user_id
+                 AND c.submitted_for_blog_id=j.blog_id) AS submitted_case_count
+       FROM external_ai_monetization_research_jobs j
+       WHERE j.user_id=$1 AND j.blog_id=$2
+       ORDER BY j.created_at DESC LIMIT $3`,
+      [auth.userId,auth.blogId,limit||20]
+    );
+    return result({count:jobs.rowCount,research_questions:jobs.rows});
+  });
+
+  server.registerTool('list_my_external_ai_monetization_submissions', {
+    title:'List my external AI monetization submissions',
+    description:'Lists only this owner’s submitted cases for the one OAuth-authorized Blogger, including pending, approved, rejected or withdrawn review status.',
+    inputSchema:{limit:z.number().int().min(1).max(50).optional()}
+  }, async ({limit}) => {
+    requireScope(auth,'platform:external-ai-research:read');
+    await loadSelectedBlog(auth);
+    const cases=await dbQuery(
+      `SELECT id,research_job_id,source_url,source_title,source_type,ai_provider,niche,site_type,
+              reported_result,article_count,page_count,article_count_basis,evidence_summary,
+              event_date,evidence_level,review_status,reviewed_at,created_at,updated_at
+       FROM external_ai_monetization_cases
+       WHERE submitted_by_user_id=$1 AND submitted_for_blog_id=$2
+       ORDER BY created_at DESC LIMIT $3`,
+      [auth.userId,auth.blogId,limit||20]
+    );
+    return result({count:cases.rowCount,submissions:cases.rows});
+  });
+
+  server.registerTool('get_approved_external_ai_monetization_findings', {
+    title:'Get approved external AI monetization findings',
+    description:'Returns only independently reviewed findings from public or voluntarily shared sources. Excludes pending/rejected submissions and never exposes submitter identity.',
+    inputSchema:{
+      niche:z.string().max(120).optional(),
+      ai_provider:z.enum(['openai_chatgpt','anthropic_claude','other_ai','multi_provider','unknown']).optional(),
+      limit:z.number().int().min(1).max(20).optional()
+    }
+  }, async ({niche,ai_provider,limit}) => {
+    requireScope(auth,'platform:external-ai-research:read');
+    await loadSelectedBlog(auth);
+    const found=await dbQuery(
+      `SELECT id,source_url,source_title,source_type,ai_provider,creation_platform,niche,site_type,
+              reported_result,article_count,page_count,article_count_basis,content_factors,
+              rejection_reasons,changes_before_result,evidence_summary,event_date,evidence_level,
+              reviewed_at,created_at
+       FROM external_ai_monetization_approved_findings
+       WHERE ($1::text IS NULL OR lower(niche)=lower($1))
+         AND ($2::text IS NULL OR ai_provider=$2)
+       ORDER BY reviewed_at DESC,created_at DESC LIMIT $3`,
+      [niche||null,ai_provider||null,limit||10]
+    );
+    return result({count:found.rowCount,findings:found.rows,
+      note:'Only reviewed and approved cases are returned. Article counts are descriptive observations, never universal AdSense thresholds or guarantees.'});
+  });
+
+  server.registerTool('list_external_ai_monetization_cases_for_review', {
+    title:'List external AI monetization cases for platform review',
+    description:'Platform-admin-only queue of public-source or voluntary external AI monetization case submissions. Does not expose submitter identity or private account data.',
+    inputSchema:{limit:z.number().int().min(1).max(50).optional()}
+  }, async ({limit}) => {
+    requireScope(auth,'platform:external-ai-research:admin');
+    if(!isEditorialIntelligenceAdmin(auth.userId,process.env.EDITORIAL_INTELLIGENCE_ADMIN_USER_IDS)) {
+      return result({available:false,error:'platform_admin_required'});
+    }
+    const pending=await dbQuery(
+      `SELECT id,source_url,source_title,source_type,ai_provider,creation_platform,niche,site_type,
+              reported_result,article_count,page_count,article_count_basis,content_factors,
+              rejection_reasons,changes_before_result,evidence_summary,event_date,evidence_level,created_at
+       FROM external_ai_monetization_cases
+       WHERE review_status='pending_review'
+       ORDER BY created_at ASC LIMIT $1`,
+      [limit||20]
+    );
+    return result({count:pending.rowCount,cases:pending.rows,
+      note:'Review the public source and evidence summary. Do not approve unsupported claims or treat article count as an AdSense threshold.'});
+  });
+
+  server.registerTool('review_external_ai_monetization_case', {
+    title:'Approve or reject an external AI monetization case',
+    description:'Platform-admin-only review action. Approval makes only the reviewed, non-identifying case summary available through the approved-findings tool.',
+    inputSchema:{case_id:z.string().uuid(),decision:z.enum(['approved','rejected'])}
+  }, async ({case_id,decision}) => {
+    requireScope(auth,'platform:external-ai-research:admin');
+    if(!isEditorialIntelligenceAdmin(auth.userId,process.env.EDITORIAL_INTELLIGENCE_ADMIN_USER_IDS)) {
+      return result({reviewed:false,error:'platform_admin_required'});
+    }
+    const reviewed=await dbQuery(
+      `UPDATE external_ai_monetization_cases
+       SET review_status=$2,reviewer_user_id=$3,reviewed_at=now(),updated_at=now()
+       WHERE id=$1 AND review_status='pending_review'
+       RETURNING id,review_status,reviewed_at`,
+      [case_id,decision,auth.userId]
+    );
+    if(!reviewed.rowCount)return result({reviewed:false,error:'pending_case_not_found'});
+    return result({reviewed:true,...reviewed.rows[0],
+      note:decision==='approved'?'The reviewed case is now available without submitter identity.':'The case is excluded from approved research findings.'});
+  });
+
+  server.registerTool('get_selected_blog_layout_inspection_status', {
+    title:'Get authorized Layout inspection status',
+    description:'Read-only status for the Layout Camera companion connected to this OAuth-authorized Blogger. Returns only the latest active capture run and its pause/resume/stop state; never returns tokens, mission payloads, screenshots, or Blogger mutation controls.',
+    inputSchema:{}
+  }, async () => {
+    requireScope(auth,'editorial:catalog:read');
+    try {
+      await loadSelectedBlog(auth);
+      const active=await dbQuery(
+        `SELECT r.id,r.status,r.created_at,
+                COALESCE(c.state,'running') AS control_state,
+                COALESCE(c.revision,0) AS control_revision,
+                c.updated_at AS control_updated_at
+         FROM guided_layout_capture_runs r
+         LEFT JOIN guided_layout_capture_companion_controls c
+           ON c.user_id=r.user_id AND c.blog_id=r.blog_id
+          AND c.capture_run_id=r.id
+         WHERE r.user_id=$1 AND r.blog_id=$2 AND r.status='active'
+         ORDER BY r.created_at DESC
+         LIMIT 1`,
+        [auth.userId,auth.blogId]
+      );
+      if(!active.rowCount) {
+        return result({available:true,active:false,blog_id:String(auth.blogId),
+          message:'No active Layout inspection run is connected.'});
+      }
+      const run=active.rows[0];
+      return result({
+        available:true,active:true,blog_id:String(auth.blogId),
+        capture_run_id:run.id,run_status:run.status,
+        control_state:run.control_state,
+        control_revision:Number(run.control_revision),
+        control_updated_at:run.control_updated_at,
+        created_at:run.created_at,
+        read_only:true,
+        note:'Status only. This tool cannot start browser actions or change Blogger content.'
+      });
+    } catch(error) {
+      if(error?.code==='42P01'||error?.code==='42703') {
+        return result({available:false,active:false,reason:'layout_companion_schema_pending',
+          note:'The Layout companion database schema is not installed on this environment.'});
+      }
+      throw error;
+    }
   });
 
   server.registerTool('get_selected_blog_sync_status', {

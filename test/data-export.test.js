@@ -20,6 +20,11 @@ test('database export scopes every table to the authenticated owner', () => {
   assert.ok(source.includes("correction_batch_items: 'SELECT * FROM correction_batch_items WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3'"));
 });
 
+test('external AI research questions and cases are included in owner-scoped exports', () => {
+  assert.ok(source.includes("external_ai_monetization_research_jobs: 'SELECT * FROM external_ai_monetization_research_jobs WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3'"));
+  assert.ok(source.includes("external_ai_monetization_cases: 'SELECT * FROM external_ai_monetization_cases WHERE submitted_by_user_id=$1 AND id>$2 ORDER BY id LIMIT $3'"));
+});
+
 test('export manifest explicitly identifies the tenant-scoped data-only backup scope', () => {
   assert.ok(source.includes("export_scope: 'authorized_user_application_data_only'"));
 });
@@ -71,7 +76,9 @@ test('export query map covers every user-owned application table from all migrat
   assert.deepEqual(queryKeys, expected);
   assert.ok(source.includes('export_unmapped_application_tables'));
   for (const table of expected) {
-    if (['editorial_blog_profiles', 'editorial_mcp_user_settings', 'editorial_selected_blogs', 'indexing_recovery_settings', 'editorial_adsense_assistance_consents', 'editorial_monetization_learning_consents', 'editorial_monetization_observations'].includes(table)) {
+    if (table === 'external_ai_monetization_cases') {
+      assert.ok(source.includes("external_ai_monetization_cases: 'SELECT * FROM external_ai_monetization_cases WHERE submitted_by_user_id=$1 AND id>$2 ORDER BY id LIMIT $3'"));
+    } else if (['editorial_blog_profiles', 'editorial_mcp_user_settings', 'editorial_selected_blogs', 'indexing_recovery_settings', 'editorial_adsense_assistance_consents', 'editorial_monetization_learning_consents', 'editorial_monetization_observations'].includes(table)) {
       assert.ok(source.includes(table + ": 'SELECT * FROM " + table + ' WHERE user_id=$1 ORDER BY'), table + ' must be owner-scoped and offset-paginated');
     } else if (table === 'app_users') {
       assert.ok(source.includes("app_users: 'SELECT * FROM app_users WHERE id=$1 AND id>$2 ORDER BY id LIMIT $3'"));

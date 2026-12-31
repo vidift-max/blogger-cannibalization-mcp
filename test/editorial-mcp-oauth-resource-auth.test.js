@@ -44,6 +44,20 @@ test('advertises metadata and invalid_token for grants that fail validation', as
   assert.equal(res.headers['WWW-Authenticate'], 'Bearer error="invalid_token", resource_metadata="https://example.test/.well-known/oauth-protected-resource/mcp"');
 });
 
+test('accepts the dedicated external AI research read, submit and admin scopes', async () => {
+  for (const scope of ['platform:external-ai-research:read','platform:external-ai-research:submit','platform:external-ai-research:admin']) {
+    const middleware=createEditorialMcpBearerAuth({
+      resourceUrl:'https://example.test/mcp',
+      validateAccessToken:async args=>({userId:'7',blogId:'41',clientId:'client',scopes:[scope],resource:args.resource})
+    });
+    const res=response();
+    let next=false;
+    await middleware({headers:{authorization:'Bearer '+'C'.repeat(43)}},res,()=>{next=true;});
+    assert.equal(next,true,scope);
+    assert.deepEqual(res.statusCode,200);
+  }
+});
+
 test('binds immutable user and one Blogger exclusively from the validated OAuth grant', async () => {
   let received;
   const middleware = createEditorialMcpBearerAuth({
