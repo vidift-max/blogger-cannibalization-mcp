@@ -161,7 +161,7 @@ function createSelectedBlogServer(auth) {
       rejection_reasons:z.array(z.string().min(1).max(180)).max(12).optional(),
       changes_before_result:z.array(z.string().min(1).max(180)).max(12).optional(),
       evidence_summary:z.string().min(20).max(3000),
-      event_date:z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/).optional(),
+      event_date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
       evidence_level:z.enum(['official_verified','public_documented','voluntary_unverified','model_hypothesis']).optional()
     }
   }, async (input) => {
