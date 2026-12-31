@@ -112,3 +112,23 @@ A correção automática não exige um quarto agente. Deve ser um fluxo/capacida
 ## Limites deste documento
 
 Esta alteração é documentação arquitetural em branch de revisão. Não executa migrações, não altera serviços Render/Cloudflare/Neon, não modifica o Blogger e não publica artigos. A integração e a implantação continuam condicionadas à revisão dos PRs existentes, testes e aprovação específica das etapas operacionais.
+
+
+## Auditoria do código consultado em 2026-12-31
+
+Esta seção registra o estado encontrado nas branches/PRs consultadas; não declara integração ou funcionamento em produção.
+
+- Na base `integration/editorial-adsense-clean` (PR #268), `src/editorial-mcp-oauth-server.js` já registra ferramentas para estado do blog selecionado, sincronização, resumo/pesquisa do catálogo, documento, briefing editorial, pacote de inteligência e observações/estado AdSense. O servidor usa OAuth e valida o Blogger selecionado; as instruções do servidor proíbem receber `blog_id` arbitrário e limitam as ferramentas existentes a leitura/observação.
+- O OAuth dinâmico contempla callbacks de ChatGPT e Claude, e `src/claude-editorial.js` orienta Claude a consultar o MCP diretamente quando tiver acesso. O próprio prompt mantém fallback para receber o pacote do ChatGPT quando não houver conexão MCP direta. Portanto, o caminho direto está previsto, mas ainda precisa de teste real de autorização e chamada por Claude.
+- A PR #264, em outra linha de branches, contém ferramentas MCP de estado e controles de pausar/retomar/parar a sessão de inspeção do companion, com escopos separados. A documentação dessa branch deixa claro que o runtime autônomo ainda não está conectado ao transporte MCP, ao navegador e ao executor nativo. Essa implementação não está incorporada automaticamente na base limpa da PR #268; é necessário reconciliar as duas linhas com revisão de migrations, rotas e testes.
+- A PR #263 descreve a extensão como inventário DOM somente leitura, sem automação de Gadgets, sem captura de imagem e ainda sem teste em navegador real/Blogger real. Não confundir essa extensão com o aplicativo Companion Tauri da PR #264.
+- O fluxo de correções já tem regras determinísticas conservadoras e propostas de revisão, por exemplo em `src/automatic-correction-rules.js`. Isso confirma que correção pode ser tratada como capacidade do fluxo editorial; não justifica por si só um quarto agente.
+- A PR #255 traz o fluxo guiado de criação, mas segue em draft. A criação atual tem etapas manuais de handoff ChatGPT/Claude; a meta é evoluir para chamadas MCP diretas sempre que o cliente autorizado suportar, mantendo um caminho manual acessível.
+
+### Bloqueios de integração identificados
+
+1. Não mesclar a PR #264 diretamente sobre a PR #268 sem reconciliação: ambas alteram o servidor MCP OAuth e arquivos/migrações compartilhados, inclusive nomes de migração que precisam ser verificados contra a sequência completa.
+2. Não anunciar o agente de captura como autônomo: o runtime, transporte e executor real ainda não estão conectados de ponta a ponta.
+3. Não anunciar Claude como conectado só porque o callback OAuth está na allowlist; exigir teste real de conexão, consentimento, ferramenta e isolamento do blog.
+4. Não chamar propostas determinísticas de correção de “correção automática publicada”; a aplicação continua condicionada a aprovação e verificação pós-escrita.
+5. Antes de qualquer migração, reconciliar a numeração/ordem das migrations da linha editorial limpa e da linha de captura. Nenhuma migration foi executada nesta rodada.
