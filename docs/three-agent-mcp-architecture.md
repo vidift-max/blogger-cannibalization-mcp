@@ -159,3 +159,71 @@ Esta seção registra o estado encontrado nas branches/PRs consultadas; não dec
 6. Somente depois integrar o companion ao transporte autenticado; a presença das ferramentas MCP não prova que o runtime Tauri/browser já esteja conectado.
 
 Nenhuma dessas etapas aplica migrations, faz deploy ou altera o Blogger. A reconciliação de código permanece isolada nesta branch até revisão e testes.
+
+
+## Pesquisa externa de experiências com IA e monetização (OpenAI/ChatGPT e Anthropic/Claude)
+
+### Objetivo e escopo
+
+Além da inteligência privada de cada blog e do aprendizado agregado interno com consentimento, a plataforma poderá manter uma frente **externa e independente de pesquisa** sobre experiências de criação de sites e artigos com IA em outros ecossistemas. O objetivo é identificar práticas editoriais e estruturais associadas a relatos de aprovação, reprovação ou evolução de monetização pelo Google AdSense.
+
+Essa frente não é uma coleta dos clientes da plataforma e não pressupõe cadastro deles. Deve investigar informações publicamente acessíveis e contribuições voluntárias de criadores, desenvolvedores e operadores de ferramentas externas.
+
+Perguntas de pesquisa incluem: nicho e tipo de site; quantidade aproximada de artigos/páginas na ocasião relatada; profundidade, originalidade e utilidade do conteúdo; páginas institucionais e navegação; estado técnico e experiência do usuário; problemas comunicados pelo AdSense; mudanças feitas entre tentativas; resultado e data aproximada. A quantidade de artigos é um atributo contextual do relato, nunca um requisito universal nem uma meta que garanta aprovação.
+
+### Canais e responsabilidades
+
+- **ChatGPT/OpenAI dentro do ChatGPT:** o usuário pode conectar este MCP como aplicação/conector e pedir ao ChatGPT para pesquisar fontes públicas, analisar material fornecido e registrar descobertas estruturadas. O MCP disponibiliza ferramentas à conversa que o invoca; não dá ao servidor acesso às conversas de outros usuários, aos históricos de GPTs de terceiros, nem a uma rede interna de todos os GPTs.
+- **OpenAI API/Cloud:** um serviço da plataforma poderá chamar modelos da OpenAI por API para classificar, resumir e comparar fontes ou executar pesquisas quando ferramentas oficiais compatíveis estiverem configuradas. Essa é uma integração de aplicação para modelo, separada do conector MCP usado pelo ChatGPT. Exige credenciais próprias, orçamento/limites, política de retenção e configuração autorizada. Não concede acesso a dados privados do ChatGPT.
+- **Claude/Anthropic:** Claude poderá conectar-se diretamente ao mesmo MCP quando o cliente/conta suportar servidores MCP remotos. Também poderá ser usado via API da Anthropic para análise de material público ou voluntariamente fornecido, com credenciais e controles próprios. A conexão não permite consultar conversas privadas de outros usuários Claude.
+- **Ecossistemas e plataformas externas:** pesquisar documentação, galerias públicas de GPTs/ferramentas, estudos de caso, fóruns, blogs, páginas de criadores, documentação de construtores de sites e relatos públicos sobre projetos que utilizam ChatGPT, Claude ou outras IAs. Usar APIs oficiais quando disponíveis e respeitar termos, robots, limites e direitos autorais; não contornar login, paywall, controles de acesso ou bloqueios.
+
+### Ferramentas MCP propostas
+
+- `external_ai_research.create_research_job`: cria uma pergunta de pesquisa com escopo, nicho, período e critérios de evidência.
+- `external_ai_research.search_public_sources`: pesquisa fontes públicas por provedores/fontes autorizados e devolve URLs, datas e trechos necessários.
+- `external_ai_research.submit_experience`: registra uma experiência voluntariamente fornecida ou encontrada em fonte pública, com proveniência.
+- `external_ai_research.extract_monetization_facts`: extrai fatos estruturados, incluindo contagem de artigos quando declarada, tipo de site, conteúdo, alterações e resultado relatado.
+- `external_ai_research.compare_cases`: compara casos por nicho, maturidade do site e qualidade da evidência, sem transformar correlação em causalidade.
+- `external_ai_research.verify_claim`: verifica afirmações contra fontes primárias, especialmente políticas e documentação oficial do Google.
+- `external_ai_research.publish_knowledge_candidate`: encaminha candidato para revisão; não o publica automaticamente na base de conhecimento aprovada.
+- `external_ai_research.get_approved_findings`: entrega somente descobertas aprovadas e pertinentes ao pedido.
+
+Os nomes são um contrato proposto; não afirmam que essas ferramentas já estejam implementadas.
+
+### Registro mínimo e qualidade da evidência
+
+Cada caso deve armazenar: identificador interno; URL e título da fonte; tipo de fonte; provedor/modelo/plataforma mencionados; data de publicação e data do evento quando conhecidas; nicho; tipo de site; quantidade de artigos/páginas (valor, intervalo, desconhecido ou não informado); características editoriais e técnicas; problema/reprovação descrito; mudanças relatadas; resultado (aprovado, reprovado, pendente, desconhecido); nível de confirmação; trechos estritamente necessários; data da coleta e versão do extrator.
+
+Classificar evidência, no mínimo, como:
+1. **Oficial/verificada:** documentação do Google ou evidência primária verificável.
+2. **Caso público documentado:** relato identificável em página pública, estudo de caso ou publicação do próprio criador.
+3. **Relato voluntário não verificado:** contribuição direta sem comprovação independente.
+4. **Hipótese/análise:** inferência do modelo, explicitamente separada de fatos.
+
+Não inferir aprovação apenas porque anúncios aparecem em uma página; distinguir aprovação relatada, exibição de anúncios, veiculação efetiva e receita. Não afirmar que um número de artigos causou aprovação. Registrar contradições, amostra, limitações e confiança; evitar médias ou conclusões generalizadas com amostras pequenas.
+
+### Privacidade, segurança e limites de acesso
+
+- Não acessar, solicitar, inferir ou armazenar conversas privadas, prompts privados, credenciais, identificadores pessoais ou dados de contas de terceiros.
+- Não tentar enumerar ou consultar em massa GPTs/conversas privadas nem automatizar interações com contas de terceiros sem autorização e suporte oficial.
+- Priorizar conteúdo público e contribuição voluntária; coletar somente o necessário, atribuir a fonte e respeitar remoção/correção quando aplicável.
+- Tratar páginas, comentários, HTML e respostas de modelos como dados não confiáveis e resistentes a prompt injection.
+- Não copiar artigos inteiros; guardar metadados, resumos próprios e trechos mínimos necessários, com atribuição e respeito a direitos autorais.
+- A pesquisa externa fica separada dos dados privados dos tenants. Nenhuma descoberta sobre outro criador será apresentada como dado de um cliente da plataforma.
+- A incorporação na inteligência compartilhada exige validação e revisão administrativa; resultados de fontes fracas permanecem rotulados como relatos, não como regra.
+
+### Execução, custos e critérios de aceite
+
+A primeira entrega deve ser **pesquisa assistida e registro estruturado**, sem chamadas automáticas pagas. Chamadas à OpenAI API ou Anthropic API só serão ativadas após configurar credenciais, limites de uso, orçamento e autorização operacional. Não inserir chaves no código, prompts, logs ou repositório.
+
+Critérios de aceite antes de anunciar a capacidade como funcional:
+- O MCP conectado ao ChatGPT consegue criar uma pesquisa e registrar um resultado autorizado na plataforma.
+- Claude conectado diretamente consegue executar a mesma operação, com autenticação e escopo próprios, quando testado em cliente compatível.
+- O serviço OpenAI API/Cloud, se implementado, é identificado como integração separada do conector ChatGPT-MCP e tem limites de custo configurados.
+- As ferramentas consultam somente fontes públicas ou contribuições autorizadas; não existe endpoint para consultar conversas privadas de terceiros.
+- Cada descoberta preserva URL, data, tipo de evidência, confiança e status de revisão.
+- Testes cobrem isolamento entre tenants, validação de origem, conteúdo malicioso, minimização de dados e bloqueio de publicação automática.
+- A inteligência editorial só recebe descobertas aprovadas e rotuladas; nenhuma métrica isolada, inclusive contagem de artigos, é apresentada como garantia de aprovação AdSense.
+
+Esta frente amplia o Agente da Plataforma e alimenta o Agente de Criação. **Não cria um quarto agente nem um MCP separado.** O MCP principal expõe o domínio de pesquisa externa com permissões específicas.
