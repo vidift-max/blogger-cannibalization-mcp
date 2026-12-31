@@ -1,6 +1,7 @@
 const TYPES = new Set(['carousel', 'quiz', 'tabs', 'chips', 'disclosure', 'calculator', 'timeline', 'comparison', 'trend', 'explorer']);
 const clean = (value, max = 1200) => String(value ?? '').replace(/[\x00-\x1f\x7f]/g, '').trim().slice(0, max);
 const escape = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[ch]);
+const safeSourceUrl = value => { const href = safeHref(value); return href && /^https:\/\//i.test(href) ? href : ''; };
 const safeHref = value => {
   const href = clean(value, 1500);
   if (!href) return '';
@@ -53,7 +54,7 @@ export function validateEditorialComponents(input) {
       if (!Array.isArray(item.items) || item.items.length < 2 || item.items.length > 20) errors.push('invalid_timeline_items_' + index);
       component.items = (Array.isArray(item.items) ? item.items : []).slice(0, 20).map(event => {
         const date = clean(event?.date, 20);
-        const sourceUrl = event?.source_url ? safeHref(event.source_url) : '';
+        const sourceUrl = event?.source_url ? safeSourceUrl(event.source_url) : '';
         if (event?.source_url && !sourceUrl) errors.push('invalid_timeline_source_' + index);
         if (!/^(?:\d{4}|\d{4}-\d{2}|\d{4}-\d{2}-\d{2})$/.test(date)) errors.push('invalid_timeline_date_' + index);
         return { date, title: clean(event?.title, 180), detail: clean(event?.detail, 1800), source_url: sourceUrl };
@@ -62,7 +63,7 @@ export function validateEditorialComponents(input) {
     } else if (item.type === 'comparison') {
       if (!Array.isArray(item.items) || item.items.length < 2 || item.items.length > 6) errors.push('invalid_comparison_items_' + index);
       component.items = (Array.isArray(item.items) ? item.items : []).slice(0, 6).map(entry => {
-        const sourceUrl = entry?.source_url ? safeHref(entry.source_url) : '';
+        const sourceUrl = entry?.source_url ? safeSourceUrl(entry.source_url) : '';
         if (entry?.source_url && !sourceUrl) errors.push('invalid_comparison_source_' + index);
         if (!Number.isFinite(entry?.value) || Math.abs(entry.value) > 1e15) errors.push('invalid_comparison_value_' + index);
         const direction = ['increase','decrease','neutral'].includes(entry?.direction) ? entry.direction : 'neutral';
@@ -75,7 +76,7 @@ export function validateEditorialComponents(input) {
       if (!Array.isArray(item.items) || item.items.length < 2 || item.items.length > 20) errors.push('invalid_trend_items_' + index);
       component.items = (Array.isArray(item.items) ? item.items : []).slice(0, 20).map(point => {
         const date = clean(point?.date, 20);
-        const sourceUrl = point?.source_url ? safeHref(point.source_url) : '';
+        const sourceUrl = point?.source_url ? safeSourceUrl(point.source_url) : '';
         if (point?.source_url && !sourceUrl) errors.push('invalid_trend_source_' + index);
         if (!/^(?:\d{4}|\d{4}-\d{2}|\d{4}-\d{2}-\d{2})$/.test(date)) errors.push('invalid_trend_date_' + index);
         if (!Number.isFinite(point?.value) || Math.abs(point.value) > 1e15) errors.push('invalid_trend_value_' + index);
