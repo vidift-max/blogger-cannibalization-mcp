@@ -46,6 +46,7 @@ export function normalizeExternalMonetizationCase(input = {}) {
   if (!PROVIDERS.has(provider)) throw new Error('invalid_ai_provider');
   if (!RESULTS.has(reportedResult)) throw new Error('invalid_reported_result');
   if (!EVIDENCE.has(evidenceLevel)) throw new Error('invalid_evidence_level');
+  if (input.article_count != null && input.article_count_basis == null) throw new Error('article_count_basis_required');
   const count = (value, code) => {
     if (value == null || value === '') return null;
     if (!Number.isSafeInteger(value) || value < 0 || value > 100000) throw new Error(code);
