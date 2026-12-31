@@ -1,4 +1,4 @@
-const CONTROL = /[\\u0000-\\u001f\\u007f]/g;
+const CONTROL = /[\u0000-\u001f\u007f]/g;
 const PROVIDERS = new Set(['openai_chatgpt','anthropic_claude','other_ai','multi_provider','unknown']);
 const SOURCE_TYPES = new Set(['public_case','voluntary_submission','official_document']);
 const RESULTS = new Set(['approved','rejected','under_review','unknown']);
@@ -34,8 +34,8 @@ export function normalizeExternalMonetizationCase(input = {}) {
   try { source = new URL(String(input.source_url || '')); } catch { throw new Error('invalid_source_url'); }
   if (source.protocol !== 'https:' || source.username || source.password ||
       source.port && source.port !== '443' || source.hash ||
-      /(^|\\.)localhost$/i.test(source.hostname) ||
-      /^(127\\.|10\\.|192\\.168\\.|169\\.254\\.)/.test(source.hostname) ||
+      /(^|\.)localhost$/i.test(source.hostname) ||
+      /^(127\.|10\.|192\.168\.|169\.254\.)/.test(source.hostname) ||
       source.hostname === '::1') throw new Error('invalid_source_url');
   source.search = '';
   const sourceType = input.source_type || 'public_case';
@@ -53,7 +53,7 @@ export function normalizeExternalMonetizationCase(input = {}) {
   };
   let eventDate = null;
   if (input.event_date != null && input.event_date !== '') {
-    if (typeof input.event_date !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(input.event_date) ||
+    if (typeof input.event_date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(input.event_date) ||
         Number.isNaN(Date.parse(input.event_date + 'T00:00:00Z'))) throw new Error('invalid_event_date');
     eventDate = input.event_date;
   }
