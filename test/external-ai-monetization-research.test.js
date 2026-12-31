@@ -47,6 +47,7 @@ test('rejects unsafe source URLs and invalid or unsupported case claims', () => 
     assert.throws(()=>normalizeExternalMonetizationCase({...base,source_url}));
   }
   assert.throws(()=>normalizeExternalMonetizationCase({...base,source_url:'https://example.org',article_count:-1}));
+  assert.throws(()=>normalizeExternalMonetizationCase({...base,source_url:'https://example.org',article_count:12}), /article_count_basis_required/);
   assert.throws(()=>normalizeExternalMonetizationCase({...base,source_url:'https://example.org',reported_result:'guaranteed'}));
   assert.throws(()=>normalizeExternalMonetizationCase({...base,source_url:'https://example.org',ai_provider:'private_chatgpt'}));
 });
