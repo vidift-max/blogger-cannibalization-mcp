@@ -85,8 +85,8 @@ export function buildClaudeEditorialPackage({ topic, contentType = 'article', ta
       scope: architecture.content_type,
       inventory: architecture.inventory || {},
       layout_plan: architecture.inventory?.layout_plan || deriveEditorialLayoutPlan(architecture.structure || []),
-      renderer_capabilities: ['nested_layout_wrappers', 'safe_classes_and_attributes', 'editorial_blocks_distributed_across_layout_slots'],
-      renderer_limits: ['does_not_recreate_non_container_template_elements_or_interactions', 'does_not_copy_template_text_or_assets'],
+      renderer_capabilities: ['nested_layout_wrappers', 'safe_classes_and_attributes', 'editorial_blocks_distributed_across_layout_slots', 'native_disclosure_interactions', 'timeline_comparison_trend_and_explorer_components', 'section_scoped_component_placement'],
+      renderer_limits: ['does_not_execute_untrusted_template_scripts', 'only_supports_allowlisted_reusable_component_engines', 'does_not_copy_template_text_or_assets'],
       structure_outline: formatEditorialArchitectureOutline(architecture.structure || [])
     } : null
   };
@@ -102,10 +102,10 @@ export function buildClaudeEditorialPackage({ topic, contentType = 'article', ta
     'Analise os conteúdos relacionados e escolha um ângulo que não repita a intenção de busca já atendida. Se não houver diferenciação suficiente, recomende atualizar o conteúdo existente em vez de criar outra URL.',
     'Não trate a pontuação de similaridade como volume de busca, visualizações ou prova de desempenho.',
     'Se não houver fontes externas, não invente referências; liste os fatos que precisam de pesquisa.',
-    'Entregue somente JSON válido conforme o contrato: content_type, title, meta_description, slug_suggestion, excerpt, sections[{id,heading,body_html}], faq[{question,answer_html}], conclusion, sources[{title,publisher,url,published_at}], internal_link_suggestions[{url,anchor_text,reason}], editorial_notes[] e images[] opcional.',
+    'Entregue somente JSON válido conforme o contrato: content_type, title, meta_description, slug_suggestion, excerpt, sections[{id,heading,body_html}], components[] opcional, faq[{question,answer_html}], conclusion, sources[{title,publisher,url,published_at}], internal_link_suggestions[{url,anchor_text,reason}], editorial_notes[] e images[] opcional.',
     'Imagens devem ser declarativas em images[] com objetos {section_id,src,srcset:[{src,width}],sizes,alt,width,height,role,caption,title}. section_id deve corresponder ao id de uma seção; use null para imagem de abertura. role: hero, content, card ou decorative. Não escreva tags img/figure nem atributos HTML de imagem; não invente URLs, variantes ou dimensões. Se não houver dados verificados, omita images[].',
-    'Componentes opcionais em components[]: carousel {type,title,items:[{title,text,href?}]}; quiz {type,title,question,options:[...],correct_index,explanation}; tabs {type,title,items:[{title,text}]}; chips {type,title,items:[...]}; disclosure {type,summary,text}. Use apenas dados editoriais, sem HTML/CSS/JS. Até 30 componentes. calculadoras usam somente fórmulas nomeadas e valores numéricos limitados: percentage {amount,percentage}; simple_interest {principal,annual_rate,years}; compound_interest {principal,annual_rate,periods_per_year,years}; loan_payment {principal,annual_rate,months}. Não envie expressões matemáticas, funções, chaves extras ou código.',
-    'ARQUITETURA E RESPONSIVIDADE: se architecture_reference não for null, siga o inventário e o outline estrutural fornecidos. Use também layout_plan para identificar a função e a ordem dos grupos (grade/colunas, cartões, hero, navegação, conteúdo e sidebar). Trate has_image_preload, has_hero_image, has_carousel, has_quiz, has_interactive_scripts e has_responsive_rules como indicadores de requisitos detectados, não como código pronto: quando true, registre em editorial_notes a dependência de implementação na biblioteca global; quando false, não invente esse componente. O sistema não copia scripts, estilos, URLs ou código do modelo. Reaproveite a hierarquia, os tipos de seção e os nomes de classes/componentes como orientação semântica; substitua integralmente os textos do modelo por conteúdo novo. O renderizador reconstrói contêineres aninhados div/main/section/aside detectados na arquitetura e distribui os blocos editoriais gerados entre os espaços estruturais. Ele não recria elementos não contêineres arbitrários nem comportamentos interativos do modelo. Quando a estrutura exigir cartões/colunas aninhados que o contrato JSON atual não represente, registre essa limitação em editorial_notes em vez de simular uma fidelidade inexistente. Nunca copie título, parágrafos, links, URLs de imagens ou dados editoriais do modelo. Se architecture_reference for null, use uma estrutura editorial semântica padrão. A resposta continua no contrato JSON e o renderizador aplicará os componentes suportados; não invente CSS ou JavaScript por artigo.',
+    'Componentes opcionais em components[]: carousel {type,title,section_id,position,items:[{title,text,href?}]}; quiz {type,title,section_id,position,question,options:[...],correct_index,explanation}; tabs {type,title,section_id,position,items:[{title,text}]}; chips {type,title,section_id,position,items:[...]}; disclosure {type,summary,section_id,position,text}; timeline {type,title,section_id,position,items:[{date,title,detail,source_url?}]}; comparison {type,title,section_id,position,items:[{label,value,unit,direction,period,detail,source_url}]}; trend {type,title,section_id,position,metric,unit,items:[{date,label,value,detail,source_url}]}; explorer {type,title,section_id,position,items:[{label,title,summary,detail,source_url?}]}. section_id deve corresponder exatamente a sections[].id; position deve ser before_content ou after_content. Para trend e comparison, cada valor numérico precisa de fonte HTTPS verificável; não calcule nem invente valores. Use timeline para datas e consequências, trend para evolução temporal clicável, comparison para ganhos/perdas e diferenças, explorer para abrir detalhes por assunto. Use apenas dados editoriais, sem HTML/CSS/JS; até 30 componentes. Quiz é opcional e só deve ser incluído quando a arquitetura do blog e o objetivo do artigo justificarem; não duplique banners ou jogos globais existentes. Prefira no máximo duas ou três interações úteis, e nenhuma se não agregar valor. Calculadoras são opcionais, nunca padrão; use apenas fórmulas nomeadas e valores numéricos limitados: percentage {amount,percentage}; simple_interest {principal,annual_rate,years}; compound_interest {principal,annual_rate,periods_per_year,years}; loan_payment {principal,annual_rate,months}. Não envie expressões matemáticas, funções, chaves extras ou código.',
+    'ARQUITETURA E RESPONSIVIDADE: se architecture_reference não for null, siga o inventário e o outline estrutural fornecidos. Use layout_plan para respeitar a função e a ordem dos grupos (grade/colunas, cartões, Hero, navegação, conteúdo e sidebar). O ChatGPT e a plataforma já mapearam os slots e as interações disponíveis; seu trabalho é escolher apenas as interações adequadas e preencher os campos correspondentes. Para cada componente, informe section_id e position para que a plataforma o coloque na seção correta, antes ou depois do texto. Não coloque todos os componentes no final por conveniência. O sistema não copia nem executa scripts, estilos, URLs ou código do modelo: reutiliza os motores globais allowlisted. Se uma interação identificada no modelo não tiver motor compatível ou não acrescentar valor ao artigo, registre a dependência em editorial_notes em vez de improvisar código. Substitua integralmente os textos do modelo por conteúdo novo. O renderizador reconstrói contêineres aninhados e distribui os blocos editoriais e componentes nas seções identificadas. Quando a arquitetura não fornecer uma posição segura, solicite esclarecimento em editorial_notes. Quandodo a estrutura exigir cartões/colunas aninhados que o contrato JSON atual não represente, registre essa limitação em editorial_notes em vez de simular uma fidelidade inexistente. Nunca copie título, parágrafos, links, URLs de imagens ou dados editoriais do modelo. Se architecture_reference for null, use uma estrutura editorial semântica padrão. A resposta continua no contrato JSON e o renderizador aplicará os componentes suportados; não invente CSS ou JavaScript por artigo.',
     'RESPONSIVIDADE OBRIGATÓRIA: organize todo o conteúdo para desktop, tablet e smartphone. Textos devem quebrar corretamente; imagens devem manter proporção e usar srcset/sizes quando fornecidos; tabelas devem caber na tela ou receber apresentação adaptável; cartões e colunas devem empilhar em telas estreitas; menus e sumários devem permanecer acessíveis; botões devem ser utilizáveis por toque; não pode haver cortes, sobreposição nem rolagem horizontal da página. Use HTML semântico e hierarquia de títulos correta.',
     'CSS E JAVASCRIPT GLOBAIS: não gere, altere nem repita CSS ou JavaScript global em cada artigo/página. Reutilize a biblioteca global já aprovada e versionada. Se ela ainda não existir, informe essa dependência em editorial_notes, sem inventar ou incluir scripts/estilos no HTML editorial.',
     'Use apenas HTML semântico nos campos body_html/answer_html/conclusion. Não inclua tags de documento, CSS, atributos de evento, scripts, iframes ou formulários.',
@@ -304,7 +304,14 @@ export function buildEditorialDraft(content, { architecture = null, mediaAssets 
   const validation = validateClaudeEditorialResponse(content);
   if (!validation.valid) throw new Error('invalid_editorial_content');
   const value = validation.content;
-  const componentsHtml = renderEditorialComponents(value.components || []);
+  const components = Array.isArray(value.components) ? value.components : [];
+  const globalComponentsHtml = renderEditorialComponents(components.filter(component => !component.section_id));
+  const componentsBySection = new Map();
+  for (const component of components) {
+    if (!component.section_id) continue;
+    if (!componentsBySection.has(component.section_id)) componentsBySection.set(component.section_id, []);
+    componentsBySection.get(component.section_id).push(component);
+  }
   const images = (Array.isArray(value.images) ? value.images : []).map(image => ({ ...image, section_id: image.section_id ?? null }));
   const renderImage = (image, aboveFold = false) => {
     const rendered = renderResponsiveEditorialImage(image, { aboveFold });
@@ -320,7 +327,10 @@ export function buildEditorialDraft(content, { architecture = null, mediaAssets 
   ).join('\n');
   const sections = value.sections.map(section => {
     const sectionImages = images.filter(image => image.section_id === section.id);
-    return `<section><h2>${escapeHtml(section.heading)}</h2>${sanitizeEditorialHtml(section.body_html)}${sectionImages.map(image => renderImage(image, false)).join('\n')}</section>`;
+    const sectionComponents = componentsBySection.get(section.id) || [];
+    const beforeComponents = renderEditorialComponents(sectionComponents.filter(component => component.position === 'before_content'));
+    const afterComponents = renderEditorialComponents(sectionComponents.filter(component => component.position !== 'before_content'));
+    return `<section><h2>${escapeHtml(section.heading)}</h2>${beforeComponents}${sanitizeEditorialHtml(section.body_html)}${sectionImages.map(image => renderImage(image, false)).join('\\n')}${afterComponents}</section>`;
   });
   const faq = (value.faq || []).map(item =>
     `<section><h3>${escapeHtml(item.question)}</h3>${sanitizeEditorialHtml(item.answer_html)}</section>`
@@ -340,7 +350,7 @@ export function buildEditorialDraft(content, { architecture = null, mediaAssets 
 
   const editorialBlocks = [
     `<header><h1>${escapeHtml(value.title)}</h1><p>${escapeHtml(value.excerpt)}</p></header>`,
-    openingHtml, ...sections, componentsHtml, faq.length ? `<section><h2>Perguntas frequentes</h2>${faq.join('\n')}</section>` : '',
+    openingHtml, ...sections, globalComponentsHtml, faq.length ? `<section><h2>Perguntas frequentes</h2>${faq.join('\n')}</section>` : '',
     conclusion, sourceList
   ].filter(Boolean);
   const decoratedBlocks = editorialBlocks.map(block => applyEditorialArchitectureToHtml(block, architecture));
@@ -445,6 +455,9 @@ export function validateClaudeEditorialResponse(input) {
   if (!componentValidation.valid) errors.push(...componentValidation.errors);
   if (Array.isArray(value.images) && value.images.length > 20) errors.push('too_many_images');
   const sectionIds = new Set((Array.isArray(value.sections) ? value.sections : []).map(section => section?.id).filter(id => typeof id === 'string'));
+  for (const [index, component] of componentValidation.components.entries()) {
+    if (component.section_id !== null && !sectionIds.has(component.section_id)) errors.push('invalid_component_section_' + index);
+  }
   let heroCount = 0;
   for (const [index, image] of (Array.isArray(value.images) ? value.images : []).entries()) {
     if (!image || typeof image !== 'object' || Array.isArray(image)) { errors.push('invalid_image_' + index); continue; }
