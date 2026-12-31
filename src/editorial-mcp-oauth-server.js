@@ -13,6 +13,7 @@ import { buildEditorialIntelligenceDelivery } from './editorial-intelligence.js'
 import { buildExistingResourceInventory } from './editorial-script-inventory.js';
 import { buildEditorialBrief } from './editorial-brief.js';
 import { selectEditorialContext } from './editorial-context.js';
+import { normalizeExternalResearchQuestion, normalizeExternalMonetizationCase } from './external-ai-monetization-research.js';
 import { refreshBloggerCatalog } from './routes.js';
 import { syncFreshness, editorialUseWarning } from './editorial-mcp-auth.js';
 import { isEditorialMcpOriginAllowed, isEditorialMcpMethodAllowed } from './editorial-mcp-auth.js';
@@ -114,6 +115,110 @@ function createSelectedBlogServer(auth) {
     requireScope(auth,'editorial:catalog:read');
     const blog=await loadSelectedBlog(auth);
     return result({ blog:{id:String(blog.id),name:blog.name,url:blog.url},sync_status:blog.sync_status,last_synced_at:blog.synced_at,last_successful_sync_at:blog.last_successful_sync_at,last_sync_error:blog.last_sync_error });
+  });
+
+  server.registerTool('create_external_ai_research_question', {
+    title:'Create an external AI monetization research question',
+    description:'Creates a tenant-audited research question about public or voluntarily shared experiences using ChatGPT, Claude or other AI site/article builders. It does not query private conversations or other users.',
+    inputSchema:{
+      question:z.string().min(10).max(1200),
+      niche:z.string().max(120).optional(),
+      provider_focus:z.enum(['any','openai_chatgpt','anthropic_claude','other_ai','multi_provider']).optional()
+    }
+  }, async (input) => {
+    requireScope(auth,'platform:external-ai-research:submit');
+    const safe=normalizeExternalResearchQuestion(input);
+    await loadSelectedBlog(auth);
+    const id=randomUUID();
+    await dbQuery(
+      `INSERT INTO external_ai_monetization_research_jobs
+        (id,user_id,blog_id,question,niche,provider_focus)
+       VALUES($1,$2,$3,$4,$5,$6)`,
+      [id,auth.userId,auth.blogId,safe.question,safe.niche,safe.providerFocus]
+    );
+    return result({created:true,research_job_id:id,status:'open',
+      note:'Research must use public sources or voluntary contributions. The MCP cannot access private conversations or query every third-party GPT/Claude session.'});
+  });
+
+  server.registerTool('submit_external_ai_monetization_case', {
+    title:'Submit an external AI monetization case for review',
+    description:'Stores a structured summary from a public source or voluntary contribution about a site/article created with ChatGPT, Claude or another AI. It records article/page counts only when the source states them. All submissions remain pending review and are not automatically shared as approved knowledge.',
+    inputSchema:{
+      research_job_id:z.string().uuid().optional(),
+      source_url:z.string().url().max(1000),
+      source_title:z.string().min(3).max(300),
+      source_type:z.enum(['public_case','voluntary_submission','official_document']).optional(),
+      ai_provider:z.enum(['openai_chatgpt','anthropic_claude','other_ai','multi_provider','unknown']).optional(),
+      creation_platform:z.string().max(160).optional(),
+      niche:z.string().max(120).optional(),
+      site_type:z.string().max(120).optional(),
+      reported_result:z.enum(['approved','rejected','under_review','unknown']).optional(),
+      article_count:z.number().int().min(0).max(100000).optional(),
+      page_count:z.number().int().min(0).max(100000).optional(),
+      article_count_basis:z.string().max(500).optional(),
+      content_factors:z.array(z.string().min(1).max(180)).max(12).optional(),
+      rejection_reasons:z.array(z.string().min(1).max(180)).max(12).optional(),
+      changes_before_result:z.array(z.string().min(1).max(180)).max(12).optional(),
+      evidence_summary:z.string().min(20).max(3000),
+      event_date:z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/).optional(),
+      evidence_level:z.enum(['official_verified','public_documented','voluntary_unverified','model_hypothesis']).optional()
+    }
+  }, async (input) => {
+    requireScope(auth,'platform:external-ai-research:submit');
+    const safe=normalizeExternalMonetizationCase(input);
+    await loadSelectedBlog(auth);
+    if(input.research_job_id) {
+      const job=await dbQuery(
+        `SELECT id FROM external_ai_monetization_research_jobs
+         WHERE id=$1 AND user_id=$2 AND blog_id=$3 AND status='open' LIMIT 1`,
+        [input.research_job_id,auth.userId,auth.blogId]
+      );
+      if(!job.rowCount)return result({saved:false,error:'research_job_not_found'});
+    }
+    const id=randomUUID();
+    await dbQuery(
+      `INSERT INTO external_ai_monetization_cases
+        (id,research_job_id,submitted_by_user_id,submitted_for_blog_id,source_url,source_title,
+         source_type,ai_provider,creation_platform,niche,site_type,reported_result,article_count,
+         page_count,article_count_basis,content_factors,rejection_reasons,changes_before_result,
+         evidence_summary,event_date,evidence_level,review_status)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16::jsonb,$17::jsonb,
+         $18::jsonb,$19,$20,$21,'pending_review')`,
+      [id,input.research_job_id||null,auth.userId,auth.blogId,safe.sourceUrl,safe.sourceTitle,
+       safe.sourceType,safe.aiProvider,safe.creationPlatform,safe.niche,safe.siteType,
+       safe.reportedResult,safe.articleCount,safe.pageCount,safe.articleCountBasis,
+       JSON.stringify(safe.contentFactors),JSON.stringify(safe.rejectionReasons),
+       JSON.stringify(safe.changesBeforeResult),safe.evidenceSummary,safe.eventDate,safe.evidenceLevel]
+    );
+    return result({saved:true,case_id:id,review_status:'pending_review',
+      article_count_recorded:safe.articleCount!==null,
+      note:'Submission is not approved knowledge. Review and source verification are required before delivery to any editorial agent. No private conversation or personal account data should be submitted.'});
+  });
+
+  server.registerTool('get_approved_external_ai_monetization_findings', {
+    title:'Get approved external AI monetization findings',
+    description:'Returns only independently reviewed findings from public or voluntarily shared sources. Excludes pending/rejected submissions and never exposes submitter identity.',
+    inputSchema:{
+      niche:z.string().max(120).optional(),
+      ai_provider:z.enum(['openai_chatgpt','anthropic_claude','other_ai','multi_provider','unknown']).optional(),
+      limit:z.number().int().min(1).max(20).optional()
+    }
+  }, async ({niche,ai_provider,limit}) => {
+    requireScope(auth,'platform:external-ai-research:read');
+    await loadSelectedBlog(auth);
+    const found=await dbQuery(
+      `SELECT id,source_url,source_title,source_type,ai_provider,creation_platform,niche,site_type,
+              reported_result,article_count,page_count,article_count_basis,content_factors,
+              rejection_reasons,changes_before_result,evidence_summary,event_date,evidence_level,
+              reviewed_at,created_at
+       FROM external_ai_monetization_approved_findings
+       WHERE ($1::text IS NULL OR lower(niche)=lower($1))
+         AND ($2::text IS NULL OR ai_provider=$2)
+       ORDER BY reviewed_at DESC,created_at DESC LIMIT $3`,
+      [niche||null,ai_provider||null,limit||10]
+    );
+    return result({count:found.rowCount,findings:found.rows,
+      note:'Only reviewed and approved cases are returned. Article counts are descriptive observations, never universal AdSense thresholds or guarantees.'});
   });
 
   server.registerTool('get_selected_blog_layout_inspection_status', {
