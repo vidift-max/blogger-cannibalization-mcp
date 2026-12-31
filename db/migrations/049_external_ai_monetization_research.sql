@@ -44,7 +44,7 @@ CREATE TABLE IF NOT EXISTS external_ai_monetization_cases (
   changes_before_result JSONB NOT NULL DEFAULT '[]'::jsonb,
   evidence_summary TEXT NOT NULL CHECK (length(evidence_summary) BETWEEN 20 AND 3000),
   event_date DATE,
-  evidence_level TEXT NOT NULL DEFAULT 'unverified'
+  evidence_level TEXT NOT NULL DEFAULT 'voluntary_unverified'
     CHECK (evidence_level IN ('official_verified','public_documented','voluntary_unverified','model_hypothesis')),
   review_status TEXT NOT NULL DEFAULT 'pending_review'
     CHECK (review_status IN ('pending_review','approved','rejected','withdrawn')),
