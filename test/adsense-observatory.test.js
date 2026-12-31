@@ -89,6 +89,8 @@ test('collective patterns require five distinct consented and reviewed blogs in 
     niche: 'finanças',
     status: 'approved_for_aggregation',
     share_anonymized: true,
+    consent_active: true,
+    reviewed: true,
     approval_state: 'approved',
     historical_article_count: 24
   });
