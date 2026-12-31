@@ -35,8 +35,8 @@ export function normalizeExternalMonetizationCase(input = {}) {
   if (source.protocol !== 'https:' || source.username || source.password ||
       source.port && source.port !== '443' || source.hash ||
       /(^|\.)localhost$/i.test(source.hostname) ||
-      /^(127\.|10\.|192\.168\.|169\.254\.)/.test(source.hostname) ||
-      source.hostname === '::1') throw new Error('invalid_source_url');
+      /^(127\\.|10\\.|192\\.168\\.|169\\.254\\.|172\\.(1[6-9]|2[0-9]|3[0-1])\\.)/.test(source.hostname) ||
+      source.hostname.startsWith('[')) throw new Error('invalid_source_url');
   source.search = '';
   const sourceType = input.source_type || 'public_case';
   const provider = input.ai_provider || 'unknown';
