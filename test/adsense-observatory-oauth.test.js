@@ -13,6 +13,9 @@ test('AdSense OAuth is separate, revocable and restricted to read-only scope', a
   assert.match(source, /revokeToken\(/);
   assert.match(source, /revoked_at=now\(\)/);
   assert.match(source, /WHERE user_id=\$1 AND blog_id=\$2/);
+  assert.match(source, /router\.get\('\/adsense\/assistance-consent',currentUser/);
+  assert.match(source, /router\.post\('\/adsense\/assistance-consent',currentUser,requireCsrf/);
+  assert.match(source, /adsense-assistance-v1/);
   assert.doesNotMatch(source, /https:\/\/www\.googleapis\.com\/auth\/adsense['"]/);
 });
 
