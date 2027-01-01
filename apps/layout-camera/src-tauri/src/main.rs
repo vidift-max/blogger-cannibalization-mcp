@@ -393,6 +393,11 @@ fn bridge_extension_id_from_origin(origin: &str) -> Option<&str> {
     if valid_extension_id(id) { Some(id) } else { None }
 }
 
+fn companion_pairing_allows_path(pairing: &CompanionExtensionPairing, extension_id: &str, path: &str) -> bool {
+    pairing.extension_id == extension_id
+        && (companion_pairing_is_active(pairing) || path == "/disconnect")
+}
+
 fn bridge_host_is_loopback(host: &str) -> bool {
     host.eq_ignore_ascii_case(COMPANION_LOCAL_BRIDGE_ADDRESS)
 }
@@ -460,7 +465,8 @@ fn handle_companion_bridge_request(mut request: tiny_http::Request, inner: &Arc<
         bridge_response(request, 403, r#"{"error":"companion_bridge_origin_denied"}"#.into(), None);
         return;
     };
-    let Some(pairing) = pairing.filter(|pairing| pairing.extension_id == extension_id && companion_pairing_is_active(pairing)) else {
+    let path = request.url().split('?').next().unwrap_or_default().to_string();
+    let Some(pairing) = pairing.filter(|pairing| companion_pairing_allows_path(pairing, extension_id, &path)) else {
         bridge_response(request, 403, r#"{"error":"companion_bridge_pairing_required"}"#.into(), None);
         return;
     };
@@ -474,7 +480,6 @@ fn handle_companion_bridge_request(mut request: tiny_http::Request, inner: &Arc<
         return;
     }
 
-    let path = request.url().split('?').next().unwrap_or_default().to_string();
     let mut body = Vec::new();
     if request.as_reader().take((COMPANION_LOCAL_BRIDGE_MAX_BYTES + 1) as u64).read_to_end(&mut body).is_err()
         || body.len() > COMPANION_LOCAL_BRIDGE_MAX_BYTES
@@ -791,6 +796,18 @@ mod companion_bridge_tests {
             approved: true, created_at: Instant::now(), approved_at: Some(Instant::now() - Duration::from_secs(901)), nonce_consumed: false,
         };
         assert!(!companion_pairing_is_active(&pairing));
+    }
+
+    #[test]
+    fn expired_pairing_allows_only_authenticated_disconnect_route() {
+        let extension_id = "a".repeat(32);
+        let pairing = CompanionExtensionPairing {
+            extension_id: extension_id.clone(), nonce: "A".repeat(43), local_token: Some("B".repeat(36)),
+            approved: true, created_at: Instant::now(), approved_at: Some(Instant::now() - Duration::from_secs(901)), nonce_consumed: true,
+        };
+        assert!(companion_pairing_allows_path(&pairing, &extension_id, "/disconnect"));
+        assert!(!companion_pairing_allows_path(&pairing, &extension_id, "/observation"));
+        assert!(!companion_pairing_allows_path(&pairing, "c".repeat(32).as_str(), "/disconnect"));
     }
 
     #[test]
