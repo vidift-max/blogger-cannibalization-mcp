@@ -1,6 +1,9 @@
 name: Validate Layout Camera Companion
 
 on:
+  push:
+    branches:
+      - integration/layout-camera-foundation
   pull_request:
     paths:
       - "apps/layout-camera/**"
