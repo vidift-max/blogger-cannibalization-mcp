@@ -146,7 +146,11 @@ test('Layout requires the Blogger XML before opening the architecture exam', asy
   assert.ok(theme.includes('id="themeArchitectureInventory"'));
   assert.ok(theme.includes('id="themeLayoutMap"'));
   assert.ok(theme.includes('id="themeGadgetRecommendations"'));
-  assert.ok(theme.includes('id="gadgetInstallGuide"'));
+  assert.ok(theme.includes('id="examineTheme" class="button" type="button" disabled>Examinar meu tema'));
+  assert.ok(theme.includes('id="layoutCompanionLauncher" class="step" hidden'));
+  assert.ok(theme.includes('id="guidedLayoutCapture"'));
+  assert.ok(theme.includes('data-capture-screen'));
+  assert.ok(!theme.includes('id="gadgetInstallGuide"'), 'the old generic Gadget guide is replaced by guided screenshot inspection');
   assert.ok(theme.includes('Envie uma captura de tela do Layout'));
   assert.ok(theme.includes('id="blogEditorialCategory"'));
   assert.ok(theme.includes('id="copyLayoutPrompt"'));
