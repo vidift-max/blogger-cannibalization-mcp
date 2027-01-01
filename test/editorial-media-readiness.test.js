@@ -107,6 +107,8 @@ test('media asset deletion is owner- and selected-blog-scoped and preserves dele
   const routes = await readFile(new URL('../src/editorial-media-routes.js', import.meta.url), 'utf8');
   const ui = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
   assert.match(routes, /delete\('\/assets\/:assetId', currentUser, requireCsrf/);
+  assert.match(routes, /if \(!\/\^\[1-9\]\\d\*\$\/\.test\(assetId\)\)/);
+  assert.doesNotMatch(routes, /if \(!\/\^\[1-9\]\\\\d\*\$\/\.test\(assetId\)\)/);
   assert.match(routes, /JOIN editorial_selected_blogs s ON s.blog_id=a.blog_id AND s.user_id=a.user_id/);
   assert.match(routes, /status='deleting'/);
   assert.match(routes, /let remoteObjectDeleted = false/);
