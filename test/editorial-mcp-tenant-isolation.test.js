@@ -66,7 +66,7 @@ test('MCP bearer middleware rejects grants without an allowed read scope', async
       blogId: '203',
       clientId: 'claude-client',
       resource: 'https://platform.example/mcp',
-      scopes: ['editorial:monetization:submit']
+      scopes: ['untrusted:write']
     })
   });
   const req = {

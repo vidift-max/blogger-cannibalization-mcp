@@ -44,8 +44,14 @@ test('advertises metadata and invalid_token for grants that fail validation', as
   assert.equal(res.headers['WWW-Authenticate'], 'Bearer error="invalid_token", resource_metadata="https://example.test/.well-known/oauth-protected-resource/mcp"');
 });
 
-test('accepts the dedicated external AI research read, submit and admin scopes', async () => {
-  for (const scope of ['platform:external-ai-research:read','platform:external-ai-research:submit','platform:external-ai-research:admin']) {
+test('accepts the dedicated external AI research and monetization scopes', async () => {
+  for (const scope of [
+    'platform:external-ai-research:read',
+    'platform:external-ai-research:submit',
+    'platform:external-ai-research:admin',
+    'editorial:monetization:read',
+    'editorial:monetization:submit'
+  ]) {
     const middleware=createEditorialMcpBearerAuth({
       resourceUrl:'https://example.test/mcp',
       validateAccessToken:async args=>({userId:'7',blogId:'41',clientId:'client',scopes:[scope],resource:args.resource})
@@ -90,7 +96,7 @@ test('binds immutable user and one Blogger exclusively from the validated OAuth 
   assert.equal(Object.getOwnPropertyDescriptor(req, 'editorialMcpAuth').writable, false);
 });
 
-test('rejects grants without an allowed read scope or exact resource', async () => {
+test('rejects grants without an allowed scope or exact resource', async () => {
   for (const grant of [
     { userId: '7', blogId: '41', clientId: 'x', scopes: ['other:write'], resource: 'https://example.test/mcp' },
     { userId: '7', blogId: '41', clientId: 'x', scopes: ['editorial:catalog:read'], resource: 'https://other.test/mcp' },
