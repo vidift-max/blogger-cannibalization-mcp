@@ -25,3 +25,5 @@ Primeira implementação versionada da extensão Manifest V3. O diagnóstico é 
 
 ## Testes
 Na pasta `apps/layout-camera`, execute `npm test`. O teste `extension-bridge.test.js` verifica o contrato, limites, sanitização e ausência de comandos de escrita.
+
+- O botão **Desconectar** envia uma revogação autenticada ao Companion antes de limpar `chrome.storage.session`; o token local deixa de ser aceito imediatamente quando a ponte confirma a revogação.
