@@ -18,7 +18,9 @@
         !/^\\/blog\\/layout(?:\\/|$)/.test(location.pathname)) {
       throw new Error('Abra a página Layout oficial do Blogger.');
     }
-    const matched = Array.from(document.querySelectorAll(SELECTOR));
+    const allowedTags = new Set(['main', 'section', 'div', 'button', 'h1', 'h2', 'h3', 'h4', 'iframe']);
+    const matched = Array.from(document.querySelectorAll(SELECTOR))
+      .filter(element => allowedTags.has(element.tagName.toLowerCase()));
     const nodes = matched.slice(0, MAX_NODES).map((element, index) => {
       const tag = element.tagName.toLowerCase();
       const classes = Array.from(element.classList || []).slice(0, 8)
