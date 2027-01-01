@@ -19,7 +19,7 @@ async function exchangePairing() {
   if (!state.pairingNonce) throw new Error('Inicie o pareamento pelo botão Conectar.');
   const response = await fetch(`${BRIDGE}/pair`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Companion-Nonce': state.pairingNonce },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ nonce: state.pairingNonce }),
     cache: 'no-store'
   });
@@ -45,8 +45,7 @@ async function sendInventory(tabId) {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${token}`,
-      'X-Companion-Extension': chrome.runtime.id
+      'Authorization': `Bearer ${token}`
     },
     body,
     cache: 'no-store'
