@@ -63,6 +63,15 @@ jobs:
       - name: Check native Tauri application
         working-directory: .
         run: cargo check --manifest-path apps/layout-camera/src-tauri/Cargo.toml
-      - name: Build native Companion release binary
+      - name: Install Tauri bundler CLI
+        run: npm install --no-save --no-audit --no-fund @tauri-apps/cli@^2
+      - name: Build native Companion installers
         working-directory: .
-        run: cargo build --release --manifest-path apps/layout-camera/src-tauri/Cargo.toml
+        run: npx tauri build --config apps/layout-camera/src-tauri/tauri.conf.json
+      - name: Upload native Companion installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: layout-camera-companion-${{ runner.os }}
+          path: apps/layout-camera/src-tauri/target/release/bundle/**
+          if-no-files-found: error
+          retention-days: 14
