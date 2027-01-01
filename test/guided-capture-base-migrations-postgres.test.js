@@ -60,8 +60,8 @@ test('migrations 038-039 create tenant-scoped Layout capture vault and atomic up
       `INSERT INTO guided_layout_capture_reservations
        (upload_id,user_id,blog_id,mission_id,mission_title,capture_order,object_key,
         byte_size,sha256,architecture_fingerprint)
-       VALUES ($1,7,12,'footer','Rodapé',1,
-        'users/7/blogs/12/layout-captures/' || $1::text || '.webp',
+       VALUES ($1::uuid,7,12,'footer','Rodapé',1,
+        'users/7/blogs/12/layout-captures/' || $1::uuid::text || '.webp',
         2048,$2,$3)`,
       [uploadId,'c'.repeat(64),fingerprint]
     );
