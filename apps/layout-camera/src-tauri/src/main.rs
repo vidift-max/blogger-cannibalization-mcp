@@ -528,10 +528,6 @@ fn handle_companion_bridge_request(mut request: tiny_http::Request, inner: &Arc<
         return;
     }
 
-    if path != "/observation" {
-        bridge_response(request, 404, r#"{"error":"companion_bridge_route_not_found"}"#.into(), allowed_origin);
-        return;
-    }
     let authorization = request.headers().iter()
         .find(|header| header.field.equiv("Authorization"))
         .map(|header| header.value.as_str())
@@ -542,6 +538,21 @@ fn handle_companion_bridge_request(mut request: tiny_http::Request, inner: &Arc<
     };
     if !pairing.approved || pairing.local_token.as_deref() != Some(local_token) {
         bridge_response(request, 401, r#"{"error":"companion_bridge_token_invalid"}"#.into(), allowed_origin);
+        return;
+    }
+    if path == "/disconnect" {
+        if let Ok(mut guard) = inner.lock() {
+            if guard.pairing.as_ref().is_some_and(|current| {
+                current.extension_id == extension_id && current.local_token.as_deref() == Some(local_token)
+            }) {
+                guard.pairing = None;
+            }
+        }
+        bridge_response(request, 200, r#"{"status":"disconnected"}"#.into(), allowed_origin);
+        return;
+    }
+    if path != "/observation" {
+        bridge_response(request, 404, r#"{"error":"companion_bridge_route_not_found"}"#.into(), allowed_origin);
         return;
     }
     let Some(context) = context else {
