@@ -135,7 +135,7 @@ editorialMediaRouter.delete('/assets/:assetId', currentUser, requireCsrf, async 
   res.setHeader('Cache-Control', 'no-store, private');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
   const assetId = String(req.params.assetId || '');
-  if (!/^[1-9]\\d*$/.test(assetId)) return res.status(400).json({ error: 'editorial_media_asset_id_invalid' });
+  if (!/^[1-9]\d*$/.test(assetId)) return res.status(400).json({ error: 'editorial_media_asset_id_invalid' });
   let asset;
   let remoteObjectDeleted = false;
   try {
