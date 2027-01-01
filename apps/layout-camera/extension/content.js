@@ -3,19 +3,19 @@
   const MAX_NODES = 300;
   const MAX_TEXT = 160;
   const SELECTOR = 'main, section, [role="main"], button, h1, h2, h3, h4, iframe';
-  const EMAIL = /[\\w.+-]+@[\\w.-]+\\.[a-z]{2,}/gi;
-  const CONTROL = /[\\u0000-\\u001f\\u007f]/g;
+  const EMAIL = /[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi;
+  const CONTROL = /[\u0000-\u001f\u007f]/g;
 
   function safe(value, limit = MAX_TEXT) {
     const text = String(value || '').replace(EMAIL, '[redacted]')
-      .replace(CONTROL, ' ').replace(/\\s+/g, ' ').trim().slice(0, limit);
-    if (/(?:\\baccount\\b|\\bconta\\b|\\bprofile\\b|\\bperfil\\b|sign out|sair)/i.test(text)) return '';
+      .replace(CONTROL, ' ').replace(/\s+/g, ' ').trim().slice(0, limit);
+    if (/(?:\baccount\b|\bconta\b|\bprofile\b|\bperfil\b|sign out|sair)/i.test(text)) return '';
     return text;
   }
 
   function collect() {
     if (location.origin !== 'https://www.blogger.com' ||
-        !/^\\/blog\\/layout(?:\\/|$)/.test(location.pathname)) {
+        !/^\/blog\/layout(?:\/|$)/.test(location.pathname)) {
       throw new Error('Abra a página Layout oficial do Blogger.');
     }
     const allowedTags = new Set(['main', 'section', 'div', 'button', 'h1', 'h2', 'h3', 'h4', 'iframe']);
