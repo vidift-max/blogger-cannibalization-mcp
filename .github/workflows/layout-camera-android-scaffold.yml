@@ -48,14 +48,20 @@ jobs:
         with:
           targets: aarch64-linux-android
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
       - name: Install Tauri CLI
-        run: cargo install tauri-cli --version "^2" --locked
+        working-directory: apps/layout-camera
+        run: npm install --no-save @tauri-apps/cli@^2
 
       - name: Generate Tauri Android project
         working-directory: apps/layout-camera
         run: |
           if [ ! -d src-tauri/gen/android ]; then
-            cargo tauri android init --ci
+            npx tauri android init --ci
           else
             echo "Android scaffold already exists; leaving it unchanged."
           fi
