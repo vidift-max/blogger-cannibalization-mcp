@@ -421,6 +421,7 @@ function renderCaptureThumbnails() {
   visibleCaptures.forEach((capture, index) => {
     const tile = document.createElement('div');
     tile.className = 'capture-thumbnail';
+    tile.setAttribute('role', 'listitem');
     const image = document.createElement('img');
     image.src = URL.createObjectURL(capture.blob);
     thumbnailUrls.push(image.src);
