@@ -17,7 +17,9 @@ test('Layout stays locked until the uploaded or restored XML has a valid Blogger
   assert.match(html, /try\{validateThemeRoot\(content\);\}/);
   assert.match(html, /setUnlocked\(false\)/);
   assert.doesNotMatch(html, /<\/script><\/script>/);
-  assert.match(html, /id="gadgetGuidePrevious"/);
-  assert.match(html, /id="gadgetGuideNext"/);
-  assert.match(html, /Etapa '\+\(gadgetGuideIndex\+1\)\+' de '\+gadgetGuideItems\.length/);
+  assert.match(html, /id="examineTheme" class="button" type="button" disabled>Examinar meu tema/);
+  assert.match(html, /id="layoutCompanionLauncher" class="step" hidden/);
+  assert.match(html, /data-capture-screen/);
+  assert.match(html, /blogger-theme:validated/);
+  assert.doesNotMatch(html, /gadgetGuidePrevious|gadgetGuideNext|gadgetGuideIndex/);
 });
