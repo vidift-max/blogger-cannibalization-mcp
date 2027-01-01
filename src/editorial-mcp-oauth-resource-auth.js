@@ -4,6 +4,7 @@ const READ_SCOPES = new Set([
   'editorial:catalog:read',
   'editorial:sync:read',
   'editorial:monetization:read',
+  'editorial:monetization:submit',
   'platform:external-ai-research:read',
   'platform:external-ai-research:submit',
   'platform:external-ai-research:admin'
