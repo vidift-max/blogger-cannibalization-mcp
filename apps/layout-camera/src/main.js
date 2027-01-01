@@ -31,6 +31,7 @@ let stream = null;
 let capturePaused = false;
 let zoom = 1;
 let captures = [];
+let thumbnailUrls = [];
 let database = null;
 let closeApproved = false;
 let closeRequestInFlight = false;
@@ -390,6 +391,8 @@ async function uploadMissionCaptures(mission) {
     const remoteId = response?.capture?.id;
     if (!remoteId) throw new Error('O servidor não confirmou o registro de uma das imagens.');
     await markImageUploaded(capture.captureId, remoteId);
+    const localCapture = captures.find(item => item.captureId === capture.captureId);
+    if (localCapture) localCapture.metadata = { ...localCapture.metadata, serverCaptureId: String(remoteId) };
     uploaded += 1;
   }
   setStatus(uploaded
@@ -406,6 +409,31 @@ function setStatus(message) {
   $('mission-status').textContent = message;
 }
 
+function renderCaptureThumbnails() {
+  const strip = $('capture-thumbnails');
+  if (!strip) return;
+  for (const url of thumbnailUrls) URL.revokeObjectURL(url);
+  thumbnailUrls = [];
+  strip.replaceChildren();
+  const captureIds = new Set((currentMission()?.captures || []).map(item => item.captureId));
+  const visibleCaptures = captures.filter(item => captureIds.has(item.captureId) && item.blob);
+  visibleCaptures.forEach((capture, index) => {
+    const tile = document.createElement('div');
+    tile.className = 'capture-thumbnail';
+    const image = document.createElement('img');
+    image.src = URL.createObjectURL(capture.blob);
+    thumbnailUrls.push(image.src);
+    image.alt = 'Prévia da captura ' + (index + 1);
+    const title = document.createElement('span');
+    title.textContent = 'Captura ' + (index + 1);
+    const state = document.createElement('small');
+    state.textContent = capture.metadata?.serverCaptureId ? 'Enviada' : 'Salva no aparelho';
+    tile.append(image, title, state);
+    strip.appendChild(tile);
+  });
+  strip.hidden = visibleCaptures.length === 0;
+}
+
 function updateMissionUI() {
   const mission = currentMission();
   if (mission) {
@@ -416,6 +444,7 @@ function updateMissionUI() {
   const progress = getLayoutCameraSessionProgress(session);
   $('capture-count').textContent = progress.currentCaptureCount + (progress.currentCaptureCount === 1 ? ' captura' : ' capturas');
   $('confirm-area').disabled = !handoffReady || !mission || !progress.currentCaptureCount || progress.awaitingValidation;
+  renderCaptureThumbnails();
 }
 
 async function startCapture() {
@@ -589,8 +618,12 @@ async function takeCapture() {
 async function recoverSavedCaptures() {
   try {
     const records = await listImageRecords();
+    captures = records;
     const result = recoverOrphanedLayoutCaptures(session, records);
-    if (!result.recovered.length) return;
+    if (!result.recovered.length) {
+      updateMissionUI();
+      return;
+    }
     session = result.session;
     if (!persistSession()) return;
     updateMissionUI();
