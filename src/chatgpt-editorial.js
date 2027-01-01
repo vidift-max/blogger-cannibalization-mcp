@@ -27,7 +27,7 @@ export function buildChatGptEditorialPrompt(input = {}) {
   const market = clean(input.market || 'United States', 100);
   const imagePlan = input.imagePlan === 'hero-inline' ? 'hero-inline' : 'hero';
   const architectureVersion = clean(input.architectureVersion || '', 40);
-  const architectureOutline = String(input.architectureOutline || '').replace(/\\r/g, '').slice(0, 6000);
+  const architectureOutline = String(input.architectureOutline || '').replace(/\r/g, '').slice(0, 6000);
   const architectureInventory = input.architectureInventory && typeof input.architectureInventory === 'object'
     ? JSON.stringify(input.architectureInventory).slice(0, 5000) : '{}';
   const blogName = clean(input.blogName || '', 150);
