@@ -52,7 +52,10 @@ const EXCLUDED_EXPORT_TABLES = new Set([
 
 const KEYLESS_EXPORT_TABLES = new Set([
   'editorial_blog_profiles', 'editorial_mcp_user_settings',
-  'editorial_selected_blogs', 'indexing_recovery_settings', 'editorial_adsense_assistance_consents', 'editorial_monetization_learning_consents', 'editorial_monetization_observations'
+  'editorial_selected_blogs', 'indexing_recovery_settings', 'editorial_adsense_assistance_consents', 'editorial_monetization_learning_consents', 'editorial_monetization_observations',
+  'guided_layout_capture_companion_tokens', 'guided_layout_capture_mission_validations',
+  'guided_layout_capture_reservations', 'guided_layout_capture_run_progress',
+  'guided_layout_mission_progress'
 ]);
 
 const EXPORT_QUERIES = {
