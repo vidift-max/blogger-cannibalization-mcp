@@ -2,6 +2,9 @@ name: Legacy PostgreSQL Restore Integration
 
 on:
   pull_request:
+  push:
+    branches:
+      - integration/layout-camera-foundation
   workflow_dispatch:
 
 permissions:
