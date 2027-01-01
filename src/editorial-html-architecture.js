@@ -14,7 +14,7 @@ const ALLOWED_TAGS = new Set([
   'a','strong','em','b','i','small','mark','time','code','pre',
   'br','hr','details','summary','address','button','form','label','input','select','option','textarea','fieldset','legend'
 ]);
-const COMPONENT_CLASS = /(?:^|[-_])(card|grid|row|column|col|hero|banner|toc|table|faq|accordion|tabs?|tab|carousel|slider|chip|badge|callout|quote|author|meta|related|sidebar|container|wrapper|button|cta|image|gallery|media|review|rating|pros|cons|step|timeline|notice|alert|disclosure)(?:$|[-_])/i;
+const COMPONENT_CLASS = /(?:^|[-_])(card|grid|row|column|col|hero|banner|toc|table|faq|accordion|tabs?|tab|carousel|slider|chip|badge|callout|quote|author|meta|related|sidebar|container|wrapper|button|cta|image|gallery|media|review|rating|pros|cons|step|timeline|notice|alert|disclosure|comparison|compare|trend|chart|graph|explorer|metric|indicator|progress|data-viz|visualization|tooltip|hotspot)(?:$|[-_])/i;
 
 function decodeEntities(value) {
   return String(value).replace(/&(?:amp|lt|gt|quot|apos|nbsp);/gi, entity => ({
@@ -300,6 +300,10 @@ export function extractEditorialArchitecture(input = {}) {
     || /(?:carousel|swiper|splide|slick|glide)/i.test(scriptAttributes + ' ' + scriptBodies);
   const hasQuiz = /(?:quiz|question-card|answer-option|quiz-container)/i.test(markupAndStyles)
     || /(?:quiz|question|correctAnswer|score|submitAnswer)/i.test(scriptAttributes + ' ' + scriptBodies);
+  const hasTimeline = /(?:timeline|chronology|milestone)/i.test(markupAndStyles);
+  const hasComparison = /(?:comparison|compare|versus|vs-card)/i.test(markupAndStyles);
+  const hasTrend = /(?:trend|chart|graph|data-viz|visualization|progress-bar)/i.test(markupAndStyles);
+  const hasExplorer = /(?:explorer|tooltip|hotspot|interactive-panel)/i.test(markupAndStyles);
   const hasInteractiveScripts = executableScriptBlocks.length > 0;
   // Distinguish observed CSS rules from class-name hints. External resources are
   // recorded only as dependency flags; their contents are never fetched or retained.
@@ -381,6 +385,11 @@ export function extractEditorialArchitecture(input = {}) {
       has_image_preload: hasImagePreload,
       has_carousel: hasCarousel,
       has_quiz: hasQuiz,
+      has_timeline: hasTimeline,
+      has_comparison: hasComparison,
+      has_trend: hasTrend,
+      has_explorer: hasExplorer,
+      has_data_interactions: hasTimeline || hasComparison || hasTrend || hasExplorer,
       has_interactive_scripts: hasInteractiveScripts,
       has_inline_executable_scripts: inlineExecutableScriptBlocks.length > 0,
       has_external_script_dependencies: externalScriptBlocks.length > 0,

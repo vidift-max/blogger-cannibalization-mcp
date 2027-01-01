@@ -6,6 +6,7 @@
   <title>Criação editorial — Blogger SEO Intelligence</title>
   <link rel="stylesheet" href="/blogger-shell.css">
   <link rel="stylesheet" href="/editorial-create.css">
+  <link rel="stylesheet" href="/editorial-create-wizard.css">
 </head>
 <body>
 <main class="wrap editorial-workspace">
@@ -31,10 +32,10 @@
     </div>
     <div id="htmlArchitectureHistory" class="draft-list" aria-live="polite"></div>
   </section>
-  <section class="card editorial-card">
+  <section class="card editorial-card" id="researchSetupPanel">
     <h2>1. Definir a pauta</h2>
     <div class="editorial-form">
-      <label>Tipo de conteúdo<select id="contentType"><option value="article">Artigo</option><option value="page">Página</option></select></label>
+      <p id="contentTypeLabel" class="muted">Tipo definido pela origem: Artigo</p><input id="contentType" type="hidden" value="article">
       <label>Blog de destino<select id="blogSelect" required><option value="">Selecione o Blogger de destino</option></select></label>
       <label class="topic-field">Assunto ou pergunta<input id="topic" maxlength="500" placeholder="Ex.: Como comparar contas digitais sem tarifas" required></label>
     </div>
@@ -62,6 +63,7 @@
       <label>Tipo de conteúdo<select id="researchContentType"><option value="news">Notícia</option><option value="analysis">Análise</option><option value="report">Reportagem</option><option value="guide">Guia</option><option value="explainer">Explicação</option><option value="review">Avaliação</option></select></label>
       <label>País ou mercado<input id="researchMarket" maxlength="100" value="United States" placeholder="Estados Unidos, Brasil…"></label>
       <label class="topic-field">Instruções adicionais (opcional)<input id="researchExtra" maxlength="1200" placeholder="Ex.: priorizar fontes oficiais e impacto para consumidores"></label>
+      <label>Imagens a gerar no ChatGPT<select id="imagePlan"><option value="hero">Uma imagem Hero no topo</option><option value="hero-inline">Hero no topo e uma imagem intermediária</option></select><small class="muted">A segunda imagem só será solicitada se a arquitetura do blog tiver um espaço intermediário adequado.</small></label>
     </div>
     <label for="researchSources">Fontes externas verificadas (opcional)</label>
     <textarea id="researchSources" rows="6" placeholder="https://www.gov.br/fonte-oficial&#10;https://www.banco-central.gov.br/relatorio"></textarea>
@@ -100,40 +102,43 @@
     <label for="claudePrompt">Copie somente este briefing e envie ao Claude</label>
     <textarea id="claudePrompt" rows="18" readonly></textarea>
     <button id="copyPrompt" type="button">Copiar briefing para Claude</button>
-    <button id="copyBothPrompts" type="button" class="secondary-button" disabled>Copiar os dois prompts (Claude + ChatGPT)</button>
-    <p id="copyBothPromptsStatus" class="status" role="status" aria-live="polite">Gere os dois prompts para habilitar a cópia conjunta.</p>
+    <button id="copyBothPrompts" type="button" class="secondary-button" disabled>Copiar pacote único para Claude</button>
+    <p id="copyBothPromptsStatus" class="status" role="status" aria-live="polite">O pacote único será liberado após incorporar o resultado do ChatGPT.</p>
   </section>
   <section class="card editorial-card" id="editorialMediaPanel">
     <h2>Imagens do artigo ou página</h2>
-    <p class="muted">Envie imagens separadamente para cada posição. O Hero e a imagem intermediária têm arquivos, textos ALT e estados independentes. Nenhuma imagem será publicada automaticamente.</p>
+    <p class="muted">O ChatGPT prepara a imagem original junto com a pesquisa. Baixe o arquivo gerado e selecione-o aqui. O Hero é obrigatório; a imagem intermediária é opcional e depende da arquitetura deste blog. Nenhuma imagem será publicada automaticamente.</p>
+    <p class="muted">A quantidade de imagens foi definida na etapa do ChatGPT. Esta tela recebe os arquivos e confere qualidade, dimensões e posições.</p>
+    <p class="muted">Você pode selecionar e inspecionar as imagens nesta etapa. A associação ao armazenamento durável acontece depois que o rascunho recebe seu identificador, e a criação só é concluída após essa associação. Se o serviço de mídia não estiver pronto, os arquivos não serão enviados e a etapa ficará pendente.</p>
     <div class="media-upload-grid">
       <section class="media-upload-slot" aria-labelledby="heroUploadHeading">
         <h3 id="heroUploadHeading">1. Imagem Hero</h3>
         <label for="heroImageFile">Escolher arquivo do tablet</label>
-        <input id="heroImageFile" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" disabled>
+        <input id="heroImageFile" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp">
         <label for="heroImageAlt">Texto alternativo (ALT)</label>
-        <input id="heroImageAlt" type="text" maxlength="500" placeholder="Descreva objetivamente a imagem Hero" disabled>
-        <p id="heroImageFileStatus" class="status" role="status" aria-live="polite">Upload indisponível até concluir os requisitos de armazenamento seguro.</p>
+        <input id="heroImageAlt" type="text" maxlength="500" placeholder="Descreva objetivamente a imagem Hero">
+        <p id="heroImageFileStatus" class="status" role="status" aria-live="polite">Selecione a imagem para conferir dimensões e nitidez; o envio depende do armazenamento seguro.</p>
         <button id="uploadHeroImage" type="button" disabled>Enviar imagem Hero</button>
       </section>
       <section class="media-upload-slot" aria-labelledby="inlineUploadHeading">
         <h3 id="inlineUploadHeading">2. Imagem intermediária</h3>
         <label for="inlineImageFile">Escolher arquivo do tablet</label>
-        <input id="inlineImageFile" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" disabled>
+        <input id="inlineImageFile" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp">
         <label class="media-slot-confirm"><input id="inlineImageSlotConfirmed" type="checkbox"> Confirmo que a arquitetura identificou corretamente a posição desta imagem intermediária.</label>
         <label for="inlineImageAlt">Texto alternativo (ALT)</label>
-        <input id="inlineImageAlt" type="text" maxlength="500" placeholder="Descreva objetivamente a imagem intermediária" disabled>
+        <input id="inlineImageAlt" type="text" maxlength="500" placeholder="Descreva objetivamente a imagem intermediária">
         <p id="inlineImageFileStatus" class="status" role="status" aria-live="polite">Upload indisponível até concluir os requisitos de armazenamento seguro.</p>
         <button id="uploadInlineImage" type="button" disabled>Enviar imagem intermediária</button>
       </section>
     </div>
+    <aside class="editorial-image-guidance"><strong>Qualidade visual e desempenho</strong><p>Não existe um peso único para todos os artigos ou logos. A plataforma considera as dimensões reais, o espaço de exibição, o formato, o peso e a nitidez. Aproximadamente 400 KB em WebP pode ser uma referência inicial para uma imagem editorial, nunca uma meta obrigatória. No upload durável, a plataforma converte o arquivo para WebP em qualidade alta e preserva as dimensões em pixels, sem reduzir a imagem para atingir um peso artificial. O logo também não deve ser reduzido a ponto de perder definição; a referência de 21 KB é uma preferência do seu blog, não uma regra universal.</p><p>Antes de publicar, esta etapa confere arquivo, dimensões e prévia visual. O Google PageSpeed Insights precisa analisar uma URL pública para medir desempenho real e oportunidades de entrega de imagens; depois que a página estiver publicada, a análise poderá avaliar também o logo do tema e a imagem Hero. Uma prévia privada não representa uma medição real do Google.</p></aside>
     <div class="media-readiness">
       <strong>Verificação do serviço de imagens</strong>
       <p id="mediaReadinessStatus" class="status" role="status" aria-live="polite">Verificando os requisitos…</p>
       <button id="refreshMediaReadiness" type="button" class="secondary-button">Verificar novamente</button>
     </div>
   </section>
-  <section class="card editorial-card">
+  <section class="card editorial-card" id="claudeProductionPanel">
     <h2>4. Receber a resposta do Claude</h2>
     <p class="muted">Depois que Claude devolver o JSON, cole a resposta completa aqui. A validação não publica nem salva no Blogger.</p>
     <label for="claudeResponse">Resposta completa do Claude</label>
@@ -190,8 +195,8 @@
       </section>
     </div>
   </section>
-  <section class="card editorial-card">
-    <h2>5. Biblioteca de rascunhos privados</h2>
+  <section class="card editorial-card" id="draftLibraryPanel">
+    <h2>Biblioteca de rascunhos privados</h2>
     <p class="muted">Os rascunhos ficam salvos no banco do Blogger SEO Intelligence. Ainda não são enviados ao Blogger.</p>
     <button id="refreshEditorialDrafts" type="button" class="secondary-button">Atualizar rascunhos</button>
     <div id="editorialDraftList" class="draft-list" aria-live="polite"></div>
@@ -199,6 +204,7 @@
   </section>
 </main>
 <script src="/editorial-create.js" defer></script>
+<script src="/editorial-create-wizard.js" defer></script>
 <script src="/blogger-shell.js" defer></script>
 </body>
 </html>

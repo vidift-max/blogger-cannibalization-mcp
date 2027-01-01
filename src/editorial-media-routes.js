@@ -64,14 +64,16 @@ async function validateImageBytes(buffer) {
       metadata.width * metadata.height > MAX_PIXELS) {
     throw new Error('editorial_image_dimensions_invalid');
   }
-  // Re-encode in the detected format. Sharp strips EXIF/IPTC/XMP metadata by default.
-  // Applying orientation before encoding also normalizes the stored pixel dimensions.
-  const encoded = await image.toFormat(metadata.format).toBuffer({ resolveWithObject: true });
+  // Convert photographic/editorial uploads to WebP at high quality without reducing
+  // their pixel dimensions. Sharp strips EXIF/IPTC/XMP metadata by default.
+  // This is a format optimization, not a resize: visual detail is preserved at the
+  // original width/height so small or blurred assets are never created by downscaling.
+  const encoded = await image.webp({ quality: 86, effort: 4, alphaQuality: 90 }).toBuffer({ resolveWithObject: true });
   if (!encoded.data?.length || encoded.data.length > MAX_BYTES) {
     throw new Error('editorial_image_encoded_size_invalid');
   }
   return {
-    mimeType,
+    mimeType: 'image/webp',
     width: encoded.info.width,
     height: encoded.info.height,
     buffer: encoded.data,
@@ -133,7 +135,7 @@ editorialMediaRouter.delete('/assets/:assetId', currentUser, requireCsrf, async 
   res.setHeader('Cache-Control', 'no-store, private');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
   const assetId = String(req.params.assetId || '');
-  if (!/^[1-9]\\d*$/.test(assetId)) return res.status(400).json({ error: 'editorial_media_asset_id_invalid' });
+  if (!/^[1-9]\d*$/.test(assetId)) return res.status(400).json({ error: 'editorial_media_asset_id_invalid' });
   let asset;
   let remoteObjectDeleted = false;
   try {
