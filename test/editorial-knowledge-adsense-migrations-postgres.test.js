@@ -62,12 +62,21 @@ test('migrations 047-048 enforce reviewed knowledge, private AdSense consent and
     );
 
     const observationId = randomUUID();
+    await assert.rejects(
+      client.query(
+        `INSERT INTO editorial_monetization_observations
+         (id,user_id,blog_id,share_anonymized,status)
+         VALUES ($1,7,12,true,'pending_review')`,
+        [observationId]
+      ),
+      error => error.code === '23514'
+    );
     await client.query(
       `INSERT INTO editorial_monetization_observations
-       (id,user_id,blog_id,share_anonymized,status)
-       VALUES ($1,7,12,true,'pending_review')`,
+       (id,user_id,blog_id,share_anonymized,consent_version,consented_at,status)
+       VALUES ($1,7,12,true,'v1',now(),'pending_review')`,
       [observationId]
-    ).catch(error => { throw new Error('A pending shared observation must be allowed only after consent fields; got ' + error.code); });
+    );
 
     await assert.rejects(
       client.query(
