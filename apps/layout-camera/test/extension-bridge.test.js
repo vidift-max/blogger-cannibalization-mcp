@@ -87,7 +87,8 @@ test('bridge uses explicit approval, session-only token and no Blogger write API
 test('pairing generates the 43-character unpadded base64url nonce expected by Companion', async () => {
   let listener;
   let createdUrl = '';
-  let storedState = null;\n  const eventOrder = [];
+  let storedState = null;
+  const eventOrder = []
   const context = {
     crypto: { getRandomValues(bytes) { for (let i = 0; i < bytes.length; i += 1) bytes[i] = 255; return bytes; } },
     Uint8Array,
@@ -108,5 +109,6 @@ test('pairing generates the 43-character unpadded base64url nonce expected by Co
   assert.equal(response.ok, true);
   assert.equal(nonce.length, 43);
   assert.match(nonce, /^[A-Za-z0-9_-]{43}$/);
-  assert.equal(storedState.pairingNonce, nonce);\n  assert.deepEqual(eventOrder, ['persist', 'launch']);
+  assert.equal(storedState.pairingNonce, nonce);
+  assert.deepEqual(eventOrder, ['persist', 'launch']);
 });
