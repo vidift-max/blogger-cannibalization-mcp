@@ -395,6 +395,7 @@ async function uploadMissionCaptures(mission) {
     if (localCapture) localCapture.metadata = { ...localCapture.metadata, serverCaptureId: String(remoteId) };
     uploaded += 1;
   }
+  updateMissionUI();
   setStatus(uploaded
     ? uploaded + ' captura(s) enviada(s) à galeria privada da plataforma. As cópias locais foram preservadas.'
     : 'Todas as capturas desta missão já estavam na galeria privada da plataforma.');
