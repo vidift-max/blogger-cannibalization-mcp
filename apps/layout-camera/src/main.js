@@ -15,7 +15,7 @@ import {
 } from '../../../src/layout-camera-session.js';
 
 const waitingMission = [
-  { id: 'waiting-for-platform', title: 'Aguardando a plataforma', instruction: 'Abra a Câmera do Layout pelo botão da plataforma para receber as missões reais do XML.' }
+  { id: 'waiting-for-platform', title: 'Aguardando a plataforma', instruction: 'Abra a Câmera do Layout pelo botão da plataforma para receber as missões reais de inspeção visual.' }
 ];
 const SESSION_KEY = 'blogger-layout-camera-session-v1';
 const DB_NAME = 'blogger-layout-camera-captures';
