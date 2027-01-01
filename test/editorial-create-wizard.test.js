@@ -47,3 +47,16 @@ test('Claude receives one consolidated package that already contains the ChatGPT
   assert.match(app, /researchIsInClaudeBrief/);
   assert.match(app, /button\.disabled = !\(\$\('claudePrompt'\)\?\.value\.trim\(\) && researchIsInClaudeBrief\)/);
 });
+
+test('editorial wizard exposes an accessible live step label and native progress indicator', async () => {
+  const wizard = await readFile(new URL('../public/editorial-create-wizard.js', import.meta.url), 'utf8');
+  const css = await readFile(new URL('../public/editorial-create-wizard.css', import.meta.url), 'utf8');
+  assert.match(wizard, /editorial-wizard-overview/);
+  assert.match(wizard, /editorial-wizard-progress-label/);
+  assert.match(wizard, /aria-live', 'polite'/);
+  assert.match(wizard, /progressBar\.max = labels\.length/);
+  assert.match(wizard, /progressBar\.value = currentStep/);
+  assert.match(wizard, /aria-valuetext/);
+  assert.match(css, /\.editorial-wizard-progress-bar/);
+  assert.match(css, /@media\(max-width:680px\)/);
+});
