@@ -1,6 +1,6 @@
 import { parseEditorialMcpBearerToken } from './editorial-mcp-oauth-primitives.js';
 
-const READ_SCOPES = new Set([
+const ACCEPTED_RESOURCE_SCOPES = new Set([
   'editorial:catalog:read',
   'editorial:sync:read',
   'editorial:monetization:read',
@@ -50,7 +50,7 @@ export function createEditorialMcpBearerAuth({ validateAccessToken, resourceUrl 
       if (!grant || !grant.userId || !grant.blogId ||
           !grant.clientId || grant.resource !== resourceUrl ||
           !Array.isArray(grant.scopes) ||
-          !grant.scopes.some(scope => READ_SCOPES.has(scope))) {
+          !grant.scopes.some(scope => ACCEPTED_RESOURCE_SCOPES.has(scope))) {
         res.setHeader('WWW-Authenticate', challenge('invalid_token'));
         return res.status(401).json({ error: 'invalid_token' });
       }
