@@ -19,3 +19,7 @@ This branch is an isolated Android test foundation. It does not change the deskt
 - Pause/stop must release the projection and foreground service; resume requires a fresh explicit user action.
 - Do not publish or distribute an APK until signing, hash verification, clean install/update tests, and real-device capture tests pass.
 - Computer and tablet support remains part of the permanent product; this Android path is an additional test target only.
+
+## CI setup note
+
+The Android SDK setup action defaults to installing the retired `tools` package. The workflow now sets its `packages` input to an empty string and installs only current SDK components explicitly in the next step. The corrected workflow revision is committed; scaffold generation must still pass before native implementation begins.
