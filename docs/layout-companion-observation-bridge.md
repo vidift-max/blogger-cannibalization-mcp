@@ -70,3 +70,17 @@ A implementação foi adicionada ao código e aos testes automatizados. A confir
 ## Additional loopback request validation
 
 The local bridge now rejects requests unless the HTTP `Host` header is exactly `127.0.0.1:43127`, before evaluating the extension origin or CORS headers. This is an additional DNS-rebinding defense; it does not replace the exact extension-origin check, explicit pairing approval, nonce consumption, short token lifetime, payload limit, or session revalidation. The Rust unit test covers accepted and rejected Host values. This hardening is pending CI and real-browser verification.
+
+
+## Auditoria de distribuição — lacuna identificada em 2027-01-01
+
+A árvore Git da branch `integration/layout-camera-foundation` foi consultada recursivamente. Não há diretório de extensão, `manifest.json` do Chrome, service worker, script de conteúdo nem pacote ZIP de extensão nesta branch. Portanto, embora o Companion tenha o listener local e testes de contrato, o lado navegador descrito no fluxo de pareamento não está presente no repositório desta branch e não pode ser instalado/testado a partir dela.
+
+Antes de declarar a ponte completa, é necessário:
+1. Adicionar a extensão Chromium como componente versionado, com Manifest V3 e permissões mínimas.
+2. Implementar o botão de pareamento explícito, nonce, troca via deep link e token de sessão em `chrome.storage.session`.
+3. Implementar leitura estrutural limitada somente às páginas de Layout do Blogger, sem cookies, formulários, conteúdo de postagem ou rede externa.
+4. Incluir testes automatizados de sanitização, host/origin, limite de payload, revogação e pausa/parada.
+5. Gerar ZIP distribuível e testar manualmente com Chrome/Chromium e sessão de Layout autorizada.
+
+Estado: **ponte local nativa presente; extensão de navegador ausente nesta branch; fluxo ponta a ponta não validado**. Não orientar instalação ou declarar conexão pronta até a extensão estar versionada e passar pelos testes.
