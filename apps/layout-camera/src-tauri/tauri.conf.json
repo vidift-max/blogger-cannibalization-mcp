@@ -1,0 +1,62 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Blogger SEO Inteligência — Câmera do Layout",
+  "version": "0.1.0",
+  "identifier": "com.bloggerseointelligence.layoutcamera",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:5173",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Câmera do Layout — Blogger SEO Inteligência",
+        "width": 640,
+        "height": 480,
+        "minWidth": 520,
+        "minHeight": 400,
+        "center": true,
+        "resizable": true,
+        "decorations": false,
+        "transparent": false,
+        "alwaysOnTop": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' asset: http://asset.localhost blob: data:; media-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; script-src 'self'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "app",
+      "dmg",
+      "msi",
+      "deb",
+      "rpm"
+    ],
+    "category": "Utility",
+    "shortDescription": "Captura guiada e independente do Layout do Blogger",
+    "longDescription": "Aplicativo companion para capturar imagens autorizadas da tela e organizar missões do Layout do Blogger."
+  },
+  "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": [
+          "blogger-layout-camera"
+        ]
+      },
+      "mobile": [
+        {
+          "scheme": [
+            "blogger-layout-camera"
+          ],
+          "appLink": false
+        }
+      ]
+    }
+  }
+}
