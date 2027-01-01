@@ -69,3 +69,15 @@ Neon principal sem alteração; Blogger sem escrita; PR sem merge; Render sem de
 - Nenhum merge ou deploy de produção.
 - Nenhuma alteração de conteúdo no Blogger.
 - Próxima validação: aguardar #53198206985 e inspecionar artefatos de cada sistema operacional; corrigir qualquer erro restante antes de declarar Companion empacotado.
+
+
+## Atualização complementar — nova rodada de CI e limite funcional do agente
+
+- Commit atual do PR #275: `67166b080637b43fc949c5bc052c7ffb673fda18`.
+- Correção adicional do CI: o CLI Tauri e a geração dos ícones agora são executados antes de `cargo test` e `cargo check`. A execução anterior falhou justamente porque o macro `generate_context!` exige `icons/32x32.png` antes mesmo do empacotamento; a geração tardia não atendia essa dependência.
+- Nova execução do Companion: #53198910493. No último polling, Linux e Windows estavam em execução; macOS aguardava runner. Artefatos ainda não disponíveis.
+- Testes gerais e restauração PostgreSQL do commit anterior passaram; o novo commit precisa repetir a validação.
+- Revisão funcional: a política de comandos tem allowlist de `www.blogger.com`, caminhos Layout/Configurações, permissões separadas, pausa/parada, limites de rolagem/teclas e bloqueio de controles com sinais de mutação. O Companion consulta controle remoto e preserva estado ao pausar.
+- Limite importante confirmado: o runtime determinístico de passo único existe, mas ainda não está conectado ao transporte MCP, ao navegador, ao executor nativo nem a um serviço autônomo. Portanto, o agente ainda não executa missões autonomamente. A especificação lista explicitamente essa integração como etapa futura.
+- Android continua sem adaptador nativo MediaProjection e sem APK verificável; o deep link Android isolado não equivale a captura de tela.
+- Nenhuma alteração no banco principal, Blogger, Render produção ou Cloudflare produção foi realizada.
