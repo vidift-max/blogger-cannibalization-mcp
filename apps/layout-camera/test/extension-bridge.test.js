@@ -77,7 +77,7 @@ test('bridge uses explicit approval, session-only token and no Blogger write API
   assert.match(workerSource, /\/pair/);
   assert.match(workerSource, /\/observation/);
   assert.match(workerSource, /Authorization/);
-  assert.match(workerSource, /\\$\\{BRIDGE\\}\\/disconnect/);
+  assert.ok(workerSource.includes('${BRIDGE}/disconnect'));
   assert.match(popupSource, /chrome\.permissions\.request/);
   assert.match(popupSource, /DISCONNECT_COMPANION/);
   assert.doesNotMatch(contentSource, /\.click\(|\.submit\(|\.value\s*=|fetch\(/);
