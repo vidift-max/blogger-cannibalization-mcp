@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+test('capture introduction and initial mission use plain-language instructions', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const app = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.match(html, /O modelo do tema mostra a estrutura técnica/);
+  assert.match(html, /As capturas mostram essas áreas reais/);
+  assert.match(app, /missões reais de inspeção visual/);
+  assert.doesNotMatch(html, /\\bXML\\b/i);
+  assert.doesNotMatch(app.match(/const waitingMission = \\[([\\s\\S]*?)\\];/)?.[1] || '', /\\bXML\\b/i);
+});
+
+test('capture brand keeps the Blogger orange identity and specialist camera workspace', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const css = await readFile(new URL('../src/style.css', import.meta.url), 'utf8');
+  assert.match(html, /Blogger SEO Inteligência/);
+  assert.match(html, /Captura de Layout/);
+  assert.match(css, /\.brand-mark[\\s\\S]*?background: #f57c24/);
+  assert.match(css, /\.viewfinder/);
+  assert.match(css, /\.mission-footer/);
+});
