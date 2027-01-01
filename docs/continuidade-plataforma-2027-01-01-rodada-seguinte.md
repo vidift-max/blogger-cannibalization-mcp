@@ -99,3 +99,24 @@ Neon principal sem alteração; Blogger sem escrita; PR sem merge; Render sem de
 
 ### Estado de segurança
 - Sem migrations no Neon principal, sem merge/produção, sem deploy, sem escrita no Blogger.
+
+
+## Rodada de implementação da extensão Chromium — atualização 2027-01-01
+
+A extensão que faltava foi adicionada à branch em `apps/layout-camera/extension/`:
+- Manifest V3, popup, service worker e content script.
+- Injeção limitada a `https://www.blogger.com/blog/layout*`; permissão loopback opcional solicitada por clique.
+- Pareamento via deep link, nonce, aprovação do ID exato na janela Companion e token de sessão.
+- Inventário estrutural somente leitura, com tags permitidas, limite de 300 nós/96 KiB e rótulos limitados.
+- Transporte para `127.0.0.1:43127`; nenhum endpoint de escrita do Blogger.
+- Desconexão autenticada agora revoga a sessão no Companion antes de limpar `chrome.storage.session`.
+- README de instalação de desenvolvimento e teste automatizado `apps/layout-camera/test/extension-bridge.test.js`.
+- Novo workflow `.github/workflows/layout-camera-extension.yml` para validar e empacotar ZIP de teste com retenção de 14 dias.
+
+Correções adicionais:
+- A permissão local é solicitada no clique do popup, não no service worker.
+- Removidos headers customizados que não estavam na allowlist CORS do Companion.
+- O coletor filtra tags não permitidas antes de montar a observação.
+- Testes de contrato foram ampliados para a rota de revogação.
+
+**Atenção:** os arquivos foram adicionados por commits sequenciais; ainda aguardam execução CI do head mais recente e teste manual real. A extensão ainda não deve ser instalada como ferramenta operacional, nem a ponte considerada concluída. O pacote ZIP só será declarado disponível após o workflow de empacotamento gerar e confirmar o artefato.
