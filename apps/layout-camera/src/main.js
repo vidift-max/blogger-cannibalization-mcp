@@ -22,9 +22,9 @@ const DB_NAME = 'blogger-layout-camera-captures';
 const STORE_NAME = 'images';
 const HANDOFF_KEY = 'blogger-layout-camera-handoff-v1';
 
+let sessionRestoreWarning = false;
 let session = restoreSession();
 let handoff = restoreHandoff();
-let sessionRestoreWarning = false;
 let handoffReady = false; // Restored metadata never restores the bearer token; require a fresh one-time code.
 let uploadToken = '';
 let stream = null;
