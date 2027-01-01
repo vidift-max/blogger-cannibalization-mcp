@@ -1,6 +1,5 @@
 'use strict';
 const BRIDGE = 'http://127.0.0.1:43127';
-const EXTENSION_ORIGIN = `chrome-extension://${chrome.runtime.id}`;
 
 async function pairWithCompanion() {
   const nonceBytes = crypto.getRandomValues(new Uint8Array(24));
