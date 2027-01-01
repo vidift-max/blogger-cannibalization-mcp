@@ -41,5 +41,7 @@ test('capture workspace provides a thumbnail strip for locally saved evidence', 
 
 test('thumbnail state refreshes after the platform confirms an image upload', async () => {
   const app = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
-  assert.match(app, /await markImageUploaded\(capture\.captureId, remoteId\);[\\s\\S]*?updateMissionUI\(\);/);
+  const uploadMark = app.indexOf('await markImageUploaded(capture.captureId, remoteId);');
+  const refresh = app.indexOf('updateMissionUI();', uploadMark);
+  assert.ok(uploadMark >= 0 && refresh > uploadMark);
 });
