@@ -81,3 +81,21 @@ Neon principal sem alteração; Blogger sem escrita; PR sem merge; Render sem de
 - Limite importante confirmado: o runtime determinístico de passo único existe, mas ainda não está conectado ao transporte MCP, ao navegador, ao executor nativo nem a um serviço autônomo. Portanto, o agente ainda não executa missões autonomamente. A especificação lista explicitamente essa integração como etapa futura.
 - Android continua sem adaptador nativo MediaProjection e sem APK verificável; o deep link Android isolado não equivale a captura de tela.
 - Nenhuma alteração no banco principal, Blogger, Render produção ou Cloudflare produção foi realizada.
+
+
+## Atualização — rodada seguinte (2027-01-01)
+
+### CI e artefatos
+- A execução #53198910493 concluiu Linux com sucesso e gerou `layout-camera-companion-Linux` (25.4 MB). Windows e macOS ainda estavam executando os testes nativos no último polling; ainda não havia artefatos deles.
+- Após o commit de documentação `ae4556cf16346448e36177e795ac0064ac17e40e`, nova execução #53199009183 foi iniciada. Linux e Windows chegaram à etapa de testes nativos; macOS aguardava runner. Nenhum artefato desta execução estava disponível no último polling.
+- A validação geral e a restauração PostgreSQL do commit anterior `4ab5b019` passaram; a execução mais recente repetirá essas verificações.
+- Não tratar o artefato Linux como instalador de lançamento até verificar conteúdo/formato, assinatura, hash e instalação real no sistema.
+
+### Lacuna de produto descoberta
+- A árvore completa da branch não contém extensão Chromium (nenhum `manifest.json`, service worker, script de conteúdo ou ZIP). A documentação da ponte local descrevia o lado da extensão, mas o componente não está presente nesta branch.
+- Atualizei `docs/layout-companion-observation-bridge.md` para deixar a lacuna explícita e listar os passos de implementação/validação. A ponte nativa do Companion está presente, mas a conexão navegador→Companion não está pronta para uso real.
+- A inspeção continua read-only; não há automação DOM de abrir/fechar Gadgets implementada nesta etapa.
+- Android continua sem código nativo MediaProjection e sem APK assinado.
+
+### Estado de segurança
+- Sem migrations no Neon principal, sem merge/produção, sem deploy, sem escrita no Blogger.
