@@ -4,7 +4,7 @@ const BRIDGE = 'http://127.0.0.1:43127';
 async function pairWithCompanion() {
   const nonceBytes = crypto.getRandomValues(new Uint8Array(32));
   const nonceBinary = Array.from(nonceBytes, byte => String.fromCharCode(byte)).join('');
-  const nonce = btoa(nonceBinary).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');
+  const nonce = btoa(nonceBinary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
   const url = new URL('blogger-layout-camera://pair');
   url.searchParams.set('extensionId', chrome.runtime.id);
   url.searchParams.set('nonce', nonce);
