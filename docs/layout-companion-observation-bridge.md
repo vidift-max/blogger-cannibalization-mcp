@@ -84,3 +84,17 @@ Antes de declarar a ponte completa, é necessário:
 5. Gerar ZIP distribuível e testar manualmente com Chrome/Chromium e sessão de Layout autorizada.
 
 Estado: **ponte local nativa presente; extensão de navegador ausente nesta branch; fluxo ponta a ponta não validado**. Não orientar instalação ou declarar conexão pronta até a extensão estar versionada e passar pelos testes.
+
+
+## Implementação inicial da extensão Chromium — 2027-01-01
+
+A branch agora contém `apps/layout-camera/extension/` com Manifest V3, popup de conexão, service worker e script de conteúdo. O script só é injetado em páginas do Layout do Blogger e produz o envelope `blogger-layout-dom-inventory` exigido pelo Companion. A extensão:
+- solicita a permissão de loopback somente após clique explícito;
+- envia o nonce por deep link e aguarda aprovação do ID da extensão na janela do Companion;
+- obtém o token local após aprovação e o mantém apenas em `chrome.storage.session`;
+- coleta somente tags estruturais permitidas, rótulos limitados e estado expandido;
+- limita a 300 nós e 96 KiB; não coleta cookies, inputs, valores de formulários, IDs, conteúdo de posts nem tokens;
+- envia somente ao listener em `127.0.0.1:43127`, usando os headers CORS permitidos;
+- oferece desconexão que limpa o estado de sessão local.
+
+Foi adicionado `test/extension-bridge.test.js` para verificar contrato e limites. Isso comprova parte do comportamento local, não a integração real. Permanecem obrigatórios CI verde e teste manual com Companion, Chrome/Chromium e Layout real. A extensão não clica, não abre/fecha Gadgets, não publica e não altera Blogger.
