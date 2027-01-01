@@ -38,3 +38,8 @@ test('capture workspace provides a thumbnail strip for locally saved evidence', 
   assert.match(css, /\.capture-thumbnails/);
   assert.match(css, /overflow-x: auto/);
 });
+
+test('thumbnail state refreshes after the platform confirms an image upload', async () => {
+  const app = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.match(app, /await markImageUploaded\(capture\.captureId, remoteId\);[\\s\\S]*?updateMissionUI\(\);/);
+});
