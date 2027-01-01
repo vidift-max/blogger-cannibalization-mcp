@@ -4,7 +4,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { pool } from './db.js';
 import { registerGuidedCaptureDeleteRoute } from './guided-capture-delete-route.js';
 import { sanitizeLayoutObservation } from './layout-companion-observation.js';
-import { validateLayoutMissionCaptures } from './layout-camera-vision.js';
+import { validateLayoutMissionCaptures, isLayoutCameraVisionConfigured } from './layout-camera-vision.js';
 import { currentUser, requireCsrf } from './routes.js';
 import {
   getEditorialMediaStorageConfig,
@@ -77,12 +77,12 @@ async function validateImageBytes(buffer) {
   }
   // Re-encode in the detected format. Sharp strips EXIF/IPTC/XMP metadata by default.
   // Applying orientation before encoding also normalizes the stored pixel dimensions.
-  const encoded = await image.toFormat(metadata.format).toBuffer({ resolveWithObject: true });
+  const encoded = await image.webp({ quality: 86, effort: 4, alphaQuality: 90 }).toBuffer({ resolveWithObject: true });
   if (!encoded.data?.length || encoded.data.length > MAX_BYTES) {
     throw new Error('editorial_image_encoded_size_invalid');
   }
   return {
-    mimeType,
+    mimeType: 'image/webp',
     width: encoded.info.width,
     height: encoded.info.height,
     buffer: encoded.data,
@@ -753,7 +753,7 @@ editorialMediaRouter.get('/guided-captures/companion-control', authenticateGuide
 editorialMediaRouter.post('/guided-captures/companion-validation', authenticateGuidedCaptureToken, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store, private');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
-  if (process.env.LAYOUT_CAMERA_VISION_ENABLED !== 'true' || !process.env.OPENAI_API_KEY) {
+  if (!isLayoutCameraVisionConfigured()) {
     return res.status(503).json({ error: 'guided_capture_vision_not_enabled' });
   }
   const grant = req.captureCompanionGrant;
