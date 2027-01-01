@@ -19,6 +19,7 @@ test('editorial creation uses one visible page at a time with ordered stages', a
   assert.match(wizard, /Voltar/);
   assert.match(wizard, /Avançar/);
   assert.match(wizard, /sessionStorage/);
+  assert.match(wizard, /Rascunho #\\d\+ salvo/);
 });
 
 test('image preparation is selectable before Claude and uses the saved architecture width', async () => {
