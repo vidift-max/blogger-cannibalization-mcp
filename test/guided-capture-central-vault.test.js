@@ -124,8 +124,10 @@ test('companion vision validation is token-scoped, mission-bound, cached until n
   const migration = await readFile(new URL('../db/migrations/045_layout_camera_vision_validations.sql', import.meta.url), 'utf8');
   assert.match(routes, /import \{ validateLayoutMissionCaptures \} from '\.\/layout-camera-vision\.js'/);
   assert.match(routes, /post\('\/guided-captures\/companion-validation', authenticateGuidedCaptureToken/);
-  assert.match(routes, /process\.env\.OPENAI_API_KEY/);
-  assert.ok(routes.includes("process.env.LAYOUT_CAMERA_VISION_ENABLED !== 'true'"));
+  const vision = await readFile(new URL('../src/layout-camera-vision.js', import.meta.url), 'utf8');
+  assert.match(vision, /process\.env\.OPENAI_API_KEY/);
+  assert.ok(vision.includes("process.env.LAYOUT_CAMERA_VISION_ENABLED === 'true'"));
+  assert.match(routes, /isLayoutCameraVisionConfigured\(\)/);
   assert.match(routes, /guided_capture_vision_not_enabled/);
   assert.match(routes, /guided_layout_capture_mission_validations/);
   assert.match(routes, /cached\.rowCount/);
