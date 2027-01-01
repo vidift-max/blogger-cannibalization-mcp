@@ -2,13 +2,7 @@
 const BRIDGE = 'http://127.0.0.1:43127';
 const EXTENSION_ORIGIN = `chrome-extension://${chrome.runtime.id}`;
 
-async function requestLocalPermission() {
-  const granted = await chrome.permissions.request({ origins: ['http://127.0.0.1/*'] });
-  if (!granted) throw new Error('Permissão local não concedida.');
-}
-
 async function pairWithCompanion() {
-  await requestLocalPermission();
   const nonceBytes = crypto.getRandomValues(new Uint8Array(24));
   const nonce = Array.from(nonceBytes, byte => byte.toString(16).padStart(2, '0')).join('');
   const url = new URL('blogger-layout-camera://pair');
