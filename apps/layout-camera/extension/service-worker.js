@@ -62,6 +62,16 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       return await sendInventory(tab.id);
     }
     if (message?.type === 'DISCONNECT_COMPANION') {
+      const state = await chrome.storage.session.get(['localToken']);
+      if (state.localToken) {
+        const response = await fetch(`${BRIDGE}/disconnect`, {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${state.localToken}`, 'Content-Type': 'application/json' },
+          body: '{}',
+          cache: 'no-store'
+        });
+        if (!response.ok) throw new Error('O Companion não confirmou a revogação local.');
+      }
       await chrome.storage.session.clear();
       return { ok: true };
     }
