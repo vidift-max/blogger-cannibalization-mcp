@@ -45,3 +45,10 @@ test('thumbnail state refreshes after the platform confirms an image upload', as
   const refresh = app.indexOf('updateMissionUI();', uploadMark);
   assert.ok(uploadMark >= 0 && refresh > uploadMark);
 });
+
+test('capture thumbnail updates are announced with list semantics', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const app = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.match(html, /id="capture-thumbnails"[^>]*role="list"[^>]*aria-live="polite"/);
+  assert.match(app, /tile\.setAttribute\('role', 'listitem'\)/);
+});
