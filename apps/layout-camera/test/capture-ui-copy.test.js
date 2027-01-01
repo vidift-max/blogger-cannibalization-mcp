@@ -21,3 +21,8 @@ test('capture brand keeps the Blogger orange identity and specialist camera work
   assert.match(css, /\.viewfinder/);
   assert.match(css, /\.mission-footer/);
 });
+
+test('capture session warning state is initialized before session restoration runs', async () => {
+  const app = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.ok(app.indexOf('let sessionRestoreWarning = false;') < app.indexOf('let session = restoreSession();'));
+});
