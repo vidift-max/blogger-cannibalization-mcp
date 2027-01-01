@@ -140,6 +140,15 @@
 </ul>
 <p class="muted">Nenhum Gadget será marcado para remover ou desativar sem verificar sua função e possíveis dependências. A plataforma não instala nem move Gadgets pela API oficial; o usuário executa a etapa no Blogger e pode enviar uma captura de tela para conferência.</p>
 </section>
+
+<section class="card" id="guidedCaptureLibrary" aria-labelledby="guidedCaptureLibraryTitle">
+ <h2 id="guidedCaptureLibraryTitle">Galeria de capturas do Layout</h2>
+ <p class="muted">As capturas aprovadas ficam guardadas neste navegador e neste dispositivo. Elas não foram enviadas para um servidor. Você pode baixar imagens e relatórios ou, se quiser, enviar capturas aprovadas para a galeria central privada.</p>
+ <div class="actions"><button type="button" data-refresh-saved-captures>Atualizar galeria local</button><button type="button" data-sync-central-captures disabled>Enviar capturas aprovadas para a galeria central</button></div>
+ <p class="muted" data-saved-capture-status aria-live="polite">A galeria local será carregada para o Blogger selecionado.</p>
+ <div data-saved-capture-list></div>
+ <p class="muted" data-central-capture-status aria-live="polite">As imagens permanecem locais até sua confirmação expressa.</p>
+</section>
 </main>
 <script type="module" src="/theme-public-snapshot.js"></script>
 <script type="module" src="/theme-audit.js"></script>
@@ -365,4 +374,4 @@
  });
 })();
 </script>
-<script src="/blogger-shell.js" defer></script></body></html>
+<script type="module" src="/theme-guided-capture-library.js"></script><script src="/blogger-shell.js" defer></script></body></html>
