@@ -61,5 +61,5 @@ test('OAuth consent explicitly discloses the additional companion control permis
   const routes = await readFile(new URL('../src/editorial-mcp-oauth-routes.js', import.meta.url), 'utf8');
   assert.ok(routes.includes("editorial:layout:control"));
   assert.ok(routes.includes('PAUSAR, RETOMAR e PARAR'));
-  assert.ok(routes.includes('Esse controle não clica, digita nem altera o Blogger.'));
+  assert.ok(routes.includes('Esta permissão OAuth controla o ciclo de vida da sessão; por si só, não concede autorização para navegar, clicar, digitar ou alterar o Blogger.'));
 });
