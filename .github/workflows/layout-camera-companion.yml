@@ -66,8 +66,7 @@ jobs:
       - name: Install Tauri bundler CLI
         run: npm install --no-save --no-audit --no-fund @tauri-apps/cli@^2
       - name: Build native Companion installers
-        working-directory: .
-        run: npx tauri build --config apps/layout-camera/src-tauri/tauri.conf.json
+        run: npx tauri build
       - name: Upload native Companion installers
         uses: actions/upload-artifact@v4
         with:
