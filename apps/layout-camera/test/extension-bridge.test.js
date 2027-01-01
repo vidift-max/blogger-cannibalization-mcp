@@ -83,3 +83,30 @@ test('bridge uses explicit approval, session-only token and no Blogger write API
   assert.doesNotMatch(contentSource, /\.click\(|\.submit\(|\.value\s*=|fetch\(/);
   assert.doesNotMatch(workerSource, /https:\/\/www\.blogger\.com.*(?:POST|PUT|PATCH|DELETE)/i);
 });
+
+test('pairing generates the 43-character unpadded base64url nonce expected by Companion', async () => {
+  let listener;
+  let createdUrl = '';
+  let storedState = null;
+  const context = {
+    crypto: { getRandomValues(bytes) { for (let i = 0; i < bytes.length; i += 1) bytes[i] = i; return bytes; } },
+    Uint8Array,
+    Array,
+    URL,
+    btoa: value => Buffer.from(value, 'binary').toString('base64'),
+    chrome: {
+      runtime: { id: 'a'.repeat(32), onMessage: { addListener(fn) { listener = fn; } } },
+      tabs: { async create({ url }) { createdUrl = url; } },
+      storage: { session: { async set(value) { storedState = value; }, async get() { return {}; }, async clear() {} } }
+    }
+  };
+  vm.runInNewContext(workerSource, context);
+  const response = await new Promise(resolve => {
+    listener({ type: 'PAIR_WITH_COMPANION' }, {}, resolve);
+  });
+  const nonce = new URL(createdUrl).searchParams.get('nonce');
+  assert.equal(response.ok, true);
+  assert.equal(nonce.length, 43);
+  assert.match(nonce, /^[A-Za-z0-9_-]{43}$/);
+  assert.equal(storedState.pairingNonce, nonce);
+});
