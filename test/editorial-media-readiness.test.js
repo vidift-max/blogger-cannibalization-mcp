@@ -40,7 +40,10 @@ test('editorial media UI keeps Hero and inline upload controls independent and f
   assert.match(script, /image\/jpeg/);
   assert.match(script, /image\/png/);
   assert.match(script, /image\/webp/);
-  assert.match(script, /controls\.forEach\(id => \{ if \(\$\(id\)\) \$\(id\)\.disabled = !ready; \}\)/);
+  assert.match(script, /const uploadControls = \['uploadHeroImage', 'uploadInlineImage'\]/);
+  assert.match(script, /uploadControls\.forEach\(id => \{ if \(\$\(id\)\) \$\(id\)\.disabled = !ready; \}\)/);
+  assert.match(script, /Local file selection and ALT editing stay available/);
+  assert.doesNotMatch(script, /controls\.forEach\(id => \{ if \(\$\(id\)\) \$\(id\)\.disabled = !ready; \}\)/);
 });
 
 
@@ -90,7 +93,8 @@ test('image upload UI requires a saved draft and explicit inline slot confirmati
 
 test('media upload sanitizes image metadata and requires a saved draft attachment', async () => {
   const routes = await readFile(new URL('../src/editorial-media-routes.js', import.meta.url), 'utf8');
-  assert.match(routes, /toFormat\(metadata\.format\)\.toBuffer/);
+  assert.match(routes, /image\.webp\(\{ quality: 86, effort: 4, alphaQuality: 90 \}\)\.toBuffer/);
+  assert.match(routes, /mimeType: 'image\/webp'/);
   assert.match(routes, /metadata\.pages && metadata\.pages > 1/);
   assert.match(routes, /editorial_image_animation_not_supported/);
   assert.match(routes, /editorial_media_draft_required/);
@@ -103,6 +107,8 @@ test('media asset deletion is owner- and selected-blog-scoped and preserves dele
   const routes = await readFile(new URL('../src/editorial-media-routes.js', import.meta.url), 'utf8');
   const ui = await readFile(new URL('../public/editorial-create.js', import.meta.url), 'utf8');
   assert.match(routes, /delete\('\/assets\/:assetId', currentUser, requireCsrf/);
+  assert.match(routes, /if \(!\/\^\[1-9\]\\d\*\$\/\.test\(assetId\)\)/);
+  assert.doesNotMatch(routes, /if \(!\/\^\[1-9\]\\\\d\*\$\/\.test\(assetId\)\)/);
   assert.match(routes, /JOIN editorial_selected_blogs s ON s.blog_id=a.blog_id AND s.user_id=a.user_id/);
   assert.match(routes, /status='deleting'/);
   assert.match(routes, /let remoteObjectDeleted = false/);

@@ -10,6 +10,7 @@ on:
       - feat/editorial-central-nine-blogs
       - v2-saas-alpha
       - feat/chatgpt-editorial-template-architecture
+      - integration/editorial-adsense-clean
 
 jobs:
   test:

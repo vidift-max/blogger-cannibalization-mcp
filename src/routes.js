@@ -51,7 +51,7 @@ import { buildClaudeEditorialPackage, buildEditorialDraft, normalizeEditorialSou
 import { assessEditorialCatalogReadiness } from './editorial-readiness.js';
 import { validateGlobalEditorialAssets, renderEditorialDesignTokens, buildEditorialExportBundle, applyEditorialDraftCss } from './editorial-asset-library.js';
 import { buildChatGptEditorialPrompt } from './chatgpt-editorial.js';
-import { extractEditorialArchitecture, extractEmbeddedEditorialAssets } from './editorial-html-architecture.js';
+import { extractEditorialArchitecture, extractEmbeddedEditorialAssets, formatEditorialArchitectureOutline } from './editorial-html-architecture.js';
 import { createAutoApplyQueueRouter } from './auto-apply-queue.js';
 import { mergeOAuthScopes, hasBloggerReadScope, hasBloggerWriteScope } from './blogger-oauth-scopes.js';
 import { createBloggerWriteOAuthState, verifyBloggerWriteOAuthState } from './blogger-oauth-state.js';
@@ -1825,6 +1825,24 @@ router.post('/editorial/chatgpt-prompt', currentUser, requireCsrf, async (req, r
     const blog = selectedBlog.rows[0];
     const activeSelection = await query('SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$1 AND blog_id=$2', [req.user.id, requestedBlogId]);
     if (!activeSelection.rowCount) return res.status(409).json({ error: 'editorial_blog_not_active', message: 'Selecione este Blogger como ativo antes de preparar a pesquisa externa.' });
+    const editorialContentType = ['article', 'page'].includes(req.body?.editorialContentType)
+      ? req.body.editorialContentType : 'article';
+    const architectureResult = await query(
+      `SELECT id,version_no,content_type,structure,inventory
+       FROM editorial_html_architecture_versions
+       WHERE user_id=$1 AND blog_id=$2 AND is_active=TRUE
+         AND content_type IN ('both',$3)
+       ORDER BY (content_type=$3) DESC,version_no DESC LIMIT 1`,
+      [req.user.id, blog.id, editorialContentType]
+    );
+    const activeArchitecture = architectureResult.rows[0];
+    if (!activeArchitecture) {
+      return res.status(409).json({
+        error: 'editorial_html_architecture_required',
+        message: 'Salve primeiro a arquitetura HTML do artigo ou página deste Blogger. O prompt do ChatGPT precisa receber a estrutura real e os componentes disponíveis.'
+      });
+    }
+    const architectureOutline = formatEditorialArchitectureOutline(activeArchitecture.structure, { maxLines: 120, maxChars: 6000 });
     const result = buildChatGptEditorialPrompt({
       dateMode: req.body?.dateMode,
       date: req.body?.date,
@@ -1837,7 +1855,11 @@ router.post('/editorial/chatgpt-prompt', currentUser, requireCsrf, async (req, r
       topic: req.body?.topic,
       extraInstructions: req.body?.extraInstructions,
       intelligenceMode: req.body?.intelligenceMode,
-      editorialContentType: req.body?.editorialContentType,
+      editorialContentType,
+      imagePlan: req.body?.imagePlan,
+      architectureVersion: String(activeArchitecture.version_no),
+      architectureOutline,
+      architectureInventory: activeArchitecture.inventory || {},
       blogId: String(blog.id),
       blogName: blog.name,
       blogUrl: blog.url

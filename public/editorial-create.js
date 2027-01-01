@@ -4,7 +4,7 @@
     const button = $('copyBothPrompts');
     const research = $('chatgptResearchResult')?.value.trim() || '';
     const researchIsInClaudeBrief = !research || research === claudeBriefResearchSnapshot;
-    if (button) button.disabled = !($('claudePrompt')?.value.trim() && $('chatgptPrompt')?.value.trim() && researchIsInClaudeBrief);
+    if (button) button.disabled = !($('claudePrompt')?.value.trim() && researchIsInClaudeBrief);
   }
   let validatedContent = null;
   let currentDraftId = null;
@@ -21,6 +21,8 @@
   if (['article', 'page'].includes(requestedCreateType) && $('contentType')) {
     $('contentType').value = requestedCreateType;
   }
+  if ($('contentTypeLabel')) $('contentTypeLabel').textContent = $('contentType')?.value === 'page'
+    ? 'Tipo definido pela origem: Página' : 'Tipo definido pela origem: Artigo';
   if ($('htmlArchitectureType')) $('htmlArchitectureType').value = $('contentType')?.value === 'page' ? 'page' : 'article';
   $('contentType')?.addEventListener('change', () => {
     if ($('htmlArchitectureType')) $('htmlArchitectureType').value = $('contentType').value === 'page' ? 'page' : 'article';
@@ -172,6 +174,8 @@
     $('researchContentType').value = selections.researchContentType || selections.content_type || 'news';
     $('researchMarket').value = selections.market || 'United States';
     $('researchExtra').value = selections.extraInstructions || selections.extra_instructions || '';
+    $('imagePlan').value = selections.imagePlan || selections.image_plan || 'hero';
+    $('imagePlan').dispatchEvent(new Event('change'));
     $('chatgptPrompt').value = session.chatgpt_prompt || '';
     $('chatgptResearchResult').value = session.chatgpt_result || '';
     $('claudePrompt').value = session.claude_prompt || '';
@@ -478,7 +482,8 @@
         market: $('researchMarket').value,
         extraInstructions: $('researchExtra').value,
         intelligenceMode: document.querySelector('input[name="intelligenceMode"]:checked')?.value || 'standard',
-        editorialContentType: $('contentType').value
+        editorialContentType: $('contentType').value,
+        imagePlan: $('imagePlan')?.value || 'hero'
       });
       $('chatgptPrompt').value = data.prompt_for_chatgpt;
       updateCombinedPromptCopyState();
@@ -497,7 +502,8 @@
           category: $('researchCategory').value,
           researchContentType: $('researchContentType').value,
           market: $('researchMarket').value,
-          extraInstructions: $('researchExtra').value
+          extraInstructions: $('researchExtra').value,
+          imagePlan: $('imagePlan')?.value || 'hero'
         }
       });
       currentResearchSessionId = savedSession.session?.id || null;
@@ -623,25 +629,18 @@
   });
   $('copyBothPrompts').addEventListener('click', async () => {
     const claude = $('claudePrompt').value.trim();
-    const chatgpt = $('chatgptPrompt').value.trim();
     const status = $('copyBothPromptsStatus');
-    if (!claude || !chatgpt) {
-      status.textContent = 'Gere os prompts do Claude e do ChatGPT antes de copiar os dois.';
+    if (!claude || $('copyBothPrompts').disabled) {
+      status.textContent = 'Atualize o briefing com o resultado mais recente do ChatGPT antes de copiar o pacote.';
       updateCombinedPromptCopyState();
       return;
     }
-    const combined = [
-      '========== PROMPT 1 — CLAUDE ==========',
-      claude,
-      '========== PROMPT 2 — CHATGPT ==========',
-      chatgpt
-    ].join(String.fromCharCode(10, 10));
     try {
-      await navigator.clipboard.writeText(combined);
-      status.textContent = 'Os dois prompts foram copiados em blocos separados: Claude primeiro e ChatGPT depois.';
+      await navigator.clipboard.writeText(claude);
+      status.textContent = 'Pacote único copiado. Ele já reúne a pesquisa do ChatGPT, a arquitetura, as interações e as instruções de produção para o Claude.';
     } catch {
       const fallback = document.createElement('textarea');
-      fallback.value = combined;
+      fallback.value = claude;
       fallback.setAttribute('readonly', '');
       fallback.style.position = 'fixed';
       fallback.style.opacity = '0';
@@ -650,8 +649,8 @@
       const copied = document.execCommand('copy');
       fallback.remove();
       status.textContent = copied
-        ? 'Os dois prompts foram copiados em blocos separados.'
-        : 'A cópia automática não foi permitida. Copie os prompts individualmente pelas caixas acima.';
+        ? 'Pacote único copiado para o Claude.'
+        : 'A cópia automática não foi permitida. Copie o conteúdo da caixa do briefing para Claude.';
     }
   });
   $('validateResponse').addEventListener('click', async () => {
@@ -673,6 +672,7 @@
       $('editorialPreview').srcdoc = previewCss;
       $('htmlDocument').value = preview.renderedHtml;
       $('previewPanel').hidden = false;
+      document.dispatchEvent(new CustomEvent('editorial:validated'));
       $('draftSaveStatus').textContent = 'Selecione o blog de destino e salve quando estiver satisfeito com a prévia.';
     } catch (error) {
       $('validationStatus').textContent = 'Resposta inválida ou insegura: ' + error.message;
@@ -816,11 +816,13 @@
         ? await api('/editorial/drafts/' + encodeURIComponent(currentDraftId), payload, 'PUT')
         : await api('/editorial/drafts', payload);
       currentDraftId = String(data.draft.id);
+      updateMediaUploadButtons();
       $('exportEditorialDraft').disabled = false;
       $('editorialExportPanel').hidden = true;
       $('draftSaveStatus').textContent = 'Rascunho #' + data.draft.id + ' salvo. Versão ' + (data.version || 1) + ' preservada. Os componentes padrão usam a biblioteca global compartilhada; nada foi enviado ao Blogger.';
       await loadEditorialDrafts();
       await loadEditorialDraftVersions(currentDraftId);
+      document.dispatchEvent(new CustomEvent('editorial:draft-saved'));
     } catch (error) { $('draftSaveStatus').textContent = error.message; }
     finally { $('saveEditorialDraft').disabled = false; }
   });
@@ -983,6 +985,9 @@
       if (!response.ok) throw new Error(data.message || data.error || 'Não foi possível carregar a arquitetura salva.');
       history.replaceChildren();
       const activeArchitectures = Object.values(data.active_by_scope || (data.active ? { [data.active.content_type]: data.active } : {}));
+      const requestedScope = $('contentType')?.value === 'page' ? 'page' : 'article';
+      window.editorialActiveArchitecture = activeArchitectures.find(item => item.content_type === requestedScope)
+        || activeArchitectures.find(item => item.content_type === 'both') || data.active || null;
       if (activeArchitectures.length) {
         for (const item of activeArchitectures) {
           const active = document.createElement('p');
@@ -1067,7 +1072,7 @@
       status.replaceChildren();
       const summary = document.createElement('span');
       summary.textContent = 'Imagem armazenada e vinculada ao rascunho. ' +
-        asset.width + ' × ' + asset.height + ' px · ' + Math.ceil(asset.byte_size / 1024) + ' KB. ';
+        asset.width + ' × ' + asset.height + ' px · WebP · ' + Math.ceil(asset.byte_size / 1024) + ' KB. ';
       const link = document.createElement('a');
       link.href = asset.public_url;
       link.target = '_blank';
@@ -1080,6 +1085,7 @@
       remove.addEventListener('click', () => removeEditorialMedia(asset.id, slot));
       status.append(summary, link, remove);
       fileInput.value = '';
+      document.dispatchEvent(new CustomEvent('editorial:media-uploaded', { detail: { slot } }));
     } catch (error) {
       status.textContent = error.message;
     } finally {
@@ -1092,11 +1098,10 @@
     if (!status) return;
     mediaServiceReady = false;
     status.textContent = 'Verificando autenticação, banco, armazenamento e decodificador…';
-    const controls = [
-      'heroImageFile', 'heroImageAlt', 'uploadHeroImage',
-      'inlineImageFile', 'inlineImageAlt', 'uploadInlineImage'
-    ];
-    controls.forEach(id => { if ($(id)) $(id).disabled = true; });
+    const uploadControls = ['uploadHeroImage', 'uploadInlineImage'];
+    // Local file selection and ALT editing stay available even while durable storage is unavailable.
+    // This lets the user prepare and inspect generated images before a draft exists.
+    uploadControls.forEach(id => { if ($(id)) $(id).disabled = true; });
     try {
       const response = await fetch('/api/editorial/media/readiness', {
         credentials: 'same-origin', cache: 'no-store'
@@ -1125,7 +1130,7 @@
       status.textContent = ready
         ? 'Serviço de imagens pronto. Cada posição continuará com upload e metadados independentes.'
         : 'Uploads continuam bloqueados com segurança. Pendências: ' + (blockers.join('; ') || 'verificação incompleta') + '.';
-      controls.forEach(id => { if ($(id)) $(id).disabled = !ready; });
+      uploadControls.forEach(id => { if ($(id)) $(id).disabled = !ready; });
       for (const [fileId, statusId, buttonId] of [
         ['heroImageFile', 'heroImageFileStatus', 'uploadHeroImage'],
         ['inlineImageFile', 'inlineImageFileStatus', 'uploadInlineImage']
