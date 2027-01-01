@@ -52,5 +52,5 @@ test('local bridge revalidates the live pairing and inspection context before fo
 test('local bridge rejects unexpected Host headers before CORS handling', () => {
   assert.match(rust, /bridge_host_is_loopback/);
   assert.match(rust, /companion_bridge_host_denied/);
-  assert.match(rust, /path == \\\"\\/disconnect\\\"/);
+  assert.ok(rust.includes('if path == "/disconnect"'));
 });
