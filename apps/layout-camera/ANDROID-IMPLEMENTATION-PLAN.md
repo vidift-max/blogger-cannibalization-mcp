@@ -22,4 +22,4 @@ This branch is an isolated Android test foundation. It does not change the deskt
 
 ## CI setup note
 
-The Android SDK setup action defaults to installing the retired `tools` package. The workflow disables the action's legacy `tools` and `platform-tools` package inputs, then installs current SDK components explicitly in the next step. The corrected workflow revision is committed; scaffold generation must still pass before native implementation begins.
+The Android SDK setup action defaults to installing the retired `tools` package. The workflow now sets its `packages` input to an empty string, then installs current SDK components explicitly with `sdkmanager` in the next step. The corrected workflow revision is committed; scaffold generation must still pass before native implementation begins.
