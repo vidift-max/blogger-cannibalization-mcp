@@ -45,6 +45,10 @@ const resultSchema = {
   additionalProperties: false
 };
 
+export function isLayoutCameraVisionConfigured({ apiKey = process.env.OPENAI_API_KEY, enabled = process.env.LAYOUT_CAMERA_VISION_ENABLED === 'true' } = {}) {
+  return enabled === true && typeof apiKey === 'string' && apiKey.trim().length > 0;
+}
+
 function outputTextFromResponse(response) {
   if (typeof response?.output_text === 'string') return response.output_text;
   for (const item of response?.output || []) {
