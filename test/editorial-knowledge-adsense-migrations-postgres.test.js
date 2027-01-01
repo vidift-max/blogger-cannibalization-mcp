@@ -40,7 +40,7 @@ test('migrations 047-048 enforce reviewed knowledge, private AdSense consent and
     const knowledge = await client.query(
       `SELECT id,status,visibility,reviewed_at
        FROM editorial_intelligence_knowledge
-       WHERE id='adsense-site-readiness-unique'`
+       WHERE id='adsense-site-readiness-unique-content'`
     );
     assert.equal(knowledge.rowCount,1);
     assert.equal(knowledge.rows[0].status,'approved');
