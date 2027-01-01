@@ -44,3 +44,28 @@ Branch `integration/layout-camera-foundation`, PR #275, head `680c08b16922a9154e
 
 ## Proteções preservadas
 Neon principal sem alteração; Blogger sem escrita; PR sem merge; Render sem deploy; Cloudflare Worker sem deploy. Autorização geral para continuar desenvolvimento/testes não é tratada como autorização para essas operações de produção.
+
+
+## Atualização — dez rodadas seguintes (2027-01-01)
+
+### Companion: correções concretas no empacotamento
+- O build nativo macOS concluiu e gerou o artefato `layout-camera-companion-macOS` (8.9 MB).
+- Linux compilou o binário Rust, mas o bundle RPM falhou porque o nome de pacote derivado de `productName` continha caracteres acentuados.
+- Windows compilou o binário EXE, mas o bundle MSI falhou porque faltava o ícone ICO.
+- Correção aplicada: `productName` agora usa nome ASCII portátil, preservando o nome localizado da janela/interface; configuração de bundle agora lista ícones PNG/ICNS/ICO; CI gera formatos nativos com `npx tauri icon src-tauri/icons/icon.png` antes de empacotar.
+- CI foi ampliado para executar também em push na branch `integration/layout-camera-foundation`, além de pull requests.
+- Commit de correção mais recente: `83bc823937eaf8f2b53ce3a3e3c0cf49900c5b01`.
+- Nova execução do Companion: #53198206985; Linux, Windows e macOS estavam em execução no último polling. Integração PostgreSQL #53198206959 também estava em execução.
+- A geração dos artefatos Linux/Windows ainda precisa terminar com sucesso. O artefato macOS da execução anterior existe, mas foi produzido antes das correções de nome/ícone e deve ser substituído pelo pacote da nova execução.
+
+### Auditoria OAuth/MCP
+- Testes existentes cobrem middleware bearer/resource, rejeição de token inválido, redirect URI exata, autenticação de sessão e CSRF no consentimento, seleção do Blogger pertencente ao usuário, PKCE S256, armazenamento de hashes e revogação da família de tokens.
+- Foram localizados 21 registros de ferramentas MCP. A revisão identificou chamadas explícitas de escopo para catálogo, sync, layout, monetização, desempenho e pesquisa externa; operações administrativas exigem também allowlist de administradores.
+- Isso é evidência de implementação e testes automatizados, não comprovação de uma sessão real autorizada no ChatGPT e no Claude. Essa validação exige ambiente habilitado, credenciais OAuth e consentimento do proprietário do Blogger.
+- Nenhuma chamada de publicação/edição de conteúdo Blogger foi realizada.
+
+### Estado seguro
+- Nenhuma migração aplicada ao Neon principal.
+- Nenhum merge ou deploy de produção.
+- Nenhuma alteração de conteúdo no Blogger.
+- Próxima validação: aguardar #53198206985 e inspecionar artefatos de cada sistema operacional; corrigir qualquer erro restante antes de declarar Companion empacotado.
