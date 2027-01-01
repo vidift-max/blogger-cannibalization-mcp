@@ -23,3 +23,8 @@ This branch is an isolated Android test foundation. It does not change the deskt
 ## CI setup note
 
 The Android SDK setup action defaults to installing the retired `tools` package. The workflow now sets its `packages` input to an empty string, then installs current SDK components explicitly with `sdkmanager` in the next step. The corrected workflow revision is committed; scaffold generation must still pass before native implementation begins.
+
+
+### CI bootstrap adjustment
+
+The scaffold workflow installs the Tauri v2 CLI through the official `@tauri-apps/cli` npm package rather than compiling the Rust CLI from source with `cargo install`. This avoids a long native CLI compilation in the Android setup job. The Android SDK and Rust Android target remain configured separately; project generation runs with `npx tauri android init --ci`.
