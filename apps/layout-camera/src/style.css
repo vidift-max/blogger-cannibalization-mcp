@@ -81,3 +81,59 @@ p { color: #bac4d2; line-height: 1.65; }
 .pairing-actions button {
   flex: 1 1 140px;
 }
+
+
+/* Refinamento visual: identidade Blogger preservada, captura como ferramenta especializada. */
+.brand { gap: 12px; }
+.brand-mark {
+  display: grid; place-items: center; width: 34px; height: 34px;
+  border-radius: 10px; background: #f57c24; color: #fff;
+  font-size: 19px; font-weight: 800; box-shadow: 0 3px 10px rgb(245 124 36 / 22%);
+}
+.brand-copy { display: grid; gap: 2px; }
+.brand-copy strong { color: #f4f6fa; font-size: 13px; font-weight: 750; }
+.brand-copy small { color: #9eabba; font-size: 10px; font-weight: 600; letter-spacing: .035em; }
+.topbar { background: #151b25; border-bottom-color: #303b4a; }
+.intro-copy {
+  padding: clamp(22px, 4vw, 38px); border: 1px solid #303b4a;
+  border-radius: 20px; background: linear-gradient(145deg, #192231, #121923);
+  box-shadow: 0 18px 50px rgb(0 0 0 / 18%);
+}
+.eyebrow { color: #ffad70; }
+.intro-copy h1 { max-width: 620px; letter-spacing: -.035em; }
+.intro-copy p { max-width: 620px; }
+.primary-button {
+  background: #f57c24; color: #fff; border-color: #f57c24;
+  box-shadow: 0 5px 14px rgb(245 124 36 / 18%);
+}
+.primary-button:hover { background: #ff9142; }
+.secondary-button { background: #273242; border-color: #435166; }
+.secondary-button:hover:not(:disabled) { background: #354357; }
+.privacy-note { border-left-color: #f57c24; background: rgb(245 124 36 / 9%); }
+.permission-state {
+  align-self: center; width: min(760px, 100%); margin: auto;
+  padding: clamp(24px, 4vw, 42px); border: 1px solid #303b4a;
+  border-radius: 18px; background: #171f2b;
+}
+.permission-state h2 { margin-top: 0; font-size: clamp(22px, 3vw, 30px); letter-spacing: -.02em; }
+.permission-state p { max-width: 620px; }
+.viewfinder { border-radius: 18px; border-color: #465469; box-shadow: 0 14px 38px rgb(0 0 0 / 24%); }
+.viewfinder-frame i { border-color: #ffb37c; }
+.mission-prompt { border: 1px solid rgb(255 255 255 / 18%); border-left: 3px solid #f57c24; backdrop-filter: blur(10px); }
+.shutter { border-color: #fff; background: #f57c24; }
+.mission-footer {
+  padding: 13px 14px; border: 1px solid #303b4a;
+  border-radius: 14px; background: #171f2b;
+}
+.mission-status { color: #d9e2ee; }
+button:focus-visible { outline: 3px solid #ffb37c; outline-offset: 3px; }
+@media (max-width: 560px) {
+  .topbar { height: 56px; padding: 0 12px; }
+  .brand-copy strong { font-size: 12px; }
+  .intro-screen { padding: 16px 12px; }
+  .intro-copy { padding: 21px 17px; border-radius: 15px; }
+  .camera-screen { padding: 9px; gap: 9px; }
+  .permission-state { padding: 22px 15px; border-radius: 14px; }
+  .viewfinder { min-height: 240px; border-radius: 13px; }
+  .mission-footer { padding: 11px; }
+}
