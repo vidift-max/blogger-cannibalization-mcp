@@ -26,3 +26,15 @@ test('capture session warning state is initialized before session restoration ru
   const app = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.ok(app.indexOf('let sessionRestoreWarning = false;') < app.indexOf('let session = restoreSession();'));
 });
+
+test('capture workspace provides a thumbnail strip for locally saved evidence', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const app = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+  const css = await readFile(new URL('../src/style.css', import.meta.url), 'utf8');
+  assert.match(html, /id="capture-thumbnails"/);
+  assert.match(app, /function renderCaptureThumbnails\(\)/);
+  assert.match(app, /Salva no aparelho/);
+  assert.match(app, /captures = records/);
+  assert.match(css, /\.capture-thumbnails/);
+  assert.match(css, /overflow-x: auto/);
+});
