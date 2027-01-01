@@ -89,7 +89,7 @@ test('pairing generates the 43-character unpadded base64url nonce expected by Co
   let createdUrl = '';
   let storedState = null;
   const context = {
-    crypto: { getRandomValues(bytes) { for (let i = 0; i < bytes.length; i += 1) bytes[i] = i; return bytes; } },
+    crypto: { getRandomValues(bytes) { for (let i = 0; i < bytes.length; i += 1) bytes[i] = 255; return bytes; } },
     Uint8Array,
     Array,
     URL,
