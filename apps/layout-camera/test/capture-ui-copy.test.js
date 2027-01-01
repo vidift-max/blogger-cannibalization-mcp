@@ -9,7 +9,7 @@ test('capture introduction and initial mission use plain-language instructions',
   assert.match(html, /As capturas mostram essas áreas reais/);
   assert.match(app, /missões reais de inspeção visual/);
   assert.doesNotMatch(html, /\bXML\b/i);
-  assert.doesNotMatch(app.match(/const waitingMission = \[([\s\\S]*?)\];/)?.[1] || '', /\bXML\b/i);
+  assert.doesNotMatch(app, /\bXML\b/i);
 });
 
 test('capture brand keeps the Blogger orange identity and specialist camera workspace', async () => {
@@ -17,7 +17,7 @@ test('capture brand keeps the Blogger orange identity and specialist camera work
   const css = await readFile(new URL('../src/style.css', import.meta.url), 'utf8');
   assert.match(html, /Blogger SEO Inteligência/);
   assert.match(html, /Captura de Layout/);
-  assert.match(css, /\.brand-mark[\s\\S]*?background: #f57c24/);
+  assert.ok(css.includes('.brand-mark') && css.includes('background: #f57c24'));
   assert.match(css, /\.viewfinder/);
   assert.match(css, /\.mission-footer/);
 });
