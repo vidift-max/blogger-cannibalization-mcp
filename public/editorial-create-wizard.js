@@ -110,9 +110,22 @@
     const shell = document.createElement('section');
     shell.className = 'editorial-wizard-shell';
     shell.setAttribute('aria-label', 'Etapas da criação editorial');
+    const progressMeta = document.createElement('div');
+    progressMeta.className = 'editorial-wizard-overview';
+    const progressLabel = document.createElement('p');
+    progressLabel.className = 'editorial-wizard-progress-label';
+    progressLabel.setAttribute('role', 'status');
+    progressLabel.setAttribute('aria-live', 'polite');
+    const progressBar = document.createElement('progress');
+    progressBar.className = 'editorial-wizard-progress-bar';
+    progressBar.max = labels.length;
+    progressBar.value = currentStep;
+    progressBar.setAttribute('aria-label', 'Progresso das etapas de criação');
+    progressMeta.append(progressLabel, progressBar);
+
     const progress = document.createElement('nav');
     progress.className = 'editorial-wizard-progress';
-    progress.setAttribute('aria-label', 'Progresso da criação');
+    progress.setAttribute('aria-label', 'Etapas da criação');
     labels.forEach((label, index) => {
       const item = document.createElement('div');
       item.className = 'editorial-wizard-progress-item';
@@ -152,7 +165,7 @@
     statusNode.setAttribute('role', 'status');
     statusNode.setAttribute('aria-live', 'polite');
     controls.append(backButton, statusNode, nextButton);
-    shell.append(progress, ...pages, controls);
+    shell.append(progressMeta, progress, ...pages, controls);
     header.insertAdjacentElement('afterend', shell);
 
     backButton.addEventListener('click', () => setStep(currentStep - 1));
@@ -221,6 +234,14 @@
   function refreshControls() {
     if (!pages.length) return;
     pages.forEach((page, index) => { page.hidden = index + 1 !== currentStep; });
+    const activeLabel = labels[currentStep - 1] || '';
+    const progressLabel = document.querySelector('.editorial-wizard-progress-label');
+    const progressBar = document.querySelector('.editorial-wizard-progress-bar');
+    if (progressLabel) progressLabel.textContent = 'Etapa ' + currentStep + ' de ' + labels.length + ' · ' + activeLabel;
+    if (progressBar) {
+      progressBar.value = currentStep;
+      progressBar.setAttribute('aria-valuetext', 'Etapa ' + currentStep + ' de ' + labels.length + ': ' + activeLabel);
+    }
     progressItems.forEach((item, index) => {
       const step = index + 1;
       item.setAttribute('aria-current', step === currentStep ? 'step' : 'false');
