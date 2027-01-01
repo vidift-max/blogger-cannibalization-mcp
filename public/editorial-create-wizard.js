@@ -177,7 +177,7 @@
   function hasSelectedImage(slot) {
     const file = $(slot === 'hero' ? 'heroImageFile' : 'inlineImageFile')?.files?.[0];
     const status = $(slot === 'hero' ? 'heroImageFileStatus' : 'inlineImageFileStatus')?.textContent || '';
-    const draftAlreadyExists = /Rascunho #\\d+ salvo/i.test($('draftSaveStatus')?.textContent || '');
+    const draftAlreadyExists = /Rascunho #\d+ salvo/i.test($('draftSaveStatus')?.textContent || '');
     return draftAlreadyExists ? /Imagem armazenada/i.test(status) : Boolean(file || /Imagem armazenada/i.test(status));
   }
 
@@ -208,7 +208,7 @@
     if (step === 1) return 'Analise e salve uma arquitetura HTML para este blog antes de avançar.';
     if (step === 2) return 'Prepare o prompt, conclua a pesquisa no ChatGPT, cole a resposta e atualize o pacote para Claude.';
     if (step === 3) {
-      if (/Rascunho #\\d+ salvo/i.test($('draftSaveStatus')?.textContent || '')) return 'Envie as imagens selecionadas para o armazenamento do rascunho antes de concluir.';
+      if (/Rascunho #\d+ salvo/i.test($('draftSaveStatus')?.textContent || '')) return 'Envie as imagens selecionadas para o armazenamento do rascunho antes de concluir.';
       return $('imagePlan')?.value === 'hero-inline' && !hasSelectedImage('inline')
         ? 'Selecione também a imagem intermediária ou escolha somente a imagem Hero.'
         : 'Selecione a imagem Hero gerada para este artigo e confira suas dimensões.';
