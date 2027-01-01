@@ -180,6 +180,22 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
     const bloggerThemeArchitecturesReady = migration.rows[0]?.blogger_theme_architectures_ready === true;
     const bloggerOAuthPendingStatesReady = migration.rows[0]?.blogger_oauth_pending_states_ready === true;
     const postBackupVerificationFailedReady = migration.rows[0]?.post_backup_verification_failed_ready === true;
+    const advancedMigrationFiles = [
+      '038_guided_layout_capture_vault.sql',
+      '039_guided_layout_capture_reservations.sql',
+      '041_guided_layout_capture_runs.sql',
+      '042_remove_per_mission_capture_ceiling.sql',
+      '043_layout_camera_companion_upload_tokens.sql',
+      '044_remove_layout_mission_count_ceiling.sql',
+      '045_layout_camera_vision_validations.sql',
+      '046_layout_camera_companion_controls.sql',
+      '047_editorial_intelligence_knowledge.sql',
+      '048_adsense_observatory_collective_learning.sql',
+      '049_external_ai_monetization_research.sql',
+      '050_layout_companion_observations.sql'
+    ];
+    const pendingAdvancedMigrationFiles = migrationPlan.pending.filter(file => advancedMigrationFiles.includes(file));
+    const advancedMigrationsReady = pendingAdvancedMigrationFiles.length === 0;
     return res.json({
       authorized: true,
       migrationPlan,
@@ -221,7 +237,9 @@ migrationControlRouter.get('/status', requireUser, async (req, res, next) => {
       bloggerThemeArchitecturesReady,
       bloggerOAuthPendingStatesReady,
       postBackupVerificationFailedReady,
-      requiresAction: !initialSchemaReady || !editorialSyncReady || !proposalLifecycleMigrationReady || !proposalLifecycleReady || !internalPageLabelsReady || !ga4PageviewsReady || !searchConsoleIndexingReady || !searchConsoleInspectionErrorsReady || !onPageAuditRunsReady || !searchConsoleRedirectDiagnosticsReady || !indexingRecoveryReady || !indexingRemediationActionsReady || !pagespeedReportsReady || !proposalBackupIntegrityReady || !pagespeedBatchesReady || !pageProposalBackupsReady || !catalogSchemaReconciliationReady || !editorialDraftsReady || !editorialDraftAssetsReady || !editorialGlobalAssetLibraryReady || !editorialHtmlArchitectureReady || !editorialDraftArchitecturePinReady || !editorialHtmlArchitectureScopesReady || !editorialResearchSessionsReady || !editorialMediaAssetsReady || !editorialMcpOauthGrantsReady || !editorialMcpAuthorizationRequestsReady || !editorialSelectedBlogReady || !editorialDraftCssPositionReady || !editorialMediaSlotConfirmationReady || !editorialAssetsPerBlogReady || !editorialAutoApplyQueueReady || !editorialBlogProfilesReady || !editorialIssueStatesReady || !tenantOwnershipConstraintsReady || !bloggerThemeArchitecturesReady || !bloggerOAuthPendingStatesReady || !postBackupVerificationFailedReady
+      advancedMigrationsReady,
+      pendingAdvancedMigrationFiles,
+      requiresAction: !initialSchemaReady || !editorialSyncReady || !proposalLifecycleMigrationReady || !proposalLifecycleReady || !internalPageLabelsReady || !ga4PageviewsReady || !searchConsoleIndexingReady || !searchConsoleInspectionErrorsReady || !onPageAuditRunsReady || !searchConsoleRedirectDiagnosticsReady || !indexingRecoveryReady || !indexingRemediationActionsReady || !pagespeedReportsReady || !proposalBackupIntegrityReady || !pagespeedBatchesReady || !pageProposalBackupsReady || !catalogSchemaReconciliationReady || !editorialDraftsReady || !editorialDraftAssetsReady || !editorialGlobalAssetLibraryReady || !editorialHtmlArchitectureReady || !editorialDraftArchitecturePinReady || !editorialHtmlArchitectureScopesReady || !editorialResearchSessionsReady || !editorialMediaAssetsReady || !editorialMcpOauthGrantsReady || !editorialMcpAuthorizationRequestsReady || !editorialSelectedBlogReady || !editorialDraftCssPositionReady || !editorialMediaSlotConfirmationReady || !editorialAssetsPerBlogReady || !editorialAutoApplyQueueReady || !editorialBlogProfilesReady || !editorialIssueStatesReady || !tenantOwnershipConstraintsReady || !bloggerThemeArchitecturesReady || !bloggerOAuthPendingStatesReady || !postBackupVerificationFailedReady || !advancedMigrationsReady
     });
   } catch (error) {
     next(error);
