@@ -147,3 +147,43 @@ button:focus-visible { outline: 3px solid #ffb37c; outline-offset: 3px; }
   .window-controls { gap: 1px; }
   .window-controls .icon-button { width: 30px; height: 34px; font-size: 18px; }
 }
+
+
+/* Local evidence strip: small, persistent previews of the current capture mission. */
+.capture-thumbnails {
+  display: flex;
+  gap: 10px;
+  max-width: 100%;
+  padding: 10px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  border: 1px solid #303b4a;
+  border-radius: 13px;
+  background: #151b25;
+  scrollbar-width: thin;
+}
+.capture-thumbnails[hidden] { display: none !important; }
+.capture-thumbnail {
+  display: grid;
+  flex: 0 0 104px;
+  gap: 5px;
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid #39475a;
+  border-radius: 9px;
+  background: #1b2533;
+}
+.capture-thumbnail img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  border-radius: 5px;
+  background: #080c12;
+}
+.capture-thumbnail span { color: #edf2f8; font-size: 11px; font-weight: 700; }
+.capture-thumbnail small { color: #9eabba; font-size: 10px; }
+@media(max-width:560px) {
+  .capture-thumbnails { gap: 8px; padding: 8px; }
+  .capture-thumbnail { flex-basis: 88px; }
+}
