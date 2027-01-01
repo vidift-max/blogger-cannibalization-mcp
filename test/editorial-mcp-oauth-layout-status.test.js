@@ -30,3 +30,11 @@ test('Layout status tool handles an unapplied companion schema without weakening
   assert.match(tool, /error\?\.code==='42P01'\|\|error\?\.code==='42703'/);
   assert.match(tool, /available:false,active:false,reason:'layout_companion_schema_pending'/);
 });
+
+
+test('Layout control OAuth consent describes session-only scope and guarded local inspection', async () => {
+  const routes = await readFile(new URL('../src/editorial-mcp-oauth-routes.js', import.meta.url), 'utf8');
+  assert.match(routes, /PAUSAR, RETOMAR e PARAR somente a sessão/);
+  assert.match(routes, /não concede autorização para navegar, clicar, digitar ou alterar o Blogger/);
+  assert.match(routes, /bloqueiam ações de publicação, edição e exclusão/);
+});
