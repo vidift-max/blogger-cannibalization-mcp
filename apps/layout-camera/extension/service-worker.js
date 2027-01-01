@@ -8,8 +8,9 @@ async function pairWithCompanion() {
   const url = new URL('blogger-layout-camera://pair');
   url.searchParams.set('extensionId', chrome.runtime.id);
   url.searchParams.set('nonce', nonce);
-  await chrome.tabs.create({ url: url.toString() });
+  // Persist the one-time nonce before launching the external Companion URI.
   await chrome.storage.session.set({ pairingNonce: nonce, paired: false, localToken: '' });
+  await chrome.tabs.create({ url: url.toString() });
   return { ok: true, message: 'Confirme o ID desta extensão na janela do Companion.' };
 }
 
