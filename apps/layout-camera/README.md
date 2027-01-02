@@ -6,7 +6,7 @@ Aplicativo independente Tauri 2, separado da página da plataforma e da extensã
 
 O contrato inicial do agente, suas ferramentas MCP propostas, limites de segurança e etapas de validação estão em [docs/layout-inspection-agent.md](../../docs/layout-inspection-agent.md). Essa especificação ainda não significa que o agente ou o controle automático estejam operacionais.
 
-## Estado desta entrega
+## Compatibilidade de testes Android (temporária)\n\nAlvos definidos para a rodada de testes: Google Chrome no celular Android e Google Chrome no Android TV X Plus. A interface web do Companion recebeu alvos de toque maiores e foco visível para navegação por controle remoto/teclado em telas grandes. Isso é apenas preparação visual: não comprova captura de tela Android. O adaptador nativo MediaProjection, a integração do ciclo de vida Android, o APK assinado e os testes em dispositivos reais continuam pendentes.\n\n**Limite do navegador:** o Google Chrome para Android não oferece instalação de extensões tradicionais de desktop. Portanto, `extension/` não pode ser instalada diretamente no Chrome do celular nem no Chrome do X Plus. A extensão Manifest V3 permanece destinada a Chrome/Chromium de desktop. Para Android, o fluxo deverá usar o Companion nativo e uma ponte própria iniciada pelo usuário; não será apresentado como extensão instalada no Chrome.\n\n## Estado desta entrega
 
 Esta é a primeira estrutura executável do aplicativo desktop. Ela contém:
 - janela própria, compacta e flutuante sobre o navegador no desktop; pode ser movida pela barra superior e o navegador continua clicável fora da área ocupada pela câmera;
