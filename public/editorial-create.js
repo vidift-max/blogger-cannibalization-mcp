@@ -103,6 +103,17 @@
     if (!response.ok) throw new Error(data.message || data.error || 'Não foi possível concluir a operação.');
     return data;
   }
+  window.saveEditorialWizardProgress = async wizardState => {
+    const blogId = $('blogSelect')?.value;
+    if (!currentResearchSessionId || !blogId || !wizardState) return;
+    try {
+      await api('/editorial/research-sessions/' + encodeURIComponent(currentResearchSessionId), {
+        blogId, wizardState
+      }, 'PATCH');
+    } catch (error) {
+      if ($('packageStatus')) $('packageStatus').textContent = 'O progresso ficou salvo nesta sessão do navegador, mas a sincronização privada falhou: ' + error.message;
+    }
+  };
   async function readFeedMonitor(blogId) {
     const response = await fetch('/api/blogs/' + encodeURIComponent(blogId) + '/feed-monitor', {
       credentials: 'same-origin', cache: 'no-store'
@@ -180,6 +191,9 @@
     $('chatgptResearchResult').value = session.chatgpt_result || '';
     $('claudePrompt').value = session.claude_prompt || '';
     currentResearchSessionId = String(session.id);
+    if (selections.wizardState) {
+      document.dispatchEvent(new CustomEvent('editorial:restore-wizard-state', { detail: selections.wizardState }));
+    }
     claudeBriefResearchSnapshot = ($('chatgptResearchResult').value || '').trim();
     updateCombinedPromptCopyState();
     if ($('chatgptResearchResultStatus')) $('chatgptResearchResultStatus').textContent =
