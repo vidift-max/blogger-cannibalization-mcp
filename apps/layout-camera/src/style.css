@@ -187,3 +187,35 @@ button:focus-visible { outline: 3px solid #ffb37c; outline-offset: 3px; }
   .capture-thumbnails { gap: 8px; padding: 8px; }
   .capture-thumbnail { flex-basis: 88px; }
 }
+
+
+/* Android touch/TV remote: large targets and visible directional focus. */
+@media (min-width: 700px) and (pointer: coarse) {
+  .topbar { min-height: 68px; padding-inline: 24px; }
+  .brand-mark { width: 42px; height: 42px; font-size: 23px; }
+  .brand-copy strong { font-size: 16px; }
+  .brand-copy small { font-size: 12px; }
+  .intro-screen { padding: 36px; }
+  .intro-copy { width: min(860px, 100%); padding: 42px; }
+  .intro-copy p, .permission-state p { font-size: 16px; line-height: 1.7; }
+  .primary-button, .secondary-button { min-height: 52px; padding: 14px 22px; font-size: 16px; }
+  .tool-button { width: 48px; height: 48px; font-size: 26px; }
+  .shutter { width: 68px; height: 68px; }
+  .mission-actions { gap: 14px; }
+  .mission-actions button { min-height: 54px; }
+  button:focus, button:focus-visible {
+    outline: 4px solid #ffb37c;
+    outline-offset: 4px;
+    box-shadow: 0 0 0 3px #10141c;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .topbar { height: 48px; min-height: 48px; }
+  .intro-screen { padding-block: 10px; }
+  .intro-copy { padding: 16px 20px; }
+  .intro-copy h1 { margin: 8px 0 10px; font-size: clamp(20px, 4vh, 30px); }
+  .intro-copy p { margin: 7px 0; line-height: 1.4; }
+  .camera-screen { padding: 8px; gap: 8px; }
+  .viewfinder { min-height: 180px; }
+  .mission-footer { padding: 8px; gap: 6px; }
+}
