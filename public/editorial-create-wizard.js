@@ -48,6 +48,8 @@
     return state;
   }
 
+  window.getEditorialWizardState = collectState;
+
   function persistState() {
     try {
       sessionStorage.setItem(STORAGE_KEY, JSON.stringify(collectState()));
