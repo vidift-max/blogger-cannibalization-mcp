@@ -103,16 +103,23 @@
     if (!response.ok) throw new Error(data.message || data.error || 'Não foi possível concluir a operação.');
     return data;
   }
-  window.saveEditorialWizardProgress = async wizardState => {
-    const blogId = $('blogSelect')?.value;
-    if (!currentResearchSessionId || !blogId || !wizardState) return;
-    try {
-      await api('/editorial/research-sessions/' + encodeURIComponent(currentResearchSessionId), {
-        blogId, wizardState
-      }, 'PATCH');
-    } catch (error) {
-      if ($('packageStatus')) $('packageStatus').textContent = 'O progresso ficou salvo nesta sessão do navegador, mas a sincronização privada falhou: ' + error.message;
-    }
+  let wizardProgressTimer = null;
+  let latestWizardState = null;
+  window.saveEditorialWizardProgress = wizardState => {
+    latestWizardState = wizardState;
+    if (wizardProgressTimer !== null) window.clearTimeout(wizardProgressTimer);
+    wizardProgressTimer = window.setTimeout(async () => {
+      wizardProgressTimer = null;
+      const blogId = $('blogSelect')?.value;
+      if (!currentResearchSessionId || !blogId || !latestWizardState) return;
+      try {
+        await api('/editorial/research-sessions/' + encodeURIComponent(currentResearchSessionId), {
+          blogId, wizardState: latestWizardState
+        }, 'PATCH');
+      } catch (error) {
+        if ($('packageStatus')) $('packageStatus').textContent = 'O progresso ficou salvo nesta sessão do navegador, mas a sincronização privada falhou: ' + error.message;
+      }
+    }, 700);
   };
   async function readFeedMonitor(blogId) {
     const response = await fetch('/api/blogs/' + encodeURIComponent(blogId) + '/feed-monitor', {
