@@ -36,6 +36,7 @@ import { createBloggerSyncService } from './blogger-sync.js';
 import { transitionProposalStatus, compareProposalRemoteHtml } from './proposal-lifecycle.js';
 import { hashBackupHtml, verifyProposalBackupIntegrity, proposalBackupIntegritySchemaReady } from './proposal-backup-integrity.js';
 import { parsePositiveBigIntId } from './route-ids.js';
+import { validateEditorialWizardState } from './editorial-wizard-state.js';
 import { createProposalReconciliationRouter } from './proposal-reconciliation.js';
 import { catalogPaginationClause } from './catalog-pagination.js';
 import { normalizeGa4Url, ga4PageviewKey, mapGa4PageviewRows } from './ga4-pageviews.js';
@@ -1795,17 +1796,8 @@ router.patch('/editorial/research-sessions/:id', currentUser, requireCsrf, async
     if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'blog_selection_required' });
     if ((research ?? '').length > 12000 || (claudePrompt ?? '').length > 50000) return res.status(400).json({ error: 'research_session_content_too_large' });
     if (wizardState !== undefined) {
-      if (!wizardState || typeof wizardState !== 'object' || Array.isArray(wizardState) ||
-          JSON.stringify(wizardState).length > 80000 ||
-          !Number.isInteger(wizardState.step) || wizardState.step < 1 || wizardState.step > 8 ||
-          !wizardState.fields || typeof wizardState.fields !== 'object' || Array.isArray(wizardState.fields)) {
-        return res.status(400).json({ error: 'editorial_wizard_state_invalid' });
-      }
-      const allowedFields = new Set(['contentType','topic','intelligenceMode','researchDateMode','researchSpecificDate','researchDateStart','researchDateEnd','researchLanguage','researchCategory','researchContentType','researchMarket','researchExtra','researchSources','chatgptPrompt','chatgptResearchResult','claudePrompt','claudeResponse','heroImageAlt','inlineImageAlt','imagePlan','customCss','customCssPosition']);
-      if (Object.keys(wizardState.fields).some(key => !allowedFields.has(key)) ||
-          Object.values(wizardState.fields).some(value => typeof value !== 'string' && typeof value !== 'boolean')) {
-        return res.status(400).json({ error: 'editorial_wizard_state_fields_invalid' });
-      }
+      const validation = validateEditorialWizardState(wizardState);
+      if (!validation.valid) return res.status(400).json({ error: validation.error });
     }
     const status = claudePrompt?.trim() ? 'claude_brief_ready' : research?.trim() ? 'research_received' : undefined;
     const saved = await query(
