@@ -23,6 +23,7 @@
   let progressItems = [];
   let statusNode;
   let autoAdvanceQueued = false;
+  let autoAdvanceTimer = null;
   const setStatus = message => {
     if (statusNode && statusNode.textContent !== message) statusNode.textContent = message;
   };
@@ -260,6 +261,9 @@
 
   function setStep(step, { persist = true, force = false } = {}) {
     if (!Number.isInteger(step) || step < 1 || step > labels.length) return;
+    if (autoAdvanceTimer !== null) window.clearTimeout(autoAdvanceTimer);
+    autoAdvanceTimer = null;
+    autoAdvanceQueued = false;
     if (!force && step > currentStep && !canAdvance(currentStep) && currentStep !== 4 && currentStep !== 5) {
       refreshControls();
       return;
@@ -272,10 +276,14 @@
   }
 
   function scheduleAutomaticAdvance() {
-    if (autoAdvanceQueued) return;
+    if (autoAdvanceTimer !== null) window.clearTimeout(autoAdvanceTimer);
     autoAdvanceQueued = true;
-    window.setTimeout(() => {
+    const scheduledStep = currentStep;
+    autoAdvanceTimer = window.setTimeout(() => {
+      autoAdvanceTimer = null;
       autoAdvanceQueued = false;
+      // Ignore stale callbacks when the user has navigated since scheduling.
+      if (currentStep !== scheduledStep) return;
       if (currentStep >= 1 && currentStep <= 2 && canAdvance(currentStep)) {
         setStep(currentStep + 1);
         return;
