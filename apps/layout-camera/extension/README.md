@@ -3,6 +3,10 @@
 ## Estado
 Primeira implementação versionada da extensão Manifest V3. O diagnóstico é somente leitura e restrito a `https://www.blogger.com/blog/layout`. A extensão não lê cookies, formulários, tokens, IDs privados, artigos ou configurações; não clica, não digita e não faz chamadas de escrita ao Blogger.
 
+## Compatibilidade de navegador
+
+Esta extensão Manifest V3 destina-se ao Chrome/Chromium de computador. O Google Chrome para Android (celular e Android TV) não oferece instalação de extensões tradicionais; não há procedimento de instalação desta pasta no Chrome Android. Para Android, use o fluxo do Companion nativo descrito em `../INSTALL-ANDROID.md`, depois que MediaProjection e a ponte Android forem implementados e testados.
+
 ## Instalação para desenvolvimento
 1. Gere/instale o Companion desktop correspondente a esta mesma branch e abra uma inspeção ativa.
 2. No Chrome/Chromium, abra `chrome://extensions` e ative o modo do desenvolvedor.
