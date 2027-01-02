@@ -51,27 +51,31 @@
   function persistState() {
     try {
       sessionStorage.setItem(STORAGE_KEY, JSON.stringify(collectState()));
-      setStatus('Progresso textual salvo temporariamente nesta sessão do navegador. Arquivos de imagem precisam ser selecionados novamente se a página for recarregada.');
+      setStatus('Progresso textual salvo nesta sessão e, quando houver pesquisa vinculada, sincronizado com o servidor. Arquivos de imagem precisam ser selecionados novamente se a página for recarregada.');
+      window.saveEditorialWizardProgress?.(collectState());
     } catch {
       setStatus('O navegador não permitiu salvar o progresso temporário. Mantenha esta página aberta para não perder os dados.');
     }
   }
 
+  function applyWizardState(state) {
+    if (!state || typeof state !== 'object') return 1;
+    for (const [id, value] of Object.entries(state.fields || {})) {
+      const node = $(id);
+      if (!node) continue;
+      if (id === 'intelligenceMode') {
+        const radio = document.querySelector('input[name="intelligenceMode"][value="' + value + '"]');
+        if (radio) radio.checked = true;
+      } else if (node.type === 'checkbox') node.checked = Boolean(value);
+      else node.value = String(value ?? '');
+    }
+    return Number.isInteger(state.step) ? Math.max(1, Math.min(labels.length, state.step)) : 1;
+  }
+
   function restoreState() {
     try {
       const raw = sessionStorage.getItem(STORAGE_KEY);
-      if (!raw) return 1;
-      const state = JSON.parse(raw);
-      for (const [id, value] of Object.entries(state.fields || {})) {
-        const node = $(id);
-        if (!node) continue;
-        if (id === 'intelligenceMode') {
-          const radio = document.querySelector('input[name="intelligenceMode"][value="' + value + '"]');
-          if (radio) radio.checked = true;
-        } else if (node.type === 'checkbox') node.checked = Boolean(value);
-        else node.value = String(value ?? '');
-      }
-      return Number.isInteger(state.step) ? Math.max(1, Math.min(labels.length, state.step)) : 1;
+      return raw ? applyWizardState(JSON.parse(raw)) : 1;
     } catch {
       return 1;
     }
@@ -425,6 +429,11 @@
       });
       observer.observe(main, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden','disabled'] });
     }
+    document.addEventListener('editorial:restore-wizard-state', event => {
+      const restoredStep = applyWizardState(event.detail);
+      setStep(restoredStep, { persist: true, force: true });
+      refreshControls();
+    });
     document.addEventListener('editorial:validated', () => {
       setStep(5);
     });
