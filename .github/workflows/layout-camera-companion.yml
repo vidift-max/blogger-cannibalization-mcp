@@ -1,0 +1,81 @@
+name: Validate Layout Camera Companion
+
+on:
+  push:
+    branches:
+      - integration/layout-camera-foundation
+  pull_request:
+    paths:
+      - "apps/layout-camera/**"
+      - "extensions/layout-companion/**"
+      - "test/layout-companion-core.test.js"
+      - "package.json"
+      - "package-lock.json"
+      - "apps/layout-camera/src/agent-command-policy.js"
+      - "apps/layout-camera/test/agent-command-policy.test.js"
+      - "docs/layout-inspection-agent.md"
+      - "src/layout-camera-session.js"
+      - "src/editorial-media-routes.js"
+      - "src/layout-companion-observation.js"
+      - "test/layout-companion-observation.test.js"
+      - "test/layout-companion-import.test.js"
+      - "db/migrations/050_layout_companion_observations.sql"
+      - ".github/workflows/layout-camera-companion.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-companion:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: apps/layout-camera
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Linux desktop build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Cache Rust build
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: apps/layout-camera/src-tauri -> target
+      - name: Install companion dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build companion interface
+        run: npm run build
+      - name: Install Tauri bundler CLI
+        run: npm install --no-save --no-audit --no-fund @tauri-apps/cli@^2
+      - name: Generate cross-platform application icons
+        run: npx tauri icon src-tauri/icons/icon.png
+      - name: Run companion tests
+        run: npm test
+      - name: Run native Companion bridge tests
+        working-directory: .
+        run: cargo test --manifest-path apps/layout-camera/src-tauri/Cargo.toml
+      - name: Check native Tauri application
+        working-directory: .
+        run: cargo check --manifest-path apps/layout-camera/src-tauri/Cargo.toml
+      - name: Build native Companion installers
+        run: npx tauri build
+      - name: Upload native Companion installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: layout-camera-companion-${{ runner.os }}
+          path: apps/layout-camera/src-tauri/target/release/bundle/**
+          if-no-files-found: error
+          retention-days: 14

@@ -1,0 +1,47 @@
+name: Package Layout Companion Chromium Extension
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - integration/layout-camera-foundation
+    paths:
+      - "apps/layout-camera/extension/**"
+      - "apps/layout-camera/test/extension-bridge.test.js"
+      - ".github/workflows/layout-camera-extension.yml"
+  pull_request:
+    paths:
+      - "apps/layout-camera/extension/**"
+      - "apps/layout-camera/test/extension-bridge.test.js"
+      - "apps/layout-camera/src/main.js"
+      - "apps/layout-camera/src-tauri/tauri.conf.json"
+      - "apps/layout-camera/src-tauri/src/main.rs"
+      - "apps/layout-camera/src-tauri/capabilities/default.json"
+      - ".github/workflows/layout-camera-extension.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  package-extension:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/layout-camera
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Validate extension bridge
+        run: node --test test/extension-bridge.test.js
+      - name: Create extension package
+        run: |
+          mkdir -p dist-extension
+          cd extension
+          zip -r ../dist-extension/blogger-layout-companion-extension.zip .
+      - name: Upload extension package
+        uses: actions/upload-artifact@v4
+        with:
+          name: blogger-layout-companion-extension
+          path: apps/layout-camera/dist-extension/blogger-layout-companion-extension.zip
+          if-no-files-found: error
+          retention-days: 14

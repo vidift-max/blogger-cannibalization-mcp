@@ -5,6 +5,8 @@ const ACCEPTED_RESOURCE_SCOPES = new Set([
   'editorial:sync:read',
   'editorial:monetization:read',
   'editorial:monetization:submit',
+  'editorial:performance:read',
+  'editorial:layout:control',
   'platform:external-ai-research:read',
   'platform:external-ai-research:submit',
   'platform:external-ai-research:admin'

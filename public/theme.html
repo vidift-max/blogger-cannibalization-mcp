@@ -11,7 +11,7 @@
 .step-number{width:34px;height:34px;border-radius:50%;background:#fff0e4;color:#b95510;display:grid;place-items:center;font-weight:800}
 .button{display:inline-block;background:#175cd3;color:#fff;padding:11px 15px;border-radius:8px;text-decoration:none;font-weight:600;border:0;cursor:pointer}
 .button.secondary{background:#475467}input[type=file]{width:100%;padding:14px;border:1px dashed #98a2b3;border-radius:10px;background:#f9fafb}
-#themeXmlInput{width:100%;max-width:100%;box-sizing:border-box;font:12px/1.5 ui-monospace,monospace}
+#themeXmlInput{width:100%;max-width:100%;box-sizing:border-box;font:12px/1.5 ui-monospace,monospace}#themeHtmlPasteInput{display:block;width:100%;min-height:190px;box-sizing:border-box;margin:10px 0;padding:12px;border:1px solid #98a2b3;border-radius:10px;font:12px/1.5 ui-monospace,monospace;background:#fff;color:#202938}
 #themeAuditSummary{padding:12px 0;font-weight:600}.theme-audit-findings{padding-left:20px;line-height:1.6}
 .theme-audit-findings li{margin:10px 0;padding:10px;border:1px solid #e7e9ec;border-radius:8px}
 .theme-audit-findings .warning{border-left:4px solid #d97706}.theme-audit-findings .ok{border-left:4px solid #16a34a}.theme-audit-findings .info{border-left:4px solid #64748b}
@@ -33,30 +33,256 @@
 @media(max-width:640px){.guide-visual{min-height:190px}.step{grid-template-columns:34px minmax(0,1fr)}}
 @media(max-width:640px){.theme-layout-map-grid{grid-template-columns:1fr}.theme-layout-zone[data-role]{grid-column:1/-1}}
 @media(max-width:640px){.wrap{padding:10px}.card{padding:15px}}
+#guidedCaptureFrame{position:fixed;inset:0;border:3px solid #f59e0b;box-sizing:border-box;z-index:10000;pointer-events:none}
+/* A câmera é um aplicativo nativo separado; nunca abrir o visor antigo dentro desta página. */
+#guidedCaptureFrame,#guidedLayoutCapture{display:none!important}
+#layoutCompanionLauncher[hidden]{display:none!important}
+#guidedLayoutCapture{position:fixed;left:14px;bottom:14px;z-index:10001;width:min(440px,calc(100vw - 28px));max-height:52vh;overflow:auto;background:transparent;border:0;border-radius:0;padding:0;margin:0;box-shadow:none;color:#202938}
+#guidedLayoutCapture h2,#guidedLayoutCapture h3,#guidedLayoutCapture p{margin:4px 0}
+#guidedLayoutCapture .guide-capture-progress{margin:4px 0}
+#guidedLayoutCapture .status{background:transparent;padding:4px 0}
+#guidedLayoutCapture .guide-capture-confirm{font-size:13px}
+#guidedLayoutCapture .guide-capture-gallery img{width:76px;height:52px}
+.guide-capture-progress{font-weight:700;color:#b45309;margin:10px 0}
+.visual-evidence{border:1px solid #d0d5dd;border-radius:9px;padding:10px;margin:10px 0;background:rgba(255,255,255,.96)}
+.visual-evidence-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(140px,180px);gap:8px;align-items:center;padding:8px 0;border-top:1px solid #eaecf0}
+.visual-evidence-row strong,.visual-evidence-row small{display:block;overflow-wrap:anywhere}
+.visual-evidence-row small{font-size:11px;color:#667085;margin-top:3px}
+.visual-evidence-row select{width:100%;min-width:0;padding:8px;border:1px solid #98a2b3;border-radius:7px;background:#fff;font-size:12px}
+@media(max-width:480px){.visual-evidence-row{grid-template-columns:1fr}.visual-evidence-row select{min-height:38px}}
+
+.guide-capture-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.guide-capture-gallery{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.guide-capture-item{display:flex;flex-direction:column;gap:6px;width:min(220px,100%);padding:8px;border:1px solid #d0d5dd;border-radius:9px;background:rgba(255,255,255,.96)}
+.guide-capture-item img{width:100%;height:120px;object-fit:contain}
+.guide-capture-focus{font-size:12px;font-weight:600}
+.guide-capture-item select{width:100%;min-height:44px;padding:8px;border:1px solid #98a2b3;border-radius:7px;background:#fff}
+.guide-capture-confirm{display:flex;gap:9px;align-items:flex-start;margin:14px 0;font-weight:600}
+.guide-capture-confirm input{width:20px;height:20px;flex:0 0 auto}
+.button[data-confirm-mission].is-ready{background:#15803d}
+#guidedLayoutReport pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.layout-report-mission{border:1px solid #d0d5dd;border-radius:12px;padding:14px;margin:16px 0;background:#fff}
+.layout-report-mission h4{font-size:1.05rem;margin:4px 0 12px}
+.layout-report-focus{border-top:1px solid #eaecf0;padding-top:12px;margin-top:12px}
+.layout-report-focus h5{font-size:.98rem;margin:4px 0 10px}
+.layout-report-capture{margin:12px 0 18px;padding:0}
+.layout-report-capture img{display:block;width:100%;height:auto;max-height:560px;object-fit:contain;border:1px solid #d0d5dd;border-radius:9px;background:#f8fafc}
+.layout-report-capture figcaption{font-size:12px;line-height:1.5;color:#667085;margin-top:6px}
+.layout-report-instructions{margin:14px 0 0;padding:14px;border-radius:9px;background:#f8fafc;font:inherit;line-height:1.65}
+.layout-report-recommendation{margin:8px 0;font-weight:600;line-height:1.6}
+.layout-report-reason{margin:8px 0;color:#475467;line-height:1.6}
+.layout-report-evidence-missing{padding:12px;border-left:4px solid #d97706;background:#fffaeb;color:#7a2e0e;line-height:1.5}
+.saved-capture-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:14px 0}
+.saved-capture-item{display:grid;grid-template-columns:112px minmax(0,1fr);gap:10px;align-items:start;border:1px solid #d0d5dd;border-radius:10px;padding:10px;min-width:0}
+.saved-capture-item img{width:112px;height:86px;object-fit:cover;border-radius:6px;background:#f2f4f7}
+.saved-capture-item p{font-size:12px;color:#667085;line-height:1.5}
+.saved-capture-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.saved-capture-actions .button{font-size:12px;padding:8px 10px}
+.button.danger{background:#b42318;color:#fff}
+@media(max-width:480px){.saved-capture-item{grid-template-columns:1fr}.saved-capture-item img{width:100%;height:auto;max-height:220px}}
+
+@media(max-width:640px){.guide-capture-actions .button{flex:1 1 100%}}
+
+/* Layout guiado: controles confortáveis em tablet, notebook e desktop. */
+.guide-capture-actions .button,
+#guidedLayoutCapture button,
+#guidedLayoutCapture a.button{min-height:44px;box-sizing:border-box}
+#guidedLayoutCapture{width:min(520px,calc(100vw - 32px));max-height:min(62dvh,680px);overscroll-behavior:contain}
+#guidedLayoutCapture .guide-capture-confirm{line-height:1.5;min-height:44px;align-items:center}
+#guidedLayoutCapture .guide-capture-confirm input{width:22px;height:22px}
+.visual-evidence-row select{min-height:44px}
+@media(max-width:900px){
+  .theme-layout-map-grid{grid-template-columns:1fr}
+  .theme-layout-zone[data-role]{grid-column:1/-1}
+  .wrap{padding:14px}
+}
+@media(min-width:641px) and (max-width:1024px){
+  #guidedLayoutCapture{left:12px;bottom:12px;width:min(500px,calc(100vw - 24px));max-height:56dvh}
+  #guidedLayoutCapture h2{font-size:1.25rem}
+  #guidedLayoutCapture p,#guidedLayoutCapture label{font-size:14px;line-height:1.5}
+  .guide-capture-actions{gap:10px}
+  .guide-capture-actions .button{flex:1 1 190px}
+}
+@media(max-width:640px){
+  #guidedLayoutCapture{left:10px;bottom:10px;width:calc(100vw - 20px);max-height:48dvh}
+  #guidedLayoutCapture .visual-evidence{max-height:22dvh;overflow:auto}
+  #guidedLayoutCapture .guide-capture-actions .button{flex:1 1 100%;min-height:46px}
+  .visual-evidence-row{grid-template-columns:minmax(0,1fr)}
+  .visual-evidence-row select{min-height:46px;font-size:14px}
+}
+@media(max-height:520px) and (orientation:landscape){
+  #guidedLayoutCapture{max-height:42dvh;width:min(460px,calc(100vw - 24px))}
+  #guidedLayoutCapture .visual-evidence{max-height:16dvh;overflow:auto}
+  #guidedLayoutCapture .guide-capture-actions{margin:6px 0}
+  #guidedLayoutCapture .guide-capture-actions .button{min-height:44px}
+}
+@media(prefers-reduced-motion:reduce){
+  #guidedLayoutCapture *{scroll-behavior:auto!important;animation:none!important;transition:none!important}
+}
+
+
+/* Janela exclusiva da câmera: substitui a etapa XML e mantém o guia dentro do visor. */
+
+.camera-shutter{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;width:70px;height:70px;border:4px solid rgba(255,255,255,.95);border-radius:50%;background:rgba(16,24,40,.35);display:grid;place-items:center;cursor:pointer;box-shadow:0 0 0 1px rgba(16,24,40,.35)}
+.camera-shutter span{display:block;width:48px;height:48px;border-radius:50%;background:#f97316;border:2px solid #fff}
+.camera-shutter:disabled{opacity:.45;cursor:not-allowed}
+.camera-shutter:not(:disabled):hover span{background:#ea580c}
+.camera-shutter:focus-visible{outline:3px solid #fdb022;outline-offset:5px}
+
+#guidedLayoutCapture.camera-window[hidden]{display:none!important}
+#guidedLayoutCapture.camera-window{position:fixed;inset:0;z-index:10002;display:grid;grid-template-rows:auto minmax(220px,1fr) minmax(240px,42vh);width:100%;height:100vh;height:100dvh;max-width:none;max-height:none;overflow:hidden;margin:0;padding:0;border:0;border-radius:0;background:#101828;color:#f9fafb;box-sizing:border-box}
+#guidedLayoutCapture.camera-window *{box-sizing:border-box}
+.camera-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 22px;background:#172b45;border-bottom:1px solid #34465e}
+.camera-header h2{margin:0;font-size:20px;color:#fff}.camera-header p{margin:4px 0 0;color:#d0d5dd;font-size:13px}
+.camera-live-indicator{font-size:11px;letter-spacing:.08em;font-weight:800;color:#fdb022;border:1px solid #fdb022;border-radius:99px;padding:6px 10px}
+.camera-viewport{position:relative;min-height:0;overflow:hidden;background:#080f1c;display:grid;place-items:center}
+.camera-viewport video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#080f1c}
+.camera-empty{max-width:620px;padding:28px;text-align:center;color:#e4e7ec;line-height:1.6}
+.camera-empty strong{font-size:20px}.camera-empty p{color:#cbd5e1}
+.camera-corners{position:absolute;inset:12px;pointer-events:none;border:0;background:linear-gradient(#f59e0b,#f59e0b) left top/42px 3px no-repeat,linear-gradient(#f59e0b,#f59e0b) left top/3px 42px no-repeat,linear-gradient(#f59e0b,#f59e0b) right top/42px 3px no-repeat,linear-gradient(#f59e0b,#f59e0b) right top/3px 42px no-repeat,linear-gradient(#f59e0b,#f59e0b) left bottom/42px 3px no-repeat,linear-gradient(#f59e0b,#f59e0b) left bottom/3px 42px no-repeat,linear-gradient(#f59e0b,#f59e0b) right bottom/42px 3px no-repeat,linear-gradient(#f59e0b,#f59e0b) right bottom/3px 42px no-repeat}
+.camera-guide{position:absolute;left:30px;bottom:24px;max-width:min(520px,calc(100% - 60px));padding:14px 16px;background:rgba(16,24,40,.9);border:1px solid #475467;border-radius:10px;color:#fff}
+.camera-guide h3{margin:6px 0;font-size:18px}.camera-guide p{margin:5px 0;line-height:1.5}.camera-guide .guide-capture-progress{color:#fdb022}
+.camera-success{color:#86efac;font-weight:700}
+.camera-console{overflow:auto;overscroll-behavior:contain;padding:12px 20px 16px;background:#f8fafc;color:#202938;border-top:1px solid #d0d5dd}
+.camera-mode{display:flex;gap:14px 24px;flex-wrap:wrap;border:0;padding:0;margin:0 0 8px}
+.camera-mode legend{font-weight:700;margin-bottom:7px}.camera-mode label{display:flex;gap:8px;align-items:center;min-height:32px;font-size:13px}.camera-mode input{width:18px;height:18px}
+.camera-mode-pending{color:#667085}
+.camera-console .guide-capture-actions{margin:8px 0}.camera-console .guide-capture-gallery{max-height:112px;overflow:auto}
+.camera-console .visual-evidence{max-height:120px;overflow:auto;margin:8px 0}
+.camera-console .camera-hint{font-size:12px;color:#475467;margin:6px 0}
+.camera-console .camera-status{margin:6px 0;padding:7px 10px}
+.camera-console button{min-height:42px}
+@media(max-width:800px){#guidedLayoutCapture.camera-window{grid-template-rows:auto minmax(190px,38vh) minmax(260px,1fr)}.camera-header{padding:10px 14px}.camera-guide{left:18px;bottom:18px;max-width:calc(100% - 36px)}.camera-console{padding:10px 14px}.camera-mode{display:grid;gap:5px}}
+@media(prefers-reduced-motion:reduce){#guidedLayoutCapture.camera-window *{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+
+
+/* Nesta ferramenta, o usuário vê somente as três janelas do fluxo: XML, câmera e resumo. */
+.wrap > section:not(#xml-required):not(#guidedLayoutCapture):not(#guidedLayoutReport){display:none!important}
+#guidedLayoutReport[hidden]{display:none!important}
+#guidedLayoutReport{position:fixed;inset:0;z-index:10003;overflow:auto;width:100%;height:100vh;height:100dvh;max-width:none;margin:0;padding:24px;border:0;border-radius:0;background:#f8fafc;box-sizing:border-box}
+#guidedLayoutReport > *{max-width:1040px;margin-left:auto;margin-right:auto}
+
 </style></head>
 <body><main class="wrap">
 <h1>Layout e Gadgets</h1>
-<p class="muted">Examinamos primeiro o tema real do blog. Depois identificamos as áreas do Layout e orientamos a instalação de Gadgets conforme a família do tema e a categoria editorial.</p>
+<p class="muted">Examinamos o XML do tema e, em seguida, usamos capturas guiadas para conferir cada área do Layout. As orientações são organizadas por seção e baseadas nas evidências confirmadas.</p>
 <section class="card" id="xml-required">
 <h2>Antes de começar: precisamos do arquivo do tema</h2>
-<p>Você não precisa saber o que é XML. O XML é apenas o arquivo de backup do tema do Blogger. Você vai baixá-lo e selecioná-lo aqui, sem abrir nem editar o arquivo.</p>
-<div class="step"><span class="step-number">1</span><div><strong>Abra o Blogger</strong><p class="muted">Em outra aba, entre em <a href="https://www.blogger.com/" target="_blank" rel="noopener noreferrer">blogger.com</a>, escolha o blog que deseja examinar e abra o menu Tema.</p></div></div>
-<div class="step"><span class="step-number">2</span><div><strong>Faça o backup do tema</strong><p class="muted">Na página Tema, localize a opção de backup (o nome pode variar conforme a interface) e toque em Fazer backup ou Baixar.</p></div></div>
-<div class="step"><span class="step-number">3</span><div><strong>Localize o arquivo baixado</strong><p class="muted">No tablet Android, o arquivo normalmente fica na pasta Downloads. Ele costuma terminar em .xml. Não abra nem altere esse arquivo.</p></div></div>
-<div class="step"><span class="step-number">4</span><div><strong>Envie o arquivo para esta análise</strong><p class="muted">Toque no botão abaixo, escolha Arquivos/Meus Arquivos, abra Downloads e selecione o XML que acabou de baixar.</p></div></div>
+<p>Vamos conferir a aparência e a organização do seu blog. Primeiro, guarde uma cópia do tema seguindo estas etapas. Você só precisa baixar o arquivo e enviá-lo aqui.</p><p class="muted">Você não precisa saber o que é XML: basta baixar a cópia do tema e enviar o arquivo nesta página.</p>
+<div class="step"><span class="step-number">1</span><div><strong>Entre no Blogger e escolha seu blog</strong><p class="muted">Abra <a href="https://www.blogger.com/" target="_blank" rel="noopener noreferrer">Blogger</a>, entre na sua conta e selecione o blog que aparece como ativo nesta plataforma.</p></div></div>
+<div class="step"><span class="step-number">2</span><div><strong>Abra a área Tema</strong><p class="muted">No menu lateral do Blogger, toque em <strong>Tema</strong>.</p></div></div>
+<div class="step"><span class="step-number">3</span><div><strong>Abra as opções do tema</strong><p class="muted">Ao lado de <strong>Personalizar</strong>, toque na seta para baixo ou no menu de opções. Escolha <strong>Backup</strong>.</p></div></div>
+<div class="step"><span class="step-number">4</span><div><strong>Baixe a cópia</strong><p class="muted">Na janela que aparecer, toque em <strong>Fazer o download</strong>. No Android, o arquivo ficará normalmente em <strong>Downloads</strong>.</p></div></div>
+<div class="step"><span class="step-number">5</span><div><strong>Envie a cópia para análise</strong><p class="muted">Toque em Selecionar arquivo, abra Downloads e escolha o arquivo que acabou de baixar. Não precisa abrir, editar ou entender o arquivo.</p></div></div>
+<p class="muted">Se a tela do Blogger estiver diferente, consulte o <a href="https://support.google.com/blogger/answer/41387?hl=pt-BR" target="_blank" rel="noopener noreferrer">passo a passo oficial de backup do tema</a>.</p>
 <label for="themeXmlFile"><strong>Selecionar o arquivo XML do tema</strong></label>
 <input id="themeXmlFile" type="file" accept=".xml,.txt,.html,application/xml,text/xml,text/html">
+<button id="examineTheme" class="button" type="button" disabled>Examinar meu tema</button>
 <p id="themeFileStatus" class="status" role="status" aria-live="polite">Nenhum arquivo selecionado.</p>
 <div id="themeXmlVersionHistory" class="muted" aria-live="polite"></div>
-<p class="muted">O arquivo é lido como texto, sem executar scripts ou código do tema. A plataforma tenta guardar uma cópia criptografada na sua conta, vinculada ao blog ativo. Se o armazenamento seguro ainda não estiver habilitado, a tela informa e mantém uma cópia apenas neste navegador/tablet.</p>
+<p class="muted">A análise acontece em segundo plano. Você verá recomendações práticas, sem precisar abrir ou interpretar arquivos técnicos. Sua cópia original não será alterada.</p>
+<div id="layoutCompanionLauncher" class="step" hidden>
+  <div><strong>Etapa 2 — Aplicativo independente de câmera</strong>
+    <p class="muted">O XML mostra a estrutura técnica do tema, mas não revela toda a organização visual nem o conteúdo aberto dos Gadgets. O aplicativo independente permite navegar no Blogger enquanto captura cada área. Gadgets grandes podem exigir várias imagens. A próxima área só será liberada depois de uma validação visual real.</p>
+    <details class="installation-help">
+      <summary><strong>Como instalar com segurança no Android</strong></summary>
+      <ol>
+        <li>Baixe o instalador somente pelo botão oficial disponibilizado nesta plataforma quando a versão estiver publicada.</li>
+        <li>Se o Android avisar que o arquivo veio de fora da Google Play, confira se o download começou nesta plataforma e se o aplicativo está identificado como “Blogger SEO Inteligência — Câmera do Layout”.</li>
+        <li>Se o Android pedir autorização para instalar apps desconhecidos, permita somente para o navegador usado no download. Não desative o Play Protect nem a proteção geral do aparelho.</li>
+        <li>Se o nome do aplicativo, a origem ou a assinatura não corresponderem ao esperado, cancele a instalação.</li>
+        <li>Depois de instalar, volte aqui e toque em “Abrir aplicativo independente de câmera”.</li>
+      </ol>
+      <p class="muted">A assinatura digital ajuda a confirmar a integridade e a continuidade das atualizações; ela não elimina o aviso de instalação externa. A plataforma só deve oferecer o instalador depois de gerar e verificar o pacote oficial.</p>
+    </details>
+    <button id="layoutCompanionLaunch" class="button" type="button" data-open-companion disabled>Abrir aplicativo independente de câmera</button>
+    <p id="layoutCompanionStatus" class="status" role="status" aria-live="polite">Aguardando a análise do XML.</p>
+  </div>
+</div>
+</section>
+<div id="guidedCaptureFrame" hidden aria-hidden="true"></div>
+<section class="camera-window" id="guidedLayoutCapture" hidden role="dialog" aria-modal="true" aria-labelledby="guidedCaptureHeading">
+  <header class="camera-header">
+    <div><h2 id="guidedCaptureHeading">Câmera de inspeção do Layout</h2><p>Inspeção visual guiada — o Blogger não será alterado.</p></div>
+    <span class="camera-live-indicator">INSPEÇÃO</span>
+  </header>
+  <div class="camera-viewport">
+    <video data-screen-preview autoplay muted playsinline hidden aria-label="Prévia da aba do Blogger compartilhada"></video>
+    <div class="camera-empty" data-camera-empty>
+      <strong>Visor de captura</strong>
+      <p>Abra o Layout do Blogger pelo atalho. Depois, conecte a captura e selecione a aba do Blogger na janela de compartilhamento.</p>
+    </div>
+    <div class="camera-corners" aria-hidden="true"></div>
+    <button class="camera-shutter" type="button" data-take-frame disabled aria-label="Capturar a imagem exibida no visor"><span aria-hidden="true"></span></button>
+    <div class="camera-guide">
+      <div class="guide-capture-progress" data-mission-progress aria-live="polite">Preparando missões…</div>
+      <p data-mission-success hidden class="camera-success" role="status" aria-live="polite"></p>
+      <h3 data-mission-title>Missão</h3>
+      <p data-mission-instruction>Envie o XML do tema para preparar as missões.</p>
+      <a class="button" data-open-layout href="https://www.blogger.com/" target="_blank" rel="noopener noreferrer" hidden>Abrir Layout do Blogger</a>
+    </div>
+  </div>
+  <div class="camera-console">
+    <fieldset class="camera-mode">
+      <legend>Como deseja realizar as missões?</legend>
+      <label><input type="radio" name="layout-capture-mode" value="manual" checked> Manual — seguir o guia etapa por etapa</label>
+      <label class="camera-mode-pending"><input type="radio" name="layout-capture-mode" value="automatic" disabled> Automático — abrir gadgets e capturar sem intervenção (aguardando extensão autorizada)</label>
+    </fieldset>
+    <div class="guide-capture-actions">
+      <span class="muted">A captura nesta janela foi desativada. Use o aplicativo independente na etapa do XML.</span>
+      <button class="button secondary" type="button" data-capture-screen>Conectar captura da aba do Blogger</button>
+      <button class="button secondary" type="button" data-upload-button>Enviar captura de tela</button>
+      <input type="file" accept="image/png,image/jpeg,image/webp" data-upload-capture hidden>
+    </div>
+    <p class="camera-hint">Para compartilhar: abra o Layout pelo atalho, volte a esta aba, conecte a captura e selecione a aba do Blogger. Depois volte à plataforma para registrar cada imagem. Em cada captura, indique o ponto principal mostrado nela.</p>
+    <p><strong>Imagens desta missão: <span data-capture-count>0</span></strong></p>
+    <div data-capture-list class="guide-capture-gallery" aria-label="Imagens desta missão"></div>
+    <div data-visual-evidence class="visual-evidence" aria-label="Conferência visual da área"></div>
+    <label class="guide-capture-confirm"><input type="checkbox" data-mission-confirm> Confirmo que terminei as capturas desta área.</label>
+    <button class="button" type="button" data-confirm-mission disabled>Confirmar missão e avançar</button>
+    <p class="status camera-status" data-capture-status role="status" aria-live="polite">Aguardando a primeira missão.</p>
+  </div>
+</section>
+<section class="card" id="guidedLayoutReport" hidden aria-labelledby="guidedReportHeading">
+<h2 id="guidedReportHeading">Correções e orientações do Layout</h2>
+<p class="muted">Cada área apresenta as capturas registradas na missão correspondente, seguidas das orientações para corrigir o Layout. Não usamos imagens ilustrativas como se fossem capturas reais do seu Blogger.</p>
+<h3 data-report-heading>Orientações do Layout</h3>
+<p class="status" data-report-status role="status" aria-live="polite"></p>
+<button id="exportLayoutEvidence" class="button secondary" type="button" hidden>Baixar ZIP das capturas desta inspeção</button>
+<div data-written-report></div>
+</section>
+<section class="card" id="guidedCaptureLibrary" aria-labelledby="guidedCaptureLibraryHeading">
+<h2 id="guidedCaptureLibraryHeading">Galeria de capturas aprovadas</h2>
+<p class="muted">As imagens aprovadas ficam guardadas neste navegador e neste dispositivo. Você pode baixar um pacote ZIP separado para cada inspeção, com as capturas, um manifesto de conferência e o relatório textual quando disponível. O pacote é preparado no seu dispositivo; a plataforma não guarda uma cópia permanente dele. As cópias locais e centrais não são apagadas ao exportar.</p>
+<p class="status" data-saved-capture-status role="status" aria-live="polite">Preparando galeria local…</p>
+<p data-saved-capture-summary class="muted">Consultando capturas deste blog.</p>
+<div class="saved-capture-list" data-saved-capture-list aria-label="Capturas guardadas"></div>
+<button class="button secondary" type="button" data-refresh-saved-captures>Atualizar galeria</button>
+<hr>
+<h3>Galeria central privada</h3>
+<p class="muted">A galeria central só será ativada quando o banco de dados e o armazenamento privado estiverem configurados. As capturas não ficam públicas. Você pode baixar um ZIP por inspeção concluída; o pacote inclui as imagens e um manifesto com os identificadores e hashes de conferência. A exclusão central só fica disponível para inspeções concluídas, depois do download solicitado e de uma confirmação separada de que você salvou e consegue abrir o ZIP. Inspeções ativas não podem ser excluídas por esta rotina. Cópias locais deste dispositivo são independentes e não são apagadas pela limpeza central.</p>
+<p class="status" data-central-capture-status role="status" aria-live="polite">Verificando disponibilidade do armazenamento central…</p>
+<button class="button" type="button" data-sync-central-captures disabled>Enviar capturas aprovadas para a galeria central</button>
+<div class="saved-capture-list" data-central-capture-list aria-label="Capturas na galeria central"></div>
+</section>
+<section class="card" id="theme-html-guide">
+<h2>Colar o HTML do tema</h2>
+<p class="muted">No Blogger, abra Tema → menu de opções → Editar HTML. Toque dentro do editor, escolha Selecionar tudo e depois Copiar. Volte e cole todo o conteúdo nesta caixa. Não altere nem salve nada no Blogger.</p>
+<label for="themeHtmlPasteInput"><strong>HTML copiado do editor do Blogger</strong></label>
+<textarea id="themeHtmlPasteInput" rows="9" maxlength="2000000" placeholder="Toque aqui e escolha Colar. O código será usado somente para examinar a estrutura do tema." autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+<button id="analyzePastedThemeHtml" class="button" type="button">Examinar HTML colado</button>
+<p id="themeHtmlPasteStatus" class="status" role="status" aria-live="polite">Cole o HTML completo e toque em Examinar. O código não será exibido em relatórios nem enviado ao Blogger.</p>
 </section>
 <section class="card" id="public-html-snapshot">
-<h2>Capturar HTML público automaticamente</h2>
-<p class="muted">Busca a página inicial pública do blog que está selecionado na plataforma. Não pede para você copiar o código nem aceita um endereço digitado manualmente.</p>
+<h2>Capturar HTML público automaticamente</h2><p class="muted">Captura automática do HTML público: verificamos a página que os visitantes recebem, sem exigir que você copie o código.</p>
+<p class="muted">Além da cópia do tema, vamos conferir o HTML que os visitantes realmente recebem. Não é preciso copiar nenhum código: a plataforma captura a página pública do blog ativo automaticamente.</p>
+<div class="step"><span class="step-number">1</span><div><strong>Confirme o blog ativo</strong><p class="muted">Confira se o endereço exibido na plataforma é o blog que você quer analisar.</p></div></div>
+<div class="step"><span class="step-number">2</span><div><strong>Peça a captura da página</strong><p class="muted">Toque no botão abaixo. A plataforma vai consultar a página pública e guardar os dados necessários para a verificação.</p></div></div>
+<div class="step"><span class="step-number">3</span><div><strong>Use a captura guiada do Layout</strong><p class="muted">Para conferir cabeçalho, laterais, conteúdo, rodapé e Gadgets, volte à ferramenta de captura guiada acima. Ela organiza as imagens por missão e prepara as orientações no próprio menu.</p></div></div>
 <button id="capturePublicBlogHtml" class="button" type="button">Capturar HTML público do blog</button>
 <p id="publicHtmlSnapshotStatus" class="status" role="status" aria-live="polite">A captura é somente leitura. Nenhum conteúdo será publicado ou alterado.</p>
-<details id="publicHtmlSnapshotDetails" hidden>
-<summary>Ver HTML capturado e identificação da captura</summary>
+<details id="publicHtmlSnapshotDetails" hidden aria-hidden="true">
+<summary>Detalhes da captura (área técnica)</summary>
 <pre id="publicHtmlSnapshotMeta" class="muted" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
 <pre id="publicHtmlSnapshotSource" style="max-height:420px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#f8fafc;border:1px solid #d0d5dd;padding:12px;border-radius:8px"></pre>
 </details>
@@ -65,17 +291,17 @@
 <section class="card" id="layout">
 <h2>Exame da arquitetura do Layout</h2>
 <p class="muted">Depois de carregar o XML, a ferramenta faz uma inspeção estática de seções, widgets, CSS, JavaScript, responsividade e metadados. O XML é a fonte principal para identificar a arquitetura; a categoria editorial será confirmada separadamente pelo conteúdo do blog.</p>
-<textarea id="themeXmlInput" rows="10" maxlength="2000000" spellcheck="false" placeholder="O conteúdo do arquivo selecionado aparecerá aqui para análise."></textarea>
-<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
-<button id="runThemeAudit" class="button" type="button">Examinar meu tema</button>
-<button id="clearThemeAudit" class="button secondary" type="button">Limpar análise</button>
+<textarea id="themeXmlInput" rows="10" maxlength="2000000" spellcheck="false" hidden aria-hidden="true" tabindex="-1"></textarea>
+<div style="display:none" aria-hidden="true">
+<button id="runThemeAudit" type="button" tabindex="-1">Executar análise interna</button>
+<button id="clearThemeAudit" type="button" tabindex="-1">Limpar análise interna</button>
 </div>
-<p id="themeAuditStatus" class="muted" role="status" aria-live="polite">O exame só será liberado depois de selecionar o XML.</p>
-<div id="themeAuditSummary" hidden></div>
-<div id="themeArchitectureInventory" aria-live="polite"></div>
-<div id="themeLayoutMap" aria-live="polite"></div>
-<div id="themeGadgetRecommendations" aria-live="polite"></div>
-<div class="card" style="background:#f8fafc">
+<p id="themeAuditStatus" class="muted" hidden aria-hidden="true" role="status" aria-live="polite">A análise está sendo preparada.</p>
+<div id="themeAuditSummary" hidden aria-hidden="true"></div>
+<div id="themeArchitectureInventory" aria-live="polite" hidden></div>
+<div id="themeLayoutMap" aria-live="polite" hidden></div>
+<div id="themeGadgetRecommendations" aria-live="polite" hidden></div>
+<div class="card" style="background:#f8fafc" hidden aria-hidden="true">
 <label for="blogEditorialCategory"><strong>Categoria editorial do blog</strong></label>
 <select id="blogEditorialCategory">
 <option value="">Ainda não sei / preciso de ajuda</option><option>Finanças</option><option>Games</option><option>Marketing</option><option>Viagens</option><option>Saúde e bem-estar</option><option>Educação</option><option>Tecnologia</option><option>Outro</option>
@@ -86,56 +312,20 @@
 <button id="copyLayoutPrompt" class="button secondary" type="button">Copiar orientação e abrir ChatGPT</button>
 <a class="button" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Abrir ChatGPT</a>
 </div>
-<section class="theme-gadget-recommendations" id="gadgetInstallGuide">
-<h3>Guia visual de instalação, etapa por etapa</h3>
-<p class="muted">O desenho abaixo é ilustrativo; o mapa acima usa as seções encontradas no XML do seu tema.</p>
-<figure>
-<svg class="guide-visual" viewBox="0 0 720 310" role="img" aria-label="Esquema ilustrativo com cabeçalho, navegação, barra lateral, conteúdo, segunda lateral e rodapé" style="width:100%;height:auto">
-<rect x="8" y="8" width="704" height="294" rx="12" fill="#f8fafc" stroke="#98a2b3"/>
-<rect x="28" y="24" width="664" height="42" rx="6" fill="#dbeafe" stroke="#60a5fa"/>
-<text x="360" y="50" text-anchor="middle" font-size="16" fill="#1d4ed8">Cabeçalho</text>
-<rect x="28" y="76" width="664" height="30" rx="5" fill="#e0e7ff" stroke="#818cf8"/>
-<text x="360" y="96" text-anchor="middle" font-size="13" fill="#3730a3">Navegação</text>
-<rect x="28" y="116" width="150" height="128" rx="6" fill="#fef3c7" stroke="#f59e0b"/>
-<text x="103" y="174" text-anchor="middle" font-size="13" fill="#92400e">Barra lateral</text>
-<text x="103" y="193" text-anchor="middle" font-size="11" fill="#92400e">Gadgets</text>
-<rect x="190" y="116" width="356" height="128" rx="6" fill="#dcfce7" stroke="#22c55e"/>
-<text x="368" y="174" text-anchor="middle" font-size="15" fill="#166534">Conteúdo principal</text>
-<text x="368" y="194" text-anchor="middle" font-size="11" fill="#166534">Artigos e páginas</text>
-<rect x="558" y="116" width="134" height="128" rx="6" fill="#fef3c7" stroke="#f59e0b"/>
-<text x="625" y="174" text-anchor="middle" font-size="12" fill="#92400e">Outra lateral</text>
-<text x="625" y="193" text-anchor="middle" font-size="11" fill="#92400e">Gadgets</text>
-<rect x="28" y="254" width="664" height="30" rx="5" fill="#e5e7eb" stroke="#9ca3af"/>
-<text x="360" y="274" text-anchor="middle" font-size="13" fill="#374151">Rodapé</text>
-</svg>
-<figcaption class="muted">Exemplo genérico de áreas. Nem todos os temas têm duas laterais ou usam esta disposição.</figcaption>
-</figure>
-<ol>
-<li>Confira no mapa o nome e o ID exatos da seção indicada para o Gadget.</li>
-<li>Abra o Blogger em outra aba e entre em Layout.</li>
-<li>Localize a mesma seção. Só toque em Adicionar um Gadget se o XML indicar que a seção permite adição.</li>
-<li>Escolha o tipo de Gadget recomendado e configure apenas os campos apresentados pelo Blogger.</li>
-<li>Salve no Blogger e volte a esta plataforma.</li>
-<li>Envie uma captura de tela do Layout para conferirmos a posição e o estado antes de prosseguir.</li>
-</ol>
-<div class="guide-controls" aria-label="Navegação do guia de instalação">
- <button id="gadgetGuidePrevious" type="button" class="button secondary" disabled>Voltar</button>
- <p id="gadgetGuideStepStatus" class="muted" role="status" aria-live="polite">Etapa 1 de 6</p>
- <button id="gadgetGuideNext" type="button" class="button">Próxima</button>
-</div>
-<p class="notice"><strong>Não desative nem remova Gadgets às cegas.</strong> Se um Gadget estiver bloqueado, se a seção estiver no limite ou se houver dúvida sobre dependências, pare e peça ajuda contextual pelo botão do próprio Gadget.</p>
+<section class="notice" id="guidedLayoutWorkflowNotice">
+<strong>Inspeção visual do Layout:</strong> as áreas e os Gadgets serão conferidos pelo fluxo de capturas guiadas acima. Depois de carregar o XML, siga as missões, envie as capturas de cada área e confirme a conferência. Ao concluir, a plataforma gera orientações organizadas por seção. Não usamos um guia genérico de instalação nem alteramos o Blogger automaticamente.
 </section>
-<ul id="themeAuditFindings" class="theme-audit-findings" aria-live="polite"></ul>
-<div class="notice"><strong>Importante:</strong> esta análise textual identifica indícios da estrutura. Não consegue provar sozinha que o XML corresponde ao tema atualmente publicado nem altera o Blogger. A instalação de Gadgets será guiada, etapa por etapa, no painel oficial.</div>
+<ul id="themeAuditFindings" class="theme-audit-findings" aria-live="polite" hidden></ul>
+<div class="notice"><strong>Importante:</strong> esta análise textual identifica indícios da estrutura. Não consegue provar sozinha que o XML corresponde ao tema atualmente publicado nem altera o Blogger. As orientações por seção serão geradas a partir do XML e das capturas confirmadas. A execução das alterações continua manual no Blogger.</div>
 </section>
-<section class="card">
+<section class="card" id="technical-exam-details" hidden aria-hidden="true">
 <h2>O que será preparado depois do exame</h2>
 <ul>
 <li>Identificação da família, variante e versão/geração do tema, quando os metadados permitirem.</li>
 <li>Mapa das seções reais: cabeçalho, conteúdo, laterais, rodapé e demais áreas encontradas.</li>
 <li>Inventário de Gadgets, IDs, visibilidade, bloqueios e limites de cada seção.</li>
 <li>Confirmação da categoria editorial e recomendação de arquitetura compatível.</li>
-<li>Guia visual de instalação com instruções específicas para cada Gadget.</li>
+<li>Relatório de orientação por área, baseado no XML e nas capturas confirmadas.</li>
 <li>Ajuda contextual: copiar um prompt específico e abrir o ChatGPT quando o guia não resolver.</li>
 </ul>
 <p class="muted">Nenhum Gadget será marcado para remover ou desativar sem verificar sua função e possíveis dependências. A plataforma não instala nem move Gadgets pela API oficial; o usuário executa a etapa no Blogger e pode enviar uma captura de tela para conferência.</p>
@@ -143,9 +333,12 @@
 </main>
 <script type="module" src="/theme-public-snapshot.js"></script>
 <script type="module" src="/theme-audit.js"></script>
+<script type="module" src="/theme-guided-capture.js"></script>
+<script type="module" src="/theme-guided-capture-library.js"></script>
 <script type="module">
 (() => {
  const input=document.getElementById('themeXmlFile');
+ const examine=document.getElementById('examineTheme');
  const source=document.getElementById('themeXmlInput');
  const status=document.getElementById('themeFileStatus');
  const run=document.getElementById('runThemeAudit');
@@ -170,9 +363,10 @@
   history.append(list);
  };
  const setUnlocked=value=>{
+  // Keep the technical analyzer private; only the visual customer guide remains visible.
   if(layout)layout.hidden=!value;
-  if(nextSection)nextSection.hidden=!value;
-  if(!value)document.getElementById('themeArchitectureInventory')?.replaceChildren();
+  if(nextSection)nextSection.hidden=true;
+  document.getElementById('themeArchitectureInventory')?.replaceChildren();
  };
  const openDb=()=>new Promise((resolve,reject)=>{
   const request=indexedDB.open(DB,1);
@@ -232,6 +426,7 @@
   setUnlocked(true);
   status.textContent='Raiz XML e seções Blogger validadas. O exame será executado localmente, sem enviar o código do tema ao ChatGPT.';
   run.click();
+  document.dispatchEvent(new CustomEvent('blogger-theme:validated',{detail:{xml:source.value,blogId}}));
   return true;
  };
  const restore=async()=>{
@@ -246,7 +441,8 @@
      source.value=remote.xml;
      renderVersions(remote.versions);
      status.textContent='XML recuperado do armazenamento seguro da sua conta para '+(remote.blog?.name||'o blog selecionado')+'.';
-     unlockAndAnalyze();
+     examine.disabled=false;
+     status.textContent+=' Toque em Examinar meu tema para iniciar a análise.';
      return;
     }
    }catch(error){
@@ -257,7 +453,8 @@
     if(local?.content){
      source.value=local.content;
      status.textContent='XML recuperado deste navegador para o blog selecionado: '+local.name+'. Para sincronizar com sua conta, envie o arquivo novamente quando o armazenamento seguro estiver habilitado.';
-     unlockAndAnalyze();
+     examine.disabled=false;
+     status.textContent+=' Toque em Examinar meu tema para iniciar a análise.';
      return;
     }
    }catch{}
@@ -267,8 +464,33 @@
   }
  };
  restoreReady=restore();
+ examine.addEventListener('click',async()=>{
+  await restoreReady;
+  if(!source.value){status.textContent='Selecione o arquivo XML do tema antes de examinar.';return;}
+  examine.disabled=true;
+  if(!unlockAndAnalyze())examine.disabled=false;
+ });
+ document.getElementById('analyzePastedThemeHtml')?.addEventListener('click',()=>{
+  const note=document.getElementById('themeHtmlPasteStatus');
+  const pasted=document.getElementById('themeHtmlPasteInput')?.value||'';
+  if(!pasted.trim()){
+   note.textContent='Cole o HTML completo do editor do Blogger nesta caixa antes de examinar.';
+   return;
+  }
+  if(pasted.length>2_000_000){
+   note.textContent='O conteúdo ultrapassa o limite de 2 MB. Copie novamente o HTML completo e tente outra vez.';
+   return;
+  }
+  source.value=pasted;
+  if(unlockAndAnalyze()){
+   note.textContent='HTML recebido e examinado. A estrutura foi processada em segundo plano; o código não será mostrado no diagnóstico e nada foi alterado no Blogger.';
+  }else{
+   note.textContent='Não foi possível reconhecer a estrutura completa de um tema Blogger. Confira se copiou todo o conteúdo de Editar HTML.';
+  }
+ });
  input.addEventListener('change',async()=>{
   const file=input.files?.[0];
+  examine.disabled=true;
   if(!file)return;
   await restoreReady;
   if(!blogId){status.textContent='Nenhum blog ativo foi confirmado. Selecione o blog na Visão geral primeiro.';input.value='';return;}
@@ -298,14 +520,15 @@
     else if(error.status===403)cloudMessage='A sessão de segurança expirou ou não autorizou o envio. Entre novamente; a cópia local foi preservada.';
     else cloudMessage='Não foi possível sincronizar com a conta agora; a cópia local foi preservada.';
    }
-   status.textContent='Arquivo carregado: '+file.name+'. '+(cloudSaved?cloudMessage:(localSaved?cloudMessage:'Não foi possível guardar uma cópia. O exame continuará nesta sessão.'));
-   unlockAndAnalyze();
+   status.textContent='Arquivo carregado: '+file.name+'. '+(cloudSaved?cloudMessage:(localSaved?cloudMessage:'Não foi possível guardar uma cópia. O exame continuará nesta sessão.'))+' Toque em Examinar meu tema para iniciar.';
+   examine.disabled=false;
   }catch{
-   status.textContent='Não foi possível ler o arquivo neste tablet. Tente selecionar novamente o XML baixado do Blogger.';
+   status.textContent='Não foi possível ler o arquivo neste dispositivo. Tente selecionar novamente o XML baixado do Blogger.';
   }
  });
  clear.addEventListener('click',()=>{
   source.value='';input.value='';
+  examine.disabled=true;
   document.getElementById('themeAuditSummary').hidden=true;
   document.getElementById('themeAuditFindings').replaceChildren();
   setUnlocked(false);
@@ -340,20 +563,7 @@
   }catch(error){note.textContent='Não foi possível examinar o catálogo agora: '+error.message;}
   finally{button.disabled=false;}
  });
- const gadgetGuideItems=[...document.querySelectorAll('#gadgetInstallGuide ol > li')];
- const gadgetGuidePrevious=document.getElementById('gadgetGuidePrevious');
- const gadgetGuideNext=document.getElementById('gadgetGuideNext');
- const gadgetGuideStepStatus=document.getElementById('gadgetGuideStepStatus');
- let gadgetGuideIndex=0;
- const renderGadgetGuideStep=()=>{
-  gadgetGuideItems.forEach((item,index)=>{item.hidden=index!==gadgetGuideIndex;});
-  if(gadgetGuidePrevious)gadgetGuidePrevious.disabled=gadgetGuideIndex===0;
-  if(gadgetGuideNext)gadgetGuideNext.disabled=gadgetGuideIndex===gadgetGuideItems.length-1;
-  if(gadgetGuideStepStatus)gadgetGuideStepStatus.textContent='Etapa '+(gadgetGuideIndex+1)+' de '+gadgetGuideItems.length;
- };
- gadgetGuidePrevious?.addEventListener('click',()=>{gadgetGuideIndex=Math.max(0,gadgetGuideIndex-1);renderGadgetGuideStep();});
- gadgetGuideNext?.addEventListener('click',()=>{gadgetGuideIndex=Math.min(gadgetGuideItems.length-1,gadgetGuideIndex+1);renderGadgetGuideStep();});
- renderGadgetGuideStep();
+
  document.getElementById('copyLayoutPrompt').addEventListener('click',async()=>{
   const chatWindow=window.open('https://chatgpt.com/','_blank','noopener,noreferrer');
   const raw=source.value||'';

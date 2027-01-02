@@ -78,7 +78,7 @@ test('export query map covers every user-owned application table from all migrat
   for (const table of expected) {
     if (table === 'external_ai_monetization_cases') {
       assert.ok(source.includes("external_ai_monetization_cases: 'SELECT * FROM external_ai_monetization_cases WHERE submitted_by_user_id=$1 AND id>$2 ORDER BY id LIMIT $3'"));
-    } else if (['editorial_blog_profiles', 'editorial_mcp_user_settings', 'editorial_selected_blogs', 'indexing_recovery_settings', 'editorial_adsense_assistance_consents', 'editorial_monetization_learning_consents', 'editorial_monetization_observations'].includes(table)) {
+    } else if (['editorial_blog_profiles', 'editorial_mcp_user_settings', 'editorial_selected_blogs', 'indexing_recovery_settings', 'editorial_adsense_assistance_consents', 'editorial_monetization_learning_consents', 'editorial_monetization_observations', 'guided_layout_capture_companion_tokens', 'guided_layout_capture_mission_validations', 'guided_layout_capture_reservations', 'guided_layout_capture_run_progress', 'guided_layout_mission_progress'].includes(table)) {
       assert.ok(source.includes(table + ": 'SELECT * FROM " + table + ' WHERE user_id=$1 ORDER BY'), table + ' must be owner-scoped and offset-paginated');
     } else if (table === 'app_users') {
       assert.ok(source.includes("app_users: 'SELECT * FROM app_users WHERE id=$1 AND id>$2 ORDER BY id LIMIT $3'"));

@@ -52,7 +52,10 @@ const EXCLUDED_EXPORT_TABLES = new Set([
 
 const KEYLESS_EXPORT_TABLES = new Set([
   'editorial_blog_profiles', 'editorial_mcp_user_settings',
-  'editorial_selected_blogs', 'indexing_recovery_settings', 'editorial_adsense_assistance_consents', 'editorial_monetization_learning_consents', 'editorial_monetization_observations'
+  'editorial_selected_blogs', 'indexing_recovery_settings', 'editorial_adsense_assistance_consents', 'editorial_monetization_learning_consents', 'editorial_monetization_observations',
+  'guided_layout_capture_companion_tokens', 'guided_layout_capture_mission_validations',
+  'guided_layout_capture_reservations', 'guided_layout_capture_run_progress',
+  'guided_layout_mission_progress'
 ]);
 
 const EXPORT_QUERIES = {
@@ -87,6 +90,15 @@ const EXPORT_QUERIES = {
   editorial_research_sessions: 'SELECT * FROM editorial_research_sessions WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
   editorial_selected_blogs: 'SELECT * FROM editorial_selected_blogs WHERE user_id=$1 ORDER BY blog_id LIMIT $2 OFFSET $3',
   ga4_pageview_cache: 'SELECT * FROM ga4_pageview_cache WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
+  guided_layout_capture_companion_controls: 'SELECT * FROM guided_layout_capture_companion_controls WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
+  guided_layout_capture_companion_tokens: 'SELECT * FROM guided_layout_capture_companion_tokens WHERE user_id=$1 ORDER BY created_at, handoff_code_hash LIMIT $2 OFFSET $3',
+  guided_layout_capture_mission_validations: 'SELECT * FROM guided_layout_capture_mission_validations WHERE user_id=$1 ORDER BY blog_id, capture_run_id, mission_id LIMIT $2 OFFSET $3',
+  guided_layout_capture_observations: 'SELECT * FROM guided_layout_capture_observations WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
+  guided_layout_capture_reservations: 'SELECT * FROM guided_layout_capture_reservations WHERE user_id=$1 ORDER BY created_at, upload_id LIMIT $2 OFFSET $3',
+  guided_layout_capture_run_progress: 'SELECT * FROM guided_layout_capture_run_progress WHERE user_id=$1 ORDER BY blog_id, capture_run_id, mission_id LIMIT $2 OFFSET $3',
+  guided_layout_capture_runs: 'SELECT * FROM guided_layout_capture_runs WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
+  guided_layout_captures: 'SELECT * FROM guided_layout_captures WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
+  guided_layout_mission_progress: 'SELECT * FROM guided_layout_mission_progress WHERE user_id=$1 ORDER BY blog_id, mission_id LIMIT $2 OFFSET $3',
   indexing_recovery_runs: 'SELECT * FROM indexing_recovery_runs WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',
   indexing_recovery_settings: 'SELECT * FROM indexing_recovery_settings WHERE user_id=$1 ORDER BY blog_id LIMIT $2 OFFSET $3',
   indexing_remediation_actions: 'SELECT * FROM indexing_remediation_actions WHERE user_id=$1 AND id>$2 ORDER BY id LIMIT $3',

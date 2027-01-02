@@ -203,3 +203,31 @@ test('migration 037 is tracked by readiness and included in the explicitly allow
   assert.ok(migrationControl.includes('executar as migrations 034–037 pendentes?'));
   assert.ok(migrationControl.includes('a 037 permite registrar quando a verificação de gravação de um backup de artigo falha'));
 });
+
+test('migration readiness reports advanced Layout, editorial intelligence and monetization migrations without enabling execution', async () => {
+  const routeSource = await read('../src/migration-control.js');
+  const migrationPage = await read('../public/migration-control.html');
+  const settingsSource = await read('../public/settings.js');
+  for (const migration of [
+    '038_guided_layout_capture_vault.sql',
+    '039_guided_layout_capture_reservations.sql',
+    '041_guided_layout_capture_runs.sql',
+    '042_remove_per_mission_capture_ceiling.sql',
+    '043_layout_camera_companion_upload_tokens.sql',
+    '044_remove_layout_mission_count_ceiling.sql',
+    '045_layout_camera_vision_validations.sql',
+    '046_layout_camera_companion_controls.sql',
+    '047_editorial_intelligence_knowledge.sql',
+    '048_adsense_observatory_collective_learning.sql',
+    '049_external_ai_monetization_research.sql',
+    '050_layout_companion_observations.sql'
+  ]) assert.ok(routeSource.includes(migration), 'status must recognize ' + migration);
+  assert.ok(routeSource.includes('pendingAdvancedMigrationFiles'));
+  assert.ok(routeSource.includes('advancedMigrationsReady'));
+  assert.ok(routeSource.includes('|| !advancedMigrationsReady'));
+  assert.ok(settingsSource.includes('data.advancedMigrationsReady'));
+  assert.ok(settingsSource.includes('data.pendingAdvancedMigrationFiles'));
+  assert.ok(migrationPage.includes("'034_tenant_ownership_constraints.sql'"));
+  assert.ok(migrationPage.includes("'037_post_backup_verification_failed.sql'"));
+  assert.ok(!migrationPage.includes("'047_editorial_intelligence_knowledge.sql'"));
+});

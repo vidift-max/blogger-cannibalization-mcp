@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Blogger Layout Companion Bridge",
+  "version": "0.1.0",
+  "description": "Envia inventário estrutural somente de leitura do Layout do Blogger ao Companion local.",
+  "permissions": ["storage", "activeTab"],
+  "optional_host_permissions": ["http://127.0.0.1/*"],
+  "background": { "service_worker": "service-worker.js", "type": "module" },
+  "action": { "default_popup": "popup.html", "default_title": "Conectar ao Companion" },
+  "content_scripts": [{
+    "matches": ["https://www.blogger.com/blog/layout*"],
+    "js": ["content.js"],
+    "run_at": "document_idle"
+  }]
+}

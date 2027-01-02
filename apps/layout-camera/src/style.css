@@ -1,0 +1,221 @@
+:root {
+  color-scheme: dark;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: #10141c;
+  color: #f4f6fa;
+  font-synthesis: none;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; min-height: 100vh; background: #10141c; }
+button { font: inherit; cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: .45; }
+.app-shell { min-height: 100vh; display: flex; flex-direction: column; }
+.topbar { height: 58px; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; border-bottom: 1px solid #2a3341; background: #151b25; }
+.brand { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 650; letter-spacing: .01em; }
+.brand-mark { color: #6ed6a0; font-size: 18px; }
+.window-controls { display: flex; align-items: center; gap: 4px; }
+.window-controls .icon-button { font-size: 22px; }
+.window-controls .close-button:hover { background: #6b2730; }
+.icon-button { border: 0; color: #f4f6fa; background: transparent; font-size: 28px; line-height: 1; width: 40px; height: 40px; border-radius: 10px; }
+.icon-button:hover { background: #303a49; }
+.screen { flex: 1; min-height: 0; }
+.intro-screen { display: grid; place-items: center; padding: 32px 22px; }
+.intro-copy { width: min(680px, 100%); }
+.eyebrow { color: #83dcb1; font-size: 11px; font-weight: 750; letter-spacing: .14em; }
+h1 { font-size: clamp(28px, 5vw, 42px); line-height: 1.12; margin: 14px 0 20px; }
+p { color: #bac4d2; line-height: 1.65; }
+.primary-button, .secondary-button { border-radius: 10px; padding: 12px 18px; border: 1px solid transparent; font-weight: 650; }
+.primary-button { color: #0d1714; background: #7ce0ad; margin-top: 16px; }
+.primary-button:hover { background: #9aebc1; }
+.secondary-button { color: #e7edf5; background: #273242; border-color: #3a485a; }
+.secondary-button:hover:not(:disabled) { background: #344256; }
+.permission-state .secondary-button { margin-top: 10px; }
+.muted { max-width: 520px; font-size: 12px; color: #9aa8b9; line-height: 1.5; }
+.camera-screen { display: flex; flex-direction: column; padding: 18px; gap: 14px; }
+.permission-state { flex: 1; display: grid; align-content: center; justify-items: center; text-align: center; padding: 30px 18px; }
+.permission-state p { max-width: 540px; }
+.viewfinder { position: relative; flex: 1; min-height: 280px; overflow: hidden; background: #05070a; border-radius: 14px; border: 1px solid #354151; }
+.viewfinder video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transform-origin: center; }
+.viewfinder-frame { pointer-events: none; position: absolute; inset: 12px; }
+.viewfinder-frame i { position: absolute; width: 24px; height: 24px; border-color: #d8e2ef; border-style: solid; opacity: .8; }
+.viewfinder-frame i:nth-child(1) { top: 0; left: 0; border-width: 2px 0 0 2px; }
+.viewfinder-frame i:nth-child(2) { top: 0; right: 0; border-width: 2px 2px 0 0; }
+.viewfinder-frame i:nth-child(3) { bottom: 0; left: 0; border-width: 0 0 2px 2px; }
+.viewfinder-frame i:nth-child(4) { bottom: 0; right: 0; border-width: 0 2px 2px 0; }
+.mission-prompt { position: absolute; left: 22px; bottom: 68px; max-width: min(620px, calc(100% - 44px)); padding: 10px 13px; border-radius: 8px; background: rgb(9 13 19 / 78%); color: #fff; font-size: 13px; line-height: 1.45; }
+.camera-toolbar { position: absolute; left: 16px; right: 16px; top: 14px; display: flex; align-items: center; gap: 8px; }
+.tool-button { width: 34px; height: 34px; border: 1px solid #778496; border-radius: 50%; background: rgb(10 14 20 / 78%); color: white; font-size: 20px; }
+#zoom-level, .capture-count { font-size: 12px; color: #fff; text-shadow: 0 1px 3px #000; }
+.toolbar-spacer { flex: 1; }
+.shutter { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); width: 54px; height: 54px; border-radius: 50%; border: 5px solid #fff; background: #e8edf3; box-shadow: 0 0 0 3px rgb(0 0 0 / 40%); }
+.shutter:active { transform: translateX(-50%) scale(.94); }
+.mission-footer { display: flex; flex-direction: column; gap: 10px; }
+.mission-status { min-height: 24px; color: #c4cfdd; font-size: 13px; }
+.mission-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+@media (max-width: 560px) {
+  .camera-screen { padding: 10px; }
+  .mission-actions { flex-direction: column; }
+  .mission-actions button { width: 100%; }
+  .mission-prompt { bottom: 64px; }
+}
+
+.privacy-note { margin-top: 1rem; padding: .75rem; border-left: 3px solid #d97706; background: rgb(217 119 6 / 8%); border-radius: 6px; color: #d6d9e0; font-size: .86rem; line-height: 1.5; }
+
+
+.extension-pairing {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid rgba(249, 115, 22, .55);
+  border-radius: 10px;
+  background: rgba(249, 115, 22, .08);
+}
+.extension-pairing p {
+  margin: 0 0 10px;
+  overflow-wrap: anywhere;
+}
+.pairing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pairing-actions button {
+  flex: 1 1 140px;
+}
+
+
+/* Refinamento visual: identidade Blogger preservada, captura como ferramenta especializada. */
+.brand { gap: 12px; }
+.brand-mark {
+  display: grid; place-items: center; width: 34px; height: 34px;
+  border-radius: 10px; background: #f57c24; color: #fff;
+  font-size: 19px; font-weight: 800; box-shadow: 0 3px 10px rgb(245 124 36 / 22%);
+}
+.brand-copy { display: grid; gap: 2px; }
+.brand-copy strong { color: #f4f6fa; font-size: 13px; font-weight: 750; }
+.brand-copy small { color: #9eabba; font-size: 10px; font-weight: 600; letter-spacing: .035em; }
+.topbar { background: #151b25; border-bottom-color: #303b4a; }
+.intro-copy {
+  padding: clamp(22px, 4vw, 38px); border: 1px solid #303b4a;
+  border-radius: 20px; background: linear-gradient(145deg, #192231, #121923);
+  box-shadow: 0 18px 50px rgb(0 0 0 / 18%);
+}
+.eyebrow { color: #ffad70; }
+.intro-copy h1 { max-width: 620px; letter-spacing: -.035em; }
+.intro-copy p { max-width: 620px; }
+.primary-button {
+  background: #f57c24; color: #fff; border-color: #f57c24;
+  box-shadow: 0 5px 14px rgb(245 124 36 / 18%);
+}
+.primary-button:hover { background: #ff9142; }
+.secondary-button { background: #273242; border-color: #435166; }
+.secondary-button:hover:not(:disabled) { background: #354357; }
+.privacy-note { border-left-color: #f57c24; background: rgb(245 124 36 / 9%); }
+.permission-state {
+  align-self: center; width: min(760px, 100%); margin: auto;
+  padding: clamp(24px, 4vw, 42px); border: 1px solid #303b4a;
+  border-radius: 18px; background: #171f2b;
+}
+.permission-state h2 { margin-top: 0; font-size: clamp(22px, 3vw, 30px); letter-spacing: -.02em; }
+.permission-state p { max-width: 620px; }
+.viewfinder { border-radius: 18px; border-color: #465469; box-shadow: 0 14px 38px rgb(0 0 0 / 24%); }
+.viewfinder-frame i { border-color: #ffb37c; }
+.mission-prompt { border: 1px solid rgb(255 255 255 / 18%); border-left: 3px solid #f57c24; backdrop-filter: blur(10px); }
+.shutter { border-color: #fff; background: #f57c24; }
+.mission-footer {
+  padding: 13px 14px; border: 1px solid #303b4a;
+  border-radius: 14px; background: #171f2b;
+}
+.mission-status { color: #d9e2ee; }
+button:focus-visible { outline: 3px solid #ffb37c; outline-offset: 3px; }
+@media (max-width: 560px) {
+  .topbar { height: 56px; padding: 0 12px; }
+  .brand-copy strong { font-size: 12px; }
+  .intro-screen { padding: 16px 12px; }
+  .intro-copy { padding: 21px 17px; border-radius: 15px; }
+  .camera-screen { padding: 9px; gap: 9px; }
+  .permission-state { padding: 22px 15px; border-radius: 14px; }
+  .viewfinder { min-height: 240px; border-radius: 13px; }
+  .mission-footer { padding: 11px; }
+}
+
+@media (max-width: 400px) {
+  .topbar { padding-inline: 8px; }
+  .brand { gap: 8px; }
+  .brand-mark { width: 30px; height: 30px; font-size: 17px; }
+  .brand-copy strong { font-size: 10.5px; }
+  .brand-copy small { font-size: 9px; }
+  .window-controls { gap: 1px; }
+  .window-controls .icon-button { width: 30px; height: 34px; font-size: 18px; }
+}
+
+
+/* Local evidence strip: small, persistent previews of the current capture mission. */
+.capture-thumbnails {
+  display: flex;
+  gap: 10px;
+  max-width: 100%;
+  padding: 10px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  border: 1px solid #303b4a;
+  border-radius: 13px;
+  background: #151b25;
+  scrollbar-width: thin;
+}
+.capture-thumbnails[hidden] { display: none !important; }
+.capture-thumbnail {
+  display: grid;
+  flex: 0 0 104px;
+  gap: 5px;
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid #39475a;
+  border-radius: 9px;
+  background: #1b2533;
+}
+.capture-thumbnail img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  border-radius: 5px;
+  background: #080c12;
+}
+.capture-thumbnail span { color: #edf2f8; font-size: 11px; font-weight: 700; }
+.capture-thumbnail small { color: #9eabba; font-size: 10px; }
+@media(max-width:560px) {
+  .capture-thumbnails { gap: 8px; padding: 8px; }
+  .capture-thumbnail { flex-basis: 88px; }
+}
+
+
+/* Android touch/TV remote: large targets and visible directional focus. */
+@media (min-width: 700px) and (pointer: coarse) {
+  .topbar { min-height: 68px; padding-inline: 24px; }
+  .brand-mark { width: 42px; height: 42px; font-size: 23px; }
+  .brand-copy strong { font-size: 16px; }
+  .brand-copy small { font-size: 12px; }
+  .intro-screen { padding: 36px; }
+  .intro-copy { width: min(860px, 100%); padding: 42px; }
+  .intro-copy p, .permission-state p { font-size: 16px; line-height: 1.7; }
+  .primary-button, .secondary-button { min-height: 52px; padding: 14px 22px; font-size: 16px; }
+  .tool-button { width: 48px; height: 48px; font-size: 26px; }
+  .shutter { width: 68px; height: 68px; }
+  .mission-actions { gap: 14px; }
+  .mission-actions button { min-height: 54px; }
+  button:focus, button:focus-visible {
+    outline: 4px solid #ffb37c;
+    outline-offset: 4px;
+    box-shadow: 0 0 0 3px #10141c;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .topbar { height: 48px; min-height: 48px; }
+  .intro-screen { padding-block: 10px; }
+  .intro-copy { padding: 16px 20px; }
+  .intro-copy h1 { margin: 8px 0 10px; font-size: clamp(20px, 4vh, 30px); }
+  .intro-copy p { margin: 7px 0; line-height: 1.4; }
+  .camera-screen { padding: 8px; gap: 8px; }
+  .viewfinder { min-height: 180px; }
+  .mission-footer { padding: 8px; gap: 6px; }
+}
