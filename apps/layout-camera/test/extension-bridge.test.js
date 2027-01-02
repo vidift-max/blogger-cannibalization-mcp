@@ -39,7 +39,7 @@ function runCollector(pathname = '/blog/layout/123', elements = [
 test('extension manifest limits injection to Blogger Layout and optional loopback permission', () => {
   assert.equal(manifest.manifest_version, 3);
   assert.deepEqual(manifest.permissions, ['storage', 'activeTab']);
-  assert.deepEqual(manifest.host_permissions, ['https://www.blogger.com/blog/layout*']);
+  assert.deepEqual(manifest.host_permissions || [], []);
   assert.deepEqual(manifest.optional_host_permissions, ['http://127.0.0.1/*']);
   assert.equal(manifest.content_scripts[0].matches[0], 'https://www.blogger.com/blog/layout*');
 });
@@ -111,4 +111,15 @@ test('pairing generates the 43-character unpadded base64url nonce expected by Co
   assert.match(nonce, /^[A-Za-z0-9_-]{43}$/);
   assert.equal(storedState.pairingNonce, nonce);
   assert.deepEqual(eventOrder, ['persist', 'launch']);
+});
+
+test('native Companion registers and handles the pairing deep link with explicit user approval', async () => {
+  const app = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  const tauri = JSON.parse(readFileSync(new URL('../src-tauri/tauri.conf.json', import.meta.url), 'utf8'));
+  assert.match(app, /blogger-layout-camera:\/\/pair/);
+  assert.match(app, /deepLink\.onOpenUrl/);
+  assert.match(app, /register_companion_extension_pairing/);
+  assert.match(app, /approve_companion_extension_pairing/);
+  assert.match(app, /deny_companion_extension_pairing/);
+  assert.deepEqual(tauri.plugins['deep-link'].desktop.schemes, ['blogger-layout-camera']);
 });
