@@ -9,6 +9,13 @@ on:
       - "apps/layout-camera/extension/**"
       - "apps/layout-camera/test/extension-bridge.test.js"
       - ".github/workflows/layout-camera-extension.yml"
+  pull_request:
+    paths:
+      - "apps/layout-camera/extension/**"
+      - "apps/layout-camera/test/extension-bridge.test.js"
+      - "apps/layout-camera/src/main.js"
+      - "apps/layout-camera/src-tauri/tauri.conf.json"
+      - ".github/workflows/layout-camera-extension.yml"
 
 permissions:
   contents: read
