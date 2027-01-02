@@ -103,6 +103,23 @@
     if (!response.ok) throw new Error(data.message || data.error || 'Não foi possível concluir a operação.');
     return data;
   }
+  let wizardProgressTimer = null;
+  window.saveEditorialWizardProgress = wizardState => {
+    const sessionId = currentResearchSessionId;
+    const blogId = $('blogSelect')?.value;
+    if (!sessionId || !blogId || !wizardState) return;
+    if (wizardProgressTimer !== null) window.clearTimeout(wizardProgressTimer);
+    wizardProgressTimer = window.setTimeout(async () => {
+      wizardProgressTimer = null;
+      try {
+        await api('/editorial/research-sessions/' + encodeURIComponent(sessionId), {
+          blogId, wizardState
+        }, 'PATCH');
+      } catch (error) {
+        if ($('packageStatus')) $('packageStatus').textContent = 'O progresso ficou salvo nesta sessão do navegador, mas a sincronização privada falhou: ' + error.message;
+      }
+    }, 700);
+  };
   async function readFeedMonitor(blogId) {
     const response = await fetch('/api/blogs/' + encodeURIComponent(blogId) + '/feed-monitor', {
       credentials: 'same-origin', cache: 'no-store'
@@ -180,6 +197,9 @@
     $('chatgptResearchResult').value = session.chatgpt_result || '';
     $('claudePrompt').value = session.claude_prompt || '';
     currentResearchSessionId = String(session.id);
+    if (selections.wizardState) {
+      document.dispatchEvent(new CustomEvent('editorial:restore-wizard-state', { detail: selections.wizardState }));
+    }
     claudeBriefResearchSnapshot = ($('chatgptResearchResult').value || '').trim();
     updateCombinedPromptCopyState();
     if ($('chatgptResearchResultStatus')) $('chatgptResearchResultStatus').textContent =
@@ -507,6 +527,7 @@
         }
       });
       currentResearchSessionId = savedSession.session?.id || null;
+      window.saveEditorialWizardProgress?.(window.getEditorialWizardState?.());
       await loadResearchSessionHistory();
       status.textContent = 'Prompt pronto e salvo no histórico privado deste Blogger. Copie e envie ao ChatGPT. A consulta MCP continua limitada ao blog selecionado.';
     } catch (error) {

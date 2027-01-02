@@ -22,6 +22,8 @@
   let pages = [];
   let progressItems = [];
   let statusNode;
+  let autoAdvanceQueued = false;
+  let autoAdvanceTimer = null;
   const setStatus = message => {
     if (statusNode && statusNode.textContent !== message) statusNode.textContent = message;
   };
@@ -46,30 +48,36 @@
     return state;
   }
 
+  window.getEditorialWizardState = collectState;
+
   function persistState() {
     try {
       sessionStorage.setItem(STORAGE_KEY, JSON.stringify(collectState()));
-      setStatus('Progresso textual salvo temporariamente nesta sessão do navegador. Arquivos de imagem precisam ser selecionados novamente se a página for recarregada.');
+      setStatus('Progresso textual salvo nesta sessão e, quando houver pesquisa vinculada, sincronizado com o servidor. Arquivos de imagem precisam ser selecionados novamente se a página for recarregada.');
+      window.saveEditorialWizardProgress?.(collectState());
     } catch {
       setStatus('O navegador não permitiu salvar o progresso temporário. Mantenha esta página aberta para não perder os dados.');
     }
   }
 
+  function applyWizardState(state) {
+    if (!state || typeof state !== 'object') return 1;
+    for (const [id, value] of Object.entries(state.fields || {})) {
+      const node = $(id);
+      if (!node) continue;
+      if (id === 'intelligenceMode') {
+        const radio = document.querySelector('input[name="intelligenceMode"][value="' + value + '"]');
+        if (radio) radio.checked = true;
+      } else if (node.type === 'checkbox') node.checked = Boolean(value);
+      else node.value = String(value ?? '');
+    }
+    return Number.isInteger(state.step) ? Math.max(1, Math.min(labels.length, state.step)) : 1;
+  }
+
   function restoreState() {
     try {
       const raw = sessionStorage.getItem(STORAGE_KEY);
-      if (!raw) return 1;
-      const state = JSON.parse(raw);
-      for (const [id, value] of Object.entries(state.fields || {})) {
-        const node = $(id);
-        if (!node) continue;
-        if (id === 'intelligenceMode') {
-          const radio = document.querySelector('input[name="intelligenceMode"][value="' + value + '"]');
-          if (radio) radio.checked = true;
-        } else if (node.type === 'checkbox') node.checked = Boolean(value);
-        else node.value = String(value ?? '');
-      }
-      return Number.isInteger(state.step) ? Math.max(1, Math.min(labels.length, state.step)) : 1;
+      return raw ? applyWizardState(JSON.parse(raw)) : 1;
     } catch {
       return 1;
     }
@@ -259,6 +267,9 @@
 
   function setStep(step, { persist = true, force = false } = {}) {
     if (!Number.isInteger(step) || step < 1 || step > labels.length) return;
+    if (autoAdvanceTimer !== null) window.clearTimeout(autoAdvanceTimer);
+    autoAdvanceTimer = null;
+    autoAdvanceQueued = false;
     if (!force && step > currentStep && !canAdvance(currentStep) && currentStep !== 4 && currentStep !== 5) {
       refreshControls();
       return;
@@ -268,6 +279,28 @@
     if (persist) persistState();
     window.scrollTo({ top: 0, behavior: 'auto' });
     document.dispatchEvent(new CustomEvent('editorial:wizard-stage', { detail: { step } }));
+  }
+
+  function scheduleAutomaticAdvance() {
+    if (autoAdvanceTimer !== null) window.clearTimeout(autoAdvanceTimer);
+    autoAdvanceQueued = true;
+    const scheduledStep = currentStep;
+    autoAdvanceTimer = window.setTimeout(() => {
+      autoAdvanceTimer = null;
+      autoAdvanceQueued = false;
+      // Ignore stale callbacks when the user has navigated since scheduling.
+      if (currentStep !== scheduledStep) return;
+      if (currentStep >= 1 && currentStep <= 2 && canAdvance(currentStep)) {
+        setStep(currentStep + 1);
+        return;
+      }
+      if (currentStep === 3 && canAdvance(3)) {
+        // Before the draft exists, image selection completes this stage.
+        // After the draft is saved, stored-image confirmation completes the
+        // post-save upload pass and takes the user directly to the library.
+        setStep(hasSavedDraft() ? 6 : 4);
+      }
+    }, 350);
   }
 
   function handleNext() {
@@ -364,6 +397,7 @@
       }
       persistState();
       refreshControls();
+      scheduleAutomaticAdvance();
     });
   }
 
@@ -385,25 +419,40 @@
     for (const id of fields) {
       const node = $(id);
       if (!node) continue;
-      node.addEventListener('input', () => { persistState(); refreshControls(); });
-      node.addEventListener('change', () => { persistState(); refreshControls(); });
+      node.addEventListener('input', () => { persistState(); refreshControls(); scheduleAutomaticAdvance(); });
+      node.addEventListener('change', () => { persistState(); refreshControls(); scheduleAutomaticAdvance(); });
     }
     $('intelligenceModeOptions')?.addEventListener('change', () => { persistState(); refreshControls(); });
     const main = document.querySelector('main.editorial-workspace');
     if (main && typeof MutationObserver === 'function') {
-      const observer = new MutationObserver(() => refreshControls());
+      const observer = new MutationObserver(() => {
+        refreshControls();
+        scheduleAutomaticAdvance();
+      });
       observer.observe(main, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden','disabled'] });
     }
+    document.addEventListener('editorial:restore-wizard-state', event => {
+      const restoredStep = applyWizardState(event.detail);
+      setStep(restoredStep, { persist: true, force: true });
+      refreshControls();
+    });
     document.addEventListener('editorial:validated', () => {
       setStep(5);
     });
     document.addEventListener('editorial:draft-saved', () => {
+      // Media files are intentionally uploaded only after the private draft has
+      // an ID. Return to the image stage, then finish directly at the library.
       setStep(3);
-      setStatus('Rascunho privado criado. Agora envie a imagem Hero e, se escolhida, a imagem intermediária para o armazenamento vinculado ao rascunho.');
+      setStatus('Rascunho privado criado. Envie a imagem Hero e, se escolhida, a intermediária. Ao confirmar todas as imagens, a biblioteca será aberta automaticamente.');
     });
     document.addEventListener('editorial:media-uploaded', () => {
       refreshControls();
-      setStatus('Imagem vinculada ao rascunho. Envie também a imagem intermediária, se ela estiver habilitada.');
+      if (currentStep === 3 && hasRequiredImages()) {
+        setStatus('Todas as imagens obrigatórias foram vinculadas. Abrindo a biblioteca de rascunhos…');
+        scheduleAutomaticAdvance();
+      } else {
+        setStatus('Imagem vinculada ao rascunho. Envie também a imagem intermediária, se ela estiver habilitada.');
+      }
     });
     window.addEventListener('pagehide', persistState);
     setStep(restoredStep, { persist: false, force: true });
