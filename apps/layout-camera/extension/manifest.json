@@ -5,7 +5,6 @@
   "description": "Envia inventário estrutural somente de leitura do Layout do Blogger ao Companion local.",
   "permissions": ["storage", "activeTab"],
   "optional_host_permissions": ["http://127.0.0.1/*"],
-  "host_permissions": ["https://www.blogger.com/blog/layout*"],
   "background": { "service_worker": "service-worker.js", "type": "module" },
   "action": { "default_popup": "popup.html", "default_title": "Conectar ao Companion" },
   "content_scripts": [{
