@@ -6,7 +6,15 @@ A Câmera do Layout será distribuída gratuitamente pela plataforma Blogger SEO
 
 **Estado atual:** esta branch ainda não contém um APK Android de lançamento verificado. O protocolo de deep link Android está configurado, mas a captura nativa Android/MediaProjection e o pacote instalável ainda não foram concluídos. Portanto, não instale APKs de testes encontrados em outros locais.
 
-## Navegador Android escolhido para os testes\n\nOs dois navegadores-alvo são Google Chrome no celular Android e Google Chrome no Android TV X Plus. O Chrome Android não instala a extensão Chromium Manifest V3 deste repositório. Não tente carregar a pasta `extension/` no Chrome Android nem use navegadores modificados como substituto de um teste oficial.\n\nO plano Android é: abrir o Blogger no Chrome; iniciar a sessão autorizada na plataforma; abrir o Companion por deep link; conceder a permissão MediaProjection no diálogo oficial do Android; capturar a tela do Chrome pelo Companion; e retornar à sessão. A leitura estrutural do DOM via extensão não estará disponível no Chrome Android até existir uma ponte Android específica, revisada e testada.\n\nNo X Plus, também será necessário testar foco por controle remoto, orientação da tela, resolução/escala e disponibilidade do diálogo de captura do fabricante. Compatibilidade Android genérica não garante suporte de cada firmware de TV.\n\n## Orientação que será exibida ao usuário
+## Navegador Android escolhido para os testes
+
+Os dois navegadores-alvo são Google Chrome no celular Android e Google Chrome no Android TV X Plus. O Chrome Android não instala a extensão Chromium Manifest V3 deste repositório. Não tente carregar a pasta `extension/` no Chrome Android nem use navegadores modificados como substituto de um teste oficial.
+
+O plano Android é: abrir o Blogger no Chrome; iniciar a sessão autorizada na plataforma; abrir o Companion por deep link; conceder a permissão MediaProjection no diálogo oficial do Android; capturar a tela do Chrome pelo Companion; e retornar à sessão. A leitura estrutural do DOM via extensão não estará disponível no Chrome Android até existir uma ponte Android específica, revisada e testada.
+
+No X Plus, também será necessário testar foco por controle remoto, orientação da tela, resolução/escala e disponibilidade do diálogo de captura do fabricante. Compatibilidade Android genérica não garante suporte de cada firmware de TV.
+
+## Orientação que será exibida ao usuário
 
 1. Baixe o instalador somente pelo botão oficial da plataforma.
 2. Confira o nome do aplicativo: “Blogger SEO Inteligência — Câmera do Layout”.
