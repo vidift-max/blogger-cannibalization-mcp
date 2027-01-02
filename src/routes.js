@@ -1787,20 +1787,38 @@ router.post('/editorial/research-sessions', currentUser, requireCsrf, async (req
 router.patch('/editorial/research-sessions/:id', currentUser, requireCsrf, async (req, res, next) => {
   try {
     const sessionId = parsePositiveBigIntId(req.params.id);
-    const research = typeof req.body?.chatgptResult === 'string' ? req.body.chatgptResult : '';
-    const claudePrompt = typeof req.body?.claudePrompt === 'string' ? req.body.claudePrompt : '';
+    const research = typeof req.body?.chatgptResult === 'string' ? req.body.chatgptResult : null;
+    const claudePrompt = typeof req.body?.claudePrompt === 'string' ? req.body.claudePrompt : null;
+    const wizardState = req.body?.wizardState;
     const blogId = String(req.body?.blogId ?? '').trim();
     if (!sessionId) return res.status(400).json({ error: 'invalid_research_session_id' });
     if (!/^[1-9]\d*$/.test(blogId)) return res.status(400).json({ error: 'blog_selection_required' });
-    if (research.length > 12000 || claudePrompt.length > 50000) return res.status(400).json({ error: 'research_session_content_too_large' });
-    const status = claudePrompt.trim() ? 'claude_brief_ready' : research.trim() ? 'research_received' : 'prompt_prepared';
+    if ((research ?? '').length > 12000 || (claudePrompt ?? '').length > 50000) return res.status(400).json({ error: 'research_session_content_too_large' });
+    if (wizardState !== undefined) {
+      if (!wizardState || typeof wizardState !== 'object' || Array.isArray(wizardState) ||
+          JSON.stringify(wizardState).length > 80000 ||
+          !Number.isInteger(wizardState.step) || wizardState.step < 1 || wizardState.step > 8 ||
+          !wizardState.fields || typeof wizardState.fields !== 'object' || Array.isArray(wizardState.fields)) {
+        return res.status(400).json({ error: 'editorial_wizard_state_invalid' });
+      }
+      const allowedFields = new Set(['contentType','topic','intelligenceMode','researchDateMode','researchSpecificDate','researchDateStart','researchDateEnd','researchLanguage','researchCategory','researchContentType','researchMarket','researchExtra','researchSources','chatgptPrompt','chatgptResearchResult','claudePrompt','claudeResponse','heroImageAlt','inlineImageAlt','imagePlan','customCss','customCssPosition']);
+      if (Object.keys(wizardState.fields).some(key => !allowedFields.has(key)) ||
+          Object.values(wizardState.fields).some(value => typeof value !== 'string' && typeof value !== 'boolean')) {
+        return res.status(400).json({ error: 'editorial_wizard_state_fields_invalid' });
+      }
+    }
+    const status = claudePrompt?.trim() ? 'claude_brief_ready' : research?.trim() ? 'research_received' : undefined;
     const saved = await query(
       `UPDATE editorial_research_sessions
-       SET chatgpt_result=$1,claude_prompt=$2,status=$3,updated_at=now()
-       WHERE id=$4 AND user_id=$5 AND blog_id=$6
-          AND blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$5 LIMIT 1)
+       SET chatgpt_result=COALESCE($1,chatgpt_result),
+           claude_prompt=COALESCE($2,claude_prompt),
+           selections=CASE WHEN $3::jsonb IS NULL THEN selections
+             ELSE jsonb_set(COALESCE(selections,'{}'::jsonb),'{wizardState}',$3::jsonb,true) END,
+           status=COALESCE($4,status),updated_at=now()
+       WHERE id=$5 AND user_id=$6 AND blog_id=$7
+          AND blog_id=(SELECT blog_id FROM editorial_selected_blogs WHERE user_id=$6 LIMIT 1)
         RETURNING id::text,status,updated_at`,
-      [research, claudePrompt, status, sessionId, req.user.id, blogId]
+      [research, claudePrompt, wizardState === undefined ? null : JSON.stringify(wizardState), status, sessionId, req.user.id, blogId]
     );
     if (!saved.rowCount) return res.status(404).json({ error: 'research_session_not_found' });
     res.setHeader('Cache-Control', 'no-store');
