@@ -104,17 +104,16 @@
     return data;
   }
   let wizardProgressTimer = null;
-  let latestWizardState = null;
   window.saveEditorialWizardProgress = wizardState => {
-    latestWizardState = wizardState;
+    const sessionId = currentResearchSessionId;
+    const blogId = $('blogSelect')?.value;
+    if (!sessionId || !blogId || !wizardState) return;
     if (wizardProgressTimer !== null) window.clearTimeout(wizardProgressTimer);
     wizardProgressTimer = window.setTimeout(async () => {
       wizardProgressTimer = null;
-      const blogId = $('blogSelect')?.value;
-      if (!currentResearchSessionId || !blogId || !latestWizardState) return;
       try {
-        await api('/editorial/research-sessions/' + encodeURIComponent(currentResearchSessionId), {
-          blogId, wizardState: latestWizardState
+        await api('/editorial/research-sessions/' + encodeURIComponent(sessionId), {
+          blogId, wizardState
         }, 'PATCH');
       } catch (error) {
         if ($('packageStatus')) $('packageStatus').textContent = 'O progresso ficou salvo nesta sessão do navegador, mas a sincronização privada falhou: ' + error.message;
@@ -528,6 +527,7 @@
         }
       });
       currentResearchSessionId = savedSession.session?.id || null;
+      window.saveEditorialWizardProgress?.(window.getEditorialWizardState?.());
       await loadResearchSessionHistory();
       status.textContent = 'Prompt pronto e salvo no histórico privado deste Blogger. Copie e envie ao ChatGPT. A consulta MCP continua limitada ao blog selecionado.';
     } catch (error) {
