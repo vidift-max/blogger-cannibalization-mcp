@@ -116,8 +116,9 @@ test('pairing generates the 43-character unpadded base64url nonce expected by Co
 test('native Companion registers and handles the pairing deep link with explicit user approval', async () => {
   const app = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   const tauri = JSON.parse(readFileSync(new URL('../src-tauri/tauri.conf.json', import.meta.url), 'utf8'));
-  assert.match(app, /blogger-layout-camera:\/\/pair/);
+  assert.match(workerSource, /blogger-layout-camera:\/\/pair/);
   assert.match(app, /deepLink\.onOpenUrl/);
+  assert.match(app, /parsedUrl\.hostname === 'pair'/);
   assert.match(app, /register_companion_extension_pairing/);
   assert.match(app, /approve_companion_extension_pairing/);
   assert.match(app, /deny_companion_extension_pairing/);
