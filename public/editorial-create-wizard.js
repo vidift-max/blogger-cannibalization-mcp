@@ -22,6 +22,7 @@
   let pages = [];
   let progressItems = [];
   let statusNode;
+  let autoAdvanceQueued = false;
   const setStatus = message => {
     if (statusNode && statusNode.textContent !== message) statusNode.textContent = message;
   };
@@ -270,6 +271,24 @@
     document.dispatchEvent(new CustomEvent('editorial:wizard-stage', { detail: { step } }));
   }
 
+  function scheduleAutomaticAdvance() {
+    if (autoAdvanceQueued) return;
+    autoAdvanceQueued = true;
+    window.setTimeout(() => {
+      autoAdvanceQueued = false;
+      if (currentStep >= 1 && currentStep <= 2 && canAdvance(currentStep)) {
+        setStep(currentStep + 1);
+        return;
+      }
+      if (currentStep === 3 && canAdvance(3)) {
+        // Before the draft exists, image selection completes this stage.
+        // After the draft is saved, stored-image confirmation completes the
+        // post-save upload pass and takes the user directly to the library.
+        setStep(hasSavedDraft() ? 6 : 4);
+      }
+    }, 350);
+  }
+
   function handleNext() {
     if (currentStep === 4) {
       if (hasValidatedPreview()) { setStep(5); return; }
@@ -364,6 +383,7 @@
       }
       persistState();
       refreshControls();
+      scheduleAutomaticAdvance();
     });
   }
 
@@ -385,25 +405,35 @@
     for (const id of fields) {
       const node = $(id);
       if (!node) continue;
-      node.addEventListener('input', () => { persistState(); refreshControls(); });
-      node.addEventListener('change', () => { persistState(); refreshControls(); });
+      node.addEventListener('input', () => { persistState(); refreshControls(); scheduleAutomaticAdvance(); });
+      node.addEventListener('change', () => { persistState(); refreshControls(); scheduleAutomaticAdvance(); });
     }
     $('intelligenceModeOptions')?.addEventListener('change', () => { persistState(); refreshControls(); });
     const main = document.querySelector('main.editorial-workspace');
     if (main && typeof MutationObserver === 'function') {
-      const observer = new MutationObserver(() => refreshControls());
+      const observer = new MutationObserver(() => {
+        refreshControls();
+        scheduleAutomaticAdvance();
+      });
       observer.observe(main, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden','disabled'] });
     }
     document.addEventListener('editorial:validated', () => {
       setStep(5);
     });
     document.addEventListener('editorial:draft-saved', () => {
+      // Media files are intentionally uploaded only after the private draft has
+      // an ID. Return to the image stage, then finish directly at the library.
       setStep(3);
-      setStatus('Rascunho privado criado. Agora envie a imagem Hero e, se escolhida, a imagem intermediária para o armazenamento vinculado ao rascunho.');
+      setStatus('Rascunho privado criado. Envie a imagem Hero e, se escolhida, a intermediária. Ao confirmar todas as imagens, a biblioteca será aberta automaticamente.');
     });
     document.addEventListener('editorial:media-uploaded', () => {
       refreshControls();
-      setStatus('Imagem vinculada ao rascunho. Envie também a imagem intermediária, se ela estiver habilitada.');
+      if (currentStep === 3 && hasRequiredImages()) {
+        setStatus('Todas as imagens obrigatórias foram vinculadas. Abrindo a biblioteca de rascunhos…');
+        scheduleAutomaticAdvance();
+      } else {
+        setStatus('Imagem vinculada ao rascunho. Envie também a imagem intermediária, se ela estiver habilitada.');
+      }
     });
     window.addEventListener('pagehide', persistState);
     setStep(restoredStep, { persist: false, force: true });
